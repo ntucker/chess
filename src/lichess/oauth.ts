@@ -18,6 +18,12 @@ export const LICHESS_CLIENT_ID = 'opening-night';
 export const LICHESS_DISCOVERY = { authorizationEndpoint: `${LICHESS}/oauth` };
 
 /**
+ * The error lichess answers with, in place of a code, where the learner says
+ * no on its page. Any other is a fault: of the request, or of lichess.
+ */
+export const ACCESS_DENIED = 'access_denied';
+
+/**
  * Where lichess sends the learner back after signing in: the app's
  * `/lichess` route. On the web that is this build's own page (a pull
  * request's preview has its own), which finishes the sign-in in the popup

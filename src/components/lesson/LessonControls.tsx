@@ -2,12 +2,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
 import { Icon } from '@/components/Icon';
-import { NAME_GROW } from '@/components/PlayerBar';
 import { iconsOnlyWidth, PillChoice } from '@/components/PillChoice';
 import { Tip } from '@/components/Tip';
 import { Toggle } from '@/components/Toggle';
 import { type LessonMode, movesSwitchApplies } from '@/lesson/guidance';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
+import { PLAYER_DISC } from '@/theme/sideBySide';
 
 /** Each mode, named, with the icon a bar short of room for its label shows. */
 const MODES = [
@@ -74,28 +74,20 @@ function ModeChoice({ mode, onMode, iconsOnly }: Props & { readonly iconsOnly?: 
 
 /**
  * A wide page's lesson controls in the player's bar under the board: the
- * mode, and a gear opening the rest of the settings (`LessonSettings`).
- * They share the bar's room with the player's name (`barParts`). The
- * mode shows its icons alone where its labels don't fit, and leaves for the
- * settings where its icons don't either, as on a phone. The screen holds
- * its `room`, which the settings read too.
+ * mode, as the bar has `room` for it, and a gear opening the rest of the
+ * settings (`LessonSettings`), which hold the mode where the bar has none,
+ * as on a phone.
  */
 export function BarControls({
   onSettings,
   room,
-  onRoom,
   ...mode
 }: Props & {
   readonly onSettings: () => void;
   readonly room: ModeRoom;
-  /** The room the bar measures, at each layout. */
-  readonly onRoom: (room: ModeRoom) => void;
 }) {
   return (
-    <View
-      style={[styles.bar, room === 'none' && styles.barGear]}
-      onLayout={(event) => onRoom(modeRoom(event.nativeEvent.layout.width, room))}
-    >
+    <View style={styles.bar}>
       {room === 'none' ? null : (
         <View style={room === 'labels' && styles.barMode}>
           <ModeChoice {...mode} iconsOnly={room === 'icons'} />
@@ -126,38 +118,17 @@ const ICONS_WIDTH = iconsOnlyWidth(MODES.length) + GEAR_ROOM;
 /** How the mode fits the player's bar: labelled, as icons, or not at all (the settings hold it). */
 export type ModeRoom = 'labels' | 'icons' | 'none';
 
-/**
- * The bar's parts of the room it shares with the name: two to the name's one
- * with the mode, and as many as the name with the gear alone.
- */
-const MODE_PARTS = 2 * NAME_GROW;
-const barParts = (room: ModeRoom) => (room === 'none' ? NAME_GROW : MODE_PARTS);
-/** The room the bar shares with the name, from the bar's width laid out as `room`. */
-const sharedRoom = (width: number, room: ModeRoom) =>
-  (width * (barParts(room) + NAME_GROW)) / barParts(room);
-/**
- * How the mode fits, from the bar's width laid out as `room`: judged by the
- * bar's width holding the mode, so a window shows the same bar however it got there.
- */
-function modeRoom(width: number, room: ModeRoom): ModeRoom {
-  const withMode = (sharedRoom(width, room) * MODE_PARTS) / (MODE_PARTS + NAME_GROW);
-  return withMode >= LABELLED_WIDTH ? 'labels' : withMode >= ICONS_WIDTH ? 'icons' : 'none';
+/** How much of the room the controls may fill, so the player's name keeps the rest. */
+const CONTROLS_SHARE = 2 / 3;
+/** How the mode fits in `width`, the room the bar's name and controls share, with the gap between them (PlayerBar's `onRoom`). */
+export function modeRoom(width: number): ModeRoom {
+  const most = (width - PLAYER_DISC.gap.wide) * CONTROLS_SHARE;
+  return most >= LABELLED_WIDTH ? 'labels' : most >= ICONS_WIDTH ? 'icons' : 'none';
 }
 
 const styles = StyleSheet.create({
   controls: { gap: 14 },
-  // Its parts of the room (`barParts`), its controls at the end, and never less than the gear.
-  bar: {
-    flexGrow: MODE_PARTS,
-    flexShrink: 1,
-    flexBasis: 0,
-    minWidth: GEAR_ROOM,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 4,
-  },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   barMode: { width: MODE_WIDTH },
-  barGear: { flexGrow: barParts('none') },
   toggles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 10 },
 });

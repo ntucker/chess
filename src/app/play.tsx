@@ -4,8 +4,8 @@ import { Button, Inline, Separator, Stack } from '@reactive/silk-native';
 import { engineArrow, lastMoveBadge } from '@/board/drawing';
 import { EvaluationEngineChoice } from '@/components/EvaluationEngineChoice';
 import { useLabelled } from '@/components/Eyebrow';
-import { FootnoteLink } from '@/components/FootnoteLink';
 import { GameStatus } from '@/components/GameStatus';
+import { LessonLink } from '@/components/LessonLink';
 import { OpponentChoice } from '@/components/OpponentChoice';
 import { OpponentPicker, useOpponentDownload } from '@/components/OpponentPicker';
 import { ScoresheetReview } from '@/components/ReviewLinks';
@@ -113,9 +113,7 @@ export default function PlayScreen() {
           <Stack gap="1">
             <OpponentChoice />
             <EvaluationEngineChoice />
-            <FootnoteLink href="/" back>
-              Back to the lesson
-            </FootnoteLink>
+            <LessonLink />
           </Stack>
         </Stack>
       }

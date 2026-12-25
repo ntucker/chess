@@ -8,12 +8,12 @@ import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import {
-  type AnalysisSearch,
   analysisError,
   analysisKey,
   getAnalysis,
   PositionAnalysis,
   useSearch,
+  type WholeSearch,
 } from '@/resources/analysis';
 import {
   forgetRepliesError,
@@ -193,7 +193,7 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   const worked = useMemo(() => {
     if (!ask || !state) return undefined;
     const { line, side, source, lesson } = ask;
-    const analysis = (search: AnalysisSearch, spot: Spot) =>
+    const analysis = (search: WholeSearch, spot: Spot) =>
       ctrl.get(PositionAnalysis, analysisKey(search, spot.line), state);
     const answers: Answers = {
       replies: (spot) => storedReplies(ctrl, source, spot, state),
@@ -266,7 +266,7 @@ const repliesAsks = (requests: readonly Request[], source: ReplySource): Replies
  * or Stockfish's, which ranks its own only where it needs more moves than
  * the app's search (`widerRanks`).
  */
-function searchOf(kind: Request['kind'], ranks: number | undefined): AnalysisSearch {
+function searchOf(kind: Request['kind'], ranks: number | undefined): WholeSearch {
   const engine = kind === 'patricia' ? 'patricia' : 'stockfish';
   const own = engine === 'patricia' ? ranks : widerRanks(ranks);
   return own ? { engine, ranks: own } : engine;
