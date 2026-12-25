@@ -506,6 +506,31 @@ describe('mergeChapters with several sources', () => {
     ]);
   });
 
+  it("keeps a move's notes from the first chapter alone where a guide replays its moves in each", () => {
+    const replayed = parseStudy(
+      '[ChapterName "One"]\n\n1. d4 { Claims the centre at once. } d5 *\n\n' +
+        '[ChapterName "Two"]\n\n1. d4 { Play your pawn to d4 again. } d5 2. c4 { Offers the c-pawn. } *\n',
+      () => true,
+    );
+    const texts = (chapters: typeof replayed) => {
+      const { positions } = mergeChapters(
+        { id: 'test', title: 'Test', side: 'white', sources: SAMPLE.sources },
+        chapters,
+        chapters.map((chapter) => extractChapter(chapter, 'white')),
+        () => undefined,
+      );
+      const note = ({ text }: { text: string }) => text;
+      return [keyAfter(), keyAfter('d4', 'd5')].map((key) =>
+        positions[key].moves[0].notes?.map(note),
+      );
+    };
+    expect(texts(replayed)[0]).toHaveLength(2);
+    expect(texts(replayed.map((chapter) => ({ ...chapter, replays: true as const })))).toEqual([
+      ['Claims the centre at once.'],
+      ['Offers the c-pawn.'],
+    ]);
+  });
+
   it('counts what each guide gave, and what the main guide kept out', () => {
     expect(tally.map(({ notes, ...counts }) => ({ ...counts, notes: notes.size }))).toEqual([
       { booked: 2, blocked: new Set(), notes: 2, notesSkipped: 0 },

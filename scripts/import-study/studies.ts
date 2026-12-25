@@ -30,6 +30,12 @@ export interface StudySource {
    */
   readonly recommends?: true;
   /**
+   * An interactive study, whose every chapter plays from the first move with
+   * new prompts ("Play d4 again"): a move keeps the notes of the first chapter
+   * that explains it, or the opening's first moves collect one per chapter.
+   */
+  readonly replays?: true;
+  /**
    * The ply of the move into the position its chapters' names start at, as a
    * Wikibooks page's (`Chapter.namedFrom`): a King's Gambit study names
    * nothing before 2.f4, so in a lesson teaching other second moves too,
@@ -316,7 +322,7 @@ const LENIN_ITALIAN_CHAPTERS: Readonly<Record<string, string | undefined>> = {
 
 /**
  * ravenbirb's Vienna Gambit chapters, as variation names. Left out: the section titles, the Fyfe
- * Gambit (3.d4, no Vienna Gambit), and the "Variations in the …" catalogues, which list other third
+ * Gambit (3.d4, no Vienna Gambit), the Bongcloud Attack (5.d4 and 6.Ke2, which leaves Black better), and the "Variations in the …" catalogues, which list other third
  * moves by name alone.
  */
 const RAVENBIRB_VIENNA_CHAPTERS: Readonly<Record<string, string | undefined>> = {
@@ -338,7 +344,6 @@ const RAVENBIRB_VIENNA_CHAPTERS: Readonly<Record<string, string | undefined>> = 
   'Muzio Gambit, Rosentreter Variation (7. Bxf4)': 'Accepted: 5...g5',
   'Muzio Gambit, Ghulam-Kassim Variation (7. Bc4)': 'Accepted: 5...g5',
   'Triple Muzio Gambit (6. Bc4)': 'Accepted: 5...g5',
-  'Vienna Bongcloud Attack (6. Ke2)': 'Accepted: 5.d4',
   'Philidor Defense (4...Nc6)': 'Declined: 3...d6',
   'Philidor Defense (4...Bg4)': 'Declined: 3...d6',
   'Two Knights Defense (5...Nc6), Retreat Variation (6...Ng8)': 'Declined: 3...Nc6',
@@ -2021,6 +2026,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           url: 'https://lichess.org/study/c6jqYfWi',
         },
         ...onlyChapters(RAVENBIRB_VIENNA_CHAPTERS),
+        replays: true,
       },
       {
         // Its answers to Black's rarer second moves are the lesson's only ones.
@@ -2039,7 +2045,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           author: 'Gambit-Chess',
           url: 'https://lichess.org/study/tDBUpTnZ',
         },
-        // The gambit after 2...Nf6. Its 2...Nc6 chapters are long lines with few words.
+        // The gambit after 2...Nf6. Its 2...Nc6 and 2...Bc5 chapters are long lines with few words.
         chapters: (title: string) => title.startsWith('Vienna Gambit '),
         ...NAMES_NO_LINE,
       },
