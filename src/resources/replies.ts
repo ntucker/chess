@@ -18,15 +18,8 @@ import { estimateKey, getMaiaShares, MaiaEstimate } from './maia';
 // Maia's estimate (`maia.ts`): the finder reads one `ReplySource` at a time,
 // the lesson list both at once.
 
-/**
- * The replies the explorer's counts give (`explorerReplies`).
- *
- * ```ts
- * const replies = useQuery(queryExplorerReplies, countsKey(1400, position));
- * replies?.shares.e7e5; // e7e5's share, from 0 to 1
- * ```
- */
-export const queryExplorerReplies = new Query(ExplorerCounts, (counts) =>
+/** The replies the explorer's counts give (`explorerReplies`). */
+const queryExplorerReplies = new Query(ExplorerCounts, (counts) =>
   explorerReplies(counts.position, counts),
 );
 
