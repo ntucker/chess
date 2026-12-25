@@ -7,15 +7,15 @@
  * fills it, the board is whole and in view with its name bars, the panel
  * under it keeps its floor, no scroll view runs past a box that clips it
  * without scrolling, no scroll view's content runs off its side, an idea's
- * controls come into view as it plays, and the
- * board is the same size on every page at one screen size, whatever sits
- * under it (pages with controls under the panel, a footed panel, have their
- * own size). Then it opens a lesson at desktop sizes, where the panel beside
- * the board takes the column's height: the column ends in the window (the
- * page's footer is below it), the page as pre-rendered puts the board where
- * the loaded lesson does, the moves show two rows whole, a one-column panel
- * is a program wide, and the mode's labels aren't cut. Screenshots of each
- * state land in the output folder.
+ * controls come into view as it plays, and the board is the same size on
+ * every page at one screen size, whatever sits under it (pages with controls
+ * under the panel, a footed panel, have their own size). Then it opens a
+ * lesson at desktop sizes, where the panel beside the board takes the
+ * column's height: the column ends in the window (the page's footer is below
+ * it), the page as pre-rendered puts the board where the loaded lesson does,
+ * the moves show two rows whole, a one-column panel is a program wide, and
+ * the mode's labels aren't cut. Screenshots of each state land in the output
+ * folder.
  *
  *   yarn expo export --platform web
  *   yarn check:layout [export folder, default dist] [screenshot folder, default layout-check]
@@ -309,7 +309,7 @@ async function checkScreen(browser, origin, screen) {
     if (state.shows && layout.program) {
       const button = await page.getByRole('button', { name: state.shows }).boundingBox();
       const { top, bottom } = layout.program;
-      if (button.y < top - SLACK || button.y + button.height > bottom + SLACK) {
+      if (!button || button.y < top - SLACK || button.y + button.height > bottom + SLACK) {
         errors.push(`the "${state.shows}" button is out of the panel's view`);
       }
     }

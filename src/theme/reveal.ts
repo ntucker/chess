@@ -68,42 +68,17 @@ export interface Keeper {
 /** What a row, or a scroll view inside, asks of the scroll view around it. */
 export type RowShower = Pick<Keeper, 'show' | 'hold' | 'scrollOffset'>;
 
-/** What a shower reads and moves: an element that scrolls. */
-export type ScrollElement = Pick<HTMLElement, 'scrollTop' | 'getBoundingClientRect'>;
-
-/**
- * Shows a row in one scroll view, once for each press's keeping, where the
- * browser's scroll anchoring holds what it shows still after that: the panel
- * around a phone's panes, on the web. A row on a page a swipe away leaves it
- * alone.
- */
-export function showerOfRows(): RowShower & {
-  readonly attach: (view: ScrollElement | null) => void;
-} {
-  let view: ScrollElement | null = null;
-  let shown: Keeping | undefined;
-  const show = (row: Measured) => {
-    if (!view) return;
-    const pane = view.getBoundingClientRect();
-    const box = row.getBoundingClientRect();
-    if (box.height === 0 || box.left >= pane.right || box.left + box.width <= pane.left) return;
-    const top = view.scrollTop;
-    const y = revealOffset(
-      { y: top + box.top - pane.top, height: box.height },
-      { top, height: pane.height },
-    );
-    if (y !== undefined) view.scrollTop = y;
-  };
+/** An element that scrolls, as a keeper reads and moves it. */
+export function elementScroller(
+  element: Pick<HTMLElement, 'scrollTop' | 'getBoundingClientRect'>,
+): Scroller {
   return {
-    show,
-    hold: ({ row, keeping }) => {
-      if (keeping === shown) return;
-      shown = keeping;
-      show(row);
+    get scrollTop() {
+      return element.scrollTop;
     },
-    scrollOffset: () => view?.scrollTop ?? 0,
-    attach: (instance) => {
-      view = instance;
+    getBoundingClientRect: () => element.getBoundingClientRect(),
+    scrollTo: ({ y }) => {
+      element.scrollTop = y;
     },
   };
 }
@@ -117,8 +92,13 @@ export function showerOfRows(): RowShower & {
  * rather than sliding with that edge; a resize at its foot, as the window's
  * moves, leaves its scroll alone.
  * Only the scroll views around the row keep it, never one beside it.
+ *
+ * `live` says its positions and boxes show each scroll at once, as the web's
+ * do, rather than some frames later, as native ones do. It then reads where
+ * its scroll view is, which the browser moves too (scroll anchoring, or
+ * content that shrinks), and leaves a row on a page a swipe away alone.
  */
-export function keeperOfRows(fade: number, around?: RowShower): Keeper {
+export function keeperOfRows(fade: number, around?: RowShower, live = false): Keeper {
   let kept: Kept | undefined;
   let view: Scroller | null = null;
   /** Where it is scrolled to: an event's, or the last scroll asked for, which may not show yet. */
@@ -127,10 +107,14 @@ export function keeperOfRows(fade: number, around?: RowShower): Keeper {
   let height: number | undefined;
   /** Where its top edge was then, on screen as if the views around it weren't scrolled. */
   let edge: number | undefined;
+  const readTop = () => {
+    if (live && view) top = view.scrollTop;
+  };
   const scrollTo = (y: number) => {
     // First, so a scroll event fired at once, inside `scrollTo`, reads as this scroll.
     top = y;
     view?.scrollTo({ y, animated: false });
+    readTop();
   };
   /**
    * `row` where the scroll asked for takes it: a native scroll applies a
@@ -139,16 +123,18 @@ export function keeperOfRows(fade: number, around?: RowShower): Keeper {
   const settled = (row: Measured): Measured => ({
     getBoundingClientRect: () => {
       const box = row.getBoundingClientRect();
-      const { height, left, width } = box;
-      return { top: box.top - (view ? top - view.scrollTop : 0), height, left, width };
+      const coming = view ? top - view.scrollTop : 0;
+      return { top: box.top - coming, height: box.height, left: box.left, width: box.width };
     },
   });
   const reveal = ({ row }: Kept) => {
     if (!view) return;
+    readTop();
     const pane = view.getBoundingClientRect();
     const box = row.getBoundingClientRect();
     // Zero while hidden, as in a closed branch.
     if (box.height === 0) return;
+    if (live && (box.left >= pane.left + pane.width || box.left + box.width <= pane.left)) return;
     // The row's box shows the scroll applied; the viewport is where the one asked for takes it.
     const y = revealOffset(
       { y: view.scrollTop + box.top - pane.top, height: box.height },
@@ -201,6 +187,7 @@ export function keeperOfRows(fade: number, around?: RowShower): Keeper {
       edge = edgeNow;
       if (now === height) return;
       height = now;
+      readTop();
       if (topMoved !== 0 && top > 0) scrollTo(Math.max(0, top + topMoved));
       reshow();
     },

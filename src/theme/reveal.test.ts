@@ -1,12 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
+  elementScroller,
   keeperOfRows,
   type Measured,
   revealOffset,
-  type ScrollElement,
   type Scroller,
-  showerOfRows,
 } from './reveal';
 
 describe('revealOffset', () => {
@@ -312,36 +311,53 @@ describe('keeperOfRows', () => {
   });
 });
 
-describe('showerOfRows', () => {
-  /** A panel on screen from 500, 160 tall, and a row in it at content offset 150, `left` across. */
-  function panel(left = ACROSS.left) {
-    const view = {
-      scrollTop: 0,
-      getBoundingClientRect: () => ({ top: 500, height: 160, left: 10, right: 380 }) as DOMRect,
-    } satisfies ScrollElement;
-    const row: Measured = {
-      getBoundingClientRect: () => ({ top: 650 - view.scrollTop, height: 30, left, width: 160 }),
-    };
-    const shower = showerOfRows();
-    shower.attach(view);
-    return { view, row, shower };
-  }
+describe('a live keeper', () => {
+  const FADE = 20;
 
-  it('shows a row a scroll view inside keeps, once, then leaves the scroll to the learner', () => {
-    const { view, row, shower } = panel();
-    const kept = { row, keeping: { live: true } };
-    shower.hold(kept);
-    expect(view.scrollTop).toBe(20);
+  it('reads where content that shrank left its scroll view', () => {
+    const { view, row } = pane(500, 200);
+    const keeper = keeperOfRows(FADE, undefined, true);
+    keeper.attach(view);
+    keeper.resized(200);
+    const pressed = row(600);
+    keeper.show(pressed);
+    // A branch above the row folds: the browser stops the scroll (450) at the content's new end, before its event.
+    view.scrollTop = 100;
+    keeper.show(row(300));
+    // As little as shows it, not to its top.
+    expect(view.scrollTop).toBe(150);
+  });
+
+  it('tells the browser holding its content still from the learner scrolling', () => {
+    const { view, row } = pane(500, 200);
+    const keeper = keeperOfRows(0, undefined, true);
+    keeper.attach(view);
+    const kept = { row: row(300), keeping: { live: true } };
+    keeper.hold(kept);
+    // Scroll anchoring makes up for a card above the row, which the pane around it shows again before the event.
+    view.scrollTop += 40;
+    keeper.hold(kept);
+    keeper.scrolled(view.scrollTop);
+    expect(kept.keeping.live).toBe(true);
     view.scrollTop = 0;
-    shower.hold(kept);
-    expect(view.scrollTop).toBe(0);
-    shower.hold({ row, keeping: { live: true } });
-    expect(view.scrollTop).toBe(20);
+    keeper.scrolled(0);
+    expect(kept.keeping.live).toBe(false);
   });
 
   it('leaves a row on a page a swipe away', () => {
-    const { view, row, shower } = panel(400);
-    shower.show(row);
+    const { view } = pane(500, 200);
+    const keeper = keeperOfRows(0, undefined, true);
+    keeper.attach(view);
+    keeper.show({ getBoundingClientRect: () => ({ top: 750, height: 30, left: 390, width: 370 }) });
     expect(view.scrollTop).toBe(0);
+  });
+});
+
+describe('elementScroller', () => {
+  it('scrolls its element', () => {
+    const element = { scrollTop: 10, getBoundingClientRect: () => ({}) as DOMRect };
+    const scroller = elementScroller(element);
+    scroller.scrollTo({ y: 30, animated: false });
+    expect([element.scrollTop, scroller.scrollTop]).toEqual([30, 30]);
   });
 });
