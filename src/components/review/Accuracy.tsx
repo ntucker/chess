@@ -12,7 +12,7 @@ interface Props {
   readonly accuracy: Review['accuracy']['white'];
   /** Whose it is, for its tooltip: "Your", "The opponent's". */
   readonly whose: string;
-  /** Named "Accuracy" before the number, on a wide page's name bar; a phone's bar has no room, and its tip names it. */
+  /** Named "Accuracy" before the number, where the name bar has the room (`accuracyNamed`); else its tip names it. */
   readonly named?: boolean;
 }
 
@@ -37,6 +37,11 @@ export function AccuracyMark({ accuracy, whose, named }: Props) {
     </Tip>
   );
 }
+
+/** Whether "Accuracy" and a number fit beside a name in `room`, what the bar's name and mark share (PlayerBar's `onRoom`). */
+export const accuracyNamed = (room: number) => room >= NAMED_ROOM;
+/** "You" over "White" (36), the bar's gap (12), and the word before "100" (132). */
+const NAMED_ROOM = 180;
 
 const styles = StyleSheet.create({
   mark: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },

@@ -297,8 +297,8 @@ const STYLES = narrowStyles((px) => ({
   swapPointed: { transform: [{ scale: 1.1 }] },
   swapPressed: { transform: [{ scale: 0.95 }] },
   // The bar's only growing part, from no width, so what it holds never changes its width
-  // (`onRoom`). As tall as the bar. Packed at its end, so `children` too wide for it, as they are
-  // for a frame after it narrows, reach back over the names and never over `end`.
+  // (`onRoom`). As tall as the bar. Packed at its end: after it narrows, `children` are too
+  // wide for it for a frame, and reach over the names, not over `end`.
   room: {
     flex: 1,
     minWidth: 0,

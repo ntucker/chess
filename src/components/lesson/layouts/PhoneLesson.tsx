@@ -9,7 +9,7 @@ import { ShareLink } from '@/components/ShareLink';
 import type { Lesson } from '@/lesson/lesson';
 import { FadingScroll } from '@/theme/Narrow';
 
-import { CandidateList, COMPACT_INSET, useCompactListWidth } from '../CandidateList';
+import { CandidateList, COMPACT_INSET } from '../CandidateList';
 import { CueCard, OpportunityCard } from '../CueCards';
 import { IdeaAside, IdeaCard } from '../IdeaCard';
 import { OpportunityPanel } from '../OpportunityPanel';
@@ -46,7 +46,6 @@ export function PhoneLesson({
   readonly scoresheetReachable: boolean;
 }) {
   const { moves, idea, aside, opportunities } = model;
-  const movesWidth = useCompactListWidth();
   // The lesson whose list has shown: it stays, so swiping back to it is instant,
   // and another lesson's waits until its page shows.
   const [listedFor, setListedFor] = useState<Lesson>();
@@ -128,7 +127,7 @@ export function PhoneLesson({
         <PointingArea onLeave={model.onLeave} style={styles.panes}>
           {moves ? (
             <FadingScroll
-              style={[ideaPane ? [styles.moves, { width: movesWidth }] : styles.pane, styles.bleed]}
+              style={[ideaPane ? styles.moves : styles.pane, styles.bleed]}
               startOver={model.path}
             >
               <CandidateList {...moves} density="compact" />
@@ -149,8 +148,9 @@ export function PhoneLesson({
 const styles = StyleSheet.create({
   // A page's panes take its height and no more, so each pane scrolls within.
   panes: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', minHeight: 0 },
-  // A width of its own (`useCompactListWidth`), up to half.
-  moves: { flexGrow: 0, flexShrink: 0, maxWidth: '50%' },
+  // Half, whatever its rows hold: a row, a score or a caption that lands late moves nothing
+  // beside it. A row at its longest needs more than half of a narrow page's panel.
+  moves: { flexGrow: 0, flexShrink: 0, width: '50%' },
   // A pane grows from no width to what the others leave: alone, all of it.
   pane: { flexGrow: 1, flexShrink: 1, width: 0, minWidth: 0 },
   // The list takes the page's height and no more, so it scrolls within.

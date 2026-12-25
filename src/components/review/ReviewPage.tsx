@@ -1,5 +1,5 @@
 import { AsyncBoundary, useSuspense } from '@data-client/react';
-import { use } from 'react';
+import { use, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { lastMoveBadge, moveArrow } from '@/board/drawing';
@@ -30,7 +30,7 @@ import {
 import { REVIEW_ENGINE, useReview } from '@/review/useReview';
 import { useLayout } from '@/theme/Narrow';
 
-import { AccuracyMark } from './Accuracy';
+import { accuracyNamed, AccuracyMark } from './Accuracy';
 import { PhoneReview } from './PhoneReview';
 import { ReviewActionBar } from './ReviewActions';
 import { ReviewPanel } from './ReviewPanel';
@@ -152,6 +152,8 @@ function ReviewScreen({
   const sideShown = side?.shown;
   const phone = useLayout() === 'phone';
   const { page, show } = usePages<PhonePage<'review'>>('review', phone);
+  // Whether the learner's bar has room to name its accuracy, beside the move stepper.
+  const [named, setNamed] = useState(true);
   const scoresheetShown = page === 'scoresheet';
   const { place, eyebrow } = reviewNames(picked?.title);
   const share = reviewHref(moves, learner, lesson, {
@@ -193,8 +195,9 @@ function ReviewScreen({
           player={{
             name: names[learner],
             children: phone ? null : (
-              <AccuracyMark accuracy={review.accuracy[learner]} whose="Your" named />
+              <AccuracyMark accuracy={review.accuracy[learner]} whose="Your" named={named} />
             ),
+            onRoom: (room) => setNamed(accuracyNamed(room)),
           }}
           board={{
             fen: current.fen,

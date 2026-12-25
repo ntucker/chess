@@ -15,7 +15,6 @@ import {
   ScrollView,
   type StyleProp,
   type TextStyle,
-  useWindowDimensions,
   View,
   type ViewStyle,
 } from 'react-native';
@@ -339,14 +338,6 @@ const PANE_FADE = (
 export const useNarrowViewport: () =>
   { readonly px: Px; readonly width: number; readonly height: number } | undefined =
   NARROW_CSS_LOADS ? () => undefined : useNativeViewport;
-
-/**
- * Off the web, the system's text scale, for a width that text must fit: it
- * follows a change while the app is open. A web page's text has none.
- */
-export const useFontScale: () => number = NARROW_CSS_LOADS
-  ? () => 1
-  : () => useWindowDimensions().fontScale;
 
 /**
  * Off the web, a narrow page's height: the app's, less its system bars, or

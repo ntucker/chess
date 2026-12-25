@@ -34,14 +34,14 @@ import { useSpokenHint } from '@/components/SpokenHint';
 import { HeadingTip, InfoMark, Tip, TIPPED_TEXT } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
 import { NARROW_CSS_LOADS, NARROW_PX, spokenOnly } from '@/theme/narrow';
-import { type Density, useFontScale } from '@/theme/Narrow';
-import { FIGURINE_ADVANCE, fonts, lineHeightOf, MONO_ADVANCE, monoWidth } from '@/theme/theme';
+import type { Density } from '@/theme/Narrow';
+import { fonts, lineHeightOf, monoWidth } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 import { listed } from '@/words';
 
 import { BEST_DEFENCE, MATE_MARK, SET_UP, spokenSetUpAfter } from './OpportunityMeters';
-import { MARK_SIZE, MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
+import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
 
@@ -897,8 +897,6 @@ const SHRINK_TO_LINE = NARROW_CSS_LOADS
 
 /** Space between a row's move and its badge. */
 const TITLE_GAP = 8;
-/** Space between a compact row's score and share: a right-aligned number rarely fills its width. */
-const COMPACT_NUMBERS_GAP = 4;
 
 /** What sizes a density's rows. */
 interface Metrics {
@@ -938,7 +936,8 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
           flexDirection: 'row',
           flexWrap: 'wrap-reverse',
           justifyContent: 'flex-end',
-          columnGap: COMPACT_NUMBERS_GAP,
+          // Half the row's gap: a right-aligned number rarely fills its width.
+          columnGap: gap / 2,
           flexShrink: 100,
           minWidth: COMPACT_SCORE,
         }
@@ -1008,27 +1007,14 @@ export const comfortableFloor = (list: Omit<Props, 'density'>, rows: number) =>
   36 + Math.min(rows, shownRows(list).length) * 59 + NARROW_PX.fade;
 
 /** A phone's rows: a short line each, as tall as a thumb can still pick out. */
-const COMPACT_ROW = {
-  inset: COMPACT_INSET,
-  gap: 8,
-  dot: 8,
-  san: 16,
-  badge: 14,
-  row: { minHeight: 32, paddingVertical: 2, borderRadius: 10 },
-} as const satisfies Metrics;
-const COMPACT = rowStyles(COMPACT_ROW, true);
-
-/**
- * A compact list's width beside another pane: a row with a piece's
- * capture (Nxe4), both its badges, its score, its share and its progress mark.
- * It is the same for every list, so nothing that lands late (a row, a score,
- * a caption, a mark) moves the pane beside it.
- */
-export function useCompactListWidth() {
-  const fontScale = useFontScale();
-  const { inset, gap, dot, san, badge } = COMPACT_ROW;
-  const words = san * (FIGURINE_ADVANCE + 3 * MONO_ADVANCE) + COMPACT_SCORE + COMPACT_SHARE;
-  const title = dot + gap + 2 * (TITLE_GAP + badge);
-  const rest = 2 * inset + title + gap + COMPACT_NUMBERS_GAP + gap + MARK_SIZE;
-  return Math.ceil(rest + words * fontScale);
-}
+const COMPACT = rowStyles(
+  {
+    inset: COMPACT_INSET,
+    gap: 8,
+    dot: 8,
+    san: 16,
+    badge: 14,
+    row: { minHeight: 32, paddingVertical: 2, borderRadius: 10 },
+  },
+  true,
+);
