@@ -1,13 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
-import {
-  type BoardPointer,
-  type Drag,
-  hovers,
-  hoversControl,
-  watchBoardPointer,
-  watchDrag,
-} from './pointer';
+import { type BoardPointer, type Drag, watchBoardPointer, watchDrag, watchPick } from './pointer';
 
 /** Squares 10 pixels wide along one rank: x 0-9 is a1, 10-19 is b1, and so on; nothing past h1. */
 const squareAt = (x: number) =>
@@ -112,22 +105,6 @@ describe('watchDrag', () => {
   });
 });
 
-describe('hovers', () => {
-  it('is a mouse, not a finger or pen', () => {
-    expect(hovers('mouse')).toBe(true);
-    expect(hovers('touch')).toBe(false);
-    expect(hovers('pen')).toBe(false);
-  });
-});
-
-describe('hoversControl', () => {
-  it('counts a mouse and a pen, not a finger', () => {
-    expect(hoversControl('mouse')).toBe(true);
-    expect(hoversControl('pen')).toBe(true);
-    expect(hoversControl('touch')).toBe(false);
-  });
-});
-
 describe('watchBoardPointer', () => {
   function setupBoard() {
     const board = new EventTarget();
@@ -211,5 +188,70 @@ describe('watchBoardPointer', () => {
     fire('pointerenter', 'mouse');
     tap('touch');
     expect(report).not.toHaveBeenCalled();
+  });
+});
+
+describe('watchPick', () => {
+  function setupPick() {
+    const board = new EventTarget();
+    let selected: string | undefined;
+    const onMovePress = jest.fn<(picked: string | undefined, x: number, y: number) => void>();
+    const { beforePress, stop } = watchPick(board, () => selected, onMovePress);
+    const select = (square: string | undefined) => {
+      selected = square;
+    };
+    const press = (how: Partial<PointerEvent> = {}) =>
+      board.dispatchEvent(
+        Object.assign(new Event('pointerdown'), {
+          isPrimary: true,
+          buttons: 1,
+          shiftKey: false,
+          clientX: 30,
+          clientY: 40,
+          ...how,
+        }),
+      );
+    return { onMovePress, beforePress, stop, select, press };
+  }
+
+  it('keeps the square picked as the last press started, or none', () => {
+    const { beforePress, select, press } = setupPick();
+    expect(beforePress()).toBeUndefined();
+    select('e2');
+    press();
+    select(undefined);
+    expect(beforePress()).toBe('e2');
+    press();
+    expect(beforePress()).toBeUndefined();
+  });
+
+  it('reports a press that can play a move, with the pick and where it is', () => {
+    const { onMovePress, select, press } = setupPick();
+    select('e2');
+    press();
+    expect(onMovePress.mock.calls).toEqual([['e2', 30, 40]]);
+  });
+
+  it.each<[string, Partial<PointerEvent>]>([
+    ['a second finger', { isPrimary: false }],
+    ['the right button', { buttons: 2 }],
+    ['a second button', { buttons: 3 }],
+    ['shift', { shiftKey: true }],
+  ])('keeps the pick, and reports nothing, for a press with %s', (_, how) => {
+    const { onMovePress, beforePress, select, press } = setupPick();
+    select('f2');
+    press();
+    onMovePress.mockClear();
+    select(undefined);
+    press(how);
+    expect(beforePress()).toBe('f2');
+    expect(onMovePress).not.toHaveBeenCalled();
+  });
+
+  it('hears nothing once stopped', () => {
+    const { onMovePress, stop, press } = setupPick();
+    stop();
+    press();
+    expect(onMovePress).not.toHaveBeenCalled();
   });
 });

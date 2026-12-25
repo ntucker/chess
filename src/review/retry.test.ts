@@ -45,7 +45,7 @@ describe('momentAt', () => {
   it("hides Stockfish's moves at the learner's mistake, with Stockfish's best as the answer", () => {
     expect(momentOf()).toMatchObject({
       canRetry: true,
-      hidden: true,
+      hidden: 'until retry',
       revealed: false,
       answer: { uci: 'g1f3', san: 'Nf3', quality: 'best' },
       board: 'game',
@@ -55,7 +55,7 @@ describe('momentAt', () => {
   it('shows everything at once outside Practice: the answer, and nothing to retry', () => {
     expect(momentOf({ practice: false })).toMatchObject({
       canRetry: false,
-      hidden: false,
+      hidden: undefined,
       revealed: true,
       answer: { uci: 'g1f3' },
       playOn: ['e2e4', 'e7e5', 'g1f3'],
@@ -75,7 +75,7 @@ describe('momentAt', () => {
         passed: true,
       },
     ]);
-    expect(moment).toMatchObject({ revealed: true, hidden: false, searching: undefined });
+    expect(moment).toMatchObject({ revealed: true, hidden: undefined, searching: undefined });
     // The board shows the try, badged, with the game's move as the danger it was.
     expect(moment).toMatchObject({ shownMove: 'b1c3', badge: 'good', arrow: 'd1h5' });
   });
@@ -89,7 +89,7 @@ describe('momentAt', () => {
   it('judges an unlisted try by the position it reached, and keeps the answer hidden when it fails', () => {
     const moment = momentOf({ tryAnalyses: [listing(['e7e5', 0.3])] }, { tries: tried('a2a3') });
     expect(moment.tries[0]).toMatchObject({ status: 'judged', quality: 'blunder', passed: false });
-    expect(moment).toMatchObject({ hidden: true, revealed: false });
+    expect(moment).toMatchObject({ hidden: 'until retry', revealed: false });
   });
 
   it("marks a try whose search gave up, and doesn't search it again", () => {
@@ -112,7 +112,7 @@ describe('momentAt', () => {
 
   it('reveals the answer once Show best is pressed, on the board too', () => {
     const moment = momentOf({}, { shown: new Set([3]), board: 'answer' });
-    expect(moment).toMatchObject({ revealed: true, hidden: false, canRetry: true });
+    expect(moment).toMatchObject({ revealed: true, hidden: undefined, canRetry: true });
     expect(moment).toMatchObject({ shownMove: 'g1f3', badge: 'best', arrow: 'd1h5' });
   });
 
@@ -171,8 +171,9 @@ describe('momentAt', () => {
     const fine = momentOf({
       moves: [judgedMove(0, 'best'), judgedMove(1, 'best'), judgedMove(2, 'good')],
     });
-    expect(fine).toMatchObject({ canRetry: false, hidden: false, answer: undefined });
-    expect(momentOf({ learner: 'black' })).toMatchObject({ canRetry: false, hidden: false });
+    expect(fine).toMatchObject({ canRetry: false, hidden: undefined, answer: undefined });
+    const theirs = momentOf({ learner: 'black' });
+    expect([theirs.canRetry, theirs.hidden]).toEqual([false, undefined]);
   });
 
   it('retries a missed chance, but not a brilliant or great move', () => {
@@ -180,14 +181,14 @@ describe('momentAt', () => {
       momentOf({
         moves: [judgedMove(0, 'best'), judgedMove(1, 'best'), judgedMove(2, quality, 0.55, 0.4)],
       });
-    expect(labelled('miss')).toMatchObject({ canRetry: true, hidden: true });
-    expect(labelled('brilliant')).toMatchObject({ canRetry: false, hidden: false });
-    expect(labelled('great')).toMatchObject({ canRetry: false, hidden: false });
+    expect(labelled('miss')).toMatchObject({ canRetry: true, hidden: 'until retry' });
+    expect(labelled('brilliant')).toMatchObject({ canRetry: false, hidden: undefined });
+    expect(labelled('great')).toMatchObject({ canRetry: false, hidden: undefined });
   });
 
   it("hides the learner's move still waiting for its label, with nothing to retry yet", () => {
     const waiting = momentOf({ moves: [judgedMove(0), judgedMove(1), waitingMove(2)] });
-    expect(waiting).toMatchObject({ canRetry: false, hidden: true });
+    expect(waiting).toMatchObject({ canRetry: false, hidden: 'until judged' });
   });
 
   describe('where the learner left the guide', () => {
@@ -206,7 +207,7 @@ describe('momentAt', () => {
     it("is retried even after a good move, with the guide's move as the answer", () => {
       expect(momentOf(leftGood)).toMatchObject({
         canRetry: true,
-        hidden: true,
+        hidden: 'until retry',
         answer: { uci: 'g1f3', quality: 'book', guide },
       });
     });

@@ -1,8 +1,8 @@
-import { type Controller, type State, useController } from '@data-client/react';
+import { useController } from '@data-client/react';
 import { INITIAL_FEN } from 'chessops/fen';
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 
-import { useHeldState, useInFront } from '@/context/inFront';
+import { useHeldState } from '@/context/inFront';
 import { useNeedsPatricia, useNeedsStockfish } from '@/engine/demand';
 import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
@@ -15,11 +15,16 @@ import {
   PositionAnalysis,
   useSearch,
 } from '@/resources/analysis';
-import { getExplorerCounts } from '@/resources/explorer';
-import { getMaiaShares } from '@/resources/maia';
+import {
+  forgetRepliesError,
+  type RepliesAsk,
+  repliesError,
+  storedReplies,
+  useAskReplies,
+} from '@/resources/replies';
 import { widerRanks } from '@/stockfish/engine';
 
-import { LIVE_SETUP_LIMITS, LIVE_SETUP_SKETCHES, MIN_GAMES } from './limits';
+import { LIVE_SETUP_LIMITS, LIVE_SETUP_SKETCHES } from './limits';
 import {
   estimateSetups,
   measureSetup,
@@ -31,9 +36,6 @@ import {
   type Answers,
   estimateSource,
   isRepliesRequest,
-  maiaReplies,
-  type SourceReplies,
-  repliesFrom,
   type ReplySource,
   type Request,
   type Spot,
@@ -75,12 +77,6 @@ export interface SetupRun {
 
 const NO_LINE: readonly Uci[] = [];
 const NO_SETUPS: readonly Setup[] = [];
-
-/**
- * How many replies are asked for at once: Maia's worker answers one after
- * another, and lichess's explorer one request every 2.5 s (`pacedExplorer`).
- */
-const REPLIES_AT_ONCE = 4;
 
 /**
  * The set-ups from `ask`'s position, estimated in the app (`estimateSetups`,
@@ -171,20 +167,20 @@ const nearestFirst = (requests: readonly Request[]) =>
  * `walk` (a pure walk of the answers so far, like `estimateSetups`) on
  * `ask`, worked out from the answers in the store (the replies from
  * `ask.source`, Stockfish's and Patricia's analyses) again as they arrive,
- * asking for the missing ones: the replies a few at a time, and each
- * engine's one at a time behind every search a screen shows
- * (`getAnalysisBehind`), so the board's own searches never wait for it. An
- * answer that failed is not asked again until `retry`. Behind another screen
- * it asks for nothing (its searches and engines wait on `useInFront`), and
- * keeps its walk of the store as it was (`useHeldState`), still `running`
- * while that walk has answers to ask for.
+ * asking for the missing ones: the replies a few at a time
+ * (`useAskReplies`), and each engine's one at a time behind every search a
+ * screen shows (`getAnalysisBehind`), so the board's own searches never wait
+ * for it. An answer that failed is asked again on `retry`; before that, only
+ * if the store drops the failure (at a sign-in: `LichessTokens`, or in its
+ * garbage collection). Behind another screen it asks for nothing (what asks
+ * and searches waits on `useInFront`), and keeps its walk of the store as it
+ * was (`useHeldState`), still `running` while that walk has answers to ask for.
  * `walk` must keep its identity between renders.
  */
 function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   ask: FinderAsk | undefined,
   walk: (input: SetupInput) => R,
 ): { readonly result?: R; readonly running: boolean; readonly retry?: () => void } {
-  const inFront = useInFront();
   const ctrl = useController();
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.
@@ -197,12 +193,11 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   const worked = useMemo(() => {
     if (!ask || !state) return undefined;
     const { line, side, source, lesson } = ask;
-    const stores = replyStores(ctrl, source);
     const analysis = (search: AnalysisSearch, spot: Spot) =>
       ctrl.get(PositionAnalysis, analysisKey(search, spot.line), state);
     const answers: Answers = {
-      replies: (spot) => stores.replies.at(spot, state),
-      estimate: (spot) => stores.estimate.at(spot, state),
+      replies: (spot) => storedReplies(ctrl, source, spot, state),
+      estimate: (spot) => storedReplies(ctrl, estimateSource(source), spot, state),
       analysis: (spot, ranks) => analysis(searchOf('sketch', ranks), spot),
       patricia: (spot, ranks) => analysis(searchOf('patricia', ranks), spot),
       guideMoves: lesson
@@ -214,12 +209,10 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
     };
     const result = walk({ start: INITIAL_FEN, line, side, answers });
     // An answer that failed is not asked again: the walk goes on where it can.
-    const isFailed = ({ kind, spot, ranks }: Request) => {
-      const store = storeFor(stores, kind);
-      return store
-        ? store.failed(spot, state)
-        : analysisError(ctrl, searchOf(kind, ranks), spot.line, state) !== undefined;
-    };
+    const isFailed = ({ kind, spot, ranks }: Request) =>
+      (isRepliesRequest(kind)
+        ? repliesError(ctrl, sourceOf(kind, source), spot, state)
+        : analysisError(ctrl, searchOf(kind, ranks), spot.line, state)) !== undefined;
     return {
       asking: result.requests.filter((request) => !isFailed(request)),
       failed: result.requests.filter(isFailed),
@@ -234,34 +227,20 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   useNeedsPatricia(patricia !== undefined);
   useSearchBehind(stockfish);
   useSearchBehind(patricia);
-  // As text, so the effect runs again only when the positions asked about change.
-  const wanted = JSON.stringify(
-    asking
-      .filter(({ kind }) => isRepliesRequest(kind))
-      .slice(0, REPLIES_AT_ONCE)
-      .map(({ kind, spot }) => ({ kind, spot })),
-  );
-  useEffect(() => {
-    if (!ask || !inFront) return;
-    const stores = replyStores(ctrl, ask.source);
-    // A failure is stored as the answer's error, which ends asking for it.
-    for (const { kind, spot } of JSON.parse(wanted) as Request[])
-      void storeFor(stores, kind)?.ask(spot);
-  }, [ask, ctrl, inFront, wanted]);
+  useAskReplies(ask ? repliesAsks(asking, ask.source) : NO_ASKS);
 
   const failed = worked?.failed ?? NO_REQUESTS;
   return {
     result: worked?.result,
     running: asking.length > 0,
-    // Clearing an answer's error asks for it again: the replies through the effect, Stockfish's
-    // through the manager, which restarts a search that gave up once it is invalidated.
+    // Clearing an answer's error asks for it again: the replies through `useAskReplies`,
+    // Stockfish's through the manager, which restarts a search that gave up once it is invalidated.
     retry:
       ask && failed.length
         ? () => {
-            const stores = replyStores(ctrl, ask.source);
             for (const { kind, spot, ranks } of failed) {
-              const store = storeFor(stores, kind);
-              if (store) void store.again(spot);
+              if (isRepliesRequest(kind))
+                void forgetRepliesError(ctrl, sourceOf(kind, ask.source), spot);
               else void ctrl.invalidate(getAnalysis, searchOf(kind, ranks), spot.line);
             }
           }
@@ -270,21 +249,17 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
 }
 
 const NO_REQUESTS: readonly Request[] = [];
+const NO_ASKS: readonly RepliesAsk[] = [];
 
-/**
- * The stores a run from `source` reads replies from: `replies`, and
- * `estimate` (`estimateSource`) for where too few games reach a position.
- */
-function replyStores(ctrl: Controller, source: ReplySource) {
-  return {
-    replies: replyStore(ctrl, source),
-    estimate: replyStore(ctrl, estimateSource(source)),
-  };
-}
+/** The source a request for replies asks in a run from `source`: `estimateSource` for an estimate. */
+const sourceOf = (kind: 'replies' | 'estimate', source: ReplySource) =>
+  kind === 'estimate' ? estimateSource(source) : source;
 
-/** The store a request of `kind` reads (`replyStores`); undefined for a search. */
-const storeFor = (stores: ReturnType<typeof replyStores>, kind: Request['kind']) =>
-  isRepliesRequest(kind) ? stores[kind] : undefined;
+/** What `requests` ask for replies, in a run from `source`: whom, and where. */
+const repliesAsks = (requests: readonly Request[], source: ReplySource): RepliesAsk[] =>
+  requests.flatMap(({ kind, spot }) =>
+    isRepliesRequest(kind) ? [{ source: sourceOf(kind, source), spot }] : [],
+  );
 
 /**
  * The search that answers a request of `kind` for `ranks` moves: Patricia's,
@@ -302,35 +277,4 @@ function useSearchBehind(request: Request | undefined) {
   useSearch(request && searchOf(request.kind, request.ranks), request?.spot.line ?? null, {
     behind: true,
   });
-}
-
-/**
- * The replies from `source` in the store: those at a spot, whether asking for
- * them failed, asking for them if the store lacks them, and asking again.
- */
-function replyStore(ctrl: Controller, source: ReplySource) {
-  if (source.from === 'maia') {
-    const { rating } = source;
-    return {
-      at: (spot: Spot, state: State<unknown>): SourceReplies | undefined => {
-        const estimate = ctrl.getResponse(getMaiaShares, rating, spot.line, state).data;
-        return estimate && maiaReplies(estimate.shares);
-      },
-      failed: (spot: Spot, state: State<unknown>) =>
-        ctrl.getError(getMaiaShares, rating, spot.line, state) !== undefined,
-      ask: (spot: Spot) => ctrl.fetchIfStale(getMaiaShares, rating, spot.line),
-      again: (spot: Spot) => ctrl.invalidate(getMaiaShares, rating, spot.line),
-    };
-  }
-  const { band } = source;
-  return {
-    at: (spot: Spot, state: State<unknown>): SourceReplies | undefined => {
-      const counted = ctrl.getResponse(getExplorerCounts, band, spot.key, state).data;
-      return counted && repliesFrom(spot.key, counted.counts, MIN_GAMES, counted.total);
-    },
-    failed: (spot: Spot, state: State<unknown>) =>
-      ctrl.getError(getExplorerCounts, band, spot.key, state) !== undefined,
-    ask: (spot: Spot) => ctrl.fetchIfStale(getExplorerCounts, band, spot.key),
-    again: (spot: Spot) => ctrl.invalidate(getExplorerCounts, band, spot.key),
-  };
 }

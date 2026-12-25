@@ -123,6 +123,7 @@ function review(
     pointed: undefined,
     nextMoment: undefined,
     moment,
+    hidden: moment.hidden,
     comparison: ply > 0 ? compareMove(game, ply, learner, new Map()) : undefined,
     goto: () => {},
     point: () => {},
@@ -219,7 +220,6 @@ describe('ReviewPanel', () => {
         move: nf3,
         san: 'Nf3',
         comparison: compareMove(sideGame([...LINE.slice(0, 2), 'g1f3']), 3, 'black', new Map()),
-        hidden: undefined,
         failure: undefined,
         tryAgain: () => {},
       },
@@ -516,16 +516,15 @@ describe('ReviewPanel against the guide', () => {
     leadsAlways: false,
   });
   /** The guide plays 2.Nf3 or 2.Nc3 after 1.e4 e5, so 2.Qh5 leaves it. */
-  const LEFT_AT_QH5: Theory = {
-    departure: { kind: 'left', ply: 2 },
-    step: 'left',
-    list: listOf('White', candidate('g1f3', 'Nf3', true), candidate('b1c3', 'Nc3')),
-    live: undefined,
-    rareShown: false,
+  const LEFT_AT_QH5: Theory = { departure: { kind: 'left', ply: 2 }, step: 'left' };
+  const shownList = (list: GuideList) => ({ list, live: undefined, rareShown: false });
+  const AT_QH5 = {
+    theory: LEFT_AT_QH5,
+    guideList: shownList(listOf('White', candidate('g1f3', 'Nf3', true), candidate('b1c3', 'Nc3'))),
   };
 
   it("lists the lesson's list beside the move, and marks the move that left it", () => {
-    render(review(3, [0, 1, 2, 3], { theory: LEFT_AT_QH5 }), (host) => {
+    render(review(3, [0, 1, 2, 3], AT_QH5), (host) => {
       expect(host.textContent).toContain("White's likely replies");
       expect(button(host, /^Nf3, Book/)).toBeDefined();
       expect(button(host, /^Nc3/)).toBeDefined();
@@ -534,29 +533,52 @@ describe('ReviewPanel against the guide', () => {
   });
 
   it("lists the opportunities' moves with what they do, past the guide too", () => {
-    const theory: Theory = {
-      ...LEFT_AT_QH5,
-      step: 'out',
-      list: {
-        ...listOf('White'),
-        main: undefined,
-        steps: new Map([['g1f3', { kind: 'enters' }]]),
-        stepRows: [candidate('g1f3', 'Nf3')],
-      },
-    };
-    render(review(3, [0, 1, 2, 3], { theory }), (host) => {
+    const guideList = shownList({
+      ...listOf('White'),
+      main: undefined,
+      steps: new Map([['g1f3', { kind: 'enters' }]]),
+      stepRows: [candidate('g1f3', 'Nf3')],
+    });
+    render(review(3, [0, 1, 2, 3], { guideList }), (host) => {
       expect(button(host, /^Nf3, .*Sets the trap/)).toBeDefined();
     });
   });
 
   it('marks the guide move played', () => {
-    const theory: Theory = {
-      ...LEFT_AT_QH5,
-      step: 'in',
-      list: { ...listOf(undefined, candidate('e7e5', 'e5')), played: 'e7e5' },
-    };
-    render(review(2, [0, 1, 2, 3], { theory }), (host) => {
+    const list = { ...listOf(undefined, candidate('e7e5', 'e5')), played: 'e7e5' };
+    render(review(2, [0, 1, 2, 3], { guideList: shownList(list) }), (host) => {
       expect(button(host, /^e5, Played in the game/)).toBeDefined();
+    });
+  });
+
+  it("lists the guide's moves on a side line's move, marked as the line's", () => {
+    const list = {
+      ...listOf(undefined, candidate('e7e5', 'e5'), candidate('c7c5', 'c5')),
+      played: 'c7c5',
+    };
+    const line = ['e2e4', 'c7c5'];
+    const move = { ply: 1, mover: 'black', status: 'waiting' } as const;
+    const side = {
+      from: 1,
+      at: 1,
+      moves: [{ ...move, san: 'c5' }],
+      shown: {
+        move,
+        san: 'c5',
+        comparison: compareMove(sideGame(line), 2, 'black', new Map()),
+        failure: undefined,
+        tryAgain: () => {},
+      },
+    };
+    const instead = jest.fn();
+    const view = { side, instead, guideList: shownList(list) };
+    render(review(1, [0, 1, 2, 3], view), (host) => {
+      expect(button(host, /^c5, Played in your line/)).toBeDefined();
+      act(() => button(host, /^e5/)!.click());
+      expect(instead).toHaveBeenCalledWith('e7e5');
+    });
+    render(review(1, [0, 1, 2, 3], { ...view, hidden: 'until found' }), (host) => {
+      expect(host.textContent).not.toContain('Your candidates');
     });
   });
 
@@ -568,19 +590,19 @@ describe('ReviewPanel against the guide', () => {
       rare: [rare('a2a3', 'a3'), rare('h2h3', 'h3')],
     };
     const showRare = jest.fn();
-    const theory: Theory = { ...LEFT_AT_QH5, step: 'in', list };
-    render(review(3, [0, 1, 2, 3], { theory, showRare }), (host) => {
+    const guideList = shownList(list);
+    render(review(3, [0, 1, 2, 3], { guideList, showRare }), (host) => {
       expect(button(host, /^Qh5, Played in the game/)).toBeDefined();
       act(() => button(host, /^Show 2 rarer replies$/)!.click());
       expect(showRare).toHaveBeenCalledWith(true);
     });
-    render(review(3, [0, 1, 2, 3], { theory: { ...theory, rareShown: true } }), (host) => {
+    render(review(3, [0, 1, 2, 3], { guideList: { ...guideList, rareShown: true } }), (host) => {
       expect(button(host, /^a3/)).toBeDefined();
     });
   });
 
   it("hides the guide's list with Stockfish's moves at the learner's mistake", () => {
-    const view = review(3, [0, 1, 2, 3], { theory: LEFT_AT_QH5 }, { learner: 'white' });
+    const view = review(3, [0, 1, 2, 3], AT_QH5, { learner: 'white' });
     render(
       view,
       (host) => {
@@ -593,7 +615,7 @@ describe('ReviewPanel against the guide', () => {
 
   it('says at the start who left the guide, and goes to that move', () => {
     const goto = jest.fn();
-    const theory: Theory = { ...LEFT_AT_QH5, step: undefined, list: undefined };
+    const theory: Theory = { ...LEFT_AT_QH5, step: undefined };
     render(review(0, [0, 1, 2, 3], { theory, goto }), (host) => {
       act(() => button(host, /^Opponent left the guide with 2\.Qh5\.$/)!.click());
       expect(goto).toHaveBeenCalledWith(3);
@@ -602,13 +624,7 @@ describe('ReviewPanel against the guide', () => {
 
   it('names where the game left the guide at a move past it, and goes there', () => {
     const goto = jest.fn();
-    const theory: Theory = {
-      departure: { kind: 'left', ply: 1 },
-      step: 'out',
-      list: undefined,
-      live: undefined,
-      rareShown: false,
-    };
+    const theory: Theory = { departure: { kind: 'left', ply: 1 }, step: 'out' };
     render(review(3, [0, 1, 2, 3], { theory, goto }), (host) => {
       act(() => button(host, /^You left the guide with 1\.\.\.e5\.$/)!.click());
       expect(goto).toHaveBeenCalledWith(2);

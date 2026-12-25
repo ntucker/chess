@@ -11,7 +11,7 @@ import {
   getAnalysis,
   PositionAnalysis,
 } from '@/resources/analysis';
-import { getMaiaShares } from '@/resources/maia';
+import { estimateKey, getMaiaShares } from '@/resources/maia';
 import { listing } from '@/review/review.fixture';
 
 import { lineKeys } from '@/lesson/select';
@@ -237,7 +237,11 @@ describe('useSetupFinder', () => {
     await analyse(STAFFORD, 'd2d3', 5);
     expect(runs.at(-1)!.running).toBe(true);
     await act(async () => {
-      controllers[0].setError(getMaiaShares, 1500, [...STAFFORD, 'd2d3'], new Error('threw'));
+      controllers[0].setError(
+        getMaiaShares,
+        estimateKey(1500, [...STAFFORD, 'd2d3']),
+        new Error('threw'),
+      );
     });
     // 5.d3 enters a set-up candidate, whose own search is still asked for; once it fails too, the run ends.
     expect(runs.at(-1)!.running).toBe(true);
@@ -274,9 +278,9 @@ describe('useSetupFinder', () => {
   it("asks lichess's explorer for the replies when that is the run's source, never Maia", async () => {
     const counted = { counts: { a7a6: 900, h7h6: 100 }, total: 1000 };
     const asked: [number, string][] = [];
-    jest.spyOn(explorer.getExplorerCounts, 'fetch').mockImplementation(async (band, key) => {
-      asked.push([band, key]);
-      return { band, position: key, ...counted };
+    jest.spyOn(explorer.getExplorerCounts, 'fetch').mockImplementation(async (at) => {
+      asked.push([at.band, at.position]);
+      return { ...at, ...counted };
     });
     await render({ ...ASK, source: { from: 'lichess', band: 1400 } });
     await analyse(STAFFORD, 'd2d3');
@@ -285,9 +289,8 @@ describe('useSetupFinder', () => {
   });
 
   it("asks the band's Maia network where too few of lichess's games reach a position", async () => {
-    jest.spyOn(explorer.getExplorerCounts, 'fetch').mockImplementation(async (band, key) => ({
-      band,
-      position: key,
+    jest.spyOn(explorer.getExplorerCounts, 'fetch').mockImplementation(async (at) => ({
+      ...at,
       counts: { a7a6: 30 },
       total: 40,
     }));
@@ -296,6 +299,24 @@ describe('useSetupFinder', () => {
     // 40 games are too few to judge: the 1400–1599 band's network, Maia 1500, stands in.
     await act(async () => {});
     expect(mockShares).toHaveBeenCalledWith(1500, [...STAFFORD, 'd2d3']);
+  });
+
+  it("reads the counts and the estimate the lesson list's questions brought, asking for neither again", async () => {
+    const after = [...STAFFORD, 'd2d3'];
+    const position = lineKeys(after).at(-1)!;
+    const asks = jest.spyOn(explorer.getExplorerCounts, 'fetch');
+    await render(undefined);
+    await act(async () => {
+      const at = explorer.countsKey(1400, position);
+      const thin = { ...at, counts: { a7a6: 30 }, total: 40 };
+      controllers[0].setResponse(explorer.getBoardCounts, at, thin);
+      const key = estimateKey(1500, after);
+      controllers[0].setResponse(getMaiaShares, key, { ...key, shares: { a7a6: 1 } });
+    });
+    await render({ ...ASK, source: { from: 'lichess', band: 1400 } });
+    await analyse(STAFFORD, 'd2d3');
+    expect(asks).not.toHaveBeenCalled();
+    expect(mockShares).not.toHaveBeenCalledWith(1500, after);
   });
 });
 
