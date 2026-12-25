@@ -2,7 +2,8 @@ import { useDLE, useFetch, useQuery } from '@data-client/react';
 
 import { useInFront } from '@/context/inFront';
 import type { Uci } from '@/lesson/lesson';
-import { lineKeys, type LiveShares } from '@/lesson/select';
+import type { LiveShares } from '@/lesson/rowShares';
+import { lineKeys } from '@/lesson/select';
 import { maiaForBand } from '@/maia/ratings';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { countsKey, getBoardCounts } from '@/resources/explorer';

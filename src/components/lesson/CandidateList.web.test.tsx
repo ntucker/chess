@@ -243,7 +243,7 @@ describe('CandidateList', () => {
     const judged = 'Nf3, Stockfish: Blunder, 2.4 pawns better for you';
     expect(read({ candidates: [mistake], verdicts, opportunities: new Set(['g1f3']) })).toEqual({
       cost: true,
-      label: `${judged}, An opportunity: this mistake gives away 26% of the winning chances`,
+      label: `${judged}. An opportunity: this mistake gives away 26% of the winning chances`,
     });
     // Not yet judged: the dot alone. Not asked: an ordinary row.
     expect(read({ candidates: [mistake], opportunities: new Set(['g1f3']) })).toEqual({
@@ -574,6 +574,38 @@ describe('CandidateList', () => {
       `Plays this move. Percentages: who plays each move`,
       'Plays this move',
     ]);
+  });
+
+  it("says a row's parts in the order it draws them, then in its hint what else they mean", () => {
+    const played = { uci: 'f8b4', book: true, risk: 'sharp' } as const;
+    const row = { ...candidate('f8b4', 'Bb4+'), move: played, share: 0.6 };
+    const read = (host: HTMLElement) => {
+      const button = host.querySelector('[role="button"]')!;
+      return {
+        label: button.getAttribute('aria-label'),
+        hint: host.querySelector(`[id="${button.getAttribute('aria-describedby')}"]`)?.textContent,
+      };
+    };
+    const props = {
+      candidates: [row, SHARED[1]],
+      rare: [],
+      played: 'f8b4',
+      density: 'compact',
+      shareTip: 'Percentages: who plays each move.',
+      marks: new Map([['f8b4', 'seen'] as const]),
+      steps: new Map([['f8b4', { kind: 'leads', to: SET_UP, chance: 0.2 } as const]]),
+      verdicts: new Map([
+        ['f8b4', { quality: 'best', change: { label: '0.0', description: NO_CHANGE }, loss: 0 }],
+      ] as const),
+    } as const;
+    expect(render(props, read)).toEqual({
+      label:
+        'Bb4+, Book move, Stockfish: Best move, Played in the game, sharp, Leads to a trap, ' +
+        'then set up in 20% of games, 60% of games, seen',
+      hint: expect.stringMatching(
+        /^Shows this move on the board\. Book move: .*\. .*set.*\. Percentages: who plays each move$/,
+      ),
+    });
   });
 
   it('shows a row its explanations as keyboard focus lands on it, and not as a click focuses it', () => {
