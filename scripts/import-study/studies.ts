@@ -31,8 +31,9 @@ export interface StudySource {
   readonly recommends?: true;
   /**
    * An interactive study, whose every chapter plays from the first move with
-   * new prompts ("Play d4 again"): a move keeps the notes of the first chapter
-   * that explains it, or the opening's first moves collect one per chapter.
+   * new prompts ("Play d4 again"): a move keeps only the notes of the first
+   * chapter that explains it. Without this, the opening's first moves collect
+   * notes from every chapter.
    */
   readonly replays?: true;
   /**
@@ -322,8 +323,8 @@ const LENIN_ITALIAN_CHAPTERS: Readonly<Record<string, string | undefined>> = {
 
 /**
  * ravenbirb's Vienna Gambit chapters, as variation names. Left out: the section titles, the Fyfe
- * Gambit (3.d4, no Vienna Gambit), the Bongcloud Attack (5.d4 and 6.Ke2, which leaves Black better), and the "Variations in the …" catalogues, which list other third
- * moves by name alone.
+ * Gambit (3.d4, no Vienna Gambit), the Bongcloud Attack (5.d4 and 6.Ke2, which leaves Black
+ * better), and the "Variations in the …" catalogues, which list other third moves by name alone.
  */
 const RAVENBIRB_VIENNA_CHAPTERS: Readonly<Record<string, string | undefined>> = {
   'Starting Position': undefined,
