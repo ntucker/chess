@@ -232,26 +232,18 @@ describe('watchPick', () => {
     expect(onMovePress.mock.calls).toEqual([['e2', 30, 40]]);
   });
 
-  it('notes the pick but reports nothing for another button or shift', () => {
-    const { onMovePress, beforePress, select, press } = setupPick();
-    for (const how of [{ buttons: 2 }, { buttons: 3 }, { shiftKey: true }]) {
-      select(undefined);
-      press();
-      onMovePress.mockClear();
-      select('e2');
-      press(how);
-      expect(onMovePress).not.toHaveBeenCalled();
-      expect(beforePress()).toBe('e2');
-    }
-  });
-
-  it("keeps the first finger's pick when a second one lands", () => {
+  it.each<[string, Partial<PointerEvent>]>([
+    ['a second finger', { isPrimary: false }],
+    ['the right button', { buttons: 2 }],
+    ['a second button', { buttons: 3 }],
+    ['shift', { shiftKey: true }],
+  ])('keeps the pick, and reports nothing, for a press with %s', (_, how) => {
     const { onMovePress, beforePress, select, press } = setupPick();
     select('f2');
     press();
     onMovePress.mockClear();
     select(undefined);
-    press({ isPrimary: false });
+    press(how);
     expect(beforePress()).toBe('f2');
     expect(onMovePress).not.toHaveBeenCalled();
   });

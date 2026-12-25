@@ -10,18 +10,18 @@ type PointerSource = Pick<GlobalEventHandlers, 'addEventListener' | 'removeEvent
 
 /** What `watchPick` knows, and how to stop it. */
 interface PickWatch<S extends string> {
-  /** The square picked as the last press noted started, if one was. */
+  /** The square picked before the last press that could pick or move a piece, if one was. */
   readonly beforePress: () => S | undefined;
   readonly stop: () => void;
 }
 
 /**
- * Notes the square `picked` before each press on `board`, leaving out a second
- * finger's. Chessground reports a press a moment after it has acted on it,
- * when a move has already dropped the pick, so it is read as the press starts:
- * a capture listener on the board's own element runs before chessground's
- * handlers inside it. `onMovePress` hears each press that can play a move,
- * with that square and where the press is.
+ * Notes the square `picked` before each press on `board` that can pick or move
+ * a piece, and tells `onMovePress` that square and where the press is.
+ * Chessground reports a press a moment after it has acted on it, when a move
+ * has already dropped the pick, so it is read as the press starts: a capture
+ * listener on the board's own element runs before chessground's handlers
+ * inside it.
  */
 export function watchPick<S extends string>(
   board: PointerSource,
@@ -30,13 +30,12 @@ export function watchPick<S extends string>(
 ): PickWatch<S> {
   let before: S | undefined;
   const onDown = ({ isPrimary, buttons, shiftKey, clientX, clientY }: PointerEvent) => {
-    // Chessground ignores a second finger, which can land before it has
-    // reported the first one's press and would replace that press's pick.
-    if (!isPrimary) return;
+    // Chessground ignores a second finger, and draws for another button or
+    // shift. Such a press can start before it has reported the last one, so
+    // it must not replace that one's pick.
+    if (!isPrimary || buttons !== 1 || shiftKey) return;
     before = picked();
-    // Chessground plays a move only for a finger or the left button alone,
-    // without shift, which draws an arrow instead.
-    if (buttons === 1 && !shiftKey) onMovePress(before, clientX, clientY);
+    onMovePress(before, clientX, clientY);
   };
   board.addEventListener('pointerdown', onDown, { capture: true });
   return {
