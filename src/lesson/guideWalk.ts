@@ -15,7 +15,7 @@ import { cleanLineEnds, cleanMistakes, countedReplies } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
 import { mistakeLine, withPlayedLines } from './mistakes';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
-import { OPENINGS_ID } from './openings';
+import { openingsId } from './openings';
 import { guideMove } from './select';
 import { uncounted } from './share';
 import { setupTree } from './setupTree';
@@ -62,7 +62,7 @@ const walks = new WeakMap<Lesson, Map<PositionKey, Lesson>>();
  * Worked out again only when a lesson or the tree changes.
  */
 export function sourceWalk(lesson: Lesson, guide: OpportunityGuide, home?: Lesson): Lesson {
-  const booked = home?.id === OPENINGS_ID ? undefined : home;
+  const booked = home?.id === openingsId(lesson.side) ? undefined : home;
   // By what the guide holds: a saved set-up read again from the device is a
   // new object, and a new walk would restart the run. Not by its set-up,
   // which two sources' trees can share.

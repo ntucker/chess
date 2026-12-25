@@ -22,7 +22,7 @@ import { type GameStore, useGame, useShownLine } from '@/game/useGame';
 import { analysisError, searchState, useAnalysis, useSearch } from '@/resources/analysis';
 import { payoffReplies } from '@/opportunity/cue';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
-import { everyMark, hasMark, UNTOUCHED } from '@/progress/progress';
+import { hasMark, marksOf, UNTOUCHED } from '@/progress/progress';
 import { LessonIndexContext } from '@/resources/lesson';
 import { addMark, getProgress } from '@/resources/progress';
 import { useSettings } from '@/settings/SettingsProvider';
@@ -45,7 +45,7 @@ import type { BoardNote } from './mistakes';
 import { walkTraps } from './guideWalk';
 import { walkImpliedEnds } from './impliedEnds';
 import { earnedMark, listMarks, steering } from './marks';
-import { isPicking, pickingMoves } from './openings';
+import { isPicking, pickingMoves, sideLessons } from './openings';
 import { lessonOpponent } from './opponent';
 import type { OpportunityGuide, StepSources } from './opportunityGuide';
 import { samePointer } from './peek';
@@ -98,8 +98,8 @@ export interface Playback {
  * With an opportunity's guide open (`opened`), `walk` is its walk
  * (`guideWalk`): a Practice run plays it in the lesson's place, and Explore
  * marks its positions seen. A saved or found set-up's guide stays open from
- * one lesson into another, so with `walkAnywhere` its marks are every
- * lesson's (`everyMark`). In Explore the candidate list tells what each move
+ * one lesson into another, so with `walkAnywhere` its marks are those of
+ * every lesson of its side (`sideLessons`). In Explore the candidate list tells what each move
  * does for the opened guide's trap and for the other opportunities
  * (`steps`), listing those moves nothing else lists.
  */
@@ -147,11 +147,12 @@ export function useLesson(
     timer = setTimeout(slice);
     return () => clearTimeout(timer);
   }, [lesson]);
+  const index = use(LessonIndexContext);
   const everyProgress = useSuspense(getProgress);
   const progress = everyProgress[lesson.id] ?? UNTOUCHED;
   const walkProgress = useMemo(
-    () => (walkAnywhere ? everyMark(everyProgress) : progress),
-    [walkAnywhere, everyProgress, progress],
+    () => (walkAnywhere ? marksOf(everyProgress, sideLessons(index, lesson.side)) : progress),
+    [walkAnywhere, everyProgress, index, lesson.side, progress],
   );
   const lessonMarks = lesson === walk ? walkProgress : progress;
   // The opponent replies only where `opponentPlays` says; elsewhere the learner picks its move.
@@ -159,14 +160,13 @@ export function useLesson(
   // runs with auto play on can pass every row, not only its most played replies.
   const [{ moves, ply: shownPly }] = store;
   const shownLine = useShownLine(store);
-  // Where the openings are picked, nobody replies: the learner plays both sides.
-  const index = use(LessonIndexContext);
   const view = useMemo(
     () => lessonView({ lesson, line: moves, ply: shownPly, opponent }),
     [lesson, moves, shownPly, opponent],
   );
-  // From an opened guide's set-up on, a Practice run plays the guide, though openings may share
-  // its moves: the opponent replies, and the learner's answers are a quiz, not a choice of opening.
+  // Where the openings are picked, nobody replies: the learner plays both sides. But from an
+  // opened guide's set-up on, a Practice run plays the guide, though openings may share its
+  // moves: the opponent replies, and the learner's answers are a quiz, not a choice of opening.
   const setupPly = walk && opened ? view.keys.indexOf(opened.key) : -1;
   const inSetup = lesson === walk && setupPly >= 0 && shownPly >= setupPly;
   const picking = !inSetup && isPicking(index, lesson.side, shownLine);
@@ -251,7 +251,7 @@ export function useLesson(
   // Where the openings are picked, each row is marked from its lessons'
   // progress and the line ends the index lists, so no lesson loads for it.
   const marks = useMemo(() => {
-    // In a guide's walk its marks from every lesson stand for the lesson's (`walkAnywhere`).
+    // In a guide's walk its marks from its side's lessons stand for the lesson's (`walkAnywhere`).
     const marked = { ...everyProgress, [lesson.id]: lessonMarks };
     return listMarks({ lesson, index, line: shownLine, progress: marked, view, picking });
   }, [picking, index, everyProgress, lessonMarks, lesson, view, shownLine]);

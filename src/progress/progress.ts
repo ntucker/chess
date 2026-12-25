@@ -25,13 +25,10 @@ export const UNTOUCHED: MarkedPositions = { seen: [], passed: [] };
 export const touched = (marks: MarkedPositions = UNTOUCHED) =>
   marks.seen.length > 0 || marks.passed.length > 0;
 
-/**
- * The marks of every lesson together, for the guide of a set-up the learner
- * saved or found: it stays open from one lesson into another, and at the start.
- */
-export const everyMark = (saved: SavedProgress): MarkedPositions => ({
-  seen: Object.values(saved).flatMap(({ seen }) => seen),
-  passed: Object.values(saved).flatMap(({ passed }) => passed),
+/** The marks of `lessons`, by id, together. */
+export const marksOf = (saved: SavedProgress, lessons: readonly string[]): MarkedPositions => ({
+  seen: lessons.flatMap((id) => saved[id]?.seen ?? []),
+  passed: lessons.flatMap((id) => saved[id]?.passed ?? []),
 });
 
 /** Whether `key` has the mark `mark` in `marks`. */

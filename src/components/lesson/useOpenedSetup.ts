@@ -5,7 +5,7 @@ import type { IconAction } from '@/components/IconActions';
 import { keyTurn } from '@/game/replay';
 import { guideWalk, sourceWalk, treeOf } from '@/lesson/guideWalk';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { lessonsAfter, OPENINGS_ID, openingsLesson } from '@/lesson/openings';
+import { lessonsAfter, openingsId, openingsLesson } from '@/lesson/openings';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { type SavedSetup, savedGuide, savedKey, sourceId, withMeasure } from '@/opportunity/saved';
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
@@ -155,15 +155,17 @@ export function useOpenedSetup({
  * The lesson the opportunity `at` was saved or found in, whose guide its
  * measure reads and whose book moves its walk keeps, wherever its guide is
  * open: `shipped`, the openings, or else a lesson that loads. None where its
- * file fails to.
+ * file fails to, or the app no longer has it.
  */
 function useHome(shipped: Lesson, at: OpportunityName | undefined) {
   const index = use(LessonIndexContext);
   const name = at?.from && at.lesson;
   const other = name && name !== shipped.id && isLessonId(name) ? name : null;
   const { data, loading } = useDLE(getLesson, other);
-  const here = name === OPENINGS_ID ? openingsLesson(index, shipped.side) : shipped;
-  return { home: other ? data : here, loading: !!other && loading };
+  const here = name === shipped.id ? shipped : undefined;
+  const openings =
+    name === openingsId(shipped.side) ? openingsLesson(index, shipped.side) : undefined;
+  return { home: data ?? here ?? openings, loading: !!other && loading };
 }
 
 /**

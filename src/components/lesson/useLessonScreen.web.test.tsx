@@ -327,7 +327,7 @@ describe('useLessonScreen', () => {
     // Nothing to save it under yet.
     expect(shown().opportunities!.finder).toMatchObject({ from: 'here', onSave: undefined });
     shown().opportunities!.onGuide(key, 'found');
-    const name = foundIn('openings', key);
+    const name = foundIn('openings-black', key);
     expect(mockPush).toHaveBeenLastCalledWith(opportunityHref(name, off, off.length, 'black'));
     await show(undefined, name);
     expect(shown().opportunities!.opened).toMatchObject({ guide: { key }, bookmark: undefined });
@@ -649,7 +649,7 @@ describe('useLessonScreen', () => {
         walked: { lines: MEASURED.lines! },
         running: false,
       });
-      await mount(<Screen start={start} opportunity={foundIn('openings', key)} />);
+      await mount(<Screen start={start} opportunity={foundIn('openings-black', key)} />);
       await act(async () => shown().settings.onMode('practice'));
       const { practice } = shown().opportunities!.opened!;
       expect(practice!.map(({ move }) => move.san)).toEqual(['Nxf7']);
@@ -729,6 +729,7 @@ describe('useLessonScreen', () => {
         stafford: guideLesson('stafford', 'black', [...NF3, 'Nf6', 'Nxe5', 'Nc6']),
         slav: guideLesson('slav', 'black', [...NF3, 'Nc6', 'd4', 'exd4']),
         'anti-london': guideLesson('anti-london', 'black', [...NF3, 'Nc6', 'Bb5', 'a6']),
+        london: guideLesson('london', 'white', ['d4', 'd5', 'Bf4']),
       };
       const index = lessonIndex(Object.values(lessons)) as LessonIndex<LessonId>;
       const at = keyAfter('e4', 'e5');
@@ -780,7 +781,7 @@ describe('useLessonScreen', () => {
         });
         await show();
         await act(async () => shown().opportunities!.finder.onFind());
-        await show(from === 'saved' ? savedIn('stafford', at) : foundIn('openings', at));
+        await show(from === 'saved' ? savedIn('stafford', at) : foundIn('openings-black', at));
       };
       afterEach(() => {
         mockUseFinder.mockImplementation(() => none);
@@ -809,6 +810,18 @@ describe('useLessonScreen', () => {
           expect(passed()).toEqual(['passed']);
         },
       );
+
+      it('counts no pass of the other side, whose learner played the replies', async () => {
+        const end = keyAfter(...NF3, 'd6');
+        mockProgress = withMark({}, 'openings-white', 'passed', end);
+        mockProgress = withMark(mockProgress, 'london', 'passed', end);
+        await openLine('found', 'd6');
+        await act(async () => shown().settings.onMode('practice'));
+        expect(passed()).toEqual([]);
+        mockProgress = withMark(mockProgress, 'slav', 'passed', end);
+        await dispatched({ type: 'move', uci: e5 });
+        expect(passed()).toEqual(['passed']);
+      });
 
       it.each(['Nf6', 'Nc6'])('passes no answer Explore showed: 2...%s', async (best) => {
         await openLine('found', best);
@@ -922,9 +935,9 @@ describe('useLessonScreen', () => {
             </LessonIndexContext>,
           );
         });
-      await show(foundIn('openings', at));
+      await show(foundIn('openings-black', at));
       const found = shown().opportunities!.opened!.guide;
-      await show(foundIn('openings', at), GUIDED);
+      await show(foundIn('openings-black', at), GUIDED);
       expect(shown().opportunities!.opened).toMatchObject({
         guide: found,
         bookmark: { tip: 'Save' },
@@ -940,7 +953,7 @@ describe('useLessonScreen', () => {
       const start = NXF7.slice(0, 5);
       mockSaved = { slav: [{ ...SEED, gain: 0.1, measured: true }] };
       mockUseFinder.mockReturnValue({ line: start, setups: [MEASURED], running: false });
-      await mount(<Screen start={start} opportunity={foundIn('openings', key)} />);
+      await mount(<Screen start={start} opportunity={foundIn('openings-black', key)} />);
       expect(shown().opportunities!.opened).toMatchObject({
         meters: { gain: MEASURED.gain },
         bookmark: undefined,
@@ -986,7 +999,7 @@ describe('useLessonScreen', () => {
           });
         await show();
         await act(async () => shown().opportunities!.finder.onFind());
-        await show(foundIn('openings', at));
+        await show(foundIn('openings-black', at));
         await act(async () => shown().settings.onMode('practice'));
         await act(async () => shown().header.onRestart!());
         expect(shown().board.game.moves).toEqual([d4, d5]);

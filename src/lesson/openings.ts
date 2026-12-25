@@ -482,8 +482,23 @@ function openingMoves(index: LessonIndex, side: Color): Map<PositionKey, Opening
   );
 }
 
-/** The id of `openingsLesson`, either side's, and of its one variation. */
-export const OPENINGS_ID = 'openings';
+/**
+ * The id of `side`'s `openingsLesson`: one each, since the learner's progress
+ * and finds there are kept under it, and a pass for one side says nothing of
+ * the other's answers.
+ */
+export const openingsId = (side: Color) => `openings-${side}`;
+/** `openingsLesson`'s one variation. */
+const OPENINGS_VARIATION = 'openings';
+
+/**
+ * The lessons that teach `side`, by id, and its openings before one is picked:
+ * those a guide the learner saved or found stays open through.
+ */
+export const sideLessons = (index: LessonIndex, side: Color): readonly string[] => [
+  openingsId(side),
+  ...Object.keys(index).filter((id) => index[id].side === side),
+];
 
 /** `openingsLesson`'s answers: one object each, as a loaded lesson is, since callers keep things by lesson. */
 const openingsLessons = new WeakMap<LessonIndex, Map<string, Lesson>>();
@@ -501,17 +516,17 @@ function makeOpeningsLesson(index: LessonIndex, side: Color): Lesson {
   );
   return {
     format: LESSON_FORMAT,
-    id: OPENINGS_ID,
+    id: openingsId(side),
     title: 'Openings',
     side,
     start: INITIAL_FEN,
     // Its moves are the lessons' lines, so it credits their sources.
     sources: sourcesOf(ofSide),
-    variations: { [OPENINGS_ID]: { name: 'Openings' } },
+    variations: { [OPENINGS_VARIATION]: { name: 'Openings' } },
     positions: Object.fromEntries(
       [...openingMoves(index, side)].map(([key, moves]) => [
         key,
-        { variation: OPENINGS_ID, moves },
+        { variation: OPENINGS_VARIATION, moves },
       ]),
     ),
   };
