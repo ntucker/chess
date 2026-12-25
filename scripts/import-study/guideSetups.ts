@@ -41,11 +41,12 @@ import {
 import { choiceOrder, mergeLines, withAnswers, withBestDefence, withGames } from './setupLines';
 
 /**
- * The most answers one lesson's set-up step asks for (`budgeted`). One set-up
- * took about 12 explorer requests and 50 full searches in one band (7.Ba6 in
- * the London); a book move that enters none takes a few. Not counted: the
- * replies read to order the sources (`setupSources`), even where a set-up
- * needs them too, and the searches of `boardScores`.
+ * How many answers one lesson's set-up step asks for before it starts no more
+ * sources (`budgeted`); it finishes the one it is on. One set-up took about 12
+ * explorer requests and 50 full searches in one band (7.Ba6 in the London); a
+ * book move that enters none takes a few. Not counted: the replies read to
+ * order the sources (`setupSources`), even where a set-up needs them too, and
+ * the searches of `boardScores`.
  */
 export const SETUP_BUDGET = 30_000;
 

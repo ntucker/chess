@@ -38,7 +38,6 @@ import { type Context, type Reply, Walk, walkTo } from '@/opportunity/walk';
 import { bookReach, linesTo, startOf } from './engineCheck';
 import { type FinderHost, inEach, settle } from './finderHost';
 import { settleCounted, type SetupSource } from './guideSetups';
-import { allMoves } from './transpositions';
 
 /**
  * The least share of a band's games where the lesson's picks part that must
@@ -92,12 +91,11 @@ export async function setupSources(
   const mostReach = (key: PositionKey) =>
     beforeParting.has(key) ? 1 : Math.max(...walks.map(({ reach }) => reach(key)));
   const exits = [...exitsOf(walks)].map(([key, line]) => exitSource(lesson, line, mostReach(key)));
-  const lines = linesTo(lesson);
-  const book = [...allMoves(lesson)].flatMap(({ key, move }) => {
-    // No line reaches some positions a study gives.
-    const before = move.book && lines.get(key);
-    return before ? [bookSource([...before.line, move.uci], mostReach(key))] : [];
-  });
+  const book = [...linesTo(lesson)].flatMap(([key, { line }]) =>
+    (lesson.positions[key]?.moves ?? [])
+      .filter((move) => move.book)
+      .map(({ uci }) => bookSource([...line, uci], mostReach(key))),
+  );
   return [...book, ...exits].sort(
     (a, b) =>
       b.reach - a.reach ||
