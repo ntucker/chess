@@ -37,8 +37,8 @@
  * and ideas in <name>-setups.jsonl, and the notes reworded over a wrong play
  * claim in <name>-claims.jsonl. --no-model takes answers
  * from the files only and calls no model; comments missing there keep the
- * importer's notes, and book moves missing there stay unexplained. Only a run
- * with the model rewrites these files with what it used; one without it adds
+ * importer's notes, book moves missing there stay unexplained, and notes
+ * missing there keep their wrong play claim. Only a run with the model rewrites these files with what it used; one without it adds
  * what it asked. Stockfish's evaluations and the explorer's counts go into
  * the stores every lesson shares (./answerStore.ts, committed), so a rerun on
  * any machine books the same moves and writes the same counts.

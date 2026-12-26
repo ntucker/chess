@@ -124,23 +124,28 @@ export function claudeCli<T extends { readonly id: string }, A extends Answer>({
     const system = prompt + addendum;
     const answers = new Map<string, A>();
     const keys = new Map(items.map((item) => [item.id, keyOf(model, system, item)]));
-    const asking: T[] = [];
+    /** The items the file doesn't answer, by key: ones that share a key share an answer, so one is asked. */
+    const asking = new Map<string, T[]>();
+    const answerFromFile = (item: T) => {
+      const answer = cache.get(keys.get(item.id)!)?.answer;
+      if (answer) answers.set(item.id, { ...answer, id: item.id });
+      return answer !== undefined;
+    };
     for (const item of items) {
+      if (answerFromFile(item)) continue;
       const key = keys.get(item.id)!;
-      const cached = cache.get(key)?.answer;
-      if (cached) {
-        answers.set(item.id, { ...cached, id: item.id });
-      } else asking.push(item);
+      asking.set(key, [...(asking.get(key) ?? []), item]);
     }
     if (!callModel) {
       log(
-        `${step}: ${answers.size} answered from ${cacheFile}; ${asking.length} missing there, which stay as the importer left them`,
+        `${step}: ${answers.size} answered from ${cacheFile}; ${items.length - answers.size} missing there, which stay as the importer left them`,
       );
       return answers;
     }
-    const batches = chunks(asking, batch);
+    const first = [...asking.values()].map(([item]) => item);
+    const batches = chunks(first, batch);
     log(
-      `${step}: ${answers.size} cached, asking ${model} about ${asking.length} in ${batches.length} requests`,
+      `${step}: ${answers.size} cached, asking ${model} about ${first.length} in ${batches.length} requests`,
     );
     let done = 0;
     let cost = 0;
@@ -152,8 +157,8 @@ export function claudeCli<T extends { readonly id: string }, A extends Answer>({
         for (const answer of result.answers) {
           if (!asked.has(answer.id)) continue;
           const key = keys.get(answer.id)!;
-          answers.set(answer.id, answer);
           cache.add({ key, answer });
+          asking.get(key)!.forEach(answerFromFile);
         }
       } catch (error) {
         log(

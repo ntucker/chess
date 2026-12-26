@@ -246,7 +246,7 @@ export function misstatesPlay(
   return judged.length > 0 ? judged.includes(true) : undefined;
 }
 
-/** Moves whose games differ by less than this share count as tied: a learner sees no difference. */
+/** Moves whose games differ by no more than this share of the fewer count as tied: a learner sees no difference. */
 const TIE = 0.1;
 
 /** Whether `uci` is the `rank`th most played move of `answer`, ties aside. */
@@ -254,6 +254,6 @@ function ranksAt({ counts }: ExplorerAnswer, uci: Uci, rank: number): boolean {
   const own = counts[uci] ?? 0;
   const playedMoreThan = (games: number) =>
     Object.values(counts).filter((others) => others > games).length;
-  // The second counts the move itself, which is played more than the share of it that ties.
-  return playedMoreThan(own * (1 + TIE)) < rank && rank <= playedMoreThan(own * (1 - TIE));
+  // The second counts the move itself, which is played more than any move it beats.
+  return playedMoreThan(own * (1 + TIE)) < rank && rank <= playedMoreThan(own / (1 + TIE));
 }

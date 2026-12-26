@@ -136,6 +136,10 @@ describe('misstatesPlay', () => {
     expect(misstates('The most common move.', onD4, everyBand(games(500, 470)))).toBe(false);
     expect(misstates('The second most common move.', onD4, everyBand(games(470, 500)))).toBe(false);
     expect(misstates('The second most common move.', onD4, everyBand(games(300, 600)))).toBe(true);
+    // A pair is tied for both moves or for neither.
+    const near = everyBand(games(3507, 3166));
+    expect(misstates('d4 is the most common move.', onD4, near)).toBe(true);
+    expect(misstates('e4 is the second most common move.', onD4, near)).toBe(true);
     expect(misstates('The most common move.', onD4, everyBand(games(500, 400)))).toBe(true);
   });
 

@@ -101,6 +101,16 @@ describe('claudeCli', () => {
     expect(ids(await byWhole.ask(MODELS.convert, [changed]))).toEqual([]);
   });
 
+  it('asks once for items that share a key, and gives each the answer the file keeps', async () => {
+    const cacheFile = await answersFile();
+    const options = { learner: 'black' as const, cacheFile, log, keyOf: () => 'one' };
+    const answers = await claudeCli(options).ask(MODELS.convert, comments);
+    expect(ids(answers)).toEqual(comments.map((comment) => comment.id));
+    expect(lines(cacheFile)).toHaveLength(1);
+    const fromFile = claudeCli({ ...options, callModel: false });
+    expect(await fromFile.ask(MODELS.convert, comments)).toEqual(answers);
+  });
+
   it('answers from the file alone without the model', async () => {
     const cacheFile = await answersFile([comments[0], comments[1]]);
     const bin = process.env.CLAUDE_BIN;
