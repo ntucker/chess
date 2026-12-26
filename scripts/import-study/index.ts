@@ -359,6 +359,7 @@ async function buildWithEngines(
         ...(credited.video && { video: credited.url }),
         ...(writtenFor && { writtenFor }),
         ...(recommends && { recommends }),
+        ...(lichess?.replays && { replays: lichess.replays }),
       })),
     );
   }
