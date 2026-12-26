@@ -115,11 +115,13 @@ function render(
   guide.unmount();
 }
 
-/** The guide's row whose label starts with `label`. */
-const rowIn = (host: HTMLElement, label: string) =>
+/** The button of the guide's row whose label starts with `label`: what the keyboard and screen readers reach. */
+const buttonIn = (host: HTMLElement, label: string) =>
   [...host.querySelectorAll<HTMLElement>('[role="button"]')].find((row) =>
     row.getAttribute('aria-label')?.startsWith(label),
-  )!;
+  );
+/** The row itself, which takes the pointer, its button and contents inside. */
+const rowIn = (host: HTMLElement, label: string) => buttonIn(host, label)?.parentElement!;
 
 describe('OpportunityGuide (plan, piece 7)', () => {
   it('previews a row while a mouse or focus is in the tree, but not under a moving finger', () => {
@@ -134,7 +136,7 @@ describe('OpportunityGuide (plan, piece 7)', () => {
       pointer(rowIn(host, 'Get there'), 'pointermove', 'mouse');
       // The mouse leaving the row for the page leaves the tree too.
       pointer(bg5, 'pointerout', 'mouse');
-      act(() => bg5.focus());
+      act(() => buttonIn(host, '6.Bg5')!.focus());
       act(() => outside.focus());
     });
     outside.remove();
@@ -242,6 +244,32 @@ describe('OpportunityGuide, stepping through a trap family (trap-families, piece
     guide.unmount();
     expect(onPreview.mock.calls).toEqual([[boards[1]], [boards[2]], [boards[0]]]);
     expect(onJump).not.toHaveBeenCalled();
+  });
+
+  it('holds no button inside another, and jumps once from the row, its moves or its button', () => {
+    const onJump = jest.fn<Props['onJump']>();
+    render({ familyOf: FAMILY_OF, onJump }, (host) => {
+      const control = ':is(button, a, [role="button"])';
+      expect(host.querySelector(`${control} ${control}`)).toBeNull();
+      const row = rowIn(host, '6.Nc3');
+      const moves = [...row.querySelectorAll<HTMLElement>('[aria-hidden]')].find(
+        ({ textContent }) => textContent?.startsWith('6.Nc3'),
+      )!;
+      for (const part of [row, moves, buttonIn(host, '6.Nc3')!]) {
+        onJump.mockClear();
+        act(() => part.click());
+        expect(onJump.mock.calls).toEqual([[NC3.path]]);
+      }
+    });
+  });
+
+  it("hands a focus on the row itself, as a click gives it, to its button, and leaves its chip's", () => {
+    render({ familyOf: FAMILY_OF }, (host) => {
+      act(() => rowIn(host, '6.Nc3').focus());
+      expect(document.activeElement).toBe(buttonIn(host, '6.Nc3'));
+      act(() => chipIn(host).focus());
+      expect(document.activeElement).toBe(chipIn(host));
+    });
   });
 
   it('says how many boards share the trap, and which one the board shows', () => {
@@ -422,7 +450,7 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
 
   it("marks the tree's rows outside Practice too", () => {
     render({ marks }, (host) => {
-      expect(rowIn(host, '6.h3').getAttribute('aria-label')).toMatch(/passed in Practice/);
+      expect(buttonIn(host, '6.h3')!.getAttribute('aria-label')).toMatch(/passed in Practice/);
     });
   });
 });

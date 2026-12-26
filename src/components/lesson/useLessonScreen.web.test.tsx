@@ -957,6 +957,7 @@ describe('useLessonScreen', () => {
         await dispatched({ type: 'goto', ply: 3 });
         // 2.Nf3 in Practice, and 3.Nxe5 under it in Explore.
         expect(passed()).toEqual(['passed']);
+        expect(openedAs('branches')).not.toHaveProperty('marks');
         await act(async () => shown().settings.onMode('explore'));
         expect([...openedAs('all').marks.values()]).toEqual(['passed', 'passed']);
       });
