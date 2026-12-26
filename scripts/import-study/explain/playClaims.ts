@@ -102,19 +102,16 @@ const PIECES: Readonly<Record<string, string>> = {
   queen: 'Q',
   king: 'K',
 };
-/** After a move: another one with it, so the note speaks of a set-up or a choice: "Nf3, g3 and Bg2". */
-const WITH_ANOTHER = String.raw`(?:,| and| or| together with) ${NAMED_MOVE}`;
-const NOT_ALONE = new RegExp(`^${WITH_ANOTHER}`);
 /**
  * A rank among the moves, as an adjective: "second most common", "the usual
- * reply", "the common g5" (but not "the usual setup", "a common reply", nor
- * "your usual e6", which is the learner's habit),
- * and "the more popular choice", which is of the moves there are to choose from.
+ * reply" (but not "the usual setup", nor "a common reply"), and "the more
+ * popular choice", which is of the moves there are to choose from.
  */
-const RANKED = new RegExp(
-  String.raw`\b(?:(second|third)[ -])?most (?:common|popular|(?:commonly )?played)\b|(?<=\b(?:the|your) |'s )(?:(usual|common|typical)|more (?:common|popular|commonly played))(?= (?:(?:move|reply|answer|choice|continuation|retreat|try)\b(?! than\b)|(?<!\byour \w+ )${NAMED_MOVE}(?!${WITH_ANOTHER})))`,
-  'gi',
-);
+const RANKED =
+  /\b(?:(second|third)[ -])?most (?:common|popular|(?:commonly )?played)\b|(?<=\b(?:the|your) |'s )(?:(usual|common|typical)|more (?:common|popular|commonly played))(?= (?:move|reply|answer|choice|continuation|retreat|try)\b(?! than\b))/gi;
+/** The first rank right before its move: "the common g5" (but not "your usual e6", which is the learner's habit). */
+const RANKED_NEXT =
+  /(?:\bthe|\b(White|Black)'s) (?:usual|common|typical|more (?:common|popular|commonly played)) $/i;
 const RANKS: Readonly<Record<string, number>> = { second: 2, third: 3 };
 /** Before a rank: another move has it, "less sharp than the usual move", "not the typical answer". */
 const NOT_THIS = /(?:\b(?:than|not)|n't)(?: the)?$/i;
@@ -125,8 +122,8 @@ const NO_ONE_MOVE = /^ (?:mistake|plan|idea|set-?up|\w{3,}s)\b/i;
 const THIS_IS = /(?:^|\b(?:this|which) is )(?:the|your|White's|Black's)$/i;
 /** Before a rank, where the note names no move: another action than the move it is on. */
 const OTHER_ACTION = /\bbut \w+ing\b/i;
-/** Between a rank and the move it names: "reply is", "reply, ", "plays", or nothing. */
-const LEADS_TO_MOVE = /^(?:[^,]*\bis| (?:plays|with)|[^,]*,)? $/;
+/** Between a rank and the move it names: "reply is", "reply, ", "plays". */
+const LEADS_TO_MOVE = /^(?:[^,]*\bis| (?:plays|with)|[^,]*,) $/;
 /** The first rank as an adverb, "plays g5 most often", where no other pattern reads it ("most commonly played", "White almost always"). */
 const MOST_OFTEN =
   /(?<!\b(?:White|Black)(?: will)? )\b(?:most often|most commonly(?! played)|almost always(?! an?))\b/gi;
@@ -138,15 +135,18 @@ const USUALLY =
   /\b(White|Black)(?: will)?(?: almost)? (?:usually|normally|always|most often|most commonly)\b/g;
 /** How far after "usually" its move may stand, in characters: "usually answers by trading knights with". */
 const USUALLY_REACH = 40;
-
+/** After a move: another one with it, so the note speaks of a set-up or a choice: "Nf3, g3 and Bg2". */
+const NOT_ALONE = new RegExp(String.raw`^(?:,| and| or| together with) ${NAMED_MOVE}`);
 /** Right after "usually": a capture in words, "takes the d4 pawn", "takes on e4 with the bishop". */
 const TAKES =
-  /^(?: just)? (?:(?:re)?captures?|takes?|grabs?)(?: (?:your|the|another|an?)(?: free)?(?: ([a-h][1-8]))? (pawn|knight|bishop|rook|queen))?(?: on ([a-h][1-8]))?(?: with the (pawn|knight|bishop|rook|queen|king))?\b/;
+  /^(?: just)? (?:(?:re)?captures?|takes?|grabs?)(?: (?:your|the|another|an?)(?: free)?(?: ([a-h][1-8]))? (pawn|knight|bishop|rook|queen))?(?: on ([a-h][1-8]))?(?: with the (pawn|knight|bishop|rook|queen|king))?(?![\w'])/;
 /** Before a move another is compared with: "is more popular than", "a less common choice than". */
 const COMPARED =
   /\b(more|less) (?:common|popular|often|(?:commonly )?played)(?: \w+)? than (?:the )?$/i;
-/** Before a comparison: it is of the move the note is on, "this is played more often than", ", a less common choice than". */
-const OF_THIS_MOVE = /(?:^|, |\b(?:this|which) is (?:played )?)(?:\w+ly )?(?:an? |the )?$/i;
+/** From the move a comparison is of to it: "is slightly", ", which is", ", a". */
+const COMPARES = /^(?:(?:, which)? is(?: played)?|,)(?: \w+ly)?(?: an?| the)? $/i;
+/** Before a comparison in a clause that names no move but the other: it is of the move the note is on. */
+const THIS_COMPARES = /(?:^|, |\b(?:this|which) is (?:played )?)(?:\w+ly )?(?:an? |the )?$/i;
 
 /** The claims `text` makes about how often a move is played. */
 export function playClaims(text: string): PlayClaim[] {
@@ -155,6 +155,7 @@ export function playClaims(text: string): PlayClaim[] {
     const moves = namedMoves(clause);
     return [
       ...rankedMoves(clause, moves),
+      ...nextRankedMoves(clause, moves),
       ...oftenMoves(clause, moves),
       ...usualMoves(clause, moves),
       ...comparedMoves(clause, moves),
@@ -198,6 +199,15 @@ const rankedMoves = (clause: string, moves: readonly Named[]): PlayClaim[] =>
     return OTHER_ACTION.test(before) || (usual && !THIS_IS.test(before)) ? [] : [claim];
   });
 
+/** The claims of `clause` that rank the move right after them: "the common g5". */
+const nextRankedMoves = (clause: string, moves: readonly Named[]): PlayClaim[] =>
+  moves.flatMap(({ move, start, end }): PlayClaim[] => {
+    const ranked = RANKED_NEXT.exec(clause.slice(0, start));
+    if (!ranked || NOT_ALONE.test(clause.slice(end))) return [];
+    if (NOT_THIS.test(clause.slice(0, ranked.index).trimEnd())) return [];
+    return [{ rank: 1, ...move, ...(ranked[1] && { by: colorOf(ranked[1]) }) }];
+  });
+
 /** The claims of `clause` that a move is played most often. */
 const oftenMoves = (clause: string, moves: readonly Named[]): PlayClaim[] =>
   [...clause.matchAll(MOST_OFTEN)].flatMap((match): PlayClaim[] => {
@@ -238,8 +248,8 @@ const comparedMoves = (clause: string, moves: readonly Named[]): PlayClaim[] =>
     const compared = COMPARED.exec(clause.slice(0, other.start));
     if (!compared) return [];
     const before = clause.slice(0, compared.index);
-    const last = moves.slice(0, n).findLast(({ end }) => IS_THE_MOVE.test(before.slice(end)));
-    if (!last && !OF_THIS_MOVE.test(before)) return [];
+    const last = moves[n - 1];
+    if (!(last ? COMPARES.test(before.slice(last.end)) : THIS_COMPARES.test(before))) return [];
     const move = last?.move ?? {};
     return [
       compared[1].toLowerCase() === 'more'
@@ -371,6 +381,6 @@ function ranksAt({ counts }: ExplorerAnswer, uci: Uci, rank: number): boolean {
   return above < rank && rank <= all.length - below;
 }
 
-/** Whether `answer` has `uci` played more than `than`, ties aside. */
+/** Whether `answer` lets a note say `uci` is played more than `than`: they may tie. */
 const playedMore = ({ counts }: ExplorerAnswer, uci: Uci, than: Uci): boolean =>
   !clearlyMore(counts[than] ?? 0, counts[uci] ?? 0);

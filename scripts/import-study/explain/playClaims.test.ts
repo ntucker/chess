@@ -65,6 +65,7 @@ describe('playClaims', () => {
     // A rank right before its move.
     ['Against the common g5, answer with h4.', [{ rank: 1, san: 'g5' }]],
     ['We start with the more common Nf6.', [{ rank: 1, san: 'Nf6' }]],
+    ["Black's usual d5 follows.", [{ rank: 1, san: 'd5', by: 'black' }]],
     ['This is the Lasker Defense, the more popular choice.', [{ rank: 1 }]],
     // A capture in words.
     [
@@ -84,6 +85,8 @@ describe('playClaims', () => {
     ['Nd4 is slightly more popular than Bb6.', [{ san: 'Nd4', than: { san: 'Bb6' } }]],
     ['A less popular choice than ...a6.', [{ san: 'a6', than: {} }]],
     ['This is played more often than Qe2.', [{ than: { san: 'Qe2' } }]],
+    ['Nf6, which is less common than Nc6.', [{ san: 'Nc6', than: { san: 'Nf6' } }]],
+    ['Black plays Nf6, a more common choice than Nc6.', [{ san: 'Nf6', than: { san: 'Nc6' } }]],
     ['The more popular choice than Bb6.', [{ than: { san: 'Bb6' } }]],
     ['After Nf3 this is more popular than e4.', [{ than: { san: 'e4' } }]],
     // Moves and squares the claim is not about.
@@ -112,8 +115,14 @@ describe('playClaims', () => {
     'White usually lets you take the pawn.',
     'Black usually takes over the center.',
     'Your usual e6 fails here.',
+    'Your more common Nf6 fails here.',
+    'This is not the usual Nf3.',
+    'Nf3 hits the common e5 pawn.',
+    "Black usually takes your knight's defender.",
     'The common Nf3 and d4 setup is solid.',
     'Nf3, g3 and Bg2 are more popular than d4.',
+    'Nf3 is not more common than e4.',
+    'This is not more common than e4.',
     'Nf3 develops, and the bishop move is less popular than Be2.',
     'Castling is more common than taking the bishop.',
     'Black usually goes for Nf6, g6 and Bg7.',
