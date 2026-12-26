@@ -157,9 +157,9 @@ describe('CutTextReveal', () => {
     page.text.style.width = '96px';
     page.lay({ scroll: 180, client: 96 });
     page.point('words', 'mouse');
-    const copy = box()!.querySelector<HTMLElement>('[inert]')!;
-    expect(copy.textContent).toBe(WORDS);
-    expect(copy.style.width).toBe('auto');
+    expect(whole()).toBe(WORDS);
+    expect(box()!.innerHTML).toContain('width: auto');
+    expect(box()!.innerHTML).not.toContain('96px');
     page.end();
   });
 
