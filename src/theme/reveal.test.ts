@@ -19,6 +19,11 @@ describe('revealOffset', () => {
     expect(revealOffset({ y: 150, height: 30 }, viewport)).toBe(120);
   });
 
+  it('shows a row taller than the viewport from its top', () => {
+    expect(revealOffset({ y: 150, height: 90 }, viewport)).toBe(150);
+    expect(revealOffset({ y: 100, height: 90 }, viewport)).toBeUndefined();
+  });
+
   it('leaves a row that already shows whole', () => {
     expect(revealOffset({ y: 110, height: 30 }, viewport)).toBeUndefined();
   });

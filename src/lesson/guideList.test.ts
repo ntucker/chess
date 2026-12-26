@@ -49,7 +49,7 @@ const C5 = uci(...ADVANCE, 'c5');
 const H6 = uci(...ADVANCE, 'h6');
 const STEPS = new Map<string, TrapStep>([
   [C5, { kind: 'leads', to: 'elsewhere' }],
-  [H6, { kind: 'enters' }],
+  [H6, { kind: 'enters', to: 'elsewhere' }],
 ]);
 
 describe('guideList', () => {
