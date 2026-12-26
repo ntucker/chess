@@ -109,7 +109,7 @@ const PIECES: Readonly<Record<string, string>> = {
  */
 const RANKED =
   /\b(?:(second|third)[ -])?most (?:common|popular|(?:commonly )?played)\b|(?<=\b(?:the|your) |'s )(?:(usual|common|typical)|more (?:common|popular|commonly played))(?= (?:move|reply|answer|choice|continuation|retreat|try)\b(?! than\b))/gi;
-/** The first rank right before its move: "the common g5" (but not "your usual e6", which is the learner's habit). */
+/** Another word for the first rank, right before its move: "the common g5" (but not "your usual e6", which is the learner's habit). */
 const RANKED_NEXT =
   /(?:\bthe|\b(White|Black)'s) (?:usual|common|typical|more (?:common|popular|commonly played)) $/i;
 const RANKS: Readonly<Record<string, number>> = { second: 2, third: 3 };
@@ -122,8 +122,8 @@ const NO_ONE_MOVE = /^ (?:mistake|plan|idea|set-?up|\w{3,}s)\b/i;
 const THIS_IS = /(?:^|\b(?:this|which) is )(?:the|your|White's|Black's)$/i;
 /** Before a rank, where the note names no move: another action than the move it is on. */
 const OTHER_ACTION = /\bbut \w+ing\b/i;
-/** Between a rank and the move it names: "reply is", "reply, ", "plays". */
-const LEADS_TO_MOVE = /^(?:[^,]*\bis| (?:plays|with)|[^,]*,) $/;
+/** Between a rank and the move it names: "reply is", "reply, ", "plays", or nothing. */
+const LEADS_TO_MOVE = /^(?:[^,]*\bis| (?:plays|with)|[^,]*,)? $/;
 /** The first rank as an adverb, "plays g5 most often", where no other pattern reads it ("most commonly played", "White almost always"). */
 const MOST_OFTEN =
   /(?<!\b(?:White|Black)(?: will)? )\b(?:most often|most commonly(?! played)|almost always(?! an?))\b/gi;

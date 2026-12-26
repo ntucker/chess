@@ -65,6 +65,7 @@ describe('playClaims', () => {
     // A rank right before its move.
     ['Against the common g5, answer with h4.', [{ rank: 1, san: 'g5' }]],
     ['We start with the more common Nf6.', [{ rank: 1, san: 'Nf6' }]],
+    ['The second most common g5 is calmer.', [{ rank: 2, san: 'g5' }]],
     ["Black's usual d5 follows.", [{ rank: 1, san: 'd5', by: 'black' }]],
     ['This is the Lasker Defense, the more popular choice.', [{ rank: 1 }]],
     // A capture in words.
