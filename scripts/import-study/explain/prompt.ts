@@ -133,7 +133,7 @@ OUTPUT
 A note is {"about": "move", "text": "<sentence>", "ideas": []}.
 
 RULES
-- Drop every claim about how often a move is played, whichever move it is about: no "most common", "main", "usual", "popular", "often", "rarely" or "normally", and no other move put in its place as the common one. "The most common reply, Nf6, hits your e4 pawn" becomes "Nf6 hits your e4 pawn"; "Black usually plays c5 to strike at your center" becomes "Black can play c5 to strike at your center".
+- Drop every claim about how often a move is played, whichever move it is about: no "most common", "main", "usual", "popular", "often", "rarely" or "normally", and no other move put in its place as the common one. "The most common reply, Nf6, hits your e4 pawn" becomes "Nf6 hits your e4 pawn"; "Black usually plays c5 to strike at your center" becomes "Black can play c5 to strike at your center". A count the claim qualified goes with it: "you have two main replies" can't become "you have two replies".
 - Keep everything else the note says, in its own words where they still read well.
 - Add nothing: you don't see the board, so every reason, piece, square and verdict comes from text, original or ideas.
 - When nothing about the move or the position is left without the claim ("This is the most common move here."), use what original says about it, or what ideas draw. When those say nothing either, answer with no notes ("notes": []): the app then shows none.

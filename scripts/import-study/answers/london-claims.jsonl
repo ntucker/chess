@@ -1,4 +1,4 @@
-{"key":"413da9c4e5191a5ad715db0a9b630c6a4d99a761eead93a801dccbef7c0bcce5","answer":{"id":"d9cd611733b4f02e","notes":[{"about":"move","text":"Nf6 answers your d4; other replies come later.","ideas":[]}]}}
-{"key":"4dc8d5b76c0815d2c5279a716dc86c7092b5cf254cb1d6c6bfac8c7880d73c5c","answer":{"id":"8bf1326f5f5afabb","notes":[]}}
-{"key":"55cccafaec8f87dd6cf82cd63678202a7947cd3cf3b1eb01aa3bb9b1d71710bd","answer":{"id":"ba65bdce11680ee5","notes":[]}}
-{"key":"583aff67e7df67247ff05c0c7ad28e600bc2752f439876bc95d28a7f23575544","answer":{"id":"e8a9cc97a15446f4","notes":[{"about":"move","text":"Black's a-pawn steps forward to stop your a-pawn from ever reaching a5.","ideas":[{"type":"purpose","from":"a5","relation":"blocks","targets":["a4"]}]}]}}
+{"key":"2e3ec88f5a4edf162faaf0981f102af2ab5b57c1980bd915aa09cd7bd9e4187e","answer":{"id":"20fe33694693a3f4","notes":[]}}
+{"key":"73163db25a673d0e3a53b46bdbd5e723f2f82cbe4bd682206cd4da8f56cb3c9c","answer":{"id":"c7c7381b7b8d35c6","notes":[{"about":"move","text":"Black's a-pawn stops your a-pawn from advancing.","ideas":[{"type":"purpose","from":"a5","relation":"blocks","targets":["a4"]}]}]}}
+{"key":"8387982196c058313674b97a4b81004ac11dcecea4aa821944a51fbfac012d04","answer":{"id":"4ed3e9568f5b89e5","notes":[]}}
+{"key":"aacc65d033449092976261c5564b1ea23c49e02b06aaf25a3eb738dbce8a3e41","answer":{"id":"c293b016a8baebf2","notes":[{"about":"move","text":"Black can answer your d4 with Nf6; other replies come later.","ideas":[]}]}}

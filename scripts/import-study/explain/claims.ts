@@ -30,7 +30,7 @@ import { PLAY_CLAIMS, PLAY_CLAIMS_REFUSED } from './prompt';
 
 /** One note to reword as the model reads it. */
 export interface ClaimItem {
-  /** Stable across imports: where the note is and its text. */
+  /** Stable across imports: where the note is and all it holds. */
   readonly id: string;
   readonly text: string;
   readonly original?: string;
@@ -138,7 +138,9 @@ const reworded = (note: Note, text: string, model: AiModel): Note => ({
   model,
 });
 
-const noteId = ({ key, uci = '', note }: PlacedNote) => hash(`${key} ${uci} ${note.text}`);
+/** By the whole note, since two in one place can say the same with another original or other drawings. */
+const noteId = ({ key, uci = '', note }: PlacedNote) =>
+  hash(`${key} ${uci} ${JSON.stringify(note)}`);
 
 const placeOf = ({ key, uci }: PlacedNote): NotePlace => ({ pos: parsePositionKey(key)!, uci });
 

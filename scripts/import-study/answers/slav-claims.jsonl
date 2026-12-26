@@ -1,3 +1,3 @@
-{"key":"53d96eb86c177e798c890143a707641e3c5ab6028a9596b11abf6747f433dc1b","answer":{"id":"f9de5208941d368a","notes":[{"about":"move","text":"Bf4 develops White's bishop and delays Nf3.","ideas":[]}]}}
-{"key":"683538e0001549c5b0133ff709494d7d5a297bbedb12c5d024bc6951413d48a1","answer":{"id":"5f17be1f4fde9488","notes":[{"about":"move","text":"Nf3 allows you a completely equal position; White may pick it when playing for a draw.","ideas":[{"type":"evaluation","value":"equal"}]}]}}
-{"key":"c53aad67364cd79d14e68ea166d81885e98df677a207c13ff883fa876a87ff9b","answer":{"id":"92d2f0bf144059de","notes":[{"about":"move","text":"Your queen defends the b7 pawn.","ideas":[]}]}}
+{"key":"3a8f11308c2bfde124a3ffa92976f1c0d4fdaf58b53b1fbfd1fdec2a5a17ab2d","answer":{"id":"17da5572bb6eee3d","notes":[{"about":"move","text":"Nf3 allows a completely equal position.","ideas":[{"type":"evaluation","value":"equal"}]}]}}
+{"key":"5e4f10ccddb072829966b8945e0af2047f1eea8c789a4787a0fe55919c4ab48b","answer":{"id":"cd3570704b1ec7fb","notes":[{"about":"move","text":"Your queen defends the b7 pawn.","ideas":[{"type":"purpose","from":"b6","relation":"defends","targets":["b7"]}]}]}}
+{"key":"eaa2936ed45e90796fe3faf4a4fa4d97662a6bacd16ba376f57415d39f77f913","answer":{"id":"748aef8ee86bae44","notes":[{"about":"move","text":"Bf4 develops White's bishop and delays Nf3.","ideas":[]}]}}

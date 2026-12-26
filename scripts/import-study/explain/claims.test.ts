@@ -112,6 +112,24 @@ describe('correctPlayClaims', () => {
     ]);
   });
 
+  it('keeps apart two notes on one move that say the same', async () => {
+    const twin: Note = { ...WRONG, original: 'The usual one.', ideas: undefined };
+    const reworded = fakeAsk('Your pawn takes the center.');
+    const { lesson } = await correctPlayClaims(lessonWith(WRONG, twin), reworded.ask, explorer);
+    expect(reworded.asked[0].items).toHaveLength(2);
+    expect(notesOf(lesson)).toEqual(
+      [WRONG, twin].map((note) => ({
+        ...note,
+        text: 'Your pawn takes the center.',
+        model: MODELS.retry,
+      })),
+    );
+    // Only the one that draws nothing goes with an empty answer.
+    const empty = await correctPlayClaims(lessonWith(WRONG, twin), fakeAsk('', '').ask, explorer);
+    expect(notesOf(empty.lesson)).toEqual([WRONG]);
+    expect(empty.report).toMatchObject({ wrong: 2, dropped: 1, refused: [{ text: '' }] });
+  });
+
   it('drops a note that says and draws nothing else', async () => {
     const { ask } = fakeAsk('');
     const only: Note = { text: 'This is the most common move.' };

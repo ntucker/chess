@@ -1,9 +1,9 @@
-{"key":"0693aab5a16b27401ab31f25dffaebcdfb9fffc537bab59793b1c165f2f4fcc0","answer":{"id":"99d132199115a9b9","notes":[{"about":"move","text":"Answer g5 with h4 to attack the g5 pawn.","ideas":[{"type":"plan","side":"white","routes":[{"from":"h2","to":"h4","moves":1}],"goals":["g5"]}]}]}}
-{"key":"3524f2bf0203f757e5ea688f3bb8210890c5c444de09e2a5b935d87801b67521","answer":{"id":"01b04d9290b4cc62","notes":[]}}
-{"key":"3ea7888b0d6d1f6431ca90817b6c9fcf883a5735c96e30d03216c020d717d15f","answer":{"id":"2733099c6f41519a","notes":[{"about":"move","text":"Nf3 is the hardest line to prepare for, so avoid it unless you are adequately prepared.","ideas":[]}]}}
-{"key":"77c4ee5d1c69523559d85d1c96c04e70b65d4dff39f4d4ad671cf9176b310fc0","answer":{"id":"8d5268e716776023","notes":[{"about":"move","text":"Black can play g5 to attack your knight; against d6 or Nf6 you can take the center with d4.","ideas":[]}]}}
-{"key":"c98d75685980660ade462941c1e54af4935de737cea9fc95cf503a029411dc2c","answer":{"id":"0d47dab10a15c5b2","notes":[{"about":"move","text":"Black defends the g4 pawn with this knight.","ideas":[{"type":"purpose","from":"f6","relation":"defends","targets":["g4"]}]}]}}
-{"key":"cf9e71d3ed68f07d50b4609c5ec78d5f4bff446c2c66aa83a418af2957b58bb2","answer":{"id":"344abb8a4f294e53","notes":[]}}
-{"key":"d43e37432a4c5e07ac315bd12efc6624af772791703a98d1a2c753f842e64967","answer":{"id":"950e6cd4a2629af8","notes":[]}}
-{"key":"e7ae0d33f713bc7e227205f1ead1185b98184ee70a20d4ed6e0d1a06c7686dbf","answer":{"id":"337b123d4e2ae9b9","notes":[{"about":"move","text":"Black can defend the c6 knight with Nge7, but you would just castle.","ideas":[{"type":"plan","side":"white","routes":[{"from":"e1","to":"g1","moves":1}]}]}]}}
-{"key":"ef9b158d3387b02a66e1cbe7d130c8fd90d5f4ee87c02bcc43f666004d8ad729","answer":{"id":"da0ca44bedf066d3","notes":[]}}
+{"key":"3ff0a5d0105613fdf84929b2a938e1171c21f8e1ed1847be6f48c9676445ae9a","answer":{"id":"23cbb2fddbe6bd5a","notes":[]}}
+{"key":"420522e20541be4d24128d336d7f7da97a2e19732d99dd33f0a9547fd4ebedca","answer":{"id":"72ca9f2df33ce52e","notes":[]}}
+{"key":"6ca25c5f44856541f50a62a0f8e155a6f90e3a9520cb3bf5468928e13e64292c","answer":{"id":"7c190d000440dfe8","notes":[]}}
+{"key":"8b4acac910e8a3e20836855b4ada01e4ee6aac0a59f38fa7ab12de8f77fbb0a5","answer":{"id":"7d7563a119e71ac3","notes":[{"about":"move","text":"Black defends the g4 pawn with this knight.","ideas":[{"type":"purpose","from":"f6","relation":"defends","targets":["g4"]}]}]}}
+{"key":"a876c2b6d25cbd57373d1f391902dbc9ab703a42591cef352752c0206f6804c4","answer":{"id":"9568f0c17db98b63","notes":[{"about":"move","text":"Black can play g5 to attack your knight; against d6 or Nf6, you can take the center with d4.","ideas":[]}]}}
+{"key":"c509d94969dbb043ee4b811251e7f6ceaf74ba8e1f2451458ec1a12220665367","answer":{"id":"096b8b81b8d18534","notes":[{"about":"move","text":"Nf3 is the hardest line to prepare for, so it is not recommended without preparation.","ideas":[]}]}}
+{"key":"dbfefc2729c2099d1cc60b99a45a3af31ca213a446f7c5964080eb4c69032a03","answer":{"id":"c7fab918c53692f1","notes":[{"about":"move","text":"Answer this with h4 to attack the g5 pawn.","ideas":[{"type":"plan","side":"white","routes":[{"from":"h2","to":"h4","moves":1}],"goals":["g5"]}]}]}}
+{"key":"e7b30eccda4bcfffc0ba9309d127e3fc7cad718432977c5744d9b1a09a1bcba1","answer":{"id":"46c457da889ef40c","notes":[{"about":"move","text":"Black can defend the c6 knight with Nge7, but you would just castle.","ideas":[{"type":"plan","side":"white","routes":[{"from":"e1","to":"g1","moves":1}]}]}]}}
+{"key":"f007d6f3f234adef4c5f26248a9c38a6830e8e84b8541efa0dd07d204fba2388","answer":{"id":"a6f7883a12c64eb1","notes":[]}}
