@@ -170,13 +170,12 @@ jobs:
           # Moving the tag would break `git fetch` in clones that have it.
           build="$(date -u '+%Y-%m-%d %H:%M UTC') · ${GITHUB_SHA::7}"
           gh release view "$TAG" > /dev/null 2>&1 \
-            || gh release create "$TAG" --target "$GITHUB_SHA" --title "Android app · $build" --notes ''
+            || gh release create "$TAG" --target "$GITHUB_SHA" --notes ''
           replace "$TAG" "$APK"
           gh release edit "$TAG" --title "Android app · $build" --notes "Built from $GITHUB_SHA."
 
           gh release view "$UPDATE_TAG" > /dev/null 2>&1 \
             || gh release create "$UPDATE_TAG" --target "$GITHUB_SHA" --latest=false \
-              --title "Android app updates · $build" \
               --notes 'What the installed app downloads to update itself. To install the app, take the APK from the "android" release.'
           # Only finished uploads: one that failed midway is uploaded again.
           assets "$UPDATE_TAG" | awk '$2 == "uploaded" { print $3 }' | sort > published.txt

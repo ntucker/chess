@@ -11,10 +11,10 @@
 // is Expo Updates' own (https://docs.expo.dev/technical-specs/expo-updates-1/).
 //
 // The update takes its time and runtime version from the APK, so a phone that
-// installed that APK has nothing to download. Its id is its own: a phone that
-// downloaded this update and then installs the APK runs the download, and by one
-// id expo-updates would take it for the APK's and look in the APK for the boards'
-// pages, which the export and the APK name differently.
+// installed that APK has nothing to download. Its id is its own, not the
+// APK's. A phone that downloads the update and then installs the APK still runs
+// the download; with one id, expo-updates would take that for the APK's own code
+// and load the board's page from the APK, where the file has another name.
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';

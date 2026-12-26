@@ -55,7 +55,8 @@ it("makes the APK's build an update: every exported file, listed by its hash", (
     [code, 'aaa.lesson.gz', 'bbb.html.gz', 'update.json'].sort(),
   );
   const manifest = JSON.parse(readFileSync(join(update, 'update.json'), 'utf8'));
-  expect(manifest.id).not.toBe('an-id');
+  // Its own id, not the APK's.
+  expect(manifest.id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
   expect(manifest).toMatchObject({
     createdAt: '1970-01-01T00:00:00.000Z',
     runtimeVersion: 'a native side',
