@@ -125,23 +125,30 @@ describe('CutTextReveal', () => {
     page.end();
   });
 
-  it('covers a popover that opens under the mouse while cut text shows whole', () => {
+  it('covers each layer the mouse comes to, which is level with it, by coming after it', () => {
     const page = render();
     page.lay({ scroll: 180, client: 120 });
     page.point('words', 'mouse');
     expect(box()!.style.zIndex).toBe(`${FLOATING_Z_INDEX - 1}`);
-    // A popover opens with cut text of its own, under the mouse.
-    const popover = document.body.appendChild(document.createElement('div'));
-    popover.style.zIndex = `${FLOATING_Z_INDEX}`;
-    const text = popover.appendChild(document.createElement('span'));
-    text.style.textOverflow = 'ellipsis';
-    text.textContent = 'Pin that backfires';
-    Object.defineProperty(text, 'scrollWidth', { value: 180 });
-    pointer(text, 'pointerover', 'mouse');
-    expect(whole()).toBe('Pin that backfires');
-    expect(box()!.style.zIndex).toBe(popover.style.zIndex);
-    expect(popover.nextElementSibling).toBe(box());
-    popover.remove();
+    // Two popovers, then a dialog, whose z-index is on a box inside its portal.
+    const layers = [`${FLOATING_Z_INDEX}`, `${FLOATING_Z_INDEX}`, '9999'].map((zIndex, i) => {
+      const portal = document.body.appendChild(document.createElement('div'));
+      const layer = i === 2 ? portal.appendChild(document.createElement('div')) : portal;
+      layer.style.zIndex = zIndex;
+      const part = layer.appendChild(document.createElement('div'));
+      part.style.zIndex = '0';
+      const text = part.appendChild(document.createElement('span'));
+      text.style.textOverflow = 'ellipsis';
+      text.textContent = `Cut text ${i}`;
+      Object.defineProperty(text, 'scrollWidth', { value: 180 });
+      // It opens under the mouse, with no other text between.
+      pointer(text, 'pointerover', 'mouse');
+      expect(whole()).toBe(`Cut text ${i}`);
+      expect(box()!.style.zIndex).toBe(zIndex);
+      expect(portal.nextElementSibling).toBe(box());
+      return portal;
+    });
+    for (const layer of layers) layer.remove();
     page.end();
   });
 

@@ -18,7 +18,7 @@ import { hovers } from '@/pointing';
  * the app's root, so every cut text gets it.
  */
 export function CutTextReveal() {
-  const [text, setText] = useState<HTMLElement>();
+  const [{ text, turn }, setShown] = useState<{ text?: HTMLElement; turn: number }>({ turn: 0 });
   // What shows, for pointer events that come before React renders it.
   const shown = useRef<HTMLElement>(undefined);
   // The cut text the mouse is resting on, until it has rested long enough.
@@ -26,7 +26,7 @@ export function CutTextReveal() {
   const show = (next?: HTMLElement) => {
     stopResting(resting);
     shown.current = next;
-    setText(next);
+    setShown(({ turn }) => ({ text: next, turn: turn + 1 }));
   };
   const onOver = useEffectEvent(({ target, pointerType, buttons }: PointerEvent) => {
     // A drag (a piece on its way to a square) passes over text without resting on it.
@@ -57,10 +57,8 @@ export function CutTextReveal() {
       document.removeEventListener('pointerout', out);
     };
   }, []);
-  if (!text) return null;
-  const zIndex = zIndexOver(text);
-  // A box of its own for each layer: level with a popover, it covers it only by coming after it.
-  return <Whole key={zIndex} text={text} zIndex={zIndex} onGone={() => show(undefined)} />;
+  // A new box for each text comes last in the page, so over the popover the text is in.
+  return text ? <Whole key={turn} text={text} onGone={() => show(undefined)} /> : null;
 }
 
 /** How long a mouse rests on cut text before it shows whole. */
@@ -78,18 +76,10 @@ function stopResting(resting: RefObject<Resting | undefined>) {
 }
 
 /**
- * `text`'s copy, whole, over the page at `zIndex` where `text` is, until the
- * text fits or what holds it scrolls.
+ * `text`'s copy, whole, over the page where `text` is, until the text fits or
+ * what holds it scrolls.
  */
-function Whole({
-  text,
-  zIndex,
-  onGone,
-}: {
-  readonly text: HTMLElement;
-  readonly zIndex: number;
-  readonly onGone: () => void;
-}) {
+function Whole({ text, onGone }: { readonly text: HTMLElement; readonly onGone: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   // Before it paints, so it shows where the text is from its first frame.
@@ -106,7 +96,7 @@ function Whole({
   return createPortal(
     // Fixed to the page, so no box around the text clips it; the mouse goes
     // through it to the page, which says when it leaves the text.
-    <div ref={box} aria-hidden style={{ ...BOX, zIndex }}>
+    <div ref={box} aria-hidden style={{ ...BOX, zIndex: zIndexOver(text) }}>
       <Surface elevation="raised" border="subtle" radius="sm" style={PADDED}>
         <div ref={words} />
       </Surface>
@@ -249,16 +239,19 @@ function roomOf(text: HTMLElement) {
 const EDGE = 8;
 
 /**
- * Over the layer the text is in, but under a tooltip opened on the text: over
- * the page, under Silk's floating layers; or level with a layer floating over
- * the page (a popover, a dialog), which it covers by coming later in the page,
- * as a tooltip opened after it covers it.
+ * Just under Silk's floating layers, or level with the one the text is in (a
+ * popover, a dialog). Of two layers level with each other, the last in the page
+ * covers the other: the box covers the popover, and a tooltip opened later
+ * covers the box (but not one in a dialog, whose tooltips are its own parts).
  */
 function zIndexOver(text: HTMLElement) {
-  let layer: HTMLElement = text;
-  while (layer.parentElement && layer.parentElement !== document.body) layer = layer.parentElement;
-  const z = parseInt(getComputedStyle(layer).zIndex, 10);
-  return Number.isNaN(z) ? PAGE_Z_INDEX : Math.max(PAGE_Z_INDEX, z);
+  let z = PAGE_Z_INDEX;
+  // The outermost z-index is the layer's: any inside it only orders the layer's own parts.
+  for (let node = text.parentElement; node && node !== document.body; node = node.parentElement) {
+    const own = parseInt(getComputedStyle(node).zIndex, 10);
+    if (!Number.isNaN(own)) z = own;
+  }
+  return Math.max(PAGE_Z_INDEX, z);
 }
 
 const PAGE_Z_INDEX = FLOATING_Z_INDEX - 1;
