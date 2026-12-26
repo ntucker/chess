@@ -31,6 +31,7 @@ ICONS = [
     'arrow-back',
     'arrow-forward',
     'arrow-undo',
+    'arrow-up-circle-outline',
     'bookmark',
     'bookmark-outline',
     'bulb-outline',

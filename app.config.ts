@@ -250,44 +250,74 @@ const withNoNavigationBarScrim: ConfigPlugin = (config) =>
   });
 
 /**
- * Time limits for every request the app makes on Android. React Native's
- * networking (OkHttp, through OkHttpClientProvider) sets none, so a request
- * whose connection never opens, or that stops hearing from the server, waits
- * forever. These fail only a silent request: the read and write limits count
- * from the last byte that moved, so a slow download that keeps coming finishes.
- * Both `fetch`es (Expo's, which the app uses, and React Native's) build their
- * clients here; app.config.test.ts fails when an upgrade changes that.
+ * How the app's requests go out on Android: through React Native's networking
+ * (OkHttp, through OkHttpClientProvider). Both `fetch`es (Expo's, which the app
+ * uses, and React Native's) and expo-updates build their clients here;
+ * app.config.test.ts fails when an upgrade changes that.
+ *
+ * - React Native sets no time limits, so a request whose connection never
+ *   opens, or that stops hearing from the server, waits forever. These fail
+ *   only a silent request: the read and write limits count from the last byte
+ *   that moved, so a slow download that keeps coming finishes.
+ * - The app's updates are files on a GitHub release (scripts/make-app-update.mjs),
+ *   which can't set headers. So this adds the one expo-updates needs, the
+ *   version of its protocol (the one it asked for), and unzips the files that
+ *   are gzipped. It downloads them with a plain client of its own: expo-updates'
+ *   headers would tell GitHub an id for this install and the app's last crash,
+ *   React Native's client could send back GitHub's cookies, and a cache would
+ *   only hold a second copy of each file.
  */
-const REQUEST_LIMITS = `
+const REQUESTS = `
   init {
-    OkHttpClientProvider.setOkHttpClientFactory {
-      // React Native's own client (its cookies and 10 MB cache), with OkHttp's
-      // connect limit. A server may think for as long as a game fetch's whole
-      // limit (ANSWER_LIMIT, src/sites/answer.ts) before it answers.
-      OkHttpClientProvider.createClientBuilder(this)
-        .connectTimeout(10, TimeUnit.SECONDS)
+    // OkHttp's own connect limit. A server may think for as long as a game fetch's
+    // whole limit (ANSWER_LIMIT, src/sites/answer.ts) before it answers.
+    fun OkHttpClient.Builder.withLimits() =
+      connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
+    val updates by lazy { OkHttpClient.Builder().withLimits().build() }
+    OkHttpClientProvider.setOkHttpClientFactory {
+      // React Native's own client, with its cookies and 10 MB cache.
+      OkHttpClientProvider.createClientBuilder(this)
+        .withLimits()
+        .addInterceptor { chain ->
+          val request = chain.request()
+          val protocol = request.header("expo-protocol-version")
+          if (protocol == null) return@addInterceptor chain.proceed(request)
+          val answer = updates.newCall(Request.Builder().url(request.url).build()).execute()
+          val update = answer.newBuilder().header("expo-protocol-version", protocol)
+          if (answer.isSuccessful && request.url.encodedPath.endsWith(".gz")) {
+            update.body(GzipSource(answer.body!!.source()).buffer().asResponseBody())
+          }
+          update.build()
+        }
         .build()
     }
   }
 `;
 
-const withRequestLimits: ConfigPlugin = (config) =>
+const withRequests: ConfigPlugin = (config) =>
   withMainApplication(config, (application) => {
     addKotlinCode(application.modResults, 'MainApplication', {
       imports: [
         'com.facebook.react.modules.network.OkHttpClientProvider',
         'java.util.concurrent.TimeUnit',
+        'okhttp3.OkHttpClient',
+        'okhttp3.Request',
+        'okhttp3.ResponseBody.Companion.asResponseBody',
+        'okio.GzipSource',
+        'okio.buffer',
       ],
-      code: REQUEST_LIMITS,
-      marker: 'setOkHttpClientFactory',
+      code: REQUESTS,
+      // A MainApplication made before updates sets a factory too: this one, added
+      // after it, takes its place.
+      marker: 'GzipSource(',
     });
     return application;
   });
 
 const withAndroidNative: ConfigPlugin = (config) =>
-  withRequestLimits(withMainActivityCode(withNoNavigationBarScrim(withLiveFontScale(config))));
+  withRequests(withMainActivityCode(withNoNavigationBarScrim(withLiveFontScale(config))));
 
 /**
  * app.json, plus what uses a color (JSON can't call `oklch()`), and the GitHub
@@ -300,6 +330,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const basePath = process.env.PAGES_BASE_PATH;
   return withAndroidNative({
     ...expo,
+    // Only the APK that .github/workflows/android.yml publishes updates itself:
+    // Play updates its own builds, and any other build is there to run its own code.
+    updates: { ...expo.updates, enabled: process.env.UPDATES_ITSELF === 'true' },
     android: {
       ...expo.android,
       adaptiveIcon: {

@@ -1,11 +1,11 @@
 // For tests only: helpers for the endpoint tests in this folder. Metro bundles
 // only what the app imports, so this never ships.
-import { Controller, NetworkManager } from '@data-client/react';
+import { Controller, type Manager, NetworkManager } from '@data-client/react';
 import { initialState, prepareStore } from '@data-client/react/redux';
 
-/** A fresh Data Client store's controller, as the app's DataProvider gives. */
-export const newController = () =>
-  prepareStore(initialState, () => [new NetworkManager()], Controller).controller;
+/** A fresh Data Client store's controller, as the app's DataProvider gives, with the app's `managers` under test. */
+export const newController = (...managers: Manager[]) =>
+  prepareStore(initialState, () => [...managers, new NetworkManager()], Controller).controller;
 
 /**
  * Waits until a scripted Stockfish, whose commands are recorded in `sent`,

@@ -1,7 +1,9 @@
 # Builds the Android app on every push to main that changes more than
 # Markdown, and publishes it at one fixed address, so a phone installs the
-# newest build from its browser. README.md, under "Android builds", says how
-# to install it.
+# newest build from its browser. An app already installed gets the build by
+# itself, as an update of its code and assets (scripts/make-app-update.mjs),
+# unless the build's native side changed: then it offers the APK. README.md,
+# under "Android builds", says how to install it.
 name: Android
 
 on:
@@ -18,14 +20,19 @@ env:
   # first build's commit, so GitHub keeps showing the first build's date; the
   # title names each build's date and commit instead.
   TAG: android
-  # README.md links to this file on that release.
+  # README.md and src/components/InstallUpdate.tsx link to this file on that release.
   APK: opening-night.apk
+  # The release whose files are the newest build's update; app.json has its address.
+  UPDATE_TAG: android-update
 
 jobs:
   build:
     name: Build the APK
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      # app.config.ts: a branch's APK keeps running the branch's code.
+      UPDATES_ITSELF: ${{ github.ref == 'refs/heads/main' }}
 
     steps:
       - name: Checkout
@@ -73,6 +80,11 @@ jobs:
           "$apksigner" verify --print-certs "$APK" | tee certs.txt
           grep -qi 'SHA-256 digest: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' certs.txt
 
+      - name: Make the update
+        run: |
+          yarn expo export --platform android --output-dir "$RUNNER_TEMP/export"
+          node scripts/make-app-update.mjs "$APK" "$RUNNER_TEMP/export" update
+
       - name: Upload the APK
         uses: actions/upload-artifact@v7
         with:
@@ -80,12 +92,24 @@ jobs:
           path: ${{ env.APK }}
           retention-days: 7
 
+      - name: Upload the update
+        uses: actions/upload-artifact@v7
+        with:
+          name: update
+          path: update
+          retention-days: 7
+
   publish:
-    name: Publish the APK
+    name: Publish the APK and the update
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # One at a time: two would each delete files the other's update lists. All
+    # wait their turn, since by default an older build could take the newest's place.
+    concurrency:
+      group: publish-android
+      queue: max
     permissions:
       actions: read
       contents: write
@@ -98,6 +122,12 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: apk
+
+      - name: Download the update
+        uses: actions/download-artifact@v8
+        with:
+          name: update
+          path: update
 
       # An older run stands down for any newer run on main, which publishes its
       # own build; if that build fails, the link keeps the build before both
@@ -113,22 +143,64 @@ jobs:
             echo "newest=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # Moving the tag would break `git fetch` in clones that have it.
-      - name: Publish to the release
+      # The APK goes first, since an app that can't run the update offers the APK
+      # right away. The update's files come before the manifest that lists them,
+      # and an app may be downloading the update before this one, so its files stay.
+      - name: Publish the APK, then the update
         if: steps.newest.outputs.newest
+        # By name, bash also stops when a command inside a pipe fails.
+        shell: bash
         run: |
-          title="Android app · $(date -u '+%Y-%m-%d %H:%M UTC') · ${GITHUB_SHA::7}"
+          # Inside `$( )` too, where bash otherwise runs on after a failed command.
+          shopt -s inherit_errexit
+
+          # Each file on <release>: its id, state and name.
+          assets() {
+            local release
+            release=$(gh api "repos/$GH_REPO/releases/tags/$1" --jq .id)
+            gh api --paginate "repos/$GH_REPO/releases/$release/assets?per_page=100" \
+              --jq '.[] | "\(.id) \(.state) \(.name)"'
+          }
+
+          # replace <release> <file>: puts the file there in place of the one of
+          # its name. It goes up under another name, then takes its own, so its
+          # address is missing only between the delete and the rename.
+          replace() {
+            local tag=$1 name=${2##*/} old next
+            cp "$2" "next-$name"
+            gh release upload "$tag" "next-$name" --clobber
+            old=$(assets "$tag" | awk -v name="$name" '$3 == name { print $1 }')
+            next=$(assets "$tag" | awk -v name="next-$name" '$2 == "uploaded" && $3 == name { print $1 }')
+            # Delete the live file only once its replacement is listed.
+            [ -n "$next" ]
+            [ -z "$old" ] || gh api -X DELETE "repos/$GH_REPO/releases/assets/$old"
+            gh api -X PATCH "repos/$GH_REPO/releases/assets/$next" -f name="$name" > /dev/null
+          }
+
+          # Moving the tag would break `git fetch` in clones that have it.
+          build="$(date -u '+%Y-%m-%d %H:%M UTC') · ${GITHUB_SHA::7}"
           gh release view "$TAG" > /dev/null 2>&1 \
-            || gh release create "$TAG" --target "$GITHUB_SHA" --title "$title" --notes ''
-          # The new file goes up under another name, then takes the fixed one,
-          # so the link is missing only between the delete and the rename.
-          mv "$APK" "next-$APK"
-          gh release upload "$TAG" "next-$APK" --clobber
-          asset() { gh api "repos/$GH_REPO/releases/tags/$TAG" --jq ".assets[] | select(.name == \"$1\") | .id"; }
-          old=$(asset "$APK")
-          next=$(asset "next-$APK")
-          # Delete the live file only once its replacement is listed.
-          [ -n "$next" ]
-          [ -z "$old" ] || gh api -X DELETE "repos/$GH_REPO/releases/assets/$old"
-          gh api -X PATCH "repos/$GH_REPO/releases/assets/$next" -f name="$APK" > /dev/null
-          gh release edit "$TAG" --title "$title" --notes "Built from $GITHUB_SHA."
+            || gh release create "$TAG" --target "$GITHUB_SHA" --notes ''
+          replace "$TAG" "$APK"
+          gh release edit "$TAG" --title "Android app · $build" --notes "Built from $GITHUB_SHA."
+
+          gh release view "$UPDATE_TAG" > /dev/null 2>&1 \
+            || gh release create "$UPDATE_TAG" --target "$GITHUB_SHA" --latest=false \
+              --notes 'What the installed app downloads to update itself. To install the app, take the APK from the "android" release.'
+          # Each list is whole before anything on the release changes: a read cut
+          # short would take live files for missing or old ones.
+          # Only finished uploads: one that failed midway is uploaded again.
+          assets "$UPDATE_TAG" | awk '$2 == "uploaded" { print $3 }' | sort > published.txt
+          touch previous.json
+          if grep -qx update.json published.txt; then
+            gh release download "$UPDATE_TAG" --pattern update.json --output previous.json --clobber
+          fi
+          files() { jq -r '.launchAsset.url, .assets[].url' "$@" | sort -u; }
+          files update/update.json > next.txt
+          files previous.json update/update.json > kept.txt
+          comm -23 next.txt published.txt | sed 's|^|update/|' > missing.txt
+          comm -13 kept.txt published.txt | { grep -vxE '(next-)?update\.json' || true; } > old.txt
+          xargs -r gh release upload "$UPDATE_TAG" --clobber < missing.txt
+          replace "$UPDATE_TAG" update/update.json
+          gh release edit "$UPDATE_TAG" --title "Android app updates · $build"
+          xargs -r -I{} gh release delete-asset "$UPDATE_TAG" {} --yes < old.txt

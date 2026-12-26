@@ -95,6 +95,8 @@ PAGES_BASE_PATH=/chess yarn check:layout
 
 Every push to `main` that changes more than Markdown also builds the Android app (`.github/workflows/android.yml`) and replaces the APK at https://github.com/ntucker/chess/releases/download/android/opening-night.apk. To install it, open that link on the phone and open the download. The first time, Android asks to allow installs from the browser: tap **Settings**, turn on **Allow from this source**, and go back. Then tap **Update** (or **Install**); if Play Protect warns about an unknown app, choose to install anyway.
 
+After that, the app updates itself. When it opens or comes back to the front, it downloads the newest build's code and assets, only the files that changed, and runs them the next time it starts. When a build changes the app's native side (an Expo upgrade, a new native package, `app.config.ts`), the header shows an arrow button that downloads the APK to install.
+
 Builds are signed with the key in Expo's template, like local release builds, so each one installs over the last and keeps the app's data. A Google Play build is signed with another key: switching to it takes one uninstall.
 
 <!-- factory: Contributing with Claude (process updates merge here; keep both markers) -->

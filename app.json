@@ -7,6 +7,11 @@
     "icon": "./assets/images/icon.png",
     "scheme": "io.github.ntucker.openingnight",
     "userInterfaceStyle": "automatic",
+    "runtimeVersion": { "policy": "fingerprint" },
+    "updates": {
+      "url": "https://github.com/ntucker/chess/releases/download/android-update/update.json",
+      "checkAutomatically": "ON_ERROR_RECOVERY"
+    },
     "android": {
       "package": "io.github.ntucker.openingnight",
       "blockedPermissions": [

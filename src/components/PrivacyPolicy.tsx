@@ -9,7 +9,7 @@ import { SOURCE_URL } from '@/components/SourceLink';
 import { STAGE_MAX } from '@/components/Stage';
 
 /** When the policy below last changed. */
-const UPDATED = 'November 30, 2026';
+const UPDATED = 'December 26, 2026';
 
 const LICHESS_PRIVACY = 'https://lichess.org/privacy';
 
@@ -73,9 +73,11 @@ export function PrivacyPolicy() {
         <Section heading="What the app downloads">
           The engines and lessons run on your device. The Android app comes with them, except Full
           Stockfish, the strongest opponent: the first time you pick it, the app downloads it from
-          this website, which GitHub Pages hosts, and keeps it. On the web, they load from this
-          website like the rest of the page. Like any web server, GitHub may log the address your
-          device connects from when it asks for a file; its{' '}
+          this website, which GitHub Pages hosts, and keeps it. An app installed from GitHub rather
+          than Google Play also asks GitHub for a newer version when it opens, and downloads what
+          changed; it says nothing about you or your device. On the web, they load from this website
+          like the rest of the page. Like any web server, GitHub may log the address your device
+          connects from when it asks for a file; its{' '}
           <ExternalLink url={GITHUB_PRIVACY}>privacy statement</ExternalLink> says how it handles
           that.
         </Section>

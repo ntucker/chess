@@ -16,6 +16,7 @@ import { EnginesWhileNeeded } from '@/engine/demand';
 import { PatriciaHost } from '@/patricia/PatriciaHost';
 import { AccountsSync } from '@/resources/accounts';
 import { AnalysisManager } from '@/resources/analysis';
+import { AppUpdates } from '@/resources/appUpdate';
 import { LichessTokens } from '@/resources/lichessTokens';
 import { ProgressSync } from '@/resources/progress';
 import { SavedSetupsSync } from '@/resources/savedSetups';
@@ -31,14 +32,16 @@ const managers = () => [
   new SavedSetupsSync(),
   new LichessTokens(),
   new AnalysisManager(),
+  new AppUpdates(),
   ...getDefaultManagers(),
 ];
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts(FONT_FILES);
+  const [fontsLoaded, fontsError] = useFonts(FONT_FILES);
   // Native waits under the splash screen; the web page is rendered on the
-  // server and shows fallback fonts until these arrive.
-  if (!fontsLoaded && process.env.EXPO_OS !== 'web') return null;
+  // server and shows fallback fonts until these arrive. An app whose fonts fail
+  // opens without them.
+  if (!fontsLoaded && !fontsError && process.env.EXPO_OS !== 'web') return null;
 
   return (
     // Gesture handler's gestures (the review's graph) work only inside it.
