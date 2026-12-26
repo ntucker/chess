@@ -143,6 +143,8 @@ jobs:
       # and an app may be downloading the update before this one, so its files stay.
       - name: Publish the APK, then the update
         if: steps.newest.outputs.newest
+        # By name, bash also stops when a command inside a pipe fails.
+        shell: bash
         run: |
           # Each file on <release>: its id, state and name.
           assets() {
@@ -177,6 +179,8 @@ jobs:
           gh release view "$UPDATE_TAG" > /dev/null 2>&1 \
             || gh release create "$UPDATE_TAG" --target "$GITHUB_SHA" --latest=false \
               --notes 'What the installed app downloads to update itself. To install the app, take the APK from the "android" release.'
+          # Each list is whole before anything on the release changes: a read cut
+          # short would take live files for missing or old ones.
           # Only finished uploads: one that failed midway is uploaded again.
           assets "$UPDATE_TAG" | awk '$2 == "uploaded" { print $3 }' | sort > published.txt
           touch previous.json
@@ -184,10 +188,11 @@ jobs:
             gh release download "$UPDATE_TAG" --pattern update.json --output previous.json --clobber
           fi
           files() { jq -r '.launchAsset.url, .assets[].url' "$@" | sort -u; }
-          files update/update.json | comm -23 - published.txt | sed 's|^|update/|' \
-            | xargs -r gh release upload "$UPDATE_TAG" --clobber
+          files update/update.json > next.txt
+          files previous.json update/update.json > kept.txt
+          comm -23 next.txt published.txt | sed 's|^|update/|' > missing.txt
+          comm -13 kept.txt published.txt | { grep -vxE '(next-)?update\.json' || true; } > old.txt
+          xargs -r gh release upload "$UPDATE_TAG" --clobber < missing.txt
           replace "$UPDATE_TAG" update/update.json
           gh release edit "$UPDATE_TAG" --title "Android app updates · $build"
-          files previous.json update/update.json | comm -13 - published.txt \
-            | { grep -vxE '(next-)?update\.json' || true; } \
-            | xargs -r -I{} gh release delete-asset "$UPDATE_TAG" {} --yes
+          xargs -r -I{} gh release delete-asset "$UPDATE_TAG" {} --yes < old.txt

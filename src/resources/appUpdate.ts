@@ -4,7 +4,7 @@ import { AppState, type NativeEventSubscription } from 'react-native';
 
 import { downloadUpdate, UPDATES_ITSELF } from '@/files/appUpdate';
 
-/** Brings the app up to date, looking at most once in 10 minutes; true when that takes installing an APK. */
+/** Brings the app up to date, looking again after 10 minutes, or sooner if it failed; true when that takes installing an APK. */
 export const updateApp = new Endpoint(downloadUpdate, {
   name: 'updateApp',
   dataExpiryLength: 10 * 60_000,
