@@ -1,7 +1,9 @@
 # Builds the Android app on every push to main that changes more than
 # Markdown, and publishes it at one fixed address, so a phone installs the
-# newest build from its browser. README.md, under "Android builds", says how
-# to install it.
+# newest build from its browser. An app already installed gets the build by
+# itself, as an update of its code and assets (scripts/make-app-update.mjs),
+# unless the build's native side changed: then it offers the APK. README.md,
+# under "Android builds", says how to install it.
 name: Android
 
 on:
@@ -20,6 +22,8 @@ env:
   TAG: android
   # README.md links to this file on that release.
   APK: opening-night.apk
+  # The release whose files are the newest build's update; app.json has its address.
+  UPDATE_TAG: android-update
 
 jobs:
   build:
@@ -73,6 +77,11 @@ jobs:
           "$apksigner" verify --print-certs "$APK" | tee certs.txt
           grep -qi 'SHA-256 digest: fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c' certs.txt
 
+      - name: Make the update
+        run: |
+          yarn expo export --platform android --output-dir "$RUNNER_TEMP/export"
+          node scripts/make-app-update.mjs "$APK" "$RUNNER_TEMP/export" update
+
       - name: Upload the APK
         uses: actions/upload-artifact@v7
         with:
@@ -80,8 +89,15 @@ jobs:
           path: ${{ env.APK }}
           retention-days: 7
 
+      - name: Upload the update
+        uses: actions/upload-artifact@v7
+        with:
+          name: update
+          path: update
+          retention-days: 7
+
   publish:
-    name: Publish the APK
+    name: Publish the APK and the update
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -99,6 +115,12 @@ jobs:
         with:
           name: apk
 
+      - name: Download the update
+        uses: actions/download-artifact@v8
+        with:
+          name: update
+          path: update
+
       # An older run stands down for any newer run on main, which publishes its
       # own build; if that build fails, the link keeps the build before both
       # until the next push.
@@ -114,7 +136,7 @@ jobs:
           fi
 
       # Moving the tag would break `git fetch` in clones that have it.
-      - name: Publish to the release
+      - name: Publish the APK
         if: steps.newest.outputs.newest
         run: |
           title="Android app · $(date -u '+%Y-%m-%d %H:%M UTC') · ${GITHUB_SHA::7}"
@@ -132,3 +154,33 @@ jobs:
           [ -z "$old" ] || gh api -X DELETE "repos/$GH_REPO/releases/assets/$old"
           gh api -X PATCH "repos/$GH_REPO/releases/assets/$next" -f name="$APK" > /dev/null
           gh release edit "$TAG" --title "$title" --notes "Built from $GITHUB_SHA."
+
+      # After the APK, since an app that can't run the update offers the APK
+      # right away. The files come before the manifest that lists them, and an
+      # app may be downloading the update before this one, so its files stay.
+      - name: Publish the update
+        if: steps.newest.outputs.newest
+        run: |
+          gh release view "$UPDATE_TAG" > /dev/null 2>&1 \
+            || gh release create "$UPDATE_TAG" --target "$GITHUB_SHA" --latest=false \
+              --title 'Android app updates' \
+              --notes 'What the installed app downloads to update itself. To install the app, take the APK from the "android" release.'
+          release=$(gh api "repos/$GH_REPO/releases/tags/$UPDATE_TAG" --jq .id)
+          # Only finished uploads: one that failed midway is uploaded again.
+          gh api --paginate "repos/$GH_REPO/releases/$release/assets?per_page=100" \
+            --jq '.[] | select(.state == "uploaded") | .name' | sort > published.txt
+          files() { jq -r '.launchAsset.url, .assets[].url' "$1" | sort -u; }
+          touch previous.txt
+          if grep -qx update.json published.txt; then
+            gh release download "$UPDATE_TAG" --pattern update.json --output previous.json
+            files previous.json > previous.txt
+          fi
+          files update/update.json > next.txt
+          comm -23 next.txt published.txt | sed 's|^|update/|' \
+            | xargs -r gh release upload "$UPDATE_TAG" --clobber
+          gh release upload "$UPDATE_TAG" update/update.json --clobber
+          { cat previous.txt next.txt; echo update.json; } | sort -u > kept.txt
+          comm -23 published.txt kept.txt \
+            | xargs -r -I{} gh release delete-asset "$UPDATE_TAG" {} --yes
+          gh release edit "$UPDATE_TAG" \
+            --title "Android app updates · $(date -u '+%Y-%m-%d %H:%M UTC') · ${GITHUB_SHA::7}"

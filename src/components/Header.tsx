@@ -6,6 +6,7 @@ import { Image, View } from 'react-native';
 import { BackButton, type BackStep } from '@/components/BackButton';
 import { Eyebrow } from '@/components/Eyebrow';
 import { HeaderButton } from '@/components/HeaderButton';
+import { InstallUpdate } from '@/components/InstallUpdate';
 import { LichessAccount } from '@/components/LichessAccount';
 import { onPlainPress, useGoHome, usePushUnlessNavigating } from '@/components/navigation';
 import { Notation } from '@/components/Notation';
@@ -144,6 +145,7 @@ export function Header({
             <Separator orientation="vertical" style={styles.rule} />
           </Inline>
         )}
+        <InstallUpdate />
         {importsGames ? <ImportButton /> : null}
         <ThemeSwitch wideOnly={narrowButton?.holdsHeaderChoices} />
         <View {...part(Boolean(narrowButton?.holdsHeaderChoices) && 'wide-only')}>

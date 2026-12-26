@@ -16,6 +16,7 @@ import { EnginesWhileNeeded } from '@/engine/demand';
 import { PatriciaHost } from '@/patricia/PatriciaHost';
 import { AccountsSync } from '@/resources/accounts';
 import { AnalysisManager } from '@/resources/analysis';
+import { AppUpdates } from '@/resources/appUpdate';
 import { LichessTokens } from '@/resources/lichessTokens';
 import { ProgressSync } from '@/resources/progress';
 import { SavedSetupsSync } from '@/resources/savedSetups';
@@ -31,6 +32,7 @@ const managers = () => [
   new SavedSetupsSync(),
   new LichessTokens(),
   new AnalysisManager(),
+  new AppUpdates(),
   ...getDefaultManagers(),
 ];
 

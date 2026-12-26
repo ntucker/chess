@@ -31,7 +31,7 @@ export const answeredWithout = (error: unknown) =>
 /**
  * How long a site has to answer, body and all, before its request is given up
  * as unreachable. A browser can wait minutes on a connection that never opens
- * or goes quiet. On Android, REQUEST_LIMITS in app.config.ts fail such a
+ * or goes quiet. On Android, REQUESTS in app.config.ts fails such a
  * connection too, but only once it falls silent: this limit is the one that
  * caps a whole game fetch on both. It covers the body, so it leaves room for a
  * slow phone connection that is still bringing a big chess.com month.
