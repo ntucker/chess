@@ -90,9 +90,9 @@ const THIS_IS = /(?:^|\b(?:this|which) is )(?:the|your|White's|Black's)$/i;
 const OTHER_ACTION = /\bbut \w+ing\b/i;
 /** Between a rank and the move it names: "reply is", "reply, ", "plays". */
 const LEADS_TO_MOVE = /^(?:[^,]*\bis| (?:plays|with)|[^,]*,) $/;
-/** The first rank as an adverb: "plays g5 most often". */
+/** The first rank as an adverb, "plays g5 most often", where no other pattern reads it ("most commonly played", "White almost always"). */
 const MOST_OFTEN =
-  /\b(?:most (?:often|commonly)(?! played)|(?<!\b(?:White|Black) )almost always(?! an?))\b/gi;
+  /\b(?:most often|most commonly(?! played)|(?<!\b(?:White|Black) )almost always(?! an?))\b/gi;
 /** Between a move and an adverb that ranks it: "Qb6 is the move you'll almost always see". */
 const IS_THE_MOVE = /^ is\b[^,]*$/;
 /** An adverb ranks the move the note is on, where it names none: "play this most often", "almost always play this knight move". */

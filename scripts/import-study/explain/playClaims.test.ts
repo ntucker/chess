@@ -37,6 +37,8 @@ describe('playClaims', () => {
       [{ rank: 2, san: 'Bg5' }],
     ],
     ["Qb6 is the move you'll almost always see here.", [{ rank: 1, san: 'Qb6' }]],
+    ['Nf3 is the move most often played.', [{ rank: 1, san: 'Nf3' }]],
+    ['The most often played reply against e4 is c5.', [{ rank: 1, san: 'c5' }]],
     ['Black most often plays g5; against d6 you can take the center.', [{ rank: 1, san: 'g5' }]],
     ['Black must defend the e5 pawn, most commonly with f6.', [{ rank: 1, san: 'f6' }]],
     ['The second most common reply, Qh4, is where the fun begins.', [{ rank: 2, san: 'Qh4' }]],
