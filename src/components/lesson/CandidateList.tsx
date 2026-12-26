@@ -422,11 +422,14 @@ function Row({
   // tooltips only open on a pointer (they take no focus inside the row's button).
   const row = useRef<ComponentRef<typeof View>>(null);
   const [explaining, setExplaining] = useState(false);
-  // Its traps open under it, perhaps past the list's foot: they come into view with it.
+  // Its traps open under it, perhaps past the list's foot: they come into view with it as they
+  // open, but not where the list comes back with them open.
   const [box, keepInView] = useKeepInView();
   const showTraps = useEffectEvent(keepInView);
+  const wasOpen = useRef(opened);
   useEffect(() => {
-    if (opened) showTraps();
+    if (opened && !wasOpen.current) showTraps();
+    wasOpen.current = opened;
   }, [opened]);
 
   const stepText = stepPart && (
@@ -813,7 +816,7 @@ function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words:
     return (
       <View style={STATIC.opened}>
         <View>
-          {next ? <OptionHead option={{ ...odds, move: next }} words={words} /> : null}
+          {next ? <OptionHead move={next} chance={odds.chance} words={words} /> : null}
           <NamedTraps traps={odds.traps} most={NAMED.alone} />
         </View>
       </View>
@@ -831,7 +834,7 @@ function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words:
           ) : null}
           {options.slice(0, NAMED.options).map((option) => (
             <View key={option.move ?? ''} style={reply && STATIC.trap}>
-              <OptionHead option={option} words={words} />
+              <OptionHead move={option.move} chance={option.chance} words={words} />
               <NamedTraps traps={option.traps} most={NAMED.beside} />
             </View>
           ))}
@@ -863,10 +866,10 @@ function More({
 
 /** An option's heading, over a bar of how often it traps the opponent. */
 function OptionHead({
-  option: { move, chance },
+  move,
+  chance,
   words,
-}: {
-  readonly option: TrapOption;
+}: Pick<TrapOption, 'move' | 'chance'> & {
   readonly words: TrapWords;
 }) {
   return (

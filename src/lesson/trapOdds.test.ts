@@ -180,6 +180,21 @@ describe('trapOdds', () => {
     expect(trapOdds(keyAfter(...NF3), rarely, 20).get(uci(...NC6))!.turns).toContain(
       keyAfter(...NC6, 'a3'),
     );
+    // Where every reply traps next to none, one nobody plays still has none.
+    const scarcely = [
+      choice(NF3, 'Nc6'),
+      reply(NC6, 'Bb5', 0.005),
+      reply(NC6, 'Bc4', 0),
+      choice([...NC6, 'Bb5'], 'a6'),
+      choice([...NC6, 'Bc4'], 'Bc5'),
+      reply([...NC6, 'Bb5', 'a6'], 'Bxc6', 1, 'A'),
+      reply([...NC6, 'Bc4', 'Bc5'], 'O-O', 1, 'C'),
+    ];
+    expect(oddsAfter(NF3, 'Nc6', scarcely)).toEqual({
+      next: '...a6',
+      chance: 0.005,
+      traps: { A: 0.005 },
+    });
     const sprung = [...moves, reply(NC6, 'd4', 0.1, 'C')];
     expect(oddsAfter(NF3, 'Nc6', sprung)).toEqual({
       chance: 0.55,

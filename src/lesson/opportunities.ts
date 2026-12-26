@@ -50,7 +50,7 @@ export interface LessonOpportunities {
 
 /** How often the opponent falls into a trap after each guide move at the board: empty without a band. */
 export interface TrapsAhead {
-  /** The positions where the marked mistakes it counts are played. */
+  /** The positions of the marked mistakes the guide's moves lead to, the board's own too, counted or not. */
   readonly traps: ReadonlySet<PositionKey>;
   /** What follows each move, where some counted game falls into one of them (`trapOdds`). */
   readonly odds: ReadonlyMap<Uci, TrapOdds>;
@@ -235,10 +235,10 @@ function rankOpportunities(
       ? NONE.ahead
       : {
           traps: new Set(walk.lines.keys()),
-          // Only counts say how often: past a position the band never measured, nothing is told.
+          // A guess says nothing of how often: no game is counted past one.
           odds: trapOdds(
             walk.start,
-            walk.moves.filter(({ from: at, guessed }) => !guessed || at === walk.start),
+            walk.moves.map((move) => (move.guessed ? { ...move, share: 0 } : move)),
             walk.plies,
           ),
         };

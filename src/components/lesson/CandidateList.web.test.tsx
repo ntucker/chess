@@ -12,12 +12,14 @@ import type { Candidate } from '@/lesson/select';
 import type { TrapChance, TrapOdds } from '@/lesson/trapOdds';
 import { sourceShares } from '@/opportunity/saved';
 import { SettingsProvider } from '@/settings/SettingsProvider';
-import type { Density } from '@/theme/Narrow';
+import { type Density, FadingScroll } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
 
 import { CandidateList } from './CandidateList';
 
 // Its font needs Expo's asset registry too.
+// Jest can't load a stylesheet.
+jest.mock('@/theme/narrow.css', () => ({}));
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
 // Silk's own tests cover how the list moves; these check what the list is told: one
@@ -89,12 +91,19 @@ function mount() {
   const root = createRoot(host);
   return {
     host,
-    show: (props: Props) =>
+    /** Shows the list, in a pane that scrolls where `scrolls`. */
+    show: (props: Props, scrolls = false) =>
       act(() =>
         root.render(
           <SilkProvider theme={themes.dark}>
             <SettingsProvider>
-              <CandidateList {...DEFAULTS} {...props} />
+              {scrolls ? (
+                <FadingScroll>
+                  <CandidateList {...DEFAULTS} {...props} />
+                </FadingScroll>
+              ) : (
+                <CandidateList {...DEFAULTS} {...props} />
+              )}
             </SettingsProvider>
           </SilkProvider>,
         ),
@@ -859,6 +868,34 @@ describe('CandidateList', () => {
         'After h3 (played 30%) If you play ...h5 15% Trap C 15%',
         '1 more reply',
       ]);
+    });
+
+    it('scrolls an opened row into view, but not one the list comes back with', () => {
+      const list = mount();
+      const props = { rare: [], steps: stepsOf(ONE) };
+      const scroller = () =>
+        [...list.host.querySelectorAll<HTMLElement>('*')].find(
+          (element) => getComputedStyle(element).overflowY === 'auto',
+        )!;
+      // jsdom lays nothing out: each element at its place in a pane 200 tall, the row's foot past it.
+      const rects = jest
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          return this === scroller()
+            ? new DOMRect(0, 0, 300, 200)
+            : new DOMRect(0, 150 - scroller().scrollTop, 300, 100);
+        });
+      list.show({ ...props, position: 'a' }, true);
+      press(parts(list.host)[1]);
+      const shown = scroller().scrollTop;
+      expect(shown).toBeGreaterThan(0);
+      scroller().scrollTop = 0;
+      list.show({ ...props, position: 'b' }, true);
+      list.show({ ...props, position: 'a' }, true);
+      expect(parts(list.host)[1].getAttribute('aria-expanded')).toBe('true');
+      expect(scroller().scrollTop).toBe(0);
+      rects.mockRestore();
+      list.unmount();
     });
 
     it('opens one row at a time, and none once the board moves on', () => {

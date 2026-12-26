@@ -34,11 +34,11 @@ export interface TrapChance {
 
 /** What follows a move at the board, the learner playing best for a trap. */
 export interface TrapOdds extends Trapped {
-  /** The learner's next move, as text names it ("...Bc5"), where one serves whatever the opponent replies. */
+  /** The learner's next move, as text names it ("...Bc5"), where one serves every reply told apart (`LEAST_SHARE`). */
   readonly next?: string;
   /** What it splits into, where the learner has more to choose from than `next`; else none. */
   readonly branches: readonly TrapBranch[];
-  /** Every position where the learner plays that next move. */
+  /** Every position where the learner's next move is played, whichever it is. */
   readonly turns: readonly PositionKey[];
 }
 
@@ -55,7 +55,11 @@ export interface TrapOption extends Trapped {
   readonly move?: string;
 }
 
-/** The least share of games a reply must trap, or a further option of the learner's, to be told apart: fewer read "<1%". */
+/**
+ * The least chance that tells a reply or an option of the learner's apart,
+ * as fewer read "<1%": a reply's of all games after the board's move, an
+ * option's of those that get to its turn.
+ */
 const LEAST_SHARE = 0.01;
 
 /** A turn where the learner picks their next move, and how often games get there. */
@@ -93,11 +97,11 @@ export function trapOdds(
       .filter((move) => worth(move, ply) > 0)
       .sort((a, b) => worth(b, ply) - worth(a, ply));
 
-  /** What games at `from`, `ply` moves in, fall into, the learner playing best. */
-  const trappedFrom = (from: PositionKey, ply: number): Trapped => {
+  /** What games at `from`, `start` moves in, fall into, the learner playing best. */
+  const trappedFrom = (from: PositionKey, start: number): Trapped => {
     const trapped = new Map<string, number>();
     let games = new Map([[from, 1]]);
-    for (; games.size; ply++) {
+    for (let ply = start; games.size; ply++) {
       const next = new Map<PositionKey, number>();
       for (const [at, share] of games) {
         const here = movesAt(at);
@@ -126,7 +130,9 @@ export function trapOdds(
       if (trap !== undefined && share > 0) add(sprung, trap, share);
     const now: readonly TrapBranch[] = sprung.size ? [{ options: [addedUp(sprung)] }] : [];
     const often = all.filter((turn) => trapping(turn) >= LEAST_SHARE);
-    const later = (often.length || now.length ? often : all)
+    // Where none does, those that ever trap, unless a trap sprung now says it all.
+    const rarely = now.length ? [] : all.filter((turn) => trapping(turn) > 0);
+    const later = (often.length ? often : rarely)
       .sort((a, b) => trapping(b) - trapping(a))
       .map((turn) => ({
         reply: turn.reply && { move: named(to, turn.reply.uci), share: turn.share },

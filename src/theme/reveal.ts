@@ -17,9 +17,8 @@ export interface Viewport {
 export function revealOffset(frame: Frame, { top, height }: Viewport) {
   if (height <= 0) return undefined;
   if (frame.y < top) return frame.y;
-  const bottom = frame.y + frame.height;
-  if (bottom > top + height) return Math.min(frame.y, bottom - height);
-  return undefined;
+  const down = Math.min(frame.y, frame.y + frame.height - height);
+  return down > top ? down : undefined;
 }
 
 /** A row's box on screen. */
