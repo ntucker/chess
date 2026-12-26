@@ -43,6 +43,7 @@ import {
 import { APP_SEARCH, widerRanks } from '@/stockfish/engine';
 
 import { LOCAL_STORE_ROOT } from './answerStore';
+import type { Evaluate } from './engineCheck';
 import { shareRunning } from './shareRunning';
 import { type MaiaThreads, maiaThreads } from './maia';
 import { type Explorer, type LichessExplorer, lichessExplorer } from './popularity';
@@ -77,6 +78,8 @@ export interface FinderHost {
   readonly answers: Answers;
   /** Gets every answer `requests` asks for. */
   readonly answer: (requests: readonly Request[]) => Promise<void>;
+  /** The app's own search of a position, for a verdict on a move: `answers` doesn't learn it. */
+  readonly evaluate: Evaluate;
   /** Stops the engine. */
   readonly stop: () => void;
 }
@@ -196,6 +199,10 @@ async function hosts(
       // A full search ranks the app's moves, so it stands in only for a sketch that ranks as many.
       return (!ranks && fulls.get(key)) || sketches.get(sketchId(key, ranks))?.value;
     };
+    const evaluate: Evaluate = async (line, key) => {
+      signal?.throwIfAborted();
+      return engine.evaluate(line, key);
+    };
     const search = async ({ kind, spot, ranks: asked }: Request) => {
       signal?.throwIfAborted();
       if (kind === 'patricia') throw new Error('Node has no Patricia');
@@ -242,6 +249,7 @@ async function hosts(
           guideMoves,
         },
         answer,
+        evaluate,
         stop,
       };
     });

@@ -6,7 +6,7 @@ import { withBestPlay, writeSetups } from '@/lesson/finds';
 import type { Lesson, LessonPosition, PositionKey } from '@/lesson/lesson';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { at as reached, repliesOf } from '@/opportunity/opportunity.fixture';
-import { BE2, deeper, known, OPENING } from '@/opportunity/setups.fixture';
+import { answering, BE2, deeper, known, OPENING, stafford } from '@/opportunity/setups.fixture';
 import { type Answers, maiaReplies, type Replies, type Request } from '@/opportunity/walk';
 
 import type { Evaluate } from './engineCheck';
@@ -55,7 +55,7 @@ type Sources = Parameters<typeof setupSources>;
 
 /** `setupSources`' exits alone, as their line and reach. */
 const exitsOf = async (lesson: Lesson, on: readonly FinderHost[], picks: Sources[2]) =>
-  (await setupSources(lesson, on, picks, evenly)).flatMap(({ from, line, reach }) =>
+  (await setupSources(lesson, on, picks)).flatMap(({ from, line, reach }) =>
     from === 'exit' ? [{ line, reach }] : [],
   );
 
@@ -321,7 +321,7 @@ describe('setupSources', () => {
       ['Nf3 d5 g3 Nf6', 'Bg2', true],
     ]);
   const ordered = async (lesson: Lesson, on: readonly FinderHost[], picks: Sources[2] = [[]]) =>
-    (await setupSources(lesson, on, picks, evenly)).map(({ from, line, reach }) => [
+    (await setupSources(lesson, on, picks)).map(({ from, line, reach }) => [
       from,
       line.join(' '),
       Number(reach.toFixed(4)),
@@ -460,8 +460,8 @@ describe('the set-up step past an exit', () => {
 
   it('passes over a set-up past an exit that needs a blunder of ours on the way or to enter it', async () => {
     const entering = async (evaluate: Evaluate) => {
-      const on = RATING_BANDS.map(() => fakeHost(deeper));
-      const sources = await setupSources(exitLesson(), on, [PICK], evaluate);
+      const on = RATING_BANDS.map(() => fakeHost(deeper, [], evaluate));
+      const sources = await setupSources(exitLesson(), on, [PICK]);
       return sources.find(({ from }) => from === 'exit')!.entering(on, () => {}, false);
     };
     // 5...Bc5 enters one set-up, and 6...h5 another past it.
@@ -479,6 +479,36 @@ describe('the set-up step past an exit', () => {
     expect(await entering(losing(bc5.key, 0.19))).toEqual(both);
     // So does a line past a blunder in the guide, before the exit: the engine check judges those.
     expect(await entering(losing(reached(OPENING).key, 0.21))).toEqual(both);
+  });
+
+  it('takes the next best set-up past an exit in place of one a blunder enters', async () => {
+    // 5...Bc5 enters one set-up, 6...h5 another, and past it 7...Qd6 and the worse 7...Qe7 one each.
+    const four = answering(stafford);
+    const castlesIntoMate = (line: string, best: string) => {
+      four.games(line, { [best]: 600, 'O-O': 400 });
+      four.lines(line, [[best, 0.55]]);
+      four.lines(`${line} O-O`, [['Ng4', '#-4']]);
+    };
+    const c3 = `${BE2} h5 c3`;
+    four.lines(BE2, [['h5', 0.55]]);
+    castlesIntoMate(`${BE2} h5`, 'c3');
+    four.lines(c3, [
+      ['Qd6', 0.55],
+      ['Qe7', 0.6],
+    ]);
+    for (const queen of ['Qd6', 'Qe7']) castlesIntoMate(`${c3} ${queen}`, 'Nd2');
+    const entering = async (evaluate: Evaluate) => {
+      const on = [fakeHost(four.answers, [], evaluate)];
+      const sources = await setupSources(exitLesson(), on, [PICK]);
+      return sources.find(({ from }) => from === 'exit')!.entering(on, () => {}, false);
+    };
+    const [bc5, h5, qd6, qe7] = [`${OPENING} d3 Bc5`, `${BE2} h5`, `${c3} Qd6`, `${c3} Qe7`].map(
+      reached,
+    );
+    expect(await entering(evenly)).toEqual([bc5.line, h5.line, qd6.line]);
+    const blunderingQd6: Evaluate = async (_, at) =>
+      settledAnalysis({ score: at === qd6.key ? 1 : 0.5, pawns: 0 });
+    expect(await entering(blunderingQd6)).toEqual([bc5.line, h5.line, qe7.line]);
   });
 
   it('measures the same with scouts, which ask ahead in every band', async () => {

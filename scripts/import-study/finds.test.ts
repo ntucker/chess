@@ -19,6 +19,7 @@ import { known, OPENING } from '@/opportunity/setups.fixture';
 import { walkTo } from '@/opportunity/walk';
 
 import type { FinderHost } from './finderHost';
+import { evenly } from './finderHost.fixture';
 import { addPathCounts, gainByBand, type LessonFind, recountCounted, withFinds } from './finds';
 import { at, testLesson } from './fixture';
 import { type Explorer } from './popularity';
@@ -348,7 +349,12 @@ describe('gainByBand', () => {
       const games = band === thin ? MIN_GAMES - 1 : MIN_GAMES;
       return { counts: { f6e4: games }, total: games };
     };
-    const host: FinderHost = { answers: known, answer: async () => {}, stop: () => {} };
+    const host: FinderHost = {
+      answers: known,
+      answer: async () => {},
+      evaluate: evenly,
+      stop: () => {},
+    };
 
     const [estimated, ...counted] = await gainByBand(host, cue, explorer);
     // Maia's players miss the mate some of the time; the counted games never do.

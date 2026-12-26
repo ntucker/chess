@@ -39,7 +39,7 @@ import { type Limits, LIMITS, LIVE_SETUP_LIMITS } from '@/opportunity/limits';
 import { estimateSetups } from '@/opportunity/setups';
 import { type Context, type Reply, Walk, walkTo } from '@/opportunity/walk';
 
-import { type Evaluate, playsBlunder } from './engineCheck';
+import { playsBlunder } from './engineCheck';
 import { bookReach, linesTo, startOf } from './lessonWalk';
 import { type FinderHost, inEach, settle } from './finderHost';
 import { settleCounted, type SetupSource } from './guideSetups';
@@ -72,14 +72,11 @@ const EXIT_LIMITS: Partial<Limits> = { ...LIVE_SETUP_LIMITS, maxPlies: 10, sketc
  * positions before they part, and a book move at a position the walks don't
  * get to counts as reached by none. The walks' answers aren't budgeted: the
  * popularity step asked for all but a few hundred of them, at the guide's ends.
- * `evaluate`, the app's own search, tells our blunders past an exit as the app
- * labels them; its searches aren't budgeted either.
  */
 export async function setupSources(
   lesson: Lesson,
   hosts: readonly FinderHost[],
   picks: readonly (readonly Uci[])[],
-  evaluate: Evaluate,
 ): Promise<SetupSource[]> {
   const root = beforePicking(picks);
   const afterPicks = bookReach(
@@ -98,9 +95,7 @@ export async function setupSources(
   const beforeParting = new Set(lineKeys(root, startOf(lesson)));
   const mostReach = (key: PositionKey) =>
     beforeParting.has(key) ? 1 : Math.max(...walks.map(({ reach }) => reach(key)));
-  const exits = [...exitsOf(walks)].map(([key, line]) =>
-    exitSource(lesson, line, mostReach(key), evaluate),
-  );
+  const exits = [...exitsOf(walks)].map(([key, line]) => exitSource(lesson, line, mostReach(key)));
   const book = [...linesTo(lesson)].flatMap(([key, { line }]) =>
     (lesson.positions[key]?.moves ?? [])
       .filter((move) => move.book)
@@ -123,17 +118,11 @@ const bookSource = (line: readonly Uci[], reach: number): SetupSource => ({
   entering: async () => [line],
 });
 
-const exitSource = (
-  lesson: Lesson,
-  line: readonly Uci[],
-  reach: number,
-  evaluate: Evaluate,
-): SetupSource => ({
+const exitSource = (lesson: Lesson, line: readonly Uci[], reach: number): SetupSource => ({
   from: 'exit',
   line,
   reach,
-  entering: (hosts, asking, together) =>
-    candidates(lesson, line, evaluate, hosts, asking, together),
+  entering: (hosts, asking, together) => candidates(lesson, line, hosts, asking, together),
 });
 
 /**
@@ -207,13 +196,13 @@ function walkBand(
 /**
  * The set-ups the live list's estimate names past `exit` in each band of
  * `hosts`, the best `EXIT_CANDIDATES` of each by score that need no blunder of
- * ours (`playsBlunder`), each as the line from the start through its entering
- * move, in the bands' order, once each (`SetupSource.entering`).
+ * ours (`playsBlunder`, by the app's own search, which isn't budgeted), each as
+ * the line from the start through its entering move, in the bands' order, once
+ * each (`SetupSource.entering`).
  */
 async function candidates(
   lesson: Lesson,
   exit: readonly Uci[],
-  evaluate: Evaluate,
   hosts: readonly FinderHost[],
   asking: (missing: number) => void,
   together: boolean,
@@ -233,13 +222,13 @@ async function candidates(
     ),
   );
   const lines = new Map<string, Uci[]>();
-  for (const { setups } of estimates) {
+  for (const [band, { setups }] of estimates.entries()) {
     let kept = 0;
     // The estimate lists its set-ups best first.
     for (const { line } of setups) {
       if (kept === EXIT_CANDIDATES) break;
       const whole = [...exit, ...line];
-      if (await playsBlunder(lesson, whole, exit.length, evaluate)) continue;
+      if (await playsBlunder(lesson, whole, exit.length, hosts[band].evaluate)) continue;
       lines.set(whole.join(' '), whole);
       kept++;
     }

@@ -4,6 +4,7 @@ import { parsePosition, positionKey } from '@/game/replay';
 import type { Answers, Request } from '@/opportunity/walk';
 
 import { bandHosts, type FinderHost, settle } from './finderHost';
+import { evenly } from './finderHost.fixture';
 import { testLesson } from './fixture';
 import type { Explorer } from './popularity';
 
@@ -17,6 +18,7 @@ function fakeHost() {
       rounds.push(requests.map(({ spot }) => spot.key));
       requests.forEach(({ spot }) => known.add(spot.key));
     },
+    evaluate: evenly,
     stop: () => {},
   };
   return { host, known, rounds };
@@ -53,7 +55,12 @@ describe('settle', () => {
   });
 
   it('throws when the value asks again for an answer the host just gave', async () => {
-    const host: FinderHost = { answers: {} as Answers, answer: async () => {}, stop: () => {} };
+    const host: FinderHost = {
+      answers: {} as Answers,
+      answer: async () => {},
+      evaluate: evenly,
+      stop: () => {},
+    };
     await expect(settle(host, (ask) => ask(request('a')))).rejects.toThrow('asks again');
   });
 });

@@ -10,7 +10,7 @@ import { known, OPENING } from '@/opportunity/setups.fixture';
 import { type Answers, type Request } from '@/opportunity/walk';
 
 import { at, blackLine, testLesson } from './fixture';
-import { evenly, fakeHost, setupStep } from './finderHost.fixture';
+import { fakeHost, setupStep } from './finderHost.fixture';
 import { boardScores, measureSources } from './guideSetups';
 import { setupSources } from './setupSources';
 
@@ -119,7 +119,7 @@ describe('measureSources', () => {
   it("counts lichess's replies and full searches toward the budget, not sketches or Maia's estimates", async () => {
     const heard: Request[] = [];
     const on = hosts(heard);
-    const sources = await setupSources(staffordLesson(), on, picks, evenly);
+    const sources = await setupSources(staffordLesson(), on, picks);
     // The replies asked for to order the sources aren't counted, nor asked for again.
     const ordering = heard.splice(0);
     expect(ordering.some(({ kind }) => kind === 'replies')).toBe(true);
@@ -132,7 +132,7 @@ describe('measureSources', () => {
   it('measures the same with scouts, which ask ahead for every book move in every band', async () => {
     const heard: Request[] = [];
     const lesson = staffordLesson();
-    const sources = await setupSources(lesson, hosts(), picks, evenly);
+    const sources = await setupSources(lesson, hosts(), picks);
     const alone = await measureSources(lesson, sources, hosts(heard), { budget: Infinity });
     const scouted: Request[] = [];
     const signals: AbortSignal[] = [];
@@ -184,7 +184,7 @@ describe('measureSources', () => {
 
   it('measures the most reached source first, and skips the rest once the budget is spent', async () => {
     const picked = [reached(OPENING).line];
-    const sources = await setupSources(staffordLesson(), hosts(), picked, evenly);
+    const sources = await setupSources(staffordLesson(), hosts(), picked);
     const { setups, skipped } = await measureSources(staffordLesson(), sources, hosts(), {
       budget: 1,
     });
