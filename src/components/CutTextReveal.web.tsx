@@ -216,6 +216,7 @@ const INHERITED = [
 const UNCUT = {
   display: 'block',
   overflow: 'visible',
+  width: 'auto',
   maxWidth: 'none',
   whiteSpace: 'normal',
   textOverflow: 'clip',

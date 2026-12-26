@@ -152,6 +152,17 @@ describe('CutTextReveal', () => {
     page.end();
   });
 
+  it('lets the words of text with a width of its own run on past it', () => {
+    const page = render();
+    page.text.style.width = '96px';
+    page.lay({ scroll: 180, client: 96 });
+    page.point('words', 'mouse');
+    const copy = box()!.querySelector<HTMLElement>('[inert]')!;
+    expect(copy.textContent).toBe(WORDS);
+    expect(copy.style.width).toBe('auto');
+    page.end();
+  });
+
   it('shows nothing more of text that fits', () => {
     const page = render();
     page.lay({ scroll: 120, client: 120 });
