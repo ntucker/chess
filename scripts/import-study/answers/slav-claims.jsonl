@@ -1,0 +1,3 @@
+{"key":"051a6f17a02eab73ed7ecbf3a92d09da7259a0b2e65b16bf21b794e89f63ac82","answer":{"id":"748aef8ee86bae44","notes":[{"about":"move","text":"Bf4 develops White's bishop and delays Nf3.","ideas":[]}]}}
+{"key":"756137b9c8a8ee892b4926cb8f50cb8b6f974d72976e6f74020f033241ab556b","answer":{"id":"17da5572bb6eee3d","notes":[{"about":"move","text":"Nf3 allows a completely equal position.","ideas":[{"type":"evaluation","value":"equal"}]}]}}
+{"key":"d8fd3a8a4b9e464fc3215269d2f92aa9774fca2a4b751c5c75401850835f9774","answer":{"id":"cd3570704b1ec7fb","notes":[{"about":"move","text":"Your queen defends the b7 pawn.","ideas":[{"type":"purpose","from":"b6","relation":"defends","targets":["b7"]}]}]}}

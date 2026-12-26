@@ -687,11 +687,15 @@ const STUDY_MENTION =
 /** Whether note `text` points to the study it came from. */
 export const pointsToStudy = (text: string) => STUDY_MENTION.test(text);
 
+/** What is wrong with `note`'s text, or undefined. */
+export const noteTextProblem = ({ generated, text }: Pick<Note, 'generated' | 'text'>) =>
+  (generated ? generatedTextProblem : guideTextProblem)(text);
+
 /**
- * What is wrong with a note's text, or undefined: empty, too long, written in
- * notation, or pointing to the study.
+ * What is wrong with any note's text, or undefined: empty, too long, written
+ * in notation, or pointing to the study.
  */
-function noteTextProblem(text: string): string | undefined {
+function guideTextProblem(text: string): string | undefined {
   const length = lengthProblem(text, MAX_NOTE_WORDS);
   if (length) return length;
   const notation = notationProblem(text);
@@ -752,10 +756,10 @@ const WHO_IS_BETTER = new RegExp(
 
 /**
  * What is wrong with a generated note's text (`Note.generated`), or undefined: what is wrong
- * with any note's (`noteTextProblem`), or saying who is better, which no guide stands behind.
+ * with any note's (`guideTextProblem`), or saying who is better, which no guide stands behind.
  */
 export const generatedTextProblem = (text: string) =>
-  noteTextProblem(text) ?? whoIsBetterProblem(text);
+  guideTextProblem(text) ?? whoIsBetterProblem(text);
 
 /** Why `text` says who is better, or undefined. */
 const whoIsBetterProblem = (text: string) =>
@@ -830,7 +834,7 @@ function checkNotes(
 }
 
 function checkNote(lesson: Lesson, note: Note, pos: Chess, path: string, report: Report) {
-  const wording = (note.generated ? generatedTextProblem : noteTextProblem)(note.text);
+  const wording = noteTextProblem(note);
   if (wording) report(`${path}.text`, wording);
   if (note.generated && note.original !== undefined)
     report(`${path}.original`, 'is on a generated note, which no guide wrote');

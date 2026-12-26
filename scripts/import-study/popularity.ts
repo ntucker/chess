@@ -39,6 +39,13 @@ export interface ExplorerAnswer {
 /** The explorer for one position and band. */
 export type Explorer = (key: PositionKey, band: number) => Promise<ExplorerAnswer>;
 
+/** `explorer`'s answers at `key`, one per rating band. */
+export async function bandAnswers(explorer: Explorer, key: PositionKey): Promise<ExplorerAnswer[]> {
+  const answers: ExplorerAnswer[] = [];
+  for (const band of RATING_BANDS) answers.push(await explorer(key, band));
+  return answers;
+}
+
 /** The settings an explorer answer was asked under: the speeds the app counts. */
 export const EXPLORER_SETTINGS = SPEEDS.join('-');
 
@@ -78,8 +85,9 @@ interface ExplorerSettings {
 export interface LichessExplorer {
   readonly ask: Explorer;
   /**
-   * `ask` for a scout fetching ahead of a run: its questions are left out of
-   * `sources`, since the run may never read their answers.
+   * `ask` for a question whose answer the lesson shows nowhere: a scout's,
+   * fetching ahead of a run, or one that checks a note's claim. It is left out
+   * of `sources`.
    */
   readonly prefetch: Explorer;
   /** Where the answers given so far came from: the dates lichess gave them, and how many questions had none. */
@@ -347,8 +355,7 @@ export async function recount(
 ): Promise<Lesson> {
   const positions = { ...lesson.positions };
   for (const key of keys) {
-    const answers = [];
-    for (const band of RATING_BANDS) answers.push(await explorer(key, band));
+    const answers = await bandAnswers(explorer, key);
     positions[key] = withCounts(positions[key], measured(positions[key].moves, answers));
   }
   return { ...lesson, positions };

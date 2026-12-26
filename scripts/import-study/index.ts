@@ -16,7 +16,9 @@
  * position a set-up lies ahead of → pick book moves again past the
  * replies the finds and set-ups booked → write
  * the idea of each book move nothing explains with AI
- * (./explain) → name and explain each set-up with AI (./explain/setups) → drop variation names no position carries (./emptyVariations)
+ * (./explain) → name and explain each set-up with AI (./explain/setups) →
+ * reword with AI each note whose claim about how often a move is played
+ * lichess's counts contradict (./explain/claims) → drop variation names no position carries (./emptyVariations)
  * → count where each mark is judged (./finds) → add popularity →
  * checkLesson → write
  * assets/lessons/<id>.lesson, register it in src/resources/lesson.ts and list
@@ -32,13 +34,15 @@
  * about 190 requests and an hour for the Caro-Kann), then rewrites the file
  * with the answers it used. The explain step keeps its answers the same way in
  * scripts/import-study/answers/<name>-explain.jsonl, and the set-ups' names
- * and ideas in <name>-setups.jsonl. --no-model takes answers
- * from the files only and calls no model; comments missing there keep the
- * importer's notes, and book moves missing there stay unexplained. Only a run
- * with the model rewrites these files with what it used; one without it adds
- * what it asked. Stockfish's evaluations and the explorer's counts go into
- * the stores every lesson shares (./answerStore.ts, committed), so a rerun on
- * any machine books the same moves and writes the same counts.
+ * and ideas in <name>-setups.jsonl, and the notes reworded over a wrong play
+ * claim in <name>-claims.jsonl. --no-model takes answers from the files only
+ * and calls no model; comments missing there keep the importer's notes, book
+ * moves missing there stay unexplained, and notes missing there keep their
+ * wrong play claim. Only a run with the model rewrites these files with what
+ * it used; one without it adds what it asked. Stockfish's evaluations and the
+ * explorer's counts go into the stores every lesson shares (./answerStore.ts,
+ * committed), so a rerun on any machine books the same moves and writes the
+ * same counts.
  *
  * The import never asks lichess's explorer: it reads its counts from the
  * store, and a question the store lacks counts no games, so Maia estimates
@@ -68,6 +72,13 @@
  * position it counts, and every position already counted, such as a find's
  * path. It refuses a lesson built without some answers, whose finds and
  * set-ups need a full import.
+ *
+ *   yarn import-study --claims assets/lessons/caro-kann.lesson
+ *
+ * only rewords, in an existing lesson file, the notes whose claim about how
+ * often a move is played the store's counts contradict (./explain/claims):
+ * the import's own step for it, without rebuilding the rest. It keeps the
+ * answers for the next import.
  *
  *   yarn import-study --compact
  *
@@ -111,6 +122,7 @@ import { claudeCli } from './convert/claude';
 import { withoutEmptyVariations } from './emptyVariations';
 import { engineCheck, ENGINES_OWN, fillBook, type Evaluate } from './engineCheck';
 import { explainBookMoves, explainCli, explainReport } from './explain';
+import { claimsCli, claimsReport, correctPlayClaims } from './explain/claims';
 import { explainSetups, setupCli, setupsReport } from './explain/setups';
 import { extractChapter } from './extract';
 import { lessonJson } from './lessonJson';
@@ -181,7 +193,7 @@ const countSetting = (name: string, fallback: number) =>
   countIn(name, process.env[name] ?? String(fallback));
 /** The engines the set-up step searches on. */
 const ENGINES = countSetting('IMPORT_ENGINES', 1);
-const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> [--no-model] [--no-popularity] | --popularity <lesson file> | --compact; yarn stats [<lesson>...] [--refresh[=<time>]]`;
+const USAGE = `Usage: yarn import-study <${Object.keys(STUDIES).join('|')}> [--no-model] [--no-popularity] | --popularity <lesson file> | --claims <lesson file> | --compact; yarn stats [<lesson>...] [--refresh[=<time>]]`;
 
 async function main() {
   refuseLegacyFiles();
@@ -198,6 +210,21 @@ async function main() {
     const lesson = await recountCounted(read, explorer.ask);
     writeLesson(file, checked(estimated(await withPopularity(lesson, explorer))));
     reportUnanswered(lesson.id, explorer);
+    return;
+  }
+  if (first === '--claims') {
+    const [file] = readCommand({ usage: USAGE, names: 1, flags: {} }, rest).names;
+    if (!file) throw new UsageError(USAGE);
+    const read = readLessonFile(file);
+    const explorer = lichessExplorer({ asks: 'none' });
+    const corrected = await correctPlayClaims(
+      read,
+      claimsRunner(read, true).ask,
+      explorer.prefetch,
+    );
+    console.log(claimsReport(corrected.report));
+    // No `saveUsed`: on notes corrected before, it would drop the answers that corrected them.
+    writeLesson(file, checked(corrected.lesson));
     return;
   }
   if (first === '--compact') {
@@ -515,11 +542,16 @@ async function buildWithEngines(
   const ideas = await explainSetups(lesson, setupNamer.ask);
   lesson = ideas.lesson;
   console.log(setupsReport(ideas.report));
+  const claims = claimsRunner(info, callModel);
+  // Not counted in the lesson's sources: it shows none of these answers.
+  const corrected = await correctPlayClaims(lesson, claims.ask, explorer.prefetch);
+  lesson = corrected.lesson;
+  console.log(claimsReport(corrected.report));
   const named = withoutEmptyVariations(lesson);
   lesson = named.lesson;
   console.log(`variations dropped for naming no position: ${named.dropped.join(', ') || 'none'}`);
   // A run without the model can miss answers a run with it used, so it must not drop them.
-  if (callModel) for (const answers of [cli, explainer, setupNamer]) answers.saveUsed();
+  if (callModel) for (const answers of [cli, explainer, setupNamer, claims]) answers.saveUsed();
   if (counting) {
     lesson = await addPathCounts(lesson, finds, explorer.ask);
     lesson = await withPopularity(lesson, explorer);
@@ -579,11 +611,15 @@ async function checkTraps(
 
 /**
  * A lesson's committed answers file for one model step: `''` holds the
- * model's conversions, `-explain` and `-setups` the other steps' answers, so
- * a rerun rebuilds the same lesson file.
+ * model's conversions, `-explain`, `-setups` and `-claims` the other steps'
+ * answers, so a rerun rebuilds the same lesson file.
  */
-const answersPath = (lessonId: string, step: '' | '-explain' | '-setups' = '') =>
+const answersPath = (lessonId: string, step: '' | '-explain' | '-setups' | '-claims' = '') =>
   join(ROOT, `scripts/import-study/answers/${lessonId}${step}.jsonl`);
+
+/** The model runner that rewords the notes of the lesson `id`, which teaches `side`, over a wrong play claim. */
+const claimsRunner = ({ id, side }: Pick<Lesson, 'id' | 'side'>, callModel: boolean) =>
+  claimsCli({ learner: side, cacheFile: answersPath(id, '-claims'), callModel });
 
 /** Where the shares `explorer` gives and Maia's estimates (`maiaBandShares`) come from. */
 const sourcesOf =
