@@ -16,7 +16,11 @@
  * time and `EXIT_REACH` or more of its games get to it. From each, the live
  * list's estimate (`estimateSetups`, with `EXIT_LIMITS`) names the set-ups
  * ahead in every band, and the best `EXIT_CANDIDATES` of each band are
- * measured and kept as a book move's. Only the trap lines are written:
+ * measured and kept as a book move's. A set-up we get to by a blunder is
+ * passed over (`playsBlunder`): the estimate may offer one, a sacrifice down to
+ * `GAMBIT_FLOOR`, but the lesson would teach its moves as book moves (the
+ * Vienna's 8.Ke2, leaving a bishop to be taken where 8.Bg3 keeps White two
+ * pawns ahead). Only the trap lines are written:
  * `writeSetups` adds the exit and the moves to the set-up, ours booked as
  * found where the guide has none, so the repertoire stays the study's.
  *
@@ -35,6 +39,7 @@ import { type Limits, LIMITS, LIVE_SETUP_LIMITS } from '@/opportunity/limits';
 import { estimateSetups } from '@/opportunity/setups';
 import { type Context, type Reply, Walk, walkTo } from '@/opportunity/walk';
 
+import { playsBlunder } from './engineCheck';
 import { bookReach, linesTo, startOf } from './lessonWalk';
 import { type FinderHost, inEach, settle } from './finderHost';
 import { settleCounted, type SetupSource } from './guideSetups';
@@ -46,7 +51,7 @@ import { settleCounted, type SetupSource } from './guideSetups';
  */
 const EXIT_REACH = 0.01;
 
-/** How many of each band's estimated set-ups past an exit, best first, are measured in full. */
+/** How many of each band's estimated set-ups past an exit that need no blunder of ours, best first, are measured in full. */
 const EXIT_CANDIDATES = 3;
 
 /**
@@ -190,9 +195,10 @@ function walkBand(
 
 /**
  * The set-ups the live list's estimate names past `exit` in each band of
- * `hosts`, the best `EXIT_CANDIDATES` of each by score, each as the line
- * from the start through its entering move, in the bands' order, once each
- * (`SetupSource.entering`).
+ * `hosts`, the best `EXIT_CANDIDATES` of each by score that need no blunder of
+ * ours (`playsBlunder`, by the app's own search, which isn't budgeted), each as
+ * the line from the start through its entering move, in the bands' order, once
+ * each (`SetupSource.entering`).
  */
 async function candidates(
   lesson: Lesson,
@@ -216,11 +222,16 @@ async function candidates(
     ),
   );
   const lines = new Map<string, Uci[]>();
-  // The estimate lists its set-ups best first.
-  for (const { setups } of estimates)
-    for (const { line } of setups.slice(0, EXIT_CANDIDATES)) {
+  for (const [band, { setups }] of estimates.entries()) {
+    let kept = 0;
+    // The estimate lists its set-ups best first.
+    for (const { line } of setups) {
+      if (kept === EXIT_CANDIDATES) break;
       const whole = [...exit, ...line];
+      if (await playsBlunder(lesson, whole, exit.length, hosts[band].evaluate)) continue;
       lines.set(whole.join(' '), whole);
+      kept++;
     }
+  }
   return [...lines.values()];
 }

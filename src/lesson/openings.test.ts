@@ -329,6 +329,34 @@ describe('lessonIndex', () => {
     );
   });
 
+  it('splits the games equally among moves nobody counted, so a counted line beats a longer uncounted one', () => {
+    const caro = guideLesson(
+      'caro',
+      'black',
+      ['e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'Nf3', 'e6'],
+      ['e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'g4', 'Bd7'],
+      ['e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'Nc3', 'e6'],
+      ['e4', 'c6', 'd4', 'd5', 'exd5', 'cxd5', 'c4'],
+    );
+    const games: Record<string, number[]> = {
+      [uciLine('e4', 'c6', 'd4', 'd5', 'e5').at(-1)!]: [600],
+      [uciLine('e4', 'c6', 'd4', 'd5', 'exd5').at(-1)!]: [400],
+    };
+    const counted = withMoves(caro, keyAfter('e4', 'c6', 'd4', 'd5'), (moves) =>
+      moves.map((move) => ({ ...move, games: games[move.uci] })),
+    );
+    const lesson = inVariation(
+      { ...counted, variations: { caro: { name: 'Caro' }, v: { name: 'V', parent: 'caro' } } },
+      'v',
+      ['e4', 'c6', 'd4', 'd5', 'exd5'],
+      ['e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'g4'],
+    );
+    // 60% play 3.e5, but 4.g4 is one of three moves nobody counted there: 20%, under 3.exd5's 40%.
+    expect(lessonIndex([lesson]).caro.variations.find(({ id }) => id === 'v')!.moves).toEqual(
+      uciLine('e4', 'c6', 'd4', 'd5', 'exd5'),
+    );
+  });
+
   it('weighs each line that picks the lesson by how often games play it', () => {
     // Another lesson's 3.Nc3 makes 3.e5 and 3.exd5 each pick the Caro-Kann.
     const caro = guideLesson(

@@ -45,7 +45,7 @@ import {
   type FinalAnalysis,
 } from '@/evaluation/evaluation';
 import { isMistake, judgeMove, judgement } from '@/analysis/quality';
-import { parsePositionKey, positionKey } from '@/game/replay';
+import { keyTurn, parsePositionKey, positionKey } from '@/game/replay';
 import { lineKeys } from '@/lesson/select';
 import { needsBookMove } from '@/lesson/cleanRun';
 import { markId, mistakeLine } from '@/lesson/mistakes';
@@ -278,6 +278,27 @@ export async function engineCheck(
       refilled: refilled.report,
     },
   };
+}
+
+/**
+ * Whether the learner plays a blunder in `line`, from `lesson`'s start, past its
+ * first `from` moves: a move this check never leaves in the book, whatever trap
+ * it sets.
+ */
+export async function playsBlunder(
+  lesson: Lesson,
+  line: readonly Uci[],
+  from: number,
+  evaluate: Evaluate,
+): Promise<boolean> {
+  const keys = lineKeys(line, startOf(lesson));
+  for (let ply = from; ply < line.length; ply++) {
+    if (keyTurn(keys[ply]) !== lesson.side) continue;
+    const before = await evaluate(line.slice(0, ply), keys[ply]);
+    const after = await evaluate(line.slice(0, ply + 1), keys[ply + 1]);
+    if (judgeMove(before, after, line[ply], lesson.side) === 'blunder') return true;
+  }
+  return false;
 }
 
 type Judgement = ReturnType<typeof judgement>;
