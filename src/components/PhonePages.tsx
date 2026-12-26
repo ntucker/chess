@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useSections } from '@/components/Eyebrow';
 import { ScoresheetPage } from '@/components/ScoresheetPage';
-import { NO_SCROLL_ANCHOR, useNarrowPart } from '@/theme/Narrow';
+import { NO_SCROLL_ANCHOR, useNarrowPart, usePanelContent } from '@/theme/Narrow';
 
 /** A phone's pages under the board: the screen's own (`home`, and any page before it), and the scoresheet. */
 export type PhonePage<H extends string> = H | 'scoresheet';
@@ -43,17 +43,19 @@ export function PhonePages<H extends string>({
   readonly bleed?: number;
 }) {
   const part = useNarrowPart();
+  const panelContent = usePanelContent();
   const sections = useSections();
-  const pageStyle = [styles.page, { paddingHorizontal: bleed }];
+  const pageStyle = [styles.page, { paddingHorizontal: bleed }, NO_SCROLL_ANCHOR];
   const { theme } = useTheme();
   const clearDots = { paddingBottom: DOTS_STEPS * theme.semantic.space[2] };
   // Typed by this screen's pages; it is `Pager` itself, so making it each render costs nothing.
   const Pager = createPager<PhonePage<H>>();
   return (
-    <Stack {...part('pages-panel', sections)}>
+    <Stack {...panelContent} {...part('pages-panel', sections)}>
       {/*
        * Its parts spaced as the panel spaces its own. Where the panel scrolls (its pages at
-       * their floor), the browser anchors on the pages, so a card appearing here leaves them still.
+       * their floor), a card appearing here leaves the pages still: the browser anchors on the box
+       * around them (`Pager.Root`), as this and each page, whose rows move as they load, opt out.
        */}
       <View style={[sections, NO_SCROLL_ANCHOR]}>{head}</View>
       <Pager.Root

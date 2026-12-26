@@ -1,6 +1,12 @@
-import { describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import { keeperOfRows, type Measured, revealOffset, type Scroller } from './reveal';
+import {
+  elementScroller,
+  keeperOfRows,
+  type Measured,
+  revealOffset,
+  type Scroller,
+} from './reveal';
 
 describe('revealOffset', () => {
   const viewport = { top: 100, height: 60 };
@@ -22,6 +28,9 @@ describe('revealOffset', () => {
   });
 });
 
+/** Where a scroll view and its rows lie across the screen. */
+const ACROSS = { left: 10, width: 370 };
+
 /**
  * A scroll view on screen from `top` (its edge), `height` tall, and a row at
  * content offset `y` in it: their boxes follow its scroll as a browser's do.
@@ -34,7 +43,7 @@ function pane(edge: number, height: number, late = false, onScroll?: (y: number)
     edge,
     height,
     scrollTop: 0,
-    getBoundingClientRect: () => ({ top: view.edge, height: view.height }),
+    getBoundingClientRect: () => ({ top: view.edge, height: view.height, ...ACROSS }),
     scrollTo: ({ y }) => {
       if (late) asked = y;
       else view.scrollTop = y;
@@ -46,10 +55,22 @@ function pane(edge: number, height: number, late = false, onScroll?: (y: number)
     },
   };
   const row = (y: number, rowHeight = 30): Measured => ({
-    getBoundingClientRect: () => ({ top: view.edge + y - view.scrollTop, height: rowHeight }),
+    getBoundingClientRect: () => ({
+      top: view.edge + y - view.scrollTop,
+      height: rowHeight,
+      ...ACROSS,
+    }),
   });
   return { view, row };
 }
+
+// A native keeper asks for a scroll again a frame later, and takes no scroll for the learner's until then.
+beforeEach(() => {
+  jest.useFakeTimers();
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 describe('keeperOfRows', () => {
   const FADE = 20;
@@ -64,13 +85,16 @@ describe('keeperOfRows', () => {
   });
 
   it('goes back to the top for new content, letting its row go', () => {
-    const { view, row } = pane(500, 200);
+    const asked: number[] = [];
+    const { view, row } = pane(500, 200, false, (y) => asked.push(y));
     const keeper = keeperOfRows(FADE);
     keeper.attach(view);
     keeper.resized(200);
     keeper.show(row(400));
     keeper.restart();
-    expect(view.scrollTop).toBe(0);
+    jest.runAllTimers();
+    // Once each: neither is asked for again.
+    expect(asked).toEqual([250, 0]);
     // The row let go: a resize no longer scrolls to it.
     keeper.resized(150);
     expect(view.scrollTop).toBe(0);
@@ -127,6 +151,58 @@ describe('keeperOfRows', () => {
     expect(top.getBoundingClientRect().top).toBe(600);
   });
 
+  it('asks again for a scroll the drawn content cut short, keeping the row', () => {
+    const { view, row } = pane(500, 200, true);
+    // Android draws the content the row made taller a frame after the scroll: it ends at 210 until then.
+    let end = 210;
+    const settle = () => {
+      view.settle();
+      view.scrollTop = Math.min(view.scrollTop, end);
+      keeper.scrolled(view.scrollTop);
+    };
+    const keeper = keeperOfRows(FADE);
+    keeper.attach(view);
+    keeper.resized(200);
+    keeper.show(row(400));
+    settle();
+    expect(view.scrollTop).toBe(210);
+    end = 400;
+    jest.runOnlyPendingTimers();
+    settle();
+    expect(view.scrollTop).toBe(250);
+    // Still kept: a shrink shows it again.
+    view.height = 180;
+    keeper.resized(180);
+    settle();
+    expect(view.scrollTop).toBe(270);
+  });
+
+  it('asks again for the offset a row kept since fits at too', () => {
+    const { view, row } = pane(0, 500);
+    const keeper = keeperOfRows(0);
+    keeper.attach(view);
+    keeper.show(row(550));
+    expect(view.scrollTop).toBe(80);
+    // Cut short, at an offset that cuts off a second row, which fits at the first's.
+    view.scrollTop = 40;
+    keeper.show(row(540));
+    jest.runAllTimers();
+    expect(view.scrollTop).toBe(80);
+  });
+
+  it('leaves the view to a drag that starts before it asks again', () => {
+    const { view, row } = pane(500, 200);
+    const keeper = keeperOfRows(FADE);
+    keeper.attach(view);
+    keeper.show(row(400));
+    keeper.dragged();
+    view.scrollTop = 100;
+    keeper.scrolled(100);
+    jest.runAllTimers();
+    keeper.reshow();
+    expect(view.scrollTop).toBe(100);
+  });
+
   it('keeps the row through its own scroll, whose event may come at once', () => {
     const keeper = keeperOfRows(FADE);
     const { view, row } = pane(500, 200, false, (y) => keeper.scrolled(y));
@@ -171,6 +247,7 @@ describe('keeperOfRows', () => {
     view.height = 180;
     keeper.resized(180);
     expect(view.scrollTop).toBe(270);
+    jest.runAllTimers();
     view.scrollTop = 900;
     keeper.scrolled(900);
     view.edge = 570;
@@ -199,6 +276,7 @@ describe('keeperOfRows', () => {
     inner.view.edge = 500;
     inner.view.height = 100;
     keeper.resized(100);
+    jest.runAllTimers();
     expect(inner.view.scrollTop).toBe(110);
     expect(outer.view.scrollTop).toBe(0);
   });
@@ -284,7 +362,7 @@ describe('keeperOfRows', () => {
     const { view } = pane(500, 200);
     const keeper = keeperOfRows(FADE);
     keeper.attach(view);
-    keeper.show({ getBoundingClientRect: () => ({ top: 0, height: 0 }) });
+    keeper.show({ getBoundingClientRect: () => ({ top: 0, height: 0, ...ACROSS }) });
     expect(view.scrollTop).toBe(0);
   });
 
@@ -295,5 +373,74 @@ describe('keeperOfRows', () => {
     keeper.attach(view);
     keeper.show(row(350));
     expect(view.scrollTop).toBe(300);
+  });
+});
+
+describe('a live keeper', () => {
+  const FADE = 20;
+
+  it('reads where content that shrank left its scroll view', () => {
+    const { view, row } = pane(500, 200);
+    const keeper = keeperOfRows(FADE, undefined, true);
+    keeper.attach(view);
+    keeper.resized(200);
+    const pressed = row(600);
+    keeper.show(pressed);
+    // A branch above the row folds: the browser stops the scroll (450) at the content's new end, before its event.
+    view.scrollTop = 100;
+    keeper.show(row(300));
+    // As little as shows it, not to its top.
+    expect(view.scrollTop).toBe(150);
+  });
+
+  it('keeps its row as scroll anchoring moves it, until the learner scrolls', () => {
+    const { view, row } = pane(500, 200);
+    const keeper = keeperOfRows(0, undefined, true);
+    keeper.attach(view);
+    const kept = { row: row(300), keeping: { live: true } };
+    keeper.hold(kept);
+    // Scroll anchoring makes up for a card above the row, which the pane around it shows again before the event.
+    view.scrollTop += 40;
+    keeper.hold(kept);
+    keeper.scrolled(view.scrollTop);
+    expect(kept.keeping.live).toBe(true);
+    view.scrollTop = 0;
+    keeper.scrolled(0);
+    expect(kept.keeping.live).toBe(false);
+  });
+
+  it('shows the row in the live view around it again as that one resizes', () => {
+    const outer = pane(0, 500);
+    const inner = pane(400, 200);
+    // The pane moves up as the panel scrolls.
+    let paneY = 400;
+    Object.defineProperty(inner.view, 'edge', { get: () => paneY - outer.view.scrollTop });
+    const around = keeperOfRows(0, undefined, true);
+    around.attach(outer.view);
+    const keeper = keeperOfRows(FADE, around, true);
+    keeper.attach(inner.view);
+    keeper.show(inner.row(300));
+    expect([inner.view.scrollTop, outer.view.scrollTop]).toEqual([150, 80]);
+    // A 50px card above the pane, which stays as tall.
+    paneY = 450;
+    around.reshow();
+    expect([inner.view.scrollTop, outer.view.scrollTop]).toEqual([150, 130]);
+  });
+
+  it('leaves a row on a page a swipe away', () => {
+    const { view } = pane(500, 200);
+    const keeper = keeperOfRows(0, undefined, true);
+    keeper.attach(view);
+    keeper.show({ getBoundingClientRect: () => ({ top: 750, height: 30, left: 390, width: 370 }) });
+    expect(view.scrollTop).toBe(0);
+  });
+});
+
+describe('elementScroller', () => {
+  it('scrolls its element', () => {
+    const element = { scrollTop: 10, getBoundingClientRect: () => ({}) as DOMRect };
+    const scroller = elementScroller(element);
+    scroller.scrollTo({ y: 30, animated: false });
+    expect([element.scrollTop, scroller.scrollTop]).toEqual([30, 30]);
   });
 });

@@ -59,6 +59,8 @@ export interface Chapter {
   readonly writtenFor?: Color;
   /** With `writtenFor`, it books the learner's moves all the same (`StudySource.recommends`). */
   readonly recommends?: true;
+  /** Its source plays the shared first moves again in every chapter (`StudySource.replays`). */
+  readonly replays?: true;
 }
 
 export interface StudyMove {

@@ -1,9 +1,12 @@
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { FadingScroll } from './Narrow';
+import { FadingScroll, NarrowScroll, useAppearInView } from './Narrow';
+
+// Jest can't load a stylesheet.
+jest.mock('@/theme/narrow.css', () => ({}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -44,5 +47,46 @@ describe('FadingScroll', () => {
     expect(scroller().scrollTop).toBe(120);
     render('b', 'second');
     expect(scroller().scrollTop).toBe(0);
+  });
+});
+
+describe('useAppearInView', () => {
+  let laidOut: () => void;
+
+  function Row() {
+    const [row, onLayout] = useAppearInView();
+    laidOut = onLayout;
+    return <View ref={row} testID="row" />;
+  }
+
+  /** Puts an element at `top`, `height` tall, which jsdom has no layout to do. */
+  const place = (id: string, top: () => number, height: number) => {
+    const element = container.querySelector<HTMLElement>(`[data-testid='${id}']`)!;
+    element.getBoundingClientRect = () => new DOMRect(0, top(), 300, height);
+    return element;
+  };
+
+  it('scrolls to the row as it appears, and not again once the learner scrolls away', () => {
+    act(() =>
+      root.render(
+        <NarrowScroll part="paged-program">
+          <Row />
+        </NarrowScroll>,
+      ),
+    );
+    const panel = container.firstElementChild as HTMLElement;
+    panel.getBoundingClientRect = () => new DOMRect(0, 0, 300, 200);
+    let y = 250;
+    place('row', () => y - panel.scrollTop, 30);
+    laidOut();
+    expect(panel.scrollTop).toBe(80);
+    // The row resizes, lower down: still kept.
+    y = 270;
+    laidOut();
+    expect(panel.scrollTop).toBe(100);
+    panel.scrollTop = 0;
+    act(() => void panel.dispatchEvent(new Event('scroll')));
+    laidOut();
+    expect(panel.scrollTop).toBe(0);
   });
 });

@@ -33,14 +33,15 @@ interface DraftMove {
   book: boolean;
   risk?: Risk;
   readonly notes: StudyNote[];
-  /** The source of its notes (see `Chapter.source`). */
-  noteSource?: number;
+  /** The first chapter to explain it (`addNote`). */
+  explainedBy?: Chapter;
 }
 
 interface DraftPosition {
   readonly moves: Map<Uci, DraftMove>;
   readonly notes: StudyNote[];
-  noteSource?: number;
+  /** The first chapter to explain it (`addNote`). */
+  explainedBy?: Chapter;
   /** The source of the first chapter to recommend a move here (see `Chapter.source`). */
   bookSource?: number;
 }
@@ -175,16 +176,16 @@ function addChapter(
   };
   // The tally holds the very note the lesson gets, which the traps read from it share.
   const note = (
-    spot: { notes: StudyNote[]; noteSource?: number },
+    spot: { notes: StudyNote[]; explainedBy?: Chapter },
     text: StudyNote,
     from: StudyMove,
     intro?: true,
   ) => {
     // A line's introduction leaves the spot to whichever guide explains the move itself.
-    if (!intro) spot.noteSource ??= source;
+    if (!intro) spot.explainedBy ??= chapter;
     const lessonNote = shown(text, from);
-    if (addNote(spot, lessonNote, source)) tally.notes.add(lessonNote);
-    else if (spot.noteSource !== undefined && spot.noteSource !== source) tally.notesSkipped++;
+    if (addNote(spot, lessonNote, chapter)) tally.notes.add(lessonNote);
+    else if (spot.explainedBy && !sameSource(spot.explainedBy, chapter)) tally.notesSkipped++;
   };
   for (const move of chapterMoves(chapter)) {
     tree.move(move.before, move.uci);
@@ -398,23 +399,28 @@ function bookMoves(
 }
 
 /**
- * Adds `note` from `source` to a move's or position's notes, once, and says
+ * Adds `chapter`'s `note` to a move's or position's notes, once, and says
  * whether it did. Guides tend to say the same thing about the same move, so
- * only the source that first explained a spot (its `noteSource`) adds to it;
- * a spot nobody has explained yet takes anyone's note. Setting `noteSource`
- * is the caller's job: a line's introduction leaves the spot open.
+ * only the source that first explained a spot (its `explainedBy`) adds to it,
+ * and only that very chapter where the source `replays` its moves; a spot
+ * nobody has explained yet takes anyone's note. Setting `explainedBy` is the
+ * caller's job: a line's introduction leaves the spot open.
  */
 function addNote(
-  spot: { notes: StudyNote[]; noteSource?: number },
+  spot: { notes: StudyNote[]; readonly explainedBy?: Chapter },
   note: StudyNote,
-  source: number,
+  chapter: Chapter,
 ): boolean {
-  if (spot.noteSource !== undefined && spot.noteSource !== source) return false;
+  const by = spot.explainedBy;
+  if (by && (chapter.replays ? by !== chapter : !sameSource(by, chapter))) return false;
   const same = JSON.stringify(note);
   if (spot.notes.some((other) => JSON.stringify(other) === same)) return false;
   spot.notes.push(note);
   return true;
 }
+
+/** Whether `a` and `b` come from one source (see `Chapter.source`). */
+const sameSource = (a: Chapter, b: Chapter) => (a.source ?? 0) === (b.source ?? 0);
 
 function finish(draft: DraftPosition, variation: VariationId): LessonPosition<StudyIdea> {
   const moves = [...draft.moves.values()];
