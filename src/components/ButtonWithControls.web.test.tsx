@@ -17,6 +17,7 @@ const row = createRef<ComponentRef<typeof View>>();
 let host: HTMLElement;
 let root: Root;
 beforeEach(() => {
+  onPress.mockClear();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -54,21 +55,38 @@ describe('ButtonWithControls, on the web', () => {
     expect(button().getAttribute('aria-describedby')).toBe('hint');
   });
 
-  it('shows the row pressed while Space holds its button, and presses once as it lifts', () => {
+  describe('held with Space', () => {
     const opacity = () => getComputedStyle(row.current as unknown as HTMLElement).opacity;
-    const space = (type: 'keydown' | 'keyup') =>
+    /** Sends `target` a key event of Space, and says whether the browser still acts on it. */
+    const space = (type: 'keydown' | 'keyup', target: HTMLElement) => {
+      const event = new KeyboardEvent(type, { key: ' ', bubbles: true, cancelable: true });
       act(() => {
-        button().dispatchEvent(new KeyboardEvent(type, { key: ' ', bubbles: true }));
+        target.dispatchEvent(event);
       });
-    act(() => button().focus());
-    expect(opacity()).toBe('1');
-    space('keydown');
-    expect(opacity()).toBe('0.5');
-    expect(onPress).not.toHaveBeenCalled();
-    space('keyup');
-    act(() => button().click());
-    expect(opacity()).toBe('1');
-    expect(onPress).toHaveBeenCalledTimes(1);
+      return !event.defaultPrevented;
+    };
+    beforeEach(() => {
+      act(() => button().focus());
+      expect(opacity()).toBe('1');
+      expect(space('keydown', button())).toBe(true);
+      expect(opacity()).toBe('0.5');
+    });
+
+    it('shows the row pressed until Space lifts, which presses it once', () => {
+      expect(space('keyup', button())).toBe(true);
+      expect(opacity()).toBe('1');
+      expect(onPress).not.toHaveBeenCalled();
+      // The browser clicks a button as Space lifts, unless a handler cancelled a key event; jsdom doesn't.
+      act(() => button().click());
+      expect(onPress).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the row pressed no longer once the focus leaves its button', () => {
+      act(() => button().blur());
+      expect(opacity()).toBe('1');
+      space('keyup', document.body);
+      expect(opacity()).toBe('1');
+    });
   });
 
   it('leaves the pointer to the row around the button, whose box the ref measures', () => {
