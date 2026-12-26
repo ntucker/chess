@@ -56,6 +56,7 @@ describe("the app's updates", () => {
   it('starts with the look the entry took before the store', async () => {
     checkForUpdateAsync.mockResolvedValue(build('a newer native side'));
     require('@/files/updateAtStart');
+    expect(checkForUpdateAsync).toHaveBeenCalledTimes(1);
     const needsInstall = await startApp();
     expect(checkForUpdateAsync).toHaveBeenCalledTimes(1);
     expect(needsInstall()).toBe(true);
