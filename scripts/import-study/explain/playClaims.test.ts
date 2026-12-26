@@ -140,6 +140,9 @@ describe('misstatesPlay', () => {
     const near = everyBand(games(3507, 3166));
     expect(misstates('d4 is the most common move.', onD4, near)).toBe(true);
     expect(misstates('e4 is the second most common move.', onD4, near)).toBe(true);
+    const exactly = everyBand(games(286, 260));
+    expect(misstates('d4 is the most common move.', onD4, exactly)).toBe(false);
+    expect(misstates('e4 is the second most common move.', onD4, exactly)).toBe(false);
     expect(misstates('The most common move.', onD4, everyBand(games(500, 400)))).toBe(true);
   });
 

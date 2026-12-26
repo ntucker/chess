@@ -251,9 +251,11 @@ const TIE = 0.1;
 
 /** Whether `uci` is the `rank`th most played move of `answer`, ties aside. */
 function ranksAt({ counts }: ExplorerAnswer, uci: Uci, rank: number): boolean {
-  const own = counts[uci] ?? 0;
-  const playedMoreThan = (games: number) =>
-    Object.values(counts).filter((others) => others > games).length;
-  // The second counts the move itself, which is played more than any move it beats.
-  return playedMoreThan(own * (1 + TIE)) < rank && rank <= playedMoreThan(own / (1 + TIE));
+  const own = counts[uci];
+  if (!own) return false;
+  const clearlyMore = (games: number, fewer: number) => games > fewer * (1 + TIE);
+  const all = Object.values(counts);
+  const above = all.filter((games) => clearlyMore(games, own)).length;
+  const below = all.filter((games) => clearlyMore(own, games)).length;
+  return above < rank && rank <= all.length - below;
 }
