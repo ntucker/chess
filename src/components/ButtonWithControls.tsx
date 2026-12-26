@@ -78,6 +78,8 @@ export function ButtonWithControls({ ref, style, children, ...props }: Props) {
             onPress={pointed.onPress}
             onPressIn={() => setKeyDown(true)}
             onPressOut={() => setKeyDown(false)}
+            // React Native Web doesn't end a press whose key lifts after the focus has left.
+            onBlur={() => setKeyDown(false)}
             style={UNDER_CONTENTS}
           />
           {children}
