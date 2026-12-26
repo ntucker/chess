@@ -317,14 +317,15 @@ function sharesAt(lesson: Lesson, pos: Chess, bookOnly: boolean) {
 /**
  * Each move's share of the games played from its position, over every rating
  * band (`moveShare`, of `total` where measured): a move without counts beside
- * moves with them has almost none. Where no move has counts, none is
- * likelier, so the shorter line wins, and of two as short, the one through
- * the guide's earlier moves.
+ * moves with them has almost none. Where no move has counts they split the
+ * games equally, so a line through many choices nobody counted doesn't beat one
+ * whose moves games play; of two as likely, the shorter wins, then the one
+ * through the guide's earlier moves.
  */
 function moveShares(moves: readonly LessonMove[], total?: number): number[] {
   const games = moves.map((move) => moveGames(move, 'all') ?? 0);
   const listed = games.reduce((sum, count) => sum + count, 0);
-  if (listed === 0) return moves.map(() => 1);
+  if (listed === 0) return moves.map(() => 1 / moves.length);
   return games.map((count) => moveShare(Math.max(count, UNCOUNTED_GAMES), listed, total) ?? 0);
 }
 

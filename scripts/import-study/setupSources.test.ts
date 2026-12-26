@@ -1,16 +1,18 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { settledAnalysis } from '@/evaluation/evaluation';
 import { checkLesson } from '@/lesson/check';
 import { withBestPlay, writeSetups } from '@/lesson/finds';
 import type { Lesson, LessonPosition, PositionKey } from '@/lesson/lesson';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { at as reached, repliesOf } from '@/opportunity/opportunity.fixture';
-import { known, OPENING } from '@/opportunity/setups.fixture';
+import { BE2, deeper, known, OPENING } from '@/opportunity/setups.fixture';
 import { type Answers, maiaReplies, type Replies, type Request } from '@/opportunity/walk';
 
+import type { Evaluate } from './engineCheck';
 import { at, blackLine, testLesson } from './fixture';
 import type { FinderHost } from './finderHost';
-import { fakeHost, setupStep } from './finderHost.fixture';
+import { evenly, fakeHost, setupStep } from './finderHost.fixture';
 import { boardScores } from './guideSetups';
 import { setupSources } from './setupSources';
 
@@ -53,7 +55,7 @@ type Sources = Parameters<typeof setupSources>;
 
 /** `setupSources`' exits alone, as their line and reach. */
 const exitsOf = async (lesson: Lesson, on: readonly FinderHost[], picks: Sources[2]) =>
-  (await setupSources(lesson, on, picks)).flatMap(({ from, line, reach }) =>
+  (await setupSources(lesson, on, picks, evenly)).flatMap(({ from, line, reach }) =>
     from === 'exit' ? [{ line, reach }] : [],
   );
 
@@ -319,7 +321,7 @@ describe('setupSources', () => {
       ['Nf3 d5 g3 Nf6', 'Bg2', true],
     ]);
   const ordered = async (lesson: Lesson, on: readonly FinderHost[], picks: Sources[2] = [[]]) =>
-    (await setupSources(lesson, on, picks)).map(({ from, line, reach }) => [
+    (await setupSources(lesson, on, picks, evenly)).map(({ from, line, reach }) => [
       from,
       line.join(' '),
       Number(reach.toFixed(4)),
@@ -454,6 +456,29 @@ describe('the set-up step past an exit', () => {
     // The test lesson has no counts, which the popularity step adds.
     const problems = checkLesson(scored).filter(({ message }) => !message.includes('popularity'));
     expect(problems).toEqual([]);
+  });
+
+  it('passes over a set-up past an exit that needs a blunder of ours on the way or to enter it', async () => {
+    const entering = async (evaluate: Evaluate) => {
+      const on = RATING_BANDS.map(() => fakeHost(deeper));
+      const sources = await setupSources(exitLesson(), on, [PICK], evaluate);
+      return sources.find(({ from }) => from === 'exit')!.entering(on, () => {}, false);
+    };
+    // 5...Bc5 enters one set-up, and 6...h5 another past it.
+    const [bc5, h5] = [reached(`${OPENING} d3 Bc5`), reached(`${BE2} h5`)];
+    const both = await entering(evenly);
+    expect(new Set(both)).toEqual(new Set([bc5.line, h5.line]));
+    /** Black's move into `key` gives away `loss` of its expected score. */
+    const losing =
+      (key: PositionKey, loss: number): Evaluate =>
+      async (_, at) =>
+        settledAnalysis({ score: at === key ? 0.5 + loss : 0.5, pawns: 0 });
+    expect(await entering(losing(h5.key, 0.21))).toEqual([bc5.line]);
+    expect(await entering(losing(bc5.key, 0.21))).toEqual([]);
+    // A mistake stays: a sacrifice may cost that much for its trap.
+    expect(await entering(losing(bc5.key, 0.19))).toEqual(both);
+    // So does a line past a blunder in the guide, before the exit: the engine check judges those.
+    expect(await entering(losing(reached(OPENING).key, 0.21))).toEqual(both);
   });
 
   it('measures the same with scouts, which ask ahead in every band', async () => {

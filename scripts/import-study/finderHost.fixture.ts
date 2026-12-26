@@ -1,6 +1,8 @@
+import { settledAnalysis } from '@/evaluation/evaluation';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import type { Answers, Request, Spot } from '@/opportunity/walk';
 
+import type { Evaluate } from './engineCheck';
 import type { FinderHost } from './finderHost';
 import { measureSources } from './guideSetups';
 import { setupSources } from './setupSources';
@@ -27,10 +29,13 @@ export function fakeHost(answers: Answers, heard: Request[] = []): FinderHost {
   };
 }
 
+/** A search where every position stands even, so no move is a blunder. */
+export const evenly: Evaluate = async () => settledAnalysis({ score: 0.5, pawns: 0 });
+
 /** The importer's set-up step on `lesson`, picked by `picks`: its sources, measured in their order on `hosts`. */
 export const setupStep = async (
   lesson: Lesson,
   hosts: readonly FinderHost[],
   picks: readonly (readonly Uci[])[],
   options?: Parameters<typeof measureSources>[3],
-) => measureSources(lesson, await setupSources(lesson, hosts, picks), hosts, options);
+) => measureSources(lesson, await setupSources(lesson, hosts, picks, evenly), hosts, options);

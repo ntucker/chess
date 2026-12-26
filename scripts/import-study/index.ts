@@ -389,8 +389,9 @@ async function buildWithEngines(
     throw new Error('The engine plays lines from the standard start');
   const stockfish = await nodeStockfish();
   engines.push(stockfish);
-  // The app's own search judges the traps and their lines, where the app tells the learner its verdict.
-  const deeper = await nodeStockfish(APP_SEARCH);
+  // The app's own search judges the traps and their lines, where the app tells the learner its
+  // verdict, and our moves past an exit, which the scouts ask for several at once.
+  const deeper = await nodeStockfish(APP_SEARCH, ENGINES);
   engines.push(deeper);
   const engineFile = join(CACHE, `${merged.id}-engine.json`);
   // Why each trap lost its mark, from the build that took it off.
@@ -472,7 +473,7 @@ async function buildWithEngines(
       const picks = lessonIndex(indexedWith(INDEX_FILE, counted))[lesson.id].lines.map(
         ({ moves }) => moves,
       );
-      const sources = await setupSources(counted, hosts, picks);
+      const sources = await setupSources(counted, hosts, picks, deeper.evaluate);
       const found = await measureSources(counted, sources, hosts, { scouts });
       lesson = writeSetups(lesson, found.setups, found.bestPlay);
       const measured = sources.slice(0, sources.length - found.skipped.length);
