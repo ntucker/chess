@@ -1,4 +1,5 @@
 {"key":"0a907583faf6ec506a6f3247b4d2d911494b4da97f825534046fb9ca99016ce7","answer":{"id":"20fe33694693a3f4","notes":[]}}
 {"key":"3ac01b317b88c738a7a15c05013709087a9387968e8b1d5724dff2a50a18b63e","answer":{"id":"c7c7381b7b8d35c6","notes":[{"about":"move","text":"Black's a-pawn stops your a-pawn from advancing.","ideas":[{"type":"purpose","from":"a5","relation":"blocks","targets":["a4"]}]}]}}
 {"key":"63d0c97cf0889e0fd9ee8589d29c11c19103f6c2596e7ce06b106ee20125c120","answer":{"id":"4ed3e9568f5b89e5","notes":[]}}
+{"key":"bb01af0d42a822056c73cae0d14a542db7e3078f1853f7ea9f2025c6030b46c6","answer":{"id":"b91f9f64cb677bdf","notes":[{"about":"move","text":"Instead of c3, the counterintuitive dxc5 is best for you here.","ideas":[]}]}}
 {"key":"ec119738d1739c3e8208704f92712ec134288503ade4ec8a822f2693781e73ef","answer":{"id":"c293b016a8baebf2","notes":[{"about":"move","text":"Black can answer your d4 with Nf6; other replies come later.","ideas":[]}]}}

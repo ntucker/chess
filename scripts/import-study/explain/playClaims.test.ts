@@ -39,7 +39,10 @@ describe('playClaims', () => {
     ["Qb6 is the move you'll almost always see here.", [{ rank: 1, san: 'Qb6' }]],
     ['Nf3 is the move most often played.', [{ rank: 1, san: 'Nf3' }]],
     ['The most often played reply against e4 is c5.', [{ rank: 1, san: 'c5' }]],
-    ['Black most often plays g5; against d6 you can take the center.', [{ rank: 1, san: 'g5' }]],
+    [
+      'Black most often plays g5; against d6 you can take the center.',
+      [{ rank: 1, san: 'g5', by: 'black' }],
+    ],
     ['Black must defend the e5 pawn, most commonly with f6.', [{ rank: 1, san: 'f6' }]],
     ['The second most common reply, Qh4, is where the fun begins.', [{ rank: 2, san: 'Qh4' }]],
     ["White's usual reply is Be2.", [{ rank: 1, san: 'Be2', by: 'white' }]],
@@ -59,6 +62,28 @@ describe('playClaims', () => {
     ['Bringing the rook to a1 is the most common move.', [{ rank: 1, san: 'Ra1' }]],
     ['Pushing the pawn to d4 is the most common move.', [{ rank: 1, san: 'd4' }]],
     ['Retreating to a4 is the most common choice.', [{ rank: 1, to: 'a4' }]],
+    // A rank right before its move.
+    ['Against the common g5, answer with h4.', [{ rank: 1, san: 'g5' }]],
+    ['We start with the more common Nf6.', [{ rank: 1, san: 'Nf6' }]],
+    ['This is the Lasker Defense, the more popular choice.', [{ rank: 1 }]],
+    // A capture in words.
+    [
+      'Black usually takes your knight first.',
+      [{ rank: 1, takes: { piece: 'knight' }, by: 'black' }],
+    ],
+    ['White usually takes on e6 here.', [{ rank: 1, takes: { on: 'e6' }, by: 'white' }]],
+    [
+      'Black usually takes the d4 pawn.',
+      [{ rank: 1, takes: { piece: 'pawn', on: 'd4' }, by: 'black' }],
+    ],
+    [
+      'Black will most commonly take your rook with the bishop.',
+      [{ rank: 1, takes: { piece: 'rook', with: 'bishop' }, by: 'black' }],
+    ],
+    // One move against another.
+    ['Nd4 is slightly more popular than Bb6.', [{ san: 'Nd4', than: { san: 'Bb6' } }]],
+    ['A less popular choice than ...a6.', [{ san: 'a6', than: {} }]],
+    ['This is played more often than Qe2.', [{ than: { san: 'Qe2' } }]],
     // Moves and squares the claim is not about.
     ['After Nf6, Bg5 is common; the most common move after Nf6 hits e4.', [{ rank: 1 }]],
     ['After your Nf6, this is the most common reply.', [{ rank: 1 }]],
@@ -82,7 +107,10 @@ describe('playClaims', () => {
     'The most common setup is solid.',
     'You usually play h3 first.',
     'Most often you retreat the knight.',
-    'Black usually takes your knight first.',
+    'White usually lets you take the pawn.',
+    'Black usually takes over the center.',
+    'Your usual e6 fails here.',
+    'Castling is more common than taking the bishop.',
     'Black usually goes for Nf6, g6 and Bg7.',
     'Black usually goes for g6 and Bg7.',
     'Black usually plays c5 together with Bd6.',
@@ -162,25 +190,51 @@ describe('misstatesPlay', () => {
 
   it('reads a knight move written without its file as the note’s own', () => {
     const knights = positionAfter('e4', 'e5', 'Nc3', 'Nc6');
-    expect(placedClaims('Ne2 is the most common move.', { pos: knights, uci: 'g1e2' })).toEqual([
-      { rank: 1, readings: [{ pos: knights, uci: 'g1e2' }] },
-    ]);
+    expect(
+      placedClaims('Ne2 is the most common move.', { pos: knights, uci: 'g1e2' }),
+    ).toMatchObject([[{ pos: knights, uci: 'g1e2' }]]);
   });
 
   it('reads a named move as the note’s own where it is that move, not as a reply too', () => {
     // Black's knight could take back there, which the note would name the same.
     const pos = positionAfter('e4', 'e5', 'Nc3', 'Nf6', 'Bc4', 'd5');
-    expect(placedClaims('Nxd5 is the most played option.', { pos, uci: 'c3d5' })).toEqual([
-      { rank: 1, readings: [{ pos, uci: 'c3d5' }] },
+    expect(placedClaims('Nxd5 is the most played option.', { pos, uci: 'c3d5' })).toMatchObject([
+      [{ pos, uci: 'c3d5' }],
     ]);
   });
 
   it('reads a move only for the side the note says plays it', () => {
     // d5 could be Black's reply, and White can't play it here.
-    const [{ readings }] = placedClaims("Black's most common reply is d5.", onD4);
-    expect(readings).toMatchObject([{ uci: 'd7d5' }]);
-    expect(placedClaims("White's most common reply is d5.", onD4)[0].readings).toEqual([]);
-    expect(placedClaims("Black's most common reply.", onD4)[0].readings).toEqual([]);
+    expect(placedClaims("Black's most common reply is d5.", onD4)).toMatchObject([
+      [{ uci: 'd7d5' }],
+    ]);
+    expect(placedClaims("White's most common reply is d5.", onD4)).toEqual([[]]);
+    expect(placedClaims("Black's most common reply.", onD4)).toEqual([[]]);
+  });
+
+  it('reads a capture in words as any that fits it, and holds it if one ranks', () => {
+    const pos = positionAfter('e4', 'd5', 'Nc3', 'dxe4', 'Nxe4', 'Nf6');
+    const [NXF6, NG3] = ['e4f6', 'e4g3'];
+    const place = { pos };
+    const counted = (counts: ExplorerAnswer['counts']) =>
+      at(
+        pos,
+        RATING_BANDS.map(() => ({ counts, total: 1000 })),
+      );
+    const text = 'White usually takes the knight.';
+    expect(placedClaims(text, place)).toMatchObject([[{ uci: NXF6 }]]);
+    expect(misstates(text, place, counted({ [NXF6]: 700, [NG3]: 300 }))).toBe(false);
+    expect(misstates(text, place, counted({ [NXF6]: 300, [NG3]: 700 }))).toBe(true);
+    expect(placedClaims('White usually takes the queen.', place)).toEqual([[]]);
+  });
+
+  it('holds a comparison unless the other move is played clearly more', () => {
+    expect(misstates('A less popular choice than e4.', onD4, usual)).toBe(false);
+    expect(misstates('A more popular choice than e4.', onD4, usual)).toBe(true);
+    expect(misstates('Nf3 is more common than e4.', onD4, usual)).toBe(true);
+    expect(misstates('Nf3 is less common than e4.', onD4, usual)).toBe(false);
+    expect(misstates('More common than e4.', onD4, everyBand(games(500, 470)))).toBe(false);
+    expect(misstates('More common than Qh5.', onD4, usual)).toBeUndefined();
   });
 
   it('asks for most rating bands to disagree', () => {
