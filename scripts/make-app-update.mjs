@@ -10,10 +10,13 @@
 // (src/files/appUpdate.ts) and downloads the files the phone lacks. The format
 // is Expo Updates' own (https://docs.expo.dev/technical-specs/expo-updates-1/).
 //
-// The update is the APK's build: it takes its id, time and runtime version from
-// the APK, so a phone that installed that APK has nothing to download.
+// The update takes its time and runtime version from the APK, so a phone that
+// installed that APK has nothing to download. Its id is its own: a phone that
+// downloaded this update and then installs the APK runs the download, and by one
+// id expo-updates would take it for the APK's and look in the APK for the boards'
+// pages, which the export and the APK name differently.
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, parse } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -25,7 +28,7 @@ if (!update) throw new Error('Usage: node scripts/make-app-update.mjs <apk> <exp
 const inApk = (name) =>
   execFileSync('unzip', ['-p', apk, `assets/${name}`], { encoding: 'utf8', maxBuffer: 2 ** 26 });
 
-/** Copies a file of the export into the update, and gives its entry in the manifest. */
+/** Gzips a file of the export into the update, and gives its entry in the manifest. */
 function add(path, fileExtension, key) {
   const contents = readFileSync(join(exported, path));
   const sha256 = createHash('sha256').update(contents).digest();
@@ -36,13 +39,13 @@ function add(path, fileExtension, key) {
   return { key, fileExtension, hash: sha256.toString('base64url'), url };
 }
 
-const { id, commitTime } = JSON.parse(inApk('app.manifest'));
+const { commitTime } = JSON.parse(inApk('app.manifest'));
 const { bundle, assets } = JSON.parse(readFileSync(join(exported, 'metadata.json'), 'utf8'))
   .fileMetadata.android;
 
 mkdirSync(update, { recursive: true });
 const manifest = {
-  id,
+  id: randomUUID(),
   createdAt: new Date(commitTime).toISOString(),
   runtimeVersion: inApk('fingerprint'),
   launchAsset: add(bundle, '.hbc'),

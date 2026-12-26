@@ -94,3 +94,20 @@ describe("expo-updates' requests", () => {
     expect(downloader).toContain('responseHeaders["expo-protocol-version"]');
   });
 });
+
+// A phone whose app looks at the wrong address stops updating without a word,
+// and can't be told the right one.
+describe("the installed app's addresses", () => {
+  const readHere = (path: string) => readFileSync(join(__dirname, path), 'utf8');
+  const workflow = readHere('.github/workflows/android.yml');
+  const env = (name: string) => workflow.match(new RegExp(`^  ${name}: (.+)$`, 'm'))![1];
+
+  it('are those the Android workflow publishes to', () => {
+    expect(JSON.parse(readHere('app.json')).expo.updates.url).toBe(
+      `https://github.com/ntucker/chess/releases/download/${env('UPDATE_TAG')}/update.json`,
+    );
+    expect(readHere('src/components/InstallUpdate.tsx')).toContain(
+      `/releases/download/${env('TAG')}/${env('APK')}`,
+    );
+  });
+});

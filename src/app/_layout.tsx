@@ -37,10 +37,11 @@ const managers = () => [
 ];
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts(FONT_FILES);
+  const [fontsLoaded, fontsError] = useFonts(FONT_FILES);
   // Native waits under the splash screen; the web page is rendered on the
-  // server and shows fallback fonts until these arrive.
-  if (!fontsLoaded && process.env.EXPO_OS !== 'web') return null;
+  // server and shows fallback fonts until these arrive. An app whose fonts fail
+  // opens without them: only an open app looks for the update that fixes it.
+  if (!fontsLoaded && !fontsError && process.env.EXPO_OS !== 'web') return null;
 
   return (
     // Gesture handler's gestures (the review's graph) work only inside it.

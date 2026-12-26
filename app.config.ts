@@ -262,28 +262,29 @@ const withNoNavigationBarScrim: ConfigPlugin = (config) =>
  * - The app's updates are files on a GitHub release (scripts/make-app-update.mjs),
  *   which can't set headers. So this adds the one expo-updates needs, the
  *   version of its protocol (the one it asked for), and unzips the files that
- *   are gzipped. It also asks for them as plain downloads, since expo-updates'
- *   own headers would tell GitHub an id for this install and the app's last
- *   crash, and keeps them out of OkHttp's cache: expo-updates keeps its own copy.
+ *   are gzipped. It downloads them with a plain client of its own: expo-updates'
+ *   headers would tell GitHub an id for this install and the app's last crash,
+ *   React Native's client could send back GitHub's cookies, and a cache would
+ *   only hold a second copy of each file.
  */
 const REQUESTS = `
   init {
-    OkHttpClientProvider.setOkHttpClientFactory {
-      // React Native's own client (its cookies and 10 MB cache), with OkHttp's
-      // connect limit. A server may think for as long as a game fetch's whole
-      // limit (ANSWER_LIMIT, src/sites/answer.ts) before it answers.
-      OkHttpClientProvider.createClientBuilder(this)
-        .connectTimeout(10, TimeUnit.SECONDS)
+    // OkHttp's own connect limit. A server may think for as long as a game fetch's
+    // whole limit (ANSWER_LIMIT, src/sites/answer.ts) before it answers.
+    fun OkHttpClient.Builder.withLimits() =
+      connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
+    val updates by lazy { OkHttpClient.Builder().withLimits().build() }
+    OkHttpClientProvider.setOkHttpClientFactory {
+      // React Native's own client, with its cookies and 10 MB cache.
+      OkHttpClientProvider.createClientBuilder(this)
+        .withLimits()
         .addInterceptor { chain ->
           val request = chain.request()
           val protocol = request.header("expo-protocol-version")
           if (protocol == null) return@addInterceptor chain.proceed(request)
-          val answer =
-            chain.proceed(
-              Request.Builder().url(request.url).header("Cache-Control", "no-store").build()
-            )
+          val answer = updates.newCall(Request.Builder().url(request.url).build()).execute()
           val update = answer.newBuilder().header("expo-protocol-version", protocol)
           if (answer.isSuccessful && request.url.encodedPath.endsWith(".gz")) {
             update.body(GzipSource(answer.body!!.source()).buffer().asResponseBody())
@@ -301,6 +302,7 @@ const withRequests: ConfigPlugin = (config) =>
       imports: [
         'com.facebook.react.modules.network.OkHttpClientProvider',
         'java.util.concurrent.TimeUnit',
+        'okhttp3.OkHttpClient',
         'okhttp3.Request',
         'okhttp3.ResponseBody.Companion.asResponseBody',
         'okio.GzipSource',
