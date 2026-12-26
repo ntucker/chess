@@ -59,10 +59,10 @@ interface Named {
   readonly end: number;
 }
 
-const MASTERS = /\bmasters?\b/i;
+const MASTERS = /\bmasters?\b|\bhigh level\b|\btop players\b/i;
 const NAMED = new RegExp(NAMED_MOVE, 'g');
 /** Words before a move or square that make it something else than the move the claim is about. */
-const ASIDE_BEFORE = /\b(?:after|against|on|of|defends|attacks|hits)\s+(?:the\s+)?$/i;
+const ASIDE_BEFORE = /\b(?:after|against|on|of|defends|attacks|hits)\s+(?:(?:the|your)\s+)?$/i;
 /** Words after a square that make it a piece's: "the d4 pawn". */
 const ASIDE_AFTER = /^ (?:pawn|knight|bishop|rook|queen|king|square)\b/i;
 /** Before a square: the piece that goes there, "the knight to c6". */
@@ -77,11 +77,11 @@ const PIECES: Readonly<Record<string, string>> = {
 };
 /** A rank among the moves, as an adjective: "second most common", "the usual reply" (but not "the usual setup", nor "a common reply"). */
 const RANKED =
-  /\b(?:(second|third)[ -])?most (?:common|popular|(?:commonly )?played)\b|(?<=\b(?:the|your)|'s) (usual|common|typical)(?= (?:move|reply|answer|choice|continuation|retreat|try)\b)/gi;
+  /\b(?:(second|third)[ -])?most (?:common|popular|(?:commonly )?played)\b|(?<=\b(?:the|your) |'s )(usual|common|typical)(?= (?:move|reply|answer|choice|continuation|retreat|try)\b)/gi;
 const RANKS: Readonly<Record<string, number>> = { second: 2, third: 3 };
 /** Before a rank: another move has it, "less sharp than the usual move", "not the typical answer". */
 const NOT_THIS = /(?:\b(?:than|not)|n't)(?: the)?$/i;
-const WHOSE = /\b(White|Black)'s?(?: \w+ and)?$/;
+const WHOSE = /\b(White|Black)'s(?: \w+ and)?$/;
 /** After "most common": a thing that is no single move of the position, "mistake", "plan" or any plural. */
 const NO_ONE_MOVE = /^ (?:mistake|plan|idea|set-?up|\w{3,}s)\b/i;
 /** Before "usual", where the note names no move: it ranks the move it is on only as "This is the usual reply". */
@@ -91,7 +91,8 @@ const OTHER_ACTION = /\bbut \w+ing\b/i;
 /** Between a rank and the move it names: "reply is", "reply, ", "plays". */
 const LEADS_TO_MOVE = /^(?:[^,]*\bis| (?:plays|with)|[^,]*,) $/;
 /** The first rank as an adverb: "plays g5 most often". */
-const MOST_OFTEN = /\b(?:most (?:often|commonly)|almost always)\b(?! (?:played move|an?)\b)/gi;
+const MOST_OFTEN =
+  /\b(?:most (?:often|commonly)(?! played)|(?<!\b(?:White|Black) )almost always(?! an?))\b/gi;
 /** Between a move and an adverb that ranks it: "Qb6 is the move you'll almost always see". */
 const IS_THE_MOVE = /^ is\b[^,]*$/;
 /** An adverb ranks the move the note is on, where it names none: "play this most often", "almost always play this knight move". */
@@ -129,7 +130,7 @@ const namedMoves = (clause: string): Named[] =>
 /** The move that `san` names after the words `before`, which may give its piece: "the knight to c6". */
 function moveTo(before: string, san: string): Named['move'] {
   const goes = TO_SQUARE.exec(before);
-  if (!goes || !parseSquare(san)) return { san };
+  if (!goes || parseSquare(san) === undefined) return { san };
   return goes[1] ? { san: PIECES[goes[1].toLowerCase()] + san } : { to: san };
 }
 
@@ -137,7 +138,6 @@ function moveTo(before: string, san: string): Named['move'] {
 const rankedMoves = (clause: string, moves: readonly Named[]): PlayClaim[] =>
   [...clause.matchAll(RANKED)].flatMap((match): PlayClaim[] => {
     const [words, place, usual] = match;
-    // The article or owner before the rank stands after a space where the rank is "most common".
     const before = clause.slice(0, match.index).trimEnd();
     const end = match.index + words.length;
     if (NOT_THIS.test(before) || (!usual && NO_ONE_MOVE.test(clause.slice(end)))) return [];
@@ -159,9 +159,7 @@ const oftenMoves = (clause: string, moves: readonly Named[]): PlayClaim[] =>
     const end = match.index + match[0].length;
     const named =
       moveAfter(clause, end, moves) ??
-      moves.findLast(
-        (move) => IS_THE_MOVE.test(before.slice(move.end)) && move.end <= before.length,
-      );
+      moves.findLast((move) => IS_THE_MOVE.test(before.slice(move.end)));
     if (named) return [{ rank: 1, ...named.move }];
     return THIS_MOVE.test(before) || THIS_MOVE.test(clause.slice(end)) ? [{ rank: 1 }] : [];
   });
@@ -254,8 +252,8 @@ const TIE = 0.1;
 /** Whether `uci` is the `rank`th most played move of `answer`, ties aside. */
 function ranksAt({ counts }: ExplorerAnswer, uci: Uci, rank: number): boolean {
   const own = counts[uci] ?? 0;
-  const { [uci]: _own, ...others } = counts;
   const playedMoreThan = (games: number) =>
-    Object.values(others).filter((other) => other > games).length;
-  return playedMoreThan(own * (1 + TIE)) < rank && rank <= playedMoreThan(own * (1 - TIE)) + 1;
+    Object.values(counts).filter((others) => others > games).length;
+  // The second counts the move itself, which is played more than the share of it that ties.
+  return playedMoreThan(own * (1 + TIE)) < rank && rank <= playedMoreThan(own * (1 - TIE));
 }

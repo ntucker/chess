@@ -17,8 +17,8 @@
  * replies the finds and set-ups booked → write
  * the idea of each book move nothing explains with AI
  * (./explain) → name and explain each set-up with AI (./explain/setups) →
- * reword with AI each note calling a move more common than lichess's
- * counts do (./explain/claims) → drop variation names no position carries (./emptyVariations)
+ * reword with AI each note whose claim about how often a move is played
+ * lichess's counts contradict (./explain/claims) → drop variation names no position carries (./emptyVariations)
  * → count where each mark is judged (./finds) → add popularity →
  * checkLesson → write
  * assets/lessons/<id>.lesson, register it in src/resources/lesson.ts and list
