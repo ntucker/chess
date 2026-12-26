@@ -57,7 +57,10 @@ export function CutTextReveal() {
       document.removeEventListener('pointerout', out);
     };
   }, []);
-  return text ? <Whole text={text} onGone={() => show(undefined)} /> : null;
+  if (!text) return null;
+  const zIndex = zIndexOver(text);
+  // A box of its own for each layer: level with a popover, it covers it only by coming after it.
+  return <Whole key={zIndex} text={text} zIndex={zIndex} onGone={() => show(undefined)} />;
 }
 
 /** How long a mouse rests on cut text before it shows whole. */
@@ -75,10 +78,18 @@ function stopResting(resting: RefObject<Resting | undefined>) {
 }
 
 /**
- * `text`'s copy, whole, over the page where `text` is, until the text fits or
- * what holds it scrolls.
+ * `text`'s copy, whole, over the page at `zIndex` where `text` is, until the
+ * text fits or what holds it scrolls.
  */
-function Whole({ text, onGone }: { readonly text: HTMLElement; readonly onGone: () => void }) {
+function Whole({
+  text,
+  zIndex,
+  onGone,
+}: {
+  readonly text: HTMLElement;
+  readonly zIndex: number;
+  readonly onGone: () => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   // Before it paints, so it shows where the text is from its first frame.
@@ -95,7 +106,7 @@ function Whole({ text, onGone }: { readonly text: HTMLElement; readonly onGone: 
   return createPortal(
     // Fixed to the page, so no box around the text clips it; the mouse goes
     // through it to the page, which says when it leaves the text.
-    <div ref={box} aria-hidden style={{ ...BOX, zIndex: zIndexOver(text) }}>
+    <div ref={box} aria-hidden style={{ ...BOX, zIndex }}>
       <Surface elevation="raised" border="subtle" radius="sm" style={PADDED}>
         <div ref={words} />
       </Surface>

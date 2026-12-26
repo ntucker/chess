@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { SilkProvider, Text } from '@reactive/silk-native';
+import { FLOATING_Z_INDEX, SilkProvider, Text } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { View } from 'react-native';
@@ -122,6 +122,26 @@ describe('CutTextReveal', () => {
     expect(whole()).toBe('Leads to Greedy grab on c3');
     page.point('other', 'mouse');
     expect(whole()).toBeUndefined();
+    page.end();
+  });
+
+  it('covers a popover that opens under the mouse while cut text shows whole', () => {
+    const page = render();
+    page.lay({ scroll: 180, client: 120 });
+    page.point('words', 'mouse');
+    expect(box()!.style.zIndex).toBe(`${FLOATING_Z_INDEX - 1}`);
+    // A popover opens with cut text of its own, under the mouse.
+    const popover = document.body.appendChild(document.createElement('div'));
+    popover.style.zIndex = `${FLOATING_Z_INDEX}`;
+    const text = popover.appendChild(document.createElement('span'));
+    text.style.textOverflow = 'ellipsis';
+    text.textContent = 'Pin that backfires';
+    Object.defineProperty(text, 'scrollWidth', { value: 180 });
+    pointer(text, 'pointerover', 'mouse');
+    expect(whole()).toBe('Pin that backfires');
+    expect(box()!.style.zIndex).toBe(popover.style.zIndex);
+    expect(popover.nextElementSibling).toBe(box());
+    popover.remove();
     page.end();
   });
 
