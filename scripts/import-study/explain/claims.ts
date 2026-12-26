@@ -21,11 +21,11 @@ import type { AiModel, Idea, Lesson, Note, PositionKey, Uci } from '@/lesson/les
 import { hash } from '../board';
 import type { Answer } from '../convert/answer';
 import { claudeCli, MODELS, type Ask } from '../convert/claude';
-import { played, san } from '../lessonWalk';
+import { san } from '../lessonWalk';
 import type { Explorer } from '../popularity';
 import { judgedAnswers, type Refusal } from './judged';
 import { refusalsOf, type Explained } from './notes';
-import { misstatesPlay, playClaims, playCounts, type ClaimPlaces } from './playClaims';
+import { misstatesPlay, placedClaims, playClaims, playCounts, type NotePlace } from './playClaims';
 import { PLAY_CLAIMS, PLAY_CLAIMS_REFUSED } from './prompt';
 
 /** One note to reword as the model reads it. */
@@ -59,6 +59,8 @@ export function claimsCli(options: {
 export interface ClaimsReport {
   /** Notes saying how often a move is played. */
   readonly claiming: number;
+  /** Those naming no move that can be played there, or one the stored counts have too few games for. */
+  readonly unjudged: number;
   /** Those the counts contradict, all asked about (or answered from the file). */
   readonly wrong: number;
   readonly reworded: number;
@@ -81,33 +83,34 @@ export async function correctPlayClaims(
   ask: Ask<ClaimItem>,
   explorer: Explorer,
 ): Promise<{ lesson: Lesson; report: ClaimsReport }> {
-  const claiming = shownNotes(lesson)
-    .filter(({ note }) => playClaims(note.text).length > 0)
-    .map((shown) => ({ ...shown, places: claimPlaces(shown) }));
+  const claiming = shownNotes(lesson).flatMap((shown) => {
+    const claims = placedClaims(shown.note.text, placeOf(shown));
+    return claims.length > 0 ? [{ shown, claims }] : [];
+  });
   const counts = await playCounts(
-    claiming.flatMap(({ places }) => places.positions),
+    claiming.flatMap(({ claims }) => claims),
     explorer,
   );
+  const verdicts = claiming.map(({ shown, claims }) => ({
+    shown,
+    misstated: misstatesPlay(claims, counts),
+  }));
   const wrong = new Map(
-    claiming
-      .filter(({ note, places }) => misstatesPlay(note.text, places, counts))
-      .map((shown) => [noteId(shown), shown]),
+    verdicts.flatMap(({ shown, misstated }) => (misstated ? [[noteId(shown), shown]] : [])),
   );
   const judge = (answer: Answer, { id }: ClaimItem, model: AiModel): Explained => {
-    const { note, places } = wrong.get(id)!;
+    const { note } = wrong.get(id)!;
     const text = answer.notes[0]?.text.trim() ?? '';
     if (!text && !note.ideas) return { none: true };
+    const refuse = (why: string): Explained => ({ refused: { text, why } });
     const problem = note.generated ? generatedTextProblem(text) : noteTextProblem(text);
-    if (problem) return { refused: { text, why: `it ${problem}` } };
-    if (misstatesPlay(text, places, counts))
-      return {
-        refused: { text, why: 'it still says how often a move is played, against the counts' },
-      };
+    if (problem) return refuse(`it ${problem}`);
+    if (playClaims(text).length > 0) return refuse('it still says how often a move is played');
     return { note: reworded(note, text, model) };
   };
   const { results } = await judgedAnswers(
     MODELS.retry,
-    [...wrong].map(([id, shown]) => claimItem(id, shown)),
+    [...wrong.values()].map(claimItem),
     ask,
     judge,
     refusalsOf,
@@ -118,6 +121,7 @@ export async function correctPlayClaims(
     lesson: withRewordings(lesson, results),
     report: {
       claiming: claiming.length,
+      unjudged: verdicts.filter(({ misstated }) => misstated === undefined).length,
       wrong: wrong.size,
       reworded: judged.filter((result) => 'note' in result).length,
       dropped: judged.filter((result) => 'none' in result).length,
@@ -136,16 +140,13 @@ const reworded = (note: Note, text: string, model: AiModel): Note => ({
 
 const noteId = ({ key, uci = '', note }: PlacedNote) => hash(`${key} ${uci} ${note.text}`);
 
-/** A note's words may name a move of either side: the one it is on or another there, or a reply. */
-function claimPlaces({ key, uci }: PlacedNote): ClaimPlaces {
-  const pos = parsePositionKey(key)!;
-  return uci ? { positions: [pos, played(pos, uci)], own: { pos, uci } } : { positions: [pos] };
-}
+const placeOf = ({ key, uci }: PlacedNote): NotePlace => ({ pos: parsePositionKey(key)!, uci });
 
-function claimItem(id: string, { note, key, uci }: PlacedNote): ClaimItem {
-  const pos = parsePositionKey(key)!;
+function claimItem(shown: PlacedNote): ClaimItem {
+  const { note } = shown;
+  const { pos, uci } = placeOf(shown);
   return {
-    id,
+    id: noteId(shown),
     text: note.text,
     ...(note.original && { original: note.original }),
     ...(uci && { move: san(pos, uci), moved: pos.turn }),
@@ -189,6 +190,7 @@ function withRewordings(lesson: Lesson, results: ReadonlyMap<string, Explained>)
 /** `report` as lines for the person running the import. */
 export function claimsReport({
   claiming,
+  unjudged,
   wrong,
   reworded,
   dropped,
@@ -196,7 +198,7 @@ export function claimsReport({
 }: ClaimsReport): string {
   const unanswered = wrong - reworded - dropped - refused.length;
   return [
-    `play claims: ${claiming} notes say how often a move is played, ${wrong} against lichess's counts: ${reworded} reworded, ${dropped} saying nothing else dropped, ${refused.length} refused twice, ${unanswered} unanswered`,
+    `play claims: ${claiming} notes say how often a move is played, ${wrong} against lichess's counts and ${unjudged} with too few games to judge: ${reworded} reworded, ${dropped} saying nothing else dropped, ${refused.length} refused twice, ${unanswered} unanswered`,
     ...refused.map(({ text, why }) => `  "${text}": ${why}`),
   ].join('\n');
 }

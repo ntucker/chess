@@ -4,142 +4,204 @@
  * which the app shows beside the moves, say otherwise. A study often counts
  * other games, or none.
  *
- * It reads only claims that rank one move. It can't read one that names its
- * move in words ("usually takes your knight") or compares two moves ("more
- * popular than"), and it leaves claims about master games alone, since the
- * counts are not of masters.
+ * It reads only claims that rank one move of the position. It leaves alone:
+ * - a move named in words ("usually takes your knight") and a comparison of
+ *   two moves ("more popular than"), which it can't read;
+ * - master games, which the counts are not of;
+ * - "you usually", which says what the learner is told to play, and "the
+ *   main move", which says what theory plays;
+ * - "rare", which often speaks of the whole line, not of the move.
  */
 import type { Chess } from 'chessops/chess';
+import type { Color } from 'chessops/types';
+import { parseSquare, roleToChar } from 'chessops/util';
 
-import { MOVE_END, MOVE_START, SAN } from '@/game/notation';
+import { NAMED_MOVE } from '@/game/notation';
 import { positionKey, sanToUci } from '@/game/replay';
 import type { PositionKey, Uci } from '@/lesson/lesson';
-import { MIN_GAMES } from '@/lesson/share';
+import { thinBy } from '@/lesson/share';
 import { RATING_BANDS } from '@/lichess/explorer';
 
-import type { Explorer, ExplorerAnswer } from '../popularity';
+import { played } from '../lessonWalk';
+import { bandAnswers, type Explorer, type ExplorerAnswer } from '../popularity';
 
 /** A claim that one move is the `rank`th most played where it is played. */
 export interface PlayClaim {
   readonly rank: number;
-  /** The move as the note writes it; absent where it says "this", the move the note is on. */
+  /** The move as the note writes it; absent where it names none, so means the move it is on. */
   readonly san?: string;
+  /** The side the note says plays it. */
+  readonly by?: Color;
 }
 
-/** Where a note's claims can be about: a named move may be played in any of these positions. */
-export interface ClaimPlaces {
-  readonly positions: readonly Chess[];
-  /** The move the note is on, if any, and the position it is played in. */
-  readonly own?: Reading;
-}
-
-/** A move a claim can mean, in the position it is played in. */
-interface Reading {
+/** Where a note is shown: on the position `pos`, or on the move `uci` played there. */
+export interface NotePlace {
   readonly pos: Chess;
-  readonly uci: Uci;
+  readonly uci?: Uci;
+}
+
+/** A claim with the moves it can mean, each in the position it is played in: none where it names no move of either. */
+export interface PlacedClaim {
+  readonly rank: number;
+  readonly readings: readonly Required<NotePlace>[];
 }
 
 /** The explorer's answers by position, one per rating band. */
 export type PlayCounts = ReadonlyMap<PositionKey, readonly ExplorerAnswer[]>;
 
+interface Named {
+  readonly san: string;
+  readonly start: number;
+  readonly end: number;
+}
+
 const MASTERS = /\bmasters?\b|\bhigh level\b|\btop players\b/i;
-const NAMED = new RegExp(String.raw`${MOVE_START}(?:\.\.\.)?(${SAN})${MOVE_END}`, 'g');
+const NAMED = new RegExp(NAMED_MOVE, 'g');
 /** Words before a move or square that make it something else than the move the claim is about. */
-const ASIDE =
-  /\b(?:after|than|over|on|against|from|of|at|reply to|answer to|reaches|guards|defends|protects|attacks|hits|eyes|controls)\s+(?:the\s+|your\s+)?$/i;
-const MOST =
-  /\b(?:(second|third)[ -])?most (?:(common|popular|played|usual)|(?:often|commonly|frequently))\b/gi;
+const ASIDE = /\b(?:after|than|against|on|of|defends|attacks|hits)\s+(?:the\s+|your\s+)?$/i;
+/** A rank among the moves: "second most common", "most often", "the usual reply" (but not "the usual setup"). */
+const RANKED =
+  /\b(?:(second|third)[ -])?(?:most (?:(common|popular|played)|(?:often|commonly))|(usual)(?= (?:move|reply|answer|choice|continuation|retreat|try)\b))\b/gi;
 const RANKS: Readonly<Record<string, number>> = { second: 2, third: 3 };
+/** Before a rank: another move than the one ranked, "less sharp than the usual move". */
+const COMPARED = /\b(?:than|instead of) (?:the |your )?$/i;
+const WHOSE = /\b(White|Black)'s (?:\w+ and )?$/;
 /** After "most common": a thing that is no single move of the position. */
-const NO_ONE_MOVE =
-  /^(?:,? \w+)? (?:mistakes?|blunders?|errors?|moves|replies|lines|defen[cs]es)\b/i;
-/** Between "most common" and the move it names: "reply is", "reply, ", "plays", "reply: ". */
-const LEADS_TO_MOVE = /^(?:[^,:]*\bis| (?:plays?|with|by)|[^,:]*[,:]) (?:the )?$/;
-const USUALLY =
-  /\b(?:White|Black)(?: will)?(?: almost)? (?:usually|normally|always)\b|\busual \w+ is\b/gi;
+const NO_ONE_MOVE = /^ (?:mistakes?|moves|replies|lines|plays)\b/i;
+/** Before "usual", where the note names no move: it ranks the move it is on only as "This is the usual reply". */
+const THIS_IS = /^(?:This is )?(?:the|your|White's|Black's) $/i;
+/** Before a rank, where the note names no move: another action than the move it is on. */
+const OTHER_ACTION = /\bbut \w+ing\b/i;
+/** Between a rank and the move it names: "reply is", "reply, ", "plays", "reply: ". */
+const LEADS_TO_MOVE = /^(?:[^,:]*\bis| (?:plays|with)|[^,:]*[,:]) $/;
+const USUALLY = /\b(White|Black)(?: will)?(?: almost)? (?:usually|normally|always)\b/g;
 /** How far after "usually" its move may stand, in characters: "usually answers by developing with". */
 const USUALLY_REACH = 30;
+/** After a move: another one with it, so the note speaks of a set-up: "Nf3, g3 and Bg2". */
+const SET_UP = new RegExp(String.raw`^(?:,| and| together with) ${NAMED_MOVE}`);
 
 /** The claims `text` makes about how often one move is played. */
 export function playClaims(text: string): PlayClaim[] {
   return text.split(/(?<=[.;:!?]) +/).flatMap((clause) => {
     if (MASTERS.test(clause)) return [];
     const moves = [...clause.matchAll(NAMED)]
-      .map(({ 0: { length }, 1: san, index }) => ({ san, start: index, end: index + length }))
+      .map((match) => ({
+        san: match[4],
+        start: match.index,
+        end: match.index + match[0].length,
+      }))
       .filter(({ start }) => !ASIDE.test(clause.slice(0, start)));
-    const ranked = [...clause.matchAll(MOST)].flatMap((match): PlayClaim[] => {
-      const [words, place, adjective] = match;
-      const end = match.index + words.length;
-      if (NO_ONE_MOVE.test(clause.slice(end))) return [];
-      const rank = place ? RANKS[place.toLowerCase()] : 1;
-      const next = moves.find(({ start }) => start >= end);
-      // After a comma the move is the claim's only where another mark closes it: "reply, Qh4, is".
-      const named =
-        next &&
-        LEADS_TO_MOVE.test(clause.slice(end, next.start)) &&
-        (!clause.slice(end, next.start).includes(',') ||
-          /^(?:[,.;!]|$)/.test(clause.slice(next.end)))
-          ? next
-          : moves.findLast((move) => move.end <= match.index);
-      if (named) return [{ rank, san: named.san }];
-      // "Most often" says what is played often only with the move named, or as "plays this most often".
-      return adjective || /\bthis $/i.test(clause.slice(0, match.index)) ? [{ rank }] : [];
-    });
-    const usual = [...clause.matchAll(USUALLY)].flatMap((match): PlayClaim[] => {
-      const end = match.index + match[0].length;
-      const next = moves.find(({ start }) => start >= end && start - end < USUALLY_REACH);
-      return next ? [{ rank: 1, san: next.san }] : [];
-    });
-    return [...ranked, ...usual];
+    return [...rankedMoves(clause, moves), ...usualMoves(clause, moves)];
   });
 }
 
-/** `explorer`'s answers in every rating band at each of `positions`, once per position. */
+/** The claims of `clause` that give a move a rank: "the second most common reply". */
+function rankedMoves(clause: string, moves: readonly Named[]): PlayClaim[] {
+  return [...clause.matchAll(RANKED)].flatMap((match): PlayClaim[] => {
+    const [words, place, adjective, usual] = match;
+    const before = clause.slice(0, match.index);
+    const end = match.index + words.length;
+    if (COMPARED.test(before) || (adjective && NO_ONE_MOVE.test(clause.slice(end)))) return [];
+    const rank = place ? RANKS[place.toLowerCase()] : 1;
+    const whose = WHOSE.exec(before);
+    const by = whose ? { by: colorOf(whose[1]) } : {};
+    const named =
+      moves.find((move) => move.start >= end && leadsTo(clause, end, move)) ??
+      moves.findLast((move) => move.end <= match.index);
+    if (named) return [{ rank, san: named.san, ...by }];
+    // "Most often" says what is played often only with the move named, or as "plays this most often".
+    if (OTHER_ACTION.test(before)) return [];
+    const meansOwn = usual ? THIS_IS.test(before) : adjective || /\bthis $/i.test(before);
+    return meansOwn ? [{ rank, ...by }] : [];
+  });
+}
+
+/** The claims of `clause` that a side usually plays a move. */
+const usualMoves = (clause: string, moves: readonly Named[]) =>
+  [...clause.matchAll(USUALLY)].flatMap((match): PlayClaim[] => {
+    const end = match.index + match[0].length;
+    const next = moves.find(({ start }) => start >= end && start - end < USUALLY_REACH);
+    if (!next || SET_UP.test(clause.slice(next.end))) return [];
+    return [{ rank: 1, san: next.san, by: colorOf(match[1]) }];
+  });
+
+const colorOf = (name: string): Color => (name === 'White' ? 'white' : 'black');
+
+/** Whether the rank ending at `end` in `clause` is `move`'s, which stands after it. */
+function leadsTo(clause: string, end: number, move: Named): boolean {
+  const between = clause.slice(end, move.start);
+  // After a comma the move is the rank's only where another mark closes it: "reply, Qh4, is".
+  return (
+    LEADS_TO_MOVE.test(between) &&
+    (!between.includes(',') || /^(?:[,.;!]|$)/.test(clause.slice(move.end)))
+  );
+}
+
+/** The claims of the note `text` shown at `place`, with the moves they can mean. */
+export const placedClaims = (text: string, place: NotePlace): PlacedClaim[] =>
+  playClaims(text).map((claim) => ({ rank: claim.rank, readings: readingsOf(claim, place) }));
+
+/** The moves `claim` can mean: the one the note is on, another there, or a reply to it. */
+function readingsOf({ san, by }: PlayClaim, { pos, uci }: NotePlace): Required<NotePlace>[] {
+  const own = uci && (!by || by === pos.turn) ? { pos, uci } : undefined;
+  const lands = own?.uci.slice(2, 4);
+  // A square alone names the note's own move there: "Retreating to a4 is the most common choice".
+  if (san === undefined || san === lands) return own ? [own] : [];
+  const readings = [pos, ...(uci ? [played(pos, uci)] : [])]
+    .filter(({ turn }) => !by || by === turn)
+    .flatMap((at) => {
+      const move = sanToUci(at, san);
+      return move ? [{ pos: at, uci: move }] : [];
+    });
+  if (readings.length > 0 || !own || !lands) return readings;
+  // A study writes "Ne2" where both knights reach it.
+  const piece = pos.board.getRole(parseSquare(own.uci.slice(0, 2))!);
+  return san.includes(lands) && san[0] === roleToChar(piece!).toUpperCase() ? [own] : [];
+}
+
+/** `explorer`'s answers in every rating band at each position `claims` can be about. */
 export async function playCounts(
-  positions: Iterable<Chess>,
+  claims: readonly PlacedClaim[],
   explorer: Explorer,
 ): Promise<PlayCounts> {
   const counts = new Map<PositionKey, readonly ExplorerAnswer[]>();
-  for (const pos of positions) {
+  for (const { pos } of claims.flatMap(({ readings }) => readings)) {
     const key = positionKey(pos);
-    if (counts.has(key)) continue;
-    const answers: ExplorerAnswer[] = [];
-    for (const band of RATING_BANDS) answers.push(await explorer(key, band));
-    counts.set(key, answers);
+    if (!counts.has(key)) counts.set(key, await bandAnswers(explorer, key));
   }
   return counts;
 }
 
 /**
- * Whether `text` claims a move is played more or less than `counts` say, in
- * most rating bands with `MIN_GAMES` there: a learner picks the band, and one
- * whose top two moves are nearly even is no reason to drop a claim.
+ * Whether `counts` contradict one of `claims`: in most rating bands with
+ * enough games, since a learner picks the band and few claims hold in all of
+ * them. Undefined where no band has enough games to judge any of them.
  */
-export const misstatesPlay = (text: string, places: ClaimPlaces, counts: PlayCounts): boolean =>
-  playClaims(text).some((claim) => {
-    const readings = readingsOf(claim, places);
+export function misstatesPlay(
+  claims: readonly PlacedClaim[],
+  counts: PlayCounts,
+): boolean | undefined {
+  const judged = claims.flatMap(({ rank, readings }) => {
     const bands = RATING_BANDS.flatMap((_, band) => {
       const measured = readings.flatMap(({ pos, uci }) => {
-        const answer = counts.get(positionKey(pos))?.[band];
-        return answer && answer.total >= MIN_GAMES ? [rankIn(answer, uci)] : [];
+        const answer = counts.get(positionKey(pos))![band];
+        return thinBy(answer.total) ? [] : [ranksAt(answer, uci, rank)];
       });
-      return measured.length > 0 ? [measured.includes(claim.rank)] : [];
+      return measured.length > 0 ? [measured.includes(true)] : [];
     });
-    return bands.filter((holds) => !holds).length > bands.length / 2;
+    if (bands.length === 0) return [];
+    return [bands.filter((holds) => !holds).length > bands.length / 2];
   });
-
-/** The moves a claim can mean: none where its words name no move that can be played. */
-function readingsOf({ san }: PlayClaim, { positions, own }: ClaimPlaces): Reading[] {
-  if (san === undefined) return own ? [own] : [];
-  const readings = positions.flatMap((pos) => {
-    const uci = sanToUci(pos, san);
-    return uci ? [{ pos, uci }] : [];
-  });
-  if (readings.length > 0) return readings;
-  // "Retreating to a5 is the most common choice" names the note's own move by its square.
-  return own && own.uci.slice(2, 4) === san ? [own] : [];
+  return judged.length > 0 ? judged.includes(true) : undefined;
 }
 
-/** `uci`'s place among the moves `answer` counts: 1 for the most played, and for one as often played as it. */
-const rankIn = ({ counts }: ExplorerAnswer, uci: Uci): number =>
-  1 + Object.values(counts).filter((games) => games > (counts[uci] ?? 0)).length;
+/** Moves whose games differ by less than this share count as tied: a learner sees no difference. */
+const TIE = 0.1;
+
+/** Whether `uci` is the `rank`th most played move of `answer`, ties aside. */
+function ranksAt({ counts }: ExplorerAnswer, uci: Uci, rank: number): boolean {
+  const own = counts[uci] ?? 0;
+  const { [uci]: _own, ...others } = counts;
+  const atLeast = (games: number) => Object.values(others).filter((other) => other > games).length;
+  return atLeast(own * (1 + TIE)) < rank && rank <= atLeast(own * (1 - TIE)) + 1;
+}

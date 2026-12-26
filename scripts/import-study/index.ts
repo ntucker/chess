@@ -218,6 +218,7 @@ async function main() {
     const explorer = lichessExplorer({ asks: 'none' });
     const corrected = await correctPlayClaims(read, claimsOf(read, true).ask, explorer.prefetch);
     console.log(claimsReport(corrected.report));
+    // No `saveUsed`: on notes corrected before, it would drop the answers that corrected them.
     writeLesson(file, checked(corrected.lesson));
     return;
   }

@@ -59,7 +59,14 @@ describe('correctPlayClaims', () => {
     expect(asked[0].items).toMatchObject([
       { text: WRONG.text, original: WRONG.original, move: 'd4', moved: 'white' },
     ]);
-    expect(report).toEqual({ claiming: 2, wrong: 1, reworded: 1, dropped: 0, refused: [] });
+    expect(report).toEqual({
+      claiming: 2,
+      unjudged: 0,
+      wrong: 1,
+      reworded: 1,
+      dropped: 0,
+      refused: [],
+    });
   });
 
   it('keeps the guide’s own words behind a note no model wrote before', async () => {
@@ -86,7 +93,7 @@ describe('correctPlayClaims', () => {
     expect(asked[1].items[0].refused).toEqual([
       {
         text: 'Still the most common move.',
-        why: 'it still says how often a move is played, against the counts',
+        why: 'it still says how often a move is played',
       },
     ]);
     expect(notesOf(lesson)).toEqual([WRONG]);

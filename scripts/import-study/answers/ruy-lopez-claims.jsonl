@@ -1,7 +1,5 @@
-{"key":"e94859801ca0b9961f6d765c7702c6f32fa65c96d6ed3cb0ab22a66bd8137074","answer":{"id":"746a717c1387ab72","notes":[{"about":"move","text":"Retreating to a4 keeps the pressure on the c6 knight.","ideas":[]}]}}
-{"key":"cc9ff655dbf89991a0b86455c134625f46198d679e7e619f179b30a0db0c7860","answer":{"id":"79e903d0891f35cf","notes":[{"about":"move","text":"Black must defend the e5 pawn, and it has several ways, including f6.","ideas":[]}]}}
-{"key":"3c5a0aa3aa357a7cb1f7edd439bc0983c20afe9b0d0977993cac466a9dc55335","answer":{"id":"0cc9708597e11156","notes":[]}}
-{"key":"4788734beeeb7e1a2531c4ca48e5d8c1cd0918e219ab7126ec4df4fc1429236d","answer":{"id":"526eefedb5eb0a40","notes":[]}}
 {"key":"26c9d19a704a40ec72d1c6769330ec39f44a259fcd37039f7047548f756c9000","answer":{"id":"181ea8c665d55fb2","notes":[{"about":"move","text":"This develops your bishop and prepares for Black's knight to leave c6.","ideas":[]}]}}
+{"key":"4788734beeeb7e1a2531c4ca48e5d8c1cd0918e219ab7126ec4df4fc1429236d","answer":{"id":"526eefedb5eb0a40","notes":[]}}
 {"key":"5189eec0e654da2a11c503eb13caebe4d053cb00e8294cc2cc698a051eb68bd0","answer":{"id":"34029d849fa664eb","notes":[{"about":"move","text":"Your a-pawn controls b4, so Black's knight gets no outpost there.","ideas":[]}]}}
+{"key":"cc9ff655dbf89991a0b86455c134625f46198d679e7e619f179b30a0db0c7860","answer":{"id":"79e903d0891f35cf","notes":[{"about":"move","text":"Black must defend the e5 pawn, and it has several ways, including f6.","ideas":[]}]}}
 {"key":"fea511e781457abe4cc95827402e0b4d448e52fb77f77b024b8a06ab13f2a7cc","answer":{"id":"9e2f317f04679089","notes":[{"about":"move","text":"This is the Bernstein Variation: you want to get rid of the e4 knight.","ideas":[]}]}}
