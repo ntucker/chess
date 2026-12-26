@@ -3,6 +3,7 @@ import { type ReactNode, useDeferredValue, useEffect, useEffectEvent } from 'rea
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent, shareText } from '@/analysis/quality';
+import { ButtonWithControls } from '@/components/ButtonWithControls';
 import { Eyebrow } from '@/components/Eyebrow';
 import { FOLD_TOGGLE, FoldBranch, type Folding } from '@/components/FoldTree';
 import { type IconAction, IconActions } from '@/components/IconActions';
@@ -572,9 +573,8 @@ function GuideRow({
   };
   const [rowHinted, rowHintText] = useSpokenHint('Takes the board to this line');
   return (
-    <Pressable
+    <ButtonWithControls
       ref={row}
-      accessibilityRole="button"
       accessibilityLabel={rowLabel(label, {
         share,
         cost,
@@ -621,7 +621,7 @@ function GuideRow({
         ) : null}
       </RowEnd>
       {rowHintText}
-    </Pressable>
+    </ButtonWithControls>
   );
 }
 
