@@ -30,7 +30,7 @@ import { PLAY_CLAIMS, PLAY_CLAIMS_REFUSED } from './prompt';
 
 /** One note to reword as the model reads it. */
 export interface ClaimItem {
-  /** Stable across imports: where the note is and all it holds. */
+  /** Which note of the lesson it is (`noteId`). */
   readonly id: string;
   readonly text: string;
   readonly original?: string;
@@ -51,6 +51,8 @@ export function claimsCli(options: {
   return claudeCli<ClaimItem>({
     ...options,
     prompt: PLAY_CLAIMS,
+    // The model sees no board, so its answer holds wherever the note is.
+    keyOf: ({ id: _id, ...note }) => note,
     effort: 'medium',
     step: 'play claims',
   });
