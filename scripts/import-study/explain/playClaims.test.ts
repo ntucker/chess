@@ -16,25 +16,51 @@ import {
 
 describe('playClaims', () => {
   it.each([
+    // The move the note is on.
     ['The most common reply: your knight hits e4.', [{ rank: 1 }]],
     ['This is the second most popular reply.', [{ rank: 2 }]],
+    ['This is the second-most common move.', [{ rank: 2 }]],
     ['The usual retreat: the bishop steps out of the way.', [{ rank: 1 }]],
+    ['Your queen defends the b7 pawn, which is the common reply.', [{ rank: 1 }]],
     ['White plays this most often.', [{ rank: 1 }]],
-    ['Nf3 is the third most common move.', [{ rank: 3, san: 'Nf3' }]],
-    ['3.Nf3 is the most common move.', [{ rank: 1, san: 'Nf3' }]],
+    ['Humans almost always play this knight move.', [{ rank: 1 }]],
+    ['White takes, which is the most commonly played move anyway.', [{ rank: 1 }]],
+    ["Black's most common reply hits e4.", [{ rank: 1, by: 'black' }]],
+    ['Black defends the g4 pawn with this knight, the second most common reply.', [{ rank: 2 }]],
+    // A move the note names, before the rank or after it.
+    ['3.Nf3 is the third most common move.', [{ rank: 3, san: 'Nf3' }]],
+    ['Bg5 is the usual move, not Be3.', [{ rank: 1, san: 'Bg5' }]],
+    [
+      'You will see Be3 far more often, but Bg5 is the second most common move.',
+      [{ rank: 2, san: 'Bg5' }],
+    ],
+    ["Qb6 is the move you'll almost always see here.", [{ rank: 1, san: 'Qb6' }]],
     ['Black most often plays g5; against d6 you can take the center.', [{ rank: 1, san: 'g5' }]],
+    ['Black must defend the e5 pawn, most commonly with f6.', [{ rank: 1, san: 'f6' }]],
     ['The second most common reply, Qh4, is where the fun begins.', [{ rank: 2, san: 'Qh4' }]],
     ["White's usual reply is Be2.", [{ rank: 1, san: 'Be2', by: 'white' }]],
-    ["Black's most common reply hits e4.", [{ rank: 1, by: 'black' }]],
+    ["White's best and most common move is Be2.", [{ rank: 1, san: 'Be2', by: 'white' }]],
+    // The comma opens another clause, so d5 is no name for the most common move.
+    ['c5 is most common, d5 is calmer.', [{ rank: 1, san: 'c5' }]],
+    // A side that usually plays one.
     [
       'You threaten d5, so Black usually blocks with d6 first.',
       [{ rank: 1, san: 'd6', by: 'black' }],
     ],
-    // The move after "after" is played already.
-    ['The most common move after Nf6: it hits e4.', [{ rank: 1 }]],
-    ['The most common reply after 1.e4 c5 is Nf3.', [{ rank: 1, san: 'Nf3' }]],
-    // The comma opens another clause, so d5 is no name for the most common move.
-    ['c5 is most common, d5 is calmer.', [{ rank: 1, san: 'c5' }]],
+    ['White normally answers with b3.', [{ rank: 1, san: 'b3', by: 'white' }]],
+    ['White will usually trade knights with Ne5.', [{ rank: 1, san: 'Ne5', by: 'white' }]],
+    [
+      'Black almost always plays d6.',
+      expect.arrayContaining([{ rank: 1, san: 'd6', by: 'black' }]),
+    ],
+    // A piece named in words, or none.
+    ['Bringing the knight to c6 is the most common move.', [{ rank: 1, san: 'Nc6' }]],
+    ['Retreating to a4 is the most common choice.', [{ rank: 1, to: 'a4' }]],
+    // Moves and squares the claim is not about.
+    ['After Nf6, Bg5 is common; the most common move after Nf6 hits e4.', [{ rank: 1 }]],
+    ['The most common answer against e4 is c5.', [{ rank: 1, san: 'c5' }]],
+    ['This attacks e5 and is the most common move.', [{ rank: 1 }]],
+    ['The d4 pawn falls to the most common move.', [{ rank: 1 }]],
   ])('reads "%s"', (text, claims) => {
     expect(playClaims(text)).toEqual(claims);
   });
@@ -42,14 +68,21 @@ describe('playClaims', () => {
   it.each([
     'The most common move at master level is Nf3.',
     'This is the most common mistake here.',
-    'White has the most popular replies covered.',
+    'The French is one of the oldest and most played defences.',
+    'The most popular plan is to castle short.',
     'You usually play h3 first.',
     'Most often you retreat the knight.',
     'Black usually takes your knight first.',
     'Black usually goes for Nf6, g6 and Bg7.',
-    'This is less sharp than the usual move.',
+    'Black usually plays c5 together with Bd6.',
+    'White usually plays Nc3 or Nf3.',
+    'Nf3 offers a pawn; delaying Bc4 is less sharp than the usual move.',
+    'Nbd2 is not the typical answer.',
+    'h3 is almost always a good move.',
+    'This is a common reply.',
     'You can take, but blocking with the bishop is the most popular.',
     'The usual setup is solid.',
+    'You are ready for the usual reply.',
     'The most active square for your bishop is c4.',
   ])('reads no claim it could check in "%s"', (text) => {
     expect(playClaims(text)).toEqual([]);
@@ -88,10 +121,11 @@ describe('misstatesPlay', () => {
   it('takes moves with nearly as many games for tied', () => {
     expect(misstates('The most common move.', onD4, everyBand(games(500, 470)))).toBe(false);
     expect(misstates('The second most common move.', onD4, everyBand(games(470, 500)))).toBe(false);
+    expect(misstates('The second most common move.', onD4, everyBand(games(300, 600)))).toBe(true);
     expect(misstates('The most common move.', onD4, everyBand(games(500, 400)))).toBe(true);
   });
 
-  it('reads a square as the note’s own move there, not as the pawn move', () => {
+  it('reads a square a piece goes to as the note’s own move there, not as the pawn move', () => {
     const bishop = positionAfter('e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6');
     const [BA4, BXC6, A4] = ['b5a4', 'b5c6', 'a2a4'];
     const text = 'Retreating to a4 is the most common choice.';
@@ -109,6 +143,14 @@ describe('misstatesPlay', () => {
     const knights = positionAfter('e4', 'e5', 'Nc3', 'Nc6');
     expect(placedClaims('Ne2 is the most common move.', { pos: knights, uci: 'g1e2' })).toEqual([
       { rank: 1, readings: [{ pos: knights, uci: 'g1e2' }] },
+    ]);
+  });
+
+  it('reads a named move as the note’s own where it is that move, not as a reply too', () => {
+    // Black could take on g3 in reply.
+    const pos = positionAfter('d4', 'd5', 'Bf4', 'Bf5', 'Nf3', 'e6', 'e3', 'Bd6');
+    expect(placedClaims('Bg3 is the most played option.', { pos, uci: 'f4g3' })).toEqual([
+      { rank: 1, readings: [{ pos, uci: 'f4g3' }] },
     ]);
   });
 

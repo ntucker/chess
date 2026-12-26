@@ -57,7 +57,13 @@ describe('correctPlayClaims', () => {
     ]);
     expect(asked).toHaveLength(1);
     expect(asked[0].items).toMatchObject([
-      { text: WRONG.text, original: WRONG.original, move: 'd4', moved: 'white' },
+      {
+        text: WRONG.text,
+        original: WRONG.original,
+        move: 'd4',
+        moved: 'white',
+        ideas: WRONG.ideas,
+      },
     ]);
     expect(report).toEqual({
       claiming: 2,
@@ -75,6 +81,34 @@ describe('correctPlayClaims', () => {
     const { lesson } = await correctPlayClaims(lessonWith(own), ask, explorer);
     expect(notesOf(lesson)).toEqual([
       { text: 'You take the center.', original: own.text, model: MODELS.retry },
+    ]);
+  });
+
+  it('rewords a position’s own note', async () => {
+    const own: Note = { text: 'White most often plays d4, taking the center.' };
+    const lesson = testLesson({ [keyAfter()]: { ...at([{ uci: D4, book: true }]), notes: [own] } });
+    const { ask, asked } = fakeAsk('White can take the center with d4.');
+    const { lesson: corrected } = await correctPlayClaims(lesson, ask, explorer);
+    expect(asked[0].items[0]).not.toHaveProperty('move');
+    expect(corrected.positions[keyAfter()].notes).toEqual([
+      {
+        text: 'White can take the center with d4.',
+        original: own.text,
+        model: MODELS.retry,
+      },
+    ]);
+  });
+
+  it('holds a generated note to its own rules, and gives it no original', async () => {
+    const generated: Note = {
+      text: 'The most common move, taking the center.',
+      generated: true,
+      model: MODELS.convert,
+    };
+    const { ask } = fakeAsk('You take the center and are better.', 'You take the center.');
+    const { lesson } = await correctPlayClaims(lessonWith(generated), ask, explorer);
+    expect(notesOf(lesson)).toEqual([
+      { text: 'You take the center.', generated: true, model: MODELS.retry },
     ]);
   });
 

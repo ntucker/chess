@@ -7,15 +7,15 @@
  * draws nothing else goes. A refused text is asked again once with why, and
  * the old note stays if it is refused again.
  *
- * Runs on the finished lesson, so it reads every step's notes, and on a
- * shipped lesson file alone (`--claims`). Its answers are kept in
+ * Runs on the finished lesson, so it reads every step's notes (all but
+ * a set-up's idea), and on a shipped lesson file alone (`--claims`). Its answers are kept in
  * scripts/import-study/answers/<name>-claims.jsonl, so `--no-model` rebuilds
  * the notes from them.
  */
 import type { Color } from 'chessops/types';
 
 import { parsePositionKey } from '@/game/replay';
-import { generatedTextProblem, noteTextProblem } from '@/lesson/check';
+import { noteTextProblem } from '@/lesson/check';
 import type { AiModel, Idea, Lesson, Note, PositionKey, Uci } from '@/lesson/lesson';
 
 import { hash } from '../board';
@@ -59,7 +59,7 @@ export function claimsCli(options: {
 export interface ClaimsReport {
   /** Notes saying how often a move is played. */
   readonly claiming: number;
-  /** Those naming no move that can be played there, or one the stored counts have too few games for. */
+  /** Those naming no move that can be played there, or one the store has too few games for, or was never asked about. */
   readonly unjudged: number;
   /** Those the counts contradict, all asked about (or answered from the file). */
   readonly wrong: number;
@@ -103,7 +103,7 @@ export async function correctPlayClaims(
     const text = answer.notes[0]?.text.trim() ?? '';
     if (!text && !note.ideas) return { none: true };
     const refuse = (why: string): Explained => ({ refused: { text, why } });
-    const problem = note.generated ? generatedTextProblem(text) : noteTextProblem(text);
+    const problem = noteTextProblem({ ...note, text });
     if (problem) return refuse(`it ${problem}`);
     if (playClaims(text).length > 0) return refuse('it still says how often a move is played');
     return { note: reworded(note, text, model) };
@@ -198,7 +198,7 @@ export function claimsReport({
 }: ClaimsReport): string {
   const unanswered = wrong - reworded - dropped - refused.length;
   return [
-    `play claims: ${claiming} notes say how often a move is played, ${wrong} against lichess's counts and ${unjudged} with too few games to judge: ${reworded} reworded, ${dropped} saying nothing else dropped, ${refused.length} refused twice, ${unanswered} unanswered`,
+    `play claims: ${claiming} notes say how often a move is played, ${wrong} against lichess's counts and ${unjudged} it can't judge (no such move, or too few games stored: \`yarn stats\` asks lichess for what is missing): ${reworded} reworded, ${dropped} saying nothing else dropped, ${refused.length} refused twice, ${unanswered} unanswered`,
     ...refused.map(({ text, why }) => `  "${text}": ${why}`),
   ].join('\n');
 }

@@ -17,8 +17,8 @@
  * replies the finds and set-ups booked → write
  * the idea of each book move nothing explains with AI
  * (./explain) → name and explain each set-up with AI (./explain/setups) →
- * reword with AI each note saying a move is played more or less than
- * lichess's counts do (./explain/claims) → drop variation names no position carries (./emptyVariations)
+ * reword with AI each note calling a move more common than lichess's
+ * counts do (./explain/claims) → drop variation names no position carries (./emptyVariations)
  * → count where each mark is judged (./finds) → add popularity →
  * checkLesson → write
  * assets/lessons/<id>.lesson, register it in src/resources/lesson.ts and list
@@ -216,7 +216,11 @@ async function main() {
     if (!file) throw new UsageError(USAGE);
     const read = readLessonFile(file);
     const explorer = lichessExplorer({ asks: 'none' });
-    const corrected = await correctPlayClaims(read, claimsOf(read, true).ask, explorer.prefetch);
+    const corrected = await correctPlayClaims(
+      read,
+      claimsRunner(read, true).ask,
+      explorer.prefetch,
+    );
     console.log(claimsReport(corrected.report));
     // No `saveUsed`: on notes corrected before, it would drop the answers that corrected them.
     writeLesson(file, checked(corrected.lesson));
@@ -537,7 +541,7 @@ async function buildWithEngines(
   const ideas = await explainSetups(lesson, setupNamer.ask);
   lesson = ideas.lesson;
   console.log(setupsReport(ideas.report));
-  const claims = claimsOf(info, callModel);
+  const claims = claimsRunner(info, callModel);
   // Not counted in the lesson's sources: it shows none of these answers.
   const corrected = await correctPlayClaims(lesson, claims.ask, explorer.prefetch);
   lesson = corrected.lesson;
@@ -613,7 +617,7 @@ const answersPath = (lessonId: string, step: '' | '-explain' | '-setups' | '-cla
   join(ROOT, `scripts/import-study/answers/${lessonId}${step}.jsonl`);
 
 /** The model runner that rewords the notes of the lesson `id`, which teaches `side`, over a wrong play claim. */
-const claimsOf = ({ id, side }: Pick<Lesson, 'id' | 'side'>, callModel: boolean) =>
+const claimsRunner = ({ id, side }: Pick<Lesson, 'id' | 'side'>, callModel: boolean) =>
   claimsCli({ learner: side, cacheFile: answersPath(id, '-claims'), callModel });
 
 /** Where the shares `explorer` gives and Maia's estimates (`maiaBandShares`) come from. */
