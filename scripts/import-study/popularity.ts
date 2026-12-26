@@ -78,8 +78,9 @@ interface ExplorerSettings {
 export interface LichessExplorer {
   readonly ask: Explorer;
   /**
-   * `ask` for a scout fetching ahead of a run: its questions are left out of
-   * `sources`, since the run may never read their answers.
+   * `ask` for a question whose answer the lesson shows nowhere: a scout's,
+   * fetching ahead of a run, or one that checks a note's claim. It is left out
+   * of `sources`.
    */
   readonly prefetch: Explorer;
   /** Where the answers given so far came from: the dates lichess gave them, and how many questions had none. */

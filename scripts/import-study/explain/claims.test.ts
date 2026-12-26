@@ -1,0 +1,102 @@
+import { describe, expect, it } from '@jest/globals';
+
+import type { Note } from '@/lesson/lesson';
+import { keyAfter, uci } from '@/lesson/lesson.fixture';
+
+import type { Answer } from '../convert/answer';
+import { MODELS, type Ask } from '../convert/claude';
+import { at, testLesson } from '../fixture';
+import type { Explorer } from '../popularity';
+import { claimsReport, correctPlayClaims, type ClaimItem } from './claims';
+import { PLAY_CLAIMS_REFUSED } from './prompt';
+
+const D4 = uci('d4');
+const WRONG: Note = {
+  text: 'The most common first move: it takes the center.',
+  original: 'Most common. Takes the center!',
+  model: MODELS.convert,
+  ideas: [{ type: 'purpose', from: 'd4', relation: 'controls', targets: ['e5'] }],
+};
+const RIGHT: Note = { text: 'e4 is the most common move.' };
+
+/** 1.d4, with `notes`; the explorer counts 1.e4 twice as often. */
+const lessonWith = (...notes: Note[]) =>
+  testLesson({ [keyAfter()]: at([{ uci: D4, book: true, notes }]) });
+const explorer: Explorer = async (key) =>
+  key === keyAfter()
+    ? { counts: { [uci('e4')]: 600, [D4]: 300 }, total: 1000 }
+    : { counts: {}, total: 0 };
+
+/** An `Ask` giving `texts` in turn, `''` as an answer without a note, and what it was asked. */
+function fakeAsk(...texts: string[]) {
+  const asked: { items: readonly ClaimItem[]; addendum?: string }[] = [];
+  const ask: Ask<ClaimItem> = async (_model, items, addendum) => {
+    const text = texts[asked.length];
+    asked.push({ items, addendum });
+    if (text === undefined) return new Map();
+    return new Map(
+      items.map(({ id }): [string, Answer] => [
+        id,
+        { id, notes: text ? [{ about: 'move', text, ideas: [] }] : [] },
+      ]),
+    );
+  };
+  return { ask, asked };
+}
+
+const notesOf = ({ positions }: ReturnType<typeof lessonWith>) =>
+  positions[keyAfter()].moves[0].notes;
+
+describe('correctPlayClaims', () => {
+  it('rewords only the notes the counts contradict, keeping their drawings and the guide’s words', async () => {
+    const { ask, asked } = fakeAsk('Your pawn takes the center.');
+    const { lesson, report } = await correctPlayClaims(lessonWith(WRONG, RIGHT), ask, explorer);
+    expect(notesOf(lesson)).toEqual([
+      { ...WRONG, text: 'Your pawn takes the center.', model: MODELS.retry },
+      RIGHT,
+    ]);
+    expect(asked).toHaveLength(1);
+    expect(asked[0].items).toMatchObject([
+      { text: WRONG.text, original: WRONG.original, move: 'd4', moved: 'white' },
+    ]);
+    expect(report).toEqual({ claiming: 2, wrong: 1, reworded: 1, dropped: 0, refused: [] });
+  });
+
+  it('keeps the guide’s own words behind a note no model wrote before', async () => {
+    const own: Note = { text: 'The most common move, taking the center.' };
+    const { ask } = fakeAsk('You take the center.');
+    const { lesson } = await correctPlayClaims(lessonWith(own), ask, explorer);
+    expect(notesOf(lesson)).toEqual([
+      { text: 'You take the center.', original: own.text, model: MODELS.retry },
+    ]);
+  });
+
+  it('drops a note that says and draws nothing else', async () => {
+    const { ask } = fakeAsk('');
+    const only: Note = { text: 'This is the most common move.' };
+    const { lesson, report } = await correctPlayClaims(lessonWith(only), ask, explorer);
+    expect(notesOf(lesson)).toBeUndefined();
+    expect(report).toMatchObject({ dropped: 1, reworded: 0 });
+  });
+
+  it('asks again with why when the new text still claims it, or leaves a drawing without words', async () => {
+    const { ask, asked } = fakeAsk('Still the most common move.', '');
+    const { lesson, report } = await correctPlayClaims(lessonWith(WRONG), ask, explorer);
+    expect(asked[1].addendum).toBe(PLAY_CLAIMS_REFUSED);
+    expect(asked[1].items[0].refused).toEqual([
+      {
+        text: 'Still the most common move.',
+        why: 'it still says how often a move is played, against the counts',
+      },
+    ]);
+    expect(notesOf(lesson)).toEqual([WRONG]);
+    expect(report.refused).toEqual([{ text: '', why: 'it is empty' }]);
+  });
+
+  it('keeps the old note without an answer, and reports it', async () => {
+    const { ask } = fakeAsk();
+    const { lesson, report } = await correctPlayClaims(lessonWith(WRONG), ask, explorer);
+    expect(notesOf(lesson)).toEqual([WRONG]);
+    expect(claimsReport(report)).toContain('1 unanswered');
+  });
+});

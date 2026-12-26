@@ -434,7 +434,8 @@ export interface Note<I = Idea> {
   readonly generated?: true;
   /**
    * The AI model that wrote the text and chose its ideas (the importer's own
-   * ideas on the same move may join them), on every note an AI step of the
+   * ideas on the same move may join them, and a text reworded over a wrong
+   * claim keeps the ideas it had), on every note an AI step of the
    * importer wrote: a rewritten comment, or a `generated` note. The app
    * credits it on a `generated` note only, since a rewritten comment is the
    * study's analysis. Absent on notes no model wrote.

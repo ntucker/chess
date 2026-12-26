@@ -691,7 +691,7 @@ export const pointsToStudy = (text: string) => STUDY_MENTION.test(text);
  * What is wrong with a note's text, or undefined: empty, too long, written in
  * notation, or pointing to the study.
  */
-function noteTextProblem(text: string): string | undefined {
+export function noteTextProblem(text: string): string | undefined {
   const length = lengthProblem(text, MAX_NOTE_WORDS);
   if (length) return length;
   const notation = notationProblem(text);
