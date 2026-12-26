@@ -80,7 +80,10 @@ describe('opportunityRoutes', () => {
   it("steps each guide move, either side's, that heads for a marked mistake, by position", () => {
     // Each of Black's book moves here enters a position where White's mistake is played,
     // and White's moves before them lead there; 3...Nc6 after 2.Qh5 heads for none.
-    const enters = (...sans: string[]): [Uci, RouteStep] => [uci(...sans), { kind: 'enters' }];
+    const enters = (...sans: string[]): [Uci, RouteStep] => [
+      uci(...sans),
+      { kind: 'enters', to: at(...sans) },
+    ];
     // Each of White's here leaves Black a move that enters one.
     const leads = (to: PositionKey, ...sans: string[]): [Uci, RouteStep] => [
       uci(...sans),
@@ -117,7 +120,10 @@ describe('opportunityRoutes', () => {
       to: at(...d3, 'Bc5'),
       name: 'Pin that backfires',
     });
-    expect(routes.get(at(...d3))?.get(uci(...d3, 'Bc5'))).toEqual({ kind: 'enters' });
+    expect(routes.get(at(...d3))?.get(uci(...d3, 'Bc5'))).toEqual({
+      kind: 'enters',
+      to: at(...d3, 'Bc5'),
+    });
     // After 6.Be2, Black's 6...h5 sets the next trap.
     expect(routes.get(at(...d3, 'Bc5'))?.get(uci(...d3, 'Bc5', 'Be2'))).toMatchObject({
       kind: 'leads',
@@ -143,7 +149,7 @@ describe('lessonOpportunities', () => {
     // Without 2.Qh5's trap after 1...e5 (40 of 100 games), only 3.Nxe5's (60% × 10%) is left.
     const without = withoutTrapAt(LESSON, at('e4', 'e5'));
     const afterE5 = (lesson: Lesson) =>
-      lessonOpportunities(lesson, 0, uciLine('e4')).ahead.odds.get(uci('e4', 'e5'))?.options[0];
+      lessonOpportunities(lesson, 0, uciLine('e4')).ahead.options.get(uci('e4', 'e5'))?.[0];
     expect(afterE5(without)?.chance).toBeCloseTo(0.06);
     expect(afterE5(LESSON)?.chance).toBeCloseTo(0.4 + 0.06);
     // One per lesson and position; a position with no trap leaves the lesson as it is.
@@ -154,8 +160,8 @@ describe('lessonOpportunities', () => {
   it('gives how often the opponent falls into a trap after each move, its own share left out', () => {
     // After White's 1.e4 (half the games), Black's 1...e5 is met by the marked 2.Qh5 (40%),
     // or 2.Nf3 (60%) and then the marked 3.Nxe5 (10%).
-    const start = lessonOpportunities(LESSON, 0, []).ahead.odds;
-    expect(start.get(uci('e4'))?.options).toEqual([
+    const start = lessonOpportunities(LESSON, 0, []).ahead.options;
+    expect(start.get(uci('e4'))).toEqual([
       {
         choice: { move: '...e5', at: [at('e4')] },
         chance: expect.closeTo(0.46),
@@ -169,10 +175,10 @@ describe('lessonOpportunities', () => {
     // At a trap, the next one ahead.
     const { ahead } = lessonOpportunities(LESSON, 0, uciLine('e4', 'e5'));
     expect(ahead.traps).toEqual(new Set([at('e4', 'e5', 'Nf3', 'Nc6')]));
-    expect(ahead.odds.get(uci('e4', 'e5', 'Nf3'))?.options[0].chance).toBeCloseTo(0.1);
+    expect(ahead.options.get(uci('e4', 'e5', 'Nf3'))?.[0].chance).toBeCloseTo(0.1);
     // The mistake itself has none.
-    expect(ahead.odds.has(uci('e4', 'e5', 'Qh5'))).toBe(false);
-    expect(lessonOpportunities(LESSON, undefined, []).ahead.odds.size).toBe(0);
+    expect(ahead.options.has(uci('e4', 'e5', 'Qh5'))).toBe(false);
+    expect(lessonOpportunities(LESSON, undefined, []).ahead.options.size).toBe(0);
   });
 
   it('ranks by reach × share × gain, the unscored after', () => {

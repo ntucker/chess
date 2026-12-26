@@ -322,7 +322,7 @@ describe('CandidateList', () => {
         },
       );
     const MISTAKE = 'An opportunity: this mistake gives away 26% of the winning chances';
-    expect(stepped({ kind: 'enters' }, ['Sets the trap'], 'compact')).toEqual([
+    expect(stepped({ kind: 'enters', to: SET_UP }, ['Sets the trap'], 'compact')).toEqual([
       'Nf3, Sets the trap',
       ['Sets the trap'],
     ]);
@@ -776,6 +776,7 @@ describe('CandidateList', () => {
         'Nf3, Traps them, with ...Bc5, in 21% of games',
         'Traps them, with ...Bc5',
       ]);
+      expect(read({ steps: stepsOf(BC5, H5), density: 'compact' })[1]).toBe('Traps with ...Bc5');
       expect(read({ steps: stepsOf(option(0.004)) })).toEqual([
         'Nf3, Traps them, in <1% of games',
         'Traps them',
@@ -783,7 +784,7 @@ describe('CandidateList', () => {
       // Short of certain never reads 100%.
       expect(read({ steps: stepsOf(option(0.996)) })[0]).toContain('in 99% of games');
       expect(read({ steps: stepsOf(BC5), trapsBy: 'black' })[1]).toBe('Traps White, with ...Bc5');
-      const enters = new Map([['g1f3', { kind: 'enters', options: [BC5] } as const]]);
+      const enters = new Map([['g1f3', { kind: 'enters', to: SET_UP, options: [BC5] } as const]]);
       expect(read({ steps: enters })).toEqual([
         'Nf3, Sets the trap, in 21% of games',
         'Sets the trap',

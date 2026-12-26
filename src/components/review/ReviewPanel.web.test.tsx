@@ -500,7 +500,7 @@ describe('ReviewPanel against the guide', () => {
     const guideList = shownList({
       ...listOf('White'),
       main: undefined,
-      steps: new Map([['g1f3', { kind: 'enters' }]]),
+      steps: new Map([['g1f3', { kind: 'enters', to: 'set-up' }]]),
       stepRows: [candidate('g1f3', 'Nf3')],
     });
     render(review(3, [0, 1, 2, 3], { guideList }), (host) => {

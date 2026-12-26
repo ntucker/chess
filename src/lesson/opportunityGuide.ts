@@ -610,7 +610,8 @@ export type TrapStep =
   | { readonly kind: 'answer'; readonly punishes?: GuideMove; readonly mates: boolean };
 
 /** Whether `step`'s move leads to a trap or sets one, so what follows can be counted (`withOdds`). */
-export const isWayToTrap = (step: TrapStep) => step.kind === 'leads' || step.kind === 'enters';
+export const isWayToTrap = (step: TrapStep): step is Extract<TrapStep, RouteStep> =>
+  step.kind === 'leads' || step.kind === 'enters';
 
 /** The opponent's reply, where the trap counts it as a mistake. */
 export const isCountedMistake = (
@@ -663,7 +664,9 @@ export function guidePlace(
       keepFirst(move.uci, { kind: 'reply', share, sharedBy, cost, mates, best, answer });
     }
   };
-  if (here === guide.enteringAt && guide.cause) keepFirst(guide.entering.uci, { kind: 'enters' });
+  if (here === guide.enteringAt && guide.cause) {
+    keepFirst(guide.entering.uci, { kind: 'enters', to: guide.key });
+  }
   if (here === guide.key) replyStep(guide.replies);
   const visit = (rows: readonly GuideReply[]): boolean => {
     let any = false;
@@ -769,7 +772,7 @@ export function opportunitySteps(
         keep(
           guide.line[at],
           left === 1
-            ? { kind: 'enters' }
+            ? { kind: 'enters', to: guide.key }
             : // Two left: the opponent's move, then the learner's that enters.
               { kind: 'leads', to: guide.key, name: guide.name, ...(left === 2 && { next: true }) },
         ),
@@ -800,27 +803,17 @@ export function opportunitySteps(
  * with the ways on (`trapOdds`) from each that leads to or sets one: how
  * often the opponent then falls into any of the lesson's traps, by the
  * learner's options. A way the lesson's guide doesn't walk (to a saved or
- * found set-up off it) gets none. No option names an answer at one of the
- * `withheld` positions, whose answers the learner is still to find.
+ * found set-up off it) gets none.
  */
 export function withOdds(
   steps: ReadonlyMap<Uci, TrapStep>,
-  { traps, odds }: LessonOpportunities['ahead'],
-  withheld: ReadonlySet<PositionKey> = new Set(),
+  { traps, options }: LessonOpportunities['ahead'],
 ): ReadonlyMap<Uci, TrapStep> {
-  if (!odds.size) return steps;
-  const tells = ({ choice }: TrapOption) => choice?.at.some((key) => withheld.has(key));
+  if (!options.size) return steps;
   const told = new Map(steps);
   for (const [uci, step] of steps) {
-    if (!isWayToTrap(step)) continue;
-    const after = odds.get(uci);
-    if (!after || !traps.has(step.kind === 'leads' ? step.to : after.to)) continue;
-    const [best, ...others] = after.options;
-    const options = [
-      tells(best) ? { ...best, choice: undefined } : best,
-      ...others.filter((option) => !tells(option)),
-    ];
-    told.set(uci, { ...step, options });
+    const after = isWayToTrap(step) && traps.has(step.to) && options.get(uci);
+    if (after) told.set(uci, { ...step, options: after });
   }
   return told;
 }

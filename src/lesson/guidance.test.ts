@@ -22,11 +22,13 @@ import {
   stepRows,
   judgedList,
   verdictSearch,
+  withoutAnswersAt,
 } from './guidance';
 import type { Lesson } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
 import type { TrapStep } from './opportunityGuide';
 import { type Candidate, engineCandidates } from './select';
+import type { TrapOption } from './trapOdds';
 import {
   ADVANCE,
   keyAfter,
@@ -1648,14 +1650,49 @@ describe('markedTrap', () => {
   });
 });
 
+describe('withoutAnswersAt', () => {
+  const { key } = sampleView(ADVANCE);
+  const bf5 = uci(...ADVANCE, 'Bf5');
+  const h6 = uci(...ADVANCE, 'h6');
+  const option = (move: string, at: string): TrapOption => ({
+    choice: { move, at: [at] },
+    chance: 0.2,
+    traps: [],
+  });
+  const steps = new Map([
+    [bf5, { kind: 'enters', to: keyAfter(...ADVANCE, 'Bf5') } as const],
+    [
+      h6,
+      {
+        kind: 'leads',
+        to: SET_UP,
+        options: [option('...e5', 'told'), option('...c5', 'told'), option('...d5', 'other')],
+      } as const,
+    ],
+  ]);
+
+  it('keeps every step while nothing is withheld', () => {
+    expect(withoutAnswersAt(key, steps, new Set())).toBe(steps);
+  });
+
+  it('drops a move that leads to a withheld position, and options that name an answer at one', () => {
+    const told = withoutAnswersAt(key, steps, new Set([keyAfter(...ADVANCE, 'Bf5'), 'told']));
+    expect([...told.keys()]).toEqual([h6]);
+    // The best play keeps its chance, without its move.
+    expect(told.get(h6)).toMatchObject({
+      options: [{ choice: undefined, chance: 0.2 }, option('...d5', 'other')],
+    });
+  });
+});
+
 describe('stepRows', () => {
   it('makes rows of the moves that serve an opportunity that nothing lists, in their order', () => {
     const view = sampleView(ADVANCE);
     const [bf5] = view.candidates;
     const steps = new Map([
       [uci(...ADVANCE, 'h6'), { kind: 'leads', to: SET_UP } as const],
-      [bf5.move.uci, { kind: 'enters' } as const],
-      [uci(...ADVANCE, 'a6'), { kind: 'enters' } as const],
+      [bf5.move.uci, { kind: 'enters', to: SET_UP } as const],
+      [uci(...ADVANCE, 'a6'), { kind: 'enters', to: SET_UP } as const],
     ]);
     expect(stepRows(view.key, steps, view.candidates).map(({ san }) => san)).toEqual(['h6', 'a6']);
     expect(stepRows(view.key, new Map(), view.candidates)).toEqual([]);

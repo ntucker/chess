@@ -40,8 +40,11 @@ export function trapWords(by?: Color) {
     setsNext: (name: string) => `${side ? `${side} sets` : 'You set'} ${name} next`,
     /** That move's check, in its tooltip. */
     next: `The set-up is done: after this move, one of ${side ? `${side}'s moves` : 'yours'} sets the trap.`,
-    /** The caption of a move after which the opponent can fall into a trap, `move` the next one to play for it. */
-    traps: (move?: string) => `Traps ${side ? rival : 'them'}${move ? `, with ${move}` : ''}`,
+    /** The caption of a move after which the opponent can fall into a trap, `move` the next one to play for it: `short`, so its chance fits beside it on a phone. */
+    traps: (move?: string, short = false) =>
+      short && move
+        ? `Traps with ${move}`
+        : `Traps ${side ? rival : 'them'}${move ? `, with ${move}` : ''}`,
     /** How often they then do (`withOdds`), in its tooltip. */
     trapped: `After this move: how often ${rival} then falls into one of this lesson's traps by playing its mistake, if ${side ? `${side} plays` : 'you play'} the best line for it. It counts only how often ${side ? `${rival} plays` : 'opponents play'} each move that follows, never how often ${side ? `${side} plays theirs` : 'you play yours'} or how often this move is played.`,
     /** An option's heading (`TrapOption`): the move it turns on, or the best play where that depends on the reply. */

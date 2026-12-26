@@ -133,9 +133,10 @@ import { type Acts, followedTo, payoffAt, type ReachedCue } from './cue';
 import { drawsOnBoard } from './drawings';
 import type { PositionKey, Uci } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
-import { isCountedMistake, type TrapStep } from './opportunityGuide';
+import { isCountedMistake, isWayToTrap, type TrapStep } from './opportunityGuide';
 import { type Candidate, mainCandidate, moveCandidates } from './select';
 import type { MarkedTrap } from './trapMarks';
+import type { TrapOption } from './trapOdds';
 import {
   type GiveawayNote,
   isPositionNote,
@@ -367,6 +368,36 @@ export const opportunitiesShown = (mode: LessonMode, walked: boolean) =>
  */
 export const listsOtherSteps = (mode: LessonMode, picking: boolean) =>
   listsOpportunities(mode) && !picking;
+
+/**
+ * `steps` at `key` without what names an answer the learner is still to find,
+ * at one of the `withheld` positions: a move that leads straight to one says
+ * nothing yet ("Then Nxe4!"), and no option of a trap's names a move played at
+ * one. The same map while nothing is withheld.
+ */
+export function withoutAnswersAt(
+  key: PositionKey,
+  steps: ReadonlyMap<Uci, TrapStep>,
+  withheld: ReadonlySet<PositionKey>,
+): ReadonlyMap<Uci, TrapStep> {
+  if (!withheld.size || !steps.size) return steps;
+  const answers = ({ choice }: TrapOption) => choice?.at.some((at) => withheld.has(at));
+  const told = new Map(steps);
+  for (const { move, next } of moveCandidates(key, [...steps.keys()])) {
+    const step = steps.get(move.uci)!;
+    if (withheld.has(next)) told.delete(move.uci);
+    else if (isWayToTrap(step) && step.options?.some(answers)) {
+      // The best play keeps its chance and its traps, without the move.
+      const [best, ...others] = step.options;
+      const options = [
+        answers(best) ? { ...best, choice: undefined } : best,
+        ...others.filter((option) => !answers(option)),
+      ];
+      told.set(move.uci, { ...step, options });
+    }
+  }
+  return told;
+}
 
 /**
  * Rows for the moves of `steps` at `key` that `listed` (the guide's

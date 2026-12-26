@@ -521,7 +521,7 @@ describe('guidePlace', () => {
   it("names each candidate's step in the trap: set-up, the replies' shares, costs and answers, the punishment", () => {
     const entering = uciLine(...BC5).at(-1)!;
     const before = guidePlace(guide, lineKeys(uciLine(...BC5.slice(0, -1))));
-    expect(before.steps.get(entering)).toEqual({ kind: 'enters' });
+    expect(before.steps.get(entering)).toEqual({ kind: 'enters', to: guide.key });
     const replies = placeAfter().steps;
     expect(bg5.share).toBeGreaterThan(0);
     expect(replies.get(bg5.move.uci)).toEqual({
@@ -674,40 +674,16 @@ describe('withOdds', () => {
     const entering = BC5.slice(0, -1);
     expect(withOdds(stepsAt(entering), aheadAt(entering)).get(uci(...BC5))).toEqual({
       kind: 'enters',
+      to: keyAfter(...BC5),
       options: [expect.objectContaining({ chance: expect.any(Number) })],
     });
   });
 
   it("gives none without a band's counts, or on the way to a set-up off the lesson's guide", () => {
     const steps = stepsAt(nc6);
-    expect(withOdds(steps, { traps: new Set(), odds: new Map() })).toBe(steps);
+    expect(withOdds(steps, { traps: new Set(), options: new Map() })).toBe(steps);
     const off = new Map([[nxc6, { kind: 'leads', to: 'elsewhere' } as const]]);
     expect(withOdds(off, aheadAt(nc6)).get(nxc6)).not.toHaveProperty('options');
-  });
-
-  it('names no answer the learner is still to find', () => {
-    const [from, told, other] = ['from', 'told', 'other'];
-    const steps = new Map([['e2e4', { kind: 'leads', to: 'trap' } as const]]);
-    const option = (move: string, at: string) => ({
-      choice: { move, at: [at] },
-      chance: 0.2,
-      traps: [],
-    });
-    const ahead = {
-      traps: new Set(['trap']),
-      odds: new Map([
-        [
-          'e2e4',
-          {
-            to: from,
-            options: [option('...e5', told), option('...c5', told), option('...d5', other)],
-          },
-        ],
-      ]),
-    };
-    expect(withOdds(steps, ahead, new Set([told])).get('e2e4')).toMatchObject({
-      options: [{ choice: undefined, chance: 0.2 }, option('...d5', other)],
-    });
   });
 });
 
@@ -750,7 +726,7 @@ describe('opportunitySteps', () => {
       return { closed, open: stepsAfter(before, { opened }).get(uci(...sans)) };
     };
     const bc5 = steps(...BC5);
-    expect(bc5.closed).toEqual({ kind: 'enters' });
+    expect(bc5.closed).toEqual({ kind: 'enters', to: keyAfter(...BC5) });
     // It still leads on to the lesson's next marked mistake, 7.Bxd8 after 6.Bg5 Nxe4.
     expect(bc5.open).toMatchObject({ kind: 'leads', to: keyAfter(...BC5, 'Bg5', 'Nxe4') });
     const quiet = steps(...BC5, 'Be2', reply(opened, 'Be2').answer!.san);
@@ -791,11 +767,15 @@ describe('opportunitySteps', () => {
 
   it("enters and leads along the lesson's routes, then a saved or found set-up's", () => {
     const d3 = [...START, 'd3'];
-    expect(stepsAfter(d3).get(uci(...d3, 'Bc5'))).toEqual({ kind: 'enters' });
+    expect(stepsAfter(d3).get(uci(...d3, 'Bc5'))).toEqual({
+      kind: 'enters',
+      to: keyAfter(...d3, 'Bc5'),
+    });
     // 3...d6 is no move of the lesson's: the found set-up's way in sets its trap.
     const nxe5 = NXF7.slice(0, 5);
     expect(stepsAfter(nxe5, { guides: [found] }).get(uci(...nxe5, 'd6'))).toEqual({
       kind: 'enters',
+      to: found.key,
     });
     expect(stepsAfter(nxe5).has(uci(...nxe5, 'd6'))).toBe(false);
     // A farther set-up listed first, whose way goes through 3...d6, doesn't hide the nearer.
@@ -809,6 +789,7 @@ describe('opportunitySteps', () => {
     ]);
     expect(stepsAfter(nxe5, { guides: [later, found] }).get(uci(...nxe5, 'd6'))).toEqual({
       kind: 'enters',
+      to: found.key,
     });
     expect(stepsAfter(nxe5, { guides: [later] }).get(uci(...nxe5, 'd6'))).toMatchObject({
       kind: 'leads',
@@ -827,6 +808,7 @@ describe('opportunitySteps', () => {
     ]);
     expect(stepsAfter(['e4'], { guides: [repeated] }).get(uci('e4', 'Nf6'))).toEqual({
       kind: 'enters',
+      to: repeated.key,
     });
     // Before it, where the lesson's route goes too, the lesson's names the move.
     const nf3 = NXF7.slice(0, 3);

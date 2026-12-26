@@ -39,6 +39,7 @@ import type { Mark } from '@/progress/progress';
 import { NARROW_CSS_LOADS, NARROW_PX, spokenOnly } from '@/theme/narrow';
 import type { Density } from '@/theme/Narrow';
 import { fonts, lineHeightOf, monoWidth } from '@/theme/theme';
+import { touchPadding } from '@/theme/touch';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
 
@@ -166,7 +167,7 @@ export function CandidateList({
   // A comfortable list's heading already says its own source; a compact one has none.
   const rowTip = (tip?: string) => (compact || tip !== headingTip ? tip : undefined);
   const styles = compact ? COMPACT : COMFORTABLE;
-  // The row whose traps show, until the board moves on.
+  // The row whose traps show, at the position it was opened in.
   const [opened, setOpened] = useState<{ readonly position: string; readonly uci: Uci }>();
   const openedHere = opened?.position === position ? opened.uci : undefined;
   const labelled = useLabelled();
@@ -393,7 +394,7 @@ function Row({
     caption: stepPart,
     leads,
     options,
-    done,
+    after,
     label,
     hint,
     explained,
@@ -430,21 +431,43 @@ function Row({
     </Text>
   );
   // Where the move leads, or the trap's step, under it; a compact row's runs under its numbers too.
-  // One that opens has it under the row instead, since a button can't hold another.
-  const caption = options ? null : stepText ? (
+  const stepLine = stepText && (
     <View style={[styles.title, STATIC.wraps]}>
-      {stepText}
-      {done ? (
-        <Tip tip={done.tip} style={STATIC.tipped}>
-          {done.shows}
+      {options ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Traps after ${san}`}
+          {...a11yState({ expanded: opened })}
+          onPress={() => onOpen(!opened)}
+          onFocus={point}
+          onKeyDown={tabOut(onTabOut)}
+          style={STATIC.toggle}
+        >
+          {stepText}
+          <Icon
+            name="chevron-forward"
+            size={CHEVRON}
+            color={color.tones.success.text}
+            style={opened && STATIC.chevronOpen}
+          />
+        </Pressable>
+      ) : (
+        stepText
+      )}
+      {after ? (
+        <Tip tip={after.tip} style={STATIC.tipped}>
+          {after.inRow}
         </Tip>
       ) : null}
     </View>
-  ) : leads ? (
+  );
+  const leadsLine = leads && (
     <Text role="caption" tone="secondary" numberOfLines={1}>
       <Notation>{leads.shows}</Notation>
     </Text>
-  ) : null;
+  );
+  // A row that opens has its line under it instead, since a button can't hold another.
+  const caption = options ? null : (stepLine ?? leadsLine);
 
   return (
     <View
@@ -519,29 +542,7 @@ function Row({
       </Pressable>
       {options ? (
         <View style={styles.foot}>
-          <View style={[styles.title, STATIC.wraps]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Traps after ${san}`}
-              {...a11yState({ expanded: opened })}
-              hitSlop={FOOT_SLOP}
-              onPress={() => onOpen(!opened)}
-              onFocus={point}
-              onKeyDown={tabOut(onTabOut)}
-              style={STATIC.toggle}
-            >
-              {stepText}
-              <Icon
-                name="chevron-forward"
-                size={CHEVRON}
-                color={color.tones.success.text}
-                style={opened && STATIC.chevronOpen}
-              />
-            </Pressable>
-            <Tip tip={words.trapped} style={STATIC.tipped}>
-              <TrappedMark chance={options[0].chance} size={styles.badgeSize - 2} tipped />
-            </Tip>
-          </View>
+          {stepLine}
           {opened ? <TrapOptions options={options} words={words} /> : null}
         </View>
       ) : null}
@@ -573,40 +574,25 @@ const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip;
 
 /**
  * A row's parts: those `beside` its move, in the order drawn, the `caption`
- * of its opportunity's step with the learner's `options` after it, or that
- * the set-up is `done`, or else where it `leads`, its share and its progress mark. From that one list, what screen
+ * of its opportunity's step with the mark `after` it and the learner's
+ * `options` it opens to, or else where it `leads`, its share and its progress mark. From that one list, what screen
  * readers hear (its `label`, then its `hint`) and what its tooltip for
  * keyboard focus explains (`explained`).
  */
 function describeRow(facts: RowFacts) {
   const { candidate, step, words, mark, share, shareTip, leadsTo, playable, styles } = facts;
   const beside = partsBeside(facts);
-  const stepped = step && stepCaption(step, words);
+  const stepped = step && stepCaption(step, words, styles.compact);
   const caption = stepped ? { key: 'step', shows: stepped, spoken: stepped } : undefined;
   // The step says more than where the move leads, so it takes its place.
   const leads = !caption && leadsTo ? { key: 'leads', shows: leadsTo, spoken: leadsTo } : undefined;
-  const markSize = styles.badgeSize - 2;
   const options = optionsOf(step);
-  const trapped = options && {
-    key: 'trapped',
-    shows: <TrappedMark chance={options[0].chance} size={markSize} />,
-    tip: words.trapped,
-    spoken: `in ${chanceText(options[0].chance)} of games`,
-  };
-  const done = !options &&
-    step?.kind === 'leads' &&
-    step.next && {
-      key: 'done',
-      shows: <SetUpDone size={markSize} />,
-      tip: words.next,
-      // Its caption says the set-up is done.
-    };
+  const after = afterStep(step, words, styles.badgeSize - 2);
   const parts: readonly RowPart[] = [
     ...beside,
     caption,
     leads,
-    trapped,
-    done,
+    after,
     share !== undefined && {
       key: 'share',
       shows: shareText(share),
@@ -622,7 +608,7 @@ function describeRow(facts: RowFacts) {
     caption,
     leads,
     options,
-    done,
+    after,
     explained,
     label: [candidate.san, ...parts.map(({ spoken }) => spoken)].filter(Boolean).join(', '),
     // What a press does first.
@@ -636,6 +622,29 @@ function describeRow(facts: RowFacts) {
 /** The learner's options after `step`'s move, best first, where games are counted (`withOdds`). */
 const optionsOf = (step: TrapStep | undefined) =>
   step && isWayToTrap(step) ? step.options : undefined;
+
+/**
+ * The mark after `step`'s caption: how often the opponent then falls into a
+ * trap, or where no games are counted, a check once the learner's next move
+ * sets one. `inRow` is how the row draws it, a chance underlined as words
+ * that open a tip.
+ */
+function afterStep(step: TrapStep | undefined, words: TrapWords, size: number) {
+  const chance = optionsOf(step)?.[0].chance;
+  if (chance !== undefined) {
+    return {
+      key: 'after',
+      shows: <TrappedMark chance={chance} size={size} />,
+      inRow: <TrappedMark chance={chance} size={size} tipped />,
+      tip: words.trapped,
+      spoken: `in ${chanceText(chance)} of games`,
+    };
+  }
+  if (step?.kind !== 'leads' || !step.next) return undefined;
+  // Its caption says the set-up is done.
+  const check = <SetUpDone size={size} />;
+  return { key: 'after', shows: check, inRow: check, tip: words.next, spoken: undefined };
+}
 
 /** What a row draws after its move, in order. */
 function partsBeside({
@@ -924,10 +933,10 @@ function mistakeCost(
  * next move sets it; "sets the trap"; after a reply, the learner's answer ("Then Nxe4!" after a mistake);
  * the answer "punishes Bg5", or "keeps the trap" after a move that wasn't one.
  */
-function stepCaption(step: TrapStep, words: TrapWords): string | undefined {
+function stepCaption(step: TrapStep, words: TrapWords, compact: boolean): string | undefined {
   switch (step.kind) {
     case 'leads':
-      if (step.options) return words.traps(step.options[0].choice?.move);
+      if (step.options) return words.traps(step.options[0].choice?.move, compact);
       return step.next
         ? words.setsNext(step.name ?? 'a trap')
         : `Leads to ${step.name ?? 'a trap'}`;
@@ -963,8 +972,16 @@ const STATIC = StyleSheet.create({
   chance: { fontFamily: fonts.mono, marginLeft: 2 },
   gap: { marginLeft: 2 },
   wraps: { flexWrap: 'wrap', rowGap: 0 },
-  // Rounded for its focus ring.
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1, borderRadius: 4 },
+  toggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    flexShrink: 1,
+    // Rounded for its focus ring.
+    borderRadius: 4,
+    // Under a finger, as tall as a compact row's least (`COMPACT`): a full target would double the row.
+    paddingVertical: touchPadding(2 * lineHeightOf('caption')),
+  },
   chevronOpen: { transform: [{ rotate: '90deg' }] },
   options: { gap: 8, paddingVertical: 4 },
   option: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
@@ -979,8 +996,6 @@ const STATIC = StyleSheet.create({
 });
 
 const CHEVRON = 12;
-/** Reaches past the caption's line, for a finger. */
-const FOOT_SLOP = { top: 4, bottom: 8, left: 8, right: 8 };
 
 /** A share's least width, which holds 100% in caption text: larger text widens it. */
 const SHARE_WIDTH = 32;

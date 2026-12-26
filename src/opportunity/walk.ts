@@ -606,7 +606,8 @@ const steeredReach = (
   start: PositionKey,
   targets: ReadonlySet<PositionKey>,
   steps: readonly PlyMove[],
-) => (targets.has(start) ? 1 : steeredChances(steps, ({ to }) => targets.has(to))(start, 0));
+) =>
+  targets.has(start) ? 1 : steeredChances(steps, ({ to }) => targets.has(to)).chanceAt(start, 0);
 
 /**
  * How often games from a position, `ply` moves in, go on to play a move that
@@ -615,23 +616,29 @@ const steeredReach = (
  * position's chance at each ply from its moves' chances one ply later, so
  * read from the last ply back, each chance is complete before a move into it
  * reads it. Each step is read once, so the work grows with the moves times
- * the plies each can be played at, not with the move orders.
+ * the plies each can be played at, not with the move orders. `chanceAt` gives
+ * a position's chance after `ply` moves, `worth` that of a move played then,
+ * its own share left out.
  */
 export function steeredChances<M extends Move>(
   steps: readonly PlyMove<M>[],
   counts: (move: M) => boolean,
-): (key: PositionKey, ply: number) => number {
+): {
+  chanceAt: (key: PositionKey, ply: number) => number;
+  worth: (move: M, ply: number) => number;
+} {
   const byPly: Map<PositionKey, number>[] = [];
-  const at = (key: PositionKey, ply: number) => byPly[ply]?.get(key) ?? 0;
+  const chanceAt = (key: PositionKey, ply: number) => byPly[ply]?.get(key) ?? 0;
+  const worth = (move: M, ply: number) => (counts(move) ? 1 : chanceAt(move.to, ply + 1));
   for (let i = steps.length - 1; i >= 0; i--) {
     const { move, ply } = steps[i];
-    const through = (counts(move) ? 1 : at(move.to, ply + 1)) * move.share;
+    const through = worth(move, ply) * move.share;
     if (!through) continue;
     const chances = (byPly[ply] ??= new Map());
     const before = chances.get(move.from) ?? 0;
     chances.set(move.from, move.chosen ? Math.max(before, through) : before + through);
   }
-  return at;
+  return { chanceAt, worth };
 }
 
 /**

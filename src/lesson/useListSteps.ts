@@ -8,7 +8,13 @@ import { useDeferredValue, useMemo } from 'react';
 
 import { ownSetups, type SavedSetup, savedGuide } from '@/opportunity/saved';
 
-import { type LessonMode, listsOpportunities, listsOtherSteps, stepRows } from './guidance';
+import {
+  type LessonMode,
+  listsOpportunities,
+  listsOtherSteps,
+  stepRows,
+  withoutAnswersAt,
+} from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import { keptOpportunities, lessonOpportunities } from './opportunities';
 import {
@@ -21,7 +27,7 @@ import {
   type TrapStep,
   withOdds,
 } from './opportunityGuide';
-import { type Candidate, moveCandidates } from './select';
+import type { Candidate } from './select';
 import type { LessonView } from './view';
 
 /** No moves that serve an opportunity, the same each render. */
@@ -37,9 +43,8 @@ const NO_SETUPS: readonly SavedSetup[] = [];
  * those moves that neither the guide nor `top` (Stockfish's rows the list
  * shows) lists, and where the board is in the `opened` guide. None without a
  * `view`; `mode` and `picking` say which show (`listsOpportunities`,
- * `listsOtherSteps`), and a move that leads to one of the `withheld`
- * positions says nothing yet, since its step can name the answer there
- * ("Then Nxe4!").
+ * `listsOtherSteps`), and none names an answer at one of the `withheld`
+ * positions (`withoutAnswersAt`).
  */
 export function useListSteps({
   view,
@@ -76,22 +81,16 @@ export function useListSteps({
     () => (others && keys ? opportunitySteps(others, keys, cue, openedSteps, opened) : openedSteps),
     [others, keys, cue, openedSteps, opened],
   );
-  const steps = useMemo(() => {
-    if (!withheld || !view) return all;
-    const silent = moveCandidates(view.key, [...all.keys()]).filter(({ next }) =>
-      withheld.has(next),
-    );
-    // The same steps while none is withheld, so nothing built from them is built again.
-    if (!silent.length) return all;
-    const told = new Map(all);
-    for (const { move } of silent) told.delete(move.uci);
-    return told;
-  }, [all, withheld, view]);
+  const counted = useOdds(all, others, line);
+  const steps = useMemo(
+    () => (withheld && view ? withoutAnswersAt(view.key, counted, withheld) : counted),
+    [counted, withheld, view],
+  );
   const rows = useMemo(
     () => (view ? stepRows(view.key, steps, [...view.candidates, ...top]) : NO_ROWS),
     [view, steps, top],
   );
-  return { place, steps: useOdds(steps, others, line, withheld), stepRows: rows };
+  return { place, steps, stepRows: rows };
 }
 
 /**
@@ -130,7 +129,6 @@ function useOdds(
   steps: ReadonlyMap<Uci, TrapStep>,
   sources: StepSources | undefined,
   line: readonly Uci[],
-  withheld: ReadonlySet<PositionKey> | undefined,
 ): ReadonlyMap<Uci, TrapStep> {
   const lesson = sources?.lesson;
   const band = sources?.band;
@@ -151,8 +149,5 @@ function useOdds(
     [shown, asked, kept],
   );
   const ahead = (kept ?? walked)?.ahead;
-  return useMemo(
-    () => (ahead ? withOdds(steps, ahead, withheld) : steps),
-    [ahead, steps, withheld],
-  );
+  return useMemo(() => (ahead ? withOdds(steps, ahead) : steps), [ahead, steps]);
 }

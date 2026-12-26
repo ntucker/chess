@@ -26,7 +26,7 @@ const optionsAfter = (line: Line, san: string, moves: readonly OddsMove[]) => {
   const round = (chance: number) => Math.round(chance * 1000) / 1000;
   return trapOdds(keyAfter(...line), moves, 20)
     .get(uci(...line, san))
-    ?.options.map(({ choice, chance, traps }: TrapOption) => ({
+    ?.map(({ choice, chance, traps }: TrapOption) => ({
       ...(choice && { move: choice.move }),
       ...(choice?.after && { after: choice.after }),
       chance: round(chance),
@@ -56,7 +56,7 @@ describe('trapOdds', () => {
       { move: '...Nf6', chance: 0.15, traps: { C: 0.15 } },
     ]);
     // The traps read likeliest first.
-    const [best] = trapOdds(keyAfter(...E5), moves, 20).get(uci(...NF3))!.options;
+    const [best] = trapOdds(keyAfter(...E5), moves, 20).get(uci(...NF3))!;
     expect(best.traps.map(({ name }) => name)).toEqual(['A', 'B']);
   });
 
@@ -122,6 +122,16 @@ describe('trapOdds', () => {
     ];
     expect(optionsAfter(NF3, 'Nc6', moves)).toEqual([
       { move: '...Nf6', chance: 0.45, traps: { A: 0.3, B: 0.15 } },
+    ]);
+    // A reply next to no game plays has no say, though another move answers it best.
+    const rarely = [
+      ...moves,
+      reply(NC6, 'a3', 0.004),
+      choice([...NC6, 'a3'], 'd5'),
+      reply([...NC6, 'a3', 'd5'], 'Nxe5', 0.5, 'R'),
+    ];
+    expect(optionsAfter(NF3, 'Nc6', rarely)).toEqual([
+      { move: '...Nf6', chance: 0.452, traps: { A: 0.3, B: 0.15, R: 0.002 } },
     ]);
     const sprung = [...moves, reply(NC6, 'd4', 0.1, 'C')];
     expect(optionsAfter(NF3, 'Nc6', sprung)).toEqual([

@@ -36,7 +36,7 @@ import { cached, remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove } from './select';
 import { bandShare, measuredIn } from './share';
-import { type OddsMove, type TrapOdds, trapOdds } from './trapOdds';
+import { type OddsMove, trapOdds, type TrapOption } from './trapOdds';
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
 export interface LessonOpportunities {
@@ -52,8 +52,8 @@ export interface LessonOpportunities {
 export interface TrapsAhead {
   /** The positions ahead where a marked mistake is played, the board's own left out. */
   readonly traps: ReadonlySet<PositionKey>;
-  /** The odds after each move, where some game falls into one of `traps` (`trapOdds`). */
-  readonly odds: ReadonlyMap<Uci, TrapOdds>;
+  /** The learner's options after each move, where some game falls into one of `traps` (`trapOdds`). */
+  readonly options: ReadonlyMap<Uci, readonly TrapOption[]>;
 }
 
 /**
@@ -212,7 +212,7 @@ const listKey = (band: number | undefined, line: readonly Uci[]) => `${band} ${l
 const NONE: LessonOpportunities = {
   setups: [],
   mistakes: [],
-  ahead: { traps: new Set(), odds: new Map() },
+  ahead: { traps: new Set(), options: new Map() },
 };
 
 /** `lessonOpportunities`, worked out. */
@@ -235,7 +235,7 @@ function rankOpportunities(
       ? NONE.ahead
       : {
           traps: new Set([...walk.lines.keys()].filter((key) => key !== walk.start)),
-          odds: trapOdds(walk.start, walk.moves, walk.plies),
+          options: trapOdds(walk.start, walk.moves, walk.plies),
         };
   // The marks on each measured set-up, which are its cues.
   const atSetup = new Map<PositionKey, MarkedMove[]>();
@@ -390,17 +390,18 @@ const byRank = rankBy<SetupOpportunity | MistakeOpportunity>(({ line }) => line)
  * position where the mistake is played (`enters`); either side's leads on
  * toward it (`leads`), named by that set-up's name where it has one.
  */
-export type RouteStep = { readonly kind: 'enters' } | LeadsStep;
-
-/** A move that leads on toward an opportunity (`RouteStep`). */
-export interface LeadsStep {
-  readonly kind: 'leads';
-  /** The opportunity it heads for: the position its mistake is played in. */
+export type RouteStep = {
+  /** The opportunity it enters or heads for: the position its mistake is played in. */
   readonly to: PositionKey;
-  readonly name?: string;
-  /** The opponent's move leaves the learner a move that sets a trap. */
-  readonly next?: true;
-}
+} & (
+  | { readonly kind: 'enters' }
+  | {
+      readonly kind: 'leads';
+      readonly name?: string;
+      /** The opponent's move leaves the learner a move that sets a trap. */
+      readonly next?: true;
+    }
+);
 
 /**
  * Each position of `lesson`'s guide where a guide move, the learner's or the
@@ -447,7 +448,7 @@ function walkRoutes(lesson: Lesson): Map<PositionKey, Map<Uci, RouteStep>> {
     for (const { from, move } of into.get(to) ?? []) {
       // Only the learner's move reaches a target, where the opponent is to move.
       const step: RouteStep = targets.has(to)
-        ? { kind: 'enters' }
+        ? { kind: 'enters', to }
         : { kind: 'leads', to: target, name, ...(oneFromTarget.has(to) && { next: true }) };
       if (targets.has(to)) oneFromTarget.add(from);
       const steps = found.get(from);
