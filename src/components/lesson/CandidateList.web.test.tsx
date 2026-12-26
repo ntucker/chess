@@ -9,7 +9,7 @@ import type { EngineVerdict } from '@/analysis/quality';
 import { NO_CHANGE } from '@/evaluation/evaluation';
 import { isCountedMistake, type TrapStep } from '@/lesson/opportunityGuide';
 import type { Candidate } from '@/lesson/select';
-import type { LearnerOptions, TrapOption } from '@/lesson/trapOdds';
+import type { TrapChance, TrapOdds } from '@/lesson/trapOdds';
 import { sourceShares } from '@/opportunity/saved';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import type { Density } from '@/theme/Narrow';
@@ -47,12 +47,13 @@ const COMMON = candidate('g1f3', 'Nf3');
 const RARE = candidate('h2h4', 'h4', true);
 /** Where a step that leads on heads: any position, since these tests don't read it. */
 const SET_UP = 'set-up';
-/** A learner's option that traps the opponent in `chance` of games, by playing `move` where it names one. */
-const option = (chance: number, move?: string, traps: TrapOption['traps'] = []): TrapOption => ({
-  choice: move === undefined ? undefined : { move, at: ['next'] },
-  chance,
-  traps,
-});
+/** Odds that trap the opponent in `chance` of games, with `next` the learner's next move where one serves. */
+const odds = (
+  chance: number,
+  next?: string,
+  traps: readonly TrapChance[] = [],
+  branches: TrapOdds['branches'] = [],
+): TrapOdds => ({ chance, next, traps, branches, turns: [] });
 
 type Props = Partial<Parameters<typeof CandidateList>[0]>;
 
@@ -586,7 +587,7 @@ describe('CandidateList', () => {
       density: 'compact',
       shareTip: 'Percentages: who plays each move.',
       marks: new Map([['f8b4', 'seen'] as const]),
-      steps: new Map([['f8b4', { kind: 'leads', to: SET_UP, options: [option(0.2)] } as const]]),
+      steps: new Map([['f8b4', { kind: 'leads', to: SET_UP, odds: odds(0.2) } as const]]),
       verdicts: new Map([
         ['f8b4', { quality: 'best', change: { label: '0.0', description: NO_CHANGE }, loss: 0 }],
       ] as const),
@@ -750,20 +751,29 @@ describe('CandidateList', () => {
   describe('a row that traps the opponent', () => {
     const A = { name: 'Trap A', chance: 0.12 };
     const B = { name: 'Trap B', chance: 0.09 };
-    const BC5 = option(0.21, '...Bc5', [A, B]);
-    const H5 = option(0.15, '...h5', [{ name: 'Trap C', chance: 0.15 }]);
-    const stepsOf = (...options: LearnerOptions) =>
-      new Map([['g1f3', { kind: 'leads', to: SET_UP, options } as const]]);
+    const BC5 = { move: '...Bc5', chance: 0.21, traps: [A, B] };
+    const H5 = { move: '...h5', chance: 0.15, traps: [{ name: 'Trap C', chance: 0.15 }] };
+    /** ...Bc5 alone, and as the better of two. */
+    const ONE = odds(0.21, '...Bc5', [A, B]);
+    const TWO = odds(0.21, '...Bc5', [A, B], [{ options: [BC5, H5] }]);
+    const stepsOf = (after: TrapOdds) =>
+      new Map([['g1f3', { kind: 'leads', to: SET_UP, odds: after } as const]]);
     /** The row, and the button that opens its traps. */
     const parts = (host: HTMLElement) =>
       [...host.querySelectorAll<HTMLElement>('[role="button"]')] as [HTMLElement, HTMLElement];
     const press = (button: HTMLElement) => act(() => button.click());
-    /** The text of each line under the caption: an option or one of its traps, with its chance. */
+    /** The text of each piece of text under `node`, in order. */
+    const texts = (node: Element): string[] =>
+      node.children.length && [...node.childNodes].every((child) => child.nodeType !== 3)
+        ? [...node.children].flatMap(texts)
+        : node.textContent
+          ? [node.textContent.trim()].filter(Boolean)
+          : [];
+
+    /** What opens under the caption, by group: each line, with its chance. */
     const linesUnder = (toggle: HTMLElement) =>
       [...(toggle.parentElement!.nextElementSibling?.children ?? [])].map((group) =>
-        [...group.children]
-          .filter((line) => !line.querySelector('[role="progressbar"]') && line.textContent)
-          .map((line) => line.textContent),
+        texts(group).join(' '),
       );
 
     it('says how often it does by the best line, whose next move it names', () => {
@@ -772,19 +782,19 @@ describe('CandidateList', () => {
           const [row, toggle] = parts(host);
           return [row.getAttribute('aria-label'), toggle.textContent];
         });
-      expect(read({ steps: stepsOf(BC5, H5) })).toEqual([
+      expect(read({ steps: stepsOf(TWO) })).toEqual([
         'Nf3, Traps them, with ...Bc5, in 21% of games',
         'Traps them, with ...Bc5',
       ]);
-      expect(read({ steps: stepsOf(BC5, H5), density: 'compact' })[1]).toBe('Traps with ...Bc5');
-      expect(read({ steps: stepsOf(option(0.004)) })).toEqual([
+      expect(read({ steps: stepsOf(TWO), density: 'compact' })[1]).toBe('Traps with ...Bc5');
+      expect(read({ steps: stepsOf(odds(0.004)) })).toEqual([
         'Nf3, Traps them, in <1% of games',
         'Traps them',
       ]);
       // Short of certain never reads 100%.
-      expect(read({ steps: stepsOf(option(0.996)) })[0]).toContain('in 99% of games');
-      expect(read({ steps: stepsOf(BC5), trapsBy: 'black' })[1]).toBe('Traps White, with ...Bc5');
-      const enters = new Map([['g1f3', { kind: 'enters', to: SET_UP, options: [BC5] } as const]]);
+      expect(read({ steps: stepsOf(odds(0.996)) })[0]).toContain('in 99% of games');
+      expect(read({ steps: stepsOf(ONE), trapsBy: 'black' })[1]).toBe('Traps White, with ...Bc5');
+      const enters = new Map([['g1f3', { kind: 'enters', to: SET_UP, odds: ONE } as const]]);
       expect(read({ steps: enters })).toEqual([
         'Nf3, Sets the trap, in 21% of games',
         'Sets the trap',
@@ -794,7 +804,7 @@ describe('CandidateList', () => {
     it("opens to each of the learner's options with its traps, and closes", () => {
       const list = mount();
       const onPlay = jest.fn();
-      list.show({ rare: [], playable: true, onPlay, steps: stepsOf(BC5, H5) });
+      list.show({ rare: [], playable: true, onPlay, steps: stepsOf(TWO) });
       const [, toggle] = parts(list.host);
       expect(toggle.getAttribute('aria-label')).toBe('Traps after Nf3');
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -802,8 +812,7 @@ describe('CandidateList', () => {
       press(toggle);
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       expect(linesUnder(toggle)).toEqual([
-        ['If you play ...Bc521%', 'Trap A12%', 'Trap B9%'],
-        ['If you play ...h515%', 'Trap C15%'],
+        'If you play ...Bc5 21% Trap A 12% Trap B 9% If you play ...h5 15% Trap C 15%',
       ]);
       press(toggle);
       expect(linesUnder(toggle)).toEqual([]);
@@ -812,33 +821,49 @@ describe('CandidateList', () => {
       list.unmount();
     });
 
-    it('heads no group for one line with no move to name, and counts the traps past the first few', () => {
+    /** The lines a row opens to, by group. */
+    const opened = (after: TrapOdds) =>
+      render({ rare: [], steps: stepsOf(after) }, (host) => {
+        const [, toggle] = parts(host);
+        press(toggle);
+        return linesUnder(toggle);
+      });
+
+    it('heads one line with its move where one serves, and counts the traps past the first few', () => {
+      expect(opened(ONE)).toEqual(['If you play ...Bc5 21% Trap A 12% Trap B 9%']);
       const traps = Array.from({ length: 7 }, (_, i) => ({ name: `Trap ${i}`, chance: 0.1 }));
-      const opened = (options: LearnerOptions) =>
-        render({ rare: [], steps: stepsOf(...options) }, (host) => {
-          const [, toggle] = parts(host);
-          press(toggle);
-          return linesUnder(toggle);
-        });
-      expect(opened([option(0.7, undefined, traps)])).toEqual([
-        [...traps.slice(0, 5).map(({ name }) => `${name}10%`), '2 more20%'],
-      ]);
-      // Fewer beside another option, so that one shows too.
-      expect(opened([option(0.7, undefined, traps), H5])[0]).toEqual([
-        'Your best line70%',
-        ...traps.slice(0, 3).map(({ name }) => `${name}10%`),
-        '4 more40%',
-      ]);
-      const after = { ...H5, choice: { ...H5.choice!, after: 'Be2' } };
-      expect(opened([option(0.21, undefined, [A, B]), after])).toEqual([
-        ['Your best line21%', 'Trap A12%', 'Trap B9%'],
-        ['If you play ...h5 after Be215%', 'Trap C15%'],
+      expect(opened(odds(0.7, undefined, traps)).join(' ')).toBe(
+        `${traps
+          .slice(0, 5)
+          .map(({ name }) => `${name} 10%`)
+          .join(' ')} 2 more 20%`,
+      );
+    });
+
+    it("groups the options by the opponent's reply where the best one depends on it", () => {
+      const reply = (move: string, share: number) => ({ move, share });
+      const after = odds(
+        0.3,
+        undefined,
+        [A, B],
+        [
+          { options: [{ chance: 0.12, traps: [A] }] },
+          { reply: reply('Be2', 0.4), options: [BC5, H5] },
+          { reply: reply('h3', 0.3), options: [H5] },
+          { reply: reply('a3', 0.1), options: [H5] },
+        ],
+      );
+      expect(opened(after)).toEqual([
+        'Straight away 12% Trap A 12%',
+        'After Be2 (played 40%) If you play ...Bc5 21% Trap A 12% Trap B 9% If you play ...h5 15% Trap C 15%',
+        'After h3 (played 30%) If you play ...h5 15% Trap C 15%',
+        '1 more reply',
       ]);
     });
 
     it('opens one row at a time, and none once the board moves on', () => {
       const list = mount();
-      const step = { kind: 'leads', to: SET_UP, options: [BC5] } as const;
+      const step = { kind: 'leads', to: SET_UP, odds: ONE } as const;
       const props = {
         candidates: SHARED,
         rare: [],
@@ -865,7 +890,7 @@ describe('CandidateList', () => {
     it("leaves a Tab to the row's own traps, and only then moves on to the notes", () => {
       const list = mount();
       const onTabOut = jest.fn();
-      list.show({ rare: [], steps: stepsOf(BC5), onTabOut });
+      list.show({ rare: [], steps: stepsOf(ONE), onTabOut });
       const [row, toggle] = parts(list.host);
       const tab = (button: HTMLElement) =>
         act(() => {

@@ -136,7 +136,6 @@ import type { BoardIdea, BoardNote } from './mistakes';
 import { isCountedMistake, isWayToTrap, type TrapStep } from './opportunityGuide';
 import { type Candidate, mainCandidate, moveCandidates } from './select';
 import type { MarkedTrap } from './trapMarks';
-import type { LearnerOptions, TrapOption } from './trapOdds';
 import {
   type GiveawayNote,
   isPositionNote,
@@ -372,8 +371,10 @@ export const listsOtherSteps = (mode: LessonMode, picking: boolean) =>
 /**
  * `steps` at `key` without what names an answer the learner is still to find,
  * at one of the `withheld` positions: a move that leads straight to one says
- * nothing yet ("Then Nxe4!"), and no option of a trap's names a move played at
- * one. The same map while nothing is withheld.
+ * nothing yet ("Then Nxe4!"), and where any move here leads to one, now or a
+ * reply later, no trap's odds name a move of the learner's, since the same
+ * answer often serves the moves beside it too. The same map while nothing is
+ * withheld.
  */
 export function withoutAnswersAt(
   key: PositionKey,
@@ -381,19 +382,20 @@ export function withoutAnswersAt(
   withheld: ReadonlySet<PositionKey>,
 ): ReadonlyMap<Uci, TrapStep> {
   if (!withheld.size || !steps.size) return steps;
-  const answers = ({ choice }: TrapOption) => choice?.at.some((at) => withheld.has(at));
+  const led = moveCandidates(key, [...steps.keys()]);
+  const near = led.some(({ move, next }) => {
+    const step = steps.get(move.uci)!;
+    const turns = (isWayToTrap(step) && step.odds?.turns) || [];
+    return [next, ...turns].some((at) => withheld.has(at));
+  });
+  if (!near) return steps;
   const told = new Map(steps);
-  for (const { move, next } of moveCandidates(key, [...steps.keys()])) {
+  for (const { move, next } of led) {
     const step = steps.get(move.uci)!;
     if (withheld.has(next)) told.delete(move.uci);
-    else if (isWayToTrap(step) && step.options?.some(answers)) {
-      // The best play keeps its chance and its traps, without the move.
-      const [best, ...others] = step.options;
-      const options: LearnerOptions = [
-        answers(best) ? { ...best, choice: undefined } : best,
-        ...others.filter((option) => !answers(option)),
-      ];
-      told.set(move.uci, { ...step, options });
+    else if (isWayToTrap(step) && step.odds) {
+      // Its chance and its traps stay.
+      told.set(move.uci, { ...step, odds: { ...step.odds, next: undefined, branches: [] } });
     }
   }
   return told;

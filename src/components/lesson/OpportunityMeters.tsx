@@ -1,10 +1,10 @@
 import { Progress, Text } from '@reactive/silk-native';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { finePercent, fineShare } from '@/analysis/quality';
+import { finePercent, fineShare, shareText } from '@/analysis/quality';
 import { type Color, colorName, opposite } from '@/game/replay';
 import type { MeterValues } from '@/lesson/opportunities';
-import type { LearnerChoice } from '@/lesson/trapOdds';
+import type { TrapBranch } from '@/lesson/trapOdds';
 import { fonts } from '@/theme/theme';
 
 /** After a move whose punishment mates (the gain column's tip says so). */
@@ -47,11 +47,12 @@ export function trapWords(by?: Color) {
         : `Traps ${side ? rival : 'them'}${move ? `, with ${move}` : ''}`,
     /** How often they then do (`withOdds`), in its tooltip. */
     trapped: `After this move: how often ${rival} then falls into one of this lesson's traps by playing its mistake, if ${side ? `${side} plays` : 'you play'} the best line for it. It counts only how often ${side ? `${rival} plays` : 'opponents play'} each move that follows, never how often ${side ? `${side} plays theirs` : 'you play yours'} or how often this move is played.`,
-    /** An option's heading (`TrapOption`): the move it turns on, or the best play where that depends on the reply. */
-    option: (choice?: LearnerChoice) =>
-      choice
-        ? `If ${side ? `${side} plays` : 'you play'} ${choice.move}${choice.after ? ` after ${choice.after}` : ''}`
-        : `${side ? `${side}'s` : 'Your'} best line`,
+    /** The heading of what follows one reply (`TrapBranch`), and how often it is played. */
+    after: ({ move, share }: NonNullable<TrapBranch['reply']>) =>
+      `After ${move} (played ${shareText(share)})`,
+    /** An option's heading (`TrapOption`): the learner's move, or none where the opponent falls in before it. */
+    option: (move?: string) =>
+      move ? `If ${side ? `${side} plays` : 'you play'} ${move}` : 'Straight away',
     mates: `${side ? `${side}'s` : 'Your'} answer mates`,
   };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { keyAfter, uci } from './lesson.fixture';
-import { type OddsMove, trapOdds, type TrapOption } from './trapOdds';
+import { type OddsMove, type Trapped, trapOdds } from './trapOdds';
 
 /** Moves from the start in SAN: the learner plays Black in every test. */
 type Line = readonly string[];
@@ -21,17 +21,27 @@ const reply = (line: Line, san: string, share: number, trap?: string) =>
 /** Black's `san`, which the learner chooses. */
 const choice = (line: Line, san: string) => move(line, san, 1, true);
 
-/** The options after `line`'s next move `san`, chances rounded to thousandths. */
-const optionsAfter = (line: Line, san: string, moves: readonly OddsMove[]) => {
-  const round = (chance: number) => Math.round(chance * 1000) / 1000;
-  return trapOdds(keyAfter(...line), moves, 20)
-    .get(uci(...line, san))
-    ?.map(({ choice, chance, traps }: TrapOption) => ({
-      ...(choice && { move: choice.move }),
-      ...(choice?.after && { after: choice.after }),
-      chance: round(chance),
-      traps: Object.fromEntries(traps.map((trap) => [trap.name, round(trap.chance)])),
-    }));
+const round = (chance: number) => Math.round(chance * 1000) / 1000;
+const trapped = ({ chance, traps }: Trapped) => ({
+  chance: round(chance),
+  traps: Object.fromEntries(traps.map((trap) => [trap.name, round(trap.chance)])),
+});
+/** What follows `line`'s next move `san`, chances rounded to thousandths; its branches where it splits. */
+const oddsAfter = (line: Line, san: string, moves: readonly OddsMove[]) => {
+  const { next, branches, ...all } = trapOdds(keyAfter(...line), moves, 20).get(uci(...line, san))!;
+  return {
+    ...trapped(all),
+    ...(next && { next }),
+    ...(branches.length && {
+      branches: branches.map(({ reply, options }) => ({
+        ...(reply && { after: reply.move, share: reply.share }),
+        options: options.map((option) => ({
+          ...(option.move && { move: option.move }),
+          ...trapped(option),
+        })),
+      })),
+    }),
+  };
 };
 
 const E5 = ['e4', 'e5'];
@@ -51,13 +61,22 @@ describe('trapOdds', () => {
       reply(NC6, 'Bb5', 0.6),
     ];
     // 2.Nf3's own 30% is left out.
-    expect(optionsAfter(E5, 'Nf3', moves)).toEqual([
-      { move: '...Nc6', chance: 0.21, traps: { A: 0.12, B: 0.09 } },
-      { move: '...Nf6', chance: 0.15, traps: { C: 0.15 } },
-    ]);
+    expect(oddsAfter(E5, 'Nf3', moves)).toEqual({
+      next: '...Nc6',
+      chance: 0.21,
+      traps: { A: 0.12, B: 0.09 },
+      branches: [
+        {
+          options: [
+            { move: '...Nc6', chance: 0.21, traps: { A: 0.12, B: 0.09 } },
+            { move: '...Nf6', chance: 0.15, traps: { C: 0.15 } },
+          ],
+        },
+      ],
+    });
     // The traps read likeliest first.
-    const [best] = trapOdds(keyAfter(...E5), moves, 20).get(uci(...NF3))!;
-    expect(best.traps.map(({ name }) => name)).toEqual(['A', 'B']);
+    const { traps } = trapOdds(keyAfter(...E5), moves, 20).get(uci(...NF3))!;
+    expect(traps.map(({ name }) => name)).toEqual(['A', 'B']);
   });
 
   it('steers by how often the mistake is played, not by how often its position comes up', () => {
@@ -71,10 +90,18 @@ describe('trapOdds', () => {
       choice([...NF3, 'Nf6', 'Nc3'], 'Nc6'),
       reply([...NF3, 'Nf6', 'Nc3', 'Nc6'], 'Bc4', 0.8, 'D'),
     ];
-    expect(optionsAfter(E5, 'Nf3', moves)).toEqual([
-      { move: '...Nf6', chance: 0.4, traps: { D: 0.4 } },
-      { move: '...Nc6', chance: 0.1, traps: { A: 0.1 } },
-    ]);
+    expect(oddsAfter(E5, 'Nf3', moves)).toMatchObject({
+      next: '...Nf6',
+      chance: 0.4,
+      branches: [
+        {
+          options: [
+            { move: '...Nf6', chance: 0.4, traps: { D: 0.4 } },
+            { move: '...Nc6', chance: 0.1, traps: { A: 0.1 } },
+          ],
+        },
+      ],
+    });
   });
 
   it("counts a game at the first trap it falls into, and one trap's mistakes as one", () => {
@@ -86,10 +113,10 @@ describe('trapOdds', () => {
       choice([...NC6, 'Bc4'], 'Nf6'),
       reply([...NC6, 'Bc4', 'Nf6'], 'Ng5', 0.9, 'B'),
     ];
-    expect(optionsAfter(NF3, 'Nc6', moves)).toEqual([{ chance: 0.7, traps: { A: 0.7 } }]);
+    expect(oddsAfter(NF3, 'Nc6', moves)).toEqual({ chance: 0.7, traps: { A: 0.7 } });
   });
 
-  it("splits the learner's own move by their answer to each reply, the rest played best", () => {
+  it("splits the learner's own move by the reply, each option counted from there on", () => {
     const afterBb5 = [...NC6, 'Bb5'];
     const afterBc4 = [...NC6, 'Bc4'];
     const moves = [
@@ -103,11 +130,26 @@ describe('trapOdds', () => {
       choice(afterBc4, 'Bc5'),
       reply([...afterBc4, 'Bc5'], 'O-O', 0.1, 'C'),
     ];
-    expect(optionsAfter(NF3, 'Nc6', moves)).toEqual([
-      // No one move of the learner's serves both replies, so the best line names none.
-      { chance: 0.34, traps: { A: 0.3, C: 0.04 } },
-      { move: '...Nf6', after: 'Bb5', chance: 0.19, traps: { B: 0.15, C: 0.04 } },
-    ]);
+    // No one move of the learner's serves both replies, so none is named.
+    expect(oddsAfter(NF3, 'Nc6', moves)).toEqual({
+      chance: 0.34,
+      traps: { A: 0.3, C: 0.04 },
+      branches: [
+        {
+          after: 'Bb5',
+          share: 0.6,
+          options: [
+            { move: '...a6', chance: 0.5, traps: { A: 0.5 } },
+            { move: '...Nf6', chance: 0.25, traps: { B: 0.25 } },
+          ],
+        },
+        {
+          after: 'Bc4',
+          share: 0.4,
+          options: [{ move: '...Bc5', chance: 0.1, traps: { C: 0.1 } }],
+        },
+      ],
+    });
   });
 
   it('names one next move that serves every reply, unless a reply is itself a trap', () => {
@@ -120,9 +162,8 @@ describe('trapOdds', () => {
       reply([...NC6, 'Bb5', 'Nf6'], 'O-O', 0.5, 'A'),
       reply([...NC6, 'Bc4', 'Nf6'], 'Ng5', 0.5, 'B'),
     ];
-    expect(optionsAfter(NF3, 'Nc6', moves)).toEqual([
-      { move: '...Nf6', chance: 0.45, traps: { A: 0.3, B: 0.15 } },
-    ]);
+    const together = { next: '...Nf6', chance: 0.45, traps: { A: 0.3, B: 0.15 } };
+    expect(oddsAfter(NF3, 'Nc6', moves)).toEqual(together);
     // A reply next to no game plays has no say, though another move answers it best.
     const rarely = [
       ...moves,
@@ -130,22 +171,33 @@ describe('trapOdds', () => {
       choice([...NC6, 'a3'], 'd5'),
       reply([...NC6, 'a3', 'd5'], 'Nxe5', 0.5, 'R'),
     ];
-    expect(optionsAfter(NF3, 'Nc6', rarely)).toEqual([
-      { move: '...Nf6', chance: 0.452, traps: { A: 0.3, B: 0.15, R: 0.002 } },
-    ]);
-    // That reply's own answer still counts as named where it is the same move.
-    const same = [
-      ...moves,
-      reply(NC6, 'a3', 0.004),
-      choice([...NC6, 'a3'], 'Nf6'),
-      reply([...NC6, 'a3', 'Nf6'], 'Ng5', 0.5, 'R'),
-    ];
-    const [best] = trapOdds(keyAfter(...NF3), same, 20).get(uci(...NC6))!;
-    expect(best.choice?.at).toContain(keyAfter(...NC6, 'a3'));
+    expect(oddsAfter(NF3, 'Nc6', rarely)).toEqual({
+      ...together,
+      chance: 0.452,
+      traps: { ...together.traps, R: 0.002 },
+    });
+    // It is a turn of the learner's all the same.
+    expect(trapOdds(keyAfter(...NF3), rarely, 20).get(uci(...NC6))!.turns).toContain(
+      keyAfter(...NC6, 'a3'),
+    );
     const sprung = [...moves, reply(NC6, 'd4', 0.1, 'C')];
-    expect(optionsAfter(NF3, 'Nc6', sprung)).toEqual([
-      { chance: 0.55, traps: { A: 0.3, B: 0.15, C: 0.1 } },
-    ]);
+    expect(oddsAfter(NF3, 'Nc6', sprung)).toEqual({
+      chance: 0.55,
+      traps: { A: 0.3, B: 0.15, C: 0.1 },
+      branches: [
+        { options: [{ chance: 0.1, traps: { C: 0.1 } }] },
+        {
+          after: 'Bb5',
+          share: 0.6,
+          options: [{ move: '...Nf6', chance: 0.5, traps: { A: 0.5 } }],
+        },
+        {
+          after: 'Bc4',
+          share: 0.3,
+          options: [{ move: '...Nf6', chance: 0.5, traps: { B: 0.5 } }],
+        },
+      ],
+    });
   });
 
   it("leaves a choice further on than the learner's next move to best play", () => {
@@ -161,9 +213,11 @@ describe('trapOdds', () => {
       reply([...deep, 'Nf6'], 'O-O', 0.3, 'A'),
       reply([...deep, 'b5'], 'Bb3', 0.2, 'B'),
     ];
-    expect(optionsAfter(E5, 'Nf3', moves)).toEqual([
-      { move: '...Nc6', chance: 0.3, traps: { A: 0.3 } },
-    ]);
+    expect(oddsAfter(E5, 'Nf3', moves)).toEqual({
+      next: '...Nc6',
+      chance: 0.3,
+      traps: { A: 0.3 },
+    });
   });
 
   it('gives a move no games play its odds, and none to a mistake or a move after which nobody falls in', () => {

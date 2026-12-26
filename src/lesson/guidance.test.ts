@@ -28,7 +28,6 @@ import type { Lesson } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
 import type { TrapStep } from './opportunityGuide';
 import { type Candidate, engineCandidates } from './select';
-import type { TrapOption } from './trapOdds';
 import {
   ADVANCE,
   keyAfter,
@@ -1654,34 +1653,41 @@ describe('withoutAnswersAt', () => {
   const { key } = sampleView(ADVANCE);
   const bf5 = uci(...ADVANCE, 'Bf5');
   const h6 = uci(...ADVANCE, 'h6');
-  const option = (move: string, at: string): TrapOption => ({
-    choice: { move, at: [at] },
-    chance: 0.2,
-    traps: [],
-  });
-  const steps = new Map([
+  const a6 = uci(...ADVANCE, 'a6');
+  const leads = (next: string, turn: string) =>
+    ({
+      kind: 'leads',
+      to: SET_UP,
+      odds: {
+        chance: 0.2,
+        traps: [{ name: 'Trap A', chance: 0.2 }],
+        next,
+        branches: [{ options: [{ move: next, chance: 0.2, traps: [] }] }],
+        turns: [turn],
+      },
+    }) as const;
+  const steps = new Map<string, TrapStep>([
     [bf5, { kind: 'enters', to: keyAfter(...ADVANCE, 'Bf5') } as const],
-    [
-      h6,
-      {
-        kind: 'leads',
-        to: SET_UP,
-        options: [option('...e5', 'told'), option('...c5', 'told'), option('...d5', 'other')],
-      } as const,
-    ],
+    [h6, leads('...e5', 'told')],
+    [a6, leads('...c5', 'other')],
   ]);
 
-  it('keeps every step while nothing is withheld', () => {
+  it('keeps every step while nothing withheld is near', () => {
     expect(withoutAnswersAt(key, steps, new Set())).toBe(steps);
+    expect(withoutAnswersAt(key, steps, new Set(['elsewhere']))).toBe(steps);
   });
 
-  it('drops a move that leads to a withheld position, and options that name an answer at one', () => {
-    const told = withoutAnswersAt(key, steps, new Set([keyAfter(...ADVANCE, 'Bf5'), 'told']));
-    expect([...told.keys()]).toEqual([h6]);
-    // The best play keeps its chance, without its move.
-    expect(told.get(h6)).toMatchObject({
-      options: [{ choice: undefined, chance: 0.2 }, option('...d5', 'other')],
-    });
+  it("drops a move that leads to a withheld position, and names no move of the learner's beside it", () => {
+    for (const withheld of [keyAfter(...ADVANCE, 'Bf5'), 'told']) {
+      const told = withoutAnswersAt(key, steps, new Set([withheld]));
+      expect(told.has(bf5)).toBe(withheld === 'told');
+      for (const uci of [h6, a6]) {
+        // The chance and the traps stay.
+        expect(told.get(uci)).toMatchObject({
+          odds: { chance: 0.2, traps: [{ name: 'Trap A' }], next: undefined, branches: [] },
+        });
+      }
+    }
   });
 });
 

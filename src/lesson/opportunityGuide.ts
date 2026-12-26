@@ -48,7 +48,7 @@ import {
 import { withoutTrapAt } from './mistakes';
 import { estimatedBy, guideMove, lineKeys } from './select';
 import { setupTree } from './setupTree';
-import type { LearnerOptions } from './trapOdds';
+import type { TrapOdds } from './trapOdds';
 import { bandShare, bandShares } from './share';
 import type { GuideRowPreview } from './view';
 
@@ -594,9 +594,9 @@ export function likeliestLine(reply: GuideReply): GuideReply[] {
  * was a mistake, and mates where it does.
  */
 export type TrapStep =
-  // With how often the opponent falls into a trap once the move is played, by the learner's
-  // options, best first (`withOdds`), where the band counts it.
-  | (RouteStep & { readonly options?: LearnerOptions })
+  // With how often the opponent falls into a trap once the move is played (`withOdds`), where
+  // the band counts it.
+  | (RouteStep & { readonly odds?: TrapOdds })
   | {
       readonly kind: 'reply';
       readonly share?: number;
@@ -800,20 +800,19 @@ export function opportunitySteps(
 
 /**
  * `steps`, what each move at the board does in a trap (`opportunitySteps`),
- * with the ways on (`trapOdds`) from each that leads to or sets one: how
- * often the opponent then falls into any of the lesson's traps, by the
- * learner's options. A way the lesson's guide doesn't walk (to a saved or
+ * with how often the opponent falls into any of the lesson's traps after each
+ * that leads to or sets one, and by which moves (`trapOdds`). A way the lesson's guide doesn't walk (to a saved or
  * found set-up off it) gets none.
  */
 export function withOdds(
   steps: ReadonlyMap<Uci, TrapStep>,
-  { traps, options }: LessonOpportunities['ahead'],
+  { traps, odds }: LessonOpportunities['ahead'],
 ): ReadonlyMap<Uci, TrapStep> {
-  if (!options.size) return steps;
+  if (!odds.size) return steps;
   const told = new Map(steps);
   for (const [uci, step] of steps) {
-    const after = isWayToTrap(step) && traps.has(step.to) && options.get(uci);
-    if (after) told.set(uci, { ...step, options: after });
+    const after = isWayToTrap(step) && traps.has(step.to) && odds.get(uci);
+    if (after) told.set(uci, { ...step, odds: after });
   }
   return told;
 }

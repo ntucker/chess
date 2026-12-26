@@ -28,7 +28,7 @@ import type { Uci } from '@/lesson/lesson';
 import { isWayToTrap, type TrapStep } from '@/lesson/opportunityGuide';
 import { rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate } from '@/lesson/select';
-import type { LearnerOptions, TrapOption } from '@/lesson/trapOdds';
+import type { TrapChance, TrapOdds, TrapOption } from '@/lesson/trapOdds';
 import type { LiveShares } from '@/opportunity/walk';
 import { hovers, keyboardFocused } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
@@ -104,7 +104,7 @@ interface Props extends ListProps {
  * leads to a trap, sets it, or punishes the mistake. Before the mistake, it
  * says how often the opponent then falls in by the learner's best line, where
  * counted, and opens to each option the learner has and its traps
- * (`TrapOptions`). Where Stockfish judges the list
+ * (`TrapsOpened`). Where Stockfish judges the list
  * (`verdicts`), every row says in pawns how its move changes the position,
  * empty until Stockfish has judged it.
  * A mistake's cost in winning chances is said in its badge's tooltip, so
@@ -338,7 +338,7 @@ interface RowProps extends RowFacts {
   readonly main: boolean;
   /** A move only an opportunity lists (`stepRows`). */
   readonly added: boolean;
-  /** Its traps show under it, by the learner's options. */
+  /** Its traps show under it, by the learner's next move. */
   readonly opened: boolean;
   readonly onOpen: (open: boolean) => void;
   readonly pointed: boolean;
@@ -395,7 +395,7 @@ function Row({
     beside,
     caption: stepPart,
     leads,
-    options,
+    odds,
     after,
     label,
     hint,
@@ -441,7 +441,7 @@ function Row({
   // Where the move leads, or the trap's step, under it; a compact row's runs under its numbers too.
   const stepLine = stepText && (
     <View style={[styles.title, STATIC.wraps]}>
-      {options ? (
+      {odds ? (
         <TrapsToggle san={san} open={opened} onOpen={onOpen} onFocus={point} onTabOut={onTabOut}>
           {stepText}
         </TrapsToggle>
@@ -461,7 +461,7 @@ function Row({
     </Text>
   );
   // A row that opens has its line under it instead, since a button can't hold another.
-  const caption = options ? null : (stepLine ?? leadsLine);
+  const caption = odds ? null : (stepLine ?? leadsLine);
 
   return (
     <View
@@ -484,7 +484,7 @@ function Row({
         {...hinted}
         onPress={playable ? () => onPlay(candidate) : point}
         onLongPress={point}
-        onKeyDown={options ? undefined : tabOut(onTabOut)}
+        onKeyDown={odds ? undefined : tabOut(onTabOut)}
         onFocus={(event) => {
           point();
           if (keyboardFocused(event)) setExplaining(true);
@@ -492,7 +492,7 @@ function Row({
         onBlur={() => setExplaining(false)}
         style={({ pressed }) => [
           styles.row,
-          options && styles.rowOverFoot,
+          odds && styles.rowOverFoot,
           pressed && playable && { backgroundColor: color.tones.neutral.subtle },
         ]}
       >
@@ -535,10 +535,10 @@ function Row({
         ) : null}
         {hintText}
       </Pressable>
-      {options ? (
+      {odds ? (
         <View style={styles.foot}>
           {stepLine}
-          {opened ? <TrapOptions options={options} words={words} /> : null}
+          {opened ? <TrapsOpened odds={odds} words={words} /> : null}
         </View>
       ) : null}
       {explained.length ? (
@@ -570,7 +570,7 @@ const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip;
 /**
  * A row's parts: those `beside` its move, in the order drawn, the `caption`
  * of its opportunity's step with the mark `after` it and the learner's
- * `options` it opens to, or else where it `leads`, its share and its progress mark. From that one list, what screen
+ * `odds` it opens to, or else where it `leads`, its share and its progress mark. From that one list, what screen
  * readers hear (its `label`, then its `hint`) and what its tooltip for
  * keyboard focus explains (`explained`).
  */
@@ -581,7 +581,7 @@ function describeRow(facts: RowFacts) {
   const caption = stepped ? { key: 'step', shows: stepped, spoken: stepped } : undefined;
   // The step says more than where the move leads, so it takes its place.
   const leads = !caption && leadsTo ? { key: 'leads', shows: leadsTo, spoken: leadsTo } : undefined;
-  const options = optionsOf(step);
+  const odds = oddsOf(step);
   const after = afterStep(step, words, styles.badgeSize - 2);
   const parts: readonly RowPart[] = [
     ...beside,
@@ -602,7 +602,7 @@ function describeRow(facts: RowFacts) {
     beside,
     caption,
     leads,
-    options,
+    odds,
     after,
     explained,
     label: [candidate.san, ...parts.map(({ spoken }) => spoken)].filter(Boolean).join(', '),
@@ -614,9 +614,8 @@ function describeRow(facts: RowFacts) {
   };
 }
 
-/** The learner's options after `step`'s move, best first, where games are counted (`withOdds`). */
-const optionsOf = (step: TrapStep | undefined) =>
-  step && isWayToTrap(step) ? step.options : undefined;
+/** How often the opponent falls into a trap after `step`'s move, where games are counted (`withOdds`). */
+const oddsOf = (step: TrapStep | undefined) => (step && isWayToTrap(step) ? step.odds : undefined);
 
 /**
  * The mark after `step`'s caption: how often the opponent then falls into a
@@ -625,7 +624,7 @@ const optionsOf = (step: TrapStep | undefined) =>
  * that open a tip.
  */
 function afterStep(step: TrapStep | undefined, words: TrapWords, size: number) {
-  const chance = optionsOf(step)?.[0].chance;
+  const chance = oddsOf(step)?.chance;
   if (chance !== undefined) {
     return {
       key: 'after',
@@ -761,7 +760,7 @@ function TrappedMark({
   );
 }
 
-/** A row's caption as the button that opens the traps after `san` (`TrapOptions`), the last stop of its row for Tab. */
+/** A row's caption as the button that opens the traps after `san` (`TrapsOpened`), the last stop of its row for Tab. */
 function TrapsToggle({
   san,
   open,
@@ -799,45 +798,100 @@ function TrapsToggle({
   );
 }
 
-/** The most traps an option names; the rest it counts. Fewer beside other options, so those show without scrolling. */
-const NAMED_TRAPS = { alone: 5, beside: 3 };
+/** The most an opened row names of each: the traps of an option on its own, and beside others, the replies and the options after one. */
+const NAMED = { alone: 5, beside: 2, replies: 3, options: 3 };
 
 /**
- * An opened row's traps, by the learner's `options`, best first: each option
- * the move it turns on, how often it traps the opponent, as a number and a
- * bar, and the traps that adds up from. One option with no move to name is
- * its traps alone, as the row says its chance.
+ * An opened row's traps, by the learner's next move: each a heading, how
+ * often it traps the opponent, as a number and a bar, and the traps that
+ * adds up from, best first. Where the best move depends on the opponent's
+ * reply, they are grouped by it, each counted from there on.
  */
-function TrapOptions({
-  options,
-  words,
-}: {
-  readonly options: LearnerOptions;
-  readonly words: TrapWords;
-}) {
+function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words: TrapWords }) {
+  const { next, branches } = odds;
+  if (!branches.length) {
+    return (
+      <View style={STATIC.opened}>
+        <View>
+          {next ? <OptionHead option={{ ...odds, move: next }} words={words} /> : null}
+          <NamedTraps traps={odds.traps} most={NAMED.alone} />
+        </View>
+      </View>
+    );
+  }
+  const shown = branches.slice(0, NAMED.replies);
   return (
-    <View style={STATIC.options}>
-      {options.map(({ choice, chance, traps }) => (
-        <View key={words.option(choice)}>
-          {choice || options.length > 1 ? (
-            <>
-              <OptionLine label={words.option(choice)} chance={chance} head />
-              <Progress size="sm" tone="success" value={chance} max={1} aria-hidden />
-            </>
+    <View style={STATIC.opened}>
+      {shown.map(({ reply, options }) => (
+        <View key={reply?.move ?? ''} style={STATIC.branch}>
+          {reply ? (
+            <Text role="caption" tone="secondary">
+              <Notation>{words.after(reply)}</Notation>
+            </Text>
           ) : null}
-          {namedTraps(traps, options.length > 1 ? NAMED_TRAPS.beside : NAMED_TRAPS.alone).map(
-            ({ name, chance: trapped }) => (
-              <OptionLine key={name} label={name} chance={trapped} />
-            ),
-          )}
+          {options.slice(0, NAMED.options).map((option) => (
+            <View key={option.move ?? ''} style={reply && STATIC.trap}>
+              <OptionHead option={option} words={words} />
+              <NamedTraps traps={option.traps} most={NAMED.beside} />
+            </View>
+          ))}
+          <More count={options.length - NAMED.options} one="move" many="moves" />
         </View>
       ))}
+      <More count={branches.length - shown.length} one="reply" many="replies" />
     </View>
   );
 }
 
+/** How many replies, or moves of the learner's, an opened row leaves out, if any. */
+function More({
+  count,
+  one,
+  many,
+}: {
+  readonly count: number;
+  readonly one: string;
+  readonly many: string;
+}) {
+  if (count <= 0) return null;
+  return (
+    <Text role="caption" tone="secondary">
+      {`${count} more ${count === 1 ? one : many}`}
+    </Text>
+  );
+}
+
+/** An option's heading, over a bar of how often it traps the opponent. */
+function OptionHead({
+  option: { move, chance },
+  words,
+}: {
+  readonly option: TrapOption;
+  readonly words: TrapWords;
+}) {
+  return (
+    <>
+      <OptionLine label={words.option(move)} chance={chance} head />
+      <Progress size="sm" tone="success" value={chance} max={1} aria-hidden />
+    </>
+  );
+}
+
+/** The `most` likeliest of `traps`, a line each, and the rest in one. */
+function NamedTraps({
+  traps,
+  most,
+}: {
+  readonly traps: readonly TrapChance[];
+  readonly most: number;
+}) {
+  return namedTraps(traps, most).map(({ name, chance }) => (
+    <OptionLine key={name} label={name} chance={chance} />
+  ));
+}
+
 /** `traps`, likeliest first, those past `most` summed into one ("3 more"). */
-function namedTraps(traps: TrapOption['traps'], most: number): TrapOption['traps'] {
+function namedTraps(traps: readonly TrapChance[], most: number): readonly TrapChance[] {
   // One left over would take the line its count does.
   if (traps.length <= most + 1) return traps;
   const rest = traps.slice(most);
@@ -969,7 +1023,7 @@ function mistakeCost(
 function stepCaption(step: TrapStep, words: TrapWords, compact: boolean): string | undefined {
   switch (step.kind) {
     case 'leads':
-      if (step.options) return words.traps(step.options[0].choice?.move, compact);
+      if (step.odds) return words.traps(step.odds.next, compact);
       return step.next
         ? words.setsNext(step.name ?? 'a trap')
         : `Leads to ${step.name ?? 'a trap'}`;
@@ -1016,7 +1070,8 @@ const STATIC = StyleSheet.create({
     paddingVertical: touchPadding(2 * lineHeightOf('caption')),
   },
   chevronOpen: { transform: [{ rotate: '90deg' }] },
-  options: { gap: 8, paddingVertical: 4 },
+  opened: { gap: 8, paddingVertical: 4 },
+  branch: { gap: 4 },
   option: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   trap: { paddingLeft: 10, paddingTop: 2 },
   optionLabel: { flex: 1 },

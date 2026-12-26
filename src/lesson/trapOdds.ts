@@ -19,27 +19,12 @@ export interface OddsMove extends Move {
   readonly trap?: string;
 }
 
-/** The learner's options after a move: the best play, then the others, most often trapping first. */
-export type LearnerOptions = readonly [best: TrapOption, ...others: TrapOption[]];
-
-/** One way for the learner to go on after a move, playing best but for the choice it names. */
-export interface TrapOption {
-  /** The learner's next move: none in the best play where it depends on the reply. */
-  readonly choice?: LearnerChoice;
-  /** How often the opponent then falls into a trap, each game counted at the first. */
+/** The traps the opponent falls into, each game counted at the first. */
+export interface Trapped {
+  /** How often they fall into any. */
   readonly chance: number;
-  /** The traps they fall into, likeliest first, whose chances add up to `chance`. */
+  /** Each, likeliest first, whose chances add up to `chance`. */
   readonly traps: readonly TrapChance[];
-}
-
-/** A next move of the learner's. */
-export interface LearnerChoice {
-  /** As text names it: "...Bc5". */
-  readonly move: string;
-  /** The reply it answers, as text names it, where the choice is there only after that one. */
-  readonly after?: string;
-  /** Where it is played. */
-  readonly at: readonly PositionKey[];
 }
 
 export interface TrapChance {
@@ -47,11 +32,30 @@ export interface TrapChance {
   readonly chance: number;
 }
 
-/**
- * The least share of games a turn of the learner's must hold for its best
- * move to count toward the one named, and must trap for its other moves to
- * be options: fewer change no number the list shows.
- */
+/** What follows a move at the board, the learner playing best for a trap. */
+export interface TrapOdds extends Trapped {
+  /** The learner's next move, as text names it ("...Bc5"), where one serves whatever the opponent replies. */
+  readonly next?: string;
+  /** What it splits into, where the learner has more to choose from than `next`; else none. */
+  readonly branches: readonly TrapBranch[];
+  /** Every position where the learner plays that next move. */
+  readonly turns: readonly PositionKey[];
+}
+
+/** The learner's options at their next turn, or the traps sprung before it: a single option that names no move. */
+export interface TrapBranch {
+  /** The opponent's reply that leads to the turn, as text names it, and its share of the games: none where the board's move does. */
+  readonly reply?: { readonly move: string; readonly share: number };
+  /** Counted from the turn, most often trapping first. */
+  readonly options: readonly TrapOption[];
+}
+
+/** One of the learner's moves, as text names it, and what follows it. */
+export interface TrapOption extends Trapped {
+  readonly move?: string;
+}
+
+/** The least share of games a reply must trap, or a further option of the learner's, to be told apart: fewer read "<1%". */
 const LEAST_SHARE = 0.01;
 
 /** A turn where the learner picks their next move, and how often games get there. */
@@ -64,19 +68,19 @@ interface Turn {
 }
 
 /**
- * The learner's options after each of `start`'s moves that lead to a trap,
- * by move, where games play `moves` for up to `plies` moves: the best play,
- * whose chance is the move's own, and each other choice of the learner's next
- * move. A choice further on is left to best play: the board shows it once
- * there. The move's own share is left out, since its options say what follows
- * once it is played. Traps of one name, which several move orders can reach,
- * count as one. A move after which no counted game falls into a trap has none.
+ * What follows each of `start`'s moves that lead to a trap, by move, where
+ * games play `moves` for up to `plies` moves. The move's own share is left
+ * out, since this is what happens once it is played. Only the learner's next
+ * move splits it: a choice further on is left to best play, as the board
+ * shows it once there. Traps of one name, which several move orders can
+ * reach, count as one. A move after which no counted game falls into a trap
+ * has none.
  */
 export function trapOdds(
   start: PositionKey,
   moves: readonly OddsMove[],
   plies: number,
-): ReadonlyMap<Uci, LearnerOptions> {
+): ReadonlyMap<Uci, TrapOdds> {
   const played = groupBy(moves, ({ from }) => from);
   const movesAt = (key: PositionKey): readonly OddsMove[] => played.get(key) ?? [];
   const { chanceAt, worth } = steeredChances(
@@ -89,22 +93,15 @@ export function trapOdds(
       .filter((move) => worth(move, ply) > 0)
       .sort((a, b) => worth(b, ply) - worth(a, ply));
 
-  /** The traps games at `from`, one move in, fall into, the learner playing best but for `swap`'s move at its turn. */
-  const trapsFrom = (
-    from: PositionKey,
-    swap?: { readonly turn: Turn; readonly move: OddsMove },
-  ): TrapChance[] => {
+  /** What games at `from`, `ply` moves in, fall into, the learner playing best. */
+  const trappedFrom = (from: PositionKey, ply: number): Trapped => {
     const trapped = new Map<string, number>();
-    const playedAt = (at: PositionKey, ply: number) => {
-      if (!isLearners(movesAt(at))) return movesAt(at);
-      const swapped = swap?.turn.at === at && swap.turn.ply === ply;
-      return [swapped ? swap.move : choicesAt({ at, ply })[0]];
-    };
     let games = new Map([[from, 1]]);
-    for (let ply = 1; games.size; ply++) {
+    for (; games.size; ply++) {
       const next = new Map<PositionKey, number>();
       for (const [at, share] of games) {
-        for (const move of playedAt(at, ply)) {
+        const here = movesAt(at);
+        for (const move of isLearners(here) ? choicesAt({ at, ply }).slice(0, 1) : here) {
           const through = share * move.share;
           if (move.trap !== undefined) add(trapped, move.trap, through);
           else if (worth(move, ply) > 0) add(next, move.to, through);
@@ -112,48 +109,44 @@ export function trapOdds(
       }
       games = next;
     }
-    return [...trapped]
-      .map(([name, chance]) => ({ name, chance }))
-      .filter(({ chance }) => chance > 0)
-      .sort((a, b) => b.chance - a.chance);
+    return addedUp(trapped);
   };
-  const option = (choice: LearnerChoice | undefined, traps: readonly TrapChance[]) => ({
-    choice,
-    chance: traps.reduce((sum, trap) => sum + trap.chance, 0),
-    traps,
-  });
 
-  const optionsAfter = (to: PositionKey): LearnerOptions => {
-    const turns = nextTurns(movesAt(to), to).filter(({ at, ply }) => chanceAt(at, ply) > 0);
-    // A trap sprung before the learner's next move is no choice's.
-    const springsNow = movesAt(to).some(({ trap, share }) => trap !== undefined && share > 0);
-    const best = springsNow
-      ? undefined
-      : sharedChoice(
-          turns.map((turn) => ({ ...turn, move: named(turn.at, choicesAt(turn)[0].uci) })),
-        );
-    const others = turns
-      .filter(({ at, ply, share }) => share * chanceAt(at, ply) >= LEAST_SHARE)
-      .flatMap((turn) =>
-        choicesAt(turn)
-          .slice(1)
-          .map((move) => {
-            const { at, reply } = turn;
-            const after = reply && named(to, reply.uci);
-            return option(
-              { move: named(at, move.uci), after, at: [at] },
-              trapsFrom(to, { turn, move }),
-            );
-          }),
-      )
-      .sort((a, b) => b.chance - a.chance);
-    return [option(best, trapsFrom(to)), ...others];
+  const optionsAt = (turn: Turn): TrapOption[] =>
+    choicesAt(turn)
+      .filter((move, i) => i === 0 || worth(move, turn.ply) >= LEAST_SHARE)
+      .map(({ uci, to }) => ({ move: named(turn.at, uci), ...trappedFrom(to, turn.ply + 1) }));
+
+  const oddsAfter = (to: PositionKey): TrapOdds => {
+    const all = nextTurns(movesAt(to), to).filter(({ at, ply }) => chanceAt(at, ply) > 0);
+    const trapping = ({ at, ply, share }: Turn) => share * chanceAt(at, ply);
+    // Traps sprung before the learner's next move are no choice's.
+    const sprung = new Map<string, number>();
+    for (const { trap, share } of movesAt(to))
+      if (trap !== undefined && share > 0) add(sprung, trap, share);
+    const now: readonly TrapBranch[] = sprung.size ? [{ options: [addedUp(sprung)] }] : [];
+    const often = all.filter((turn) => trapping(turn) >= LEAST_SHARE);
+    const later = (often.length || now.length ? often : all)
+      .sort((a, b) => trapping(b) - trapping(a))
+      .map((turn) => ({
+        reply: turn.reply && { move: named(to, turn.reply.uci), share: turn.share },
+        options: optionsAt(turn),
+      }));
+    const [next, ...others] = new Set(later.map(({ options }) => options[0].move));
+    const oneNext = !now.length && !others.length;
+    const chooses = later.some(({ options }) => options.length > 1);
+    return {
+      ...trappedFrom(to, 1),
+      next: oneNext ? next : undefined,
+      branches: later.length && (!oneNext || chooses) ? [...now, ...later] : [],
+      turns: all.map(({ at }) => at),
+    };
   };
 
   return new Map(
     movesAt(start)
       .filter(({ trap, to }) => trap === undefined && chanceAt(to, 1) > 0)
-      .map(({ uci, to }) => [uci, optionsAfter(to)]),
+      .map(({ uci, to }) => [uci, oddsAfter(to)]),
   );
 }
 
@@ -165,15 +158,13 @@ function nextTurns(moves: readonly OddsMove[], to: PositionKey): Turn[] {
     .map((reply) => ({ at: reply.to, ply: 2, share: reply.share, reply }));
 }
 
-/** The learner's one next move, where it is the same at each of `turns` that enough games get to. */
-function sharedChoice(
-  turns: readonly (Turn & { readonly move: string })[],
-): LearnerChoice | undefined {
-  const counted = turns.filter(({ share }) => share >= LEAST_SHARE);
-  const [move, ...rest] = new Set(counted.map((turn) => turn.move));
-  if (move === undefined || rest.length) return undefined;
-  // The rarer turns too: it is the answer there as well.
-  return { move, at: turns.filter((turn) => turn.move === move).map(({ at }) => at) };
+/** `trapped`, the chance of each trap by name, as a whole. */
+function addedUp(trapped: ReadonlyMap<string, number>): Trapped {
+  const traps = [...trapped]
+    .map(([name, chance]) => ({ name, chance }))
+    .filter(({ chance }) => chance > 0)
+    .sort((a, b) => b.chance - a.chance);
+  return { chance: traps.reduce((sum, { chance }) => sum + chance, 0), traps };
 }
 
 /** Whether `moves`, all those of one position, are the learner's: one side moves there. */

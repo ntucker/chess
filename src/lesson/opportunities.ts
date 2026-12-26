@@ -36,7 +36,7 @@ import { cached, remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove } from './select';
 import { bandShare, measuredIn } from './share';
-import { type LearnerOptions, type OddsMove, trapOdds } from './trapOdds';
+import { type OddsMove, type TrapOdds, trapOdds } from './trapOdds';
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
 export interface LessonOpportunities {
@@ -52,8 +52,8 @@ export interface LessonOpportunities {
 export interface TrapsAhead {
   /** The positions where the marked mistakes it counts are played. */
   readonly traps: ReadonlySet<PositionKey>;
-  /** The learner's options after each move, where some game falls into one of them (`trapOdds`). */
-  readonly options: ReadonlyMap<Uci, LearnerOptions>;
+  /** What follows each move, where some counted game falls into one of them (`trapOdds`). */
+  readonly odds: ReadonlyMap<Uci, TrapOdds>;
 }
 
 /**
@@ -212,7 +212,7 @@ const listKey = (band: number | undefined, line: readonly Uci[]) => `${band} ${l
 const NONE: LessonOpportunities = {
   setups: [],
   mistakes: [],
-  ahead: { traps: new Set(), options: new Map() },
+  ahead: { traps: new Set(), odds: new Map() },
 };
 
 /** `lessonOpportunities`, worked out. */
@@ -235,7 +235,12 @@ function rankOpportunities(
       ? NONE.ahead
       : {
           traps: new Set(walk.lines.keys()),
-          options: trapOdds(walk.start, walk.moves, walk.plies),
+          // Only counts say how often: past a position the band never measured, nothing is told.
+          odds: trapOdds(
+            walk.start,
+            walk.moves.filter(({ from: at, guessed }) => !guessed || at === walk.start),
+            walk.plies,
+          ),
         };
   // The marks on each measured set-up, which are its cues.
   const atSetup = new Map<PositionKey, MarkedMove[]>();
@@ -604,7 +609,8 @@ function weighGuide(
     PositionKey,
     { depth: number; odds: number; from?: PositionKey; uci?: Uci }
   >([[start, { depth: 0, odds: 1 }]]);
-  const moves: OddsMove[] = [];
+  // A `guessed` share stands in where the band measured nothing (`walkShare`).
+  const moves: (OddsMove & { readonly guessed: boolean })[] = [];
   const shares = new Map<PositionKey, (move: LessonMove) => number>();
   const shareAt = (key: PositionKey) => {
     let share = shares.get(key);
@@ -617,7 +623,8 @@ function weighGuide(
     for (const { from, to, move, learner } of level) {
       const share = learner ? 1 : shareAt(from)(move);
       const trap = !learner && move.mistake ? trapName(lesson, from, move) : undefined;
-      moves.push({ from, to, share, guided: true, chosen: learner, uci: move.uci, trap });
+      const guessed = !learner && (band === undefined || !measuredIn(lesson.positions[from], band));
+      moves.push({ from, to, share, guided: true, chosen: learner, uci: move.uci, trap, guessed });
       const odds = reached.get(from)!.odds * share;
       const known = reached.get(to);
       if (!known || (known.depth === depth && odds > known.odds)) {

@@ -645,9 +645,9 @@ describe('useLessonScreen', () => {
       // It leads on to the lesson's later traps, named and counted without this one.
       const step = await stepOf(savedIn('stafford', at));
       expect(openedAs('all').guide.cause).toBeUndefined();
-      expect(step).toMatchObject({ kind: 'leads', options: [{ chance: expect.any(Number) }] });
-      const { options } = step as Extract<TrapStep, { kind: 'leads' }>;
-      const names = options!.flatMap(({ traps }) => traps.map(({ name }) => name));
+      expect(step).toMatchObject({ kind: 'leads', odds: { chance: expect.any(Number) } });
+      const { odds } = step as Extract<TrapStep, { kind: 'leads' }>;
+      const names = odds!.traps.map(({ name }) => name);
       expect(names).not.toContain('Pin that backfires');
     });
 

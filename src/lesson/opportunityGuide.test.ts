@@ -661,29 +661,29 @@ describe('withOdds', () => {
   const aheadAt = (sans: readonly string[]) =>
     lessonOpportunities(SHIPPED, BAND_1400, uciLine(...sans)).ahead;
 
-  it("puts the learner's options on each move that leads to a trap or sets one", () => {
+  it('puts what follows on each move that leads to a trap or sets one', () => {
     // After 3...Nc6, 4.Nxc6 leads to the traps past Black's one recapture.
     const steps = stepsAt(nc6);
     const step = withOdds(steps, aheadAt(nc6)).get(nxc6);
-    expect(step).toEqual({ ...steps.get(nxc6), options: [expect.anything()] });
-    const [best] = (step as Extract<TrapStep, { kind: 'leads' }>).options!;
-    expect(best.choice).toEqual({ move: '...dxc6', at: [keyAfter(...nc6, 'Nxc6')] });
-    expect(best.traps.map(({ name }) => name)).toContain('Pin that backfires');
-    expect(best.traps.reduce((sum, { chance }) => sum + chance, 0)).toBeCloseTo(best.chance);
+    expect(step).toEqual({ ...steps.get(nxc6), odds: expect.anything() });
+    const odds = (step as Extract<TrapStep, { kind: 'leads' }>).odds!;
+    expect(odds).toMatchObject({ next: '...dxc6', turns: [keyAfter(...nc6, 'Nxc6')] });
+    expect(odds.traps.map(({ name }) => name)).toContain('Pin that backfires');
+    expect(odds.traps.reduce((sum, { chance }) => sum + chance, 0)).toBeCloseTo(odds.chance);
     // 5...Bc5 sets the trap.
     const entering = BC5.slice(0, -1);
     expect(withOdds(stepsAt(entering), aheadAt(entering)).get(uci(...BC5))).toEqual({
       kind: 'enters',
       to: keyAfter(...BC5),
-      options: [expect.objectContaining({ chance: expect.any(Number) })],
+      odds: expect.objectContaining({ chance: expect.any(Number) }),
     });
   });
 
   it("gives none without a band's counts, or on the way to a set-up off the lesson's guide", () => {
     const steps = stepsAt(nc6);
-    expect(withOdds(steps, { traps: new Set(), options: new Map() })).toBe(steps);
+    expect(withOdds(steps, { traps: new Set(), odds: new Map() })).toBe(steps);
     const off = new Map([[nxc6, { kind: 'leads', to: 'elsewhere' } as const]]);
-    expect(withOdds(off, aheadAt(nc6)).get(nxc6)).not.toHaveProperty('options');
+    expect(withOdds(off, aheadAt(nc6)).get(nxc6)).not.toHaveProperty('odds');
   });
 });
 
