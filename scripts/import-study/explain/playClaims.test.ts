@@ -84,6 +84,8 @@ describe('playClaims', () => {
     ['Nd4 is slightly more popular than Bb6.', [{ san: 'Nd4', than: { san: 'Bb6' } }]],
     ['A less popular choice than ...a6.', [{ san: 'a6', than: {} }]],
     ['This is played more often than Qe2.', [{ than: { san: 'Qe2' } }]],
+    ['The more popular choice than Bb6.', [{ than: { san: 'Bb6' } }]],
+    ['After Nf3 this is more popular than e4.', [{ than: { san: 'e4' } }]],
     // Moves and squares the claim is not about.
     ['After Nf6, Bg5 is common; the most common move after Nf6 hits e4.', [{ rank: 1 }]],
     ['After your Nf6, this is the most common reply.', [{ rank: 1 }]],
@@ -110,6 +112,9 @@ describe('playClaims', () => {
     'White usually lets you take the pawn.',
     'Black usually takes over the center.',
     'Your usual e6 fails here.',
+    'The common Nf3 and d4 setup is solid.',
+    'Nf3, g3 and Bg2 are more popular than d4.',
+    'Nf3 develops, and the bishop move is less popular than Be2.',
     'Castling is more common than taking the bishop.',
     'Black usually goes for Nf6, g6 and Bg7.',
     'Black usually goes for g6 and Bg7.',
@@ -225,7 +230,12 @@ describe('misstatesPlay', () => {
     expect(placedClaims(text, place)).toMatchObject([[{ uci: NXF6 }]]);
     expect(misstates(text, place, counted({ [NXF6]: 700, [NG3]: 300 }))).toBe(false);
     expect(misstates(text, place, counted({ [NXF6]: 300, [NG3]: 700 }))).toBe(true);
-    expect(placedClaims('White usually takes the queen.', place)).toEqual([[]]);
+    expect(placedClaims('White usually takes on f6 with the knight.', place)).toMatchObject([
+      [{ uci: NXF6 }],
+    ]);
+    for (const other of ['the queen', 'on d5', 'the knight with the queen']) {
+      expect(placedClaims(`White usually takes ${other}.`, place)).toEqual([[]]);
+    }
   });
 
   it('holds a comparison unless the other move is played clearly more', () => {

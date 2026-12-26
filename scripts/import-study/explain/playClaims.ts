@@ -15,11 +15,11 @@
  * - "rare", which often speaks of the whole line, not of the move.
  */
 import type { Chess } from 'chessops/chess';
-import type { Color, Role } from 'chessops/types';
-import { makeUci, parseSquare, roleToChar } from 'chessops/util';
+import type { Color, NormalMove, Role } from 'chessops/types';
+import { makeUci, parseSquare, parseUci, roleToChar } from 'chessops/util';
 
 import { NAMED_MOVE } from '@/game/notation';
-import { legalMoves, playMove, positionKey, sanToUci } from '@/game/replay';
+import { legalMoves, positionKey, sanToUci, takenRole } from '@/game/replay';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { thinBy } from '@/lesson/share';
 import { RATING_BANDS } from '@/lichess/explorer';
@@ -102,6 +102,9 @@ const PIECES: Readonly<Record<string, string>> = {
   queen: 'Q',
   king: 'K',
 };
+/** After a move: another one with it, so the note speaks of a set-up or a choice: "Nf3, g3 and Bg2". */
+const WITH_ANOTHER = String.raw`(?:,| and| or| together with) ${NAMED_MOVE}`;
+const NOT_ALONE = new RegExp(`^${WITH_ANOTHER}`);
 /**
  * A rank among the moves, as an adjective: "second most common", "the usual
  * reply", "the common g5" (but not "the usual setup", "a common reply", nor
@@ -109,7 +112,7 @@ const PIECES: Readonly<Record<string, string>> = {
  * and "the more popular choice", which is of the moves there are to choose from.
  */
 const RANKED = new RegExp(
-  String.raw`\b(?:(second|third)[ -])?most (?:common|popular|(?:commonly )?played)\b|(?<=\b(?:the|your) |'s )(?:(usual|common|typical)|more (?:common|popular|commonly played))(?= (?:(?:move|reply|answer|choice|continuation|retreat|try)\b|(?<!\byour \w+ )${NAMED_MOVE}))`,
+  String.raw`\b(?:(second|third)[ -])?most (?:common|popular|(?:commonly )?played)\b|(?<=\b(?:the|your) |'s )(?:(usual|common|typical)|more (?:common|popular|commonly played))(?= (?:(?:move|reply|answer|choice|continuation|retreat|try)\b(?! than\b)|(?<!\byour \w+ )${NAMED_MOVE}(?!${WITH_ANOTHER})))`,
   'gi',
 );
 const RANKS: Readonly<Record<string, number>> = { second: 2, third: 3 };
@@ -135,15 +138,15 @@ const USUALLY =
   /\b(White|Black)(?: will)?(?: almost)? (?:usually|normally|always|most often|most commonly)\b/g;
 /** How far after "usually" its move may stand, in characters: "usually answers by trading knights with". */
 const USUALLY_REACH = 40;
-/** After a move: another one with it, so the note speaks of a set-up or a choice: "Nf3, g3 and Bg2". */
-const NOT_ALONE = new RegExp(String.raw`^(?:,| and| or| together with) ${NAMED_MOVE}`);
 
 /** Right after "usually": a capture in words, "takes the d4 pawn", "takes on e4 with the bishop". */
 const TAKES =
   /^(?: just)? (?:(?:re)?captures?|takes?|grabs?)(?: (?:your|the|another|an?)(?: free)?(?: ([a-h][1-8]))? (pawn|knight|bishop|rook|queen))?(?: on ([a-h][1-8]))?(?: with the (pawn|knight|bishop|rook|queen|king))?\b/;
-/** Between two moves, or before one compared with the note's own: "is more popular than", "a less common choice than". */
+/** Before a move another is compared with: "is more popular than", "a less common choice than". */
 const COMPARED =
   /\b(more|less) (?:common|popular|often|(?:commonly )?played)(?: \w+)? than (?:the )?$/i;
+/** Before a comparison: it is of the move the note is on, "this is played more often than", ", a less common choice than". */
+const OF_THIS_MOVE = /(?:^|, |\b(?:this|which) is (?:played )?)(?:\w+ly )?(?:an? |the )?$/i;
 
 /** The claims `text` makes about how often a move is played. */
 export function playClaims(text: string): PlayClaim[] {
@@ -220,12 +223,12 @@ const usualMoves = (clause: string, moves: readonly Named[]): PlayClaim[] =>
 
 /** The capture `words` start with, where they say more of it than "takes". */
 function captureIn(words: string): Capture | undefined {
-  const [, pieceOn, piece, on = pieceOn, by] = TAKES.exec(words) ?? [];
-  if (!piece && !on && !by) return undefined;
+  const [, pieceOn, piece, on = pieceOn, taker] = TAKES.exec(words) ?? [];
+  if (!piece && !on && !taker) return undefined;
   return {
     ...(piece && { piece: piece as Role }),
     ...(on && { on }),
-    ...(by && { with: by as Role }),
+    ...(taker && { with: taker as Role }),
   };
 }
 
@@ -234,7 +237,10 @@ const comparedMoves = (clause: string, moves: readonly Named[]): PlayClaim[] =>
   moves.flatMap((other, n): PlayClaim[] => {
     const compared = COMPARED.exec(clause.slice(0, other.start));
     if (!compared) return [];
-    const move = moves[n - 1]?.move ?? {};
+    const before = clause.slice(0, compared.index);
+    const last = moves.slice(0, n).findLast(({ end }) => IS_THE_MOVE.test(before.slice(end)));
+    if (!last && !OF_THIS_MOVE.test(before)) return [];
+    const move = last?.move ?? {};
     return [
       compared[1].toLowerCase() === 'more'
         ? { ...move, than: other.move }
@@ -267,7 +273,7 @@ export const placedClaims = (text: string, place: NotePlace): PlacedClaim[] =>
         .filter(({ pos }) => positionKey(pos) === positionKey(play.pos))
         .map(({ uci }) => ({
           ...play,
-          holds: ({ counts }) => !clearlyMore(counts[uci] ?? 0, counts[play.uci] ?? 0),
+          holds: (answer) => playedMore(answer, play.uci, uci),
         }));
     }),
   );
@@ -284,7 +290,7 @@ function playsOf(name: MoveName, { pos, uci }: NotePlace, by?: Color): Play[] {
 /** Whether `name` can mean `play`. */
 function isNamed({ san, to, takes }: MoveName, play: Play): boolean {
   if (san !== undefined) return sanToUci(play.pos, san) === play.uci || namesLoosely(san, play);
-  if (takes) return isCapture(takes, play);
+  if (takes) return isCapture(takes, play.pos, parseUci(play.uci) as NormalMove);
   return !to || play.uci.slice(2, 4) === to;
 }
 
@@ -292,21 +298,20 @@ function isNamed({ san, to, takes }: MoveName, play: Play): boolean {
 function movesNamed({ san, takes }: MoveName, pos: Chess): Uci[] {
   if (takes)
     return legalMoves(pos)
-      .map(makeUci)
-      .filter((uci) => isCapture(takes, { pos, uci }));
+      .filter((move) => isCapture(takes, pos, move))
+      .map(makeUci);
   const move = san && sanToUci(pos, san);
   return move ? [move] : [];
 }
 
-/** Whether `uci` is a capture as `takes` says. */
-function isCapture(takes: Capture, { pos, uci }: Play): boolean {
-  const [from, to] = [uci.slice(0, 2), uci.slice(2, 4)];
-  const taken = playMove(pos.clone(), uci)?.captured;
+/** Whether `move` is a capture as `takes` says. */
+function isCapture(takes: Capture, pos: Chess, move: NormalMove): boolean {
+  const taken = takenRole(pos, move);
   return (
     taken !== undefined &&
     (!takes.piece || taken === takes.piece) &&
-    (!takes.on || to === takes.on) &&
-    (!takes.with || pos.board.getRole(parseSquare(from)!) === takes.with)
+    (!takes.on || move.to === parseSquare(takes.on)) &&
+    (!takes.with || pos.board.getRole(move.from) === takes.with)
   );
 }
 
@@ -365,3 +370,7 @@ function ranksAt({ counts }: ExplorerAnswer, uci: Uci, rank: number): boolean {
   const below = all.filter((games) => clearlyMore(own, games)).length;
   return above < rank && rank <= all.length - below;
 }
+
+/** Whether `answer` has `uci` played more than `than`, ties aside. */
+const playedMore = ({ counts }: ExplorerAnswer, uci: Uci, than: Uci): boolean =>
+  !clearlyMore(counts[than] ?? 0, counts[uci] ?? 0);
