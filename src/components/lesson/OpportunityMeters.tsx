@@ -4,6 +4,7 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { finePercent, fineShare } from '@/analysis/quality';
 import { type Color, colorName, opposite } from '@/game/replay';
 import type { MeterValues } from '@/lesson/opportunities';
+import type { LearnerChoice } from '@/lesson/trapOdds';
 import { fonts } from '@/theme/theme';
 
 /** After a move whose punishment mates (the gain column's tip says so). */
@@ -15,7 +16,7 @@ export const BEST_DEFENCE = { icon: 'shield-half-outline', tip: 'The best defenc
 /**
  * The Set up meter: its icon, its column's tooltip, and the check
  * (`doneIcon`) of a candidate move after which the next sets a trap, where
- * another move that leads to one has a chance (`trapWords`).
+ * no games are counted to say how often the opponent falls in.
  */
 export const SET_UP = {
   icon: 'footsteps-outline',
@@ -23,11 +24,13 @@ export const SET_UP = {
   doneIcon: 'checkmark',
 } as const;
 
+/** The Trapped meter's icon, beside every chance that the opponent falls into a trap. */
+export const TRAPPED_ICON = 'fish-outline';
+
 /**
  * What a candidate row says of a trap step (`TrapStep`), for the learner's
  * own traps, or `by`'s where a review compares the learner with the other
- * side's lesson. Example: "You set Pin that backfires next", "White sets
- * Pin that backfires next".
+ * side's lesson. Example: "Traps them, with ...Bc5", "Traps White, with ...Bc5".
  */
 export function trapWords(by?: Color) {
   const side = by && colorName(by);
@@ -37,8 +40,15 @@ export function trapWords(by?: Color) {
     setsNext: (name: string) => `${side ? `${side} sets` : 'You set'} ${name} next`,
     /** That move's check, in its tooltip. */
     next: `The set-up is done: after this move, one of ${side ? `${side}'s moves` : 'yours'} sets the trap.`,
-    /** The chance of getting to a trap after a move (`withChances`), in its tooltip. */
-    afterMove: `After this move: how often the game then reaches a position where one of this lesson's traps is set, if ${side ? `${side} keeps` : 'you keep'} playing for them. Set means ${rival} can make the mistake there, not that they do. It counts how often ${side ? `${rival} plays` : 'opponents play'} the moves that follow, not how often this move is played, so it can be higher than this move's own share of games.`,
+    /** The caption of a move after which the opponent can fall into a trap, `move` the next one to play for it. */
+    traps: (move?: string) => `Traps ${side ? rival : 'them'}${move ? `, with ${move}` : ''}`,
+    /** How often they then do (`withOdds`), in its tooltip. */
+    trapped: `After this move: how often ${rival} then falls into one of this lesson's traps by playing its mistake, if ${side ? `${side} plays` : 'you play'} the best line for it. It counts only how often ${side ? `${rival} plays` : 'opponents play'} each move that follows, never how often ${side ? `${side} plays theirs` : 'you play yours'} or how often this move is played.`,
+    /** An option's heading (`TrapOption`): the move it turns on, or the best play where that depends on the reply. */
+    option: (choice?: LearnerChoice) =>
+      choice
+        ? `If ${side ? `${side} plays` : 'you play'} ${choice.move}${choice.after ? ` after ${choice.after}` : ''}`
+        : `${side ? `${side}'s` : 'Your'} best line`,
     mates: `${side ? `${side}'s` : 'Your'} answer mates`,
   };
 }
@@ -51,7 +61,7 @@ export const COLUMNS = [
   { meter: 'setUp', icon: SET_UP.icon, tip: SET_UP.tip },
   {
     meter: 'trapped',
-    icon: 'fish-outline',
+    icon: TRAPPED_ICON,
     tip: 'Trapped: once the trap is set up, how often the opponent walks into the trap by playing the mistake. – means no count for this move.',
   },
   {
@@ -96,16 +106,10 @@ export function Meters({ reach, share, gain, meter }: MeterValues & { readonly m
   );
 }
 
-/** The Set up meter said aloud, from its text. */
-const spokenSetUp = (text: string) => `set up in ${text} of games`;
-
-/** A candidate move's chance (`trapWords`' `afterMove`), as a screen reader says it: "then set up in 79% of games". */
-export const spokenSetUpAfter = (text: string) => `then ${spokenSetUp(text)}`;
-
 /** The meters said aloud, for a row's or heading's label. */
 export const spokenMeters = ({ reach, share, gain }: MeterValues) =>
   [
-    reach !== undefined && spokenSetUp(fineShare(reach)),
+    reach !== undefined && `set up in ${fineShare(reach)} of games`,
     share !== undefined && `trapped ${fineShare(share)} of the time`,
     gain !== undefined &&
       (costs(gain)

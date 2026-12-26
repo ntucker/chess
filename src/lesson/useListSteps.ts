@@ -13,12 +13,13 @@ import type { Lesson, PositionKey, Uci } from './lesson';
 import { keptOpportunities, lessonOpportunities } from './opportunities';
 import {
   guidePlace,
+  isWayToTrap,
   type OpportunityGuide,
   opportunitySteps,
   sourcesBeside,
   type StepSources,
   type TrapStep,
-  withChances,
+  withOdds,
 } from './opportunityGuide';
 import { type Candidate, moveCandidates } from './select';
 import type { LessonView } from './view';
@@ -32,7 +33,7 @@ const NO_SETUPS: readonly SavedSetup[] = [];
 
 /**
  * The steps of the list at `view`'s position, which `line` reaches, each
- * that leads to an opportunity with its chance (`useChances`), the rows of
+ * that leads to a trap or sets one with its odds (`useOdds`), the rows of
  * those moves that neither the guide nor `top` (Stockfish's rows the list
  * shows) lists, and where the board is in the `opened` guide. None without a
  * `view`; `mode` and `picking` say which show (`listsOpportunities`,
@@ -90,7 +91,7 @@ export function useListSteps({
     () => (view ? stepRows(view.key, steps, [...view.candidates, ...top]) : NO_ROWS),
     [view, steps, top],
   );
-  return { place, steps: useChances(steps, others, line), stepRows: rows };
+  return { place, steps: useOdds(steps, others, line, withheld), stepRows: rows };
 }
 
 /**
@@ -119,24 +120,25 @@ export function useStepSources(
 }
 
 /**
- * `steps`, the moves' at the board after `line`, with the chance on each that
- * leads to an opportunity (`withChances`), from the opportunity list in
+ * `steps`, the moves' at the board after `line`, with the odds of each that
+ * leads to a trap or sets one (`withOdds`), from the opportunity list in
  * `sources`' band: at once where the list is already worked out (`keptOpportunities`),
  * else after the board shows, as the list is, since a big lesson's walk
  * takes a moment.
  */
-function useChances(
+function useOdds(
   steps: ReadonlyMap<Uci, TrapStep>,
   sources: StepSources | undefined,
   line: readonly Uci[],
+  withheld: ReadonlySet<PositionKey> | undefined,
 ): ReadonlyMap<Uci, TrapStep> {
   const lesson = sources?.lesson;
   const band = sources?.band;
-  // Only a move that leads to an opportunity gets one, so without any there is nothing to walk for.
-  const leads = [...steps.values()].some(({ kind }) => kind === 'leads');
+  // Only such a move gets any, so without one there is nothing to walk for.
+  const ways = [...steps.values()].some(isWayToTrap);
   const asked = useMemo(
-    () => (lesson && leads ? { lesson, band, line } : undefined),
-    [lesson, leads, band, line],
+    () => (lesson && ways ? { lesson, band, line } : undefined),
+    [lesson, ways, band, line],
   );
   const shown = useDeferredValue(asked, undefined);
   const kept = asked && keptOpportunities(asked.lesson, asked.band, asked.line);
@@ -148,6 +150,9 @@ function useChances(
         : undefined,
     [shown, asked, kept],
   );
-  const reachAfter = (kept ?? walked)?.reachAfter;
-  return useMemo(() => (reachAfter ? withChances(steps, reachAfter) : steps), [reachAfter, steps]);
+  const ahead = (kept ?? walked)?.ahead;
+  return useMemo(
+    () => (ahead ? withOdds(steps, ahead, withheld) : steps),
+    [ahead, steps, withheld],
+  );
 }

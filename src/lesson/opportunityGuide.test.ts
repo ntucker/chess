@@ -35,7 +35,8 @@ import {
   opportunitySteps,
   guidePlace,
   sourcesBeside,
-  withChances,
+  type TrapStep,
+  withOdds,
 } from './opportunityGuide';
 import { lessonOpportunities } from './opportunities';
 
@@ -648,40 +649,65 @@ describe('guideRowPreview', () => {
   });
 });
 
-describe('withChances', () => {
-  it('puts on each way the chance of getting to any trap after it, from the list at the board', () => {
-    // After 3...Nc6 4.Nxc6 dxc6, White's 5.d3, 5.e5 and 5.Nc3 each walk into
-    // their own trap; 4.Nxc6's own share is left out.
-    // The row names all three, and its chance adds them up.
-    const nc6 = START.slice(0, -2);
-    const keys = lineKeys(uciLine(...nc6));
-    const steps = opportunitySteps(
+describe('withOdds', () => {
+  const nc6 = START.slice(0, -2);
+  const nxc6 = uci(...nc6, 'Nxc6');
+  const stepsAt = (sans: readonly string[]) =>
+    opportunitySteps(
       { lesson: SHIPPED, band: BAND_1400, guides: [] },
-      keys,
+      lineKeys(uciLine(...sans)),
       undefined,
     );
-    const { reachAfter } = lessonOpportunities(SHIPPED, BAND_1400, uciLine(...nc6));
-    const shareOf = (sans: readonly string[], san: string) => {
-      const entry = SHIPPED.positions[keyAfter(...sans)];
-      const played = entry.moves.find(({ uci: move }) => move === uci(...sans, san))!;
-      return bandShare(entry, BAND_1400)(played)!;
-    };
-    const chanced = withChances(steps, reachAfter);
-    expect(chanced.get(uci(...nc6, 'Nxc6'))).toEqual({
-      ...steps.get(uci(...nc6, 'Nxc6')),
-      chance: expect.closeTo(shareOf(START, 'd3') + shareOf(START, 'e5') + shareOf(START, 'Nc3')),
-      traps: expect.arrayContaining([
-        'Pin that backfires',
-        'Bishop check on f2',
-        'Knight and queen raid',
-      ]),
+  const aheadAt = (sans: readonly string[]) =>
+    lessonOpportunities(SHIPPED, BAND_1400, uciLine(...sans)).ahead;
+
+  it("puts the learner's options on each move that leads to a trap or sets one", () => {
+    // After 3...Nc6, 4.Nxc6 leads to the traps past Black's one recapture.
+    const steps = stepsAt(nc6);
+    const step = withOdds(steps, aheadAt(nc6)).get(nxc6);
+    expect(step).toEqual({ ...steps.get(nxc6), options: [expect.anything()] });
+    const [best] = (step as Extract<TrapStep, { kind: 'leads' }>).options!;
+    expect(best.choice).toEqual({ move: '...dxc6', at: [keyAfter(...nc6, 'Nxc6')] });
+    expect(best.traps.map(({ name }) => name)).toContain('Pin that backfires');
+    expect(best.traps.reduce((sum, { chance }) => sum + chance, 0)).toBeCloseTo(best.chance);
+    // 5...Bc5 sets the trap.
+    const entering = BC5.slice(0, -1);
+    expect(withOdds(stepsAt(entering), aheadAt(entering)).get(uci(...BC5))).toEqual({
+      kind: 'enters',
+      options: [expect.objectContaining({ chance: expect.any(Number) })],
     });
-    expect(chanced.get(uci(...nc6, 'Nxc6'))).toHaveProperty('traps.length', 3);
-    // Without a band's counts, none.
-    expect(withChances(steps, { traps: new Set(), moves: new Map() })).toBe(steps);
-    // A way to a set-up off the lesson's guide has none.
-    const off = new Map([[uci(...nc6, 'Nxc6'), { kind: 'leads', to: 'elsewhere' } as const]]);
-    expect(withChances(off, reachAfter).get(uci(...nc6, 'Nxc6'))).not.toHaveProperty('chance');
+  });
+
+  it("gives none without a band's counts, or on the way to a set-up off the lesson's guide", () => {
+    const steps = stepsAt(nc6);
+    expect(withOdds(steps, { traps: new Set(), odds: new Map() })).toBe(steps);
+    const off = new Map([[nxc6, { kind: 'leads', to: 'elsewhere' } as const]]);
+    expect(withOdds(off, aheadAt(nc6)).get(nxc6)).not.toHaveProperty('options');
+  });
+
+  it('names no answer the learner is still to find', () => {
+    const [from, told, other] = ['from', 'told', 'other'];
+    const steps = new Map([['e2e4', { kind: 'leads', to: 'trap' } as const]]);
+    const option = (move: string, at: string) => ({
+      choice: { move, at: [at] },
+      chance: 0.2,
+      traps: [],
+    });
+    const ahead = {
+      traps: new Set(['trap']),
+      odds: new Map([
+        [
+          'e2e4',
+          {
+            to: from,
+            options: [option('...e5', told), option('...c5', told), option('...d5', other)],
+          },
+        ],
+      ]),
+    };
+    expect(withOdds(steps, ahead, new Set([told])).get('e2e4')).toMatchObject({
+      options: [{ choice: undefined, chance: 0.2 }, option('...d5', other)],
+    });
   });
 });
 

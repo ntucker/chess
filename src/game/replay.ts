@@ -30,6 +30,10 @@ export function numberedMove(san: string, ply: number, blackMark = '...'): strin
   return `${Math.ceil(ply / 2)}${ply % 2 === 1 ? '.' : blackMark}${san}`;
 }
 
+/** `san` as a sentence names it without its number: "Bc4", or for Black "...Bc5". */
+export const unnumberedMove = (san: string, color: Color) =>
+  color === 'white' ? san : `...${san}`;
+
 /** The move on the board as the stepper names it, "12…Nc6" (`ply` moves in), or "Start" before any. */
 export const shownMove = (san: string | undefined, ply: number) =>
   san ? numberedMove(san, ply, '…') : 'Start';

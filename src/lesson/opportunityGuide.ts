@@ -41,15 +41,14 @@ import {
   endsInMate,
   lessonOpportunities,
   opportunityRoutes,
-  type LeadsStep,
   type RouteStep,
   type LessonOpportunities,
-  type TrapsAfter,
   type SetupOpportunity,
 } from './opportunities';
 import { withoutTrapAt } from './mistakes';
 import { estimatedBy, guideMove, lineKeys } from './select';
 import { setupTree } from './setupTree';
+import type { TrapOption } from './trapOdds';
 import { bandShare, bandShares } from './share';
 import type { GuideRowPreview } from './view';
 
@@ -586,8 +585,8 @@ export function likeliestLine(reply: GuideReply): GuideReply[] {
 /**
  * What a move at the board's position does in an opportunity's trap, for
  * the candidate list: either side's move on the way to a set-up leads there
- * (`RouteStep`), with the chance of getting there after it (`withChances`),
- * and the learner's entering move sets it up; each of the
+ * (`RouteStep`) and the learner's entering move sets it up, each with how
+ * often the opponent then falls into a trap (`withOdds`); each of the
  * opponent's replies has its share of the band's games (where the band
  * counts it), its cost where it is a mistake, mates where the
  * learner's answer does, is the best defence, or none, and the learner's
@@ -595,10 +594,9 @@ export function likeliestLine(reply: GuideReply): GuideReply[] {
  * was a mistake, and mates where it does.
  */
 export type TrapStep =
-  | Exclude<RouteStep, LeadsStep>
-  // The chance of getting to a trap once the move is played, and the traps its games get to
-  // (`withChances`), where the band counts it: the caption names these over `name`.
-  | (LeadsStep & { readonly chance?: number; readonly traps?: TrapsAfter['names'] })
+  // With how often the opponent falls into a trap once the move is played, by the learner's
+  // options, best first (`withOdds`), where the band counts it.
+  | (RouteStep & { readonly options?: readonly TrapOption[] })
   | {
       readonly kind: 'reply';
       readonly share?: number;
@@ -610,6 +608,9 @@ export type TrapStep =
       readonly answer?: GuideMove;
     }
   | { readonly kind: 'answer'; readonly punishes?: GuideMove; readonly mates: boolean };
+
+/** Whether `step`'s move leads to a trap or sets one, so what follows can be counted (`withOdds`). */
+export const isWayToTrap = (step: TrapStep) => step.kind === 'leads' || step.kind === 'enters';
 
 /** The opponent's reply, where the trap counts it as a mistake. */
 export const isCountedMistake = (
@@ -796,27 +797,32 @@ export function opportunitySteps(
 
 /**
  * `steps`, what each move at the board does in a trap (`opportunitySteps`),
- * with the chance on each move that leads to an opportunity: once that move
- * is played, how often games go on to any of the lesson's traps, every way
- * counted once (`LessonOpportunities.reachAfter`). A way the lesson's guide
- * doesn't walk (to a saved or found set-up off it) gets none.
- * Example: in the Stafford at 1400 after 3...Nc6, 4.Nxc6 (83% of games)
- * leads to "Pin that backfires" (5.d3, 36%), but also to "Bishop check on
- * f2" (5.e5, 16%) and "Knight and queen raid" (5.Nc3, 32%) after 4...dxc6,
- * so its chance is 84%, the move's own 83% left out.
+ * with the ways on (`trapOdds`) from each that leads to or sets one: how
+ * often the opponent then falls into any of the lesson's traps, by the
+ * learner's options. A way the lesson's guide doesn't walk (to a saved or
+ * found set-up off it) gets none. No option names an answer at one of the
+ * `withheld` positions, whose answers the learner is still to find.
  */
-export function withChances(
+export function withOdds(
   steps: ReadonlyMap<Uci, TrapStep>,
-  reachAfter: LessonOpportunities['reachAfter'],
+  { traps, odds }: LessonOpportunities['ahead'],
+  withheld: ReadonlySet<PositionKey> = new Set(),
 ): ReadonlyMap<Uci, TrapStep> {
-  if (!reachAfter.moves.size) return steps;
-  const chanced = new Map(steps);
+  if (!odds.size) return steps;
+  const tells = ({ choice }: TrapOption) => choice?.at.some((key) => withheld.has(key));
+  const told = new Map(steps);
   for (const [uci, step] of steps) {
-    if (step.kind !== 'leads' || !reachAfter.traps.has(step.to)) continue;
-    const after = reachAfter.moves.get(uci);
-    if (after) chanced.set(uci, { ...step, chance: after.chance, traps: after.names });
+    if (!isWayToTrap(step)) continue;
+    const after = odds.get(uci);
+    if (!after || !traps.has(step.kind === 'leads' ? step.to : after.to)) continue;
+    const [best, ...others] = after.options;
+    const options = [
+      tells(best) ? { ...best, choice: undefined } : best,
+      ...others.filter((option) => !tells(option)),
+    ];
+    told.set(uci, { ...step, options });
   }
-  return chanced;
+  return told;
 }
 
 /** The key of each position on `guide`'s line from the start, worked out once per guide. */
