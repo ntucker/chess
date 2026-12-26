@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 
 /** Writes `files` (their contents by path) into `dir`. */
 function write(dir: string, files: Record<string, string>) {
@@ -49,9 +50,9 @@ it("makes the APK's build an update: every exported file, listed by its hash", (
     update,
   ]);
 
-  const code = `${createHash('md5').update('code').digest('hex')}.hbc`;
+  const code = `${createHash('sha256').update('code').digest('hex')}.hbc.gz`;
   expect(readdirSync(update).sort()).toEqual(
-    [code, 'aaa.lesson', 'bbb.html', 'update.json'].sort(),
+    [code, 'aaa.lesson.gz', 'bbb.html.gz', 'update.json'].sort(),
   );
   const manifest = JSON.parse(readFileSync(join(update, 'update.json'), 'utf8'));
   expect(manifest).toMatchObject({
@@ -61,9 +62,10 @@ it("makes the APK's build an update: every exported file, listed by its hash", (
     extra: { expoClient: config },
     launchAsset: { url: code },
     assets: [
-      { key: 'aaa', fileExtension: '.lesson', url: 'aaa.lesson' },
-      { key: 'bbb', fileExtension: '.html', url: 'bbb.html' },
+      { key: 'aaa', fileExtension: '.lesson', url: 'aaa.lesson.gz' },
+      { key: 'bbb', fileExtension: '.html', url: 'bbb.html.gz' },
     ],
   });
+  expect(gunzipSync(readFileSync(join(update, 'aaa.lesson.gz'))).toString()).toBe('a lesson');
   expect(manifest.assets[0].hash).toBe(createHash('sha256').update('a lesson').digest('base64url'));
 });

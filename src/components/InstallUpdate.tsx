@@ -3,11 +3,12 @@ import { useTheme } from '@reactive/silk-native';
 import { opensUrl } from '@/components/ExternalLink';
 import { HeaderButton } from '@/components/HeaderButton';
 import { Icon } from '@/components/Icon';
+import { SOURCE_URL } from '@/components/SourceLink';
 import { Tip } from '@/components/Tip';
 import { useNeedsInstall } from '@/resources/appUpdate';
 
 /** The newest Android build, which .github/workflows/android.yml publishes. */
-const APK_URL = 'https://github.com/ntucker/chess/releases/download/android/opening-night.apk';
+const APK_URL = `${SOURCE_URL}/releases/download/android/opening-night.apk`;
 
 /**
  * The header's button, lit in the accent, that downloads the newest APK in

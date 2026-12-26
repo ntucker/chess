@@ -1,10 +1,9 @@
-import { Controller, NetworkManager } from '@data-client/react';
-import { initialState, prepareStore } from '@data-client/react/redux';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import * as Updates from 'expo-updates';
 import { AppState } from 'react-native';
 
 import { AppUpdates, updateApp } from './appUpdate';
+import { newController } from './testing';
 
 jest.mock('expo-updates', () => ({
   isEnabled: true,
@@ -26,11 +25,7 @@ let updates: AppUpdates;
 /** A store as the app's DataProvider makes it; its answer once the look it starts with is over. */
 async function startApp() {
   updates = new AppUpdates();
-  const { controller } = prepareStore(
-    initialState,
-    () => [updates, new NetworkManager()],
-    Controller,
-  );
+  const controller = newController(updates);
   updates.init();
   await jest.advanceTimersByTimeAsync(0);
   return () => controller.getResponse(updateApp, controller.getState()).data;

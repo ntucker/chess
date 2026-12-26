@@ -259,12 +259,12 @@ const withNoNavigationBarScrim: ConfigPlugin = (config) =>
  *   opens, or that stops hearing from the server, waits forever. These fail
  *   only a silent request: the read and write limits count from the last byte
  *   that moved, so a slow download that keeps coming finishes.
- * - expo-updates takes an update only from an answer with the header that says
- *   which version of its protocol the server speaks. The updates are files on
- *   a GitHub release (scripts/make-app-update.mjs), which can't set headers,
- *   so this adds it: the version expo-updates asked for. It also asks for them
- *   as plain downloads, since expo-updates' own headers would tell GitHub an id
- *   for this install and the app's last crash.
+ * - The app's updates are files on a GitHub release (scripts/make-app-update.mjs),
+ *   which can't set headers. So this adds the one expo-updates needs, the
+ *   version of its protocol (the one it asked for), and unzips the files that
+ *   are gzipped. It also asks for them as plain downloads, since expo-updates'
+ *   own headers would tell GitHub an id for this install and the app's last
+ *   crash, and keeps them out of OkHttp's cache: expo-updates keeps its own copy.
  */
 const REQUESTS = `
   init {
@@ -279,10 +279,16 @@ const REQUESTS = `
         .addInterceptor { chain ->
           val request = chain.request()
           val protocol = request.header("expo-protocol-version")
-          if (protocol == null) chain.proceed(request)
-          else
-            chain.proceed(Request.Builder().url(request.url).build())
-              .newBuilder().header("expo-protocol-version", protocol).build()
+          if (protocol == null) return@addInterceptor chain.proceed(request)
+          val answer =
+            chain.proceed(
+              Request.Builder().url(request.url).header("Cache-Control", "no-store").build()
+            )
+          val update = answer.newBuilder().header("expo-protocol-version", protocol)
+          if (answer.isSuccessful && request.url.encodedPath.endsWith(".gz")) {
+            update.body(GzipSource(answer.body!!.source()).buffer().asResponseBody())
+          }
+          update.build()
         }
         .build()
     }
@@ -296,6 +302,9 @@ const withRequests: ConfigPlugin = (config) =>
         'com.facebook.react.modules.network.OkHttpClientProvider',
         'java.util.concurrent.TimeUnit',
         'okhttp3.Request',
+        'okhttp3.ResponseBody.Companion.asResponseBody',
+        'okio.GzipSource',
+        'okio.buffer',
       ],
       code: REQUESTS,
       marker: 'setOkHttpClientFactory',
@@ -317,8 +326,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const basePath = process.env.PAGES_BASE_PATH;
   return withAndroidNative({
     ...expo,
-    // Google Play's builds, which EAS makes, get their updates from Play.
-    updates: { ...expo.updates, enabled: !process.env.EAS_BUILD },
+    // Only the APK that .github/workflows/android.yml publishes updates itself:
+    // Play updates its own builds, and any other build is there to run its own code.
+    updates: { ...expo.updates, enabled: process.env.UPDATES_ITSELF === 'true' },
     android: {
       ...expo.android,
       adaptiveIcon: {

@@ -1,9 +1,8 @@
 import * as Updates from 'expo-updates';
 
 /**
- * Whether this build looks for updates itself: the published APK does. A
- * development build runs the dev server's code, a Google Play build gets its
- * updates from Play (app.config.ts), and a web page from loading again.
+ * Whether this build looks for updates itself: only the published APK does
+ * (app.config.ts). A web page gets them by loading again.
  */
 export const UPDATES_ITSELF: boolean = Updates.isEnabled;
 
