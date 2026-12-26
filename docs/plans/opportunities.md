@@ -173,7 +173,8 @@ are rows of their own and branches in its guide. Its score is reach × payoff:
 - The list shows the score as Set up (reach) × Trapped × Gain. Trapped is the chance of a line
   that ends above the baseline; Gain is payoff ÷ Trapped (what each such line is worth once the
   others have paid back our own worse moves), so Trapped × Gain is the payoff. A set-up with
-  Trapped 0 makes no row.
+  Trapped 0 makes no row, except a saved one: its row stays, at 0, so the learner can see it and
+  unsave it.
 
 Playing a concession raises every set-up below it, since the cost is then behind the board (5...Bc5
 goes from about +8 on the board before 3...Nc6 to +20 on the board at 5.d3).
@@ -218,9 +219,9 @@ this way.
 
 ## Rules
 
-The gate settings are in `limits.ts`, set at piece B's gate; `MIN_GAMES` sits beside them (Minimum
-games). The cost floor is `MISTAKE_LOSS` (`quality.ts`), the app's mistake limit, and is not a gate
-setting.
+The gate settings are in `limits.ts`, set at piece B's gate; `MIN_GAMES` is in
+`src/lesson/share.ts` (Minimum games). The cost floor is `MISTAKE_LOSS` (`quality.ts`), the app's
+mistake limit, and is not a gate setting.
 
 - **Reach** of a position: the share of games that reach it when the punishing side steers toward
   it, from 1 where the finder opens or the board stands (`reachOf`). The erring side's replies add
@@ -357,7 +358,7 @@ Tests use hand-made fixture answers, including the Stafford 6.Bg5 find.
 - Its own floors and caps are named settings in `src/opportunity/limits.ts`, set at piece B's gate:
   the share floor (`RARE_SHARE`), the estimate's coverage mark, `keepScore` and `minGain` from
   Rules, the Act III caps, a reach floor (0.5%) and a ply cap (24 plies past where the finder
-  opens). `MIN_GAMES` sits beside them (Rules).
+  opens). `MIN_GAMES` is in `src/lesson/share.ts` (Rules).
 - The cost floor has no value of its own: the finder reads `MISTAKE_LOSS` from `quality.ts`, where
   piece A exports it and `moveLoss` (the signed loss `judgement` labels by) and builds
   `LEAST_LOSS`'s mistake entry from it, so 0.10 lives in one place. The gate does not change it,
@@ -447,7 +448,7 @@ hiding, no test and no stored state of its own. The first build (#229) hid every
 cue in Explore, held the board after a wrong try, judged tries from Stockfish's final answers and
 offered Retry, Show the move and Skip; the revision removes all of it.
 
-- The cue is not a mode. It is derived from the line (`lineCue`, `src/opportunity/cue.ts`, carried
+- The cue is not a mode. It is derived from the line (`lineCue`, `src/lesson/cue.ts`, carried
   as `LessonView.cue`): the latest marked guide move, up to the board, played by the side that
   isn't `Lesson.side`. It needs no note naming the mark, so finder marks work. It records the game's
   move at the cue (`tried`) and whether it punishes the mistake (`found`: the line's reply, or a

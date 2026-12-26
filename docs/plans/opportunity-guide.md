@@ -107,7 +107,7 @@ band and sources never mix.
 ### Piece 10: Saved and live set-ups
 
 Done: #354. Not as planned: a saved or live guide has no "Get there" share, and a save whose measure
-finds no set-up is measured again on each open.
+finds no trap keeps that result, Trapped 0 and Gain 0, so it isn't measured again (#496).
 
 ### Piece 11: Retire the act chips
 
