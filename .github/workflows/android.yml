@@ -105,6 +105,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # One at a time: two would each delete files the other's update lists.
+    concurrency:
+      group: publish-android
     permissions:
       actions: read
       contents: write
