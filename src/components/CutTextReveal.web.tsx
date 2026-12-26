@@ -1,4 +1,4 @@
-import { Surface } from '@reactive/silk-native';
+import { FLOATING_Z_INDEX, Surface } from '@reactive/silk-native';
 import {
   type RefObject,
   useEffect,
@@ -18,7 +18,7 @@ import { hovers } from '@/pointing';
  * the app's root, so every cut text gets it.
  */
 export function CutTextReveal() {
-  const [text, setText] = useState<HTMLElement>();
+  const [{ text, turn }, setShown] = useState<{ text?: HTMLElement; turn: number }>({ turn: 0 });
   // What shows, for pointer events that come before React renders it.
   const shown = useRef<HTMLElement>(undefined);
   // The cut text the mouse is resting on, until it has rested long enough.
@@ -26,7 +26,7 @@ export function CutTextReveal() {
   const show = (next?: HTMLElement) => {
     stopResting(resting);
     shown.current = next;
-    setText(next);
+    setShown(({ turn }) => ({ text: next, turn: turn + 1 }));
   };
   const onOver = useEffectEvent(({ target, pointerType, buttons }: PointerEvent) => {
     // A drag (a piece on its way to a square) passes over text without resting on it.
@@ -57,7 +57,8 @@ export function CutTextReveal() {
       document.removeEventListener('pointerout', out);
     };
   }, []);
-  return text ? <Whole text={text} onGone={() => show(undefined)} /> : null;
+  // A new box for each text comes last in the page, so over the popover the text is in.
+  return text ? <Whole key={turn} text={text} onGone={() => show(undefined)} /> : null;
 }
 
 /** How long a mouse rests on cut text before it shows whole. */
@@ -215,8 +216,10 @@ const INHERITED = [
 const UNCUT = {
   display: 'block',
   overflow: 'visible',
+  width: 'auto',
   maxWidth: 'none',
   whiteSpace: 'normal',
+  overflowWrap: 'break-word',
   textOverflow: 'clip',
   webkitLineClamp: 'none',
 } satisfies Partial<CSSStyleDeclaration>;
@@ -238,18 +241,22 @@ function roomOf(text: HTMLElement) {
 const EDGE = 8;
 
 /**
- * Over the layer the text is in: the page, under Silk's floating layers
- * (40), so a tooltip opened on the text lands over it; or a layer floating
- * over the page (a popover, a dialog), just above it.
+ * Just under Silk's floating layers, or level with the one the text is in (a
+ * popover, a dialog). Of two layers level with each other, the last in the page
+ * covers the other: the box covers the popover, and a tooltip opened later
+ * covers the box. A dialog's tooltips are inside it, so the box covers them too.
  */
 function zIndexOver(text: HTMLElement) {
-  let layer: HTMLElement = text;
-  while (layer.parentElement && layer.parentElement !== document.body) layer = layer.parentElement;
-  const z = parseInt(getComputedStyle(layer).zIndex, 10);
-  return Number.isNaN(z) ? PAGE_Z_INDEX : Math.max(PAGE_Z_INDEX, z + 1);
+  let z = PAGE_Z_INDEX;
+  // The outermost z-index is the layer's: any inside it only orders the layer's own parts.
+  for (let node = text.parentElement; node && node !== document.body; node = node.parentElement) {
+    const own = parseInt(getComputedStyle(node).zIndex, 10);
+    if (!Number.isNaN(own)) z = own;
+  }
+  return Math.max(PAGE_Z_INDEX, z);
 }
 
-const PAGE_Z_INDEX = 39;
+const PAGE_Z_INDEX = FLOATING_Z_INDEX - 1;
 
 const same = (rect: DOMRect, at?: DOMRect) =>
   at !== undefined && rect.left === at.left && rect.top === at.top && rect.width === at.width;
