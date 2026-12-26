@@ -242,7 +242,7 @@ const EDGE = 8;
  * Just under Silk's floating layers, or level with the one the text is in (a
  * popover, a dialog). Of two layers level with each other, the last in the page
  * covers the other: the box covers the popover, and a tooltip opened later
- * covers the box (but not one in a dialog, whose tooltips are its own parts).
+ * covers the box. A dialog's tooltips are inside it, so the box covers them too.
  */
 function zIndexOver(text: HTMLElement) {
   let z = PAGE_Z_INDEX;

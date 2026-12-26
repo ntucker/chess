@@ -125,7 +125,7 @@ describe('CutTextReveal', () => {
     page.end();
   });
 
-  it('covers each layer the mouse comes to, which is level with it, by coming after it', () => {
+  it('covers the popover or dialog the text is in, coming after it at its z-index', () => {
     const page = render();
     page.lay({ scroll: 180, client: 120 });
     page.point('words', 'mouse');
