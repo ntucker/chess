@@ -152,14 +152,15 @@ describe('CutTextReveal', () => {
     page.end();
   });
 
-  it('lets the words of text with a width of its own run on past it', () => {
+  it('frees the copy from the width of the cut text, and breaks a word too long for its box', () => {
     const page = render();
     page.text.style.width = '96px';
     page.lay({ scroll: 180, client: 96 });
     page.point('words', 'mouse');
     expect(whole()).toBe(WORDS);
-    expect(box()!.innerHTML).toContain('width: auto');
-    expect(box()!.innerHTML).not.toContain('96px');
+    const copy = box()!.querySelector<HTMLElement>('[style*="text-overflow"]')!;
+    expect(copy.style.width).toBe('auto');
+    expect(copy.style.overflowWrap).toBe('break-word');
     page.end();
   });
 

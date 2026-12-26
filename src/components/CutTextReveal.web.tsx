@@ -219,6 +219,7 @@ const UNCUT = {
   width: 'auto',
   maxWidth: 'none',
   whiteSpace: 'normal',
+  overflowWrap: 'break-word',
   textOverflow: 'clip',
   webkitLineClamp: 'none',
 } satisfies Partial<CSSStyleDeclaration>;
