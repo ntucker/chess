@@ -36,7 +36,7 @@ import { cached, remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove } from './select';
 import { bandShare, measuredIn } from './share';
-import { type OddsMove, trapOdds, type TrapOption } from './trapOdds';
+import { type LearnerOptions, type OddsMove, trapOdds } from './trapOdds';
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
 export interface LessonOpportunities {
@@ -50,10 +50,10 @@ export interface LessonOpportunities {
 
 /** How often the opponent falls into a trap after each guide move at the board: empty without a band. */
 export interface TrapsAhead {
-  /** The positions ahead where a marked mistake is played, the board's own left out. */
+  /** The positions where the marked mistakes it counts are played. */
   readonly traps: ReadonlySet<PositionKey>;
-  /** The learner's options after each move, where some game falls into one of `traps` (`trapOdds`). */
-  readonly options: ReadonlyMap<Uci, readonly TrapOption[]>;
+  /** The learner's options after each move, where some game falls into one of them (`trapOdds`). */
+  readonly options: ReadonlyMap<Uci, LearnerOptions>;
 }
 
 /**
@@ -234,7 +234,7 @@ function rankOpportunities(
     band === undefined
       ? NONE.ahead
       : {
-          traps: new Set([...walk.lines.keys()].filter((key) => key !== walk.start)),
+          traps: new Set(walk.lines.keys()),
           options: trapOdds(walk.start, walk.moves, walk.plies),
         };
   // The marks on each measured set-up, which are its cues.
@@ -589,7 +589,7 @@ function levelsTo(
 
 /**
  * The guide's levels (`levelsTo`) weighed in `band`: the moves `reachOf`
- * reads, each with the opponent's share, and the line into each of `wanted`:
+ * and `trapOdds` read, each with the opponent's share, and the line into each of `wanted`:
  * of the lines with fewest moves, the one games play most often.
  */
 function weighGuide(

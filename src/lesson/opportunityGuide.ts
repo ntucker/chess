@@ -48,7 +48,7 @@ import {
 import { withoutTrapAt } from './mistakes';
 import { estimatedBy, guideMove, lineKeys } from './select';
 import { setupTree } from './setupTree';
-import type { TrapOption } from './trapOdds';
+import type { LearnerOptions } from './trapOdds';
 import { bandShare, bandShares } from './share';
 import type { GuideRowPreview } from './view';
 
@@ -596,7 +596,7 @@ export function likeliestLine(reply: GuideReply): GuideReply[] {
 export type TrapStep =
   // With how often the opponent falls into a trap once the move is played, by the learner's
   // options, best first (`withOdds`), where the band counts it.
-  | (RouteStep & { readonly options?: readonly TrapOption[] })
+  | (RouteStep & { readonly options?: LearnerOptions })
   | {
       readonly kind: 'reply';
       readonly share?: number;

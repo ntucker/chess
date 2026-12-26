@@ -14,6 +14,8 @@ import {
   type ComponentRef,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
+  useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from 'react';
@@ -26,7 +28,7 @@ import type { Uci } from '@/lesson/lesson';
 import { isWayToTrap, type TrapStep } from '@/lesson/opportunityGuide';
 import { rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate } from '@/lesson/select';
-import type { TrapOption } from '@/lesson/trapOdds';
+import type { LearnerOptions, TrapOption } from '@/lesson/trapOdds';
 import type { LiveShares } from '@/opportunity/walk';
 import { hovers, keyboardFocused } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
@@ -37,7 +39,7 @@ import { useSpokenHint } from '@/components/SpokenHint';
 import { HeadingTip, InfoMark, MaybeTip, Tip, TIPPED_TEXT } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
 import { NARROW_CSS_LOADS, NARROW_PX, spokenOnly } from '@/theme/narrow';
-import type { Density } from '@/theme/Narrow';
+import { type Density, useKeepInView } from '@/theme/Narrow';
 import { fonts, lineHeightOf, monoWidth } from '@/theme/theme';
 import { touchPadding } from '@/theme/touch';
 import { toneColors } from '@/theme/drawingTones';
@@ -420,6 +422,12 @@ function Row({
   // tooltips only open on a pointer (they take no focus inside the row's button).
   const row = useRef<ComponentRef<typeof View>>(null);
   const [explaining, setExplaining] = useState(false);
+  // Its traps open under it, perhaps past the list's foot: they come into view with it.
+  const [box, keepInView] = useKeepInView();
+  const showTraps = useEffectEvent(keepInView);
+  useEffect(() => {
+    if (opened) showTraps();
+  }, [opened]);
 
   const stepText = stepPart && (
     <Text
@@ -434,23 +442,9 @@ function Row({
   const stepLine = stepText && (
     <View style={[styles.title, STATIC.wraps]}>
       {options ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Traps after ${san}`}
-          {...a11yState({ expanded: opened })}
-          onPress={() => onOpen(!opened)}
-          onFocus={point}
-          onKeyDown={tabOut(onTabOut)}
-          style={STATIC.toggle}
-        >
+        <TrapsToggle san={san} open={opened} onOpen={onOpen} onFocus={point} onTabOut={onTabOut}>
           {stepText}
-          <Icon
-            name="chevron-forward"
-            size={CHEVRON}
-            color={color.tones.success.text}
-            style={opened && STATIC.chevronOpen}
-          />
-        </Pressable>
+        </TrapsToggle>
       ) : (
         stepText
       )}
@@ -471,6 +465,7 @@ function Row({
 
   return (
     <View
+      ref={box}
       // On the first move, replacing the preview before mid-slide. A move, not
       // an enter: a list that changes under a still mouse previews nothing
       // until the mouse moves. Leaving keeps the preview (the screen ends it),
@@ -766,6 +761,44 @@ function TrappedMark({
   );
 }
 
+/** A row's caption as the button that opens the traps after `san` (`TrapOptions`), the last stop of its row for Tab. */
+function TrapsToggle({
+  san,
+  open,
+  onOpen,
+  onFocus,
+  onTabOut,
+  children,
+}: {
+  readonly san: string;
+  readonly open: boolean;
+  readonly onOpen: (open: boolean) => void;
+  readonly onFocus: () => void;
+  readonly onTabOut: (() => void) | undefined;
+  readonly children: ReactNode;
+}) {
+  const { color } = useTheme().theme.semantic;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Traps after ${san}`}
+      {...a11yState({ expanded: open })}
+      onPress={() => onOpen(!open)}
+      onFocus={onFocus}
+      onKeyDown={tabOut(onTabOut)}
+      style={STATIC.toggle}
+    >
+      {children}
+      <Icon
+        name="chevron-forward"
+        size={CHEVRON}
+        color={color.tones.success.text}
+        style={open && STATIC.chevronOpen}
+      />
+    </Pressable>
+  );
+}
+
 /** The most traps an option names; the rest it counts. Fewer beside other options, so those show without scrolling. */
 const NAMED_TRAPS = { alone: 5, beside: 3 };
 
@@ -779,7 +812,7 @@ function TrapOptions({
   options,
   words,
 }: {
-  readonly options: readonly TrapOption[];
+  readonly options: LearnerOptions;
   readonly words: TrapWords;
 }) {
   return (
@@ -927,7 +960,7 @@ function mistakeCost(
 
 /**
  * What a move does for an opportunity, under its row: on the way to a trap,
- * "Traps them, with ...Bc5", the learner's next move for it where one serves
+ * "Traps them, with ...Bc5" (`compact`, "Traps with ...Bc5"), the learner's next move for it where one serves
  * every reply; where no games are counted, "Leads to" the trap (by its
  * set-up's name, where it has one) or "You set X next" where the learner's
  * next move sets it; "sets the trap"; after a reply, the learner's answer ("Then Nxe4!" after a mistake);

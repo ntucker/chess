@@ -133,6 +133,15 @@ describe('trapOdds', () => {
     expect(optionsAfter(NF3, 'Nc6', rarely)).toEqual([
       { move: '...Nf6', chance: 0.452, traps: { A: 0.3, B: 0.15, R: 0.002 } },
     ]);
+    // That reply's own answer still counts as named where it is the same move.
+    const same = [
+      ...moves,
+      reply(NC6, 'a3', 0.004),
+      choice([...NC6, 'a3'], 'Nf6'),
+      reply([...NC6, 'a3', 'Nf6'], 'Ng5', 0.5, 'R'),
+    ];
+    const [best] = trapOdds(keyAfter(...NF3), same, 20).get(uci(...NC6))!;
+    expect(best.choice?.at).toContain(keyAfter(...NC6, 'a3'));
     const sprung = [...moves, reply(NC6, 'd4', 0.1, 'C')];
     expect(optionsAfter(NF3, 'Nc6', sprung)).toEqual([
       { chance: 0.55, traps: { A: 0.3, B: 0.15, C: 0.1 } },

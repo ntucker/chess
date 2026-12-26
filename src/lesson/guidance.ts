@@ -136,7 +136,7 @@ import type { BoardIdea, BoardNote } from './mistakes';
 import { isCountedMistake, isWayToTrap, type TrapStep } from './opportunityGuide';
 import { type Candidate, mainCandidate, moveCandidates } from './select';
 import type { MarkedTrap } from './trapMarks';
-import type { TrapOption } from './trapOdds';
+import type { LearnerOptions, TrapOption } from './trapOdds';
 import {
   type GiveawayNote,
   isPositionNote,
@@ -389,7 +389,7 @@ export function withoutAnswersAt(
     else if (isWayToTrap(step) && step.options?.some(answers)) {
       // The best play keeps its chance and its traps, without the move.
       const [best, ...others] = step.options;
-      const options = [
+      const options: LearnerOptions = [
         answers(best) ? { ...best, choice: undefined } : best,
         ...others.filter((option) => !answers(option)),
       ];

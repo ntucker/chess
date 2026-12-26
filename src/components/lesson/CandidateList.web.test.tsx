@@ -9,7 +9,7 @@ import type { EngineVerdict } from '@/analysis/quality';
 import { NO_CHANGE } from '@/evaluation/evaluation';
 import { isCountedMistake, type TrapStep } from '@/lesson/opportunityGuide';
 import type { Candidate } from '@/lesson/select';
-import type { TrapOption } from '@/lesson/trapOdds';
+import type { LearnerOptions, TrapOption } from '@/lesson/trapOdds';
 import { sourceShares } from '@/opportunity/saved';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import type { Density } from '@/theme/Narrow';
@@ -752,7 +752,7 @@ describe('CandidateList', () => {
     const B = { name: 'Trap B', chance: 0.09 };
     const BC5 = option(0.21, '...Bc5', [A, B]);
     const H5 = option(0.15, '...h5', [{ name: 'Trap C', chance: 0.15 }]);
-    const stepsOf = (...options: TrapOption[]) =>
+    const stepsOf = (...options: LearnerOptions) =>
       new Map([['g1f3', { kind: 'leads', to: SET_UP, options } as const]]);
     /** The row, and the button that opens its traps. */
     const parts = (host: HTMLElement) =>
@@ -814,7 +814,7 @@ describe('CandidateList', () => {
 
     it('heads no group for one line with no move to name, and counts the traps past the first few', () => {
       const traps = Array.from({ length: 7 }, (_, i) => ({ name: `Trap ${i}`, chance: 0.1 }));
-      const opened = (options: TrapOption[]) =>
+      const opened = (options: LearnerOptions) =>
         render({ rare: [], steps: stepsOf(...options) }, (host) => {
           const [, toggle] = parts(host);
           press(toggle);

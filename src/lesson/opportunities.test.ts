@@ -174,7 +174,7 @@ describe('lessonOpportunities', () => {
     ]);
     // At a trap, the next one ahead.
     const { ahead } = lessonOpportunities(LESSON, 0, uciLine('e4', 'e5'));
-    expect(ahead.traps).toEqual(new Set([at('e4', 'e5', 'Nf3', 'Nc6')]));
+    expect(ahead.traps).toEqual(new Set([at('e4', 'e5'), at('e4', 'e5', 'Nf3', 'Nc6')]));
     expect(ahead.options.get(uci('e4', 'e5', 'Nf3'))?.[0].chance).toBeCloseTo(0.1);
     // The mistake itself has none.
     expect(ahead.options.has(uci('e4', 'e5', 'Qh5'))).toBe(false);

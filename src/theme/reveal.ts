@@ -10,14 +10,15 @@ export interface Viewport {
 }
 
 /**
- * Where to scroll so `frame` shows whole: the least distance, or undefined
- * where it already shows, or before the viewport has a height.
+ * Where to scroll so `frame` shows whole, or from its top where it is taller
+ * than the viewport: the least distance, or undefined where it already shows,
+ * or before the viewport has a height.
  */
 export function revealOffset(frame: Frame, { top, height }: Viewport) {
   if (height <= 0) return undefined;
   if (frame.y < top) return frame.y;
   const bottom = frame.y + frame.height;
-  if (bottom > top + height) return bottom - height;
+  if (bottom > top + height) return Math.min(frame.y, bottom - height);
   return undefined;
 }
 
