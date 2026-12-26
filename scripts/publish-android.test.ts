@@ -114,3 +114,11 @@ it.each([
   expect(releases.files()).toEqual(before);
   expect(releases.code()).toBe('2.hbc');
 });
+
+it("leaves the live APK alone when it fails to read its release's id", () => {
+  const releases = newReleases();
+  releases.publish('1.hbc', ['a.png']);
+
+  expect(releases.publish('2.hbc', ['a.png'], { fail: 'releases/tags/android' })).toBe(false);
+  expect(releases.apk()).toBe('1.hbc');
+});

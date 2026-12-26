@@ -6,6 +6,8 @@ import { dirname, join } from 'node:path';
 const readIn = (pkg: string, path: string) =>
   readFileSync(join(dirname(require.resolve(`${pkg}/package.json`)), path), 'utf8');
 const read = (path: string) => readIn('react-native', path);
+/** Reads a file of this repository. */
+const readHere = (path: string) => readFileSync(join(__dirname, path), 'utf8');
 /** Reads a file of React Native's Android library, by its path under ReactAndroid/src/main. */
 const readAndroid = (path: string) => read(join('ReactAndroid/src/main', path));
 
@@ -95,10 +97,16 @@ describe("expo-updates' requests", () => {
   });
 });
 
+// The rule is in the installed app: an update that names its files another way
+// reaches no phone.
+it('the app unzips the files the update gzips, by their names', () => {
+  expect(readHere('app.config.ts')).toContain('encodedPath.endsWith(".gz")');
+  expect(readHere('scripts/make-app-update.mjs')).toContain('${fileExtension}.gz`');
+});
+
 // A phone whose app looks at the wrong address stops updating without a word,
 // and can't be told the right one.
 describe("the installed app's addresses", () => {
-  const readHere = (path: string) => readFileSync(join(__dirname, path), 'utf8');
   const workflow = readHere('.github/workflows/android.yml');
   const env = (name: string) => workflow.match(new RegExp(`^  ${name}: (.+)$`, 'm'))![1];
 

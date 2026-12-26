@@ -146,6 +146,9 @@ jobs:
         # By name, bash also stops when a command inside a pipe fails.
         shell: bash
         run: |
+          # Inside `$( )` too, where bash otherwise runs on after a failed command.
+          shopt -s inherit_errexit
+
           # Each file on <release>: its id, state and name.
           assets() {
             local release

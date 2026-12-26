@@ -309,7 +309,9 @@ const withRequests: ConfigPlugin = (config) =>
         'okio.buffer',
       ],
       code: REQUESTS,
-      marker: 'setOkHttpClientFactory',
+      // A MainApplication made before updates sets a factory too: this one, added
+      // after it, takes its place.
+      marker: 'GzipSource(',
     });
     return application;
   });
