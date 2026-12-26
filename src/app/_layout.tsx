@@ -40,7 +40,7 @@ export default function RootLayout() {
   const [fontsLoaded, fontsError] = useFonts(FONT_FILES);
   // Native waits under the splash screen; the web page is rendered on the
   // server and shows fallback fonts until these arrive. An app whose fonts fail
-  // opens without them: only an open app looks for the update that fixes it.
+  // opens without them.
   if (!fontsLoaded && !fontsError && process.env.EXPO_OS !== 'web') return null;
 
   return (
