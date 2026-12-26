@@ -6,18 +6,26 @@ import * as Updates from 'expo-updates';
  */
 export const UPDATES_ITSELF: boolean = Updates.isEnabled;
 
-let underway: Promise<boolean> | undefined;
+let atStart: Promise<boolean> | undefined;
+
+/** Downloads the newest build before the store starts. The store's first `downloadUpdate` gets the answer. */
+export function updateAtStart() {
+  if (!UPDATES_ITSELF) return;
+  atStart = download();
+  // The store sees a failure; without a store, the next start looks again.
+  atStart.catch(() => {});
+}
 
 /**
  * Downloads the newest build's code and assets (scripts/make-app-update.mjs),
  * only the files the phone lacks, which the app runs from its next start.
  * A build whose native side changed can't run in this app, so it is left
- * alone: true says its APK, already published, has to be installed. A call
- * during another shares its answer.
+ * alone: true says its APK, already published, has to be installed.
  */
 export function downloadUpdate(): Promise<boolean> {
-  underway ??= download().finally(() => (underway = undefined));
-  return underway;
+  const answer = atStart ?? download();
+  atStart = undefined;
+  return answer;
 }
 
 async function download() {

@@ -5,3 +5,5 @@ import type * as native from './appUpdate';
 export const UPDATES_ITSELF: typeof native.UPDATES_ITSELF = false;
 
 export const downloadUpdate: typeof native.downloadUpdate = async () => false;
+
+export const updateAtStart: typeof native.updateAtStart = () => {};

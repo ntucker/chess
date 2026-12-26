@@ -57,6 +57,7 @@ describe("the app's updates", () => {
     checkForUpdateAsync.mockResolvedValue(build('a newer native side'));
     require('@/files/updateAtStart');
     expect(checkForUpdateAsync).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1000);
     const needsInstall = await startApp();
     expect(checkForUpdateAsync).toHaveBeenCalledTimes(1);
     expect(needsInstall()).toBe(true);
