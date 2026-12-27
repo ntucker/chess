@@ -2242,6 +2242,15 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         leave: ['e4 e6'],
         ...NAMES_NO_LINE,
       },
+      {
+        // Club players' common replies the guides skip (`yarn cover-opponent tennison-replies`).
+        ...committedPgn('tennison-replies.pgn', {
+          title: 'Common replies to the Tennison Gambit',
+          author: 'Opening Night',
+        }),
+        chapters: () => true,
+        ...NAMES_NO_LINE,
+      },
     ],
     gambit: true,
     info: { id: 'tennison-gambit', title: 'Tennison Gambit', side: 'white' },
@@ -2322,6 +2331,15 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         topName: 'Valencian Variation',
         maxPages: 10,
       },
+      {
+        // Club players' common replies the guides skip (`yarn cover-opponent leonhardt-replies`).
+        ...committedPgn('leonhardt-replies.pgn', {
+          title: 'Common replies to the Leonhardt Gambit',
+          author: 'Opening Night',
+        }),
+        chapters: () => true,
+        ...NAMES_NO_LINE,
+      },
     ],
     gambit: true,
     info: { id: 'leonhardt-gambit', title: 'Leonhardt Gambit', side: 'white' },
@@ -2376,6 +2394,15 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         ...NAMES_NO_LINE,
       },
       { root: 'Chess_Opening_Theory/1._d4/1...d5/2._e4/2...dxe4', maxPages: 30 },
+      {
+        // Club players' common replies the guides skip (`yarn cover-opponent blackmar-diemer-replies`).
+        ...committedPgn('blackmar-diemer-replies.pgn', {
+          title: 'Common replies to the Blackmar-Diemer Gambit',
+          author: 'Opening Night',
+        }),
+        chapters: () => true,
+        ...NAMES_NO_LINE,
+      },
     ],
     gambit: true,
     info: { id: 'blackmar-diemer', title: 'Blackmar-Diemer Gambit', side: 'white' },
