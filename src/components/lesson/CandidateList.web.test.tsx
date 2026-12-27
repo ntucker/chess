@@ -780,9 +780,11 @@ describe('CandidateList', () => {
           ? [node.textContent.trim()].filter(Boolean)
           : [];
 
+    /** The caption's line, of which `toggle` is only a part. */
+    const lineOf = (toggle: HTMLElement) => toggle.parentElement!.parentElement!;
     /** What opens under the caption, by group: each line, with its chance. */
     const linesUnder = (toggle: HTMLElement) =>
-      [...(toggle.parentElement!.nextElementSibling?.children ?? [])].map((group) =>
+      [...(lineOf(toggle).nextElementSibling?.firstElementChild?.children ?? [])].map((group) =>
         texts(group).join(' '),
       );
 
@@ -826,8 +828,12 @@ describe('CandidateList', () => {
       ]);
       press(toggle);
       expect(linesUnder(toggle)).toEqual([]);
-      // Opening is not playing the row's move.
+      // Opening is not playing the row's move, but a press beside the toggle is, for a pointer alone.
       expect(onPlay).not.toHaveBeenCalled();
+      const line = lineOf(toggle);
+      expect([line.getAttribute('role'), line.tabIndex]).toEqual([null, -1]);
+      press(line);
+      expect(onPlay).toHaveBeenCalledTimes(1);
       list.unmount();
     });
 

@@ -422,6 +422,7 @@ function Row({
   // tooltips only open on a pointer (they take no focus inside the row's button).
   const row = useRef<ComponentRef<typeof View>>(null);
   const [explaining, setExplaining] = useState(false);
+  const [pressed, setPressed] = useState(false);
   // Its traps open under it, perhaps past the list's foot: they come into view with it as they
   // open, but not where the list comes back with them open.
   const [box, keepInView] = useKeepInView();
@@ -465,6 +466,13 @@ function Row({
   );
   // A row that opens has its line under it instead, since a button can't hold another.
   const caption = odds ? null : (stepLine ?? leadsLine);
+  // What a press on the row does, on its button or beside its toggle.
+  const press = {
+    onPress: playable ? () => onPlay(candidate) : point,
+    onLongPress: point,
+    onPressIn: () => setPressed(true),
+    onPressOut: () => setPressed(false),
+  };
 
   return (
     <View
@@ -477,7 +485,10 @@ function Row({
       onPointerMove={({ nativeEvent, timeStamp }) => {
         if (!pointed && hovers(nativeEvent.pointerType)) onPoint(move.uci, timeStamp);
       }}
-      style={[styles.box, pointed && { backgroundColor: color.tones.neutral.subtle }]}
+      style={[
+        styles.box,
+        (pointed || (pressed && playable)) && { backgroundColor: color.tones.neutral.subtle },
+      ]}
     >
       <Pressable
         ref={row}
@@ -485,19 +496,14 @@ function Row({
         accessibilityLabel={label}
         // Never disabled: a row that doesn't play still previews its move.
         {...hinted}
-        onPress={playable ? () => onPlay(candidate) : point}
-        onLongPress={point}
+        {...press}
         onKeyDown={odds ? undefined : tabOut(onTabOut)}
         onFocus={(event) => {
           point();
           if (keyboardFocused(event)) setExplaining(true);
         }}
         onBlur={() => setExplaining(false)}
-        style={({ pressed }) => [
-          styles.row,
-          odds && styles.rowOverFoot,
-          pressed && playable && { backgroundColor: color.tones.neutral.subtle },
-        ]}
+        style={[styles.row, odds && styles.rowOverFoot]}
       >
         <View style={styles.line}>
           <View
@@ -539,10 +545,17 @@ function Row({
         {hintText}
       </Pressable>
       {odds ? (
-        <View style={styles.foot}>
-          {stepLine}
-          {opened ? <TrapsOpened odds={odds} words={words} /> : null}
-        </View>
+        <>
+          {/* More of the row's button, for a pointer alone: beside its toggle, a press does what the row does. */}
+          <Pressable accessible={false} tabIndex={-1} {...press} style={styles.foot}>
+            {stepLine}
+          </Pressable>
+          {opened ? (
+            <View style={styles.foot}>
+              <TrapsOpened odds={odds} words={words} />
+            </View>
+          ) : null}
+        </>
       ) : null}
       {explained.length ? (
         <Tooltip.Root open={explaining} onOpenChange={setExplaining} anchor={row}>
@@ -1073,7 +1086,7 @@ const STATIC = StyleSheet.create({
     paddingVertical: touchPadding(2 * lineHeightOf('caption')),
   },
   chevronOpen: { transform: [{ rotate: '90deg' }] },
-  opened: { gap: 8, paddingVertical: 4 },
+  opened: { gap: 8, paddingBottom: 4 },
   branch: { gap: 4 },
   option: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   trap: { paddingLeft: 10, paddingTop: 2 },
@@ -1129,7 +1142,7 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
   const sheet = StyleSheet.create({
     // A row's line: its dot, move and numbers, over a compact row's caption (`under`).
     row: { justifyContent: 'center', gap: 1, paddingHorizontal: inset, outlineOffset: -2, ...row },
-    // Around a row and what opens under it (`foot`), which lines up with its move.
+    // Around a row, its second line and what opens under that (each a `foot`), which line up with its move.
     box: { borderRadius: row.borderRadius },
     rowOverFoot: { paddingBottom: 0, minHeight: 0 },
     foot: {
