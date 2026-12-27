@@ -14,8 +14,8 @@ import {
   type ComponentRef,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
-  useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -424,11 +424,12 @@ function Row({
   const [explaining, setExplaining] = useState(false);
   const [pressed, setPressed] = useState(false);
   // Its traps open under it, perhaps past the list's foot: they come into view with it as they
-  // open, but not where the list comes back with them open.
+  // open, but not where the list comes back with them open. In a layout effect, since the list
+  // starts its glides after those: once they run, the row measures where it was, not where it goes.
   const [box, keepInView] = useKeepInView();
   const showTraps = useEffectEvent(keepInView);
   const wasOpen = useRef(opened);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (opened && !wasOpen.current) showTraps();
     wasOpen.current = opened;
   }, [opened]);

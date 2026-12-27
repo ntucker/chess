@@ -647,6 +647,7 @@ describe('useLessonScreen', () => {
       expect(openedAs('all').guide.cause).toBeUndefined();
       expect(step).toMatchObject({ kind: 'leads', odds: { chance: expect.any(Number) } });
       const { odds } = step as Extract<TrapStep, { kind: 'leads' }>;
+      expect(odds!.chance).toBeLessThan(1);
       const names = odds!.traps.map(({ name }) => name);
       expect(names).not.toContain('Pin that backfires');
     });

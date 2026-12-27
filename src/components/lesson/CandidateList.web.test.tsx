@@ -25,14 +25,17 @@ jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 // Silk's own tests cover how the list moves; these check what the list is told: one
 // object per mount of it (a new key mounts a new one), and its layoutDependency.
 const mockRenders: { list: object; dependency: unknown }[] = [];
+/** As the list starts its rows gliding: once each commit's layout effects inside it have run. */
+const mockGlide = jest.fn<void, []>();
 jest.mock('@reactive/silk-native', () => {
   const silk = jest.requireActual<typeof import('@reactive/silk-native')>('@reactive/silk-native');
-  const { useState } = jest.requireActual<typeof import('react')>('react');
+  const { useLayoutEffect, useState } = jest.requireActual<typeof import('react')>('react');
   return {
     ...silk,
     MotionList: ({ layoutDependency, children }: Parameters<typeof silk.MotionList>[0]) => {
       const [list] = useState(() => ({}));
       mockRenders.push({ list, dependency: layoutDependency });
+      useLayoutEffect(() => mockGlide());
       return children;
     },
   };
@@ -914,9 +917,14 @@ describe('CandidateList', () => {
             : new DOMRect(0, 150 - scroller().scrollTop, 300, 100);
         });
       list.show({ ...props, position: 'a' }, true);
+      // Before the rows glide to their places: from then on, a row's box says where it was.
+      let atGlide = 0;
+      mockGlide.mockImplementation(() => {
+        atGlide = scroller().scrollTop;
+      });
       press(parts(list.host)[1]);
-      const shown = scroller().scrollTop;
-      expect(shown).toBeGreaterThan(0);
+      expect(atGlide).toBeGreaterThan(0);
+      mockGlide.mockReset();
       scroller().scrollTop = 0;
       list.show({ ...props, position: 'b' }, true);
       list.show({ ...props, position: 'a' }, true);
