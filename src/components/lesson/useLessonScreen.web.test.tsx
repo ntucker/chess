@@ -641,15 +641,17 @@ describe('useLessonScreen', () => {
         );
         return shown().moves!.steps!.get(uci(...BC5));
       };
-      expect(await stepOf()).toMatchObject({ kind: 'enters' });
+      const oddsOf = (step?: TrapStep) => (step && 'odds' in step ? step.odds : undefined)!;
+      const set = await stepOf();
+      expect(set).toMatchObject({ kind: 'enters' });
       // It leads on to the lesson's later traps, named and counted without this one.
-      const step = await stepOf(savedIn('stafford', at));
+      const past = await stepOf(savedIn('stafford', at));
       expect(openedAs('all').guide.cause).toBeUndefined();
-      expect(step).toMatchObject({ kind: 'leads', odds: { chance: expect.any(Number) } });
-      const { odds } = step as Extract<TrapStep, { kind: 'leads' }>;
-      expect(odds!.chance).toBeLessThan(1);
-      const names = odds!.traps.map(({ name }) => name);
-      expect(names).not.toContain('Pin that backfires');
+      expect(past).toMatchObject({ kind: 'leads' });
+      const { chance, traps } = oddsOf(past);
+      expect(chance).toBeGreaterThan(0);
+      expect(chance).toBeLessThan(oddsOf(set).chance);
+      expect(traps.map(({ name }) => name)).not.toContain('Pin that backfires');
     });
 
     it("keeps a finder's set-up open once its run no longer lists it", async () => {
