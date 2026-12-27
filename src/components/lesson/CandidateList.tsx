@@ -446,7 +446,14 @@ function Row({
   const stepLine = stepText && (
     <View style={[styles.title, STATIC.wraps]}>
       {odds ? (
-        <TrapsToggle san={san} open={opened} onOpen={onOpen} onFocus={point} onTabOut={onTabOut}>
+        <TrapsToggle
+          // The words it shows come first, so saying them by voice presses it, not the row.
+          label={sentences([stepPart.spoken, `Traps after ${san}`])}
+          open={opened}
+          onOpen={onOpen}
+          onFocus={point}
+          onTabOut={onTabOut}
+        >
           {stepText}
         </TrapsToggle>
       ) : (
@@ -776,16 +783,16 @@ function TrappedMark({
   );
 }
 
-/** A row's caption as the button that opens the traps after `san` (`TrapsOpened`), the last stop of its row for Tab. */
+/** A row's caption as the button that opens its traps (`TrapsOpened`), the last stop of the row for Tab. */
 function TrapsToggle({
-  san,
+  label,
   open,
   onOpen,
   onFocus,
   onTabOut,
   children,
 }: {
-  readonly san: string;
+  readonly label: string | undefined;
   readonly open: boolean;
   readonly onOpen: (open: boolean) => void;
   readonly onFocus: () => void;
@@ -796,7 +803,7 @@ function TrapsToggle({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Traps after ${san}`}
+      accessibilityLabel={label}
       {...a11yState({ expanded: open })}
       onPress={() => onOpen(!open)}
       onFocus={onFocus}

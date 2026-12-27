@@ -818,7 +818,7 @@ describe('CandidateList', () => {
       const onPlay = jest.fn();
       list.show({ rare: [], playable: true, onPlay, steps: stepsOf(TWO) });
       const [, toggle] = parts(list.host);
-      expect(toggle.getAttribute('aria-label')).toBe('Traps after Nf3');
+      expect(toggle.getAttribute('aria-label')).toBe('Traps them, with ...Bc5. Traps after Nf3');
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
       expect(linesUnder(toggle)).toEqual([]);
       press(toggle);
@@ -835,6 +835,25 @@ describe('CandidateList', () => {
       press(line);
       expect(onPlay).toHaveBeenCalledTimes(1);
       list.unmount();
+    });
+
+    it('explains its chance to a finger, which neither plays the move nor opens the traps', () => {
+      const list = mount();
+      document.body.append(list.host);
+      const onPlay = jest.fn();
+      list.show({ rare: [], playable: true, onPlay, steps: stepsOf(ONE) });
+      const [, toggle] = parts(list.host);
+      const chance = toggle.nextElementSibling as HTMLElement;
+      // A finger's press, as the browser tells it.
+      for (const type of ['pointerdown', 'mousedown', 'mouseup', 'click']) {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+        act(() => void chance.dispatchEvent(Object.assign(event, { pointerType: 'touch' })));
+      }
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('how often');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(onPlay).not.toHaveBeenCalled();
+      list.unmount();
+      list.host.remove();
     });
 
     /** The lines a row opens to, by group. */
@@ -923,11 +942,11 @@ describe('CandidateList', () => {
           toggle.getAttribute('aria-label'),
         );
       const toggle = (san: string) =>
-        list.host.querySelector<HTMLElement>(`[aria-label="Traps after ${san}"]`)!;
+        list.host.querySelector<HTMLElement>(`[aria-label$="Traps after ${san}"]`)!;
       list.show({ ...props, position: 'a' });
       press(toggle('Nf3'));
       press(toggle('e4'));
-      expect(open()).toEqual(['Traps after e4']);
+      expect(open()).toEqual(['Traps them, with ...Bc5. Traps after e4']);
       list.show({ ...props, position: 'b' });
       expect(open()).toEqual([]);
       list.unmount();
