@@ -26,7 +26,7 @@ jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 // object per mount of it (a new key mounts a new one), and its layoutDependency.
 const mockRenders: { list: object; dependency: unknown }[] = [];
 /** As the list starts its rows gliding: once each commit's layout effects inside it have run. */
-const mockGlide = jest.fn<void, []>();
+const mockGlide = jest.fn<() => void>();
 jest.mock('@reactive/silk-native', () => {
   const silk = jest.requireActual<typeof import('@reactive/silk-native')>('@reactive/silk-native');
   const { useLayoutEffect, useState } = jest.requireActual<typeof import('react')>('react');
