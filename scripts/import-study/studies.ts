@@ -593,6 +593,135 @@ function chapterNamed(
   return names[title];
 }
 
+/** Raidmax21's Tennison Gambit, by Black's third move. */
+const RAIDMAX_TENNISON_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  'The Opening': undefined,
+  '3...Nf6': 'Accepted: 3...Nf6',
+  '3...Bf5': 'Accepted: 3...Bf5',
+  '3...Qd5 4. d3 Analysis': 'Accepted: 3...Qd5',
+  '3...Qd5 4. d3 Nf6': 'Accepted: 3...Qd5',
+  '3...Qd5 4. d3 Bf5': 'Accepted: 3...Qd5',
+  '3...Qd5 4. d3 exd3': 'Accepted: 3...Qd5',
+  '3...f5': 'Accepted: 3...f5',
+};
+
+/** PlsLetMeBe's Tennison Gambit, by Black's third move. */
+const PLSLETMEBE_TENNISON_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  Introduction: undefined,
+  '3....Nf6': 'Accepted: 3...Nf6',
+  'ICBM Gambit (it wont work most of the times)-3....Nf6 alternative': 'Accepted: 3...Nf6',
+  'ICBM Gambit without 5...h6??': 'Accepted: 3...Nf6',
+  'ICBM Gambit without 4...exd4': 'Accepted: 3...Nf6',
+  '3....Nc6': 'Accepted: 3...Nc6',
+};
+
+/** BoyWhoLived's Leonhardt Gambit, its game chapters included: they show the plans. */
+const BOYWHOLIVED_LEONHARDT_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  'Leonhardt gambit Declined': 'Declined',
+  'Main line': 'Accepted: 5.Rb1',
+  'Russian Game': 'Accepted: 5.Rb1',
+  'Nakamura vs Ronen': 'Accepted: 5.Rb1',
+  'Nakamura vs Firouzja': 'Accepted: 5.Rb1',
+};
+
+/** wongzhanyi's answers to the Scandinavian, without 4.d4, which this lesson doesn't play. */
+const WONGZHANYI_SCANDINAVIAN_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  '3...Qa5 (Leonhardt Gambit)': 'Accepted: 5.Nb5',
+  '2...Nf6': 'Modern Variation',
+  '3...Qd8': 'Valencian Variation',
+};
+
+/** Shreksify's Scandinavian for Black: the lines White's Leonhardt Gambit can meet, as variation names. */
+const SHREKSIFY_SCANDINAVIAN_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  'Scandinavian with Qa5: Classical #4 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qa5': 'Accepted: 5.Rb1',
+  'Example Game #10 Nakamura, Hikaru - Firouzja, Alireza': 'Accepted: 5.Rb1',
+  'Scandinavian With Qd6: Pytel-Wade #1 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qd6':
+    'Gubinsky-Melts Defence',
+  'Scandinavian With Qd6: Pytel-Wade #2 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qd6':
+    'Gubinsky-Melts Defence',
+  'Scandinavian With Qd6: Pytel-Wade #3 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qd6':
+    'Gubinsky-Melts Defence',
+  'Scandinavian with Qd6: Pytel-Wade #3 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qd6':
+    'Gubinsky-Melts Defence',
+  'Scandinavian with Nf6: Marshall #1 - 1. e4 d5 2. exd5 Nf6': 'Modern Variation',
+  'Scandinavian with Nf6: Marshall #2 - 1. e4 d5 2. exd5 Nf6': 'Modern Variation',
+  'Example Game #3 Kosteniuk, Alexandra - Shimanov, Aleksandr': '3...Qe5+',
+};
+
+/**
+ * Water_Flame's Blackmar-Diemer Gambit from 1.e4, as variation names: its "Langeheinicke" is
+ * 3...e3, not the Langeheinicke Defence (4...e3). Left out: the chapter for 1.d4 players.
+ */
+const WATER_FLAME_BLACKMAR_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  Introduction: undefined,
+  'MAIN LINE': 'Accepted: Teichmann Defence',
+  'Vienna Variation': 'Declined: Vienna Defence',
+  'Netherlands Variation': 'Netherlands Variation',
+  'Langeheinicke Variation': 'Declined: 3...e3',
+  "O'Kelly Defense": "Declined: O'Kelly Defence",
+  'Lemberger Gambit': 'Lemberger Countergambit',
+  'Brombacher Gambit': 'Declined: Brombacher Countergambit',
+  'Zeller Defense': 'Zeller Defence',
+  'Caro-Kann Transposition': 'Caro-Kann Defence',
+  'French Transposition': 'French Defence',
+};
+
+/** good_ol_snandor's Blackmar-Diemer Gambit, as variation names. */
+const SNANDOR_BLACKMAR_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  'Introduction to BDG': undefined,
+  'BDG Accepted, Main Line': 'Accepted',
+  'BDG Accepted, Netherlands Defence': 'Netherlands Variation',
+  'BDG Accepted, Zeller Defence': 'Zeller Defence',
+  'BDG Declined, Nimzowitsch Defense Transpos.': 'Nimzowitsch Defence',
+  'BDG Declined, 2... Nf6': 'Declined: 2...Nf6',
+  'BDG Countergambits, Lemberger CG': 'Lemberger Countergambit',
+  'BDG Countergambits, Elbert and Brombacher CGs': 'Declined: Elbert Countergambit',
+  'BDG Countergambits, Reversed Albin CG': 'Reversed Albin Countergambit',
+};
+
+/** CheranArul's Blackmar-Diemer Gambit, by Black's fifth move. */
+const CHERANARUL_BLACKMAR_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  'Accepted line': 'Accepted',
+  'Gunderam Defence: 5...Bf5': 'Accepted: Gunderam Defence',
+  'Gunderam Defence: 6...c6': 'Accepted: Gunderam Defence',
+  'Teichmann Defence: 5...Bg4': 'Accepted: Teichmann Defence',
+  'Euwe Defence: 5...e6': 'Accepted: Euwe Defence',
+};
+
+/**
+ * anacampserote's Blackmar-Diemer Gambit, as variation names. Left out: the Ryder Gambit
+ * (5.Qxf3), which gives a second pawn, except where Black declines it.
+ */
+const ANACAMPSEROTE_BLACKMAR_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  'Blackmar-Diemer Gambit': undefined,
+  'Main Line': undefined,
+  'Ryder Gambit Declined: Mainline': 'Declined: Langeheinicke Defence',
+  'Ryder Gambit Declined: Diagonal': 'Declined: Langeheinicke Defence',
+  'Netherlands Variation': 'Netherlands Variation',
+  'Netherlands Variation: Mainline': 'Netherlands Variation',
+  'Netherlands Variation: Ryder Gambit, Knight, Mainline': 'Netherlands Variation',
+  'Zeller Defense': 'Zeller Defence',
+  'Zeller Defense: Mainline': 'Zeller Defence',
+  'Zeller Defense: Ryder Gambit, Engine line': 'Zeller Defence',
+  'Zeller Defense: Ryder Gambit, Stabilize': 'Zeller Defence',
+  'Zeller Defense: Ryder Gambit, Pawn Advance, Mainline': 'Zeller Defence',
+  'Zeller Defense: Ryder Gambit, Pawn Advance, Exchange Variation': 'Zeller Defence',
+  'Zeller Defense: Ryder Gambit, Pawn Advance, Knight Captures': 'Zeller Defence',
+  'Lemberger Counter-Gambit': 'Lemberger Countergambit',
+  'Lemberger Counter-Gambit: Mainline': 'Lemberger Countergambit',
+  'Lemberger Counter-Gambit Accepted: Mainline': 'Lemberger Countergambit',
+  'Lemberger Counter-Gambit: Knight Capture': 'Lemberger Countergambit',
+  'Dries Counterattack': 'Reversed Albin Countergambit',
+  'Dries Counterattack: Mainline': 'Reversed Albin Countergambit',
+  'Dries Counterattack: Accepted': 'Reversed Albin Countergambit',
+  'Dries Counterattack: Declined': 'Reversed Albin Countergambit',
+  'Nimzowitsch Transposition': 'Nimzowitsch Defence',
+  'Nimzowitsch: Mainline': 'Nimzowitsch Defence',
+  'Nimzowitsch: Knight Flank': 'Nimzowitsch Defence',
+  'Nimzowitsch: Knight Center': 'Nimzowitsch Defence',
+  '3... Alternate Openings': undefined,
+};
+
 /** LBB86's Berlin repertoire for Black: the theory chapters, as variation names, not the practice drills. */
 const LBB86_BERLIN_CHAPTERS: Readonly<Record<string, string | undefined>> = {
   // The chapter titles say Nxd5 for 4...Nxe4.
@@ -2064,6 +2193,192 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
     ],
     gambit: true,
     info: { id: 'vienna-gambit', title: 'Vienna Gambit', side: 'white' },
+  },
+  'tennison-gambit': {
+    from: [
+      {
+        study: '7pODei7u',
+        credit: {
+          title: 'Dirty Chess Tricks in Tennison Gambit',
+          author: 'Raidmax21',
+          url: 'https://lichess.org/study/7pODei7u',
+        },
+        ...onlyChapters(RAIDMAX_TENNISON_CHAPTERS),
+      },
+      {
+        study: 'dI0gYVDA',
+        credit: {
+          title: 'Tennison Gambit',
+          author: 'PlsLetMeBe',
+          url: 'https://lichess.org/study/dI0gYVDA',
+        },
+        ...onlyChapters(PLSLETMEBE_TENNISON_CHAPTERS),
+      },
+      {
+        study: 'G9DtqU7Z',
+        credit: {
+          title: 'Tennison Gambit tricks and traps',
+          author: 'arjunjagan',
+          url: 'https://lichess.org/study/G9DtqU7Z',
+        },
+        // Its 3...Bf5 trap; the 3...Nf6 one has a side line of illegal moves, and the rest is a quiz.
+        chapters: (title: string) => title === 'The 2...Bf5 trap',
+        ...NAMES_NO_LINE,
+      },
+      {
+        root: 'Chess_Opening_Theory/1._e4/1...d5/2._Nf3',
+        rename: { 'Tennison gambit accepted': 'Accepted' },
+      },
+      {
+        study: 'DXDhyqah',
+        credit: {
+          title: 'Tennison Gambit Accepted',
+          author: 'Todamont',
+          url: 'https://lichess.org/study/DXDhyqah',
+        },
+        // Deep lines with few words.
+        chapters: () => true,
+        // An aside on another opening.
+        leave: ['e4 e6'],
+        ...NAMES_NO_LINE,
+      },
+    ],
+    gambit: true,
+    info: { id: 'tennison-gambit', title: 'Tennison Gambit', side: 'white' },
+  },
+  'leonhardt-gambit': {
+    from: [
+      {
+        study: 'mc8ZnCNS',
+        credit: {
+          title: 'Scandinavian Leonhardt Gambit',
+          author: 'BoyWhoLived',
+          url: 'https://lichess.org/study/mc8ZnCNS',
+        },
+        ...onlyChapters(BOYWHOLIVED_LEONHARDT_CHAPTERS),
+      },
+      {
+        study: 'O1bDoa0D',
+        credit: {
+          title: 'How to Play Against Scandinavian Defense',
+          author: 'wongzhanyi',
+          url: 'https://lichess.org/study/O1bDoa0D',
+        },
+        ...onlyChapters(WONGZHANYI_SCANDINAVIAN_CHAPTERS),
+      },
+      {
+        study: 'g29gizvW',
+        credit: {
+          title: '40 TRAPS in the Scandinavian Defense',
+          author: 'Bosburp',
+          url: 'https://lichess.org/study/g29gizvW',
+        },
+        // Its traps for White in the gambit.
+        chapters: (title: string) =>
+          title === 'Trap 9: Leonhart Gambit' || title === 'Trap 6 : Hikaru vs Alireza',
+        ...NAMES_NO_LINE,
+      },
+      { root: 'Chess_Opening_Theory/1._e4/1...d5/2._exd5/2...Qxd5/3._Nc3/3...Qa5/4._b4' },
+      {
+        study: 'e3EQZ18A',
+        credit: {
+          title: 'Beat the Scandinavian Defense',
+          author: 'flohahn22',
+          url: 'https://lichess.org/study/e3EQZ18A',
+        },
+        // For 2...Nf6 and 3...Qd6; against 3...Qa5 it plays 4.d4.
+        chapters: (title: string) => title === 'Beat the Scandinavian Defense',
+        leave: ['e4 d5 exd5 Qxd5 Nc3 Qa5 d4'],
+        ...NAMES_NO_LINE,
+      },
+      {
+        study: 'lAFSSDIL',
+        credit: {
+          title: 'b4 gambit Scandinavian defense game',
+          author: 'achja',
+          url: 'https://lichess.org/study/lAFSSDIL',
+        },
+        chapters: () => true,
+        ...NAMES_NO_LINE,
+      },
+      {
+        study: 'xA5kw3DJ',
+        credit: {
+          title: 'The Scandinavian Defence: Complete Repertoire',
+          author: 'Shreksify',
+          url: 'https://lichess.org/study/xA5kw3DJ',
+        },
+        // Black's view, reworded for White.
+        writtenFor: 'black',
+        ...onlyChapters(SHREKSIFY_SCANDINAVIAN_CHAPTERS),
+      },
+      {
+        root: 'Chess_Opening_Theory/1._e4/1...d5/2._exd5/2...Nf6',
+        topName: 'Modern Variation',
+        maxPages: 20,
+      },
+      {
+        root: 'Chess_Opening_Theory/1._e4/1...d5/2._exd5/2...Qxd5/3._Nc3/3...Qd8',
+        topName: 'Valencian Variation',
+        maxPages: 10,
+      },
+    ],
+    gambit: true,
+    info: { id: 'leonhardt-gambit', title: 'Leonhardt Gambit', side: 'white' },
+  },
+  'blackmar-diemer': {
+    from: [
+      {
+        study: 'eys8zV0F',
+        credit: {
+          title: '🌈 BLACKMAR-DIEMER GAMBIT🌟',
+          author: 'Water_Flame',
+          url: 'https://lichess.org/study/eys8zV0F',
+        },
+        // First: the others start 1.d4 d5 2.e4, and the lesson meets the Scandinavian.
+        ...onlyChapters(WATER_FLAME_BLACKMAR_CHAPTERS),
+      },
+      {
+        study: 'aRy34SSg',
+        credit: {
+          title: 'Blackmar-Diemer Gambit Guide',
+          author: 'good_ol_snandor',
+          url: 'https://lichess.org/study/aRy34SSg',
+        },
+        ...onlyChapters(SNANDOR_BLACKMAR_CHAPTERS),
+      },
+      {
+        study: 'KqQ70LZw',
+        credit: {
+          title: 'Blackmar-Diemer Gambit',
+          author: 'CheranArul',
+          url: 'https://lichess.org/study/KqQ70LZw',
+        },
+        ...onlyChapters(CHERANARUL_BLACKMAR_CHAPTERS),
+      },
+      {
+        study: '3Jro9JCA',
+        credit: {
+          title: 'Blackmar-Diemer Gambit (In Progress)',
+          author: 'anacampserote',
+          url: 'https://lichess.org/study/3Jro9JCA',
+        },
+        ...onlyChapters(ANACAMPSEROTE_BLACKMAR_CHAPTERS),
+      },
+      {
+        study: '9g2fOCCj',
+        credit: {
+          title: 'Blackmar-Diemer Gambit Classics',
+          author: 'Feniks714',
+          url: 'https://lichess.org/study/9g2fOCCj',
+        },
+        chapters: () => true,
+        ...NAMES_NO_LINE,
+      },
+      { root: 'Chess_Opening_Theory/1._d4/1...d5/2._e4/2...dxe4', maxPages: 30 },
+    ],
+    gambit: true,
+    info: { id: 'blackmar-diemer', title: 'Blackmar-Diemer Gambit', side: 'white' },
   },
   berlin: {
     from: [

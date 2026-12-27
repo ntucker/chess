@@ -5,7 +5,7 @@ import type { Lesson, Uci } from '@/lesson/lesson';
 import { keyAfter } from '@/lesson/lesson.fixture';
 
 import { at, testLesson } from './fixture';
-import { mergeTrees, nextLearnerMove, pgnOf, walk } from './opponent';
+import { mergeTrees, nextLearnerMove, pgnOf, reachingOpponent, walk } from './opponent';
 
 // White books 1.e4, and 2.Nf3 against the Sicilian only.
 const learner: Lesson = {
@@ -51,6 +51,31 @@ describe('the opponent walk', () => {
       answer: async (steps) => steps.map(() => undefined),
     });
     expect(open.map(({ line }) => line.join(' '))).toEqual(['e4 e5']);
+  });
+});
+
+describe('an opponent by reach', () => {
+  it('follows a line while enough of the games reach it', async () => {
+    const { tree } = await walk(['e4'], {
+      learner,
+      moves: 4,
+      // 2...a6 is reached by 0.5 x 0.5 of the games and 2...h6 by 0.5 x 0.3.
+      opponent: reachingOpponent(
+        async ({ line }) =>
+          line.length === 1
+            ? [
+                ['e7e5', 0.5],
+                ['c7c5', 0.1],
+              ]
+            : [
+                ['a7a6', 0.5],
+                ['h7h6', 0.3],
+              ],
+        0.2,
+      ),
+      answer: async (steps) => steps.map(({ line }) => (line.length === 2 ? 'g1f3' : 'b1c3')),
+    });
+    expect(pgnOf(tree, { Event: 'test' })).toContain('1. e4 e5 2. Nf3 a6 3. Nc3 *');
   });
 });
 
