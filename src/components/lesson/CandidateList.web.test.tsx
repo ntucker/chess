@@ -17,9 +17,9 @@ import { themes } from '@/theme/theme';
 
 import { CandidateList } from './CandidateList';
 
-// Its font needs Expo's asset registry too.
 // Jest can't load a stylesheet.
 jest.mock('@/theme/narrow.css', () => ({}));
+// Its font needs Expo's asset registry too.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
 // Silk's own tests cover how the list moves; these check what the list is told: one
@@ -55,7 +55,8 @@ const odds = (
   next?: string,
   traps: readonly TrapChance[] = [],
   branches: TrapOdds['branches'] = [],
-): TrapOdds => ({ chance, next, traps, branches, turns: [] });
+  more = 0,
+): TrapOdds => ({ chance, next, traps, branches, more });
 
 type Props = Partial<Parameters<typeof CandidateList>[0]>;
 
@@ -805,7 +806,7 @@ describe('CandidateList', () => {
       expect(read({ steps: stepsOf(ONE), trapsBy: 'black' })[1]).toBe('Traps White, with ...Bc5');
       const enters = new Map([['g1f3', { kind: 'enters', to: SET_UP, odds: ONE } as const]]);
       expect(read({ steps: enters })).toEqual([
-        'Nf3, Sets the trap, in 21% of games',
+        'Nf3, Sets the trap, the opponent falls for one in 21% of games',
         'Sets the trap',
       ]);
     });
@@ -861,12 +862,14 @@ describe('CandidateList', () => {
           { reply: reply('h3', 0.3), options: [H5] },
           { reply: reply('a3', 0.1), options: [H5] },
         ],
+        2,
       );
       expect(opened(after)).toEqual([
         'Straight away 12% Trap A 12%',
         'After Be2 (played 40%) If you play ...Bc5 21% Trap A 12% Trap B 9% If you play ...h5 15% Trap C 15%',
         'After h3 (played 30%) If you play ...h5 15% Trap C 15%',
-        '1 more reply',
+        // One it had no room for, and two too rare to tell apart.
+        '3 more replies',
       ]);
     });
 

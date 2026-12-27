@@ -164,7 +164,7 @@ describe('lessonOpportunities', () => {
     expect(start.get(uci('e4'))).toEqual({
       next: '...e5',
       branches: [],
-      turns: [at('e4')],
+      more: 0,
       chance: expect.closeTo(0.46),
       // A trap without a name goes by its mistake.
       traps: [

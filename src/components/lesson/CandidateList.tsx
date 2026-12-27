@@ -634,7 +634,7 @@ function afterStep(step: TrapStep | undefined, words: TrapWords, size: number) {
       shows: <TrappedMark chance={chance} size={size} />,
       inRow: <TrappedMark chance={chance} size={size} tipped />,
       tip: words.trapped,
-      spoken: `in ${chanceText(chance)} of games`,
+      spoken: `${step?.kind === 'enters' ? words.fallsIn : 'in'} ${chanceText(chance)} of games`,
     };
   }
   if (step?.kind !== 'leads' || !step.next) return undefined;
@@ -811,7 +811,7 @@ const NAMED = { alone: 5, beside: 2, replies: 3, options: 3 };
  * reply, they are grouped by it, each counted from there on.
  */
 function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words: TrapWords }) {
-  const { next, branches } = odds;
+  const { next, branches, more } = odds;
   if (!branches.length) {
     return (
       <View style={STATIC.opened}>
@@ -841,7 +841,7 @@ function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words:
           <More count={options.length - NAMED.options} one="move" many="moves" />
         </View>
       ))}
-      <More count={branches.length - shown.length} one="reply" many="replies" />
+      <More count={branches.length - shown.length + more} one="reply" many="replies" />
     </View>
   );
 }

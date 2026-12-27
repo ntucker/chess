@@ -50,7 +50,7 @@ export interface LessonOpportunities {
 
 /** How often the opponent falls into a trap after each guide move at the board: empty without a band. */
 export interface TrapsAhead {
-  /** The positions of the marked mistakes the guide's moves lead to, the board's own too, counted or not. */
+  /** Where each marked mistake the guide's moves lead to is played, the board's position too: more than `odds` counts. */
   readonly traps: ReadonlySet<PositionKey>;
   /** What follows each move, where some counted game falls into one of them (`trapOdds`). */
   readonly odds: ReadonlyMap<Uci, TrapOdds>;
@@ -609,9 +609,8 @@ function weighGuide(
     PositionKey,
     { depth: number; odds: number; from?: PositionKey; uci?: Uci }
   >([[start, { depth: 0, odds: 1 }]]);
-  // A `guessed` share stands in where the band measured nothing (`walkShare`).
-  const moves: (OddsMove & { readonly guessed: boolean })[] = [];
-  const shares = new Map<PositionKey, (move: LessonMove) => number>();
+  const moves: (OddsMove & WalkShare)[] = [];
+  const shares = new Map<PositionKey, ReturnType<typeof walkShare>>();
   const shareAt = (key: PositionKey) => {
     let share = shares.get(key);
     if (!share) shares.set(key, (share = walkShare(lesson.positions[key], band)));
@@ -621,9 +620,8 @@ function weighGuide(
   levels.forEach((level, i) => {
     const depth = i + 1;
     for (const { from, to, move, learner } of level) {
-      const share = learner ? 1 : shareAt(from)(move);
+      const { share, guessed } = learner ? CHOSEN : shareAt(from)(move);
       const trap = !learner && move.mistake ? trapName(lesson, from, move) : undefined;
-      const guessed = !learner && (band === undefined || !measuredIn(lesson.positions[from], band));
       moves.push({ from, to, share, guided: true, chosen: learner, uci: move.uci, trap, guessed });
       const odds = reached.get(from)!.odds * share;
       const known = reached.get(to);
@@ -651,15 +649,28 @@ const trapName = (lesson: Lesson, key: PositionKey, move: LessonMove) =>
  * (`bandShare`): none for a move the band doesn't count, since the games
  * that leave the guide don't reach what lies past it. Where the band
  * measured nothing here (no band, or a position lichess wasn't asked about
- * yet), an equal part each.
+ * yet), an equal part each, `guessed`.
  */
-function walkShare(entry: LessonPosition, band: number | undefined) {
-  const equal = () => 1 / entry.moves.length;
-  if (band === undefined) return equal;
-  if (!measuredIn(entry, band)) return equal;
+function walkShare(
+  entry: LessonPosition,
+  band: number | undefined,
+): (move: LessonMove) => WalkShare {
+  if (band === undefined || !measuredIn(entry, band)) {
+    const equal = { share: 1 / entry.moves.length, guessed: true };
+    return () => equal;
+  }
   const share = bandShare(entry, band);
-  return (move: LessonMove) => share(move) ?? 0;
+  return (move) => ({ share: share(move) ?? 0, guessed: false });
 }
+
+/** A move's share for the walk, and whether it only stands in for one the band never measured. */
+interface WalkShare {
+  readonly share: number;
+  readonly guessed: boolean;
+}
+
+/** The learner's own move, which they always play. */
+const CHOSEN: WalkShare = { share: 1, guessed: false };
 
 /** The line into each of `wanted` the walk reached, back along each position's last step. */
 function linesInto(

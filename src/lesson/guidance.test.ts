@@ -1654,7 +1654,7 @@ describe('withoutAnswersAt', () => {
   const bf5 = uci(...ADVANCE, 'Bf5');
   const h6 = uci(...ADVANCE, 'h6');
   const a6 = uci(...ADVANCE, 'a6');
-  const leads = (next: string, turn: string) =>
+  const leads = (next: string) =>
     ({
       kind: 'leads',
       to: SET_UP,
@@ -1663,29 +1663,30 @@ describe('withoutAnswersAt', () => {
         traps: [{ name: 'Trap A', chance: 0.2 }],
         next,
         branches: [{ options: [{ move: next, chance: 0.2, traps: [] }] }],
-        turns: [turn],
+        more: 1,
       },
     }) as const;
   const steps = new Map<string, TrapStep>([
     [bf5, { kind: 'enters', to: keyAfter(...ADVANCE, 'Bf5') } as const],
-    [h6, leads('...e5', 'told')],
-    [a6, leads('...c5', 'other')],
+    [h6, leads('...e5')],
+    [a6, leads('...c5')],
   ]);
 
-  it('keeps every step while nothing withheld is near', () => {
+  it('keeps every step while nothing is withheld', () => {
     expect(withoutAnswersAt(key, steps, new Set())).toBe(steps);
-    expect(withoutAnswersAt(key, steps, new Set(['elsewhere']))).toBe(steps);
   });
 
-  it("drops a move that leads to a withheld position, and names no move of the learner's beside it", () => {
-    for (const withheld of [keyAfter(...ADVANCE, 'Bf5'), 'told']) {
+  it("drops a move that leads to a withheld position, and names no move of the learner's while any is", () => {
+    // A withheld position no step leads to: only a plain move of the guide does, or none here.
+    for (const withheld of [keyAfter(...ADVANCE, 'Bf5'), 'elsewhere']) {
       const told = withoutAnswersAt(key, steps, new Set([withheld]));
-      expect(told.has(bf5)).toBe(withheld === 'told');
+      expect(told.has(bf5)).toBe(withheld === 'elsewhere');
       for (const uci of [h6, a6]) {
         // The chance and the traps stay.
         expect(told.get(uci)).toMatchObject({
-          odds: { chance: 0.2, traps: [{ name: 'Trap A' }], next: undefined, branches: [] },
+          odds: { chance: 0.2, traps: [{ name: 'Trap A' }], branches: [], more: 0 },
         });
+        expect(told.get(uci)).not.toHaveProperty('odds.next');
       }
     }
   });

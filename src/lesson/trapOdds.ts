@@ -34,12 +34,12 @@ export interface TrapChance {
 
 /** What follows a move at the board, the learner playing best for a trap. */
 export interface TrapOdds extends Trapped {
-  /** The learner's next move, as text names it ("...Bc5"), where one serves every reply told apart (`LEAST_SHARE`). */
+  /** The learner's next move, as text names it ("...Bc5"), where all of `traps` follow from that one. */
   readonly next?: string;
   /** What it splits into, where the learner has more to choose from than `next`; else none. */
   readonly branches: readonly TrapBranch[];
-  /** Every position where the learner's next move is played, whichever it is. */
-  readonly turns: readonly PositionKey[];
+  /** How many more replies trap somebody, too few to tell apart (`LEAST_SHARE`). */
+  readonly more: number;
 }
 
 /** The learner's options at their next turn, or the traps sprung before it: a single option that names no move. */
@@ -97,11 +97,11 @@ export function trapOdds(
       .filter((move) => worth(move, ply) > 0)
       .sort((a, b) => worth(b, ply) - worth(a, ply));
 
-  /** What games at `from`, `start` moves in, fall into, the learner playing best. */
-  const trappedFrom = (from: PositionKey, start: number): Trapped => {
+  /** What games at `from`, `depth` moves in, fall into, the learner playing best. */
+  const trappedFrom = (from: PositionKey, depth: number): Trapped => {
     const trapped = new Map<string, number>();
     let games = new Map([[from, 1]]);
-    for (let ply = start; games.size; ply++) {
+    for (let ply = depth; games.size; ply++) {
       const next = new Map<PositionKey, number>();
       for (const [at, share] of games) {
         const here = movesAt(at);
@@ -122,30 +122,31 @@ export function trapOdds(
       .map(({ uci, to }) => ({ move: named(turn.at, uci), ...trappedFrom(to, turn.ply + 1) }));
 
   const oddsAfter = (to: PositionKey): TrapOdds => {
-    const all = nextTurns(movesAt(to), to).filter(({ at, ply }) => chanceAt(at, ply) > 0);
     const trapping = ({ at, ply, share }: Turn) => share * chanceAt(at, ply);
+    const turns = nextTurns(movesAt(to), to)
+      .filter((turn) => trapping(turn) > 0)
+      .sort((a, b) => trapping(b) - trapping(a));
     // Traps sprung before the learner's next move are no choice's.
     const sprung = new Map<string, number>();
     for (const { trap, share } of movesAt(to))
       if (trap !== undefined && share > 0) add(sprung, trap, share);
     const now: readonly TrapBranch[] = sprung.size ? [{ options: [addedUp(sprung)] }] : [];
-    const often = all.filter((turn) => trapping(turn) >= LEAST_SHARE);
-    // Where none does, those that ever trap, unless a trap sprung now says it all.
-    const rarely = now.length ? [] : all.filter((turn) => trapping(turn) > 0);
-    const later = (often.length ? often : rarely)
-      .sort((a, b) => trapping(b) - trapping(a))
-      .map((turn) => ({
-        reply: turn.reply && { move: named(to, turn.reply.uci), share: turn.share },
-        options: optionsAt(turn),
-      }));
-    const [next, ...others] = new Set(later.map(({ options }) => options[0].move));
+    const [next, ...others] = new Set(turns.map((turn) => named(turn.at, choicesAt(turn)[0].uci)));
     const oneNext = !now.length && !others.length;
+    const often = turns.filter((turn) => trapping(turn) >= LEAST_SHARE);
+    // Where no reply traps often, all are told, unless a trap sprung now says enough.
+    const told = often.length || now.length ? often : turns;
+    const later = told.map((turn) => ({
+      reply: turn.reply && { move: named(to, turn.reply.uci), share: turn.share },
+      options: optionsAt(turn),
+    }));
     const chooses = later.some(({ options }) => options.length > 1);
+    const splits = later.length > 0 && (!oneNext || chooses);
     return {
       ...trappedFrom(to, 1),
       next: oneNext ? next : undefined,
-      branches: later.length && (!oneNext || chooses) ? [...now, ...later] : [],
-      turns: all.map(({ at }) => at),
+      branches: splits ? [...now, ...later] : [],
+      more: splits ? turns.length - told.length : 0,
     };
   };
 

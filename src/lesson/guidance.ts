@@ -371,10 +371,9 @@ export const listsOtherSteps = (mode: LessonMode, picking: boolean) =>
 /**
  * `steps` at `key` without what names an answer the learner is still to find,
  * at one of the `withheld` positions: a move that leads straight to one says
- * nothing yet ("Then Nxe4!"), and where any move here leads to one, now or a
- * reply later, no trap's odds name a move of the learner's, since the same
- * answer often serves the moves beside it too. The same map while nothing is
- * withheld.
+ * nothing yet ("Then Nxe4!"), and no trap's odds name a move of the
+ * learner's, wherever they are counted from, since one answer often serves
+ * positions a move apart. The same map while nothing is withheld.
  */
 export function withoutAnswersAt(
   key: PositionKey,
@@ -382,20 +381,13 @@ export function withoutAnswersAt(
   withheld: ReadonlySet<PositionKey>,
 ): ReadonlyMap<Uci, TrapStep> {
   if (!withheld.size || !steps.size) return steps;
-  const led = moveCandidates(key, [...steps.keys()]);
-  const near = led.some(({ move, next }) => {
-    const step = steps.get(move.uci)!;
-    const turns = (isWayToTrap(step) && step.odds?.turns) || [];
-    return [next, ...turns].some((at) => withheld.has(at));
-  });
-  if (!near) return steps;
   const told = new Map(steps);
-  for (const { move, next } of led) {
+  for (const { move, next } of moveCandidates(key, [...steps.keys()])) {
     const step = steps.get(move.uci)!;
     if (withheld.has(next)) told.delete(move.uci);
     else if (isWayToTrap(step) && step.odds) {
-      // Its chance and its traps stay.
-      told.set(move.uci, { ...step, odds: { ...step.odds, next: undefined, branches: [] } });
+      const { chance, traps } = step.odds;
+      told.set(move.uci, { ...step, odds: { chance, traps, branches: [], more: 0 } });
     }
   }
   return told;

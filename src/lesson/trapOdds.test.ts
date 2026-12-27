@@ -28,10 +28,13 @@ const trapped = ({ chance, traps }: Trapped) => ({
 });
 /** What follows `line`'s next move `san`, chances rounded to thousandths; its branches where it splits. */
 const oddsAfter = (line: Line, san: string, moves: readonly OddsMove[]) => {
-  const { next, branches, ...all } = trapOdds(keyAfter(...line), moves, 20).get(uci(...line, san))!;
+  const { next, branches, more, ...all } = trapOdds(keyAfter(...line), moves, 20).get(
+    uci(...line, san),
+  )!;
   return {
     ...trapped(all),
     ...(next && { next }),
+    ...(more && { more }),
     ...(branches.length && {
       branches: branches.map(({ reply, options }) => ({
         ...(reply && { after: reply.move, share: reply.share }),
@@ -164,22 +167,24 @@ describe('trapOdds', () => {
     ];
     const together = { next: '...Nf6', chance: 0.45, traps: { A: 0.3, B: 0.15 } };
     expect(oddsAfter(NF3, 'Nc6', moves)).toEqual(together);
-    // A reply next to no game plays has no say, though another move answers it best.
+    // A reply next to no game plays is only counted, but the trap that another move sets after it
+    // never reads as that one's.
     const rarely = [
       ...moves,
       reply(NC6, 'a3', 0.004),
       choice([...NC6, 'a3'], 'd5'),
       reply([...NC6, 'a3', 'd5'], 'Nxe5', 0.5, 'R'),
     ];
+    const byReply = [
+      { after: 'Bb5', share: 0.6, options: [{ move: '...Nf6', chance: 0.5, traps: { A: 0.5 } }] },
+      { after: 'Bc4', share: 0.3, options: [{ move: '...Nf6', chance: 0.5, traps: { B: 0.5 } }] },
+    ];
     expect(oddsAfter(NF3, 'Nc6', rarely)).toEqual({
-      ...together,
       chance: 0.452,
-      traps: { ...together.traps, R: 0.002 },
+      traps: { A: 0.3, B: 0.15, R: 0.002 },
+      branches: byReply,
+      more: 1,
     });
-    // It is a turn of the learner's all the same.
-    expect(trapOdds(keyAfter(...NF3), rarely, 20).get(uci(...NC6))!.turns).toContain(
-      keyAfter(...NC6, 'a3'),
-    );
     // Where every reply traps next to none, one nobody plays still has none.
     const scarcely = [
       choice(NF3, 'Nc6'),
@@ -199,19 +204,7 @@ describe('trapOdds', () => {
     expect(oddsAfter(NF3, 'Nc6', sprung)).toEqual({
       chance: 0.55,
       traps: { A: 0.3, B: 0.15, C: 0.1 },
-      branches: [
-        { options: [{ chance: 0.1, traps: { C: 0.1 } }] },
-        {
-          after: 'Bb5',
-          share: 0.6,
-          options: [{ move: '...Nf6', chance: 0.5, traps: { A: 0.5 } }],
-        },
-        {
-          after: 'Bc4',
-          share: 0.3,
-          options: [{ move: '...Nf6', chance: 0.5, traps: { B: 0.5 } }],
-        },
-      ],
+      branches: [{ options: [{ chance: 0.1, traps: { C: 0.1 } }] }, ...byReply],
     });
   });
 
