@@ -38,7 +38,7 @@ export interface TrapOdds extends Trapped {
   readonly next?: string;
   /** What it splits into, where the learner has more to choose from than `next`; else none. */
   readonly branches: readonly TrapBranch[];
-  /** How many more replies trap somebody, too few to tell apart (`LEAST_SHARE`). */
+  /** How many more replies trap somebody, too few to be a branch (`LEAST_SHARE`): 0 without branches. */
   readonly more: number;
 }
 

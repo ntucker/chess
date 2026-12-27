@@ -43,8 +43,8 @@ const NO_SETUPS: readonly SavedSetup[] = [];
  * those moves that neither the guide nor `top` (Stockfish's rows the list
  * shows) lists, and where the board is in the `opened` guide. None without a
  * `view`; `mode` and `picking` say which show (`listsOpportunities`,
- * `listsOtherSteps`), and none names an answer at one of the `withheld`
- * positions (`withoutAnswersAt`).
+ * `listsOtherSteps`), and none names a move that may answer one of the
+ * `withheld` positions (`withoutAnswersAt`).
  */
 export function useListSteps({
   view,

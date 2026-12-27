@@ -1677,7 +1677,7 @@ describe('withoutAnswersAt', () => {
   });
 
   it("drops a move that leads to a withheld position, and names no move of the learner's while any is", () => {
-    // A withheld position no step leads to: only a plain move of the guide does, or none here.
+    // Bf5 leads to the first; no step here leads to the second, but it hides moves all the same.
     for (const withheld of [keyAfter(...ADVANCE, 'Bf5'), 'elsewhere']) {
       const told = withoutAnswersAt(key, steps, new Set([withheld]));
       expect(told.has(bf5)).toBe(withheld === 'elsewhere');

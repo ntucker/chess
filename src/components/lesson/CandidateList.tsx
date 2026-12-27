@@ -634,7 +634,7 @@ function afterStep(step: TrapStep | undefined, words: TrapWords, size: number) {
       shows: <TrappedMark chance={chance} size={size} />,
       inRow: <TrappedMark chance={chance} size={size} tipped />,
       tip: words.trapped,
-      spoken: `${step?.kind === 'enters' ? words.fallsIn : 'in'} ${chanceText(chance)} of games`,
+      spoken: `${step?.kind === 'enters' ? words.trappedIn : 'in'} ${chanceText(chance)} of games`,
     };
   }
   if (step?.kind !== 'leads' || !step.next) return undefined;

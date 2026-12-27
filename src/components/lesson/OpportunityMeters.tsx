@@ -48,7 +48,7 @@ export function trapWords(by?: Color) {
     /** How often they then do (`withOdds`), in its tooltip. */
     trapped: `After this move: how often ${rival} then falls into one of this lesson's traps by playing its mistake, if ${side ? `${side} plays` : 'you play'} the best line for it. It counts only how often ${side ? `${rival} plays` : 'opponents play'} each move that follows, never how often ${side ? `${side} plays theirs` : 'you play yours'} or how often this move is played.`,
     /** Before that chance, read aloud after a move that sets the trap, which is certain. */
-    fallsIn: `${rival} falls for one in`,
+    trappedIn: `${rival} is trapped in`,
     /** The heading of what follows one reply (`TrapBranch`), and how often it is played. */
     after: ({ move, share }: NonNullable<TrapBranch['reply']>) =>
       `After ${move} (played ${shareText(share)})`,

@@ -806,7 +806,7 @@ describe('CandidateList', () => {
       expect(read({ steps: stepsOf(ONE), trapsBy: 'black' })[1]).toBe('Traps White, with ...Bc5');
       const enters = new Map([['g1f3', { kind: 'enters', to: SET_UP, odds: ONE } as const]]);
       expect(read({ steps: enters })).toEqual([
-        'Nf3, Sets the trap, the opponent falls for one in 21% of games',
+        'Nf3, Sets the trap, the opponent is trapped in 21% of games',
         'Sets the trap',
       ]);
     });
