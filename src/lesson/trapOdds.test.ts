@@ -77,6 +77,9 @@ describe('trapOdds', () => {
         },
       ],
     });
+    // A choice that traps next to nobody is no option.
+    const scarce = [...moves, choice(NF3, 'd6'), reply([...NF3, 'd6'], 'Bc4', 0.009, 'D')];
+    expect(oddsAfter(E5, 'Nf3', scarce)).toEqual(oddsAfter(E5, 'Nf3', moves));
     // The traps read likeliest first.
     const { traps } = trapOdds(keyAfter(...E5), moves, 20).get(uci(...NF3))!;
     expect(traps.map(({ name }) => name)).toEqual(['A', 'B']);
