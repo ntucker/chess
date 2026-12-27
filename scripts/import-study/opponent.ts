@@ -38,16 +38,16 @@ export interface Walk {
   readonly open: readonly Step[];
 }
 
+/** The moves made at a position, each with its share of the games there. */
+export type MoveShares = (step: Step) => Promise<readonly (readonly [Uci, number])[]>;
+
 /**
  * An opponent who plays each move that at least `least` of the games from the
  * start reach, by the `shares` of the moves made at each position. The
  * learner's moves count as certain, since the learner chooses them. A line
  * ends where no move is reached that often.
  */
-export function reachingOpponent(
-  shares: (step: Step) => Promise<readonly (readonly [Uci, number])[]>,
-  least: number,
-): Players['opponent'] {
+export function reachingOpponent(shares: MoveShares, least: number): Players['opponent'] {
   /** The share of games reaching each line that ends in an opponent's move (UCI, space-separated). */
   const reached = new Map<string, number>();
   return async (step) => {

@@ -43,7 +43,15 @@ import { readCommand, runScript, UsageError } from './cli';
 import { chunks, claudeJson, MODELS, PARALLEL, pool } from './convert/claude';
 import { answersFile } from './jsonLines';
 import { refuseLegacyFiles } from './migrateAnswers';
-import { mergeTrees, pgnOf, type Players, reachingOpponent, type Step, walk } from './opponent';
+import {
+  mergeTrees,
+  type MoveShares,
+  pgnOf,
+  type Players,
+  reachingOpponent,
+  type Step,
+  walk,
+} from './opponent';
 import { lessonFile, ROOT } from './paths';
 import { type LichessExplorer, lichessExplorer } from './popularity';
 import { readLessonFile } from './register';
@@ -126,10 +134,10 @@ const lessonAt = (id: string) => readLessonFile(lessonFile(id));
 const picksFile = (source: string) =>
   join(ROOT, `scripts/import-study/answers/opponent-${source}-picks.jsonl`);
 
-/** Each move club players make at a position, with its share of the band's games there; none where too few games reached it. */
+/** The moves of the band's club players; none where too few of their games reached the position. */
 const clubShares =
-  (explorer: LichessExplorer) =>
-  async ({ pos }: Step): Promise<readonly (readonly [Uci, number])[]> => {
+  (explorer: LichessExplorer): MoveShares =>
+  async ({ pos }) => {
     const counts = Object.entries((await explorer.ask(positionKey(pos), SETTINGS.band)).counts);
     const games = counts.reduce((sum, [, n]) => sum + n, 0);
     if (games < SETTINGS.minGames) return [];
@@ -139,7 +147,7 @@ const clubShares =
 /** An opponent with a lesson: its moves, else club players' common ones, else Stockfish's. */
 function lessonOpponent(
   theirs: Lesson,
-  shares: ReturnType<typeof clubShares>,
+  shares: MoveShares,
   engine: NodeStockfish,
 ): Players['opponent'] {
   return async (step) => {

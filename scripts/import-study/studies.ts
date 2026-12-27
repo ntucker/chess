@@ -567,6 +567,16 @@ const ARCO_BISHOPS_CHAPTERS: Readonly<Record<string, string | undefined>> = {
  */
 const NAMES_NO_LINE = { chapterName: () => undefined } as const;
 
+/** Club players' common replies the guides skip, answered (`yarn cover-opponent <source>`); it goes last in a recipe. */
+const clubReplies = (source: string, opening: string) => ({
+  ...committedPgn(`${source}.pgn`, {
+    title: `Common replies to the ${opening}`,
+    author: 'Opening Night',
+  }),
+  chapters: () => true,
+  ...NAMES_NO_LINE,
+});
+
 /**
  * A study's `chapters` and `chapterName` from one map of its chapters: the
  * chapters it lists, named as it says. Unlike `chapterNamed`, a chapter the
@@ -654,7 +664,7 @@ const SHREKSIFY_SCANDINAVIAN_CHAPTERS: Readonly<Record<string, string | undefine
  */
 const WATER_FLAME_BLACKMAR_CHAPTERS: Readonly<Record<string, string | undefined>> = {
   Introduction: undefined,
-  'MAIN LINE': 'Accepted: Teichmann Defence',
+  'MAIN LINE': 'Accepted',
   'Vienna Variation': 'Declined: Vienna Defence',
   'Netherlands Variation': 'Netherlands Variation',
   'Langeheinicke Variation': 'Declined: 3...e3',
@@ -669,7 +679,8 @@ const WATER_FLAME_BLACKMAR_CHAPTERS: Readonly<Record<string, string | undefined>
 /** good_ol_snandor's Blackmar-Diemer Gambit, as variation names. */
 const SNANDOR_BLACKMAR_CHAPTERS: Readonly<Record<string, string | undefined>> = {
   'Introduction to BDG': undefined,
-  'BDG Accepted, Main Line': 'Accepted',
+  // Unnamed: its side lines decline the gambit.
+  'BDG Accepted, Main Line': undefined,
   'BDG Accepted, Netherlands Defence': 'Netherlands Variation',
   'BDG Accepted, Zeller Defence': 'Zeller Defence',
   'BDG Declined, Nimzowitsch Defense Transpos.': 'Nimzowitsch Defence',
@@ -2242,15 +2253,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         leave: ['e4 e6'],
         ...NAMES_NO_LINE,
       },
-      {
-        // Club players' common replies the guides skip (`yarn cover-opponent tennison-replies`).
-        ...committedPgn('tennison-replies.pgn', {
-          title: 'Common replies to the Tennison Gambit',
-          author: 'Opening Night',
-        }),
-        chapters: () => true,
-        ...NAMES_NO_LINE,
-      },
+      clubReplies('tennison-replies', 'Tennison Gambit'),
     ],
     gambit: true,
     info: { id: 'tennison-gambit', title: 'Tennison Gambit', side: 'white' },
@@ -2331,15 +2334,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         topName: 'Valencian Variation',
         maxPages: 10,
       },
-      {
-        // Club players' common replies the guides skip (`yarn cover-opponent leonhardt-replies`).
-        ...committedPgn('leonhardt-replies.pgn', {
-          title: 'Common replies to the Leonhardt Gambit',
-          author: 'Opening Night',
-        }),
-        chapters: () => true,
-        ...NAMES_NO_LINE,
-      },
+      clubReplies('leonhardt-replies', 'Leonhardt Gambit'),
     ],
     gambit: true,
     info: { id: 'leonhardt-gambit', title: 'Leonhardt Gambit', side: 'white' },
@@ -2394,15 +2389,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         ...NAMES_NO_LINE,
       },
       { root: 'Chess_Opening_Theory/1._d4/1...d5/2._e4/2...dxe4', maxPages: 30 },
-      {
-        // Club players' common replies the guides skip (`yarn cover-opponent blackmar-diemer-replies`).
-        ...committedPgn('blackmar-diemer-replies.pgn', {
-          title: 'Common replies to the Blackmar-Diemer Gambit',
-          author: 'Opening Night',
-        }),
-        chapters: () => true,
-        ...NAMES_NO_LINE,
-      },
+      clubReplies('blackmar-diemer-replies', 'Blackmar-Diemer Gambit'),
     ],
     gambit: true,
     info: { id: 'blackmar-diemer', title: 'Blackmar-Diemer Gambit', side: 'white' },
