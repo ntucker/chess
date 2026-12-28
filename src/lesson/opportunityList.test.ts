@@ -79,6 +79,28 @@ describe('lessonRows', () => {
     expect(left.slice(first).every(([, games]) => games === 1)).toBe(true);
   });
 
+  it("doubts a row whose numbers or counts rest on one of a person's games", () => {
+    const doubtAt = (lesson: Lesson, ...games: ReturnType<typeof game>[]) =>
+      at(rowsOf(personLesson(lesson, games)), BC5_KEY).doubt;
+    const there = game('white', ...BC5);
+    const fell = game('white', ...BC5, 'Bg5');
+    const other = game('white', ...START, 'Nc3');
+    for (const lesson of [GUIDED, UNGUIDED]) {
+      // How often they get there, though they never moved from it.
+      expect(doubtAt(lesson, there)).toBe('playedOnce');
+      expect(doubtAt(lesson, there, other, other, other, other)).toBe('playedOnce');
+      expect(doubtAt(lesson, there, there)).toBeUndefined();
+      // How often they fall for it.
+      expect(doubtAt(lesson, there, fell)).toBe('playedOnce');
+      expect(doubtAt(lesson, fell, fell)).toBeUndefined();
+      // They got there twice, and moved from it in one of those games, past every trap.
+      expect(doubtAt(lesson, there, game('white', ...BC5, 'a3'))).toBe('passedOnce');
+      // Their only game from the board went another way.
+      expect(doubtAt(lesson, other)).toBe('passedOnce');
+      expect(doubtAt(lesson, other, other)).toBeUndefined();
+    }
+  });
+
   it('lists the set-ups, then the mistakes no set-up holds, in the order they rank', () => {
     const board = uciLine('e4', 'e5');
     const { setups, mistakes } = lessonOpportunities(UNGUIDED, BAND, board);

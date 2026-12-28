@@ -45,6 +45,8 @@ export interface SavedSetup {
   readonly source: ReplySource;
   /** Set up: how often the source's games reached it from where it was found. */
   readonly reach: number;
+  /** `reach` rests on one game of the person it was found against (`Setup.reachOnce`). */
+  readonly reachOnce?: true;
   /** Trapped: how often its lines end in the learner's favor (the estimate's: how often a mistake is played). */
   readonly trapped: number;
   /** Gain: what each of those adds to the learner's winning chances. */
@@ -104,13 +106,14 @@ const withTrap = <T extends GuideOutline>(setup: SavedSetup, guide: T): T =>
  */
 export const estimatedSetup = (
   from: readonly Uci[],
-  { line, reach, trapped, gain, mistakes }: Setup,
+  { line, reach, reachOnce, trapped, gain, mistakes }: Setup,
   source: ReplySource,
 ): SavedSetup =>
   rounded({
     line: [...from, ...line],
     source,
     reach,
+    ...(reachOnce && { reachOnce }),
     trapped,
     gain,
     lines: mistakes.map(({ uci, share, ofGames, estimated, cost }) => ({
@@ -273,12 +276,13 @@ function onePerSetup(setups: readonly SavedSetup[]): SavedSetup[] {
 /** `value` as a saved set-up, in a list for `flatMap`: empty where it isn't one. */
 function readSetup(value: unknown): SavedSetup[] {
   if (!isObject(value)) return [];
-  const { line, source, reach, trapped, gain, lines, measured } = value;
+  const { line, source, reach, reachOnce, trapped, gain, lines, measured } = value;
   if (
     !isMoves(line) ||
     !line.length ||
     !isSource(source) ||
     !isNumber(reach) ||
+    (reachOnce !== undefined && reachOnce !== true) ||
     !isNumber(trapped) ||
     !isNumber(gain) ||
     typeof measured !== 'boolean'
@@ -289,7 +293,9 @@ function readSetup(value: unknown): SavedSetup[] {
   const read = readLines(lines, pos, 0);
   // Only a measure that cleared it leaves none (`withMeasure`), and it gains nothing.
   if (!read || !(holdsMistake(read) || (isCleared({ measured, trapped }) && !gain))) return [];
-  return [{ line, source, reach, trapped, gain, lines: read, measured }];
+  return [
+    { line, source, reach, ...(reachOnce && { reachOnce }), trapped, gain, lines: read, measured },
+  ];
 }
 
 /** How deep saved lines may go: each of the learner's moves past the entering one, with the reply before it, and room for the last. */

@@ -12,6 +12,7 @@ import { useSpokenHint } from '@/components/SpokenHint';
 import { HeadingTip, Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
+import type { Doubt } from '@/lesson/doubt';
 import type { Branch } from '@/lesson/guideWalk';
 import type { Note, Uci } from '@/lesson/lesson';
 import type { MeterValues } from '@/lesson/opportunities';
@@ -38,7 +39,7 @@ import { fonts, lineHeightOf } from '@/theme/theme';
 
 import { ModelMark } from './IdeaCard';
 import { BEST_DEFENCE, MATE_MARK, Meters, spokenMeters } from './OpportunityMeters';
-import { OnceMark, playedText, spokenPlayed } from './PlayedCount';
+import { DOUBT_TIPS, DoubtMark, OnceMark, playedText, spokenPlayed } from './PlayedCount';
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
@@ -67,6 +68,8 @@ interface Whole {
   readonly marks: ReadonlyMap<string, Mark>;
   /** The opportunity's meters, as its row in the list reads them. */
   readonly meters: MeterValues;
+  /** What those rest on, where it is a single game of the person's. */
+  readonly doubt?: Doubt;
   /** Where the board is in it (`guidePlace`): the rows being played are marked, those it played through open. */
   readonly place: GuidePlace;
   /**
@@ -122,16 +125,17 @@ export function OpportunityGuide(props: Props) {
   const { guide, onBack, bookmark, measure, density } = props;
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
-  const { name, idea, meters } =
-    props.shown === 'all' ? { ...props.guide, meters: props.meters } : {};
+  const { name, idea, meters, doubt } =
+    props.shown === 'all' ? { ...props.guide, meters: props.meters, doubt: props.doubt } : {};
   return (
     <View style={[styles.guide, density === 'comfortable' && styles.fill]}>
       <View style={styles.head}>
         <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
         <GuideTitle
           guide={{ name, entering: guide.entering }}
-          spoken={meters && spokenMeters(meters)}
+          spoken={meters && [...spokenMeters(meters), ...(doubt ? [DOUBT_TIPS[doubt]] : [])]}
         />
+        {doubt ? <DoubtMark tip={DOUBT_TIPS[doubt]} /> : null}
         {meters ? <Meters {...meters} meter={styles.meter} /> : null}
         {measure?.running ? (
           <Tip tip={MEASURING_TIP}>

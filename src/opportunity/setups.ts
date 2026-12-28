@@ -39,6 +39,8 @@ export interface Setup {
   readonly mistakes: readonly SetupMistake[];
   /** The chance the erring side's moves lead from the board to the position before the entering move. */
   readonly reach: number;
+  /** `reach` rests on a move the person whose games it counts played in one of them, who may not repeat it. */
+  readonly reachOnce?: true;
   /** The expected score where the lines end, less the higher of the board's and the before position's best-play score. */
   readonly payoff: number;
   /** The share of lines that end above that baseline. */
@@ -218,7 +220,7 @@ export function measureSetup(input: SetupInput): {
     : measure({
         to: legalChild(from, entering, 1),
         games: undefined,
-        wayIn: () => ({ from, line: [entering], reach: 1 }),
+        wayIn: () => ({ from, line: [entering], reach: 1, reachOnce: false }),
       });
   const { requests, cut } = searches.asked();
   return { ...measured, whole: !requests.length && !cut, requests };
@@ -300,7 +302,7 @@ function estimatedSetup(
 
 /** The set-up entered this way, from its measured numbers, if its payoff clears `minPayoff`. */
 function setupOf(
-  { line, reach }: Pick<WayIn, 'line' | 'reach'>,
+  { line, reach, reachOnce }: Omit<WayIn, 'from' | 'cost'>,
   mistakes: readonly SetupMistake[],
   { limits }: SetupContext,
   {
@@ -310,5 +312,15 @@ function setupOf(
   }: Pick<Setup, 'before' | 'entering' | 'payoff' | 'trapped' | 'ends' | 'lines'>,
 ): Setup | undefined {
   const worth = setupWorth({ payoff, trapped }, limits.minPayoff);
-  return worth && { line, mistakes, reach, ...worth, score: reach * payoff, ...rest };
+  return (
+    worth && {
+      line,
+      mistakes,
+      reach,
+      ...(reachOnce && { reachOnce }),
+      ...worth,
+      score: reach * payoff,
+      ...rest,
+    }
+  );
 }

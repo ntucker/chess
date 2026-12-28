@@ -465,6 +465,21 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
     });
   });
 
+  it('marks and says that its meters rest on a single game', () => {
+    const doubt = 'Rests on a move they played in only one of their games';
+    const header = (props: Partial<Props>) => {
+      let said = '';
+      render({ meters: METERS, ...props }, (host) => {
+        said = host.querySelector('[role="heading"]')!.getAttribute('aria-label')!;
+        // The mark's tip, which the page holds.
+        expect(host.textContent!.includes(doubt)).toBe(said.includes(doubt));
+      });
+      return said;
+    };
+    expect(header({ doubt: 'playedOnce' })).toContain(doubt);
+    expect(header({})).not.toContain(doubt);
+  });
+
   it('says a set-up its measure found no trap in is none, in either mode', () => {
     const NO_TRAP = 'No trap found on a closer look.';
     for (const props of [

@@ -3,6 +3,7 @@ import { use, useEffect, useMemo, useState } from 'react';
 
 import type { IconAction } from '@/components/IconActions';
 import { keyTurn } from '@/game/replay';
+import { type Doubt, metersDoubt } from '@/lesson/doubt';
 import { guideWalk, sourceWalk, treeOf } from '@/lesson/guideWalk';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { lessonsAfter, openingsId, openingsLesson } from '@/lesson/openings';
@@ -43,6 +44,8 @@ interface Input {
 export interface OpenedSetup {
   readonly guide: OpportunityGuide;
   readonly meters: MeterValues;
+  /** What its meters rest on, where it is a single game of the person played against. */
+  readonly doubt?: Doubt;
   /** Saves or forgets it; none for a lesson's own set-up the learner hasn't saved, or a found one before a lesson is picked. */
   readonly bookmark?: IconAction;
   /** Its measure, while it runs or stopped short: a lesson's and a measured save's need none. */
@@ -120,11 +123,13 @@ export function useOpenedSetup({
   if (!at.from) {
     const guide = opportunityGuide(counted, key, band);
     const everyones = opportunityGuide(shipped, key, band);
+    const setup = guide && guideSetup(counted, band, board, guide);
     return (
       guide &&
       everyones && {
         guide,
-        meters: setupMeters(guideSetup(counted, band, board, guide)),
+        meters: setupMeters(setup),
+        doubt: setup && metersDoubt(setup, guide, guide.cause?.reply),
         bookmark:
           id && saved.some((save) => savedKey(save) === key)
             ? forgetAction(() => forget(id))
@@ -153,6 +158,7 @@ export function useOpenedSetup({
   return {
     guide,
     meters: setupMeters(shown),
+    doubt: metersDoubt(shown, guide, guide.cause?.reply),
     bookmark: at.from === 'saved' ? forgetAction(unsave) : saveAction(save, shown),
     measure: measuring ? { running: running || loading, retry } : undefined,
     // A walk filling in would restart the run at each new line.

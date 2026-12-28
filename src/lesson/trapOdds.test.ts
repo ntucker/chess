@@ -229,6 +229,7 @@ describe('trapOdds', () => {
     const theirs = (line: Line, san: string, games: number, trap?: string) => ({
       ...reply(line, san, games / 9, trap),
       ofGames: 9,
+      once: games === 1,
     });
     const after = (moves: readonly OddsMove[]) =>
       trapOdds(keyAfter(...NF3), [choice(NF3, 'Nc6'), ...moves], 20).get(uci(...NC6))!;

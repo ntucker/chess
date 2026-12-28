@@ -254,6 +254,14 @@ describe('estimatedSetup and withMeasure', () => {
     expect(withMeasure(seed, { walked: { lines: pending, defence }, whole: false })).toBe(seed);
   });
 
+  it('keeps that how often a person gets there rests on one of their games', () => {
+    const once = estimatedSetup(from, { ...setup!, reachOnce: true }, NED);
+    const kept = (saved: SavedSetup) =>
+      parseSavedSetups(savedSetupsText({ stafford: [saved] })).stafford?.[0].reachOnce;
+    expect([once, withMeasure(once, measure)].map(kept)).toEqual([true, true]);
+    expect(kept(estimatedSetup(from, setup!, NED))).toBeUndefined();
+  });
+
   it("keeps the count behind a person's share", () => {
     const [mistake] = setup!.mistakes;
     const once = { ...mistake, share: 1 / 1600, ofGames: 1600 };

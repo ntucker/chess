@@ -20,6 +20,7 @@ import {
   cueGuide,
   guideName,
   guideOf,
+  type GuideLine,
   type GuideLines,
   type GuideOutline,
   guideOutline,
@@ -39,6 +40,7 @@ import {
   withOdds,
 } from './opportunityGuide';
 import { lessonOpportunities } from './opportunities';
+import type { CountedShare } from './share';
 
 const SHIPPED = readShippedLesson('stafford');
 /** The 1400 band, the plan's example. */
@@ -468,6 +470,45 @@ describe('guideOf a measure (walkedLines)', () => {
       ['a3', []],
       ['Nc3', ['Nd5', 'a3']],
     ]);
+  });
+
+  it('says whether every line that traps rests on a move a person played once', () => {
+    const at = (...sans: string[]) => uci(...BC5, ...sans);
+    const [half, all] = [
+      { share: 0.5, ofGames: 2 },
+      { share: 1, ofGames: 2 },
+    ];
+    /** What the guide of `lines` says, as its outline does. */
+    const once = (...lines: GuideLine[]) => {
+      const says = guideOf(START_FEN, line, lines).once;
+      expect(outlineOf(START_FEN, line, lines).once).toBe(says);
+      return says;
+    };
+    const won = { cost: 0.2, answer: at('Bg5', 'Nxe4'), end: 'won' } as const;
+    const bg5 = { uci: at('Bg5'), ...won };
+    expect(once({ ...bg5, ...half })).toBe(true);
+    expect(once({ ...bg5, ...all })).toBeUndefined();
+    // A band's half is of no one's games.
+    expect(once({ ...bg5, share: 0.5 })).toBeUndefined();
+    // An estimate's mistake, not yet answered.
+    expect(once({ uci: at('Bg5'), cost: 0.2, ...half })).toBe(true);
+    // Another reply that traps nobody, or that nobody plays, changes nothing.
+    const h3 = { uci: at('h3'), ...half };
+    expect(once({ ...bg5, ...half }, h3, { ...h3, uci: at('Nc3'), share: 0, end: 'won' })).toBe(
+      true,
+    );
+    // Two mistakes, once each, are two games.
+    expect(once({ ...bg5, ...half }, { ...h3, end: 'won' })).toBeUndefined();
+    // Further down: by the way there, or by the mistake.
+    const after = (way: CountedShare, trap: CountedShare) => ({
+      uci: at('h3'),
+      ...way,
+      answer: at('h3', 'h6'),
+      then: [{ uci: at('h3', 'h6', 'Bg5'), ...trap, end: 'won' as const }],
+    });
+    expect(once(after(half, { share: 0.4 }))).toBe(true);
+    expect(once(after(all, half))).toBe(true);
+    expect(once(after(all, all))).toBeUndefined();
   });
 
   it('adds a best defence the walk never played, without lines', () => {

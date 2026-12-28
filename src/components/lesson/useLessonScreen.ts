@@ -562,6 +562,7 @@ export function useLessonScreen({
                     guide: openedSetup.guide,
                     marks: openedMarks,
                     meters: openedSetup.meters,
+                    doubt: openedSetup.doubt,
                     place,
                     familyOf: (reply) => rowFamily(counted, band, openedSetup.guide, reply),
                     onJump: (path) => jumpTo(store, openedSetup.guide, path),

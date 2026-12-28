@@ -28,7 +28,7 @@ import {
   type OpportunityRows,
 } from '@/lesson/opportunityList';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
-import { personCount, playedOnce } from '@/lesson/share';
+import { playedOnce } from '@/lesson/share';
 import type { SetupPreview } from '@/lesson/view';
 import { type OwnSetup, type SavedSetup, sourceId, sourceShares } from '@/opportunity/saved';
 import { bandRatings } from '@/lichess/explorer';
@@ -43,7 +43,7 @@ import { plural } from '@/words';
 import { GuideCaption, spokenCause, STOPPED_SHORT } from './OpportunityGuide';
 import { COLUMNS, MATE_MARK, Meters, metersRow, spokenMeters } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
-import { DoubtMark, PLAYED_ONCE, spokenPlayed } from './PlayedCount';
+import { DOUBT_TIPS, DoubtMark, spokenPlayed } from './PlayedCount';
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
@@ -454,25 +454,8 @@ function ColumnHeads({ styles }: { readonly styles: Styles }) {
 /** No rows, the same each render. */
 const NONE: readonly LessonRow[] = [];
 
-/** Why a row is in doubt, resting on a single game of the person played against, as its mark says. */
-const DOUBTS = {
-  /** They fell for it in one game. */
-  fellOnce: PLAYED_ONCE.tip,
-  /** Their only game from there went past it. */
-  passedOnce:
-    'They played something else in their only game from there, so next time they may play into this',
-} as const;
-
 /** Whether a row's line leaves the person's games at a position only one of them was in. */
 const leftOnce = (left: OpportunityRow['left']) => left?.games === 1;
-
-/** What of a row a single game leaves in doubt (`DOUBTS`), if any. */
-function doubtOf({ mistake, left }: OpportunityRow): keyof typeof DOUBTS | undefined {
-  // Also where its line leaves their games: they can fall for it by another order of moves.
-  if (mistake && playedOnce(mistake)) return 'fellOnce';
-  const passed = leftOnce(left) || (mistake && personCount(mistake)?.of === 1);
-  return passed ? 'passedOnce' : undefined;
-}
 
 /** What pressing a row that opens a guide does, for screen readers. */
 const OPENS_GUIDE = 'Opens its lines';
@@ -524,8 +507,8 @@ function Row({
   readonly indented?: boolean;
 }) {
   const { color } = useTheme().theme.semantic;
-  const { key, move, name, leadIn, meters, mistake, left, mark, setup, outline, own, press } = row;
-  const doubt = doubtOf(row);
+  const { key, move, name, leadIn, meters, mistake, left, doubt } = row;
+  const { mark, setup, outline, own, press } = row;
   const { mates } = setup;
   const bookmark =
     own &&
@@ -559,8 +542,8 @@ function Row({
           outline ? spokenCause(outline) : leadIn,
           ...spokenMeters(meters),
           mistake?.ofGames !== undefined && `mistake played in ${spokenPlayed(mistake)}`,
-          // The count says the other aloud (`spokenPlayed`).
-          doubt === 'passedOnce' && DOUBTS[doubt],
+          // A mistake played once says so with its count (`spokenPlayed`).
+          doubt && !(mistake && playedOnce(mistake)) && DOUBT_TIPS[doubt],
           mates && 'punished with mate',
           mark && SPOKEN_MARKS[mark],
         ]
@@ -613,7 +596,7 @@ function Row({
                 </Text>
               ) : null}
             </View>
-            {doubt ? <DoubtMark tip={DOUBTS[doubt]} /> : null}
+            {doubt ? <DoubtMark tip={DOUBT_TIPS[doubt]} /> : null}
           </View>
         </View>
       </Pressable>

@@ -16,6 +16,7 @@ import {
 import type { ReplySource } from '@/opportunity/walk';
 import type { Mark, MarkedPositions } from '@/progress/progress';
 
+import { type Doubt, metersDoubt } from './doubt';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import { opportunityMarks } from './marks';
 import {
@@ -26,8 +27,8 @@ import {
   setupMeters,
 } from './opportunities';
 import { type GuideOutline, guideOutline } from './opportunityGuide';
-import { type LineLeft, lineLeft } from './select';
-import type { CountedShare } from './share';
+import type { LineLeft } from './select';
+import { type CountedShare, playedOnce } from './share';
 import type { SetupPreview } from './view';
 
 /** What a row says of its set-up or mistake, and what pressing it does. */
@@ -46,6 +47,8 @@ export interface OpportunityRow {
   readonly mistake?: CountedShare;
   /** Where its line leaves the games of the person played against, so that none gets there. */
   readonly left?: LineLeft;
+  /** What it shows, its meters or its moves' counts, rests on a single game of that person's. */
+  readonly doubt?: Doubt;
   readonly mark?: Mark;
   /** A guided set-up's outline, whose line the row reads as cause and effect. */
   readonly outline?: GuideOutline;
@@ -142,20 +145,10 @@ export function lessonRows({
   const ranked = lessonOpportunities(lesson, band, line);
   const marks = opportunityMarks(shipped, progress, ranked);
   const setups = ranked.setups.map((setup, i) =>
-    withLeft(
-      lesson,
-      setup.line,
-      line.length,
-      measuredRow(setup, marks.setups[i], guideOutline(lesson, setup.key, band)),
-    ),
+    measuredRow(setup, marks.setups[i], guideOutline(lesson, setup.key, band)),
   );
   const mistakes = ranked.mistakes.map((mistake, i) => ({
-    ...withLeft(
-      lesson,
-      mistake.line.slice(0, -1),
-      line.length,
-      mistakeRow(mistake, marks.mistakes[i]),
-    ),
+    ...mistakeRow(mistake, marks.mistakes[i]),
     nested: [],
     further: 0,
   }));
@@ -166,14 +159,15 @@ export function lessonRows({
 /** Whether a row, with all set in under it, is off the games of the person played against. */
 const isLeft = ({ left, nested }: LessonRow) => !!left && nested.every((child) => child.left);
 
-/** `row`, with where its `line` leaves the person's games past the board, `from` moves in, if none of them gets there. */
-const withLeft = (
-  lesson: Lesson,
-  line: readonly Uci[],
-  from: number,
-  row: OpportunityRow,
-): OpportunityRow =>
-  row.meters.reach === 0 ? { ...row, left: lineLeft(lesson, line, from) } : row;
+/** What of a row a single game leaves in doubt: its meters (`metersDoubt`), or a count its caption shows. */
+const rowDoubt = (
+  setup: Parameters<typeof metersDoubt>[0],
+  mistake: CountedShare | undefined,
+  outline?: GuideOutline,
+): Doubt | undefined =>
+  [mistake, outline?.before].some((shown) => shown && playedOnce(shown))
+    ? 'playedOnce'
+    : metersDoubt(setup, outline, mistake);
 
 /**
  * A measured set-up as a row: a press opens its guide where the lesson
@@ -191,6 +185,7 @@ function measuredRow(
   // A guided row's likeliest mistake is its guide's, as its caption says.
   const cause = outline?.cause;
   const name = outline?.name ?? cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name;
+  const mistake = cause?.reply ?? likeliest;
   return {
     key,
     setup: {
@@ -205,7 +200,9 @@ function measuredRow(
     name,
     leadIn: name || outline ? undefined : leadIn(line),
     meters: setupMeters(setup),
-    mistake: cause?.reply ?? likeliest,
+    mistake,
+    left: setup.left,
+    doubt: rowDoubt(setup, mistake, outline),
     mark,
     outline,
     press: outline
@@ -219,10 +216,9 @@ function measuredRow(
 }
 
 /** A marked mistake as a row: a press plays Act I and the mistake, handing the learner the board at the cue. */
-function mistakeRow(
-  { key, move, san, line, next, reply, reach, share, ofGames, mates, gain }: MistakeOpportunity,
-  mark: Mark | undefined,
-): OpportunityRow {
+function mistakeRow(opportunity: MistakeOpportunity, mark: Mark | undefined): OpportunityRow {
+  const { key, move, san, line, next, reply, reach, share, ofGames, mates, gain, left } =
+    opportunity;
   const name = move.mistake?.name;
   return {
     key: next,
@@ -232,6 +228,8 @@ function mistakeRow(
     leadIn: name ? undefined : leadIn(line),
     meters: { reach, share, gain },
     mistake: { share, ofGames },
+    left,
+    doubt: rowDoubt(opportunity, opportunity),
     mark,
     press: { opens: 'game', line, hint: 'Plays the line up to your cue' },
   };
@@ -260,6 +258,7 @@ function ownRow(own: OwnSetup): OpportunityRow {
     move: numberedMove(entering.san, own.setup.line.length),
     meters: setupMeters(own.setup),
     mistake: cause?.reply,
+    doubt: rowDoubt(own.setup, cause?.reply, outline),
     outline,
     own,
     press: { opens: 'guide', from: own.from },

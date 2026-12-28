@@ -148,8 +148,8 @@ export function findOpportunities({
     }
   }
   // The walk plays from positions up to `maxPlies` past the opening, so a cue can be a move further.
-  const reach = walk.reachOf();
-  const cueReach = walk.reachOf(limits.maxPlies + 1);
+  const { reach } = walk.reachOf();
+  const { reach: cueReach } = walk.reachOf(limits.maxPlies + 1);
   const setUps = new Map<PositionKey, PositionKey[]>();
   for (const { from, to, chosen } of walk.moves) if (!chosen) append(setUps, to, from);
   const sorted = [...finds]

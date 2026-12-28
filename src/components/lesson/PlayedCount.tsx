@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { shareText } from '@/analysis/quality';
 import { Icon } from '@/components/Icon';
 import { Tip } from '@/components/Tip';
+import type { Doubt } from '@/lesson/doubt';
 import {
   type CountedShare,
   type GameCount,
@@ -25,6 +26,14 @@ export const PLAYED_ONCE = {
   chanceTip:
     'Each trap behind it rests on a move they played in only one of their games, so next time they may play something else',
 } as const;
+
+/** Why an opportunity is in doubt, as its mark says. */
+export const DOUBT_TIPS: Readonly<Record<Doubt, string>> = {
+  playedOnce:
+    'Rests on a move they played in only one of their games, so next time they may play something else',
+  passedOnce:
+    'They played something else in their only game from there, so next time they may play into this',
+};
 
 /** `text`, read aloud with what a move played once means. */
 export const spokenOnce = (text: string) => `${text}, ${PLAYED_ONCE.text.toLowerCase()}`;

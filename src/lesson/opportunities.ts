@@ -34,8 +34,8 @@ import {
 } from './lesson';
 import { cached, remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
-import { guideMove } from './select';
-import { bandShares, type CountedShare, measuredIn } from './share';
+import { guideMove, type LineLeft, lineLeft } from './select';
+import { bandShares, type CountedShare, measuredIn, playedOnce } from './share';
 import { type OddsMove, type TrapOdds, trapOdds } from './trapOdds';
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
@@ -56,11 +56,21 @@ export interface TrapsAhead {
   readonly odds: ReadonlyMap<Uci, TrapOdds>;
 }
 
+/** How often games get from the board to an opportunity, the learner steering for it. */
+interface Reached {
+  /** The chance the opponent's moves lead there (1 at it). Absent without a band. */
+  readonly reach?: number;
+  /** `reach` rests on a move the person whose games it counts played in one of them, who may not repeat it (`Move.once`). */
+  readonly reachOnce?: true;
+  /** Where its line leaves that person's games, where none of them gets there. */
+  readonly left?: LineLeft;
+}
+
 /**
  * A set-up the importer measured, with what its row shows: its score is
  * reach × payoff, shown as Set up × Trapped × Gain (Definition).
  */
-export interface SetupOpportunity {
+export interface SetupOpportunity extends Reached {
   /** The set-up: the position the learner's entering move leads to, the opponent to move. */
   readonly key: PositionKey;
   /** The learner's entering move, and its name. */
@@ -70,8 +80,6 @@ export interface SetupOpportunity {
   readonly line: readonly Uci[];
   /** The marked mistakes the opponent may play there, most played in the band first. */
   readonly cues: readonly MistakeCue[];
-  /** The chance the opponent's moves lead from the board to the set-up (1 at it). Absent without a band. */
-  readonly reach?: number;
   /** The share of its lines that end above the baseline (`setupTrapped`), where scored. */
   readonly trapped?: number;
   /** `payoff` ÷ `trapped`, where scored and worth setting (`setupWorth`). */
@@ -119,7 +127,7 @@ export interface MistakeCue extends CountedShare {
 }
 
 /** One of the other side's marked mistakes, with what its row shows. */
-export interface MistakeOpportunity extends MistakeCue {
+export interface MistakeOpportunity extends MistakeCue, Reached {
   /** The position the mistake is played in. */
   readonly key: PositionKey;
   /**
@@ -127,12 +135,6 @@ export interface MistakeOpportunity extends MistakeCue {
    * board's position the list is from (`weighGuide`).
    */
   readonly line: readonly Uci[];
-  /**
-   * The share of the band's games from the board's position that reach `key`
-   * while the learner plays the guide's moves (`reachOf`; `weighGuide` says
-   * how positions the band doesn't count weigh). Absent without a band.
-   */
-  readonly reach?: number;
   /** What knowing the punishment is worth per game at the cue in the band (`Mistake.gain`), where measured. */
   readonly gain?: number;
   /**
@@ -245,10 +247,18 @@ function rankOpportunities(
   // The board's moves are the game's, so they play.
   const from = walkTo(lesson.start, line)!;
   const walk = weighGuide(lesson, band, new Set(marks.map(({ key }) => key)), from);
-  const reachAt = reachOf(walk.start, walk.moves, walk.plies);
+  const guided = reachOf(walk.start, walk.moves, walk.plies);
   // Every move the walk takes is on the guide, so reach counts those alone.
   // Without a band there are no counts to reach by.
-  const onGuide = (key: PositionKey) => (band === undefined ? undefined : reachAt(key, true));
+  const reached = (key: PositionKey, into: readonly Uci[]): Reached => {
+    if (band === undefined) return {};
+    const reach = guided.reach(key, true);
+    return {
+      reach,
+      ...(guided.once(key, true) && { reachOnce: true }),
+      ...(!reach && { left: lineLeft(lesson, [...line, ...into], line.length) }),
+    };
+  };
   const ahead: TrapsAhead =
     band === undefined
       ? NONE.ahead
@@ -280,7 +290,7 @@ function rankOpportunities(
     const row = setupOpportunity(
       lesson,
       band,
-      { key, before, line: [...line, ...into], cues, reach: onGuide(key) },
+      { key, before, line: [...line, ...into], cues, reached: reached(key, into) },
       board,
     );
     return row ? [row] : [];
@@ -293,18 +303,18 @@ function rankOpportunities(
     if (!into || setupRows.has(key)) return [];
     const cue = cueAt(lesson, band, mark);
     const gain = band === undefined ? undefined : move.mistake?.gain?.[band];
-    const reach = onGuide(key);
+    const at = reached(key, into);
     return [
       {
         ...cue,
         key,
         line: [...line, ...into, move.uci],
-        reach,
+        ...at,
         gain,
         score:
-          gain === undefined || cue.share === undefined || reach === undefined
+          gain === undefined || cue.share === undefined || at.reach === undefined
             ? undefined
-            : findScore(reach, cue.share, gain),
+            : findScore(at.reach, cue.share, gain),
       },
     ];
   });
@@ -352,7 +362,7 @@ interface SetupAt {
   readonly line: readonly Uci[];
   /** Its marks, which are its cues. */
   readonly cues: readonly MarkedMove[];
-  readonly reach?: number;
+  readonly reached: Reached;
 }
 
 /**
@@ -367,7 +377,7 @@ interface SetupAt {
 function setupOpportunity(
   lesson: Lesson,
   band: number | undefined,
-  { key, before, line, cues, reach }: SetupAt,
+  { key, before, line, cues, reached }: SetupAt,
   board: number | undefined,
 ): SetupOpportunity | undefined {
   const uci = line.at(-1)!;
@@ -388,8 +398,11 @@ function setupOpportunity(
     cues: cues
       .map((mark) => cueAt(lesson, band, mark))
       .sort((a, b) => (b.share ?? -1) - (a.share ?? -1)),
-    reach,
-    ...(worth && { ...worth, score: reach === undefined ? undefined : reach * worth.payoff }),
+    ...reached,
+    ...(worth && {
+      ...worth,
+      score: reached.reach === undefined ? undefined : reached.reach * worth.payoff,
+    }),
   };
 }
 
@@ -655,7 +668,8 @@ function weighGuide(
       const weight = learner ? CHOSEN : shareAt(from)(move);
       const { share } = weight;
       const trap = !learner && move.mistake ? trapName(lesson, from, move) : undefined;
-      moves.push({ from, to, ...weight, guided: true, chosen: learner, uci: move.uci, trap });
+      const once = playedOnce(weight);
+      moves.push({ from, to, ...weight, once, guided: true, chosen: learner, uci: move.uci, trap });
       const odds = reached.get(from)!.odds * share;
       const known = reached.get(to);
       if (!known || (known.depth === depth && odds > known.odds)) {

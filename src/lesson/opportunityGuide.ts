@@ -48,7 +48,7 @@ import {
 import { withoutTrapAt } from './mistakes';
 import { estimatedBy, guideMove, lineKeys } from './select';
 import { setupTree } from './setupTree';
-import { bandShares, type CountedShare } from './share';
+import { bandShares, type CountedShare, playedOnce } from './share';
 import type { TrapOdds } from './trapOdds';
 import type { GuideRowPreview } from './view';
 
@@ -119,6 +119,8 @@ export interface GuideOutline {
    * each once.
    */
   readonly nested: readonly PositionKey[];
+  /** Every line that traps rests on one move a person played in one of their games, who may not repeat it (`trapOnce`). */
+  readonly once?: true;
 }
 
 /** A set-up's guide: how the lesson gets there, then the opponent's replies there. */
@@ -353,7 +355,13 @@ export function guideOf(
   const { pos, enteringAt, way } = wayIn(start, line, before);
   const rows = replyRows(lines, () => pos);
   const replies = rows.map((row) => replyOf(row, pos.clone(), line.length, [], sources));
-  return { ...way, enteringAt, replies, ...readRows(rows, (at) => replies[at]) };
+  return {
+    ...way,
+    enteringAt,
+    replies,
+    ...readRows(rows, (at) => replies[at]),
+    ...(trapOnce(lines) && { once: true }),
+  };
 }
 
 /**
@@ -377,7 +385,29 @@ export function outlineOf(
       const { move, answer } = rowMoves(reply, pos.clone(), line.length);
       return { move, share: reply.share, ofGames: reply.ofGames, answer };
     }),
+    ...(trapOnce(lines) && { once: true }),
   };
+}
+
+/**
+ * Whether every line of `lines` that traps goes through one move a person
+ * played once: none where no line that is played traps. A line traps where it
+ * ends in the learner's favor, or by an estimate, which has no answer to it,
+ * at its mistake. Example: they were there twice and fell for it once, so only
+ * that game says they do.
+ */
+function trapOnce(lines: GuideLines): boolean | undefined {
+  let found: boolean | undefined;
+  for (const line of lines) {
+    if (!line.share) continue;
+    const traps = line.end !== undefined || (line.cost !== undefined && line.answer === undefined);
+    const below = traps ? false : line.then && trapOnce(line.then);
+    if (below === undefined) continue;
+    // Two ways into a trap are two games.
+    if (found !== undefined) return false;
+    found = below || playedOnce(line);
+  }
+  return found;
 }
 
 /** The way into the set-up `line` enters from `start`, the position the entering move is played in, and the set-up's (`pos`). */
