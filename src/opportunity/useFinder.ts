@@ -7,6 +7,7 @@ import { useNeedsPatricia, useNeedsStockfish } from '@/engine/demand';
 import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
+import { hasWanted } from '@/profile/load';
 import {
   analysisError,
   analysisKey,
@@ -15,6 +16,7 @@ import {
   useSearch,
   type WholeSearch,
 } from '@/resources/analysis';
+import { useProfile } from '@/resources/profiles';
 import {
   forgetRepliesError,
   type RepliesAsk,
@@ -38,7 +40,6 @@ import {
   type Answers,
   estimateSource,
   isRepliesRequest,
-  personReplies,
   type ReplySource,
   type Request,
   type Spot,
@@ -139,7 +140,9 @@ export interface SetupMeasureRun {
  * fill in (`walked`). On a phone a whole guide is about 50 searches and 12
  * explorer requests, some minutes. Once `whole` it stays as it is while `ask`
  * asks for the same set-up. Pass no `ask` once the set-up's lines are kept:
- * nothing is asked for.
+ * nothing is asked for. Against a person, it waits until their games are here
+ * (`useIsHere`): a saved set-up's whole measure replaces what it was saved
+ * with, so one made without them would lose their counts.
  *
  * ```ts
  * const run = useSetupMeasure(open ? { line, side: 'black', source } : undefined);
@@ -162,7 +165,11 @@ export function useSetupMeasure(ask: FinderAsk | undefined): SetupMeasureRun {
     readonly measure: ReturnType<typeof measureSetup>;
   }>();
   const ended = done && done.of === kept ? done.measure : undefined;
-  const { result, running, retry } = useStoreWalk(ended ? undefined : kept, measureNearestFirst);
+  const isHere = useIsHere(ask?.source);
+  const { result, running, retry } = useStoreWalk(
+    isHere && !ended ? kept : undefined,
+    measureNearestFirst,
+  );
   if (result?.whole) setDone({ of: kept, measure: result });
   const measure = ended ?? result;
   return {
@@ -172,6 +179,20 @@ export function useSetupMeasure(ask: FinderAsk | undefined): SetupMeasureRun {
     running,
     retry,
   };
+}
+
+/**
+ * Whether the games `source` counts are on the device: a person's once as many
+ * as wanted are loaded, and not once the learner has removed them; their games
+ * aren't asked for then, which would keep them on the device again
+ * (`getProfile`). Any other source is asked position by position.
+ */
+function useIsHere(source: ReplySource | undefined): boolean {
+  const { people } = useSettings();
+  const person = source?.from === 'person' ? source : undefined;
+  const kept = person && people.find(isPerson(person));
+  const profile = useProfile(kept && { site: kept.site, name: kept.name });
+  return !person || (!!profile && hasWanted(profile));
 }
 
 /** `measureSetup` asking for the answers nearest the set-up first (`nearestFirst`). */
@@ -196,9 +217,6 @@ const nearestFirst = (requests: readonly Request[]) =>
  * garbage collection). Behind another screen it asks for nothing (what asks
  * and searches waits on `useInFront`), and keeps its walk of the store as it
  * was (`useHeldState`), still `running` while that walk has answers to ask for.
- * A person the learner has removed since a set-up was saved against them is
- * not asked for, which would keep them on the device again: they count as
- * having no games, wherever their games may still be.
  * `walk` must keep its identity between renders.
  */
 function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
@@ -206,9 +224,6 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   walk: (input: SetupInput) => R,
 ): { readonly result?: R; readonly running: boolean; readonly retry?: () => void } {
   const ctrl = useController();
-  const { people } = useSettings();
-  const source = ask?.source;
-  const removed = source?.from === 'person' && !people.some(isPerson(source));
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.
   // Only with something to walk: a deferred store renders the screen again
@@ -223,7 +238,7 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
     const analysis = (search: WholeSearch, spot: Spot) =>
       ctrl.get(PositionAnalysis, analysisKey(search, spot.line), state);
     const answers: Answers = {
-      replies: removed ? () => NO_GAMES : (spot) => storedReplies(ctrl, source, spot, state),
+      replies: (spot) => storedReplies(ctrl, source, spot, state),
       estimate: (spot) => storedReplies(ctrl, estimateSource(source), spot, state),
       analysis: (spot, ranks) => analysis(searchOf('sketch', ranks), spot),
       patricia: (spot, ranks) => analysis(searchOf('patricia', ranks), spot),
@@ -245,7 +260,7 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
       failed: result.requests.filter(isFailed),
       result,
     };
-  }, [ask, ctrl, removed, state, walk]);
+  }, [ask, ctrl, state, walk]);
 
   const asking = worked?.asking ?? NO_REQUESTS;
   const stockfish = asking.find(({ kind }) => kind === 'sketch' || kind === 'full');
@@ -277,7 +292,6 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
 
 const NO_REQUESTS: readonly Request[] = [];
 const NO_ASKS: readonly RepliesAsk[] = [];
-const NO_GAMES = personReplies([]);
 
 /** The source a request for replies asks in a run from `source`: `estimateSource` for an estimate. */
 const sourceOf = (kind: 'replies' | 'estimate', source: ReplySource) =>

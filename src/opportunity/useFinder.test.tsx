@@ -13,6 +13,7 @@ import {
 } from '@/resources/analysis';
 import { estimateKey, getMaiaShares } from '@/resources/maia';
 import { game, NED, profileOf } from '@/profile/profile.fixture';
+import type { ProfileGames } from '@/profile/profile';
 import { getProfile } from '@/resources/profiles';
 import { listing } from '@/review/review.fixture';
 import type { Settings } from '@/settings/settings';
@@ -327,55 +328,6 @@ describe('useSetupFinder', () => {
     expect(asks).not.toHaveBeenCalled();
     expect(mockShares).not.toHaveBeenCalledWith(1500, after);
   });
-
-  // Ned's one game, from the Stafford on.
-  const theirs = game(
-    'black',
-    'e4',
-    'e5',
-    'Nf3',
-    'Nf6',
-    'Nxe5',
-    'Nc6',
-    'Nxc6',
-    'dxc6',
-    'd3',
-    'Bc5',
-  );
-  const ann = { site: 'lichess', name: 'Ann', level: 1900 } as const;
-  const ned = { site: NED.site, name: NED.name, level: 1500 } as const;
-
-  const store = () =>
-    act(async () => {
-      const { site, name } = NED;
-      controllers[0].setResponse(getProfile, { site, name }, profileOf(theirs));
-    });
-  const ofNed: FinderAsk = { ...ASK, source: NED };
-  /** What Maia is asked for where Ned's game doesn't answer: the replies to 5.d3, at his level. */
-  const atD3 = [NED.rating, [...STAFFORD, 'd2d3']] as const;
-
-  it("reads a person's games until they are removed, whoever is played now, and then Maia alone", async () => {
-    mockPeople = [ann, ned];
-    await render(undefined);
-    await store();
-    await render(ofNed);
-    await analyse(STAFFORD, 'd2d3');
-    expect(mockShares).not.toHaveBeenCalledWith(...atD3);
-
-    // Their games are still in the store, as where another tab removed them.
-    mockPeople = [ann];
-    await render(ofNed);
-    expect(mockShares).toHaveBeenCalledWith(...atD3);
-  });
-
-  it("asks for no removed person's games, which would keep them on the device again", async () => {
-    const asks = jest.spyOn(getProfile, 'fetch');
-    mockPeople = [ann];
-    await render(ofNed);
-    await analyse(STAFFORD, 'd2d3');
-    expect(mockShares).toHaveBeenCalledWith(...atD3);
-    expect(asks).not.toHaveBeenCalled();
-  });
 });
 
 describe('useSetupMeasure', () => {
@@ -456,5 +408,64 @@ describe('useSetupMeasure', () => {
     await measure(undefined);
     await measure(ASK);
     expect(measures.at(-1)).toMatchObject({ whole: false, running: true });
+  });
+
+  describe('against a person', () => {
+    // Ned's one game, from the Stafford on.
+    const sans = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5'];
+    const theirs = profileOf(game('black', ...sans));
+    const ann = { site: 'lichess', name: 'Ann', level: 1900 } as const;
+    const ned = { site: NED.site, name: NED.name, level: 1500 } as const;
+    const store = (profile: ProfileGames) =>
+      act(async () => {
+        const { site, name } = NED;
+        controllers[0].setResponse(getProfile, { site, name }, profile);
+      });
+    const measureNed = () => measure({ ...ASK, source: NED });
+    const waits = { whole: false, running: false };
+
+    it('waits until as many of their games as wanted are loaded, whoever is played now', async () => {
+      mockPeople = [ann, ned];
+      await measure(undefined);
+      await store(theirs);
+      await measureNed();
+      expect(measures.at(-1)).toEqual(waits);
+      expect(mockWatched).toEqual([]);
+
+      await store({ ...theirs, complete: true });
+      expect(measures.at(-1)).toMatchObject({ whole: false, running: true });
+    });
+
+    it('stops once they are removed, and asks for no games of theirs, which would keep them again', async () => {
+      mockPeople = [ned];
+      await measure(undefined);
+      await store({ ...theirs, complete: true });
+      await measureNed();
+      expect(measures.at(-1)!.running).toBe(true);
+
+      // Their games are still in the store, as where another tab removed them.
+      mockPeople = [ann];
+      await measureNed();
+      expect(measures.at(-1)).toEqual(waits);
+
+      await act(async () => root?.unmount());
+      root = undefined;
+      const asks = jest.spyOn(getProfile, 'fetch');
+      await measureNed();
+      expect(measures.at(-1)).toEqual(waits);
+      expect(asks).not.toHaveBeenCalled();
+    });
+
+    it('stays whole though they are removed after', async () => {
+      const walked = { lines: { replies: [] } };
+      jest.spyOn(setups, 'measureSetup').mockReturnValue({ walked, whole: true, requests: [] });
+      mockPeople = [ned];
+      await measure(undefined);
+      await store({ ...theirs, complete: true });
+      await measureNed();
+      mockPeople = [];
+      await measureNed();
+      expect(measures.at(-1)).toEqual({ walked, whole: true, running: false });
+    });
   });
 });
