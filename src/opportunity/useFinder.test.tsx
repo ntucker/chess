@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
+import * as storage from '@/context/storage';
 import type { Uci } from '@/lesson/lesson';
 import {
   type AnalysisEngine,
@@ -12,8 +13,9 @@ import {
   PositionAnalysis,
 } from '@/resources/analysis';
 import { estimateKey, getMaiaShares } from '@/resources/maia';
+import * as load from '@/profile/load';
 import { game, NED, profileOf } from '@/profile/profile.fixture';
-import type { ProfileGames } from '@/profile/profile';
+import { type ProfileGames, profileText } from '@/profile/profile';
 import { getProfile } from '@/resources/profiles';
 import { listing } from '@/review/review.fixture';
 import type { Settings } from '@/settings/settings';
@@ -421,19 +423,36 @@ describe('useSetupMeasure', () => {
         const { site, name } = NED;
         controllers[0].setResponse(getProfile, { site, name }, profile);
       });
-    const measureNed = () => measure({ ...ASK, source: NED });
+    /** Into 5.d3, which his game answers. */
+    const line: Uci[] = [...STAFFORD, 'd2d3'];
+    const measureNed = () => measure({ ...ASK, line, source: NED });
+    /** Neither whole nor under way. */
     const waits = { whole: false, running: false };
 
-    it('waits until as many of their games as wanted are loaded, whoever is played now', async () => {
+    it('loads the games of theirs that are missing first, whoever is played now, and counts them', async () => {
+      const started = { ...theirs, games: [], loaded: { from: 0, to: 0 }, checked: Date.now() };
+      jest.spyOn(storage, 'readStorage').mockReturnValue(profileText(started));
+      const loading = Promise.withResolvers<load.Page>();
+      const asks = jest.spyOn(load, 'askGames').mockReturnValue(loading.promise);
       mockPeople = [ann, ned];
       await measure(undefined);
-      await store(theirs);
+      await store(started);
       await measureNed();
-      expect(measures.at(-1)).toEqual(waits);
+      expect(measures.at(-1)).toMatchObject({ whole: false, running: true });
+      await act(async () => loading.reject(new Error('offline')));
+      expect(measures.at(-1)).toMatchObject({ ...waits, retry: expect.any(Function) });
       expect(mockWatched).toEqual([]);
 
-      await store({ ...theirs, complete: true });
+      const again = Promise.withResolvers<load.Page>();
+      asks.mockReturnValue(again.promise);
+      await act(async () => measures.at(-1)!.retry!());
       expect(measures.at(-1)).toMatchObject({ whole: false, running: true });
+      expect(mockWatched).toEqual([]);
+
+      const page = { games: theirs.games, covers: undefined, last: true };
+      await act(async () => again.resolve(page));
+      expect(measures.at(-1)).toMatchObject({ whole: false, running: true });
+      expect(mockShares).not.toHaveBeenCalledWith(NED.rating, line);
     });
 
     it('stops once they are removed, and asks for no games of theirs, which would keep them again', async () => {

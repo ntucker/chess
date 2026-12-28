@@ -10,6 +10,7 @@ import {
 import { hoversControl } from '@/pointing';
 import { reload } from '@/files/reload';
 import { describeOpponent, opponentEngine } from '@/opponent/opponent';
+import { hasWanted } from '@/profile/load';
 import { type DownloadFailure, useFullStockfishDownload } from '@/resources/download';
 import { useProfile } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
@@ -212,7 +213,7 @@ export function useOpponentDownload(): DiscDownload | undefined {
   if (opponentEngine(opponent).engine === 'stockfish-full' && download && !download.failure) {
     return { label: 'Full Stockfish', percent: download.percent };
   }
-  if (!profile || profile.complete || profile.games.length >= profile.wanted) return undefined;
+  if (!profile || hasWanted(profile)) return undefined;
   const { name, games, wanted } = profile;
   return { label: `${name}'s games`, percent: Math.floor((100 * games.length) / wanted) };
 }

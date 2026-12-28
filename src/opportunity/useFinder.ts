@@ -1,8 +1,8 @@
-import { useController } from '@data-client/react';
+import { useController, useLoading } from '@data-client/react';
 import { INITIAL_FEN } from 'chessops/fen';
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 
-import { useHeldState } from '@/context/inFront';
+import { useHeldState, useInFront } from '@/context/inFront';
 import { useNeedsPatricia, useNeedsStockfish } from '@/engine/demand';
 import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
@@ -16,7 +16,7 @@ import {
   useSearch,
   type WholeSearch,
 } from '@/resources/analysis';
-import { useProfile } from '@/resources/profiles';
+import { useProfile, useProfileLoading } from '@/resources/profiles';
 import {
   forgetRepliesError,
   type RepliesAsk,
@@ -140,9 +140,9 @@ export interface SetupMeasureRun {
  * fill in (`walked`). On a phone a whole guide is about 50 searches and 12
  * explorer requests, some minutes. Once `whole` it stays as it is while `ask`
  * asks for the same set-up. Pass no `ask` once the set-up's lines are kept:
- * nothing is asked for. Against a person, it waits until their games are here
- * (`useIsHere`): a saved set-up's whole measure replaces what it was saved
- * with, so one made without them would lose their counts.
+ * nothing is asked for. Against a person, it first loads their games
+ * (`useSourceGames`): a saved set-up's whole measure replaces what it was
+ * saved with, so one made without them would lose their counts.
  *
  * ```ts
  * const run = useSetupMeasure(open ? { line, side: 'black', source } : undefined);
@@ -165,34 +165,43 @@ export function useSetupMeasure(ask: FinderAsk | undefined): SetupMeasureRun {
     readonly measure: ReturnType<typeof measureSetup>;
   }>();
   const ended = done && done.of === kept ? done.measure : undefined;
-  const isHere = useIsHere(ask?.source);
-  const { result, running, retry } = useStoreWalk(
-    isHere && !ended ? kept : undefined,
-    measureNearestFirst,
-  );
+  const games = useSourceGames(ended ? undefined : ask?.source);
+  const walk = useStoreWalk(games.whole && !ended ? kept : undefined, measureNearestFirst);
+  const { result } = walk;
   if (result?.whole) setDone({ of: kept, measure: result });
   const measure = ended ?? result;
   return {
     setup: measure?.setup,
     walked: measure?.walked,
     whole: measure?.whole ?? false,
-    running,
-    retry,
+    running: games.running || walk.running,
+    retry: games.retry ?? walk.retry,
   };
 }
 
 /**
- * Whether the games `source` counts are on the device: a person's once as many
- * as wanted are loaded, and not once the learner has removed them; their games
- * aren't asked for then, which would keep them on the device again
- * (`getProfile`). Any other source is asked position by position.
+ * The games `source` counts, `whole` once they are all on the device, as many
+ * as are wanted of a person's: while the screen is in front, the ones missing
+ * load, whoever is played now. Never whole once the learner has removed that person, whom asking for their
+ * games would keep on the device again (`getProfile`). Any other source has
+ * none to load: it is asked position by position.
  */
-function useIsHere(source: ReplySource | undefined): boolean {
+function useSourceGames(
+  source: ReplySource | undefined,
+): Pick<SetupMeasureRun, 'whole' | 'running' | 'retry'> {
   const { people } = useSettings();
   const person = source?.from === 'person' ? source : undefined;
   const kept = person && people.find(isPerson(person));
   const profile = useProfile(kept && { site: kept.site, name: kept.name });
-  return !person || (!!profile && hasWanted(profile));
+  const whole = !person || (!!profile && hasWanted(profile));
+  const loads = useInFront() && !whole;
+  const { loading, error, retry } = useProfileLoading(loads ? profile : undefined);
+  const [askAgain, asking] = useLoading(retry);
+  return {
+    whole,
+    running: loading || asking,
+    retry: error ? () => void askAgain() : undefined,
+  };
 }
 
 /** `measureSetup` asking for the answers nearest the set-up first (`nearestFirst`). */
