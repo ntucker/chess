@@ -387,8 +387,9 @@ function Row({
   const { move, san, engine } = candidate;
   const tone = toneColors[candidateTone(candidate, main, opportunity)];
   // The board marks Stockfish's best, the top move listed beside the guide's.
-  const hollow =
-    candidate.rare || added || neverPlayed(candidate) || (engine && !main && !topEngine);
+  // A reply the person played against never plays is dimmed.
+  const unplayed = neverPlayed(candidate);
+  const hollow = candidate.rare || added || unplayed || (engine && !main && !topEngine);
   const point = () => onPoint(move.uci);
   // All worked out in one call before the hooks, and only read after them: the React
   // Compiler keeps nothing that a hook call splits, and a list draws again at each depth.
@@ -436,10 +437,11 @@ function Row({
           <MaybeTip tip={stepPart.tip} style={STATIC.tipped}>
             <Text
               role="caption"
+              tone={unplayed ? 'secondary' : undefined}
               numberOfLines={1}
               style={[
                 styles.step,
-                { color: color.tones.success.text },
+                !unplayed && { color: color.tones.success.text },
                 stepPart.tip && TIPPED_TEXT,
               ]}
             >
@@ -511,7 +513,7 @@ function Row({
             <View style={styles.title}>
               <Text
                 role="body"
-                tone={count?.games === 0 ? 'secondary' : undefined}
+                tone={unplayed ? 'secondary' : undefined}
                 style={styles.san}
                 {...SHRINK_TO_LINE}
               >
