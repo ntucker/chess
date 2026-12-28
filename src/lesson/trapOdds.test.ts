@@ -242,19 +242,24 @@ describe('trapOdds', () => {
     // A band's share is of no one's games.
     expect(onceOf(after([reply(NC6, 'Bc4', 1 / 9, 'A')]))).toEqual([undefined, undefined]);
 
-    // The way there was played once, whatever is played most after it.
+    // The way there was played once, however others go on from it.
     const afterBb5 = [...NC6, 'Bb5'];
+    const afterA6 = [...afterBb5, 'a6'];
+    const way = [theirs(NC6, 'Bb5', 1), choice(afterBb5, 'a6'), choice(afterBb5, 'Nf6')];
     const later = after([
-      theirs(NC6, 'Bb5', 1),
-      choice(afterBb5, 'a6'),
-      choice(afterBb5, 'Nf6'),
-      reply([...afterBb5, 'a6'], 'Bxc6', 0.5, 'A'),
-      reply([...afterBb5, 'Nf6'], 'O-O', 0.25, 'B'),
+      ...way,
+      reply(afterA6, 'Bxc6', 0.5, 'A'),
+      reply(afterA6, 'O-O', 0.25, 'B'),
+      reply(afterA6, 'Ba4', 0.1, 'B'),
+      reply([...afterBb5, 'Nf6'], 'O-O', 0.25, 'C'),
     ]);
-    expect(onceOf(later)).toEqual([true, true]);
+    expect(onceOf(later)).toEqual([true, true, true]);
+    // A reply nobody plays changes nothing.
+    const none = [reply(NC6, 'd4', 0, 'A'), reply(afterA6, 'Bxc6', 0.5, 'A')];
+    expect(onceOf(after([...way, ...none]))).toEqual([true, true]);
     // Counted from the reply on, whose heading says it was played once.
     expect(later.branches[0].options.map(onceOf)).toEqual([
-      [undefined, undefined],
+      [undefined, undefined, undefined],
       [undefined, undefined],
     ]);
   });

@@ -1,4 +1,5 @@
 import { useTheme } from '@reactive/silk-native';
+import type { ComponentProps } from 'react';
 
 import { shareText } from '@/analysis/quality';
 import { Icon } from '@/components/Icon';
@@ -15,11 +16,13 @@ export const PLAYED_ONCE = {
   // Short, since the count beside it says "1 of 9" and a phone's row is narrow.
   text: 'May not repeat it',
   tip: 'Played in only one of their games, so next time they may play something else',
+  /** Of a chance that rests on such a move (`Trapped.once`). */
+  chanceTip:
+    'Rests on a move they played in only one of their games, so next time they may play something else',
 } as const;
 
-/** Said of a chance that rests on one game of a person's (`Trapped.once`). */
-export const ONCE_TIP =
-  'Counted from only one of their games, so next time they may play something else';
+/** `text`, read aloud with what a move played once means. */
+export const spokenOnce = (text: string) => `${text}, ${PLAYED_ONCE.text.toLowerCase()}`;
 
 /** Whether the person played against played a move in one game only. */
 export const playedOnce = (share: CountedShare) => personCount(share)?.games === 1;
@@ -36,7 +39,7 @@ export function spokenPlayed(played: CountedShare): string | undefined {
   const count = personCount(played);
   if (!count) return played.share === undefined ? undefined : `${shareText(played.share)} of games`;
   const text = gameCountText(count);
-  return playedOnce(played) ? `${text}, ${PLAYED_ONCE.text.toLowerCase()}` : text;
+  return playedOnce(played) ? spokenOnce(text) : text;
 }
 
 /** The mark of a move `played` once by the person played against, its tooltip saying why; none for any other. */
@@ -45,10 +48,15 @@ export const OnceMark = ({ played }: { readonly played?: CountedShare }) =>
 
 /** The mark of what rests on a single game of a person's, `tip` saying what. */
 export function DoubtMark({ tip }: { readonly tip: string }) {
-  const { color } = useTheme().theme.semantic;
   return (
     <Tip tip={tip}>
-      <Icon name={PLAYED_ONCE.icon} size={14} color={color.tones.accent.text} />
+      <DoubtIcon size={14} />
     </Tip>
   );
+}
+
+/** `DoubtMark` for a caller with a tooltip of its own. */
+export function DoubtIcon({ size, style }: Pick<ComponentProps<typeof Icon>, 'size' | 'style'>) {
+  const { color } = useTheme().theme.semantic;
+  return <Icon name={PLAYED_ONCE.icon} size={size} color={color.tones.accent.text} style={style} />;
 }

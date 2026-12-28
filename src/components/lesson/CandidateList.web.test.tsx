@@ -972,7 +972,7 @@ describe('CandidateList', () => {
       const marks = (opens: TrapOdds) =>
         opened(opens)
           .join(' ')
-          .match(/Counted from only one of their games/g)?.length ?? 0;
+          .match(/only one of their games/g)?.length ?? 0;
       const one = { ...A, once: true } as const;
       const option = { ...BC5, traps: [one, { ...B, once: true }] } as const;
       // The row's own mark covers all it opens to.
@@ -984,12 +984,17 @@ describe('CandidateList', () => {
       expect(marks(odds(0.21, '...Bc5', option.traps))).toBe(2);
       const single = { ...option, traps: [one], once: true } as const;
       expect(marks(odds(0.21, undefined, [A, B], [{ options: [single, H5] }]))).toBe(1);
+      // A reply played once, whose options count from there on.
+      const reply = { move: 'Be2', share: 1 / 3, ofGames: 3 };
+      const split = odds(0.1, undefined, [A, B], [{ reply, options: [BC5] }]);
+      expect(marks(split)).toBe(1);
+      expect(marks({ ...split, once: true })).toBe(0);
     });
 
     it("heads a person's reply with its count in their games", () => {
-      const reply = { move: 'Be2', share: 1 / 3, ofGames: 3 };
+      const reply = { move: 'Be2', share: 2 / 3, ofGames: 3 };
       const after = odds(0.1, undefined, [A, B], [{ reply, options: [BC5, H5] }]);
-      expect(opened(after)[0]).toContain('After Be2 (played in 1 of their 3 games) If you play');
+      expect(opened(after)[0]).toContain('After Be2 (played in 2 of their 3 games) If you play');
     });
 
     it('scrolls an opened row into view, but not one the list comes back with', () => {

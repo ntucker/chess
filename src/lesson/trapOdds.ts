@@ -23,7 +23,7 @@ export interface OddsMove extends Move, Pick<CountedShare, 'ofGames'> {
 /** How often something happens. */
 interface Chance {
   readonly chance: number;
-  /** It rests on a single game of the person played against, who may not repeat it. */
+  /** It rests on a move the person played against played in one game, who may not repeat it. */
   readonly once?: true;
 }
 
@@ -70,17 +70,16 @@ const LEAST_SHARE = 0.01;
 /** Games on their way through the guide. */
 interface Flow {
   readonly share: number;
-  /** The most of one person's games it can stand for: as many as the least played move on the way. */
-  readonly games: number;
+  /** The moves one person played once that all of them go through: without that game, none would. */
+  readonly once: readonly OddsMove[];
 }
 
-/** All games, where nothing is counted yet. */
-const ALL_GAMES: Flow = { share: 1, games: Infinity };
+const ALL_GAMES: Flow = { share: 1, once: [] };
 
 /** The part of `flow` that plays `move`. */
 const through = (flow: Flow, move: OddsMove): Flow => ({
   share: flow.share * move.share,
-  games: Math.min(flow.games, personCount(move)?.games ?? Infinity),
+  once: personCount(move)?.games === 1 ? [...flow.once, move] : flow.once,
 });
 
 /** A turn where the learner picks their next move, and how often games get there. */
@@ -127,6 +126,7 @@ export function trapOdds(
       for (const [at, flow] of games) {
         const here = movesAt(at);
         for (const move of isLearners(here) ? choicesAt({ at, ply }).slice(0, 1) : here) {
+          if (!move.share) continue;
           if (move.trap !== undefined) add(trapped, move.trap, through(flow, move));
           else if (worth(move, ply) > 0) add(next, move.to, through(flow, move));
         }
@@ -190,20 +190,20 @@ function nextTurns(moves: readonly OddsMove[], to: PositionKey): Turn[] {
     .map((reply) => ({ at: reply.to, ply: 2, share: reply.share, reply }));
 }
 
-/** `trapped`, the games that fall into each trap by name, as a whole. */
+/** `trapped`, the games that fall into each trap by name, some into one, as a whole. */
 function addedUp(trapped: ReadonlyMap<string, Flow>): Trapped {
   const falling = [...trapped]
     .filter(([, { share }]) => share > 0)
     .sort(([, a], [, b]) => b.share - a.share);
   return {
-    ...chanceOf(falling.reduce((sum, [, flow]) => plus(sum, flow), NO_GAMES)),
+    ...chanceOf(falling.map(([, flow]) => flow).reduce(plus)),
     traps: falling.map(([name, flow]) => ({ name, ...chanceOf(flow) })),
   };
 }
 
-const chanceOf = ({ share, games }: Flow): Chance => ({
+const chanceOf = ({ share, once }: Flow): Chance => ({
   chance: share,
-  ...(games === 1 && { once: true }),
+  ...(once.length > 0 && { once: true }),
 });
 
 /** Whether `moves`, all those of one position, are the learner's: one side moves there. */
@@ -212,9 +212,12 @@ const isLearners = (moves: readonly OddsMove[]) => moves[0]?.chosen ?? false;
 /** `uci`, played at `at`, as text names it: "...Bc5". */
 const named = (at: PositionKey, uci: Uci) => unnumberedMove(sanAt(at, uci), keyTurn(at));
 
-const NO_GAMES: Flow = { share: 0, games: 0 };
+const plus = (a: Flow, b: Flow): Flow => ({
+  share: a.share + b.share,
+  once: a.once.filter((move) => b.once.includes(move)),
+});
 
-const plus = (a: Flow, b: Flow): Flow => ({ share: a.share + b.share, games: a.games + b.games });
-
-const add = <K>(map: Map<K, Flow>, key: K, flow: Flow) =>
-  map.set(key, plus(map.get(key) ?? NO_GAMES, flow));
+const add = <K>(map: Map<K, Flow>, key: K, flow: Flow) => {
+  const before = map.get(key);
+  map.set(key, before ? plus(before, flow) : flow);
+};
