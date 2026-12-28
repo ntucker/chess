@@ -63,9 +63,9 @@ export interface StudySource {
    * where it starts (`Comment.trapStart`).
    */
   readonly trapStarts?: Readonly<Record<string, string>>;
-  /** Side lines the study plays that the lesson leaves out (`withoutLines`), by their moves in SAN from the start. */
+  /** Side lines the study plays that the lesson leaves out (`withoutLines`), by their moves in SAN from the start, without + or #. */
   readonly leave?: readonly string[];
-  /** Comments the lesson leaves out (`withoutComments`), each by the moves in SAN from the start to the one it is on. */
+  /** Comments the lesson leaves out (`withoutComments`), each by the moves to the one it is on, written as in `leave`. */
   readonly unsaid?: readonly string[];
 }
 
@@ -2229,6 +2229,14 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         },
         ...onlyChapters(RAIDMAX_TENNISON_CHAPTERS),
         replays: true,
+        // A count of replies this guide exceeds, a queen move it doesn't book, a bishop and pawn
+        // 6...Qc8 does save, and a retreat read as a capture.
+        unsaid: [
+          'e4 d5 Nf3 dxe4 Ng5',
+          'e4 d5 Nf3 dxe4 Ng5 Bf5 Nc3 Nf6',
+          'e4 d5 Nf3 dxe4 Ng5 Bf5 Nc3 Nf6 d3 exd3 Qf3',
+          'e4 d5 Nf3 dxe4 Ng5 Qd5 d3 exd3 Bxd3 Qe5 Be3 Qxb2 Nd2 Nc6 O-O Nf6 Nc4 Qc3',
+        ],
       },
       {
         study: 'dI0gYVDA',
@@ -2379,6 +2387,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           url: 'https://lichess.org/study/aRy34SSg',
         },
         ...onlyChapters(SNANDOR_BLACKMAR_CHAPTERS),
+        // It names the wrong square for the fork: c2 instead of c7.
+        unsaid: ['d4 d5 e4 dxe4 Nc3 Nf6 f3 e5 dxe5 Qxd1 Kxd1 Nfd7 Nd5 Na6 Bxa6'],
       },
       {
         study: 'KqQ70LZw',

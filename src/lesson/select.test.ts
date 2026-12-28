@@ -4,7 +4,7 @@ import { makeUci } from 'chessops/util';
 
 import { parsePositionKey } from '@/game/replay';
 
-import type { Lesson, PositionKey } from './lesson';
+import type { Lesson, PositionKey, Risk } from './lesson';
 import { impliedEnds } from './impliedEnds';
 import {
   ADVANCE,
@@ -33,6 +33,7 @@ import {
   lineKeys,
   lineVariation,
   lineVariationId,
+  mainCandidate,
   nameWithin,
   opponentBand,
   shareSource,
@@ -72,6 +73,27 @@ describe('candidates', () => {
     // 1400 band: e5 960, exd5 820, Nc3 690, Nd2 280; 1000 band: exd5 620 leads.
     expect(ucis(SAMPLE, key, 2)).toEqual(['e4e5', 'e4d5', 'b1c3', 'b1d2']);
     expect(ucis(SAMPLE, key, 0)).toEqual(['e4d5', 'e4e5', 'b1c3', 'b1d2']);
+  });
+
+  it("keeps a choice guide's order, with the real counts", () => {
+    const tennison = readShippedLesson('tennison-gambit');
+    const fourth = keyAfter('e4', 'd5', 'Nf3', 'dxe4', 'Ng5', 'Nf6');
+    const rows = candidates(tennison, fourth, 3);
+    expect(rows.slice(0, 2).map(({ san, move }) => [san, move.risk])).toEqual([
+      ['Bc4', 'safe'],
+      ['d3', 'sharp'],
+    ]);
+    expect(rows[0].share).toBeLessThan(rows[1].share!);
+    expect(mainCandidate(rows)?.san).toBe('Bc4');
+  });
+
+  it('goes by the games where the study leaves one of its moves unrated', () => {
+    const rated = (risks: readonly (Risk | undefined)[]) =>
+      withMoves(SAMPLE, key, (moves) =>
+        moves.map((move, i) => ({ ...move, book: i < risks.length, risk: risks[i] })),
+      );
+    expect(ucis(rated(['safe', 'sharp']), key, 0)[0]).toBe('e4e5');
+    expect(ucis(rated(['safe', undefined]), key, 0)[0]).toBe('e4d5');
   });
 
   it("gives each move its share of the band's games, and what its row shows", () => {

@@ -341,13 +341,32 @@ describe('withoutComments', () => {
     ]);
   });
 
-  it('refuses a line no chapter comments on', () => {
+  it('drops a comment in a side line only, keeping the same move elsewhere', () => {
+    const [kept] = withoutComments(
+      parseStudy(
+        chapter('Lines', '1. e4 e5 ( 1... c5 2. Nf3 { Open. } ) 2. Nf3 { Calm. } *'),
+        () => true,
+      ),
+      ['e4 c5 Nf3'],
+    );
+    const said = [...chapterMoves(kept)].filter(({ san }) => san === 'Nf3');
+    expect(said.map(({ parent, comment }) => [parent?.san, comment])).toEqual(
+      expect.arrayContaining([
+        ['e5', 'Calm.'],
+        ['c5', ''],
+      ]),
+    );
+    expect(said).toHaveLength(2);
+  });
+
+  it.each(['d4 d5 c4 c6', 'd4 d5 c4'])('refuses %s, which no chapter comments on', (line) => {
+    const uncommented = pgn.replace('{ Space. }', '');
     expect(() =>
       withoutComments(
-        parseStudy(pgn, () => true),
-        ['d4 d5 c4 c6'],
+        parseStudy(uncommented, () => true),
+        [line],
       ),
-    ).toThrow('No chapter comments on d4 d5 c4 c6');
+    ).toThrow(`No chapter comments on ${line}`);
   });
 });
 
