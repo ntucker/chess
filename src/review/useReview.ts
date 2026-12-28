@@ -348,7 +348,8 @@ function useGuideList({
   const index = use(LessonIndexContext);
   const settings = useSettings();
   const { opponent } = settings;
-  const profile = useProfile(settings.profile);
+  // The person played against is no rival of the other side's lesson: its rivals are the learner.
+  const profile = useProfile(lesson?.side === learner ? settings.profile : undefined);
   // The position the move was played in, `plies[at]`, and the moves to it.
   const at = Math.max(ply - 1, 0);
   const line = useMemo(() => moves.slice(0, at), [moves, at]);
