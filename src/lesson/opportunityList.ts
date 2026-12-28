@@ -14,6 +14,7 @@ import {
   savedOutline,
 } from '@/opportunity/saved';
 import type { ReplySource } from '@/opportunity/walk';
+import { type LineLeft, lineLeft } from '@/profile/lesson';
 import type { Mark, MarkedPositions } from '@/progress/progress';
 
 import type { Lesson, PositionKey, Uci } from './lesson';
@@ -43,6 +44,8 @@ export interface OpportunityRow {
   readonly meters: MeterValues;
   /** How often its likeliest mistake is played. */
   readonly mistake?: CountedShare;
+  /** Where its line leaves the games of the person played against, so that none gets there. */
+  readonly left?: LineLeft;
   readonly mark?: Mark;
   /** A guided set-up's outline, whose line the row reads as cause and effect. */
   readonly outline?: GuideOutline;
@@ -118,8 +121,8 @@ function listing<Row extends OpportunityRow>(row: Row, own: OwnSetup | undefined
  * A lesson's own rows, for its mistakes still ahead after `line`, against
  * `band`: its measured set-ups, best first, each with those further down its
  * guide set in under it, then its marked mistakes no set-up holds, best
- * first. The two parts rank apart. Each row replays its line, so a big
- * lesson's take a moment.
+ * first. The two parts rank apart, and what a person's games never get to goes
+ * last. Each row replays its line, so a big lesson's take a moment.
  */
 export function lessonRows(
   lesson: Lesson,
@@ -130,17 +133,27 @@ export function lessonRows(
   const ranked = lessonOpportunities(lesson, band, line);
   const marks = opportunityMarks(lesson, progress, ranked);
   const setups = ranked.setups.map((setup, i) =>
-    measuredRow(setup, marks.setups[i], guideOutline(lesson, setup.key, band)),
+    withLeft(
+      lesson,
+      setup.line,
+      measuredRow(setup, marks.setups[i], guideOutline(lesson, setup.key, band)),
+    ),
   );
-  return [
-    ...nestRows(setups),
-    ...ranked.mistakes.map((mistake, i) => ({
-      ...mistakeRow(mistake, marks.mistakes[i]),
-      nested: [],
-      further: 0,
-    })),
-  ];
+  const mistakes = ranked.mistakes.map((mistake, i) => ({
+    ...withLeft(lesson, mistake.line.slice(0, -1), mistakeRow(mistake, marks.mistakes[i])),
+    nested: [],
+    further: 0,
+  }));
+  const rows: readonly LessonRow[] = [...nestRows(setups), ...mistakes];
+  return [...rows.filter((row) => !isLeft(row)), ...rows.filter(isLeft)];
 }
+
+/** Whether a row, with all set in under it, is off the games of the person played against. */
+const isLeft = ({ left, nested }: LessonRow) => !!left && nested.every((child) => child.left);
+
+/** `row`, with where its `line` leaves the person's games if none gets there. */
+const withLeft = (lesson: Lesson, line: readonly Uci[], row: OpportunityRow): OpportunityRow =>
+  row.meters.reach === 0 ? { ...row, left: lineLeft(lesson, line) } : row;
 
 /**
  * A measured set-up as a row: a press opens its guide where the lesson

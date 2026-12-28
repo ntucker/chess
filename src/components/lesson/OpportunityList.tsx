@@ -26,6 +26,7 @@ import {
   opportunityRows,
   type OpportunityRows,
 } from '@/lesson/opportunityList';
+import { personCount } from '@/lesson/share';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
 import { type OwnSetup, type SavedSetup, sourceId, sourceShares } from '@/opportunity/saved';
@@ -41,7 +42,7 @@ import { plural } from '@/words';
 import { GuideCaption, spokenCause, STOPPED_SHORT } from './OpportunityGuide';
 import { COLUMNS, MATE_MARK, Meters, metersRow, spokenMeters } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
-import { OnceMark, spokenPlayed } from './PlayedCount';
+import { DoubtMark, PLAYED_ONCE, spokenPlayed } from './PlayedCount';
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
@@ -57,8 +58,10 @@ interface Props {
   readonly progress: MarkedPositions;
   /** Whose games the counts are (`bandPlayers`), for the heading's tooltip. */
   readonly players: string | undefined;
-  /** The counts are first those of the person played against (`personLesson`): rows they never play into are dimmed. */
-  readonly byPerson: boolean;
+  /** The person played against, whose games count first (`personLesson`). */
+  readonly person?: string;
+  /** Why none of the person's games counts from the board on, where none does. */
+  readonly unmet?: string;
   /** The learner picks a row: the game opens it. */
   readonly onOpen: OpenOpportunity;
   /**
@@ -150,7 +153,8 @@ export function OpportunityList({
   line,
   progress,
   players,
-  byPerson,
+  person,
+  unmet,
   onOpen,
   onGuide,
   previewed,
@@ -171,7 +175,6 @@ export function OpportunityList({
   const actions: RowActions = {
     styles,
     density,
-    byPerson,
     previewed,
     onOpen,
     onGuide,
@@ -212,7 +215,8 @@ export function OpportunityList({
     <PointingArea onLeave={onPreviewEnd} style={compact ? undefined : STATIC.fill}>
       <Stack style={compact ? STATIC.compact : [labelled, STATIC.fill]}>
         <View style={[STATIC.line, STATIC.headWrap]}>
-          <ListHeading players={players} />
+          <ListHeading players={players} person={unmet ? undefined : person} />
+          {unmet ? <DoubtMark tip={unmet} /> : null}
           {anyRow ? <ColumnHeads styles={styles} /> : null}
         </View>
         {compact ? (
@@ -252,9 +256,9 @@ export function OpportunityPlaceholder() {
 }
 
 /** The list's heading, its tip saying what the list holds. */
-function ListHeading({ players }: { readonly players?: string }) {
+function ListHeading({ players, person }: Partial<Pick<Props, 'players' | 'person'>>) {
   return (
-    <HeadingTip tip={listTip(players)} style={STATIC.heading}>
+    <HeadingTip tip={listTip(countedPlayers(players, person))} style={STATIC.heading}>
       <Eyebrow>Opportunities</Eyebrow>
     </HeadingTip>
   );
@@ -401,6 +405,14 @@ function sourceChip(source: ReplySource): { readonly label: string; readonly tip
   };
 }
 
+/** Whose games the list counts, in words: `players`, or the `person`'s first. */
+const countedPlayers = (players: string | undefined, person: string | undefined) =>
+  person === undefined
+    ? players
+    : [`${person}, by their own games`, players]
+        .filter(Boolean)
+        .join(' and, where they have none, ');
+
 /** What the list ranks, against `players` where counted; each meter's column says what it shows (`COLUMNS`). */
 const listTip = (players: string | undefined) =>
   `The traps the guide sets for the opponent that the board can still reach${
@@ -432,6 +444,18 @@ function ColumnHeads({ styles }: { readonly styles: Styles }) {
 /** No rows, the same each render. */
 const NONE: readonly LessonRow[] = [];
 
+/** Said of a row that a person's only game from there passed by. */
+const OTHER_ONCE =
+  'They played something else in their only game from there, so next time they may play into this';
+
+/** What of a row rests on a single game of the person played against, as its mark says; undefined where nothing does. */
+function doubtOf({ mistake, left }: OpportunityRow): string | undefined {
+  if (left) return left.games === 1 ? OTHER_ONCE : undefined;
+  const count = mistake && personCount(mistake);
+  if (count?.games === 1) return PLAYED_ONCE.tip;
+  return count?.of === 1 ? OTHER_ONCE : undefined;
+}
+
 /** What pressing a row that opens a guide does, for screen readers. */
 const OPENS_GUIDE = 'Opens its lines';
 
@@ -441,7 +465,7 @@ const OPENS_GUIDE = 'Opens its lines';
  */
 type RowActions = Pick<
   Props,
-  'density' | 'byPerson' | 'previewed' | 'onOpen' | 'onGuide' | 'onPreview' | 'onPreviewEnd'
+  'density' | 'previewed' | 'onOpen' | 'onGuide' | 'onPreview' | 'onPreviewEnd'
 > &
   Pick<SavedProps, 'onUnsave'> &
   Pick<FinderProps, 'onSave'> & {
@@ -465,7 +489,6 @@ function Row({
   actions: {
     styles,
     density,
-    byPerson,
     previewed,
     onOpen,
     onGuide,
@@ -482,7 +505,8 @@ function Row({
   readonly indented?: boolean;
 }) {
   const { color } = useTheme().theme.semantic;
-  const { key, move, name, leadIn, meters, mistake, mark, setup, outline, own, press } = row;
+  const { key, move, name, leadIn, meters, mistake, left, mark, setup, outline, own, press } = row;
+  const doubt = doubtOf(row);
   const { mates } = setup;
   const bookmark =
     own &&
@@ -516,6 +540,7 @@ function Row({
           outline ? spokenCause(outline) : leadIn,
           ...spokenMeters(meters),
           mistake?.ofGames !== undefined && `mistake played in ${spokenPlayed(mistake)}`,
+          doubt === OTHER_ONCE && doubt,
           mates && 'punished with mate',
           mark && SPOKEN_MARKS[mark],
         ]
@@ -542,7 +567,7 @@ function Row({
               <Text
                 role="body"
                 numberOfLines={2}
-                tone={byPerson && meters.reach === 0 ? 'secondary' : undefined}
+                tone={left && left.games > 1 ? 'secondary' : undefined}
                 style={STATIC.shrink}
               >
                 {name ?? <Notation>{move}</Notation>}
@@ -568,7 +593,7 @@ function Row({
                 </Text>
               ) : null}
             </View>
-            <OnceMark played={mistake} />
+            {doubt ? <DoubtMark tip={doubt} /> : null}
           </View>
         </View>
       </Pressable>

@@ -156,7 +156,7 @@ function mount(props: Partial<Props>) {
               line={BOARD}
               progress={UNTOUCHED}
               players="Lichess players rated 1400–1599"
-              byPerson={false}
+
               onOpen={() => {}}
               onGuide={() => {}}
               onPreview={() => {}}
@@ -272,7 +272,8 @@ describe('OpportunityList', () => {
 
   it('dims what the person played against never plays into, and nothing without one', () => {
     // Ned has only ever played 5.d3 there, so no other fifth move leads him to a trap.
-    const lesson = personLesson(STAFFORD, [game('white', ...BC5)]);
+    const toTrap = game('white', ...BC5);
+    const lesson = personLesson(STAFFORD, [toTrap, toTrap]);
     const names = (props: Partial<Props>) =>
       render(props, (host) =>
         rowsIn(host).map((row) => {
@@ -282,13 +283,34 @@ describe('OpportunityList', () => {
           return { never, color: getComputedStyle(name).color };
         }),
       );
-    const his = names({ lesson, byPerson: true });
+    const his = names({ lesson, person: 'Ned' });
     const colors = (rows: typeof his, never: boolean) =>
       new Set(rows.filter((row) => row.never === never).map(({ color }) => color));
     expect([colors(his, true).size, colors(his, false).size]).toEqual([1, 1]);
     expect(colors(his, true)).not.toEqual(colors(his, false));
-    const anyones = names({ lesson });
-    expect(colors(anyones, true)).toEqual(colors(anyones, false));
+    expect(new Set(names({}).map(({ color }) => color)).size).toBe(1);
+  });
+
+  it('keeps what a single game of theirs passed by in doubt', () => {
+    const lesson = personLesson(STAFFORD, [game('white', ...BC5)]);
+    const doubt = 'only game from there';
+    const never = (props: Partial<Props>) =>
+      labels(props).filter((label) => label!.includes('set up in 0% of games'));
+    const once = never({ lesson, person: 'Ned' });
+    expect(once.length).toBeGreaterThan(0);
+    for (const label of once) expect(label).toContain(doubt);
+    const toTrap = game('white', ...BC5);
+    const twice = never({ lesson: personLesson(STAFFORD, [toTrap, toTrap]), person: 'Ned' });
+    for (const label of twice) expect(label).not.toContain(doubt);
+  });
+
+  it("names the person's games in its tip, or says why none counts from the board on", () => {
+    expect(text({ person: 'Ned' })).toContain(
+      'against Ned, by their own games and, where they have none, Lichess players rated 1400–1599',
+    );
+    const unmet = text({ person: 'Ned', unmet: 'Ned never plays 1...e5 (0 of 12 games).' });
+    expect(unmet).toContain('Ned never plays 1...e5');
+    expect(unmet).not.toContain('by their own games');
   });
 
   it("opens a row's opportunity, its line, when it is pressed", () => {

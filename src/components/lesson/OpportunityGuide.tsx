@@ -9,7 +9,7 @@ import { FOLD_TOGGLE, FoldBranch, type Folding } from '@/components/FoldTree';
 import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
 import { useSpokenHint } from '@/components/SpokenHint';
-import { Tip } from '@/components/Tip';
+import { HeadingTip, Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
 import type { Branch } from '@/lesson/guideWalk';
@@ -101,6 +101,8 @@ export type OpenedOpportunity = Frame & (Whole | Branches);
 type Props = OpenedOpportunity & {
   /** The opponent's color, whose replies the guide lists. */
   readonly opponent: Color;
+  /** The person played against, whose replies they are where they have games. */
+  readonly person?: string;
   readonly density: Density;
 };
 
@@ -170,10 +172,20 @@ function RowsCard({
 }
 
 /** Heads the opponent's replies, saying so where the set-up traps none of them. */
-function RepliesHead({ opponent, noTrap }: { readonly opponent: Color; readonly noTrap: boolean }) {
+function RepliesHead({
+  opponent,
+  person,
+  noTrap,
+}: Pick<Props, 'opponent' | 'person'> & { readonly noTrap: boolean }) {
   return (
     <>
-      <Section label={`${colorName(opponent)}'s replies`} />
+      <Section
+        label={`${person ?? colorName(opponent)}'s replies`}
+        tip={
+          person &&
+          `A count like 8/9 is of ${person}'s own games. A percentage is of other players', where ${person} has no game.`
+        }
+      />
       {noTrap ? (
         <Text role="bodySm" tone="secondary" style={styles.noTrap}>
           No trap found on a closer look.
@@ -188,12 +200,13 @@ function PracticeReplies({
   replies,
   noTrap,
   opponent,
+  person,
   density,
-}: Pick<Branches, 'replies' | 'noTrap'> & Pick<Props, 'opponent' | 'density'>) {
+}: Pick<Branches, 'replies' | 'noTrap'> & Pick<Props, 'opponent' | 'person' | 'density'>) {
   const markSlot = replies.some(({ mark }) => mark);
   return (
     <RowsCard density={density}>
-      <RepliesHead opponent={opponent} noTrap={noTrap} />
+      <RepliesHead opponent={opponent} person={person} noTrap={noTrap} />
       {replies.map((reply) => (
         <BranchRow key={reply.id} reply={reply} markSlot={markSlot} />
       ))}
@@ -215,6 +228,7 @@ function PracticeReplies({
 function GuideTree({
   guide,
   opponent,
+  person,
   place,
   marks,
   familyOf,
@@ -223,7 +237,7 @@ function GuideTree({
   onPreview,
   onPreviewEnd,
   density,
-}: Whole & Pick<Props, 'opponent' | 'density'>) {
+}: Whole & Pick<Props, 'opponent' | 'person' | 'density'>) {
   // Whether the rows show their family chips: a render after the tree mounts, so it draws before
   // its families are worked out, which takes a big lesson a moment (`rowFamily`).
   // This hook stays above the values the rows are made of: the React Compiler can't keep a value
@@ -263,7 +277,7 @@ function GuideTree({
       <RowsCard density={density}>
         <Section label="Get there" />
         <RouteRow guide={guide} here={place.route} onJump={onJump} previewing={previewing} />
-        <RepliesHead opponent={opponent} noTrap={!guide.cause} />
+        <RepliesHead opponent={opponent} person={person} noTrap={!guide.cause} />
         {/* Under the section's heading, as the opening list's variations are under its
         opening: depth 1, so the lines under each reply hang from its chevron. */}
         {guide.replies.map((reply) => (
@@ -372,10 +386,11 @@ function guideFolding(
 }
 
 /** A small heading inside the tree's card. */
-function Section({ label }: { readonly label: string }) {
+function Section({ label, tip }: { readonly label: string; readonly tip?: string }) {
+  const heading = <Eyebrow>{label}</Eyebrow>;
   return (
     <View style={styles.section}>
-      <Eyebrow>{label}</Eyebrow>
+      {tip ? <HeadingTip tip={tip}>{heading}</HeadingTip> : heading}
     </View>
   );
 }
@@ -401,7 +416,12 @@ function RouteRow({
         ours={entering}
         played={before}
         here={here}
-        label={['Get there', before && movePhrase(before), movePhrase(entering)]}
+        label={[
+          'Get there',
+          before && movePhrase(before),
+          before && playedPhrase(before),
+          movePhrase(entering),
+        ]}
         onPress={() => onJump([])}
         previewing={previewing}
       />
@@ -425,7 +445,7 @@ function BranchRow({
     <View
       style={styles.routeRow}
       accessible
-      accessibilityLabel={rowLabel([movePhrase(move)], { played, progress: mark })}
+      accessibilityLabel={rowLabel([movePhrase(move), playedPhrase(played)], { progress: mark })}
     >
       <View style={styles.gutter} />
       <View style={styles.row}>
@@ -483,6 +503,7 @@ function ReplyRow({
       compact={compact}
       label={[
         movePhrase(move),
+        playedPhrase(reply),
         mistake && 'a mistake',
         best && 'the best defence',
         answer && `answered ${movePhrase(answer)}`,
@@ -579,7 +600,6 @@ function GuideRow({
     <ButtonWithControls
       ref={row}
       accessibilityLabel={rowLabel(label, {
-        played,
         cost,
         progress,
         here,
@@ -664,20 +684,24 @@ function FamilyChip({ family: { key, boards }, shown, onStep }: Stepping) {
 
 const sameTrap = (boards: number) => `Same trap on ${boards} boards`;
 
-/** A row's label: `parts`, then its share of games, the mistake's cost, its progress mark and whether the board is there. */
+/** How often the opponent plays a row's move, right after it in the row's label. */
+function playedPhrase(played: CountedShare) {
+  const text = spokenPlayed(played);
+  return text && `played in ${text}`;
+}
+
+/** A row's label: `parts`, then the mistake's cost, its progress mark and whether the board is there. */
 function rowLabel(
   parts: readonly (string | false | undefined)[],
   {
-    played,
     cost,
     progress,
     here,
     boards,
-  }: { played?: CountedShare; cost?: number; progress?: Mark; here?: boolean; boards?: number },
+  }: { cost?: number; progress?: Mark; here?: boolean; boards?: number },
 ) {
   return [
     ...parts,
-    played && spokenPlayed(played),
     cost !== undefined && `gives away ${percent(cost)}`,
     boards !== undefined && sameTrap(boards),
     progress && SPOKEN_MARKS[progress],

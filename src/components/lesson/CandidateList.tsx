@@ -666,8 +666,8 @@ function habitPart(candidate: Candidate, compact: boolean) {
     return { key: 'habit', shows: text, spoken: text, tip };
   }
   if (!neverPlayed(candidate) || compact) return undefined;
-  const text = 'Never played it';
-  return { key: 'habit', shows: text, spoken: text, tip: undefined };
+  // Its count says it to a screen reader.
+  return { key: 'habit', shows: 'Never played it', spoken: undefined, tip: undefined };
 }
 
 /** A row's `habitPart`: the move played once stands out, with a mark. */

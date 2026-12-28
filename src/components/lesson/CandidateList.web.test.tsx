@@ -462,7 +462,7 @@ describe('CandidateList', () => {
           expect.stringMatching(/^e4May not repeat it.*1 of 9$/),
           'e4, May not repeat it, played in 1 of their 9 games',
         ],
-        ['d4Never played it0 of 9', 'd4, Never played it, played in none of their 9 games'],
+        ['d4Never played it0 of 9', 'd4, played in none of their 9 games'],
       ]);
     });
 

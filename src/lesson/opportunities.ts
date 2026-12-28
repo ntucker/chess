@@ -395,8 +395,9 @@ interface SetupAt {
  * board where searched: none where the board came into the set-up by a move
  * the lesson doesn't hold (a transposition), or where, in a band, it traps
  * nothing or pays no more than `LIMITS.minPayoff` (`setupWorth`), as the
- * finder keeps its set-ups. Its entering move is always the learner's, since
- * only the other side's mistakes are marks.
+ * finder keeps its set-ups. A person who has been there keeps it all the same,
+ * so the row says how seldom they fall for it. Its entering move is always the
+ * learner's, since only the other side's mistakes are marks.
  */
 function setupOpportunity(
   lesson: Lesson,
@@ -408,7 +409,9 @@ function setupOpportunity(
   const entering = guideMove(lesson, before, uci);
   if (!entering) return undefined;
   const measured = band === undefined ? undefined : setupMeasured(lesson, band, key, before, board);
-  const worth = measured && setupWorth(measured, LIMITS.minPayoff);
+  const worth =
+    measured &&
+    (setupWorth(measured, LIMITS.minPayoff) ?? (lesson.positions[key].byPerson && measured));
   if (measured && !worth) return undefined;
   return {
     key,

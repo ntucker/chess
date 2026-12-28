@@ -2,6 +2,8 @@ import { describe, expect, it } from '@jest/globals';
 
 import { lineSans } from '@/game/replay';
 import { type SavedSetup, savedKey } from '@/opportunity/saved';
+import { personLesson } from '@/profile/lesson';
+import { game } from '@/profile/profile.fixture';
 import { positionHash, UNTOUCHED } from '@/progress/progress';
 
 import type { Lesson } from './lesson';
@@ -64,6 +66,13 @@ const played = ({ move, press }: OpportunityRow) => [
 const at = (rows: readonly LessonRow[], key: string) => rows.find((row) => row.key === key)!;
 
 describe('lessonRows', () => {
+  it("lists what a person's games never get to last", () => {
+    const rows = rowsOf(personLesson(GUIDED, [game('white', ...BC5)]));
+    const left = rows.map(({ left, nested }) => !!left && nested.every((child) => child.left));
+    expect(new Set(left).size).toBe(2);
+    expect(left).toEqual([...left].sort((a, b) => Number(a) - Number(b)));
+  });
+
   it('lists the set-ups, then the mistakes no set-up holds, in the order they rank', () => {
     const board = uciLine('e4', 'e5');
     const { setups, mistakes } = lessonOpportunities(UNGUIDED, BAND, board);

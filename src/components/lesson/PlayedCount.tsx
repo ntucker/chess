@@ -35,18 +35,15 @@ export function spokenPlayed(played: CountedShare): string | undefined {
 }
 
 /** The mark of a move `played` once by the person played against, its tooltip saying why; none for any other. */
-export function OnceMark({
-  played,
-  size = 14,
-}: {
-  readonly played?: CountedShare;
-  readonly size?: number;
-}) {
+export const OnceMark = ({ played }: { readonly played?: CountedShare }) =>
+  played && playedOnce(played) ? <DoubtMark tip={PLAYED_ONCE.tip} /> : null;
+
+/** The mark of what rests on a single game of a person's, `tip` saying what. */
+export function DoubtMark({ tip }: { readonly tip: string }) {
   const { color } = useTheme().theme.semantic;
-  if (!played || !playedOnce(played)) return null;
   return (
-    <Tip tip={PLAYED_ONCE.tip}>
-      <Icon name={PLAYED_ONCE.icon} size={size} color={color.tones.accent.text} />
+    <Tip tip={tip}>
+      <Icon name={PLAYED_ONCE.icon} size={14} color={color.tones.accent.text} />
     </Tip>
   );
 }

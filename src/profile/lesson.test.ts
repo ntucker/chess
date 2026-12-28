@@ -6,7 +6,7 @@ import { type GuideReply, opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
 import { personCount } from '@/lesson/share';
 
-import { personLesson } from './lesson';
+import { lineLeft, personLesson } from './lesson';
 import { game } from './profile.fixture';
 
 const STAFFORD = readShippedLesson('stafford');
@@ -41,12 +41,28 @@ describe('personLesson', () => {
     expect(half.trapped).toBeLessThan(falls.trapped!);
   });
 
+  it('keeps a trap that does not pay against them, ranked by what it costs', () => {
+    // From the start, the gambit's own cost outweighs what is left to fall for after 6.Be2.
+    const { trapped, score } = setupIn(personLesson(STAFFORD, after('Be2', 'Be2')), [])!;
+    expect(trapped).toBeLessThan(setupIn(STAFFORD, [])!.trapped!);
+    expect(score).toBeLessThan(0);
+  });
+
   it('gets to a trap as often as they play the moves there', () => {
     const [toTrap] = after('Be2');
     const other = game('white', ...START, 'Nc3', 'Bc5');
     // From the position before their fifth move, which two games of three play on with 5.d3.
     const lesson = personLesson(STAFFORD, [toTrap, toTrap, other]);
     expect(setupIn(lesson, uciLine(...START))!.reach).toBeCloseTo(2 / 3, 5);
+  });
+
+  it('says where a line leaves their games', () => {
+    const lesson = personLesson(STAFFORD, after('Be2', 'Be2'));
+    expect(lineLeft(lesson, uciLine(...BC5, 'Be2'))).toBeUndefined();
+    expect(lineLeft(lesson, uciLine(...BC5, 'Bg5'))).toEqual({ ply: BC5.length, games: 2 });
+    // The learner's own move left them, or nobody's games are counted.
+    expect(lineLeft(lesson, uciLine('e4', 'c5', 'Nf3'))).toBeUndefined();
+    expect(lineLeft(STAFFORD, uciLine(...BC5, 'Bg5'))).toBeUndefined();
   });
 
   it('keeps the counts of the band where they have no game', () => {

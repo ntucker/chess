@@ -408,9 +408,9 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
         row.getAttribute('aria-label'),
       );
       expect(labels).toContainEqual(
-        expect.stringMatching(/^6\.h3, \d+% of games, passed in Practice$/),
+        expect.stringMatching(/^6\.h3, played in \d+% of games, passed in Practice$/),
       );
-      expect(labels).toContainEqual(expect.stringMatching(/^6\.Bg5, \d+% of games$/));
+      expect(labels).toContainEqual(expect.stringMatching(/^6\.Bg5, played in \d+% of games$/));
       const text = host.textContent ?? '';
       expect(text).not.toMatch(/Nxe4|Bxf2|Get there|Nc3/);
       // Nothing to press: a row would play the learner's answer for them.

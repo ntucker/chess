@@ -11,7 +11,7 @@ import { sideNames } from '@/components/review/reviewView';
 import type { BoardColumn } from '@/components/Stage';
 import type { HeadlineProps } from '@/components/StatusHeadline';
 import { gameLink, type GameLinkTarget } from '@/game/origin';
-import { type Color, colorName, opposite, sanAt } from '@/game/replay';
+import { type Color, colorName, lineSans, numberedMove, opposite, sanAt } from '@/game/replay';
 import { type GameStore, useShownLine } from '@/game/useGame';
 import {
   listsOpportunities,
@@ -52,8 +52,9 @@ import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { describePerson } from '@/components/opponent/words';
-import { personLesson } from '@/profile/lesson';
+import { lineLeft, personLesson } from '@/profile/lesson';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
+import { pastTheirGames } from '@/profile/opponent';
 import type { ProfileGames, ProfileId } from '@/profile/profile';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
@@ -70,6 +71,7 @@ import {
   reviewHref,
 } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
+import { plural } from '@/words';
 
 import type { CandidateList } from './CandidateList';
 import type { CueModel, OpportunityCard } from './CueCards';
@@ -227,6 +229,7 @@ export function useLessonScreen({
   // Whom the learner plays against: the opportunities' numbers count their games where they have some.
   const person = useProfile(whom);
   const counted = person ? personLesson(shipped, person.games) : shipped;
+  const players = bandPlayers(shipped, opponent);
   // The opponent's band in the file's own counts.
   const band = opponentBand(shipped, opponent);
   const screen = useReducer(screenReducer, initialScreen);
@@ -539,8 +542,9 @@ export function useLessonScreen({
           band,
           line: shownLine,
           progress,
-          players: countedPlayers(bandPlayers(shipped, opponent), person?.name),
-          byPerson: person !== undefined,
+          players,
+          person: person?.name,
+          unmet: person && unmetText(person, counted, shownLine, players),
           // A history entry of its own, so Back returns to the game as left
           // (`useOpeningsGame`). A row's line replaces the game, an imported
           // one's players with it; a guide opens with the whole game where it is.
@@ -609,11 +613,27 @@ export function useLessonScreen({
 /** An opened guide's marks where the lesson doesn't guide it: none. */
 const NO_MARKS: ReadonlyMap<string, Mark> = new Map();
 
-/** Whose games the opportunities count, in words: `players`, or the person `name`'s first. */
-const countedPlayers = (players: string | undefined, name: string | undefined) =>
-  name === undefined
-    ? players
-    : [`${name}, by their own games`, players].filter(Boolean).join(' and, where they have none, ');
+/**
+ * Why none of `person`'s games counts in `counted`, the lesson as they play
+ * it, after `line`, where none does: "ned never plays 1...e5 (0 of 147 games).
+ * These count Lichess players rated 1800–1999."
+ */
+function unmetText(
+  person: ProfileGames,
+  counted: Lesson,
+  line: readonly Uci[],
+  players: string | undefined,
+): string | undefined {
+  const { name, games } = person;
+  const left = lineLeft(counted, line);
+  if (!games.length || !(left || pastTheirGames(person, opposite(counted.side), line))) {
+    return undefined;
+  }
+  const why = left
+    ? `${name} never plays ${numberedMove(lineSans(line)[left.ply], left.ply + 1)} (0 of ${plural(left.games, 'game')}).`
+    : `None of ${name}'s games gets here.`;
+  return players ? `${why} These count ${players}.` : why;
+}
 
 /**
  * Takes the game in `store` to a row of an opened opportunity's `guide`,
