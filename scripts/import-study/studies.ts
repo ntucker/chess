@@ -2446,6 +2446,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           url: 'https://lichess.org/study/O1bDoa0D',
         },
         ...onlyChapters(WONGZHANYI_SCANDINAVIAN_CHAPTERS),
+        // Calls 5...Qa5 the only move, where the lesson answers 5...Qc5 too.
+        unsaid: ['e4 d5 exd5 Qxd5 Nc3 Qa5 b4 Qxb4 Nb5 Qa5'],
       },
       {
         ...BOSBURP_SCANDINAVIAN,
