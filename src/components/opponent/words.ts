@@ -3,6 +3,7 @@ import type { Lesson, Uci } from '@/lesson/lesson';
 import { lineKeys, lineLeft, personPlaysFrom } from '@/lesson/select';
 import { gameCountText } from '@/lesson/share';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
+import { gamesOf, playedAt } from '@/profile/moves';
 import { pastTheirGames } from '@/profile/opponent';
 import type { ProfileGames } from '@/profile/profile';
 
@@ -46,8 +47,14 @@ export function noneCounted(
   players: string | undefined,
 ): string | undefined {
   // Another order of moves can come back to their games.
-  if (personPlaysFrom(lesson, lineKeys(line).at(-1)!)) return undefined;
-  const left = lineLeft(lesson, line);
+  const keys = lineKeys(line);
+  if (personPlaysFrom(lesson, keys.at(-1)!)) return undefined;
+  const unlisted = lineLeft(lesson, line);
+  // A move the lesson doesn't list counts for none there, though they may play it.
+  const left =
+    unlisted && !gamesOf(playedAt(person.games, keys[unlisted.ply]), line[unlisted.ply])
+      ? unlisted
+      : undefined;
   const past = person.games.length && pastTheirGames(person, opposite(lesson.side), line);
   if (!left && !past) return undefined;
   const why = left

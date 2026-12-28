@@ -33,6 +33,13 @@ describe('noneCounted', () => {
     expect(said('e4', 'e5', 'Nf3', 'd6')).toMatch(/^None of Ned's games gets here\. These count/);
   });
 
+  it('says nothing of a move they play that the lesson leaves out', () => {
+    const played = [...games, game('white', 'e4', 'e5', 'Bc4', 'Nf6')];
+    const stafford = personLesson(readShippedLesson('stafford'), played);
+    const line = uciLine('e4', 'e5', 'Bc4');
+    expect(noneCounted({ ...ned, games: played }, stafford, line, undefined)).toBeUndefined();
+  });
+
   it('says nothing once another order of moves is back in their games', () => {
     // Ned opens 1.e4, never 1.Nf3, and these are the same positions from White's second move on.
     expect(said('Nf3', 'Nf6')).toMatch(/^Ned plays 1\.Nf3 in none of/);

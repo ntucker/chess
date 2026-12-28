@@ -12,7 +12,6 @@ import {
   type SourceReplies,
   type Spot,
 } from '@/opportunity/walk';
-
 import { playedAt } from '@/profile/moves';
 import type { ProfileId } from '@/profile/profile';
 
@@ -20,9 +19,9 @@ import { countsKey, ExplorerCounts, getExplorerCounts } from './explorer';
 import { estimateKey, getMaiaShares, MaiaEstimate } from './maia';
 import { getProfile, Profile } from './profiles';
 
-// How a position is replied to, from lichess's counts (`explorer.ts`) or
-// Maia's estimate (`maia.ts`): the finder reads one `ReplySource` at a time,
-// the lesson list both at once.
+// How a position is replied to, from lichess's counts (`explorer.ts`), Maia's
+// estimate (`maia.ts`) or one person's games (`profiles.ts`): the finder reads
+// one `ReplySource` at a time, the lesson list lichess's and Maia's at once.
 
 /**
  * The replies the explorer's counts give (`repliesFrom`). Its schema is an
