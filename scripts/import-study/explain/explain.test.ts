@@ -1,14 +1,17 @@
 import { describe, expect, it } from '@jest/globals';
 import { makeFen } from 'chessops/fen';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { type FinalAnalysis, settledAnalysis } from '@/evaluation/evaluation';
 import { parsePositionKey } from '@/game/replay';
 import { keyAfter, uci } from '@/lesson/lesson.fixture';
 
 import type { Answer, AnswerIdea } from '../convert/answer';
-import type { Ask } from '../convert/claude';
+import { MODELS, type Ask } from '../convert/ask';
 import { at, testLesson } from '../fixture';
-import { explainBookMoves } from '.';
+import { explainBookMoves, explainCli } from '.';
 import { bookMoveItems, itemKey, type BookMove } from './items';
 import { explainedNote } from './notes';
 import { REFUSED } from './prompt';
@@ -57,6 +60,25 @@ const CONTROLS: AnswerIdea = {
   relation: 'controls',
   targets: ['c4', 'e4'],
 };
+
+describe('explainCli', () => {
+  it('keeps the note of a move when the guide changes around it, unless it leans on the line', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'explain-'));
+    try {
+      const items = (await bookMoveItems(LESSON, unexplainedMoves(LESSON), evaluate)).map(
+        ({ item }) => item,
+      );
+      const texts = ['Your pawn holds the centre.', 'Your pawn holds the centre again.'];
+      const rows = items.map(({ id }, i) => ({ key: `${i}`, answer: { ...answer(texts[i]), id } }));
+      const cacheFile = join(dir, 'explain.jsonl');
+      writeFileSync(cacheFile, rows.map((row) => `${JSON.stringify(row)}\n`).join(''));
+      const { ask } = explainCli({ learner: 'black', cacheFile, callModel: false });
+      expect([...(await ask(MODELS.explain, items)).keys()]).toEqual([items[0].id]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('unexplainedMoves', () => {
   it('finds book moves with no note, or only a verdict, and skips explained ones', () => {

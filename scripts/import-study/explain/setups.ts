@@ -1,6 +1,6 @@
 /**
  * Names and explains each set-up the importer wrote (docs/plans/opportunity-
- * guide.md, piece 8): Fable reads the set-up's guide, the opponent's replies
+ * guide.md, piece 8): AI (`IDEA_WRITERS`) reads the set-up's guide, the opponent's replies
  * with their shares and how each likeliest line ends, and answers with a
  * short name and one idea note whose drawings are the pieces that make the
  * trap work. The guide shows both (`SetupMeasure.name`, `SetupMeasure.idea`).
@@ -24,7 +24,7 @@ import {
 import { RATING_BANDS } from '@/lichess/explorer';
 
 import { answersSchema, asAnswer, type Answer } from '../convert/answer';
-import { claudeCli, MODELS, type Ask } from '../convert/claude';
+import { IDEA_WRITERS, modelRunner, MODELS, type Ask } from '../convert/ask';
 import { boardFields, hash, type BoardFields } from '../board';
 import { FIND_BAND } from '../finderHost';
 import { played, sans, startOf } from '../lessonWalk';
@@ -81,11 +81,11 @@ export function setupCli(options: {
   readonly cacheFile: string;
   readonly callModel: boolean;
 }) {
-  return claudeCli<SetupItem, SetupAnswer>({
+  return modelRunner<SetupItem, SetupAnswer>({
     ...options,
     answer: { schema: answersSchema(['name']), read: asSetupAnswer },
     prompt: SETUP_EXPLAIN,
-    effort: 'medium',
+    writers: IDEA_WRITERS,
     batch: BATCH,
     step: 'set-ups',
   });
@@ -231,7 +231,7 @@ export function setupsReport({
   unanswered,
 }: SetupsReport): string {
   return [
-    `set-up ideas: asked ${MODELS.explain} about ${asked} set-ups: ${named} named, ${explained} explained, ${retried} asked again after a refusal, ${refused.length} refused twice, ${unanswered} unanswered`,
+    `set-up ideas: ${asked} set-ups asked about: ${named} named, ${explained} explained, ${retried} asked again after a refusal, ${refused.length} refused twice, ${unanswered} unanswered`,
     ...refused.map(({ text, why }) => `  "${text}": ${why}`),
   ].join('\n');
 }

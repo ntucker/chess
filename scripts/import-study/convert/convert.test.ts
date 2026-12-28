@@ -8,7 +8,7 @@ import { extractChapter } from '../extract';
 import { STUDY_PGN } from '../fixture';
 import { chapterMoves, parseStudy, trapPosition, withTrapStarts } from '../study';
 import type { AnswerNote } from './answer';
-import { MODELS, type Ask } from './claude';
+import { MODELS, type Ask } from './ask';
 import { noteComment, type Comment } from './comments';
 import {
   DRAW_MISTAKES,

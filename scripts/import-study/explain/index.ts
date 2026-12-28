@@ -1,7 +1,7 @@
 /**
  * The explain step: where the guides tell the learner to play a book move and
- * never say why (./unexplained.ts), Fable writes the move's idea as one short
- * note, marked `generated` so the app never passes it off as a guide's words.
+ * never say why (./unexplained.ts), AI (`IDEA_WRITERS`) writes the move's idea
+ * as one short note, marked `generated` so the app never passes it off as a guide's words.
  * Each note is checked like a converted comment and more (./notes.ts); a
  * refused note is asked again once with why, and dropped if refused again.
  * The model may also answer that it found no idea it is sure of: the move
@@ -16,7 +16,8 @@ import type { Color } from 'chessops/types';
 
 import type { Lesson, LessonMove, Note, PositionKey, Uci } from '@/lesson/lesson';
 
-import { claudeCli, MODELS, type Ask } from '../convert/claude';
+import type { Answer } from '../convert/answer';
+import { IDEA_WRITERS, modelRunner, MODELS, type Ask } from '../convert/ask';
 import type { Evaluate } from '../engineCheck';
 import { topReasons } from '../report';
 import { bookMoveItems, itemKey, type BookMove } from './items';
@@ -34,14 +35,28 @@ export function explainCli(options: {
   readonly cacheFile: string;
   readonly callModel: boolean;
 }) {
-  return claudeCli<BookMove>({
+  return modelRunner<BookMove>({
     ...options,
     prompt: EXPLAIN,
     keyOf: itemKey,
-    effort: 'medium',
+    writers: IDEA_WRITERS,
+    keeps: stillExplains,
     batch: BATCH,
     step: 'explain',
   });
+}
+
+/** Words that tie a note to the moves before it, which may be others now: "steps back again". */
+const LEANS_ON_LINE = /\b(?:again|still)\b/i;
+
+/**
+ * Whether a note written before the lesson changed around `move` (a guide's
+ * note nearby was reworded, say) can stay: it passes the guards on the board
+ * and says nothing of the line.
+ */
+function stillExplains(answer: Answer, move: BookMove): boolean {
+  const explained = explainedNote(answer, move, answer.model ?? MODELS.explain);
+  return 'note' in explained && !LEANS_ON_LINE.test(explained.note.text);
 }
 
 export interface ExplainReport {
@@ -119,6 +134,21 @@ function withNotes(lesson: Lesson, notes: ReadonlyMap<string, Note>): Lesson {
   return { ...lesson, positions };
 }
 
+/** `lesson` without the notes this step wrote, as the step reads it. */
+export function withoutWrittenNotes(lesson: Lesson): Lesson {
+  const guides = <T extends { readonly notes?: readonly Note[] }>(shows: T): T => {
+    const notes = shows.notes?.filter((note) => !note.generated);
+    return { ...shows, notes: notes?.length ? notes : undefined };
+  };
+  const positions = Object.fromEntries(
+    Object.entries(lesson.positions).map(([key, position]) => [
+      key,
+      guides({ ...position, moves: position.moves.map(guides) }),
+    ]),
+  );
+  return { ...lesson, positions };
+}
+
 /** `report` as lines for the person running the import. */
 export function explainReport({
   before,
@@ -134,7 +164,7 @@ export function explainReport({
     `${none + verdict + fragment} of ${book} book moves unexplained (${none} with no note, ${verdict} with only a verdict, ${fragment} with only a fragment)`;
   return [
     `explain: before, ${counts(before)}`,
-    `explain: asked ${MODELS.explain} about ${asked}: ${written} notes written, ${unsure} with no idea it was sure of, ${retried} asked again after a refusal, ${refused.length} refused twice, ${unanswered} unanswered`,
+    `explain: ${asked} asked about: ${written} notes written, ${unsure} with no idea it was sure of, ${retried} asked again after a refusal, ${refused.length} refused twice, ${unanswered} unanswered`,
     ...topReasons(
       refused.map(({ why }) => why),
       10,

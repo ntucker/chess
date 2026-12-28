@@ -11,6 +11,7 @@ import {
   IMBALANCE_KINDS,
   RELATIONS,
   SQUARE_FEATURES,
+  type AiModel,
   type Evaluation,
   type ImbalanceKind,
   type Relation,
@@ -20,6 +21,8 @@ import {
 
 export interface Answer {
   readonly id: string;
+  /** Who wrote it, where that isn't the model asked (`Options.writers` in ./ask.ts). */
+  readonly model?: AiModel;
   readonly notes: readonly AnswerNote[];
 }
 

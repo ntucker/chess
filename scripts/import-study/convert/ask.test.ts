@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { extractChapter } from '../extract';
 import { STUDY_PGN } from '../fixture';
 import { parseStudy } from '../study';
-import { claudeCli, MODELS, type ClaudeCli } from './claude';
+import { modelRunner, MODELS, type ModelRunner } from './ask';
+import type { Answer } from './answer';
 import { noteComment, type Comment } from './comments';
 import { REWORD } from './prompt';
 
@@ -31,35 +32,53 @@ process.stdin.on('end', () => {
 });
 `;
 
-describe('claudeCli', () => {
+/** A stand-in for the `codex` CLI, which writes its answer to a file, with a curly apostrophe and a null for what it leaves out. */
+const FAKE_CODEX = `#!/usr/bin/env node
+const after = (flag) => process.argv[process.argv.indexOf(flag) + 1];
+let input = '';
+process.stdin.on('data', (data) => (input += data));
+process.stdin.on('end', () => {
+  const notes = [{ about: 'move', text: 'It\u2019s his.', ideas: [], goals: null }];
+  const comments = JSON.parse(input).map(({ id }) => ({ id, notes }));
+  require('node:fs').writeFileSync(after('--output-last-message'), JSON.stringify({ comments }));
+});
+`;
+
+describe('modelRunner', () => {
   const dir = mkdtempSync(join(tmpdir(), 'claude-cli-'));
   const log = () => {};
   const ids = (answers: Map<string, unknown>) => [...answers.keys()];
-  const previousBin = process.env.CLAUDE_BIN;
+  const { CLAUDE_BIN, CODEX_BIN } = process.env;
+  /** An executable file `name` that runs `source`. */
+  const script = (name: string, source: string) => {
+    const file = join(dir, name);
+    writeFileSync(file, source);
+    chmodSync(file, 0o755);
+    return file;
+  };
   let files = 0;
   /** A new answers file, with an answer for each of `seeded` asked of the stand-in CLI. */
   const answersFile = async (seeded: readonly Comment[] = []) => {
     const cacheFile = join(dir, `answers-${files++}.jsonl`);
     if (seeded.length > 0)
-      await claudeCli({ learner: 'black', cacheFile, log }).ask(MODELS.convert, seeded);
+      await modelRunner({ learner: 'black', cacheFile, log }).ask(MODELS.convert, seeded);
     return cacheFile;
   };
   const lines = (file: string) => readFileSync(file, 'utf8').split('\n').filter(Boolean);
 
   beforeAll(() => {
-    process.env.CLAUDE_BIN = join(dir, 'claude');
-    writeFileSync(process.env.CLAUDE_BIN, FAKE_CLAUDE);
-    chmodSync(process.env.CLAUDE_BIN, 0o755);
+    process.env.CLAUDE_BIN = script('claude', FAKE_CLAUDE);
   });
   afterAll(() => {
-    if (previousBin === undefined) delete process.env.CLAUDE_BIN;
-    else process.env.CLAUDE_BIN = previousBin;
+    for (const [name, value] of Object.entries({ CLAUDE_BIN, CODEX_BIN }))
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
     rmSync(dir, { recursive: true, force: true });
   });
 
   it('asks the CLI about comments it has no answer for, and keeps each answer in the file', async () => {
     const cacheFile = await answersFile();
-    const answers = await claudeCli({ learner: 'black', cacheFile, log }).ask(
+    const answers = await modelRunner({ learner: 'black', cacheFile, log }).ask(
       MODELS.convert,
       comments,
     );
@@ -69,7 +88,7 @@ describe('claudeCli', () => {
 
   it('keeps only the answers a run used', async () => {
     const cacheFile = await answersFile(comments);
-    const cli = claudeCli({ learner: 'black', cacheFile, log });
+    const cli = modelRunner({ learner: 'black', cacheFile, log });
     await cli.ask(MODELS.convert, [comments[0]]);
     cli.saveUsed();
     expect(lines(cacheFile)).toHaveLength(1);
@@ -79,13 +98,13 @@ describe('claudeCli', () => {
     const cacheFile = await answersFile([comments[0]]);
     // The same comment, asked again with the text the checker refused.
     const reword = { ...comments[0], refusedText: ['Play e6 Nf3 c5 Be2 next.'] };
-    const text = async (cli: ClaudeCli<Comment>, comment: Comment, addendum?: string) =>
+    const text = async (cli: ModelRunner<Comment>, comment: Comment, addendum?: string) =>
       (await cli.ask(MODELS.retry, [comment], addendum)).get(comment.id)?.notes[0].text;
-    const cli = claudeCli({ learner: 'black', cacheFile, log });
+    const cli = modelRunner({ learner: 'black', cacheFile, log });
     expect(await text(cli, reword, REWORD)).toBe('Reworded.');
     expect(await text(cli, comments[0])).toBe('A note.');
     cli.saveUsed();
-    const fromFile = claudeCli({ learner: 'black', cacheFile, log, callModel: false });
+    const fromFile = modelRunner({ learner: 'black', cacheFile, log, callModel: false });
     expect(await text(fromFile, reword, REWORD)).toBe('Reworded.');
     expect(await text(fromFile, comments[0])).toBe('A note.');
   });
@@ -93,22 +112,55 @@ describe('claudeCli', () => {
   it('stores answers by keyOf alone when given one, so other changes keep them', async () => {
     const cacheFile = await answersFile();
     const keyOf = (comment: Comment) => comment.id;
-    await claudeCli({ learner: 'black', cacheFile, log, keyOf }).ask(MODELS.convert, [comments[0]]);
+    await modelRunner({ learner: 'black', cacheFile, log, keyOf }).ask(MODELS.convert, [
+      comments[0],
+    ]);
     const changed = { ...comments[0], previousComment: 'Another context.' };
-    const fromFile = claudeCli({ learner: 'black', cacheFile, log, keyOf, callModel: false });
+    const fromFile = modelRunner({ learner: 'black', cacheFile, log, keyOf, callModel: false });
     expect(ids(await fromFile.ask(MODELS.convert, [changed]))).toEqual([changed.id]);
-    const byWhole = claudeCli({ learner: 'black', cacheFile, log, callModel: false });
+    const byWhole = modelRunner({ learner: 'black', cacheFile, log, callModel: false });
     expect(ids(await byWhole.ask(MODELS.convert, [changed]))).toEqual([]);
   });
 
   it('asks once for items that share a key, and gives each the answer the file keeps', async () => {
     const cacheFile = await answersFile();
     const options = { learner: 'black' as const, cacheFile, log, keyOf: () => 'one' };
-    const answers = await claudeCli(options).ask(MODELS.convert, comments);
+    const answers = await modelRunner(options).ask(MODELS.convert, comments);
     expect(ids(answers)).toEqual(comments.map((comment) => comment.id));
     expect(lines(cacheFile)).toHaveLength(1);
-    const fromFile = claudeCli({ ...options, callModel: false });
+    const fromFile = modelRunner({ ...options, callModel: false });
     expect(await fromFile.ask(MODELS.convert, comments)).toEqual(answers);
+  });
+
+  it('keeps an answer to an earlier version of an item where it still holds, as this one', async () => {
+    const cacheFile = await answersFile(comments);
+    const changed = comments.map((comment) => ({ ...comment, previousComment: 'Reworded.' }));
+    const keeps = (_: Answer, { id }: Comment) => id === comments[0].id;
+    const options = { learner: 'black' as const, cacheFile, log, callModel: false };
+    const kept = await modelRunner({ ...options, keeps }).ask(MODELS.convert, changed);
+    expect(ids(kept)).toEqual([comments[0].id]);
+    expect(ids(await modelRunner(options).ask(MODELS.convert, changed))).toEqual(ids(kept));
+  });
+
+  it('asks the first writer that answers, and the file names it to a run with other writers', async () => {
+    const cacheFile = await answersFile();
+    const options = { learner: 'black' as const, cacheFile, log };
+    const writers = [{ model: 'gpt-6.3-astra' }, { model: MODELS.retry }] as const;
+    const writersOf = (answers: Map<string, Answer>) =>
+      [...answers.values()].map(({ model }) => model);
+
+    process.env.CODEX_BIN = join(dir, 'missing');
+    const [one, other] = comments;
+    const backup = await modelRunner({ ...options, writers }).ask(MODELS.explain, [one]);
+    expect(writersOf(backup)).toEqual([MODELS.retry]);
+
+    process.env.CODEX_BIN = script('codex', FAKE_CODEX);
+    const both = await modelRunner({ ...options, writers }).ask(MODELS.explain, [one, other]);
+    expect(writersOf(both)).toEqual([MODELS.retry, 'gpt-6.3-astra']);
+    expect(both.get(other.id)?.notes[0]).toEqual({ about: 'move', text: "It's his.", ideas: [] });
+
+    const fromFile = modelRunner({ ...options, callModel: false });
+    expect(await fromFile.ask(MODELS.explain, comments)).toEqual(both);
   });
 
   it('answers from the file alone without the model', async () => {
@@ -116,7 +168,7 @@ describe('claudeCli', () => {
     const bin = process.env.CLAUDE_BIN;
     process.env.CLAUDE_BIN = join(dir, 'missing');
     try {
-      const cli = claudeCli({ learner: 'black', cacheFile, log, callModel: false });
+      const cli = modelRunner({ learner: 'black', cacheFile, log, callModel: false });
       expect(ids(await cli.ask(MODELS.convert, [comments[0]]))).toEqual([comments[0].id]);
       expect(ids(await cli.ask(MODELS.retry, [comments[1]]))).toEqual([]);
     } finally {

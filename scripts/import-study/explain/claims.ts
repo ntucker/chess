@@ -20,7 +20,7 @@ import type { AiModel, Idea, Lesson, Note, PositionKey, Uci } from '@/lesson/les
 
 import { hash } from '../board';
 import type { Answer } from '../convert/answer';
-import { claudeCli, MODELS, type Ask } from '../convert/claude';
+import { modelRunner, MODELS, type Ask } from '../convert/ask';
 import { san } from '../lessonWalk';
 import type { Explorer } from '../popularity';
 import { judgedAnswers, type Refusal } from './judged';
@@ -48,12 +48,12 @@ export function claimsCli(options: {
   readonly cacheFile: string;
   readonly callModel: boolean;
 }) {
-  return claudeCli<ClaimItem>({
+  return modelRunner<ClaimItem>({
     ...options,
     prompt: PLAY_CLAIMS,
     // The model sees no board, so its answer holds wherever the note is.
     keyOf: ({ id: _id, ...note }) => note,
-    effort: 'medium',
+    writers: [{ model: MODELS.retry, effort: 'medium' }],
     step: 'play claims',
   });
 }

@@ -1312,7 +1312,8 @@ describe('checkLesson', () => {
       },
       {
         path: `positions["${key}"].notes[1].model`,
-        message: 'gpt-4 is not one of claude-sonnet-5-5, claude-opus-5-5, claude-fable-5-2',
+        message:
+          'gpt-4 is not one of claude-sonnet-5-5, claude-opus-5-5, claude-fable-5-2, claude-opus-5-6, gpt-6.3-astra',
       },
       {
         path: `positions["${key}"].notes[3].model`,

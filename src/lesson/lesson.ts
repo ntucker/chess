@@ -472,7 +472,7 @@ export function clockTime(seconds: number): string {
 }
 
 /**
- * The AI models the importer asks (scripts/import-study/convert/claude.ts),
+ * The AI models the importer asks (scripts/import-study/convert/ask.ts),
  * each with the name the app credits. Add a new model here before importing
  * with it; keep an old one while any lesson file still cites it.
  */
@@ -480,6 +480,8 @@ export const AI_MODELS = {
   'claude-sonnet-5-5': 'Claude Sonnet 5.5',
   'claude-opus-5-5': 'Claude Opus 5.5',
   'claude-fable-5-2': 'Claude Fable 5.2',
+  'claude-opus-5-6': 'Claude Opus 5.6',
+  'gpt-6.3-astra': 'GPT-6.3 Astra',
 } as const;
 export type AiModel = keyof typeof AI_MODELS;
 

@@ -32,7 +32,7 @@ import { topReasons } from '../report';
 import { trapPosition } from '../study';
 import { claimsResults, mentionsWinRate, namedMoves, nextMoves } from '../text';
 import type { Answer, AnswerIdea } from './answer';
-import { MODELS, type Ask } from './claude';
+import { MODELS, type Ask } from './ask';
 import { noteComment, type Comment } from './comments';
 import { convertedNotes, notesOf, type Converted } from './notes';
 import {

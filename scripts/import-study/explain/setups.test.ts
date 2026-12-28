@@ -5,7 +5,7 @@ import { keyAfter, readShippedLesson } from '@/lesson/lesson.fixture';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 
 import type { AnswerIdea } from '../convert/answer';
-import { MODELS, type Ask } from '../convert/claude';
+import { MODELS, type Ask } from '../convert/ask';
 import { FIND_BAND } from '../finderHost';
 import { SETUP_EXPLAIN, SETUP_REFUSED } from './prompt';
 import { explainSetups, judgedSetup, setupItems, type SetupAnswer, type SetupItem } from './setups';
