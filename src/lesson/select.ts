@@ -104,7 +104,7 @@ export const ALWAYS_LISTED = 5;
  */
 export const FEWEST_RARE = 3;
 
-/** The candidate to look at first: what the person played against plays most, or the book move, or else the most played. */
+/** The candidate to look at first: a person's most played, or the book move, or else the most played. */
 export const mainCandidate = (candidates: readonly Candidate[]): Candidate | undefined =>
   candidates.find(({ move, theirGames }) => theirGames || move.book) ?? candidates[0];
 

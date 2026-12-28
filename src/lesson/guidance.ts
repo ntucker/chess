@@ -394,7 +394,11 @@ export function stepRows(
  */
 export const showsStockfish = (mode: LessonMode) => mode === 'explore';
 
-/** Whether Stockfish's top moves are listed: where there are no candidates, past the guide's moves, and they show (`showsStockfish`). */
+/**
+ * Whether Stockfish's top moves are listed: where there are no candidates
+ * (past the guide's moves, and the games of a person played against), and they
+ * show (`showsStockfish`).
+ */
 const listsTopMoves = (view: LessonView, mode: LessonMode) =>
   showsStockfish(mode) && !view.candidates.length;
 
@@ -867,8 +871,8 @@ const isCandidate = (view: LessonView, uci: Uci | undefined) =>
  * previewed; a pointed note's ideas alone; a sliding preview's ideas; a
  * picked-up piece's moves alone
  * (`liftable`: dragged or selected); or else the listed candidates, but for
- * those the person played against never plays, with only traps beside them (every idea where none are listed); with `showMoves`
- * off, the traps and the ideas of the move just played instead.
+ * those the person played against never plays, with only traps beside them
+ * (every idea where none are listed); with `showMoves` off, the traps and the ideas of the move just played instead.
  */
 function boardShown({
   candidates,
