@@ -2,7 +2,8 @@
  * The words of the guide's candidate list at the board's position: its
  * heading, and where each row leads. The lesson screen and the review list
  * the guide's moves alike. Example: after 1.e4 c6 in the Caro-Kann the list
- * is "White's likely replies", and 2.Nc3's row leads to "Two Knights".
+ * is "White's likely replies", and 2.Nc3's row leads to "Two Knights". Against
+ * a person with games from there it is theirs: "ned_example's likely replies".
  */
 import { type Color, colorName, opposite } from '@/game/replay';
 
@@ -28,10 +29,10 @@ export interface Leads {
   readonly leadsTo: (candidate: Candidate) => string | undefined;
   /**
    * Whether a compact list says so too, whose rows otherwise leave it to the
-   * idea card: where the openings are picked, and past the guide, whose moves
-   * no idea card names.
+   * idea card: where the openings are picked, and for a move no idea card
+   * names, past the guide or one only the person played against plays.
    */
-  readonly leadsAlways: boolean;
+  readonly leadsAlways: (candidate: Candidate) => boolean;
 }
 
 /**
@@ -76,12 +77,16 @@ export function candidateWords<Id extends string>({
   };
   return {
     heading: !view.learnerToMove
-      ? { heading: rivalMoves, owner: colorName(opposite(lesson.side)) }
+      ? { heading: rivalMoves, owner: view.theirs?.name ?? colorName(opposite(lesson.side)) }
       : learner === lesson.side
         ? { heading: 'Your candidates', owner: undefined }
         : { heading: 'candidates', owner: colorName(lesson.side) },
     openings,
-    inGuide: { leadsTo, leadsAlways: picking },
-    offGuide: { leadsTo: rejoins, leadsAlways: true },
+    inGuide: {
+      leadsTo,
+      leadsAlways: ({ theirGames, variation }) =>
+        picking || (!!theirGames && variation === undefined),
+    },
+    offGuide: { leadsTo: rejoins, leadsAlways: () => true },
   };
 }

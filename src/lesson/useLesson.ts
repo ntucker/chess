@@ -89,9 +89,12 @@ export function useLesson(
   useImpliedEnds(lesson);
   const [{ moves, ply: shownPly }] = store;
   const line = useShownLine(store);
+  // The person who plays, and whose own replies are listed; an opened guide that is
+  // practised plays its own moves instead.
+  const profile = useProfile(walking ? undefined : settings.profile);
   const view = useMemo(
-    () => lessonView({ lesson, line: moves, ply: shownPly, opponent }),
-    [lesson, moves, shownPly, opponent],
+    () => lessonView({ lesson, line: moves, ply: shownPly, opponent, profile }),
+    [lesson, moves, shownPly, opponent, profile],
   );
   const { key } = view;
   const { picking, picks } = useOpeningPick({ lesson, walk, walking, opened, view, moves, line });
@@ -107,9 +110,7 @@ export function useLesson(
   });
 
   const acts = useMemo(() => cueActs(view, mode, picking), [view, mode, picking]);
-  // The person who plays; an opened guide that is practised plays its own moves instead,
-  // and so does a cue for as long as its payoff takes.
-  const profile = useProfile(walking ? undefined : settings.profile);
+  // A cue plays its own moves for as long as its payoff takes.
   const replier = acts?.payoff === 'playing' ? undefined : profile;
   const rival = useLessonOpponent({
     lesson,

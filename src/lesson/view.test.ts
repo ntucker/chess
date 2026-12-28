@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { game, profileOf } from '@/profile/profile.fixture';
+
 import {
   ADVANCE,
   keyAfter,
@@ -59,6 +61,42 @@ describe('lessonView', () => {
     expect(view(MAIN, { opponent: 1100 }).candidates[0].san).toBe('exd5');
     expect(view(MAIN, { opponent: 1500 }).candidates[0].san).toBe('e5');
     expect(view([...ADVANCE, 'a6']).candidates).toEqual([]);
+  });
+
+  describe('against a person', () => {
+    /** Ned as White after `MAIN`: 3.e5 twice, and once each the guide's 3.Nc3 and 3.f3, which it lacks. */
+    const NED = profileOf(
+      ...['e5', 'e5', 'Nc3', 'f3'].map((san) => game('white', ...MAIN, san)),
+      // His games as Black are no replies of White's.
+      game('black', ...ADVANCE, 'a6'),
+    );
+    const counts = (sans: string[]) =>
+      view(sans, { profile: NED }).candidates.map((row) => [row.san, row.theirGames, row.share]);
+
+    it('lists what they played first, the guide’s or not, then what they never played', () => {
+      expect(counts(MAIN)).toEqual([
+        ['e5', 2, 0.5],
+        ['Nc3', 1, 0.25],
+        ['f3', 1, 0.25],
+        ['exd5', 0, 0],
+        ['Nd2', 0, 0],
+      ]);
+      expect(view(MAIN, { profile: NED }).theirs).toEqual({ name: 'Ned', games: 4 });
+    });
+
+    it("lists their moves past the guide, and the band's where they have no game", () => {
+      const past = profileOf(game('white', ...ADVANCE, 'a6', 'f4'));
+      expect(view([...ADVANCE, 'a6'], { profile: past })).toMatchObject({
+        place: 'beyond',
+        candidates: [{ san: 'f4', theirGames: 1, share: 1 }],
+      });
+      const unmet = [...ADVANCE, 'Bf5'];
+      expect(view(unmet, { profile: NED })).toEqual(view(unmet));
+    });
+
+    it("leaves the learner's own candidates as they are", () => {
+      expect(view(ADVANCE, { profile: NED })).toEqual(view(ADVANCE));
+    });
   });
 
   it('shows the notes of the move that led here, then those of the position', () => {

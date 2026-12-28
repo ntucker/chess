@@ -15,7 +15,7 @@ import { type Color, colorName, opposite, sanAt } from '@/game/replay';
 import { type GameStore, useShownLine } from '@/game/useGame';
 import {
   listsOpportunities,
-  listsTopMoves,
+  showsStockfish,
   opportunitiesShown,
   shownRows,
 } from '@/lesson/guidance';
@@ -312,8 +312,9 @@ export function useLessonScreen({
   const guideOfCue =
     acts && listing ? cueGuide(shipped, acts.cue.before, band, openedSetup?.guide) : undefined;
   // The card is for notes, or for the notes of a candidate pointed at.
-  // Stockfish's moves have none of their own.
-  const ideaCard = guidance.notes.length > 0 || guidance.candidates.length > 0;
+  // Moves past the guide have none of their own.
+  const ideaCard =
+    guidance.notes.length > 0 || (view.place === 'inside' && guidance.candidates.length > 0);
   const names = pathNames(view.variation);
   const { result } = game.latest;
   const started = game.moves.length > 0;
@@ -359,7 +360,7 @@ export function useLessonScreen({
     lesson,
     learner,
     opponent,
-    position: view.key,
+    view,
     marks,
   });
   // A pick's wait shows on its row, so the headline and the list stay put; a
@@ -412,7 +413,7 @@ export function useLessonScreen({
   // Where Stockfish's moves stand in for the guide's, a narrow page tells why
   // in the idea pane's place. A failure keeps the headline's.
   const aside =
-    pastGuide && listsTopMoves(view, mode) && !ideaCard && !game.error
+    pastGuide && showsStockfish(mode) && !ideaCard && !game.error
       ? { title: pastGuide, detail: headline.detail }
       : null;
   const openedMarks =

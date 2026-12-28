@@ -62,6 +62,7 @@ const DEFAULTS: Parameters<typeof CandidateList>[0] = {
   stepRows: [],
   trapsBy: undefined,
   shareTip: undefined,
+  theirs: undefined,
   rare: [RARE],
   rareShown: false,
   onShowRare: () => {},
@@ -71,7 +72,7 @@ const DEFAULTS: Parameters<typeof CandidateList>[0] = {
   onPlay: () => {},
   onPoint: () => {},
   onTabOut: () => {},
-  leadsAlways: false,
+  leadsAlways: () => false,
   density: 'comfortable',
 };
 
@@ -418,7 +419,7 @@ describe('CandidateList', () => {
   });
 
   it('keeps where each row leads in a compact list where nothing else names it', () => {
-    expect(rows({ density: 'compact', leadsAlways: true })[0]).toEqual([
+    expect(rows({ density: 'compact', leadsAlways: () => true })[0]).toEqual([
       'Nf3the Nf3 line',
       'Nf3, the Nf3 line',
     ]);
@@ -434,11 +435,42 @@ describe('CandidateList', () => {
       candidates: SHARED,
       rare: [],
       density: 'compact',
-      leadsAlways: true,
+      leadsAlways: () => true,
       verdicts: new Map([['g1f3', nf3]]),
     } as const;
     // After the move's line: its score, then its share, then where it leads.
     expect(rows(props)[0]![0]).toMatch(/^Nf3.*0\.060%the Nf3 line$/);
+  });
+
+  describe('against a person', () => {
+    const props = {
+      theirs: { name: 'Ned', games: 9 },
+      candidates: [8, 1, 0].map((theirGames, n) => ({
+        ...[COMMON, candidate('e2e4', 'e4'), candidate('d2d4', 'd4')][n],
+        theirGames,
+        share: theirGames / 9,
+      })),
+      rare: [],
+      leadsTo: () => undefined,
+    } satisfies Props;
+
+    it('says in how many of their games they played each move, and which is no habit', () => {
+      expect(rows(props)).toEqual([
+        ['Nf38 of 9', 'Nf3, played in 8 of 9 of their games'],
+        [
+          expect.stringMatching(/^e4Played once, may not repeat it.*1 of 9$/),
+          'e4, Played once, may not repeat it, played in 1 of 9 of their games',
+        ],
+        ['d4Never played it0 of 9', 'd4, Never played it, played in 0 of 9 of their games'],
+      ]);
+    });
+
+    it('shortens the counts on a compact row, which leaves never to them', () => {
+      const texts = rows({ ...props, density: 'compact' }).map(([text]) => text);
+      expect(texts[0]).toMatch(/^Nf38\/9/);
+      expect(texts[1]).toMatch(/^e41\/9Played once, may not repeat it/);
+      expect(texts[2]).toBe('d40/9');
+    });
   });
 
   it('folds the rare rows into a short last row in a compact list', () => {

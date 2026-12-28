@@ -12,6 +12,7 @@ import { parsePositionKey, playLine, playMove, positionKey } from '@/game/replay
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { estimateSource, type ReplySource } from '@/opportunity/walk';
+import type { PlayedMove } from '@/profile/moves';
 import { listed } from '@/words';
 
 import {
@@ -64,6 +65,11 @@ export interface Candidate {
   /** Whose replies `share` estimates, where it isn't a count of the band's games (`estimatedBy`). */
   readonly sharedBy?: ReplySource;
   /**
+   * Against a person who has games from the position (`LessonView.theirs`): in
+   * how many they played the move, 0 for a guide reply they never played.
+   */
+  readonly theirGames?: number;
+  /**
    * An opponent's move played under `RARE_SHARE` of the time, in a long list
    * (see `rareLast`): the list shows it only when asked, and the board's
    * arrows only while its piece is dragged.
@@ -98,9 +104,9 @@ export const ALWAYS_LISTED = 5;
  */
 export const FEWEST_RARE = 3;
 
-/** The candidate to look at first: the book move, or else the most played. */
+/** The candidate to look at first: what the person played against plays most, or the book move, or else the most played. */
 export const mainCandidate = (candidates: readonly Candidate[]): Candidate | undefined =>
-  candidates.find(({ move }) => move.book) ?? candidates[0];
+  candidates.find(({ move, theirGames }) => theirGames || move.book) ?? candidates[0];
 
 /**
  * The guide's moves at `key`, most played in `band` first (an index into
@@ -108,15 +114,56 @@ export const mainCandidate = (candidates: readonly Candidate[]): Candidate | und
  * and moves without counts, keep the file's order, which puts the main line
  * first. Empty unless `key` is inside the guide. On the opponent's turn the
  * rare ones are marked and come last (`rareLast`).
+ *
+ * Against a person, `theirs` are the moves they played at `key`, most played
+ * first, on the opponent's turn: where there are any they come first, the
+ * guide's or not, inside the guide or past it, and every share is of their
+ * games. Example: they answer with 4.Bc4 in 8 games of 9 and 4.Nc3 in one, and
+ * the guide has 4.Nc3 and 4.Nxe5: the list is 4.Bc4, 4.Nc3, then 4.Nxe5.
  */
 export function candidates(
   lesson: Lesson,
   key: PositionKey,
   band: number | undefined,
+  theirs: readonly PlayedMove[] = [],
+): Candidate[] {
+  const pos = parsePositionKey(key);
+  if (!pos) return [];
+  const rows = guideCandidates(lesson, key, pos, band);
+  if (pos.turn === lesson.side) return rows;
+  return rareLast(theirs.length ? theirsFirst(pos, theirs, rows) : rows);
+}
+
+/** The guide's `rows` at `pos` with the moves `theirs` a person played there before those they never played. */
+function theirsFirst(
+  pos: Chess,
+  theirs: readonly PlayedMove[],
+  rows: readonly Candidate[],
+): Candidate[] {
+  const total = gamesIn(theirs);
+  const played = theirs.flatMap(({ uci, games }) => {
+    const row = rows.find(({ move }) => move.uci === uci) ?? candidateRow(pos, { uci });
+    return row ? [{ ...row, share: games / total, sharedBy: undefined, theirGames: games }] : [];
+  });
+  const unplayed = rows
+    .filter(({ move }) => !theirs.some(({ uci }) => uci === move.uci))
+    .map((row) => ({ ...row, share: 0, sharedBy: undefined, theirGames: 0 }));
+  return [...played, ...unplayed];
+}
+
+/** How many games `played` counts: those a person has from the position. */
+export const gamesIn = (played: readonly PlayedMove[]) =>
+  played.reduce((sum, { games }) => sum + games, 0);
+
+/** The guide's moves at `key`, its position `pos`, most played in `band` first (`candidates`). */
+function guideCandidates(
+  lesson: Lesson,
+  key: PositionKey,
+  pos: Chess,
+  band: number | undefined,
 ): Candidate[] {
   const entry = entryWithMoves(lesson, key);
-  const pos = entry && parsePositionKey(key);
-  if (!entry || !pos) return [];
+  if (!entry) return [];
 
   const shareOf = bandShares(entry, band);
   const maia = estimatedBy(lesson, band);
@@ -134,8 +181,7 @@ export function candidates(
   });
   // Shares at one position share a denominator, so this is by count. Array.sort is stable, so
   // equal counts keep the file's order.
-  rows.sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
-  return pos.turn === lesson.side ? rows : rareLast(rows);
+  return rows.sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
 }
 
 /**

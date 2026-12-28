@@ -30,6 +30,7 @@ import {
 import { LessonIndexContext } from '@/resources/lesson';
 import { getProgress } from '@/resources/progress';
 import { useSavedSetups } from '@/resources/savedSetups';
+import { useProfile } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import type { JudgedLine, Searches } from './line';
@@ -347,13 +348,16 @@ function useGuideList({
   const index = use(LessonIndexContext);
   const settings = useSettings();
   const { opponent } = settings;
+  const profile = useProfile(settings.profile);
   // The position the move was played in, `plies[at]`, and the moves to it.
   const at = Math.max(ply - 1, 0);
   const line = useMemo(() => moves.slice(0, at), [moves, at]);
   const view = useMemo(
     () =>
-      lesson && ply > 0 ? lessonView({ lesson, line, ply: line.length, opponent }) : undefined,
-    [lesson, ply, line, opponent],
+      lesson && ply > 0
+        ? lessonView({ lesson, line, ply: line.length, opponent, profile })
+        : undefined,
+    [lesson, ply, line, opponent, profile],
   );
   const picking = !!lesson && isPicking(index, lesson.side, line);
   const sources = useStepSources(shipped, shipped && opponentBand(shipped, opponent), saved);

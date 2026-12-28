@@ -394,9 +394,9 @@ export function stepRows(
  */
 export const showsStockfish = (mode: LessonMode) => mode === 'explore';
 
-/** Whether Stockfish's top moves are listed: past the guide's moves, where they show (`showsStockfish`). */
-export const listsTopMoves = (view: LessonView, mode: LessonMode) =>
-  showsStockfish(mode) && view.place !== 'inside';
+/** Whether Stockfish's top moves are listed: where there are no candidates, past the guide's moves, and they show (`showsStockfish`). */
+const listsTopMoves = (view: LessonView, mode: LessonMode) =>
+  showsStockfish(mode) && !view.candidates.length;
 
 /**
  * The rows of a list that Stockfish judges, and the move pointed at or
@@ -512,7 +512,7 @@ function rowSearch(
  * depth names a move outside the guide that the final one doesn't.
  */
 const tagsBest = (view: LessonView, final: boolean | undefined, uci: Uci) =>
-  view.place !== 'inside' || (final === true && !isCandidate(view, uci));
+  !view.candidates.length || (final === true && !isCandidate(view, uci));
 
 /**
  * Stockfish's rows the list shows (`EngineView.top`), from its top three, in
@@ -866,8 +866,8 @@ const isCandidate = (view: LessonView, uci: Uci | undefined) =>
  * What the board draws: nothing while a note plays back or a set-up is
  * previewed; a pointed note's ideas alone; a sliding preview's ideas; a
  * picked-up piece's moves alone
- * (`liftable`: dragged or selected); or else the listed candidates with only
- * traps beside them (every idea where none are listed); with `showMoves`
+ * (`liftable`: dragged or selected); or else the listed candidates, but for
+ * those the person played against never plays, with only traps beside them (every idea where none are listed); with `showMoves`
  * off, the traps and the ideas of the move just played instead.
  */
 function boardShown({
@@ -901,7 +901,11 @@ function boardShown({
   if (slidCandidate(preview)) return { candidates: [], drawn: ideas };
   if (lifted) return { candidates: liftable.filter(({ from }) => from === lifted), drawn: [] };
   if (!candidates.length) return { candidates, drawn: ideas };
-  if (showMoves) return { candidates, drawn: ideas.filter(isTrap) };
+  if (showMoves)
+    return {
+      candidates: candidates.filter(({ theirGames }) => theirGames !== 0),
+      drawn: ideas.filter(isTrap),
+    };
   return {
     candidates: [],
     drawn: ideas.filter((shown) => isTrap(shown) || moveIdeas.has(shown.idea)),
