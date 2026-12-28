@@ -119,7 +119,7 @@ export interface GuideOutline {
    * each once.
    */
   readonly nested: readonly PositionKey[];
-  /** Every line that traps rests on one move a person played in one of their games, who may not repeat it (`trapOnce`). */
+  /** Every line that traps rests on one move a person played in one of their games, who may not repeat it (`trapOnce`, `savedOnce`). */
   readonly once?: true;
 }
 
@@ -249,16 +249,14 @@ function fromSetup<Built extends GuideOutline>(
   if (!row) return undefined;
   const { line } = row;
   const defence = lines.moves.find(isBestDefence)?.uci;
+  const played = withDefence(bandLines(lines, band), defence);
   return {
-    ...build(
-      lesson.start,
-      line,
-      withDefence(bandLines(lines, band), defence),
-      beforeShare(lesson, line, band),
-      { estimated: estimatedBy(lesson, band) },
-    ),
+    ...build(lesson.start, line, played, beforeShare(lesson, line, band), {
+      estimated: estimatedBy(lesson, band),
+    }),
     name: setup.name,
     idea: setup.idea,
+    ...(trapOnce(played) && { once: true }),
   };
 }
 
@@ -360,7 +358,6 @@ export function guideOf(
     enteringAt,
     replies,
     ...readRows(rows, (at) => replies[at]),
-    ...(trapOnce(lines) && { once: true }),
   };
 }
 
@@ -385,23 +382,21 @@ export function outlineOf(
       const { move, answer } = rowMoves(reply, pos.clone(), line.length);
       return { move, share: reply.share, ofGames: reply.ofGames, answer };
     }),
-    ...(trapOnce(lines) && { once: true }),
   };
 }
 
 /**
- * Whether every line of `lines` that traps goes through one move a person
- * played once: none where no line that is played traps. A line traps where it
- * ends in the learner's favor, or by an estimate, which has no answer to it,
- * at its mistake. Example: they were there twice and fell for it once, so only
- * that game says they do.
+ * Whether every line of `lines`, a lesson's or a measure's, that traps goes
+ * through one move a person played once; `undefined` where none that is played
+ * traps. A line traps where it ends in the learner's favor, as its Trapped
+ * share counts them: not at a mistake whose line stays open. Example: they were
+ * there twice and fell for it once, so only that game says they do.
  */
-function trapOnce(lines: GuideLines): boolean | undefined {
+export function trapOnce(lines: GuideLines): boolean | undefined {
   let found: boolean | undefined;
   for (const line of lines) {
     if (!line.share) continue;
-    const traps = line.end !== undefined || (line.cost !== undefined && line.answer === undefined);
-    const below = traps ? false : line.then && trapOnce(line.then);
+    const below = line.end ? false : line.then && trapOnce(line.then);
     if (below === undefined) continue;
     // Two ways into a trap are two games.
     if (found !== undefined) return false;

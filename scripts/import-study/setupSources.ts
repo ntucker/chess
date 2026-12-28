@@ -188,7 +188,7 @@ function walkBand(
   const { reach } = walk.reachOf();
   return {
     leaving: leaving.filter(({ next }) => walk.holds(next)),
-    // It gives 0 off the walk too, but only after going through every move.
+    // `reach` gives 0 off the walk too, but only after going through every move.
     reach: (key: PositionKey) => (walk.reached(key) ? reach(key, false) : 0),
   };
 }

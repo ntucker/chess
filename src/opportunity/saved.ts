@@ -24,10 +24,12 @@ import {
   holdsMistake,
   type OpportunityGuide,
   outlineOf,
+  trapOnce,
   walkedLines,
 } from '@/lesson/opportunityGuide';
 import { type LessonIndex, withOpenings } from '@/lesson/openings';
 import { guideMove } from '@/lesson/select';
+import { playedOnce } from '@/lesson/share';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { isMaiaRating } from '@/maia/ratings';
 import { parseProfileId, profileKey } from '@/profile/profile';
@@ -95,9 +97,19 @@ const outlines = new WeakMap<SavedSetup, Map<string, GuideOutline>>();
 const isCleared = ({ measured, trapped }: Pick<SavedSetup, 'measured' | 'trapped'>) =>
   measured && !trapped;
 
-/** `guide`, `setup`'s, with no `cause` where its measure cleared it. */
-const withTrap = <T extends GuideOutline>(setup: SavedSetup, guide: T): T =>
-  isCleared(setup) ? { ...guide, cause: undefined } : guide;
+/** `guide`, `setup`'s, with no `cause` where its measure cleared it, and whether its trap rests on one game. */
+const withTrap = <T extends GuideOutline>(setup: SavedSetup, guide: T): T => ({
+  ...guide,
+  ...(isCleared(setup) && { cause: undefined }),
+  ...(savedOnce(setup) && { once: true }),
+});
+
+/** Whether `setup`'s Trapped rests on a move a person played once: until measured, it is the share of its mistakes. */
+function savedOnce({ measured, lines }: SavedSetup) {
+  if (measured) return trapOnce(lines);
+  const mistakes = lines.filter(({ cost, share }) => cost !== undefined && share);
+  return mistakes.length === 1 && playedOnce(mistakes[0]);
+}
 
 /**
  * The set-up estimate's `setup` (`estimateSetups`, run from `from`, the moves
@@ -324,7 +336,7 @@ function readLine(
   if (estimated !== undefined && estimated !== true) return undefined;
   if (ofGames !== undefined && !isGames(ofGames)) return undefined;
   // A person's count is a share of their games, never Maia's estimate.
-  if (ofGames !== undefined && (share === undefined || estimated)) return undefined;
+  if (ofGames !== undefined && (!isShare(share) || estimated)) return undefined;
   if (end !== undefined && end !== 'mate' && end !== 'won') return undefined;
   const reply: GuideLine = { uci, share, ofGames, estimated, cost, best, end };
   if (answer === undefined) return then === undefined ? reply : undefined;
@@ -387,6 +399,8 @@ const isNumber = (value: unknown): value is number =>
 
 const isOptionalNumber = (value: unknown): value is number | undefined =>
   value === undefined || isNumber(value);
+
+const isShare = (value: number | undefined) => value !== undefined && value >= 0 && value <= 1;
 
 /** How many games a share is of: at least one. */
 const isGames = (value: unknown): value is number => Number.isInteger(value) && Number(value) > 0;

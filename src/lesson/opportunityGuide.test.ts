@@ -36,11 +36,11 @@ import {
   opportunitySteps,
   guidePlace,
   sourcesBeside,
+  trapOnce,
   type TrapStep,
   withOdds,
 } from './opportunityGuide';
 import { lessonOpportunities } from './opportunities';
-import type { CountedShare } from './share';
 
 const SHIPPED = readShippedLesson('stafford');
 /** The 1400 band, the plan's example. */
@@ -472,49 +472,42 @@ describe('guideOf a measure (walkedLines)', () => {
     ]);
   });
 
-  it('says whether every line that traps rests on a move a person played once', () => {
-    const at = (...sans: string[]) => uci(...BC5, ...sans);
-    const [half, all] = [
-      { share: 0.5, ofGames: 2 },
-      { share: 1, ofGames: 2 },
-    ];
-    /** What the guide of `lines` says, as its outline does. */
-    const once = (...lines: GuideLine[]) => {
-      const says = guideOf(START_FEN, line, lines).once;
-      expect(outlineOf(START_FEN, line, lines).once).toBe(says);
-      return says;
-    };
-    const won = { cost: 0.2, answer: at('Bg5', 'Nxe4'), end: 'won' } as const;
-    const bg5 = { uci: at('Bg5'), ...won };
-    expect(once({ ...bg5, ...half })).toBe(true);
-    expect(once({ ...bg5, ...all })).toBeUndefined();
-    // A band's half is of no one's games.
-    expect(once({ ...bg5, share: 0.5 })).toBeUndefined();
-    // An estimate's mistake, not yet answered.
-    expect(once({ uci: at('Bg5'), cost: 0.2, ...half })).toBe(true);
-    // Another reply that traps nobody, or that nobody plays, changes nothing.
-    const h3 = { uci: at('h3'), ...half };
-    expect(once({ ...bg5, ...half }, h3, { ...h3, uci: at('Nc3'), share: 0, end: 'won' })).toBe(
-      true,
-    );
-    // Two mistakes, once each, are two games.
-    expect(once({ ...bg5, ...half }, { ...h3, end: 'won' })).toBeUndefined();
-    // Further down: by the way there, or by the mistake.
-    const after = (way: CountedShare, trap: CountedShare) => ({
-      uci: at('h3'),
-      ...way,
-      answer: at('h3', 'h6'),
-      then: [{ uci: at('h3', 'h6', 'Bg5'), ...trap, end: 'won' as const }],
-    });
-    expect(once(after(half, { share: 0.4 }))).toBe(true);
-    expect(once(after(all, half))).toBe(true);
-    expect(once(after(all, all))).toBeUndefined();
-  });
-
   it('adds a best defence the walk never played, without lines', () => {
     const [, bg5] = walkedLines(walked!.lines);
     const lines = walkedLines({ replies: [] }, bg5.uci);
     expect(lines).toEqual([{ uci: bg5.uci, best: true }]);
+  });
+});
+
+describe('trapOnce', () => {
+  /** A reply their games play, `games` of `of`, that ends as `rest` says. */
+  const reply = (games: number, of: number, rest: Partial<GuideLine> = {}): GuideLine => ({
+    uci: 'c1g5',
+    share: games / of,
+    ofGames: of,
+    ...rest,
+  });
+  const WON = { cost: 0.2, answer: 'f6e4', end: 'won' } as const;
+
+  it('says whether every line that traps goes through a move a person played once', () => {
+    expect(trapOnce([reply(1, 2, WON)])).toBe(true);
+    expect(trapOnce([reply(2, 2, WON)])).toBe(false);
+    // A band's half is of no one's games.
+    expect(trapOnce([{ uci: 'c1g5', share: 0.5, ...WON }])).toBe(false);
+    // Two mistakes, once each, are two games.
+    expect(trapOnce([reply(1, 2, WON), reply(1, 2, WON)])).toBe(false);
+    // Further down: by the way there, or by the mistake.
+    const after = (way: GuideLine, trap: GuideLine) => trapOnce([{ ...way, then: [trap] }]);
+    expect(after(reply(1, 2), { uci: 'c1g5', share: 0.4, ...WON })).toBe(true);
+    expect(after(reply(2, 2), reply(1, 2, WON))).toBe(true);
+    expect(after(reply(2, 2), reply(2, 2, WON))).toBe(false);
+  });
+
+  it('leaves out what traps nobody: a line that stays open, or that nobody plays', () => {
+    const open = reply(2, 3, { cost: 0.3 });
+    expect(trapOnce([open])).toBeUndefined();
+    expect(trapOnce([reply(1, 3, WON), open, reply(0, 3, WON)])).toBe(true);
+    expect(trapOnce([reply(1, 3, WON), reply(2, 3, { then: [open] })])).toBe(true);
   });
 });
 

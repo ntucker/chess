@@ -159,13 +159,18 @@ describe('parseSavedSetups', () => {
 
   it("drops a set-up counting a person's games as no count could, and keeps the rest", () => {
     const [mistake] = OFF_GUIDE.lines;
-    const counted = (line: object) => ({ ...OFF_GUIDE, lines: [{ ...mistake, ...line }] });
+    const counted = (line: object) => ({
+      ...OFF_GUIDE,
+      source: NED,
+      lines: [{ ...mistake, ...line }],
+    });
     const ofNone = counted({ ofGames: 0 });
     const ofPart = counted({ ofGames: 2.5 });
     const shareless = counted({ ofGames: 4, share: undefined });
     const guessed = counted({ ofGames: 4, estimated: true });
+    const over = counted({ ofGames: 4, share: 1.25 });
     const once = counted({ ofGames: 4, share: 0.25 });
-    expect(parseSavedSetups(text(2, ofNone, ofPart, shareless, guessed, once))).toEqual({
+    expect(parseSavedSetups(text(2, ofNone, ofPart, shareless, guessed, over, once))).toEqual({
       stafford: [once],
     });
   });
@@ -260,6 +265,34 @@ describe('estimatedSetup and withMeasure', () => {
       parseSavedSetups(savedSetupsText({ stafford: [saved] })).stafford?.[0].reachOnce;
     expect([once, withMeasure(once, measure)].map(kept)).toEqual([true, true]);
     expect(kept(estimatedSetup(from, setup!, NED))).toBeUndefined();
+  });
+
+  it('says whether its trap rests on a move a person played once, measured or not', () => {
+    const [mistake, other] = [setup!.mistakes[0], { ...setup!.mistakes[0], uci: 'h2h3' }];
+    const once = (saved: SavedSetup) => {
+      const says = savedOutline(saved).once;
+      expect(savedGuide(saved).once).toBe(says);
+      return says;
+    };
+    const estimate = (...games: number[]) =>
+      estimatedSetup(
+        from,
+        {
+          ...setup!,
+          mistakes: [mistake, other]
+            .slice(0, games.length)
+            .map((each, i) => ({ ...each, share: games[i] / 3, ofGames: 3 })),
+        },
+        NED,
+      );
+    expect(once(estimate(1))).toBe(true);
+    expect(once(estimate(2))).toBeUndefined();
+    expect(once(estimate(1, 1))).toBeUndefined();
+    // Measured, 6.h3's line stays open, so only 6.Bg5's traps.
+    const [bg5, h3] = estimate(1, 2).lines;
+    const lines = [{ ...bg5, answer: 'f6e4', end: 'won' as const }, h3];
+    expect(once({ ...estimate(1, 2), lines, measured: true })).toBe(true);
+    expect(once({ ...estimate(1, 2), lines })).toBeUndefined();
   });
 
   it("keeps the count behind a person's share", () => {
