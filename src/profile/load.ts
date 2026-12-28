@@ -8,7 +8,7 @@ import { type Game, parsePgn, type PgnNodeData } from 'chessops/pgn';
 
 import { chesscomArchives, chesscomMonthPgns } from '@/chesscom/games';
 import { sidePlayed } from '@/game/origin';
-import { type Color, playUnchecked, positionKey } from '@/game/replay';
+import { type Color, opposite, playUnchecked, positionKey } from '@/game/replay';
 import { importedGame, paceOf, splitPgn, startedAt } from '@/import/game';
 import { lichessPlayerPgn } from '@/lichess/games';
 import type { PositionKey, Uci } from '@/lesson/lesson';
@@ -174,11 +174,11 @@ function readGame(parsed: Game<PgnNodeData>, at: number, name: string): ProfileG
   const imported = importedGame(parsed, PROFILE_PLIES);
   const side = imported?.standard ? sidePlayed(imported.players, name) : undefined;
   if (!imported || !side) return undefined;
-  const { moves, ratings, result, from } = imported;
+  const { moves, ratings, result, opening, from } = imported;
   const movedIn = positionsOf(moves, side).map(positionHash);
-  return movedIn.length
-    ? { at, side, moves, movedIn, rating: ratings[side], result, from }
-    : undefined;
+  if (!movedIn.length) return undefined;
+  const [rating, against] = [ratings[side], ratings[opposite(side)]];
+  return { at, side, moves, movedIn, rating, against, result, opening, from };
 }
 
 /** The positions of `moves`, legal from the start, in which `side` made one of them. */

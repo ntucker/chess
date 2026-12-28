@@ -113,7 +113,16 @@ describe('loading from lichess', () => {
 
   it('keeps what practising needs of a game that counts, and passes over the rest', async () => {
     const answers = [
-      pgn(9, { Result: '1-0', Site: 'https://lichess.org/q7ZvsdUF' }, '1. e4 e5 2. Nf3 1-0'),
+      pgn(
+        9,
+        {
+          Result: '1-0',
+          Site: 'https://lichess.org/q7ZvsdUF',
+          BlackElo: '1502',
+          Opening: "King's Knight Opening",
+        },
+        '1. e4 e5 2. Nf3 1-0',
+      ),
       pgn(8, { TimeControl: '60+0' }),
       pgn(7, { Variant: 'Atomic' }),
       pgn(6, { White: 'Anna' }),
@@ -128,7 +137,9 @@ describe('loading from lichess', () => {
         moves: ['e2e4', 'e7e5', 'g1f3'],
         movedIn: [positionHash(keyAfter()), expect.any(String)],
         rating: 1437,
+        against: 1502,
         result: '1-0',
+        opening: "King's Knight Opening",
         from: 'https://lichess.org/q7ZvsdUF',
       },
     ]);

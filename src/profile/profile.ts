@@ -32,8 +32,13 @@ export interface ProfileGame {
   readonly movedIn: readonly string[];
   /** Their rating then, on their site. */
   readonly rating?: number;
-  /** How it ended. Nothing reads it yet, but games loaded without it would all have to load again. */
+  // Nothing reads the next three yet, but games loaded without them would all have to load again.
+  /** Their opponent's rating then. */
+  readonly against?: number;
+  /** How it ended. */
   readonly result?: PgnResult;
+  /** The opening's name, as their site has it. */
+  readonly opening?: string;
   /** The game's page. */
   readonly from?: string;
 }
@@ -73,7 +78,7 @@ export const PROFILE_PLIES = 24;
 /** How many games load at first, and how many more each time the learner asks. */
 export const GAMES_STEP = 500;
 
-/** The most of a person's games the device keeps, about 400 characters each: the web gives the app 5 million. */
+/** The most of a person's games the device keeps, about 450 characters each: the web gives the app 5 million. */
 export const MOST_GAMES = 2000;
 
 /** Names a person across the app: the same for a name typed in any case. */
@@ -174,7 +179,9 @@ function parseGame(saved: unknown): ProfileGame | undefined {
     moves,
     movedIn,
     rating: typeof saved.rating === 'number' ? saved.rating : undefined,
+    against: typeof saved.against === 'number' ? saved.against : undefined,
     result: typeof saved.result === 'string' ? pgnResult(saved.result) : undefined,
+    opening: typeof saved.opening === 'string' ? saved.opening : undefined,
     from: typeof saved.from === 'string' ? saved.from : undefined,
   };
 }
