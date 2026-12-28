@@ -25,7 +25,7 @@ import { shownRows } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
 import { type GameCount, rowShares } from '@/lesson/rowShares';
-import { bookLabel, type Candidate } from '@/lesson/select';
+import { bookLabel, type Candidate, neverPlayed } from '@/lesson/select';
 import type { LiveShares } from '@/opportunity/walk';
 import { hovers, keyboardFocused } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
@@ -388,7 +388,7 @@ function Row({
   const tone = toneColors[candidateTone(candidate, main, opportunity)];
   // The board marks Stockfish's best, the top move listed beside the guide's.
   const hollow =
-    candidate.rare || added || candidate.theirGames === 0 || (engine && !main && !topEngine);
+    candidate.rare || added || neverPlayed(candidate) || (engine && !main && !topEngine);
   const point = () => onPoint(move.uci);
   // All worked out in one call before the hooks, and only read after them: the React
   // Compiler keeps nothing that a hook call splits, and a list draws again at each depth.
@@ -398,6 +398,7 @@ function Row({
     leads,
     after,
     habit,
+    shareCell,
     label,
     hint,
     explained,
@@ -462,7 +463,7 @@ function Row({
         ) : null}
         {habit ? (
           <MaybeTip tip={habit.tip} style={STATIC.tipped}>
-            <HabitNote shows={habit.shows} once={habit.once} size={styles.badgeSize - 2} />
+            <HabitNote shows={habit.shows} tipped={!!habit.tip} size={styles.badgeSize - 2} />
           </MaybeTip>
         ) : null}
       </View>
@@ -530,7 +531,7 @@ function Row({
               {shareSlot ? (
                 <ShareCell
                   share={share}
-                  count={count}
+                  text={shareCell?.shows}
                   countRoom={countRoom}
                   tip={shareTip}
                   tone={tone}
@@ -602,18 +603,22 @@ function describeRow(facts: RowFacts) {
     spoken: afterMove === 'done' ? undefined : spokenSetUpAfter(chanceText(afterMove)),
   };
   const habit = count && habitPart(count, styles.compact);
+  const shareCell =
+    share === undefined
+      ? undefined
+      : {
+          key: 'share',
+          shows: count ? countText(count, styles.compact) : shareText(share),
+          tip: shareTip,
+          spoken: count ? spokenCount(count) : `played in ${shareText(share)} of games`,
+        };
   const parts: readonly RowPart[] = [
     ...beside,
     caption,
     leads,
     after,
     habit,
-    share !== undefined && {
-      key: 'share',
-      shows: count ? countText(count, styles.compact) : shareText(share),
-      tip: shareTip,
-      spoken: `played in ${count ? countText(count) : shareText(share)} of ${count ? 'their ' : ''}games`,
-    },
+    shareCell,
     // Drawn in a column of its own, kept where another row has a mark (`MarkSlot`).
     mark && { key: 'mark', shows: null, spoken: SPOKEN_MARKS[mark] },
   ].filter((part) => !!part);
@@ -624,6 +629,7 @@ function describeRow(facts: RowFacts) {
     leads,
     after,
     habit,
+    shareCell,
     explained,
     label: [candidate.san, ...parts.map(({ spoken }) => spoken)].filter(Boolean).join(', '),
     // What a press does first.
@@ -638,6 +644,12 @@ function describeRow(facts: RowFacts) {
 const countText = ({ games, of }: GameCount, compact = false) =>
   compact ? `${games}/${of}` : `${games} of ${of}`;
 
+/** `countText` as screen readers hear it. */
+const spokenCount = ({ games, of }: GameCount) =>
+  of === 1
+    ? `${games ? '' : 'not '}played in their one game`
+    : `played in ${games || 'none'} of their ${of} games`;
+
 /**
  * What a row says of a move that is no habit of the person's: one they played
  * once, which they may not repeat, or never. A compact row leaves never to its count.
@@ -647,25 +659,25 @@ function habitPart({ games }: GameCount, compact: boolean) {
     // Short, since the row's count says "1 of 9" and a phone's row is narrow.
     const text = 'May not repeat it';
     const tip = 'Played in only one of their games, so next time they may play something else';
-    return { key: 'habit', shows: text, spoken: text, tip, once: true };
+    return { key: 'habit', shows: text, spoken: text, tip };
   }
   if (games > 0 || compact) return undefined;
   const text = 'Never played it';
-  return { key: 'habit', shows: text, spoken: text, tip: undefined, once: false };
+  return { key: 'habit', shows: text, spoken: text, tip: undefined };
 }
 
 /** A row's `habitPart`: the move played once stands out, with a mark. */
 function HabitNote({
   shows,
-  once,
+  tipped,
   size,
 }: {
   readonly shows: string;
-  readonly once: boolean;
+  readonly tipped: boolean;
   readonly size: number;
 }) {
   const { color } = useTheme().theme.semantic;
-  if (!once) {
+  if (!tipped) {
     return (
       <Text role="caption" tone="secondary" numberOfLines={1}>
         {shows}
@@ -850,20 +862,20 @@ function Explanations({ parts }: { readonly parts: readonly ExplainedPart[] }) {
 
 /**
  * A row's share of the games: a bar, unless the row is compact, and the
- * share in words, or its `count` of games, with `tip` saying whose games it
- * counts. Without `share` it is empty, keeping the room a share takes so the list's columns line up.
+ * `text` of it, with `tip` saying whose games it counts. Without `share` it is
+ * empty, keeping the room a share takes so the list's columns line up.
  */
 function ShareCell({
   share,
-  count,
+  text = '',
   countRoom,
   tip,
   tone,
   styles,
 }: {
   readonly share?: number;
+  readonly text?: string;
   readonly tip?: string;
-  readonly count?: GameCount;
   /** The characters a count takes at most. */
   readonly countRoom?: number;
   /** The bar's color, the row's dot's. */
@@ -897,9 +909,7 @@ function ShareCell({
             tip && TIPPED_TEXT,
           ]}
         >
-          <Span>
-            {count ? countText(count, styles.compact) : share === undefined ? '' : shareText(share)}
-          </Span>
+          <Span>{text}</Span>
         </Text>
       </MaybeTip>
     </View>

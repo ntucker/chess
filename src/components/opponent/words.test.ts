@@ -1,13 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { newProfile } from '@/profile/profile';
+import { newProfile, type ProfileGames } from '@/profile/profile';
 
-import { theirMoves } from './words';
+import { describePerson } from './words';
 
-describe('theirMoves', () => {
+describe('describePerson', () => {
   it('says whether their games are still to come, or there are none', () => {
     const ned = newProfile({ site: 'lichess', name: 'Ned' });
-    expect(theirMoves(ned, 'black', ['e2e4'])).toBe('Until their games load,');
-    expect(theirMoves({ ...ned, complete: true }, 'black', ['e2e4'])).toBe('Past their games,');
+    const lead = (profile: ProfileGames) => describePerson(profile, 'black', ['e2e4'], 1500).lead;
+    expect(lead(ned)).toMatch(/^Until their games load, [a-z]/);
+    expect(lead({ ...ned, complete: true })).toMatch(/^Past their games, [a-z]/);
   });
 });

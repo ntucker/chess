@@ -9,7 +9,7 @@ import { type Color, colorName, opposite } from '@/game/replay';
 
 import type { Lesson, Uci, VariationId } from './lesson';
 import { type LessonIndex, lessonsAfter } from './openings';
-import { type Candidate, captionName, rowVariation } from './select';
+import { type Candidate, captionName, isGuideRow, rowVariation } from './select';
 import type { LessonView } from './view';
 
 export interface CandidateWords<Id extends string = string> {
@@ -17,9 +17,9 @@ export interface CandidateWords<Id extends string = string> {
   readonly heading: { readonly heading: string; readonly owner: string | undefined };
   /** Where the openings are picked, the lessons a move leads to. */
   readonly openings: (uci: Uci) => Id[];
-  /** Where the guide's rows lead: another lesson, another line, or out of the guide. */
+  /** Where the rows of a list with the guide's moves lead: another lesson, another line, or out of the guide. */
   readonly inGuide: Leads;
-  /** Where the rows of a list past the guide's moves lead: back into it. */
+  /** Where the rows of a list without them lead: back into the guide. */
   readonly offGuide: Leads;
 }
 
@@ -84,8 +84,7 @@ export function candidateWords<Id extends string>({
     openings,
     inGuide: {
       leadsTo,
-      leadsAlways: ({ theirGames, variation }) =>
-        picking || (!!theirGames && variation === undefined),
+      leadsAlways: (row) => picking || (!!row.theirGames && !isGuideRow(row)),
     },
     offGuide: { leadsTo: rejoins, leadsAlways: () => true },
   };

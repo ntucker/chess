@@ -28,9 +28,9 @@ import {
   useSearch,
 } from '@/resources/analysis';
 import { LessonIndexContext } from '@/resources/lesson';
+import { useProfile } from '@/resources/profiles';
 import { getProgress } from '@/resources/progress';
 import { useSavedSetups } from '@/resources/savedSetups';
-import { useProfile } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import type { JudgedLine, Searches } from './line';
@@ -420,6 +420,7 @@ function useGuideList({
     stepsReady: sources !== undefined,
     rows: list ? shownRows({ ...list, rareShown }) : NO_ROWS,
     steps: list?.steps,
+    theirs: list?.theirs,
   });
   const shown = useMemo(
     () =>

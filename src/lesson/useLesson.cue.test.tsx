@@ -5,8 +5,8 @@ import { createRoot, type Root } from 'test-renderer';
 import { haptic } from '@/components/haptics';
 import { gameReducer, startGame } from '@/game/game';
 import { readPositionKey, sanToUci } from '@/game/replay';
-import { newProfile, type ProfileGames } from '@/profile/profile';
-import { positionHash } from '@/progress/progress';
+import type { ProfileGames } from '@/profile/profile';
+import { game, profileOf } from '@/profile/profile.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
@@ -122,15 +122,10 @@ describe('useLesson at a cue', () => {
 
   it('plays the payoff before the moves of the person chosen, who then plays on', async () => {
     // Ned answers 5...c6 with 6.a3, not the line's 6.Bc4, and 5...a6 with 6.h3.
-    const game = (reply: string, answer: string) => {
-      const moves = uciLine(...CUE_SANS, reply, answer);
-      const movedIn = lineKeys(moves).flatMap((key, ply) => (ply % 2 ? [] : [positionHash(key)]));
-      return { at: 0, side: 'white' as const, moves, movedIn };
-    };
-    mockProfile = {
-      ...newProfile({ site: 'lichess', name: 'Ned' }),
-      games: [game('c6', 'a3'), game('a6', 'h3')],
-    };
+    mockProfile = profileOf(
+      game('white', ...CUE_SANS, 'c6', 'a3'),
+      game('white', ...CUE_SANS, 'a6', 'h3'),
+    );
     await atCue();
     await play('c6');
     await replyTime();

@@ -9,7 +9,6 @@ import type { LiveShares } from '@/opportunity/walk';
 
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
-import type { Uci } from './lesson';
 import type { TrapStep } from './opportunityGuide';
 import type { Candidate } from './select';
 import type { TheirGames } from './view';
@@ -81,10 +80,10 @@ function theirShares(rows: readonly Candidate[], { name, games: of }: TheirGames
   const tip = `How often ${name} played each move, in ${of === 1 ? 'their one game' : `their ${of} games`} from here.`;
   return {
     rows: rows.map((candidate, n) => {
-      const { theirGames: games = 0 } = candidate;
+      const { theirGames: games = 0, share = 0 } = candidate;
       return {
         candidate,
-        share: games / of,
+        share,
         count: { games, of },
         shareTip: n === 0 ? tip : undefined,
       };
@@ -97,11 +96,14 @@ function theirShares(rows: readonly Candidate[], { name, games: of }: TheirGames
  * Whether to ask for live shares for `rows`, the list's: some has none to
  * show, and with them, which give every row one, the list would show them.
  * Example: a guide's lone, uncounted move beside Stockfish's best. Not where
- * a person's games are counted instead.
+ * a person's games are counted instead (`theirs`).
  */
-export const asksShares = (rows: readonly Candidate[], steps?: ReadonlyMap<Uci, TrapStep>) =>
+export const asksShares = (
+  rows: readonly Candidate[],
+  { steps, theirs }: Partial<Pick<ListProps, 'steps' | 'theirs'>> = {},
+) =>
+  !theirs &&
   offersChoice(rows.length) &&
-  rows.every(({ theirGames }) => theirGames === undefined) &&
   rows.some(({ move, share }) => share === undefined && !replyShare(steps?.get(move.uci)));
 
 /**

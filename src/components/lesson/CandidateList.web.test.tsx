@@ -456,12 +456,12 @@ describe('CandidateList', () => {
 
     it('says in how many of their games they played each move, and which is no habit', () => {
       expect(rows(props)).toEqual([
-        ['Nf38 of 9', 'Nf3, played in 8 of 9 of their games'],
+        ['Nf38 of 9', 'Nf3, played in 8 of their 9 games'],
         [
           expect.stringMatching(/^e4May not repeat it.*1 of 9$/),
-          'e4, May not repeat it, played in 1 of 9 of their games',
+          'e4, May not repeat it, played in 1 of their 9 games',
         ],
-        ['d4Never played it0 of 9', 'd4, Never played it, played in 0 of 9 of their games'],
+        ['d4Never played it0 of 9', 'd4, Never played it, played in none of their 9 games'],
       ]);
     });
 

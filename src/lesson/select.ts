@@ -41,7 +41,7 @@ export function entryWithMoves(lesson: Lesson, key: PositionKey): LessonPosition
   return entry?.moves.length ? entry : undefined;
 }
 
-/** One of the guide's moves at a position, with what its list row shows. */
+/** A move a list shows at a position, the guide's or not, with what its row shows. */
 export interface Candidate {
   /** The move as the lesson file stores it: book flag, risk, notes. */
   readonly move: LessonMove;
@@ -60,6 +60,7 @@ export interface Candidate {
   /**
    * The move's share of the candidates' games in the band, from 0 to 1;
    * undefined when the band has no games for this move or for any of them.
+   * Against a person who has games from the position, of theirs instead.
    */
   readonly share?: number;
   /** Whose replies `share` estimates, where it isn't a count of the band's games (`estimatedBy`). */
@@ -78,6 +79,12 @@ export interface Candidate {
   /** A row of Stockfish's top moves (`engineCandidates`), not the guide's. */
   readonly engine?: true;
 }
+
+/** Whether `row` is the guide's move, which alone has a variation (`Candidate.variation`), not one only a person's games add. */
+export const isGuideRow = ({ variation }: Candidate) => variation !== undefined;
+
+/** Whether `row` is a move the person played against has never played from here, though they have games. */
+export const neverPlayed = ({ theirGames }: Candidate) => theirGames === 0;
 
 /**
  * An opponent's candidate played less often than this, as a share of the

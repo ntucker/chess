@@ -302,6 +302,23 @@ describe('guidance', () => {
       expect(shown(beyond, 'explore', {}, { engine: {} }).best).toBeUndefined();
     });
 
+    it("lists them after a line's end that keeps only marked mistakes", () => {
+      const line = [...ADVANCE, 'a6', 'h4'];
+      const g5 = { uci: 'g7g5', mistake: { cost: 0.2, line: [] } };
+      const lesson = {
+        ...SAMPLE,
+        positions: {
+          ...SAMPLE.positions,
+          [keyAfter(...line)]: { variation: 'advance', moves: [g5] },
+        },
+      } as Lesson;
+      const view = viewAfter(lesson, line);
+      expect(view).toMatchObject({ place: 'end', candidates: [{ san: 'g5' }] });
+      const { top } = engineView(line, { top: ['h7h5', 'c8f5'] });
+      const listed = listedEngineMoves(view, 'explore', false, top, false);
+      expect(listed.map(({ san }) => san)).toEqual(['h5', 'Bf5']);
+    });
+
     it("previews and plays Stockfish's top moves as the guide's candidates", () => {
       const beyond = [...ADVANCE, 'a6'];
       const engine = { top: ['g1f3', 'c2c3', 'f1d3'] };

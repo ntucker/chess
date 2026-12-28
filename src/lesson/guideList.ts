@@ -16,7 +16,7 @@ import type { Lesson, PositionKey, Uci } from './lesson';
 import { listMarks } from './marks';
 import type { LessonIndex } from './openings';
 import type { TrapStep } from './opportunityGuide';
-import { type Candidate, shareSource } from './select';
+import { type Candidate, isGuideRow, shareSource } from './select';
 import type { LessonView, TheirGames } from './view';
 
 /**
@@ -99,7 +99,7 @@ export function listProps({
   readonly lesson: Lesson;
   readonly learner: Color;
   readonly opponent: Opponent;
-  readonly view: Pick<LessonView, 'key' | 'place' | 'theirs'>;
+  readonly view: Pick<LessonView, 'key' | 'candidates' | 'theirs'>;
 } & Pick<ListProps, 'marks'>): ListProps | undefined {
   const { candidates, top, stepRows } = shown;
   if (!candidates.length && !top.length && !stepRows.length) return undefined;
@@ -107,7 +107,7 @@ export function listProps({
   const listed = candidates.length
     ? {
         ...words.heading,
-        ...(view.place === 'inside' ? words.inGuide : words.offGuide),
+        ...(view.candidates.some(isGuideRow) ? words.inGuide : words.offGuide),
         candidates,
         engineBest: top.at(0),
         main: shown.main,

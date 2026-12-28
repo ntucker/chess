@@ -27,7 +27,14 @@ import { type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
 import { lessonsFrom, openingsLesson, pickingMoves, sameLine, startsWith } from '@/lesson/openings';
 import { cueGuide, rowLine, type OpportunityGuide } from '@/lesson/opportunityGuide';
-import { bandPlayers, candidates, explorerBand, opponentBand, pathNames } from '@/lesson/select';
+import {
+  bandPlayers,
+  candidates,
+  explorerBand,
+  isGuideRow,
+  opponentBand,
+  pathNames,
+} from '@/lesson/select';
 import { initialScreen, screenReducer } from '@/lesson/screen';
 import { useLesson } from '@/lesson/useLesson';
 import { useStepSources } from '@/lesson/useListSteps';
@@ -44,7 +51,7 @@ import { estimatedSetup, playedLesson } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
-import { theirMoves } from '@/components/opponent/words';
+import { describePerson } from '@/components/opponent/words';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
@@ -138,8 +145,8 @@ export interface LessonScreenModel {
   /** An imported game's own page on lichess or chess.com, for a button by the scoresheet. */
   readonly link?: GameLinkTarget;
   /**
-   * Past the guide, where Stockfish's moves stand in for the guide's and no
-   * idea card shows, why: the headline's title and detail again, for a
+   * Past the guide, where Stockfish's moves or a person's stand in for the
+   * guide's and no idea card shows, why: the headline's title and detail again, for a
    * narrow page to show in the idea pane's place.
    */
   readonly aside: ComponentProps<typeof IdeaAside> | null;
@@ -287,7 +294,6 @@ export function useLessonScreen({
   const learner = lesson.side;
   const rival = opposite(learner);
   const described = describeOpponent(opponent);
-  const whose = replier ? theirMoves(replier, rival, game.moves) : "The guide's moves, then";
   const shown = opportunitiesShown(mode, !!walk);
   // A Practice run inside an open guide starts once its opening is picked (`pickingMoves`):
   // nobody replies before that.
@@ -312,9 +318,10 @@ export function useLessonScreen({
   const guideOfCue =
     acts && listing ? cueGuide(shipped, acts.cue.before, band, openedSetup?.guide) : undefined;
   // The card is for notes, or for the notes of a candidate pointed at.
-  // Moves past the guide have none of their own.
+  // Only the guide's have any.
   const ideaCard =
-    guidance.notes.length > 0 || (view.place === 'inside' && guidance.candidates.length > 0);
+    guidance.notes.length > 0 ||
+    (guidance.candidates.length > 0 && view.candidates.some(isGuideRow));
   const names = pathNames(view.variation);
   const { result } = game.latest;
   const started = game.moves.length > 0;
@@ -375,6 +382,7 @@ export function useLessonScreen({
     stepsReady: stepSources !== undefined,
     rows,
     steps: guidance.steps,
+    theirs: view.theirs,
   });
   const moves: LessonScreenModel['moves'] = listed
     ? {
@@ -410,8 +418,8 @@ export function useLessonScreen({
     ending,
     cue: cueStatus,
   });
-  // Where Stockfish's moves stand in for the guide's, a narrow page tells why
-  // in the idea pane's place. A failure keeps the headline's.
+  // Where Stockfish's moves or a person's stand in for the guide's, a narrow page
+  // tells why in the idea pane's place. A failure keeps the headline's.
   const aside =
     pastGuide && showsStockfish(mode) && !ideaCard && !game.error
       ? { title: pastGuide, detail: headline.detail }
@@ -441,7 +449,9 @@ export function useLessonScreen({
           ? { name: sideNames(learner, played.players)[rival], detail: colorName(rival) }
           : {
               name: profile?.name ?? colorName(rival),
-              detail: `${whose} ${described.lead.toLowerCase()}`,
+              detail: replier
+                ? describePerson(replier, rival, game.moves, opponent).lead
+                : `The guide's moves, then ${described.lead.toLowerCase()}`,
             }),
         // A phone's bar has room for the strength alone: its control says how it plays.
         detailWideOnly: true,

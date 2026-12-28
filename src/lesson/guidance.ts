@@ -134,7 +134,7 @@ import { drawsOnBoard } from './drawings';
 import type { PositionKey, Uci } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
 import { isCountedMistake, type TrapStep } from './opportunityGuide';
-import { type Candidate, mainCandidate, moveCandidates } from './select';
+import { type Candidate, mainCandidate, moveCandidates, neverPlayed } from './select';
 import type { MarkedTrap } from './trapMarks';
 import {
   type GiveawayNote,
@@ -261,8 +261,8 @@ export interface Guidance {
   /**
    * Stockfish's best move to mark, in Explore with "Arrows" on, while nothing
    * is previewed, pointed at or playing back, when `tagsBest` says so, and
-   * not where a refutation shows: it is that move. Past the guide's moves it
-   * is the first of `top`: both come from one analysis.
+   * not where a refutation shows: it is that move. Where `top` lists
+   * Stockfish's top moves it is the first: both come from one analysis.
    */
   readonly best?: Uci;
   /** Stockfish's rows the list shows (`listedEngineMoves`). */
@@ -395,12 +395,14 @@ export function stepRows(
 export const showsStockfish = (mode: LessonMode) => mode === 'explore';
 
 /**
- * Whether Stockfish's top moves are listed: where there are no candidates
- * (past the guide's moves, and the games of a person played against), and they
- * show (`showsStockfish`).
+ * Whether Stockfish's moves are what there is to follow: past the guide's
+ * moves, and past the games of a person played against.
  */
+const isPastMoves = ({ place, theirs }: LessonView) => place !== 'inside' && !theirs;
+
+/** Whether Stockfish's top moves are listed: past the moves to follow (`isPastMoves`), where they show (`showsStockfish`). */
 const listsTopMoves = (view: LessonView, mode: LessonMode) =>
-  showsStockfish(mode) && !view.candidates.length;
+  showsStockfish(mode) && isPastMoves(view);
 
 /**
  * The rows of a list that Stockfish judges, and the move pointed at or
@@ -509,19 +511,19 @@ function rowSearch(
 }
 
 /**
- * Whether Stockfish's best move `uci` is tagged as the best: past the guide's
- * moves as soon as it arrives; inside them, where the candidates are what is
- * highlighted, only when it isn't one of them (rare ones included), and only
+ * Whether Stockfish's best move `uci` is tagged as the best: past the moves
+ * to follow (`isPastMoves`) as soon as it arrives; else, where the candidates
+ * are what is highlighted, only when it isn't one of them (rare ones included), and only
  * once its search is final: in about a quarter of lesson positions an earlier
  * depth names a move outside the guide that the final one doesn't.
  */
 const tagsBest = (view: LessonView, final: boolean | undefined, uci: Uci) =>
-  !view.candidates.length || (final === true && !isCandidate(view, uci));
+  isPastMoves(view) || (final === true && !isCandidate(view, uci));
 
 /**
  * Stockfish's rows the list shows (`EngineView.top`), from its top three, in
- * Explore: past the guide's moves all three, in the
- * candidates' place (`listsTopMoves`); inside, on the opponent's turn, its
+ * Explore: past the moves to follow all three, in the
+ * candidates' place (`listsTopMoves`); else, on the opponent's turn, its
  * best after the candidates, when the board tags it (`tagsBest`). The
  * guide's reply often teaches a trick, so the learner can practice both it
  * and the strongest reply. Example: in the Urusov Gambit,
@@ -872,7 +874,8 @@ const isCandidate = (view: LessonView, uci: Uci | undefined) =>
  * picked-up piece's moves alone
  * (`liftable`: dragged or selected); or else the listed candidates, but for
  * those the person played against never plays, with only traps beside them
- * (every idea where none are listed); with `showMoves` off, the traps and the ideas of the move just played instead.
+ * (every idea where none are listed); with `showMoves` off, the traps and the
+ * ideas of the move just played instead.
  */
 function boardShown({
   candidates,
@@ -907,7 +910,7 @@ function boardShown({
   if (!candidates.length) return { candidates, drawn: ideas };
   if (showMoves)
     return {
-      candidates: candidates.filter(({ theirGames }) => theirGames !== 0),
+      candidates: candidates.filter((row) => !neverPlayed(row)),
       drawn: ideas.filter(isTrap),
     };
   return {

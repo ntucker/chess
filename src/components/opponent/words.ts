@@ -10,7 +10,7 @@ export const BEYOND_THEIR_GAMES = 'Where they have no game';
  * Whose moves `profile`, playing `side`, makes after `line`, in the words the
  * bar puts before how the engine plays: their own, no longer, or not yet.
  */
-export function theirMoves(profile: ProfileGames, side: Color, line: readonly string[]) {
+function theirMoves(profile: ProfileGames, side: Color, line: readonly string[]) {
   if (!profile.games.length && !profile.complete) return 'Until their games load,';
   return pastTheirGames(profile, side, line) ? 'Past their games,' : 'Their moves, then';
 }
@@ -27,5 +27,5 @@ export function describePerson(
 ) {
   const whose = theirMoves(profile, side, line);
   const { lead, style } = describeOpponent(opponent);
-  return { name: profile.name, lead: `${whose} ${lead}`, style: `${whose} ${style}` };
+  return { name: profile.name, lead: `${whose} ${lead.toLowerCase()}`, style: `${whose} ${style}` };
 }
