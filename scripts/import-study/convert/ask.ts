@@ -16,17 +16,16 @@ import type { AiModel } from '@/lesson/lesson';
 import { answersFile } from '../jsonLines';
 
 import { asAnswer, SCHEMA, type Answer } from './answer';
-import { claudeJson } from './claude';
-import { codexJson } from './codex';
-import { MissingCommand } from './command';
 import type { Comment } from './comments';
 import { PROMPT } from './prompt';
+import { askWriters, type Writer } from './writers';
 
 /**
  * The models the AI steps ask: Sonnet converts, and Opus retries what the
  * checker refused. The ideas no guide gives (../explain) are asked of
  * `explain`, Fable, which wrote the first lessons' and whose name their
- * answers are stored by; `IDEA_WRITERS` write them now.
+ * answers are stored by; `IDEA_WRITERS`
+ * (./writers.ts) write them now.
  */
 export const MODELS = {
   convert: 'claude-sonnet-5-5',
@@ -52,25 +51,6 @@ const BATCH = 20;
 /** Requests at once. */
 export const PARALLEL = 4;
 
-export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
-
-export interface Writer {
-  readonly model: AiModel;
-  /** How hard it thinks; its command line's default when absent. */
-  readonly effort?: Effort;
-}
-
-/**
- * Who writes the ideas no guide gives, the first that can: Codex where its
- * command line is signed in, and Opus elsewhere and past the plan's limit.
- * Graded blind on 60 moves and set-ups, both did as well as Fable, at little or
- * none of its cost.
- */
-export const IDEA_WRITERS: readonly Writer[] = [
-  { model: 'gpt-6.3-astra', effort: 'medium' },
-  { model: 'claude-opus-5-6', effort: 'low' },
-];
-
 /** What the model answers with: a JSON Schema, and a reader that refuses anything else. */
 export interface AnswerShape<A extends Answer> {
   readonly schema: object;
@@ -92,7 +72,7 @@ interface Options<T, A extends Answer = Answer> {
   /**
    * Whether an answer the file holds for another version of an item (the same
    * id under another key, or under an older prompt) still answers `item`:
-   * it is then kept rather than asked again. Without it, none is.
+   * it is then used rather than asked again. By default, none does.
    */
   readonly keeps?: (answer: A, item: T) => boolean;
   /**
@@ -114,7 +94,11 @@ interface Options<T, A extends Answer = Answer> {
 
 export interface ModelRunner<T, A extends Answer = Answer> {
   readonly ask: Ask<T, A>;
-  /** Rewrites the answers file with only the answers this run used, so stale ones don't pile up. */
+  /**
+   * Rewrites the answers file with only the answers this run used, so stale
+   * ones don't pile up. Does nothing without the model (`callModel`), since
+   * such a run can miss answers a run with it used.
+   */
   readonly saveUsed: () => void;
 }
 
@@ -130,7 +114,7 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
   answer: shape = NOTES as AnswerShape<A>,
   prompt: template = PROMPT,
   keyOf: itemKey = (item) => item,
-  keeps,
+  keeps = () => false,
   writers,
   batch = BATCH,
   step = 'convert',
@@ -151,26 +135,8 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
       .update(JSON.stringify([model, system, itemKey(item)]))
       .digest('hex');
 
-  /** The answers the file holds, by the id of the item each was for. */
-  const byItem = Map.groupBy(keeps ? cache.rows() : [], ({ answer }) => answer.id);
-  /** Writers whose command isn't on this machine. */
-  const missing = new Set<Writer>();
-
-  /** `group`'s answers from the first of `asked` that gives them; throws the last one's failure when none does. */
-  const written = async (asked: readonly Writer[], system: string, group: readonly T[]) => {
-    let failure: unknown;
-    for (const writer of asked) {
-      if (missing.has(writer)) continue;
-      try {
-        return { ...(await request(writer, system, group, shape)), writer };
-      } catch (error) {
-        failure = error;
-        if (error instanceof MissingCommand) missing.add(writer);
-        log(`${step}: ${writer.model} did not answer: ${String(error)}`);
-      }
-    }
-    throw failure ?? new Error('no writer can be asked here');
-  };
+  /** What the file holds, by the id of the item each answer was for. */
+  const byItem = Map.groupBy(cache.rows(), ({ answer }) => answer.id);
 
   const ask: Ask<T, A> = async (model, items, addendum = '') => {
     const system = prompt + addendum;
@@ -179,26 +145,24 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
     const keys = new Map(items.map((item) => [item.id, keyOf(model, system, item)]));
     /** The items the file doesn't answer, by key: ones that share a key share an answer, so one is asked. */
     const asking = new Map<string, T[]>();
-    const answerFromFile = (item: T) => {
-      const answer = cache.get(keys.get(item.id)!)?.answer;
+    const answerFromFile = (item: T, key = keys.get(item.id)!) => {
+      const answer = cache.get(key)?.answer;
       if (answer) answers.set(item.id, { ...answer, id: item.id });
       return answer !== undefined;
     };
     let kept = 0;
-    /** Stores an answer that still holds for the changed `item` as this version's. */
-    const keepEarlier = (item: T) => {
-      const earlier = byItem.get(item.id)?.find(({ answer }) => keeps!(answer, item));
-      if (!earlier) return false;
-      cache.add({ key: keys.get(item.id)!, answer: earlier.answer });
-      kept++;
-      return answerFromFile(item);
-    };
     for (const item of items) {
-      if (answerFromFile(item) || keepEarlier(item)) continue;
+      if (answerFromFile(item)) continue;
+      const earlier = byItem.get(item.id)?.find(({ answer }) => keeps(answer, item));
+      if (earlier) {
+        answerFromFile(item, earlier.key);
+        kept++;
+        continue;
+      }
       const key = keys.get(item.id)!;
       asking.set(key, [...(asking.get(key) ?? []), item]);
     }
-    const found = `${answers.size} answered from ${cacheFile}${kept ? ` (${kept} kept though the lesson around them changed)` : ''}`;
+    const found = `${answers.size} answered from ${cacheFile}${kept ? ` (${kept} kept from before the lesson changed around them)` : ''}`;
     if (!callModel) {
       log(
         `${step}: ${found}; ${items.length - answers.size} missing there, which stay as the importer left them`,
@@ -214,15 +178,22 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
     let cost = 0;
     await pool(batches, PARALLEL, async (group) => {
       try {
-        const result = await written(asked, system, group);
+        const result = await askWriters(
+          asked,
+          system,
+          JSON.stringify(group),
+          shape.schema,
+          (message) => log(`${step}: ${message}`),
+        );
         cost += result.cost;
         const ids = new Set(group.map((item) => item.id));
-        for (const answer of result.answers) {
+        const { comments: written = [] } = (result.output ?? {}) as { comments?: unknown[] };
+        for (const answer of written.flatMap((each) => shape.read(each) ?? [])) {
           if (!ids.has(answer.id)) continue;
           const key = keys.get(answer.id)!;
-          const by = result.writer.model;
+          const by = result.model;
           cache.add({ key, answer: by === model ? answer : { ...answer, model: by } });
-          asking.get(key)!.forEach(answerFromFile);
+          for (const item of asking.get(key)!) answerFromFile(item);
         }
       } catch (error) {
         log(
@@ -234,20 +205,7 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
     return answers;
   };
 
-  return { ask, saveUsed: cache.saveUsed };
-}
-
-/** One request: the prompt as the system prompt, the items as the message, no tools. */
-async function request<A extends Answer>(
-  { model, effort }: Writer,
-  prompt: string,
-  items: readonly unknown[],
-  { schema, read }: AnswerShape<A>,
-): Promise<{ answers: A[]; cost: number }> {
-  const askModel = model.startsWith('claude-') ? claudeJson : codexJson;
-  const { output, cost } = await askModel(model, prompt, JSON.stringify(items), schema, effort);
-  const { comments: answers } = (output ?? {}) as { comments?: unknown[] };
-  return { answers: (answers ?? []).flatMap((answer) => read(answer) ?? []), cost };
+  return { ask, saveUsed: () => callModel && cache.saveUsed() };
 }
 
 export function chunks<T>(items: readonly T[], size: number): T[][] {

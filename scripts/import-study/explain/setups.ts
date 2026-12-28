@@ -24,7 +24,8 @@ import {
 import { RATING_BANDS } from '@/lichess/explorer';
 
 import { answersSchema, asAnswer, type Answer } from '../convert/answer';
-import { IDEA_WRITERS, modelRunner, MODELS, type Ask } from '../convert/ask';
+import { modelRunner, MODELS, type Ask } from '../convert/ask';
+import { IDEA_WRITERS } from '../convert/writers';
 import { boardFields, hash, type BoardFields } from '../board';
 import { FIND_BAND } from '../finderHost';
 import { played, sans, startOf } from '../lessonWalk';
@@ -231,7 +232,7 @@ export function setupsReport({
   unanswered,
 }: SetupsReport): string {
   return [
-    `set-up ideas: ${asked} set-ups asked about: ${named} named, ${explained} explained, ${retried} asked again after a refusal, ${refused.length} refused twice, ${unanswered} unanswered`,
+    `set-up ideas: ${asked} asked for: ${named} named, ${explained} explained, ${retried} asked again after a refusal, ${refused.length} refused twice, ${unanswered} unanswered`,
     ...refused.map(({ text, why }) => `  "${text}": ${why}`),
   ].join('\n');
 }

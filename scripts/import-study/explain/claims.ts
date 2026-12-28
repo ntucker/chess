@@ -21,12 +21,15 @@ import type { AiModel, Idea, Lesson, Note, PositionKey, Uci } from '@/lesson/les
 import { hash } from '../board';
 import type { Answer } from '../convert/answer';
 import { modelRunner, MODELS, type Ask } from '../convert/ask';
+import type { Writer } from '../convert/writers';
 import { san } from '../lessonWalk';
 import type { Explorer } from '../popularity';
 import { judgedAnswers, type Refusal } from './judged';
 import { refusalsOf, type Explained } from './notes';
 import { misstatesPlay, placedClaims, playClaims, playCounts, type NotePlace } from './playClaims';
 import { PLAY_CLAIMS, PLAY_CLAIMS_REFUSED } from './prompt';
+
+const WRITER: Writer = { model: MODELS.retry, effort: 'medium' };
 
 /** One note to reword as the model reads it. */
 export interface ClaimItem {
@@ -53,7 +56,7 @@ export function claimsCli(options: {
     prompt: PLAY_CLAIMS,
     // The model sees no board, so its answer holds wherever the note is.
     keyOf: ({ id: _id, ...note }) => note,
-    writers: [{ model: MODELS.retry, effort: 'medium' }],
+    writers: [WRITER],
     step: 'play claims',
   });
 }
@@ -111,7 +114,7 @@ export async function correctPlayClaims(
     return { note: reworded(note, text, model) };
   };
   const { results } = await judgedAnswers(
-    MODELS.retry,
+    WRITER.model,
     [...wrong.values()].map(claimItem),
     ask,
     judge,

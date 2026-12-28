@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { makeFen } from 'chessops/fen';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -11,7 +11,8 @@ import { keyAfter, uci } from '@/lesson/lesson.fixture';
 import type { Answer, AnswerIdea } from '../convert/answer';
 import { MODELS, type Ask } from '../convert/ask';
 import { at, testLesson } from '../fixture';
-import { explainBookMoves, explainCli } from '.';
+import { writeLines } from '../jsonLines';
+import { explainBookMoves, explainCli, withoutWrittenNotes } from '.';
 import { bookMoveItems, itemKey, type BookMove } from './items';
 import { explainedNote } from './notes';
 import { REFUSED } from './prompt';
@@ -71,7 +72,10 @@ describe('explainCli', () => {
       const texts = ['Your pawn holds the centre.', 'Your pawn holds the centre again.'];
       const rows = items.map(({ id }, i) => ({ key: `${i}`, answer: { ...answer(texts[i]), id } }));
       const cacheFile = join(dir, 'explain.jsonl');
-      writeFileSync(cacheFile, rows.map((row) => `${JSON.stringify(row)}\n`).join(''));
+      writeLines(
+        cacheFile,
+        rows.map((row) => JSON.stringify(row)),
+      );
       const { ask } = explainCli({ learner: 'black', cacheFile, callModel: false });
       expect([...(await ask(MODELS.explain, items)).keys()]).toEqual([items[0].id]);
     } finally {
@@ -262,6 +266,14 @@ describe('explainBookMoves', () => {
           );
     const { report } = await explainBookMoves(LESSON, ask, evaluate);
     expect(report).toMatchObject({ retried: 2, refused: [], unanswered: 2 });
+  });
+
+  it("takes its own notes off again, and leaves the guide's", async () => {
+    const ask: Ask<BookMove> = async (_model, items) =>
+      new Map(items.map(({ id }) => [id, { ...answer('Your pawn holds the centre.'), id }]));
+    const { lesson } = await explainBookMoves(LESSON, ask, evaluate);
+    expect(lesson).not.toEqual(LESSON);
+    expect(withoutWrittenNotes(lesson)).toEqual(LESSON);
   });
 
   it('leaves a move unexplained when the model has no answer', async () => {

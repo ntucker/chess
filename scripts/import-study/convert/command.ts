@@ -1,13 +1,13 @@
 import { spawn } from 'node:child_process';
 
+/** How hard a model thinks. */
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
 /** A model's answer, and what it cost at list price in dollars (0 on a plan that has no price per request). */
 export interface ModelOutput {
   readonly output: unknown;
   readonly cost: number;
 }
-
-/** The command isn't on this machine. */
-export class MissingCommand extends Error {}
 
 /** Runs `command` with `input` on its stdin, and resolves to what it printed once it exits, whatever its code. */
 export function runCommand(
@@ -26,9 +26,9 @@ export function runCommand(
     let err = '';
     child.stdout.on('data', (data: Buffer) => (out += data));
     child.stderr.on('data', (data: Buffer) => (err += data));
-    child.on('error', (error: NodeJS.ErrnoException) => {
+    child.on('error', (error) => {
       clearTimeout(timer);
-      reject(error.code === 'ENOENT' ? new MissingCommand(`no ${command} here`) : error);
+      reject(error);
     });
     child.on('close', (code) => {
       clearTimeout(timer);

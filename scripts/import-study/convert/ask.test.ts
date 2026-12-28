@@ -132,14 +132,22 @@ describe('modelRunner', () => {
     expect(await fromFile.ask(MODELS.convert, comments)).toEqual(answers);
   });
 
-  it('keeps an answer to an earlier version of an item where it still holds, as this one', async () => {
+  it('keeps an answer to an earlier version of an item where it still holds', async () => {
     const cacheFile = await answersFile(comments);
     const changed = comments.map((comment) => ({ ...comment, previousComment: 'Reworded.' }));
     const keeps = (_: Answer, { id }: Comment) => id === comments[0].id;
-    const options = { learner: 'black' as const, cacheFile, log, callModel: false };
-    const kept = await modelRunner({ ...options, keeps }).ask(MODELS.convert, changed);
-    expect(ids(kept)).toEqual([comments[0].id]);
-    expect(ids(await modelRunner(options).ask(MODELS.convert, changed))).toEqual(ids(kept));
+    const options = { learner: 'black' as const, cacheFile, log };
+    const fromFile = modelRunner({ ...options, keeps, callModel: false });
+    expect(ids(await fromFile.ask(MODELS.convert, changed))).toEqual([comments[0].id]);
+    fromFile.saveUsed();
+    expect(lines(cacheFile)).toHaveLength(2);
+
+    const asked: string[] = [];
+    const cli = modelRunner({ ...options, keeps, log: (line) => asked.push(line) });
+    expect(ids(await cli.ask(MODELS.convert, changed))).toEqual(comments.map(({ id }) => id));
+    expect(asked[0]).toContain('about 1 in 1 requests');
+    cli.saveUsed();
+    expect(lines(cacheFile)).toHaveLength(2);
   });
 
   it('asks the first writer that answers, and the file names it to a run with other writers', async () => {

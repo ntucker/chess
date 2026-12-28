@@ -9,8 +9,7 @@ import { join } from 'node:path';
 
 import type { AiModel } from '@/lesson/lesson';
 
-import type { Effort } from './ask';
-import { runCommand, type ModelOutput } from './command';
+import { runCommand, type Effort, type ModelOutput } from './command';
 
 /**
  * One `codex exec` run that reads and changes no files: `system` in place of
@@ -58,7 +57,7 @@ export async function codexJson(
     if (code !== 0) throw new Error(`codex exited ${code}: ${(err || out).slice(-600)}`);
     // It writes some apostrophes curly, where every other note has straight ones.
     const written = readFileSync(answer, 'utf8').replaceAll('’', "'");
-    return { output: withoutNulls(JSON.parse(written)), cost: 0 };
+    return { output: withoutNulls(written), cost: 0 };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -94,12 +93,6 @@ export function strictSchema(schema: unknown): unknown {
   };
 }
 
-function withoutNulls(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(withoutNulls);
-  if (typeof value !== 'object' || value === null) return value;
-  return Object.fromEntries(
-    Object.entries(value).flatMap(([key, inner]) =>
-      inner === null ? [] : [[key, withoutNulls(inner)]],
-    ),
-  );
-}
+/** What `json` holds, leaving out each property that is null. */
+const withoutNulls = (json: string): unknown =>
+  JSON.parse(json, (_, value: unknown) => (value === null ? undefined : value));

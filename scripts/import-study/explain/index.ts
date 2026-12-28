@@ -17,7 +17,8 @@ import type { Color } from 'chessops/types';
 import type { Lesson, LessonMove, Note, PositionKey, Uci } from '@/lesson/lesson';
 
 import type { Answer } from '../convert/answer';
-import { IDEA_WRITERS, modelRunner, MODELS, type Ask } from '../convert/ask';
+import { modelRunner, MODELS, type Ask } from '../convert/ask';
+import { IDEA_WRITERS } from '../convert/writers';
 import type { Evaluate } from '../engineCheck';
 import { topReasons } from '../report';
 import { bookMoveItems, itemKey, type BookMove } from './items';
@@ -55,7 +56,7 @@ const LEANS_ON_LINE = /\b(?:again|still)\b/i;
  * and says nothing of the line.
  */
 function stillExplains(answer: Answer, move: BookMove): boolean {
-  const explained = explainedNote(answer, move, answer.model ?? MODELS.explain);
+  const explained = explainedNote(answer, move, MODELS.explain);
   return 'note' in explained && !LEANS_ON_LINE.test(explained.note.text);
 }
 
@@ -118,36 +119,31 @@ export async function explainBookMoves(
 const moveKey = (key: PositionKey, uci: Uci) => `${key} ${uci}`;
 
 /** `lesson` with each note in `notes` first on its move, keyed by `moveKey`. */
-function withNotes(lesson: Lesson, notes: ReadonlyMap<string, Note>): Lesson {
-  const positions = Object.fromEntries(
-    Object.entries(lesson.positions).map(([key, pos]) => [
-      key,
-      {
-        ...pos,
-        moves: pos.moves.map((move): LessonMove => {
-          const note = notes.get(moveKey(key, move.uci));
-          return note ? { ...move, notes: [note, ...(move.notes ?? [])] } : move;
-        }),
-      },
-    ]),
-  );
-  return { ...lesson, positions };
-}
+const withNotes = (lesson: Lesson, notes: ReadonlyMap<string, Note>): Lesson =>
+  withMoves(lesson, (move, key) => {
+    const note = notes.get(moveKey(key, move.uci));
+    return note ? { ...move, notes: [note, ...(move.notes ?? [])] } : move;
+  });
 
 /** `lesson` without the notes this step wrote, as the step reads it. */
-export function withoutWrittenNotes(lesson: Lesson): Lesson {
-  const guides = <T extends { readonly notes?: readonly Note[] }>(shows: T): T => {
-    const notes = shows.notes?.filter((note) => !note.generated);
-    return { ...shows, notes: notes?.length ? notes : undefined };
-  };
-  const positions = Object.fromEntries(
+export const withoutWrittenNotes = (lesson: Lesson): Lesson =>
+  withMoves(lesson, (move) => {
+    const notes = move.notes?.filter((note) => !note.generated);
+    return { ...move, notes: notes?.length ? notes : undefined };
+  });
+
+const withMoves = (
+  lesson: Lesson,
+  changed: (move: LessonMove, key: PositionKey) => LessonMove,
+): Lesson => ({
+  ...lesson,
+  positions: Object.fromEntries(
     Object.entries(lesson.positions).map(([key, position]) => [
       key,
-      guides({ ...position, moves: position.moves.map(guides) }),
+      { ...position, moves: position.moves.map((move) => changed(move, key)) },
     ]),
-  );
-  return { ...lesson, positions };
-}
+  ),
+});
 
 /** `report` as lines for the person running the import. */
 export function explainReport({
@@ -164,7 +160,7 @@ export function explainReport({
     `${none + verdict + fragment} of ${book} book moves unexplained (${none} with no note, ${verdict} with only a verdict, ${fragment} with only a fragment)`;
   return [
     `explain: before, ${counts(before)}`,
-    `explain: ${asked} asked about: ${written} notes written, ${unsure} with no idea it was sure of, ${retried} asked again after a refusal, ${refused.length} refused twice, ${unanswered} unanswered`,
+    `explain: ${asked} moves asked about: ${written} notes written, ${unsure} with no idea it was sure of, ${retried} asked again after a refusal, ${refused.length} refused twice, ${unanswered} unanswered`,
     ...topReasons(
       refused.map(({ why }) => why),
       10,

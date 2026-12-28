@@ -30,7 +30,7 @@
  * The AI steps run the Claude Code CLI (`claude`, signed in, or
  * CLAUDE_CODE_OAUTH_TOKEN set), and for the explain step and the set-ups the
  * Codex CLI (`codex`, signed in) where there is one (`IDEA_WRITERS` in
- * ./convert/ask.ts). The converter keeps each answer in
+ * ./convert/writers.ts). The converter keeps each answer in
  * scripts/import-study/answers/<name>.jsonl, which is committed: a run asks
  * only about comments that changed (all of them after a prompt.ts edit: about
  * 190 requests and an hour for the Caro-Kann), then rewrites the file with the
@@ -43,10 +43,10 @@
  * <name>-claims.jsonl. --no-model takes answers from the files only and calls
  * no model; comments missing there keep the importer's notes, book moves
  * missing there stay unexplained, and notes missing there keep their wrong play
- * claim. Only a run with the model rewrites these files with what it used; one
- * without it adds what it asked. Stockfish's evaluations and the explorer's
- * counts go into the stores every lesson shares (./answerStore.ts, committed),
- * so a rerun on any machine books the same moves and writes the same counts.
+ * claim. Only a run with the model rewrites these files with what it used.
+ * Stockfish's evaluations and the explorer's counts go into the stores every
+ * lesson shares (./answerStore.ts, committed), so a rerun on any machine books
+ * the same moves and writes the same counts.
  *
  * The import never asks lichess's explorer: it reads its counts from the
  * store, and a question the store lacks counts no games, so Maia estimates
@@ -230,7 +230,7 @@ async function main() {
     if (!file) throw new UsageError(USAGE);
     let lesson = readLessonFile(file);
     if (first === '--ideas') lesson = await rewrittenIdeas(lesson);
-    // No `saveUsed`: on notes corrected before, it would drop the answers that corrected them.
+    // Its answers aren't saved with `saveUsed`: on notes corrected before, that would drop those that corrected them.
     const corrected = await withPlayClaims(lesson, lichessExplorer({ asks: 'none' }), true);
     writeLesson(file, checked(corrected.lesson));
     return;
@@ -254,8 +254,7 @@ async function main() {
   const explorer = lichessExplorer({ asks: 'none' });
   const counting = !flags['no-popularity'];
   const built = await buildLesson(STUDIES[name], {
-    callModel: !flags['no-model'],
-    askIdeas: !flags['no-model'] && !flags['no-ideas'],
+    asks: flags['no-model'] ? 'nothing' : flags['no-ideas'] ? 'comments' : 'everything',
     counting,
     explorer,
   });
@@ -306,8 +305,7 @@ async function askStats(args: readonly string[]) {
     // A lesson that fails to build must not keep the rest from their answers.
     try {
       const { lesson } = await buildLesson(STUDIES[id], {
-        callModel: false,
-        askIdeas: false,
+        asks: 'nothing',
         counting: true,
         explorer,
       });
@@ -352,10 +350,12 @@ function reportUnanswered(id: string, explorer: LichessExplorer) {
 }
 
 interface BuildOptions {
-  /** Whether the model answers what the answers files lack (`--no-model` is false). */
-  readonly callModel: boolean;
-  /** Whether it answers that for the ideas no guide gives too (`--no-ideas` is false). */
-  readonly askIdeas: boolean;
+  /**
+   * What the AI is asked where the answers files lack it: nothing
+   * (`--no-model`), the guides' comments to convert (`--no-ideas`), or those
+   * and what `--ideas` writes.
+   */
+  readonly asks: 'nothing' | 'comments' | 'everything';
   /** Whether the lesson gets popularity, and the finds, measures and set-ups that need it (`--no-popularity` is false). */
   readonly counting: boolean;
   /** One explorer for the finds' counts and popularity, so both read one answer per position. */
@@ -380,7 +380,7 @@ async function buildLesson(study: (typeof STUDIES)[string], options: BuildOption
 /** `buildLesson`, adding each engine it starts to `engines` for the caller to stop. */
 async function buildWithEngines(
   study: (typeof STUDIES)[string],
-  { callModel, askIdeas, counting, explorer }: BuildOptions,
+  { asks, counting, explorer }: BuildOptions,
   engines: { stop(): void }[],
 ) {
   const info = lessonInfo(study);
@@ -412,7 +412,7 @@ async function buildWithEngines(
   const cli = modelRunner({
     learner: info.side,
     cacheFile: answersPath(info.id),
-    callModel,
+    callModel: asks !== 'nothing',
   });
   const converted = await convertChapters(
     chapters.map((chapter) => extractChapter(chapter, info.side)),
@@ -537,16 +537,15 @@ async function buildWithEngines(
       `book filled past the finds and set-ups: ${pastReplies.report.filled.length} moves picked, ${pastReplies.report.ended.length} lines ended`,
     );
   }
+  const askIdeas = asks === 'everything';
   const ideas = await withIdeas(lesson, stockfish.evaluate, askIdeas);
   // Not counted in the lesson's sources: it shows none of these answers.
-  const corrected = await withPlayClaims(ideas.lesson, explorer, callModel);
+  const corrected = await withPlayClaims(ideas.lesson, explorer, askIdeas);
   lesson = corrected.lesson;
   const named = withoutEmptyVariations(lesson);
   lesson = named.lesson;
   console.log(`variations dropped for naming no position: ${named.dropped.join(', ') || 'none'}`);
-  // A run without the model can miss answers a run with it used, so it must not drop them.
-  if (callModel) cli.saveUsed();
-  if (askIdeas) for (const answers of [...ideas.runners, corrected.runner]) answers.saveUsed();
+  for (const answers of [cli, ...ideas.runners, corrected.runner]) answers.saveUsed();
   if (counting) {
     lesson = await addPathCounts(lesson, finds, explorer.ask);
     lesson = await withPopularity(lesson, explorer);
@@ -615,11 +614,10 @@ const answersPath = (lessonId: string, step: '' | '-explain' | '-setups' | '-cla
 /**
  * `lesson` with the ideas no guide gives, a note on each book move nothing
  * explains and a name and idea on each set-up, and the runners that wrote
- * them, which hold their answers. Without `ask` they come from the answers
- * files alone.
+ * them, which hold their answers.
  */
-async function withIdeas(lesson: Lesson, evaluate: Evaluate, ask: boolean) {
-  const options = { learner: lesson.side, callModel: ask };
+async function withIdeas(lesson: Lesson, evaluate: Evaluate, callModel: boolean) {
+  const options = { learner: lesson.side, callModel };
   const explainer = explainCli({ ...options, cacheFile: answersPath(lesson.id, '-explain') });
   const explained = await explainBookMoves(lesson, explainer.ask, evaluate);
   console.log(explainReport(explained.report));
@@ -634,7 +632,9 @@ async function withIdeas(lesson: Lesson, evaluate: Evaluate, ask: boolean) {
 async function rewrittenIdeas(lesson: Lesson): Promise<Lesson> {
   const stockfish = await nodeStockfish();
   try {
-    return (await withIdeas(withoutWrittenNotes(lesson), stockfish.evaluate, true)).lesson;
+    const written = await withIdeas(withoutWrittenNotes(lesson), stockfish.evaluate, true);
+    for (const answers of written.runners) answers.saveUsed();
+    return written.lesson;
   } finally {
     stockfish.stop();
   }

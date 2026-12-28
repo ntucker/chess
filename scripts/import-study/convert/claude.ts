@@ -4,8 +4,7 @@
  */
 import type { AiModel } from '@/lesson/lesson';
 
-import type { Effort } from './ask';
-import { runCommand, type ModelOutput } from './command';
+import { runCommand, type Effort, type ModelOutput } from './command';
 
 /**
  * One `claude -p` run with no tools: `system` as the system prompt and `message`
