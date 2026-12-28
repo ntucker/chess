@@ -101,10 +101,3 @@ const withRest = ({ then: _, ...answer }: SetupMove, then: SetupNode | undefined
   ...answer,
   ...(then && { then }),
 });
-
-/** Whether one person's games are counted (`personLesson`) anywhere on `node`'s lines. */
-export const personOnLines = (node: SetupNode): boolean =>
-  !!node.byPerson ||
-  node.moves.some(({ then }) =>
-    then?.moves.some((answer) => answer.then && personOnLines(answer.then)),
-  );

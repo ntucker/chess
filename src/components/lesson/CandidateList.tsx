@@ -167,13 +167,13 @@ export function CandidateList({
   const compact = density === 'compact';
   // Counts are as wide as the longest there could be, so the bars line up too, and none breaks in two.
   const fontScale = useFontScale();
-  const longestCount = Math.max(
+  const countLength = Math.max(
     0,
     ...rows.map(({ count }) =>
       count ? countText({ games: count.of, of: count.of }, compact).length : 0,
     ),
   );
-  const countWidth = longestCount ? monoWidth('caption', longestCount) * fontScale : undefined;
+  const countWidth = countLength ? monoWidth('caption', countLength) * fontScale : undefined;
   const shownMarks = new Set(
     rows.map(({ candidate }) => marks.get(candidate.move.uci)).filter((mark) => mark !== undefined),
   );

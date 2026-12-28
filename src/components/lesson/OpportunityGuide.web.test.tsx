@@ -16,7 +16,7 @@ import { lineKeys } from '@/lesson/select';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import { rowFamily } from '@/opportunity/families';
 import { personLesson } from '@/profile/lesson';
-import { game } from '@/profile/profile.fixture';
+import { game, NED } from '@/profile/profile.fixture';
 import type { Mark } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
@@ -153,9 +153,8 @@ describe('OpportunityGuide (plan, piece 7)', () => {
       return html;
     };
     expect(tips({})).toContain('of other players');
-    const source = { from: 'person', site: 'lichess', name: 'Ned', rating: 1500 } as const;
-    expect(tips({ source })).toContain('Maia 1500');
-    expect(tips({ source })).not.toContain('of other players');
+    expect(tips({ source: NED })).toContain('Maia 1500');
+    expect(tips({ source: NED })).not.toContain('of other players');
   });
 
   it('previews a held row while another row is previewed', () => {

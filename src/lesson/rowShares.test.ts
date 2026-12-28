@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
+import { NED } from '@/profile/profile.fixture';
 
 import { sourceShares } from '@/opportunity/saved';
 import type { LiveShares } from '@/opportunity/walk';
@@ -127,7 +128,6 @@ describe('rowShares', () => {
 
 describe('a person’s games', () => {
   const theirs = { name: 'Ned', games: 9 };
-  const NED = { from: 'person', site: 'lichess', name: 'Ned', rating: 1500 } as const;
   const listOf = (...candidates: Candidate[]) =>
     rowShares({
       candidates,

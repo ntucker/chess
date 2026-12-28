@@ -16,7 +16,7 @@ import type {
   SetupMove,
   SetupNode,
 } from '@/lesson/lesson';
-import { personOnLines, setupTree } from '@/lesson/setupTree';
+import { setupTree } from '@/lesson/setupTree';
 import { bandShare } from '@/lesson/share';
 import { positionHash } from '@/progress/progress';
 
@@ -145,7 +145,7 @@ function trappedBy(
   setup: SetupMeasure,
 ): SetupMeasure {
   const lines = setupTree(theirs, key);
-  if (!lines || !personOnLines(lines)) return setup;
+  if (!lines || !hasPerson(lines)) return setup;
   const bandLines = setupTree(shipped, key)!;
   const paid = setup.score.filter((score) => score > 0);
   return {
@@ -163,50 +163,55 @@ function trappedBy(
  * as they do where they have games and as the band does (`bandLines`)
  * elsewhere. Each turn of theirs moves it by what their games change there,
  * as often as the band gets to it: lines they play to the end count as they
- * went, and the rest at the band's share for them (`measuredShare`).
+ * went, and the rest at the band's share for them (`calibration`).
  */
 function theirTrapped(lines: SetupNode, bandLines: SetupNode, band: number, won: number): number {
-  const measured = measuredShare(wonShare(bandLines, band), won);
-  /** What their games below a turn change, and what they win there for sure, in shares of all of its lines. */
-  const changeAt = (node: SetupNode, bandNode: SetupNode): { change: number; sure: number } => {
+  const calibrated = calibration(wonShare(bandLines, band), won);
+  // How much their games below a turn change the share. `lines` are `bandLines`, recounted, so their moves pair up.
+  const changeAt = (node: SetupNode, bandNode: SetupNode): number => {
     if (node.byPerson) {
-      const { known, won: sure } = theirEnds(node, band);
-      const past = 1 - known;
-      const wonPast = past > ROUNDING ? past * measured((wonShare(node, band) - sure) / past) : 0;
-      return { change: sure + wonPast - measured(wonShare(bandNode, band)), sure };
+      const sure = theirEnds(node, band);
+      const past = 1 - sure.known;
+      const wonPast =
+        past > ROUNDING ? past * calibrated((wonShare(node, band) - sure.won) / past) : 0;
+      return sure.won + wonPast - calibrated(wonShare(bandNode, band));
     }
     const share = bandShare(node, band);
-    let change = 0;
-    let sure = 0;
-    node.moves.forEach((reply, n) => {
+    return node.moves.reduce((change, reply, n) => {
       const next = reply.then?.moves[0]?.then;
-      if (!next || reply.then?.end) return;
-      const played = share(reply) ?? 0;
-      const below = changeAt(next, bandNode.moves[n].then!.moves[0].then!);
-      change += played * below.change;
-      sure += played * below.sure;
-    });
-    return { change, sure };
+      if (!next || reply.then?.end) return change;
+      const bandNext = bandNode.moves[n].then!.moves[0].then!;
+      return change + (share(reply) ?? 0) * changeAt(next, bandNext);
+    }, 0);
   };
-  const { change, sure } = changeAt(lines, bandLines);
-  return Math.min(1, Math.max(sure, won + change));
+  // Never less than the lines their games win for sure, nor more than those they don't lose for sure.
+  const sure = theirEnds(lines, band);
+  const most = Math.min(1, sure.won + Math.max(0, 1 - sure.known));
+  return Math.min(most, Math.max(sure.won, won + changeAt(lines, bandLines)));
 }
 /** What a sum of shares can be off by, as numbers are stored. */
 const ROUNDING = 1e-9;
 
 /**
- * What a share of a set-up's stored lines is as the importer measures one,
- * whose walk also weighed replies too rare to store: `measured` where it is
- * `stored`, all of them, none and all staying none and all. Example: with 0.4
+ * Turns a share of a set-up's stored lines into what the importer would have
+ * measured, whose walk also weighed replies too rare to store. `stored` becomes
+ * `measured`, 0 and 1 stay as they are, and the rest falls evenly between. Example: with 0.4
  * of the lines measured as 0.3, 0.2 of them is 0.15, and 0.7 is 0.65. Counts
  * are stored rounded, so a `sum` of shares can be just over 1.
  */
-const measuredShare = (stored: number, measured: number) => (sum: number) => {
+const calibration = (stored: number, measured: number) => (sum: number) => {
   const share = Math.min(1, sum);
   return share <= stored && stored > 0
     ? (measured * share) / stored
     : measured + ((1 - measured) * (share - stored)) / (1 - stored);
 };
+
+/** Whether a person's games are counted anywhere on `node`'s lines. */
+const hasPerson = (node: SetupNode): boolean =>
+  !!node.byPerson ||
+  node.moves.some(({ then }) =>
+    then?.moves.some((answer) => answer.then && hasPerson(answer.then)),
+  );
 
 /** What a person's games say of the lines below a position, in shares of all of those lines. */
 interface TheirEnds {

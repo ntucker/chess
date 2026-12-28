@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { NED } from '@/profile/profile.fixture';
 
 import type { EngineVerdict } from '@/analysis/quality';
 import { NO_CHANGE } from '@/evaluation/evaluation';
@@ -467,9 +468,8 @@ describe('CandidateList', () => {
     });
 
     it("says a saved guide's reply rests on one game, with nobody played against now", () => {
-      const source = { from: 'person', site: 'lichess', name: 'Ned', rating: 1500 } as const;
       const once = { kind: 'reply', share: 1, ofGames: 1, mates: false, best: false } as const;
-      const steps = new Map([['g1f3', { ...once, sharedBy: source }]]);
+      const steps = new Map([['g1f3', { ...once, sharedBy: NED }]]);
       const [[, label]] = rows({ ...props, theirs: undefined, candidates: [COMMON], steps });
       expect(label).toContain('May not repeat it, played in their one game');
     });

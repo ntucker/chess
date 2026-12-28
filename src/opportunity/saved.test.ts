@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
+import { NED } from '@/profile/profile.fixture';
 
 import { checkLesson } from '@/lesson/check';
 import { thousandths } from '@/lesson/finds';
@@ -35,7 +36,6 @@ const STAFFORD = readShippedLesson('stafford');
 /** Off the Stafford's guide: 3...d6 4.Nxf7? Kxf7 5.d4 Nxe4, as Maia 1500 measured it. */
 const NXF7 = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'd6', 'Nxf7', 'Kxf7', 'd4', 'Nxe4');
 const MAIA = { from: 'maia', rating: 1500 } as const;
-const NED = { from: 'person', site: 'lichess', name: 'Ned', rating: 1500 } as const;
 
 /** 3...d6 saved as a version-1 find: the mistake, its punishment and Maia's numbers. */
 const VERSION_1 = {

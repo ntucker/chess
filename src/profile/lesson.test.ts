@@ -70,6 +70,15 @@ describe('personLesson', () => {
     expect(Math.min(...won)).toBeGreaterThan(0.9);
   });
 
+  it('makes a trap no likelier than the lines their games do not lose for sure', () => {
+    const line = [...START, 'd3', 'Bc5', 'h3', 'Bxf2+', 'Kxf2', 'Nxe4+', 'Kg1', 'Qd4+', 'Kh2'];
+    const { won } = personLesson(STAFFORD, [game('white', ...line, 'Qe5+')]).positions[
+      keyAfter(...line, 'Qe5+')
+    ].setup!;
+    // After 11.Kg1 Qd4+ he went back to h2, which 82% to 89% of the band's games get to: no trap there.
+    expect(Math.max(...won.slice(0, 3))).toBeLessThan(0.2);
+  });
+
   it('never makes a trap more than certain, where rounded counts sum to more than all games', () => {
     const line = 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 h6 b4 Bb6 b5 Na5 Bxf7+ Kxf7 Nxe5+ Ke7 Ng6+'.split(' ');
     const italian = personLesson(readShippedLesson('italian'), [game('black', ...line, 'Kf7')]);
