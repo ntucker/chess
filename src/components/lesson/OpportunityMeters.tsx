@@ -38,10 +38,10 @@ export const TRAPPED_ICON = 'fish-outline';
 export function trapWords(by?: Color, person?: string) {
   const side = by && colorName(by);
   const rival = by ? colorName(opposite(by)) : 'the opponent';
-  const level = 'players at the chosen level';
+  const players = 'players at the chosen level';
   const follows = person
-    ? `${person} plays the moves that follow, or ${level} where they have no game from there`
-    : `${level} play ${rival}'s moves that follow`;
+    ? `${person} plays the moves that follow or, where ${person} has no game from there, ${players} do`
+    : `${players} play ${rival}'s moves that follow`;
   return {
     /** The caption of a move after which the next sets the trap `name`. */
     setsNext: (name: string) => `${side ? `${side} sets` : 'You set'} ${name} next`,

@@ -47,6 +47,9 @@ describe('personLesson', () => {
       lessonOpportunities(lesson, BAND, uciLine(...D3)).ahead.odds.get(uci(...BC5))!;
     expect(oddsOf(STAFFORD).chance).toBeLessThan(0.7);
     expect(oddsOf(personLesson(STAFFORD, after('Bg5')))).toMatchObject({ chance: 1 });
+    const half = oddsOf(personLesson(STAFFORD, after('Bg5', 'Be2')));
+    // After the trap sprung at once, the reply that leads on, counted in their games.
+    expect(half.branches[1].reply).toEqual({ move: 'Be2', share: 0.5, ofGames: 2 });
   });
 
   it('counts the lines they play to the end as they went, whatever a band makes of the trap', () => {
