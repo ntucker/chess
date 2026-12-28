@@ -1,4 +1,4 @@
-import { AsyncBoundary, useFetch, useSuspense } from '@data-client/react';
+import { AsyncBoundary, useFetch } from '@data-client/react';
 import { use, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -19,7 +19,7 @@ import { useLongWait } from '@/components/useLongWait';
 import { useNavigating } from '@/components/navigation';
 import { usePages } from '@/components/usePages';
 import { NewVersionError } from '@/files/newVersion';
-import { getLessons, isLessonId, LessonIndexContext } from '@/resources/lesson';
+import { isLessonId, LessonIndexContext, useLoadedGuides } from '@/resources/lesson';
 import { getProgress } from '@/resources/progress';
 import type { OpeningsParams } from '@/review/address';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
@@ -148,11 +148,7 @@ function LessonScreen({
   const phone = useLayout() === 'phone';
   // The progress loads beside the lesson, rather than once it has loaded.
   useFetch(getProgress);
-  const lessons = useSuspense(getLessons, guides.length ? guides.map(({ id }) => id) : null);
-  const loaded = useMemo(
-    () => guides.map(({ ply }, n) => ({ lesson: lessons![n], ply })),
-    [guides, lessons],
-  );
+  const loaded = useLoadedGuides(guides);
   const model = useLessonScreen({ guides: loaded, at, onPlayAs, ...input });
   // The settings sheet, from a phone's header or a wide page's bar, and a phone's pages under the board.
   const [settingsOpen, setSettingsOpen] = useState(false);

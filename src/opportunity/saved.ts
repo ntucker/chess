@@ -15,6 +15,7 @@ import { isObject, parseStoredObject } from '@/context/storage';
 import { lastStep, playMove } from '@/game/replay';
 import { cached } from '@/lesson/cache';
 import { findPlays, thousandths, writeFinds } from '@/lesson/finds';
+import type { LessonStretch } from '@/lesson/guides';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import {
   type GuideLine,
@@ -511,3 +512,14 @@ const lastPlayed = new WeakMap<
     readonly played: Lesson;
   }
 >();
+
+/** Each of `guides` with its lesson as its screen plays it (`playedLesson`). */
+export const playedGuides = (
+  guides: readonly LessonStretch[],
+  savedIn: (id: string) => readonly SavedSetup[],
+  index: LessonIndex,
+): readonly LessonStretch[] =>
+  guides.map(({ lesson, ply }) => ({
+    lesson: playedLesson(lesson, savedIn(lesson.id), index),
+    ply,
+  }));

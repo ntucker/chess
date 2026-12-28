@@ -290,7 +290,7 @@ describe('useLessonScreen', () => {
       const askedBy = async (report: () => void) => {
         mockFetchIfStale.mockClear();
         await act(async () => report());
-        return mockFetchIfStale.mock.calls.map(([, id]) => id);
+        return mockFetchIfStale.mock.calls.flatMap(([, ids]) => ids);
       };
       const lessons = download ? ['caro-kann'] : [];
       expect(await askedBy(() => moves!.onPoint('e2e4'))).toEqual(lessons);
@@ -434,6 +434,38 @@ describe('useLessonScreen', () => {
     // Stepping back shows the lesson the game was in there.
     await act(async () => followed.at(-1)![1]({ type: 'goto', ply: 5 }));
     expect(shown().header.place).toMatchObject({ name: 'boden-kieseritzky' });
+  });
+
+  it('marks a position in the lesson the game was in there, whichever the page shows', async () => {
+    const line = uciLine(...MEETING_LINE);
+    mockFetch.mockClear();
+    const guides = guidesOf(MEETING_INDEX, 'white', line).map(({ id, ply }) => ({
+      lesson: (MEETING_LESSONS as Partial<Record<LessonId, Lesson>>)[id]!,
+      ply,
+    }));
+    function Kept() {
+      const store = useReducer(gameReducer, startGame(line, 5));
+      const asks = { side: 'white' as const, onPlayAs, pending: false, loading: false };
+      renders.push(useLessonScreen({ guides, at: 1, store, ...asks }));
+      return null;
+    }
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={MEETING_INDEX}>
+          <Kept />
+        </LessonIndexContext>,
+      );
+    });
+    expect(shown().header.place).toMatchObject({ name: 'italian' });
+    const key = keyAfter(...MEETING_LINE.slice(0, 5));
+    expect(mockFetch).toHaveBeenCalledWith(addMark, {
+      lesson: 'boden-kieseritzky',
+      key,
+      mark: 'seen',
+    });
+    const inShown = expect.objectContaining({ lesson: 'italian' });
+    expect(mockFetch).not.toHaveBeenCalledWith(addMark, inShown);
   });
 
   it('opens an opportunity at its own address, so Back returns to the game', async () => {
@@ -756,6 +788,17 @@ describe('useLessonScreen', () => {
       expect(practiced().map(({ san }) => san)).toEqual(['Nxf7']);
       mockUseFinder.mockReturnValue({ line: [], setups: [], running: false });
       mockUseMeasure.mockReturnValue(mockUnmeasured);
+    });
+
+    it('keeps its guide into a lesson the game gets to past it by another order', async () => {
+      // 1.d4 c6 is on no line of the Caro-Kann's, which 2.e4 gets to.
+      const line = uciLine('d4', 'c6');
+      const e4 = uci('d4', 'c6', 'e4');
+      mockSaved = { slav: [{ ...SEED, line, lines: [{ uci: e4, share: 1 }], measured: true }] };
+      const at = keyAfter('d4', 'c6');
+      await mount(<Following start={[...line, e4]} opportunity={savedIn('slav', at)} />);
+      expect(shown().header.place).toMatchObject({ name: 'Caro-Kann Defence' });
+      expect(shown().opportunities!.opened?.guide.key).toBe(at);
     });
 
     it('keeps its guide where starting over leaves its lesson, and into another its line leads to', async () => {

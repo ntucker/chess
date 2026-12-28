@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { bookAlong, lineEndedIn, withPast } from './guides';
-import { keyAfter, uciLine, withMoves } from './lesson.fixture';
+import { bookMoves, placesIn, withPast } from './guides';
+import { ADVANCE, keyAfter, readShippedLesson, SAMPLE, uciLine, withMoves } from './lesson.fixture';
+import { walkImpliedEnds } from './impliedEnds';
 import { guidesOf } from './openings';
 import { MEETING_INDEX, MEETING_LESSONS, MEETING_LINE } from './openings.fixture';
 import { lineKeys } from './select';
@@ -23,7 +24,7 @@ const guides = guidesOf(MEETING_INDEX, 'white', line).map(({ id, ply }) => ({
 describe('withPast', () => {
   it('keeps what the guide left says of the moves that led to the next one', () => {
     const joined = withPast(guides, 1, line);
-    const view = lessonView({ lesson: joined, line, ply: 6, opponent: 1500 });
+    const view = lessonView({ lesson: joined, from: 6, line, ply: 6, opponent: 1500 });
     expect(view.place).toBe('inside');
     expect(view.candidates.map(({ move }) => move.uci)).toEqual(
       uciLine(...MEETING_LINE).slice(6, 7),
@@ -33,6 +34,23 @@ describe('withPast', () => {
     expect(view.variation).toEqual([expect.objectContaining({ id: 'italian' })]);
   });
 
+  it('asks nothing of the guide about the positions before it, which would replay all of it', () => {
+    // 1.d4 c6 is in neither guide.
+    const other = uciLine('d4', 'c6', 'e4');
+    const caroKann = readShippedLesson('caro-kann');
+    const joined = withPast(
+      [
+        { lesson: SAMPLE, ply: 0 },
+        { lesson: caroKann, ply: 3 },
+      ],
+      1,
+      other,
+    );
+    const view = lessonView({ lesson: joined, from: 3, line: other, ply: 3, opponent: 1500 });
+    expect(view.place).toBe('inside');
+    expect(walkImpliedEnds(joined, () => false)).toBe(true);
+  });
+
   it('is one lesson for as long as the moves before it stay, and the lesson itself before a change', () => {
     const joined = withPast(guides, 1, line);
     expect(withPast([...guides], 1, line.slice(0, 7))).toBe(joined);
@@ -40,24 +58,51 @@ describe('withPast', () => {
   });
 });
 
-describe('bookAlong', () => {
+describe('bookMoves', () => {
+  it("labels the learner's guide moves, not the opponent's or moves off the guide", () => {
+    expect(bookMoves([{ lesson: SAMPLE, ply: 0 }], uciLine(...ADVANCE, 'a6'))).toEqual([
+      undefined,
+      'book',
+      undefined,
+      'book',
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it("labels a book move an opportunity's line added as the opportunity's", () => {
+    const lesson = withMoves(SAMPLE, keyAfter('e4'), (moves) =>
+      moves.map((move) => ({ ...move, found: move.book })),
+    );
+    expect(bookMoves([{ lesson, ply: 0 }], uciLine('e4', 'c6'))).toEqual([
+      undefined,
+      'opportunity',
+    ]);
+  });
+
   it('labels each move in the guide it was played in', () => {
-    const labels = bookAlong(guides, line);
+    const labels = bookMoves(guides, line);
     // White's third move is in the guide left alone, the fourth in the next alone.
     expect([labels[4], labels[6]]).toEqual(['book', 'book']);
-    expect(bookAlong(guides.slice(1), line)[4]).toBeUndefined();
-    expect(bookAlong([], line)).toEqual(line.map(() => undefined));
+    expect(bookMoves(guides.slice(1), line)[4]).toBeUndefined();
+    expect(bookMoves([], line)).toEqual(line.map(() => undefined));
   });
 });
 
-describe('lineEndedIn', () => {
-  it("names the lesson left where its own move led to the next one's position", () => {
-    const keys = lineKeys(line);
-    const endedAt = (ply: number, at = 1) => lineEndedIn(guides, at, line, { ply, keys });
-    expect(endedAt(6)).toBe('boden-kieseritzky');
-    expect([endedAt(5), endedAt(7), endedAt(6, 0)]).toEqual([undefined, undefined, undefined]);
+describe('placesIn', () => {
+  const keys = lineKeys(line);
+  const placesAt = (ply: number, through = guides) => placesIn(through, line, { ply, keys });
+
+  it('places a position in the guide the game was in there', () => {
+    expect(placesAt(4)).toEqual([{ lesson: 'boden-kieseritzky', place: 'inside' }]);
+    expect(placesAt(7)).toEqual([expect.objectContaining({ lesson: 'italian' })]);
+    expect(placesAt(2, guides.slice(1))).toEqual([]);
+  });
+
+  it("places it too in the guide left, where its own move led to the next one's position", () => {
+    const next = { lesson: 'italian', place: 'inside' };
+    expect(placesAt(6)).toEqual([next, { lesson: 'boden-kieseritzky', place: 'end' }]);
     // Not a move of the guide left.
-    const off = [{ lesson: MEETING_LESSONS.italian, ply: 0 }, guides[1]];
-    expect(lineEndedIn(off, 1, line, { ply: 6, keys })).toBeUndefined();
+    expect(placesAt(6, [{ lesson: MEETING_LESSONS.italian, ply: 0 }, guides[1]])).toEqual([next]);
   });
 });

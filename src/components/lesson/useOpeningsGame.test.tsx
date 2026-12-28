@@ -8,7 +8,7 @@ import { uciLine } from '@/lesson/lesson.fixture';
 import { lessonOf, variationLine } from '@/lesson/openings';
 import { FIXTURE_INDEX, MEETING_INDEX, MEETING_LINE } from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { clearedParams, opportunityHref, START_PARAMS } from '@/review/address';
+import { clearedParams, opportunityHref, opportunityName, START_PARAMS } from '@/review/address';
 import { SettingsProvider, useSettings } from '@/settings/SettingsProvider';
 
 import { type Address, useOpeningsGame } from './useOpeningsGame';
@@ -414,17 +414,27 @@ describe('useOpeningsGame', () => {
       at: 1,
     });
     expect(mockRouter.replace).toHaveBeenLastCalledWith('/lesson/italian', AT_ONCE);
+    // Both are loaded: a step from one to the other shows at once.
+    const rendered = renders.length;
     await act(() => latest().store[1]({ type: 'goto', ply: 5 }));
+    expect(renders.slice(rendered).some(({ pending }) => pending)).toBe(false);
     expect(latest().lesson).toBe('boden-kieseritzky');
     expect(moves()).toEqual(uciLine(...MEETING_LINE.slice(0, 6)));
   });
 
-  it("keeps an opened opportunity's lesson for as long as the game goes through it", async () => {
+  it("keeps the lesson of its own opened opportunity for as long as the game goes through it, not a set-up's", async () => {
     const line = uciLine(...MEETING_LINE);
-    const { params } = opportunityHref('cue', line, line.length, 'white', 'boden-kieseritzky');
-    await render('boden-kieseritzky', undefined, '0.0', params, MEETING_INDEX);
+    const open = (opportunity: string) => {
+      const at = ['white', 'boden-kieseritzky'] as const;
+      const { params } = opportunityHref(opportunity, line, line.length, ...at);
+      return render('boden-kieseritzky', undefined, '0.0', params, MEETING_INDEX);
+    };
+    await open('cue');
     expect([latest().lesson, moves()]).toEqual(['boden-kieseritzky', line]);
     expect(mockRouter.replace).not.toHaveBeenCalled();
+    // The learner's set-ups stay open from one lesson into another.
+    await open(opportunityName({ key: 'cue', from: 'saved', lesson: 'boden-kieseritzky' }));
+    expect(latest().lesson).toBe('italian');
   });
 
   it('resumes the game a history entry had on Back and Forward, or starts its address', async () => {

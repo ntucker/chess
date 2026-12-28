@@ -6,6 +6,7 @@
  */
 import type { BookLabels } from '@/analysis/quality';
 
+import { type LinePlace, linePlace } from './cleanRun';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import { guideAt, sameLine } from './openings';
 import { bookLabel, guideMove, lineKeys } from './select';
@@ -65,8 +66,12 @@ function withPositions(lesson: Lesson, past: readonly LessonStretch[], moves: re
   return positions;
 }
 
-/** `bookMoves` of a `line` through `guides`: each move's label in the guide it was played in. */
-export function bookAlong(
+/**
+ * Each move of `line`'s `bookLabel` in the one of `guides` it was played in,
+ * undefined where it isn't a book move; `keys` are its positions'
+ * (`lineKeys`), where the caller has them.
+ */
+export function bookMoves(
   guides: readonly LessonStretch[],
   line: readonly Uci[],
   keys: readonly PositionKey[] = lineKeys(line),
@@ -77,19 +82,30 @@ export function bookAlong(
   });
 }
 
+/** Where a position stands in a lesson, named by its id. */
+export interface PlaceIn {
+  readonly lesson: string;
+  readonly place: LinePlace;
+}
+
 /**
- * The lesson before `guides[at]`'s whose line ends at the position shown:
- * its guide's move led there, where the game goes on in the next guide. So
- * the position earns its mark in both. None elsewhere, or where the move that
- * led there isn't that guide's.
+ * Where the position shown stands in each guide it is a position of: the one
+ * the game is in there, and, where that begins there, the one before, whose
+ * line ends there if its own move led to it.
  */
-export function lineEndedIn(
+export function placesIn(
   guides: readonly LessonStretch[],
-  at: number,
   line: readonly Uci[],
   { ply, keys }: { readonly ply: number; readonly keys: readonly PositionKey[] },
-): string | undefined {
-  if (at === 0 || ply !== guides[at].ply) return undefined;
-  const { lesson } = guides[at - 1];
-  return guideMove(lesson, keys[ply - 1], line[ply - 1]) && lesson.id;
+): PlaceIn[] {
+  const at = guides.findLastIndex((guide) => guide.ply <= ply);
+  if (at === -1) return [];
+  const { lesson, ply: from } = guides[at];
+  const before = from === ply ? guides[at - 1]?.lesson : undefined;
+  return [
+    { lesson: lesson.id, place: linePlace(lesson, keys[ply]) },
+    ...(before && guideMove(before, keys[ply - 1], line[ply - 1])
+      ? [{ lesson: before.id, place: 'end' as const }]
+      : []),
+  ];
 }

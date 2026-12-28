@@ -11,13 +11,13 @@ import { guideList } from '@/lesson/guideList';
 import type { LessonStretch } from '@/lesson/guides';
 import { shownRows, verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
-import { guideAt, isPicking } from '@/lesson/openings';
+import { isPicking } from '@/lesson/openings';
 import { type Candidate, opponentBand } from '@/lesson/select';
 import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
 import { useListShares } from '@/lichess/useListShares';
-import { playedLesson, type SavedSetup } from '@/opportunity/saved';
+import { playedGuides, type SavedSetup } from '@/opportunity/saved';
 import { touched, type SavedProgress } from '@/progress/progress';
 import {
   analysisError,
@@ -42,9 +42,6 @@ import { shownReview } from './shown';
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
 export const REVIEW_ENGINE = 'stockfish';
 
-/** No guides to compare with, the same each render. */
-const NO_GUIDES: readonly LessonStretch[] = [];
-
 /** No rows to judge, the same each render. */
 const NO_ROWS: readonly Candidate[] = [];
 
@@ -56,12 +53,12 @@ interface ReviewOf {
   readonly learner: Color;
   /**
    * The guides the game is compared with (`theory`), those it goes through
-   * (`guidesOf`), loaded; none by default, and the same array while they stay.
+   * (`guidesOf`), loaded: the same array while they stay.
    * Their moves as the lesson screen plays them (`playedLesson`: with the
    * learner's saved set-ups and the first moves of the other openings a
    * lesson was picked among) are book, never searched.
    */
-  readonly guides?: readonly LessonStretch[];
+  readonly guides: readonly LessonStretch[];
   /**
    * `guides` were guessed from the game's moves, no lesson named by the address.
    * Where the learner left a guessed guide is a moment to retry only once
@@ -96,15 +93,7 @@ interface ReviewOf {
  * const review = useReview({ moves, learner: 'black', guides, practice: true });
  * ```
  */
-export function useReview({
-  moves,
-  learner,
-  guides = NO_GUIDES,
-  guessed,
-  opensAt,
-  practice,
-  ended,
-}: ReviewOf) {
+export function useReview({ moves, learner, guides, guessed, opensAt, practice, ended }: ReviewOf) {
   const ctrl = useController();
   const state = useHeldState();
   useNeedsStockfish();
@@ -129,14 +118,7 @@ export function useReview({
   const index = use(LessonIndexContext);
   const savedIn = useSavedIn();
   // Each lesson as the game played it, as its screen plays it (`playedLesson`).
-  const asPlayed = useMemo(
-    () =>
-      guides.map(({ lesson, ply }) => ({
-        lesson: playedLesson(lesson, savedIn(lesson.id), index),
-        ply,
-      })),
-    [guides, savedIn, index],
-  );
+  const asPlayed = useMemo(() => playedGuides(guides, savedIn, index), [guides, savedIn, index]);
   // Read from the device, as the lesson's list reads it.
   const progress = useSuspense(getProgress);
 
@@ -144,7 +126,7 @@ export function useReview({
     analysis: (line) => storedAnalyses(ctrl, REVIEW_ENGINE, [line], state)[0],
     error: (line) => analysisError(ctrl, REVIEW_ENGINE, line, state),
   };
-  const { view, judged, stepped, tryLines, hiding, boardMove } = shownReview({
+  const { view, judged, stepped, guide, tryLines, hiding, boardMove } = shownReview({
     moves,
     learner,
     practice,
@@ -161,16 +143,15 @@ export function useReview({
     () => (hiddenKeys ? new Set(hiddenKeys.split('\n')) : undefined),
     [hiddenKeys],
   );
-  // The guide of the position the move the board shows was played in.
-  const from = Math.max(stepped.ply - 1, 0);
-  const shipped = guideAt(guides, from)?.lesson;
+  const shipped = guides[guide]?.lesson;
   // None while hidden, so nothing is asked for its rows.
   const { shown: shownList, searches: listSearches } = useGuideList({
     moves: stepped.line.moves,
     plies: stepped.line.plies,
     ply: stepped.ply,
     before: stepped.line.final[stepped.ply - 1],
-    lesson: view.hidden ? undefined : guideAt(asPlayed, from)?.lesson,
+    lesson: view.hidden ? undefined : asPlayed[guide]?.lesson,
+    from: guides[guide]?.ply,
     shipped,
     saved: savedIn(shipped?.id),
     learner,
@@ -342,6 +323,7 @@ export type Review = ReturnType<typeof useReview>;
  */
 function useGuideList({
   lesson,
+  from,
   shipped,
   saved,
   moves,
@@ -354,6 +336,8 @@ function useGuideList({
   rareAt,
 }: {
   readonly lesson?: Lesson;
+  /** The ply the game came into the lesson at (`LessonStretch`). */
+  readonly from?: number;
   readonly shipped?: Lesson;
   readonly saved: readonly SavedSetup[];
   readonly moves: readonly Uci[];
@@ -376,9 +360,9 @@ function useGuideList({
   const view = useMemo(
     () =>
       lesson && ply > 0
-        ? lessonView({ lesson, line, ply: line.length, opponent, profile })
+        ? lessonView({ lesson, from, line, ply: line.length, opponent, profile })
         : undefined,
-    [lesson, ply, line, opponent, profile],
+    [lesson, from, ply, line, opponent, profile],
   );
   const picking = !!lesson && isPicking(index, lesson.side, line);
   const sources = useStepSources(shipped, shipped && opponentBand(shipped, opponent), saved);

@@ -24,7 +24,7 @@ import {
 } from '@/lesson/lesson';
 import type { BoardIdea, BoardNote } from '@/lesson/mistakes';
 import type { Playback, Playing } from '@/lesson/usePlayback';
-import type { NoteFrom, NotePlace } from '@/lesson/view';
+import type { NotePlace } from '@/lesson/view';
 import { toneColors } from '@/theme/drawingTones';
 import { type Density, useAppearInView } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
@@ -44,7 +44,7 @@ interface Props {
    * played (`GiveawayNote`), and a drawn note shows where its move was
    * played in another order (`playedLastElsewhere`).
    */
-  readonly notes: readonly (NotePlace & NoteFrom)[];
+  readonly notes: readonly NotePlace[];
   /** What the card says when it has no notes, in place of a hint to point at a move. */
   readonly empty?: string;
   /** The learner's side: a note's kind takes its color from the board's drawings. */

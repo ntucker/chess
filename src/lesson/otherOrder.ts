@@ -5,8 +5,8 @@
  * Anti-London notes 1.d4 Nf6 2.Bf4 d5 "White wants e3, c3, Nd2 and Bd3",
  * which holds as well after 1.d4 d5 2.Bf4 Nf6.
  */
-import { positionKey, readPositionKey } from '@/game/replay';
-import { parseUci } from 'chessops/util';
+import { playUnchecked, positionKey, readPositionKey } from '@/game/replay';
+import { groupBy } from '@/group';
 
 import { cached } from './cache';
 import { type Lesson, type LessonMove, noteShows, type PositionKey, type Uci } from './lesson';
@@ -22,9 +22,9 @@ interface EarlierMove extends PlayedIn {
   readonly ply: number;
 }
 
-/** Whether a move has a note that draws something, which holds whichever move came last. */
-export const hasDrawnNote = (move: LessonMove | undefined) =>
-  move?.notes?.some(({ ideas }) => noteShows(ideas) === 'drawn') ?? false;
+/** Whether a note draws something, which holds whichever move came last. */
+export const isDrawn = (note: { readonly ideas?: readonly { readonly type: string }[] }) =>
+  noteShows(note.ideas) === 'drawn';
 
 /**
  * The latest earlier move of `line` which the guide plays last into
@@ -39,37 +39,25 @@ export function playedLastElsewhere(
   // The same side's moves before the last.
   for (let ply = line.length - 2; ply > 0; ply -= 2) {
     const uci = line[ply - 1];
-    const found = cached(lastMoves, lesson, `${uci} ${after}`, () =>
-      drawnMoves(lesson)
-        .get(untouched(after, uci))
-        ?.find(({ before }) => leadsTo(before, uci, after)),
-    );
+    const found = drawnMoves(lesson)
+      .get(untouched(after, uci))
+      ?.find(({ before }) => leadsTo(before, uci, after));
     if (found) return { ...found, ply };
   }
   return undefined;
 }
 
-const lastMoves = new WeakMap<Lesson, Map<string, PlayedIn | undefined>>();
-
 /** The guide's moves with a drawn note, by what they leave as it was (`untouched`), so few need playing. */
-function drawnMoves(lesson: Lesson): ReadonlyMap<string, readonly PlayedIn[]> {
-  let found = drawn.get(lesson);
-  if (!found) {
-    drawn.set(lesson, (found = new Map()));
-    for (const [before, { moves }] of Object.entries(lesson.positions)) {
-      for (const move of moves) {
-        if (!hasDrawnNote(move)) continue;
-        const left = untouched(before, move.uci);
-        const same = found.get(left);
-        if (same) same.push({ before, move });
-        else found.set(left, [{ before, move }]);
-      }
-    }
-  }
-  return found;
-}
-
-const drawn = new WeakMap<Lesson, Map<string, PlayedIn[]>>();
+const drawnMoves = (lesson: Lesson): ReadonlyMap<string, readonly PlayedIn[]> =>
+  cached(drawn, lesson, '', () =>
+    groupBy(
+      Object.entries(lesson.positions).flatMap(([before, { moves }]) =>
+        moves.filter(({ notes }) => notes?.some(isDrawn)).map((move) => ({ before, move })),
+      ),
+      ({ before, move }) => untouched(before, move.uci),
+    ),
+  );
+const drawn = new WeakMap<Lesson, Map<string, ReadonlyMap<string, readonly PlayedIn[]>>>();
 
 /** `uci` with the ranks of `key`'s board it neither leaves nor lands on, which it doesn't change. */
 function untouched(key: PositionKey, uci: Uci): string {
@@ -80,8 +68,5 @@ function untouched(key: PositionKey, uci: Uci): string {
 }
 
 /** Whether the guide move `uci` leads from `before` to `after`. */
-function leadsTo(before: PositionKey, uci: Uci, after: PositionKey): boolean {
-  const pos = readPositionKey(before)!;
-  pos.play(parseUci(uci)!);
-  return positionKey(pos) === after;
-}
+const leadsTo = (before: PositionKey, uci: Uci, after: PositionKey) =>
+  positionKey(playUnchecked(readPositionKey(before)!, uci)) === after;

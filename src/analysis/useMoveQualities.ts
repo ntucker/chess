@@ -36,7 +36,7 @@ const NO_BOOK: BookLabels = [];
  * move. Behind another screen it asks for nothing (`useSearch`).
  *
  * ```ts
- * const { qualities } = useMoveQualities(plies, ply, 'stockfish', bookMoves(lesson, moves));
+ * const { qualities } = useMoveQualities(plies, ply, 'stockfish', bookMoves(guides, moves));
  * ```
  */
 export function useMoveQualities(

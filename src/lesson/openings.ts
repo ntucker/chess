@@ -8,16 +8,20 @@
  * plays both sides; every lesson lists them, so stepping back to them picks
  * another. Pure functions over the lesson index
  * (assets/lessons/index.json), like the rest of src/lesson/.
+ *
+ * A game also gets to a lesson by its positions, in another order than its
+ * lines, and goes on from one lesson's guide into another's (`guidesOf`).
  */
 import { Chess } from 'chessops/chess';
 import { INITIAL_FEN } from 'chessops/fen';
-import { squareRank } from 'chessops/util';
 import {
+  afterMove,
   type Color,
+  legalMoves,
   parsePosition,
   parsePositionKey,
-  playLine,
   playMove,
+  playUnchecked,
   positionKey,
   readPositionKey,
 } from '@/game/replay';
@@ -192,9 +196,7 @@ function earlyPositions(lesson: Lesson, picks: readonly Uci[][]): string[] {
       if (!entry || found.has(key)) continue;
       found.add(key);
       for (const { uci } of entry.moves) {
-        const pos = readPositionKey(key)!;
-        playMove(pos, uci);
-        next.add(positionKey(pos));
+        next.add(positionKey(playUnchecked(readPositionKey(key)!, uci)));
       }
     }
     reached = next;
@@ -242,21 +244,9 @@ const hostsFirst = <L extends { readonly branchOf?: unknown }>(lessons: readonly
   [...lessons].sort((a, b) => Number(!!a.branchOf) - Number(!!b.branchOf));
 
 /** The position after each legal move at `key`. */
-function* nextPositions(key: PositionKey): Generator<PositionKey> {
+function nextPositions(key: PositionKey): PositionKey[] {
   const pos = readPositionKey(key)!;
-  for (const [from, dests] of pos.allDests()) {
-    // A promotion counts as a queen's, since openings hold no other.
-    const promotes = pos.board.pawn.has(from);
-    for (const to of dests) {
-      const after = pos.clone();
-      after.play({
-        from,
-        to,
-        ...(promotes && (squareRank(to) === 0 || squareRank(to) === 7) && { promotion: 'queen' }),
-      });
-      yield positionKey(after);
-    }
-  }
+  return legalMoves(pos).map((move) => positionKey(afterMove(pos, move)));
 }
 
 /**
@@ -533,19 +523,20 @@ function findGuides<Id extends string>(
   const byLine = linesOf(index, side).find(({ line: { moves } }) => startsWith(line, moves));
   const early = earlyLessons(index, side);
   const guides: GuideStretch<Id>[] = byLine ? [{ id: byLine.id, ply: 0 }] : [];
-  let ply = 0;
-  for (const { key } of playLine(line)) {
+  const pos = Chess.default();
+  for (let ply = 0; ply <= line.length; ply++) {
+    // A list of imported games asks this of each, so it skips what `playLine` checks and names.
+    if (ply > 0) playUnchecked(pos, line[ply - 1]);
     // The line that picks a lesson picks it whichever others have its positions.
     if (!byLine || ply > byLine.line.moves.length) {
       const last = guides.at(-1)?.id;
-      const hash = positionHash(key);
+      const hash = positionHash(positionKey(pos));
       const having = early.get(hash);
       const next = having
         ? (having.find((id) => id === last) ?? having[0])
         : last && (index[last].joins?.[hash] as Id | undefined);
       if (next && next !== last) guides.push({ id: next, ply });
     }
-    ply++;
   }
   return guides;
 }
@@ -602,8 +593,9 @@ export const isPicking = (index: LessonIndex, side: Color, line: readonly Uci[])
  * all the moves to there pick it, 1.d4 e6 2.e4 the French.
  */
 export function pickingMoves(index: LessonIndex, side: Color, line: readonly Uci[]): number {
-  const reached = guidesOf(index, side, line)[0]?.ply;
-  if (reached) return reached;
+  const first = guidesOf(index, side, line)[0];
+  // At 0 a line picks it, whose moves are counted below.
+  if (first && first.ply > 0) return first.ply;
   let picks = 0;
   while (
     picks < line.length &&

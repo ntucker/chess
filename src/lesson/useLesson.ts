@@ -15,12 +15,12 @@ import { useProfile } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { cueActs, guidance } from './guidance';
-import { bookAlong, type LessonStretch, lineEndedIn } from './guides';
+import { bookMoves, type LessonStretch, placesIn } from './guides';
 import { walkImpliedEnds } from './impliedEnds';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import type { OpportunityGuide, StepSources } from './opportunityGuide';
 import type { ScreenStore } from './screen';
-import { bookMoves, type Candidate } from './select';
+import type { Candidate } from './select';
 import { useEngineRows } from './useEngineRows';
 import { useLessonBoard } from './useLessonBoard';
 import { useLessonOpponent } from './useLessonOpponent';
@@ -97,10 +97,15 @@ export function useLesson(
   useImpliedEnds(lesson);
   const [{ moves, ply: shownPly }] = store;
   const line = useShownLine(store);
+  // A walk's lines are its own, whichever guides the game goes through.
+  const through = walking ? undefined : guiding;
+  const allGuides = through?.guides;
+  const guides = useMemo(() => allGuides ?? [{ lesson, ply: 0 }], [allGuides, lesson]);
+  const from = through && guides[through.at].ply;
   // The guide alone says whether the board is at a cue, which decides who replies there.
   const guideView = useMemo(
-    () => lessonView({ lesson, line: moves, ply: shownPly, opponent }),
-    [lesson, moves, shownPly, opponent],
+    () => lessonView({ lesson, from, line: moves, ply: shownPly, opponent }),
+    [lesson, from, moves, shownPly, opponent],
   );
   const { key } = guideView;
   const { picking, picks } = useOpeningPick({
@@ -120,10 +125,11 @@ export function useLesson(
   const view = useMemo(
     () =>
       replier
-        ? lessonView({ lesson, line: moves, ply: shownPly, opponent, profile: replier })
+        ? lessonView({ lesson, from, line: moves, ply: shownPly, opponent, profile: replier })
         : guideView,
-    [lesson, moves, shownPly, opponent, replier, guideView],
+    [lesson, from, moves, shownPly, opponent, replier, guideView],
   );
+  const places = useMemo(() => placesIn(guides, moves, view), [guides, moves, view]);
   const { progress, walkProgress, played, marks } = useProgressMarks({
     lesson,
     walk,
@@ -133,8 +139,7 @@ export function useLesson(
     line,
     picking,
     mode: run,
-    // A walk's lines are its own.
-    ended: guiding && !walking ? lineEndedIn(guiding.guides, guiding.at, moves, view) : undefined,
+    places,
   });
   const rival = useLessonOpponent({
     lesson,
@@ -147,11 +152,7 @@ export function useLesson(
     replier,
     replies: !playedThrough,
   });
-  const guides = walking ? undefined : guiding?.guides;
-  const book = useMemo(
-    () => (guides ? bookAlong(guides, moves) : bookMoves(lesson, moves)),
-    [guides, lesson, moves],
-  );
+  const book = useMemo(() => bookMoves(guides, moves), [guides, moves]);
   const game = useGame(store, rival, { side: lesson.side, judge: 'stockfish', book });
   const { ply, plies, current, quality, refutation } = game;
   // The store drops a move made while a lesson loads, so the board offers

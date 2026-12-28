@@ -48,14 +48,14 @@ import {
 import { useListShares } from '@/lichess/useListShares';
 import { rowFamily } from '@/opportunity/families';
 import { MAIA_RATINGS } from '@/maia/ratings';
-import { estimatedSetup, playedLesson } from '@/opportunity/saved';
+import { estimatedSetup, playedGuides } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { describePerson } from '@/components/opponent/words';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
-import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
+import { getLessons, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
 import { saveSetup, unsaveSetup, useSavedIn } from '@/resources/savedSetups';
 import {
@@ -79,7 +79,7 @@ import { useCloseOpportunity, useRenameOpportunity } from './useOpeningsAddress'
 import { useOpenedSetup } from './useOpenedSetup';
 import { describeStatus, OPENINGS_TITLE, type Status, shownEnding } from './status';
 
-/** What the lesson screen is given: the address's lesson and the game held above it. */
+/** What the lesson screen is given: the game held above it, and the guides it goes through. */
 export interface LessonScreenInput {
   /** The guides the game goes through (`guidesOf`), loaded: none before a lesson is picked. */
   readonly guides: readonly LessonStretch[];
@@ -220,15 +220,12 @@ export function useLessonScreen({
   // the openings are picked; before one is, the openings of `side` alone.
   const shipped = picked ?? openingsLesson(index, side);
   // The mistakes the learner's saved set-ups measured play as the lesson's own marks
-  // (`playedLesson`). Before its first guide a game is in the openings.
+  // (`playedGuides`). Before its first guide a game is in the openings.
   const opening = !loaded.length || loaded[0].ply > 0;
   const guides = useMemo(
     () => [
       ...(opening ? [{ lesson: openingsLesson(index, side), ply: 0 }] : []),
-      ...loaded.map(({ lesson, ply }) => ({
-        lesson: playedLesson(lesson, savedIn(lesson.id), index),
-        ply,
-      })),
+      ...playedGuides(loaded, savedIn, index),
     ],
     [loaded, opening, savedIn, index, side],
   );
@@ -352,7 +349,8 @@ export function useLessonScreen({
   // plays one, starts loading its lesson, so playing it needn't wait. A
   // failure shows once the opening is picked.
   const loadAhead = (lessons: () => readonly LessonId[]) => {
-    if (LESSONS_DOWNLOAD) lessons().forEach((lessonId) => ctrl.fetchIfStale(getLesson, lessonId));
+    if (LESSONS_DOWNLOAD)
+      lessons().forEach((lessonId) => ctrl.fetchIfStale(getLessons, [lessonId]));
   };
   const pointOpening: typeof pointRow = (uci, time) => {
     loadAhead(() => words.openings(uci));

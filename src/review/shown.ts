@@ -9,7 +9,7 @@ import type { BookLabel, BookLabels } from '@/analysis/quality';
 import { finalOnly } from '@/evaluation/evaluation';
 import { captures } from '@/game/material';
 import { analyze, type Color, placeDests, replay } from '@/game/replay';
-import { bookAlong, type LessonStretch } from '@/lesson/guides';
+import { bookMoves, type LessonStretch } from '@/lesson/guides';
 import type { Uci } from '@/lesson/lesson';
 import { guideAt } from '@/lesson/openings';
 import { bookMovesAt } from '@/lesson/select';
@@ -56,15 +56,18 @@ export function shownReview({
   searches,
 }: ShownReviewOf) {
   const { ply } = screen;
-  const judge = (line: Line, given: BookLabels) =>
-    judgeLine(line, guides.length ? bookAlong(guides, line.moves, line.keys) : given, searches);
-  const game = judge(lineOf(moves), book);
+  // A side line leaves the game at `ply`: it never gets to the guides the game goes on in.
+  const sideGuides = guides.filter((guide) => guide.ply <= ply);
+  const judge = (line: Line, through: readonly LessonStretch[], given: BookLabels) =>
+    judgeLine(line, guides.length ? bookMoves(through, line.moves, line.keys) : given, searches);
+  const game = judge(lineOf(moves), guides, book);
   const offered = offeredLine(screen);
   // Its own moves aren't the ones `book` labels.
-  const side = offered && judge(sideLineOf(moves, ply, offered), book.slice(0, ply));
+  const side = offered && judge(sideLineOf(moves, ply, offered), sideGuides, book.slice(0, ply));
   const at = side && sideAt(screen);
   /** The line whose move the board shows, the side line or the game, and that move's ply from the start. */
   const stepped = side && at !== undefined ? { line: side, ply: ply + at } : { line: game, ply };
+  const guidesIn = (line: JudgedLine) => (line === side ? sideGuides : guides);
   const theory = gameTheory(guides, game.moves, game.keys);
   const leftAt = theory && studied ? learnerLeft(theory, learner, game.book) : undefined;
   // The board's ply after each moment's move.
@@ -72,7 +75,7 @@ export function shownReview({
 
   /** The guide's book moves where the move leading to `line.plies[target]` was played. */
   const bookBefore = (line: JudgedLine, target: number) => {
-    const guide = guideAt(guides, target - 1);
+    const guide = guideAt(guidesIn(line), target - 1);
     return guide ? bookMovesAt(guide.lesson, line.keys[target - 1]) : NO_BOOK;
   };
   const triesAt = (target: number) =>
@@ -90,7 +93,8 @@ export function shownReview({
       // The guide's move is the answer only where the learner left it.
       guide:
         leftAt !== undefined && view.ply - 1 === leftAt
-          ? guideAnswer(guideAt(guides, leftAt)!.lesson, game.lines[leftAt])
+          ? // The learner left the guide the game was in there.
+            guideAnswer(guideAt(guides, leftAt)!.lesson, game.lines[leftAt])
           : undefined,
       screen: view,
       answered: shown,
@@ -239,6 +243,8 @@ export function shownReview({
     judged: { game, side },
     /** The line and the ply the move stepper is at. */
     stepped,
+    /** The place among `guides` of the one that move was played in; -1 where it was in none. */
+    guide: guidesIn(stepped.line).findLastIndex(({ ply: from }) => from < Math.max(stepped.ply, 1)),
     /** The moves to the position after each of the moment's tries. */
     tryLines,
     /** The answers still hidden (`hiddenAnswers`). */

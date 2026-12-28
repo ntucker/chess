@@ -1,5 +1,5 @@
-import { AsyncBoundary, useSuspense } from '@data-client/react';
-import { use, useMemo, useState } from 'react';
+import { AsyncBoundary } from '@data-client/react';
+import { use, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { lastMoveBadge, moveArrow } from '@/board/drawing';
@@ -18,7 +18,7 @@ import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
 import type { LessonMode } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
 import { guidesOf, type GuideStretch, type LessonIndex, lessonHref } from '@/lesson/openings';
-import { getLessons, isLessonId, LessonIndexContext, type LessonId } from '@/resources/lesson';
+import { isLessonId, LessonIndexContext, type LessonId, useLoadedGuides } from '@/resources/lesson';
 import {
   addressMoves,
   addressOrigin,
@@ -148,11 +148,7 @@ function ReviewScreen({
   /** How it ended there, when the board doesn't show it (`summaryHeadline`). */
   readonly ended?: PgnResult;
 }) {
-  const lessons = useSuspense(getLessons, guides.length ? guides.map(({ id }) => id) : null);
-  const loaded = useMemo(
-    () => guides.map(({ ply }, n) => ({ lesson: lessons![n], ply })),
-    [guides, lessons],
-  );
+  const loaded = useLoadedGuides(guides);
   const review = useReview({
     moves,
     learner,

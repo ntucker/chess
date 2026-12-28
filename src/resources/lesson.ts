@@ -1,10 +1,13 @@
+import { useSuspense } from '@data-client/react';
 import { Endpoint } from '@data-client/rest';
-import { createContext } from 'react';
+import { createContext, useMemo } from 'react';
 
 import INDEX from '@/assets/lessons/index.json';
 import { explainLoadFailure } from '@/files/newVersion';
 import { type Lesson, readLesson } from '@/lesson/lesson';
-import type { LessonIndex } from '@/lesson/openings';
+import type { LessonStretch } from '@/lesson/guides';
+import type { GuideStretch, LessonIndex } from '@/lesson/openings';
+import { loadOnce } from '@/maia/loadOnce';
 
 import { lessonData } from './lessonData';
 
@@ -87,26 +90,34 @@ export const getLesson = new Endpoint((id: LessonId) => loadLesson(id), {
  * ```
  */
 export const getLessons = new Endpoint(
-  (ids: readonly LessonId[]) => Promise.all(ids.map(loadLesson)),
+  (ids: readonly LessonId[]) => Promise.all(ids.map((id) => loadLesson(id))),
   { name: 'getLessons', dataExpiryLength: Infinity },
 );
 
-/** Each lesson loaded or on its way, so both endpoints answer with one object; a failed one loads again when asked. */
-const loads = new Map<LessonId, Promise<Lesson>>();
-
-function loadLesson(id: LessonId): Promise<Lesson> {
-  let load = loads.get(id);
-  if (!load) {
-    load = readFile(id);
-    loads.set(id, load);
-    load.catch(() => loads.delete(id));
-  }
-  return load;
-}
+/** Each lesson's file, read once, so both endpoints answer with one object. */
+const loadLesson = loadOnce(readFile);
 
 async function readFile(id: LessonId): Promise<Lesson> {
   const file = await LESSONS[id]().catch(async (error: unknown) => {
     throw await explainLoadFailure(error);
   });
   return readLesson(await lessonData(file.default));
+}
+
+/**
+ * `guides`, those a game goes through (`guidesOf`), with their lessons loaded
+ * (it suspends meanwhile): the same array while `guides` stays.
+ *
+ * ```ts
+ * const loaded = useLoadedGuides(guidesOf(index, side, moves));
+ * ```
+ */
+export function useLoadedGuides(
+  guides: readonly GuideStretch<LessonId>[],
+): readonly LessonStretch[] {
+  const lessons = useSuspense(getLessons, guides.length ? guides.map(({ id }) => id) : null);
+  return useMemo(
+    () => guides.map(({ ply }, n) => ({ lesson: lessons![n], ply })),
+    [guides, lessons],
+  );
 }
