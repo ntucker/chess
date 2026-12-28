@@ -177,20 +177,24 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
     let cost = 0;
     await pool(batches, PARALLEL, async (group) => {
       try {
-        const result = await askWriters(
+        const ids = new Set(group.map((item) => item.id));
+        const written = await askWriters(
           asked,
           system,
           JSON.stringify(group),
           shape.schema,
+          (output) => {
+            const { comments = [] } = (output ?? {}) as { comments?: unknown[] };
+            return comments
+              .flatMap((each) => shape.read(each) ?? [])
+              .filter((answer) => ids.has(answer.id));
+          },
           (message) => log(`${step}: ${message}`),
         );
-        cost += result.cost;
-        const ids = new Set(group.map((item) => item.id));
-        const { comments: written = [] } = (result.output ?? {}) as { comments?: unknown[] };
-        for (const answer of written.flatMap((each) => shape.read(each) ?? [])) {
-          if (!ids.has(answer.id)) continue;
+        cost += written.cost;
+        const by = written.model;
+        for (const answer of written.answers) {
           const key = keys.get(answer.id)!;
-          const by = result.model;
           cache.add({ key, answer: by === model ? answer : { ...answer, model: by } });
           for (const item of asking.get(key)!) answerFromFile(item);
         }
@@ -204,7 +208,10 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
     return answers;
   };
 
-  return { ask, saveUsed: () => callModel && cache.saveUsed() };
+  const saveUsed = () => {
+    if (callModel) cache.saveUsed();
+  };
+  return { ask, saveUsed };
 }
 
 export function chunks<T>(items: readonly T[], size: number): T[][] {
