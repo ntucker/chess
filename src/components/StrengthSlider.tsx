@@ -11,10 +11,12 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { describeOpponent, type Opponent, OPPONENT_PRESETS, OPPONENTS } from '@/opponent/opponent';
+import { profileKey } from '@/profile/profile';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { fonts } from '@/theme/theme';
 
 import { Eyebrow } from './Eyebrow';
+import { BEYOND_THEIR_GAMES } from './opponent/words';
 import { useSpokenHint } from './SpokenHint';
 import { InfoMark } from './Tip';
 
@@ -59,10 +61,13 @@ function aboutOf(opponent: Opponent) {
 
 /** The opponent setting on the strength slider: the bar's picker and a phone's settings sheet. */
 export function OpponentStrength() {
-  const { opponent } = useSettings();
+  const { opponent, profile } = useSettings();
   const dispatch = useSettingsDispatch();
   return (
     <StrengthSlider
+      // Each person has a strength of theirs, whose stop it keeps (`kept`).
+      key={profile && profileKey(profile)}
+      heading={profile ? BEYOND_THEIR_GAMES : 'Opponent strength'}
       value={opponent}
       onChoose={(choice) => dispatch({ type: 'chosen', choice: { opponent: choice } })}
     />
@@ -70,6 +75,8 @@ export function OpponentStrength() {
 }
 
 interface StrengthProps {
+  /** What the strength is for, over its name and rating. */
+  readonly heading: string;
   readonly value: Opponent;
   readonly onChoose: (opponent: Opponent) => void;
 }
@@ -85,7 +92,7 @@ interface StrengthProps {
  * resting mouse, the keyboard's focus, or a tap on the heading shows it); on
  * native only the heading is, since a tap on the slider moves its thumb.
  */
-function StrengthSlider({ value, onChoose }: StrengthProps) {
+function StrengthSlider({ heading: title, value, onChoose }: StrengthProps) {
   // The step it opened on, from its mount: the popover and the sheet unmount it as they close.
   const [kept] = useState(value);
   const steps = stepsFor(value, kept);
@@ -98,7 +105,7 @@ function StrengthSlider({ value, onChoose }: StrengthProps) {
   const [hinted, hintText] = useSpokenHint(tip);
   const heading = (
     <View style={styles.heading}>
-      <Eyebrow>Opponent strength</Eyebrow>
+      <Eyebrow>{title}</Eyebrow>
       <View style={styles.readout}>
         <Text role="heading" numberOfLines={1}>
           {preset ?? level}

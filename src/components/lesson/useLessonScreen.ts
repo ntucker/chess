@@ -44,6 +44,7 @@ import { estimatedSetup, playedLesson } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
+import { theirMoves } from '@/components/opponent/words';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
@@ -243,6 +244,8 @@ export function useLessonScreen({
   const stepSources = useStepSources(shipped, band, saved, finder.found);
   const {
     game,
+    profile,
+    replier,
     picking,
     place,
     view,
@@ -284,6 +287,7 @@ export function useLessonScreen({
   const learner = lesson.side;
   const rival = opposite(learner);
   const described = describeOpponent(opponent);
+  const whose = replier ? theirMoves(replier, rival, game.moves) : "The guide's moves, then";
   const shown = opportunitiesShown(mode, !!walk);
   // A Practice run inside an open guide starts once its opening is picked (`pickingMoves`):
   // nobody replies before that.
@@ -393,7 +397,7 @@ export function useLessonScreen({
     title: lesson.title,
     names,
     rival: colorName(rival),
-    engine: described.name,
+    engine: replier?.name ?? described.name,
     replying: game.replying,
     viewing: !game.atLatest,
     auto,
@@ -435,8 +439,8 @@ export function useLessonScreen({
         ...(played
           ? { name: sideNames(learner, played.players)[rival], detail: colorName(rival) }
           : {
-              name: colorName(rival),
-              detail: `The guide's moves, then ${described.lead.toLowerCase()}`,
+              name: profile?.name ?? colorName(rival),
+              detail: `${whose} ${described.lead.toLowerCase()}`,
             }),
         // A phone's bar has room for the strength alone: its control says how it plays.
         detailWideOnly: true,

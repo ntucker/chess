@@ -1,11 +1,12 @@
 import { Dialog, Inline } from '@reactive/silk-native';
-import { type ReactNode, useEffect, useEffectEvent } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useSyncExternalStore } from 'react';
+import { Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
 import { useInFront } from '@/context/inFront';
 import { narrowStyles } from '@/theme/narrow';
-import { useNarrowStyles } from '@/theme/Narrow';
+import { RowKeeper, useKeeper, useNarrowStyles } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
 
 interface Props {
@@ -26,7 +27,8 @@ interface Props {
 /**
  * A sheet that rises from the bottom of the screen over a veiled page, for
  * what a small screen has no room to keep in view, such as settings. Its
- * content scrolls once taller than the screen allows. Silk's bottom Dialog
+ * content scrolls once taller than the screen allows, and keeps a row in view
+ * that asks to be (`useAppearInView`). Silk's bottom Dialog
  * from its `/gesture` entry, so it traps focus on the web, works the same on
  * Android, and drags down to close. On Android a pull-down at the content's
  * top moves the sheet; on the web a drag in the content is the browser's
@@ -38,6 +40,7 @@ export function Sheet({ open, title, aside, onClose, children }: Props) {
   const close = useEffectEvent(onClose);
   const styles = useNarrowStyles(STYLES);
   const bottom = useBottomInset();
+  const { keeper, scrollProps } = useKeeper(0, undefined);
   useEffect(() => {
     if (open && !inFront) close();
   }, [open, inFront]);
@@ -61,19 +64,41 @@ export function Sheet({ open, title, aside, onClose, children }: Props) {
             onPress={onClose}
           />
         </Inline>
-        <Dialog.ScrollView contentContainerStyle={styles.content}>{children}</Dialog.ScrollView>
+        <Dialog.ScrollView
+          contentContainerStyle={styles.content}
+          // A tap with the keyboard up presses what it lands on, as in Page.
+          keyboardShouldPersistTaps="handled"
+          {...scrollProps}
+        >
+          <RowKeeper value={keeper}>{children}</RowKeeper>
+        </Dialog.ScrollView>
       </Dialog.Content>
     </Dialog.Root>
   );
 }
 
 /**
- * The bottom safe-area inset on native (Android's navigation bar), where the
- * app is edge-to-edge and the sheet runs to the screen's bottom edge under it,
- * so the sheet's padding (0 in STYLES) takes the inset instead. The web's sheet
- * ends above the browser's bars.
+ * What covers the sheet's foot on native: Android's navigation bar, and the
+ * keyboard over it. The app is edge-to-edge, so the sheet runs to the screen's
+ * bottom edge under both, and its padding (0 in STYLES) takes their height
+ * instead. The web's sheet ends above the browser's bars.
  */
-const useBottomInset = process.env.EXPO_OS === 'web' ? () => 0 : () => useSafeAreaInsets().bottom;
+const useBottomInset =
+  process.env.EXPO_OS === 'web' ? () => 0 : () => useSafeAreaInsets().bottom + useKeyboardHeight();
+
+/** How far the keyboard rises above the navigation bar, 0 while it is down. */
+const useKeyboardHeight = () => useSyncExternalStore(onKeyboard, keyboardHeight);
+
+const keyboardHeight = () => Keyboard.metrics()?.height ?? 0;
+
+function onKeyboard(changed: () => void) {
+  const shown = Keyboard.addListener('keyboardDidShow', changed);
+  const hidden = Keyboard.addListener('keyboardDidHide', changed);
+  return () => {
+    shown.remove();
+    hidden.remove();
+  };
+}
 
 /** Space inside the sheet: Silk's step 5. */
 const INSET = themes.dark.semantic.space[5];

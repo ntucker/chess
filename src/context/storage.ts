@@ -3,8 +3,9 @@
 // code that touches it: the settings (SettingsProvider), lesson progress
 // (src/resources/progress.ts), the learner's lichess sign-in
 // (src/resources/accounts.ts), a web sign-in waiting for lichess's answer
-// (src/lichess/oauth.ts) and saved set-ups (src/resources/savedSetups.ts) are
-// kept here.
+// (src/lichess/oauth.ts), saved set-ups (src/resources/savedSetups.ts) and the
+// games of each person the learner practises against
+// (src/resources/profiles.ts) are kept here.
 
 // Pull request previews share the live site's origin, so their builds set a
 // prefix (.github/workflows/web.yml) to keep their own saves.
@@ -36,19 +37,32 @@ export function readStorage(key: string) {
 }
 
 /**
- * Calls `onChange` whenever another tab saves under `key` (the web's
- * `storage` event; native has one window), and returns how to stop. What that
- * tab saved replaces anything this visit could not save there.
+ * Calls `onChange` whenever another tab saves under `key`, or under any key
+ * that starts with it where it ends in `/`, with the key saved under (the
+ * web's `storage` event; native has one window), and returns how to stop.
+ * What that tab saved replaces anything this visit could not save there.
  */
-export function subscribeStorage(key: string, onChange: () => void) {
+export function subscribeStorage(key: string, onChange: (changed: string) => void) {
   if (process.env.EXPO_OS !== 'web') return () => {};
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== key) return;
-    unsaved.delete(key);
-    onChange();
+  const covers = (changed: string) =>
+    key.endsWith('/') ? changed.startsWith(key) : changed === key;
+  const onStorage = ({ key: changed }: StorageEvent) => {
+    if (changed === null || !covers(changed)) return;
+    unsaved.delete(changed);
+    onChange(changed);
   };
   window.addEventListener('storage', onStorage);
   return () => window.removeEventListener('storage', onStorage);
+}
+
+/** Forgets what is saved under `key`. */
+export function clearStorage(key: string) {
+  unsaved.delete(key);
+  try {
+    globalThis.localStorage?.removeItem(key);
+  } catch {
+    // Blocked, so nothing was saved there.
+  }
 }
 
 /** Saves `text` under `key`, for this visit only when storage is blocked. */
@@ -77,3 +91,7 @@ export function parseStoredObject(text: string): Record<string, unknown> {
 /** Whether `value` is a plain object, as JSON reads one: not null, not an array. */
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** `value`, read from what was saved, if it is one of `choices`. */
+export const oneOf = <T>(choices: readonly T[], value: unknown) =>
+  choices.find((choice) => choice === value);

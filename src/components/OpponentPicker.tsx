@@ -11,9 +11,12 @@ import { hoversControl } from '@/pointing';
 import { reload } from '@/files/reload';
 import { describeOpponent, opponentEngine } from '@/opponent/opponent';
 import { type DownloadFailure, useFullStockfishDownload } from '@/resources/download';
+import { useProfile } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 import { OUTDATED_NEEDS } from '@/stockfish/fullFiles';
 
+import { focusIn } from './focusIn';
+import { ProfileChoice } from './opponent/ProfileChoice';
 import type { DiscDownload } from './PlayerBar';
 import { OpponentStrength } from './StrengthSlider';
 import { TIPPED_TEXT } from './Tip';
@@ -27,12 +30,19 @@ const WEB = process.env.EXPO_OS === 'web';
  */
 const HOVER_GRACE_MS = 200;
 
-/** How the popover was opened: by pointing at the trigger, or by pressing it (or a key). */
+/**
+ * What keeps the popover open: the pointer on it or its trigger, or a press of
+ * the trigger (or a key), which holds until another, as typing a name in it does.
+ */
 type Opened = 'hover' | 'pressed';
+
+/** The slider's thumb, which the arrows that open the popover go on to move. */
+const THUMB = '[role="slider"]';
 
 /**
  * The opponent's step on the difficulty ladder ("1500", "Stockfish") as a
- * control in running text, opening a rating slider with a stop for each step.
+ * control in running text, opening who the opponent plays as (`ProfileChoice`)
+ * and a rating slider with a stop for each step.
  * With a mouse the slider opens as the pointer comes onto the trigger and
  * closes once it has left both; a press or tap keeps it open until a press
  * lands elsewhere. Choosing a stop leaves it open, to try the next one. From
@@ -43,9 +53,8 @@ export function OpponentPicker() {
   const { opponent } = useSettings();
   const { color } = useTheme().theme.semantic;
   const [opened, setOpened] = useState<Opened>();
-  // A press (or key) moves focus onto the slider; pointing leaves it on the trigger.
-  const focusesSlider = opened === 'pressed';
   const trigger = useRef<ComponentRef<typeof View>>(null);
+  const content = useRef<ComponentRef<typeof View>>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Whether the pointer is over the trigger, and over the popover.
   const over = useRef({ trigger: false, popover: false });
@@ -64,6 +73,12 @@ export function OpponentPicker() {
     clearTimeout(closing.current);
     // Pointing never undoes a press.
     setOpened((was) => (how === 'hover' ? (was ?? how) : how));
+  };
+  /** Opens it by a press (or key), which moves focus onto the slider; pointing leaves it on the trigger. */
+  const press = () => {
+    open('pressed');
+    // One the pointer has already opened; any other focuses it as it opens.
+    focusIn(content.current, THUMB);
   };
   const close = () => {
     clearTimeout(closing.current);
@@ -108,7 +123,7 @@ export function OpponentPicker() {
     const { key } = event.nativeEvent;
     if (key !== 'ArrowDown' && key !== 'ArrowUp') return;
     event.preventDefault();
-    open('pressed');
+    press();
   };
 
   const { level, lead } = describeOpponent(opponent);
@@ -124,7 +139,7 @@ export function OpponentPicker() {
         hitSlop={8}
         onHoverIn={() => hover('trigger', true)}
         onHoverOut={() => hover('trigger', false)}
-        onPress={() => (opened === 'pressed' ? close() : open('pressed'))}
+        onPress={() => (opened === 'pressed' ? close() : press())}
         style={styles.trigger}
       >
         {({ hovered }) => {
@@ -158,23 +173,24 @@ export function OpponentPicker() {
         anchor={trigger}
       >
         <Popover.Content
-          // Opens anew when a press takes over from pointing, so focus moves in as on any open.
-          key={opened}
           nativeID={popoverId}
           role="dialog"
-          aria-label="Opponent strength"
+          aria-label="Opponent"
           side="bottom"
           align="start"
           sideOffset={6}
-          // Silk's Popover focuses the slider's thumb as it opens; opened by pointing, it mustn't.
+          ref={content}
+          // Silk's Popover focuses its first control as it opens. Opened by pointing, it takes no focus.
           onOpenAutoFocus={(event) => {
-            if (!focusesSlider) event.preventDefault();
+            event.preventDefault();
+            if (opened === 'pressed') focusIn(content.current, THUMB);
           }}
           onPointerEnter={(event) => hoverPopover(event, true)}
           onPointerLeave={(event) => hoverPopover(event, false)}
           onPointerDown={holdWhilePressed}
           style={styles.popover}
         >
+          <ProfileChoice onSearch={() => open('pressed')} style={styles.who} />
           <OpponentStrength />
         </Popover.Content>
       </Popover.Root>
@@ -183,17 +199,22 @@ export function OpponentPicker() {
 }
 
 /**
- * Full Stockfish's download while it runs and is the opponent, for the
- * opponent's disc to show (`PlayerBar`); a failed one is told beside the
- * opponent's name instead. The download stays in the store after another
- * opponent is picked, so the setting decides.
+ * What the opponent still downloads, for its disc to show (`PlayerBar`): full
+ * Stockfish, or a person's games, up to as many as are wanted. A failed
+ * download of Stockfish is told beside the opponent's name instead. That
+ * download stays in the store after another opponent is picked, so the
+ * setting decides.
  */
 export function useOpponentDownload(): DiscDownload | undefined {
-  const { opponent } = useSettings();
+  const { opponent, profile: chosen } = useSettings();
+  const profile = useProfile(chosen);
   const download = useFullStockfishDownload();
-  return opponentEngine(opponent).engine === 'stockfish-full' && download && !download.failure
-    ? { label: 'Full Stockfish', percent: download.percent }
-    : undefined;
+  if (opponentEngine(opponent).engine === 'stockfish-full' && download && !download.failure) {
+    return { label: 'Full Stockfish', percent: download.percent };
+  }
+  if (!profile || profile.complete || profile.games.length >= profile.wanted) return undefined;
+  const { name, games, wanted } = profile;
+  return { label: `${name}'s games`, percent: Math.floor((100 * games.length) / wanted) };
 }
 
 /** What a failed download says, kept short to fit beside the name on a phone. */
@@ -245,4 +266,6 @@ const styles = StyleSheet.create({
   underlined: { textDecorationLine: 'underline' },
   // Room for five ratings to sit apart, and as wide as a 360 px phone allows (Silk keeps 8 px from each edge).
   popover: { width: 344, padding: 6 },
+  // Level with the slider's heading under it.
+  who: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 10 },
 });

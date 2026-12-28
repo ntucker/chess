@@ -4,6 +4,7 @@
  * token, but has no call for one game by its id. A failure says why in one line.
  */
 
+import { splitPgn } from '@/import/game';
 import { answeredWithout, type Failures, siteAnswer, SiteFailure } from '@/sites/answer';
 
 /** chess.com's public API. */
@@ -47,7 +48,7 @@ export async function chesscomMonthPgns(month: string): Promise<string[]> {
     // Anything else, such as JSON that doesn't parse, may still read as PGN.
     if (error instanceof SiteFailure && !answeredWithout(error)) throw error;
     const pgn = await siteAnswer('chess.com', `${month}/pgn`, MONTH_FAILURES);
-    return pgn.split(/\n\s*\n(?=\[Event )/).reverse();
+    return splitPgn(pgn).reverse();
   }
 }
 

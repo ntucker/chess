@@ -162,6 +162,9 @@ function placeLetters(
 /** Whose move it is at `key` (see `positionKey`), read from its turn field alone, without parsing the position. */
 export const keyTurn = (key: string): Color => (key.split(' ', 2)[1] === 'b' ? 'black' : 'white');
 
+/** The side that plays the move after `ply` moves of a game from the starting position. */
+export const moverAt = (ply: number): Color => (ply % 2 === 0 ? 'white' : 'black');
+
 /** `pos` after `move`, legal there, leaving `pos` as it was. */
 export function afterMove(pos: Chess, move: Move): Chess {
   const after = pos.clone();

@@ -59,7 +59,11 @@ export function Page({ title, header, maxWidth, fillsWindow = false, children, f
         </Head>
       )}
       <SafeAreaView style={styles.fill}>
-        <ScrollView contentContainerStyle={height === undefined ? styles.fillGrow : { height }}>
+        <ScrollView
+          contentContainerStyle={height === undefined ? styles.fillGrow : { height }}
+          // A tap on a row under a name being typed picks it, rather than only closing the keyboard.
+          keyboardShouldPersistTaps="handled"
+        >
           <View {...part('page', styles.page)}>
             <View style={[styles.header, { maxWidth }]}>
               <Header {...header} />

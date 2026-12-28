@@ -65,11 +65,13 @@ every image in `screenshots/`, in name order.
 - **Target audience**: 13 and over. Including under-13 age groups brings in the Families policy's
   extra requirements; the app suits children, but nothing in it is made for them.
 - **Data safety**: the app collects no user data and shares none. Answer "No" to "Does your app
-  collect or share any of the required user data types?" The developer receives nothing. Three kinds
+  collect or share any of the required user data types?" The developer receives nothing. Four kinds
   of network request leave the device: Full Stockfish's one-time download from GitHub Pages, which
   sends nothing about the user; importing a game from lichess or chess.com, which sends the site
   the game id or player name the user typed, with no account or token, and saves nothing it gets
-  back (it stays in memory while the app runs); and, only for a user who signs in with lichess, the
+  back (it stays in memory while the app runs); practising against a lichess or chess.com player,
+  which sends the site the player name the user typed, with no account or token, and keeps that
+  player's public games on the device until the user removes them; and, only for a user who signs in with lichess, the
   sign-in itself, then the opening explorer's counts for the positions the finder and the
   guide's move lists ask about, sent with the token the sign-in gave. The username and token stay on the
   device, and go only to lichess, the service the user chose to sign in to, which Play's form treats

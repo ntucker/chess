@@ -1,0 +1,187 @@
+import { useController, useDLE } from '@data-client/react';
+import { Endpoint, Entity, Invalidate } from '@data-client/rest';
+
+import { clearStorage, readStorage, storageKey, writeStorage } from '@/context/storage';
+import { type Ask, askGames, askKey, nextAsk, withPage } from '@/profile/load';
+import {
+  GAMES_STEP,
+  type LoadedSpan,
+  MOST_GAMES,
+  newProfile,
+  parseProfile,
+  type ProfileGame,
+  type ProfileGames,
+  type ProfileId,
+  profileKey,
+  profileText,
+} from '@/profile/profile';
+import { RETRY_AFTER_MS } from '@/sites/answer';
+import { inTurn } from '@/sites/turn';
+
+import { StorageSync } from './storageSync';
+
+/** What each person's games are kept under. */
+const PROFILES = storageKey('profile/');
+
+/** Where a person's games are kept (`profileText`): a page of one's leaves the others' alone. */
+const keyOf = (id: ProfileId) => `${PROFILES}${profileKey(id)}`;
+
+/** When the app opened: each visit looks once for a person's newer games (`nextAsk`). */
+const OPENED = Date.now();
+
+/** A person's games on the device (src/profile/profile.ts). Who is played is a setting. */
+export class Profile extends Entity implements ProfileGames {
+  readonly site: ProfileId['site'] = 'lichess';
+  readonly name: string = '';
+  readonly games: readonly ProfileGame[] = [];
+  readonly loaded: LoadedSpan | undefined = undefined;
+  readonly complete: boolean = false;
+  readonly wanted: number = 0;
+  readonly checked: number = 0;
+
+  pk() {
+    return profileKey(this);
+  }
+
+  static key = 'Profile';
+}
+
+/** The games kept under `key` now, which another tab may have changed. */
+const savedUnder = (key: string) => parseProfile(readStorage(key) ?? '');
+
+const saved = (id: ProfileId) => savedUnder(keyOf(id));
+
+/**
+ * Keeps on the device what `change` makes of `id`'s games there now, and
+ * answers with it: nobody, when they are not kept and it adds nobody. One
+ * change at a time in all tabs, so none writes over another's, or brings back
+ * a person another removes.
+ */
+const update = (
+  id: ProfileId,
+  change: (now: ProfileGames | undefined) => ProfileGames | undefined,
+) =>
+  changing(id, () => {
+    const now = saved(id);
+    const next = change(now);
+    if (next && next !== now) writeStorage(keyOf(id), profileText(next));
+    return next;
+  });
+
+const changing = <T>(id: ProfileId, work: () => T) =>
+  inTurn(`${keyOf(id)} change`, async () => work());
+
+/**
+ * `id` with their games on the device: none at first, which starts keeping
+ * them, until `useProfileLoading` brings some.
+ *
+ * ```ts
+ * const profile = useDLE(getProfile, { site: 'lichess', name: 'erik' }).data;
+ * ```
+ */
+export const getProfile = new Endpoint(
+  async (id: ProfileId) => saved(id) ?? update(id, (now) => now ?? newProfile(id)),
+  { schema: Profile, name: 'getProfile', dataExpiryLength: Infinity },
+);
+
+/** Takes `id`'s games off the device. */
+export const forgetProfile = new Endpoint(
+  async (id: ProfileId) => {
+    await changing(id, () => clearStorage(keyOf(id)));
+    return id;
+  },
+  { schema: new Invalidate(Profile), sideEffect: true, name: 'forgetProfile' },
+);
+
+/** Asks for `GAMES_STEP` more of `id`'s older games, up to `MOST_GAMES`, which `useProfileLoading` then brings. */
+export const wantMoreGames = new Endpoint(
+  async (id: ProfileId) =>
+    listOf(
+      await update(
+        id,
+        (now) => now && { ...now, wanted: Math.min(now.games.length + GAMES_STEP, MOST_GAMES) },
+      ),
+    ),
+  { schema: [Profile], sideEffect: true, name: 'wantMoreGames' },
+);
+
+/**
+ * Takes in the games another tab loads, so each tab plays from all of them
+ * (`StorageSync`). A person it removes needs nothing: the settings, which tabs
+ * share too, no longer name them.
+ */
+export class ProfilesSync extends StorageSync {
+  constructor() {
+    super(PROFILES, (controller, key) => {
+      const profile = savedUnder(key);
+      if (!profile) return;
+      controller.setResponse(getProfile, { site: profile.site, name: profile.name }, profile);
+    });
+  }
+}
+
+/** A page of a person's games to ask their site for. */
+interface ProfilePage extends ProfileId {
+  readonly ask: Ask;
+}
+
+/**
+ * A page of a person's games, from their site, saved with the others as it
+ * comes. Two tabs take turns, and one whose page the other has brought by
+ * then asks for nothing.
+ */
+const loadProfilePage = new Endpoint(
+  ({ ask, ...id }: ProfilePage) =>
+    inTurn(keyOf(id), async () => {
+      const before = saved(id);
+      if (!isNext(before, ask)) return listOf(before);
+      const page = await askGames(id, ask);
+      // They may have been forgotten meanwhile, or added again.
+      return listOf(
+        await update(id, (now) => (isNext(now, ask) ? withPage(now, ask, page, Date.now()) : now)),
+      );
+    }),
+  {
+    // In a list, since for a lone Profile the store would answer with the one it
+    // holds, which these arguments name, and never ask for the page.
+    schema: [Profile],
+    name: 'loadProfilePage',
+    key: ({ ask, ...id }: ProfilePage) => `loadProfilePage ${profileKey(id)} ${askKey(ask)}`,
+    // What it answers is in the profile, so a page asked for again (the person
+    // was forgotten and added again) is asked of the site.
+    dataExpiryLength: 1000,
+    // Showing the person again asks nothing sooner than the retry.
+    errorExpiryLength: RETRY_AFTER_MS,
+  },
+);
+
+/** Whether `ask` is still for the page `profile` is missing next. */
+function isNext(profile: ProfileGames | undefined, ask: Ask): profile is ProfileGames {
+  const next = profile && nextAsk(profile, OPENED);
+  return !!next && askKey(next) === askKey(ask);
+}
+
+const listOf = (profile: ProfileGames | undefined) => (profile ? [profile] : []);
+
+/** `id` with their games on the device; undefined until the device answers. */
+export const useProfile = (id: ProfileId | undefined): Profile | undefined =>
+  useDLE(getProfile, id ?? null).data;
+
+/**
+ * Loads the pages `profile` is missing (`nextAsk`), one after the other for as
+ * long as it is mounted, and says whether one is on its way, or why it failed.
+ * `retry` asks again for the page that failed.
+ */
+export function useProfileLoading(profile: Profile | undefined) {
+  const ctrl = useController();
+  const ask = profile && nextAsk(profile, OPENED);
+  const page = ask && { site: profile.site, name: profile.name, ask };
+  const { loading, error } = useDLE(loadProfilePage, page ?? null);
+  return {
+    loading: !!page && loading,
+    error,
+    retry: async () => {
+      if (page) await ctrl.fetch(loadProfilePage, page).catch(() => {});
+    },
+  };
+}
