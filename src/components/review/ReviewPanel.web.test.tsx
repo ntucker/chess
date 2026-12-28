@@ -474,6 +474,7 @@ describe('ReviewPanel against the guide', () => {
     steps: undefined,
     stepRows: [],
     trapsBy: undefined,
+    person: undefined,
     shareTip: undefined,
     theirs: undefined,
     marks: new Map(),

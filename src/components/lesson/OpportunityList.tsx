@@ -41,6 +41,7 @@ import { plural } from '@/words';
 import { GuideCaption, spokenCause, STOPPED_SHORT } from './OpportunityGuide';
 import { COLUMNS, MATE_MARK, Meters, metersRow, spokenMeters } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
+import { OnceMark, spokenPlayed } from './PlayedCount';
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
@@ -384,6 +385,12 @@ function sourceChip(source: ReplySource): { readonly label: string; readonly tip
       tip: `${tip} Where too few games reach a position, ${sourceChip(estimateSource(source)).label} estimates them.`,
     };
   }
+  if (source.from === 'person') {
+    return {
+      label: source.name,
+      tip: `${tip} Where they have no game, ${sourceChip(estimateSource(source)).label} estimates what they play.`,
+    };
+  }
   return {
     label: `Maia ${source.rating}`,
     tip: `${tip} Sign in with lichess to count real games.`,
@@ -469,7 +476,7 @@ function Row({
   readonly indented?: boolean;
 }) {
   const { color } = useTheme().theme.semantic;
-  const { key, move, name, leadIn, meters, mark, setup, outline, own, press } = row;
+  const { key, move, name, leadIn, meters, mistake, mark, setup, outline, own, press } = row;
   const { mates } = setup;
   const bookmark =
     own &&
@@ -502,6 +509,7 @@ function Row({
           move,
           outline ? spokenCause(outline) : leadIn,
           ...spokenMeters(meters),
+          mistake?.ofGames !== undefined && `mistake played in ${spokenPlayed(mistake)}`,
           mates && 'punished with mate',
           mark && SPOKEN_MARKS[mark],
         ]
@@ -549,6 +557,7 @@ function Row({
                 </Text>
               ) : null}
             </View>
+            <OnceMark played={mistake} />
           </View>
         </View>
       </Pressable>

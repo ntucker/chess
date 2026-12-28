@@ -91,11 +91,11 @@ describe('lessonView', () => {
         candidates: [{ san: 'f4', theirGames: 1, share: 1 }],
       });
       const unmet = [...ADVANCE, 'Bf5'];
-      expect(view(unmet, { profile: NED })).toEqual(view(unmet));
+      expect(view(unmet, { profile: NED })).toEqual({ ...view(unmet), person: 'Ned' });
     });
 
     it("leaves the learner's own candidates as they are", () => {
-      expect(view(ADVANCE, { profile: NED })).toEqual(view(ADVANCE));
+      expect(view(ADVANCE, { profile: NED })).toEqual({ ...view(ADVANCE), person: 'Ned' });
     });
   });
 

@@ -82,6 +82,15 @@ describe('parseSavedSetups', () => {
     expect(parseSavedSetups(savedSetupsText(saved))).toEqual(saved);
   });
 
+  it("reads back a set-up found in a person's games, with how many each share is of", () => {
+    const found: SavedSetup = {
+      ...OFF_GUIDE,
+      source: { from: 'person', site: 'lichess', name: 'Ned', rating: 1500 },
+      lines: [{ ...OFF_GUIDE.lines[0], share: 1, ofGames: 1 }],
+    };
+    expect(parseSavedSetups(savedSetupsText({ stafford: [found] }))).toEqual({ stafford: [found] });
+  });
+
   it('reads a version-1 find as the set-up its line enters, to be measured again', () => {
     expect(parseSavedSetups(text(1, VERSION_1))).toEqual({ stafford: [OFF_GUIDE] });
   });

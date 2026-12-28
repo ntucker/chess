@@ -26,19 +26,24 @@ export const SET_UP = {
 /**
  * What a candidate row says of a trap step (`TrapStep`), for the learner's
  * own traps, or `by`'s where a review compares the learner with the other
- * side's lesson. Example: "You set Pin that backfires next", "White sets
+ * side's lesson. Chances count the games of `person`, where one is played
+ * against, before other players'. Example: "You set Pin that backfires next", "White sets
  * Pin that backfires next".
  */
-export function trapWords(by?: Color) {
+export function trapWords(by?: Color, person?: string) {
   const side = by && colorName(by);
   const rival = by ? colorName(opposite(by)) : 'the opponent';
+  const plays = side ? `${rival} plays` : 'opponents play';
+  const follows = person
+    ? `${person} plays the moves that follow, or other players where they have no game from there`
+    : `${plays} the moves that follow`;
   return {
     /** The caption of a move after which the next sets the trap `name`. */
     setsNext: (name: string) => `${side ? `${side} sets` : 'You set'} ${name} next`,
     /** That move's check, in its tooltip. */
     next: `The set-up is done: after this move, one of ${side ? `${side}'s moves` : 'yours'} sets the trap.`,
     /** The chance of getting to a trap after a move (`withChances`), in its tooltip. */
-    afterMove: `After this move: how often the game then reaches a position where one of this lesson's traps is set, if ${side ? `${side} keeps` : 'you keep'} playing for them. Set means ${rival} can make the mistake there, not that they do. It counts how often ${side ? `${rival} plays` : 'opponents play'} the moves that follow, not how often this move is played, so it can be higher than this move's own share of games.`,
+    afterMove: `After this move: how often the game then reaches a position where one of this lesson's traps is set, if ${side ? `${side} keeps` : 'you keep'} playing for them. Set means ${rival} can make the mistake there, not that they do. It counts how often ${follows}, not how often this move is played, so it can be higher than this move's own share of games.`,
     mates: `${side ? `${side}'s` : 'Your'} answer mates`,
   };
 }

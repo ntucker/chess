@@ -67,6 +67,8 @@ export interface ListProps extends Leads {
   readonly stepRows: readonly Candidate[];
   /** Whose traps `steps` serve, where not the learner's (`trapWords`). */
   readonly trapsBy: Color | undefined;
+  /** The person whose own games the steps' chances count first (`LessonView.person`). */
+  readonly person: string | undefined;
   /** Whose games the shares count on rows that name no source of their own (`Candidate.sharedBy`): `shareSource`, said in a tooltip on the heading, or compact on each share. */
   readonly shareTip: string | undefined;
   /** The person whose games every share counts instead, where they have any from here (`LessonView.theirs`). */
@@ -99,7 +101,7 @@ export function listProps({
   readonly lesson: Lesson;
   readonly learner: Color;
   readonly opponent: Opponent;
-  readonly view: Pick<LessonView, 'key' | 'candidates' | 'theirs'>;
+  readonly view: Pick<LessonView, 'key' | 'candidates' | 'theirs' | 'person'>;
 } & Pick<ListProps, 'marks'>): ListProps | undefined {
   const { candidates, top, stepRows } = shown;
   if (!candidates.length && !top.length && !stepRows.length) return undefined;
@@ -129,6 +131,7 @@ export function listProps({
     steps: shown.steps,
     stepRows,
     trapsBy: learner === lesson.side ? undefined : lesson.side,
+    person: view.person,
     // An opened guide's replies show their shares in every kind of list.
     shareTip: shareSource(lesson, opponent),
     theirs: view.theirs,

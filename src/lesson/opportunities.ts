@@ -35,7 +35,7 @@ import {
 import { cached, remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove } from './select';
-import { bandShare, measuredIn } from './share';
+import { bandShare, bandShares, measuredIn } from './share';
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
 export interface LessonOpportunities {
@@ -128,6 +128,8 @@ export interface MistakeCue {
   readonly next: PositionKey;
   /** The mistake's share of the band's games at the position it is played in, where counted. */
   readonly share?: number;
+  /** How many games `share` is of, where they are one person's (`CountedShare`). */
+  readonly ofGames?: number;
   /** The learner's reply that punishes the mistake (`mistakeLine`), where the line has one. */
   readonly reply?: Uci;
   /** The punishment ends in mate. */
@@ -345,17 +347,17 @@ function trapsAhead(moves: readonly Move[], traps: ReadonlySet<PositionKey>) {
 }
 
 /** `lesson`'s marked mistake `mark` as a cue, its share in `band` where counted. */
-const cueAt = (lesson: Lesson, band: number | undefined, mark: MarkedMove): MistakeCue => ({
-  ...playedCue(lesson, mark),
-  share: bandShare(lesson.positions[mark.key], band)(mark.move),
-});
+const cueAt = (lesson: Lesson, band: number | undefined, mark: MarkedMove): MistakeCue => {
+  const { share, ofGames } = bandShares(lesson.positions[mark.key], band)(mark.move);
+  return { ...playedCue(lesson, mark), share, ofGames };
+};
 
 /**
  * What the board tells of `lesson`'s marked mistake `mark` as a cue: the same
  * in every band and from every position, so worked out once per mark, which is
  * one lesson's (`markedMistakes` keeps them).
  */
-const playedCue = (lesson: Lesson, mark: MarkedMove): Omit<MistakeCue, 'share'> =>
+const playedCue = (lesson: Lesson, mark: MarkedMove): PlayedCue =>
   cached(playedCues, mark, '', () => {
     const { key, move } = mark;
     const after = readPositionKey(key)!;
@@ -369,7 +371,8 @@ const playedCue = (lesson: Lesson, mark: MarkedMove): Omit<MistakeCue, 'share'> 
       mates: endsInMate(key, punished),
     };
   });
-const playedCues = new WeakMap<MarkedMove, Map<string, Omit<MistakeCue, 'share'>>>();
+type PlayedCue = Omit<MistakeCue, 'share' | 'ofGames'>;
+const playedCues = new WeakMap<MarkedMove, Map<string, PlayedCue>>();
 
 /** Where a set-up the guide's walk reaches sits, for its row (`setupOpportunity`). */
 interface SetupAt {

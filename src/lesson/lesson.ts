@@ -190,6 +190,8 @@ export interface LessonPosition<I = Idea> {
    * measured, not zero.
    */
   readonly games?: readonly number[];
+  /** The games here are one person's, the same in every band (`personLesson`). Never in a lesson's file. */
+  readonly person?: true;
   /**
    * White's expected score here (0 to 1) under best play, by Stockfish's full
    * search: what a set-up's payoff counts from, at the set-up, before its
@@ -269,6 +271,8 @@ export interface SetupNode {
   readonly moves: readonly SetupMove[];
   /** The games reaching this position (`LessonPosition.games`): on the erring side's turn only, always. */
   readonly games?: readonly number[];
+  /** The games here are one person's (`LessonPosition.person`). */
+  readonly person?: true;
   /**
    * The side to move has a forced mate (`mate`) or another concrete advantage
    * (`won`), which its move, where listed, takes. Only on the punishing

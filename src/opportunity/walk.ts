@@ -20,6 +20,8 @@ import { LikeliestFirst } from '@/lesson/likeliestFirst';
 import { reachable } from '@/lesson/reachable';
 import { moveShare, thinBy } from '@/lesson/share';
 import { maiaForBand, type MaiaRating } from '@/maia/ratings';
+import type { PlayedMove } from '@/profile/moves';
+import type { ProfileId } from '@/profile/profile';
 
 import type { Limits } from './limits';
 
@@ -35,6 +37,11 @@ export interface Replies {
   readonly shares: Readonly<Record<Uci, number>>;
   /** The games that reach the position, where the source counts them (lichess); a move's share of them is the games that play it. */
   readonly games?: number;
+  /**
+   * How many games `shares` are of, where they are one person's (`CountedShare`).
+   * Not `games`, whose few would say the positions after it are thin.
+   */
+  readonly ofGames?: number;
   /** `shares` are the estimate standing in for counts of too few games (`repliesAt`), not the run's source's. */
   readonly estimated?: true;
 }
@@ -55,14 +62,19 @@ export interface Spot {
   readonly key: PositionKey;
 }
 
-/**
- * Where a run's replies come from, for the whole run (a score never mixes
- * sources): lichess's games in a rating band (`RATING_BANDS`), or Maia's
- * estimate at a rating.
- */
-export type ReplySource =
+/** Many players' replies: lichess's games in a rating band (`RATING_BANDS`), or Maia's estimate at a rating. */
+export type LevelSource =
   | { readonly from: 'lichess'; readonly band: number }
   | { readonly from: 'maia'; readonly rating: MaiaRating };
+
+/** One person's own games, and Maia's estimate at `rating`, their level, where they have none. */
+interface PersonSource extends ProfileId {
+  readonly from: 'person';
+  readonly rating: MaiaRating;
+}
+
+/** Where a run's replies come from, for the whole run: a score never mixes sources. */
+export type ReplySource = LevelSource | PersonSource;
 
 /** A position's replies asked for live, for a list to show (`rowShares`), and where they come from. */
 export interface LiveShares extends Pick<Replies, 'shares'> {
@@ -72,10 +84,16 @@ export interface LiveShares extends Pick<Replies, 'shares'> {
 /**
  * The source that estimates `source`'s replies where too few games reach a
  * position (`Answers.estimate`): for lichess's counts, Maia's network for the
- * band (`maiaForBand`); for Maia, itself, which is never thin, so never asked.
+ * band (`maiaForBand`); for a person, Maia at their level; for Maia, itself,
+ * which is never thin, so never asked.
  */
-export const estimateSource = (source: ReplySource): ReplySource =>
-  source.from === 'lichess' ? { from: 'maia', rating: maiaForBand(source.band) } : source;
+export const estimateSource = (source: ReplySource): LevelSource =>
+  source.from === 'maia'
+    ? source
+    : {
+        from: 'maia',
+        rating: source.from === 'lichess' ? maiaForBand(source.band) : source.rating,
+      };
 
 /** What the host knows so far. Each lookup is undefined until the host has the answer. */
 export interface Answers {
@@ -542,6 +560,19 @@ export const maiaReplies = (shares: Readonly<Record<Uci, number>>): SourceReplie
   shares,
   thin: false,
 });
+
+/**
+ * The moves a person `played` at a position as replies: thin where they have no
+ * game there, and only there, since one is enough to go by.
+ */
+export function personReplies(played: readonly PlayedMove[]): SourceReplies {
+  const total = played.reduce((sum, { games }) => sum + games, 0);
+  return {
+    shares: Object.fromEntries(played.map(({ uci, games }) => [uci, games / total])),
+    ofGames: total,
+    thin: !total,
+  };
+}
 
 /**
  * Each walked position's reach: the share of games that get there within

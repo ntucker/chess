@@ -24,8 +24,9 @@ import type { ListProps } from '@/lesson/guideList';
 import { shownRows } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
-import { type GameCount, rowShares } from '@/lesson/rowShares';
+import { rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate, neverPlayed } from '@/lesson/select';
+import type { GameCount } from '@/lesson/share';
 import type { LiveShares } from '@/opportunity/walk';
 import { hovers, keyboardFocused } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
@@ -50,6 +51,7 @@ import {
   type TrapWords,
   trapWords,
 } from './OpportunityMeters';
+import { countText, PLAYED_ONCE, spokenCount } from './PlayedCount';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
@@ -130,6 +132,7 @@ export function CandidateList({
   steps,
   stepRows,
   trapsBy,
+  person,
   rare,
   rareShown,
   live,
@@ -167,7 +170,7 @@ export function CandidateList({
   const shownMarks = new Set(
     rows.map(({ candidate }) => marks.get(candidate.move.uci)).filter((mark) => mark !== undefined),
   );
-  const words = trapWords(trapsBy);
+  const words = trapWords(trapsBy, person);
   // A comfortable list's heading already says its own source; a compact one has none.
   const rowTip = (tip?: string) => (compact || tip !== headingTip ? tip : undefined);
   const styles = compact ? COMPACT : COMFORTABLE;
@@ -612,7 +615,9 @@ function describeRow(facts: RowFacts) {
           key: 'share',
           shows: count ? countText(count, styles.compact) : shareText(share),
           tip: shareTip,
-          spoken: count ? spokenCount(count) : `played in ${shareText(share)} of games`,
+          spoken: count
+            ? `played in ${spokenCount(count)}`
+            : `played in ${shareText(share)} of games`,
         };
   const parts: readonly RowPart[] = [
     ...beside,
@@ -642,16 +647,6 @@ function describeRow(facts: RowFacts) {
   };
 }
 
-/** In how many of a person's games they played a move: "8 of 9", or "8/9" on a compact row. */
-const countText = ({ games, of }: GameCount, compact = false) =>
-  compact ? `${games}/${of}` : `${games} of ${of}`;
-
-/** `countText` as screen readers hear it. */
-const spokenCount = ({ games, of }: GameCount) =>
-  of === 1
-    ? `${games ? '' : 'not '}played in their one game`
-    : `played in ${games || 'none'} of their ${of} games`;
-
 /**
  * What a row says of a move that is no habit of the person's: one they played
  * once, which they may not repeat, or never. A compact row leaves never to its count.
@@ -659,9 +654,7 @@ const spokenCount = ({ games, of }: GameCount) =>
  */
 function habitPart(candidate: Candidate, compact: boolean) {
   if (candidate.theirGames === 1) {
-    // Short, since the row's count says "1 of 9" and a phone's row is narrow.
-    const text = 'May not repeat it';
-    const tip = 'Played in only one of their games, so next time they may play something else';
+    const { text, tip } = PLAYED_ONCE;
     return { key: 'habit', shows: text, spoken: text, tip };
   }
   if (!neverPlayed(candidate) || compact) return undefined;
@@ -689,7 +682,7 @@ function HabitNote({
   }
   return (
     <>
-      <Icon name="help-circle-outline" size={size} color={color.tones.accent.text} />
+      <Icon name={PLAYED_ONCE.icon} size={size} color={color.tones.accent.text} />
       <Text
         role="caption"
         numberOfLines={1}

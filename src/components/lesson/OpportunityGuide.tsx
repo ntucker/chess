@@ -2,7 +2,7 @@ import { Badge, Pressable, Spinner, Surface, Text, useTheme } from '@reactive/si
 import { type ReactNode, useDeferredValue, useEffect, useEffectEvent } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
-import { percent, shareText } from '@/analysis/quality';
+import { percent } from '@/analysis/quality';
 import { ButtonWithControls } from '@/components/ButtonWithControls';
 import { Eyebrow } from '@/components/Eyebrow';
 import { FOLD_TOGGLE, FoldBranch, type Folding } from '@/components/FoldTree';
@@ -26,6 +26,7 @@ import {
   guideRows,
 } from '@/lesson/opportunityGuide';
 import { sameOpportunity } from '@/lesson/peek';
+import type { CountedShare } from '@/lesson/share';
 import { mistakeTip } from '@/lesson/trapMarks';
 import type { GuideRowPreview } from '@/lesson/view';
 import { nextBoard, type RowFamily, trapChipName } from '@/opportunity/families';
@@ -36,6 +37,7 @@ import { fonts, lineHeightOf } from '@/theme/theme';
 
 import { ModelMark } from './IdeaCard';
 import { BEST_DEFENCE, MATE_MARK, Meters, spokenMeters } from './OpportunityMeters';
+import { OnceMark, playedText, spokenPlayed } from './PlayedCount';
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
@@ -397,7 +399,7 @@ function RouteRow({
         mark={{ icon: 'return-down-forward', tip: 'Get there', tone: 'secondary' }}
         theirs={before}
         ours={entering}
-        share={before?.share}
+        played={before}
         here={here}
         label={['Get there', before && movePhrase(before), movePhrase(entering)]}
         onPress={() => onJump([])}
@@ -413,7 +415,7 @@ function RouteRow({
  * reads as any other move.
  */
 function BranchRow({
-  reply: { move, share, mark },
+  reply: { move, mark, ...played },
   markSlot,
 }: {
   readonly reply: Branch;
@@ -423,7 +425,7 @@ function BranchRow({
     <View
       style={styles.routeRow}
       accessible
-      accessibilityLabel={rowLabel([movePhrase(move)], { share, progress: mark })}
+      accessibilityLabel={rowLabel([movePhrase(move)], { played, progress: mark })}
     >
       <View style={styles.gutter} />
       <View style={styles.row}>
@@ -431,7 +433,7 @@ function BranchRow({
         <Text role="bodySm" numberOfLines={1} style={styles.moves} aria-hidden>
           <Notation>{movePhrase(move)}</Notation>
         </Text>
-        <RowEnd share={share} progress={mark} markSlot={markSlot} />
+        <RowEnd played={played} progress={mark} markSlot={markSlot} />
       </View>
     </View>
   );
@@ -457,7 +459,7 @@ function ReplyRow({
   readonly stepping?: Stepping;
   readonly compact: boolean;
 }) {
-  const { move, answer, share, cost, best, end } = reply;
+  const { move, answer, cost, best, end } = reply;
   const mistake = cost !== undefined;
   return (
     <GuideRow
@@ -471,7 +473,7 @@ function ReplyRow({
       theirs={move}
       mistake={mistake}
       ours={answer}
-      share={share}
+      played={reply}
       best={best}
       cost={end === 'mate' ? undefined : cost}
       mates={end === 'mate'}
@@ -513,7 +515,7 @@ function GuideRow({
   theirs,
   mistake,
   ours,
-  share,
+  played,
   best,
   cost,
   mates,
@@ -531,7 +533,8 @@ function GuideRow({
   readonly theirs?: GuideMove;
   readonly mistake?: boolean;
   readonly ours?: GuideMove;
-  readonly share?: number;
+  /** How often the opponent's move is played. */
+  readonly played?: CountedShare;
   readonly best?: boolean;
   readonly cost?: number;
   readonly mates?: boolean;
@@ -576,7 +579,7 @@ function GuideRow({
     <ButtonWithControls
       ref={row}
       accessibilityLabel={rowLabel(label, {
-        share,
+        played,
         cost,
         progress,
         here,
@@ -611,7 +614,7 @@ function GuideRow({
         </Text>
         {stepping ? <FamilyChip {...stepping} /> : null}
       </View>
-      <RowEnd share={share} progress={progress} markSlot={markSlot}>
+      <RowEnd played={played} progress={progress} markSlot={markSlot}>
         {best ? <Chip tone="accent">best</Chip> : null}
         {cost === undefined ? null : <Chip tone="danger">{`−${Math.round(cost * 100)}`}</Chip>}
         {mates ? (
@@ -665,16 +668,16 @@ const sameTrap = (boards: number) => `Same trap on ${boards} boards`;
 function rowLabel(
   parts: readonly (string | false | undefined)[],
   {
-    share,
+    played,
     cost,
     progress,
     here,
     boards,
-  }: { share?: number; cost?: number; progress?: Mark; here?: boolean; boards?: number },
+  }: { played?: CountedShare; cost?: number; progress?: Mark; here?: boolean; boards?: number },
 ) {
   return [
     ...parts,
-    share !== undefined && `${shareText(share)} of games`,
+    played && spokenPlayed(played),
     cost !== undefined && `gives away ${percent(cost)}`,
     boards !== undefined && sameTrap(boards),
     progress && SPOKEN_MARKS[progress],
@@ -686,21 +689,23 @@ function rowLabel(
 
 /** A row's right end: the opponent move's share, any chips, then its progress mark's slot. */
 function RowEnd({
-  share,
+  played,
   progress,
   markSlot,
   children,
 }: {
-  readonly share?: number;
+  readonly played?: CountedShare;
   readonly progress?: Mark;
   readonly markSlot: boolean;
   readonly children?: ReactNode;
 }) {
+  const text = played && playedText(played);
   return (
     <View style={styles.end} aria-hidden>
-      {share === undefined ? null : (
+      <OnceMark played={played} />
+      {text === undefined ? null : (
         <Text role="caption" tone="secondary" style={styles.share}>
-          {shareText(share)}
+          {text}
         </Text>
       )}
       {children}
@@ -790,7 +795,7 @@ export function GuideCaption({
         <>
           {compact ? null : 'after '}
           <Notation>{movePhrase(before)}</Notation>
-          {before.share === undefined ? null : ` ${shareText(before.share)}`}
+          {before.share === undefined ? null : ` ${playedText(before)}`}
           {compact ? ' ' : ': '}
         </>
       ) : null}
@@ -801,7 +806,7 @@ export function GuideCaption({
           <MovePair
             theirs={cause.reply.move}
             mistake
-            between={cause.reply.share === undefined ? ' ' : ` ${shareText(cause.reply.share)} `}
+            between={cause.reply.share === undefined ? ' ' : ` ${playedText(cause.reply)} `}
             ours={cause.reply.answer}
           />
           {cause.mates ? (

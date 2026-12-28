@@ -11,13 +11,8 @@ import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
 import type { TrapStep } from './opportunityGuide';
 import type { Candidate } from './select';
+import { type GameCount, theirGamesText } from './share';
 import type { TheirGames } from './view';
-
-/** In how many of a person's games from the position they played a move. */
-export interface GameCount {
-  readonly games: number;
-  readonly of: number;
-}
 
 /** A row as the list shows it, with its share. */
 interface SharedRow {
@@ -77,7 +72,7 @@ export function rowShares({
 
 /** Each of `rows` with the games `theirs` have of its move: all they played are candidates, so any other row has none. */
 function theirShares(rows: readonly Candidate[], { name, games: of }: TheirGames) {
-  const tip = `How often ${name} played each move, in ${of === 1 ? 'their one game' : `their ${of} games`} from here.`;
+  const tip = `How often ${name} played each move, in ${theirGamesText(of)} from here.`;
   return {
     rows: rows.map((candidate, n) => {
       const { theirGames: games = 0, share = 0 } = candidate;

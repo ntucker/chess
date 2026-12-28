@@ -61,6 +61,7 @@ const DEFAULTS: Parameters<typeof CandidateList>[0] = {
   steps: undefined,
   stepRows: [],
   trapsBy: undefined,
+  person: undefined,
   shareTip: undefined,
   theirs: undefined,
   rare: [RARE],

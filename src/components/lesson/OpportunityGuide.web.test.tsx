@@ -15,6 +15,8 @@ import {
 import { lineKeys } from '@/lesson/select';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import { rowFamily } from '@/opportunity/families';
+import { personLesson } from '@/profile/lesson';
+import { game } from '@/profile/profile.fixture';
 import type { Mark } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
@@ -212,6 +214,26 @@ describe('OpportunityGuide (plan, piece 7)', () => {
     const onPreviewEnd = jest.fn<() => void>();
     render({ onPreviewEnd });
     expect(onPreviewEnd).not.toHaveBeenCalled();
+  });
+
+  it('counts the games of the person played against, and flags a mistake they made once', () => {
+    const games = [
+      game('white', ...BC5, 'Bg5'),
+      game('white', ...BC5, 'Be2'),
+      game('white', ...BC5, 'Be2'),
+    ];
+    const guide = opportunityGuide(personLesson(STAFFORD, games), KEY, BAND)!;
+    render({ guide }, (host) => {
+      const once = rowIn(host, '6.Bg5');
+      expect(once.textContent).toContain('1/3');
+      expect(once.querySelector('[data-icon="help-circle-outline"]')).not.toBeNull();
+      expect(buttonIn(host, '6.Bg5')!.getAttribute('aria-label')).toContain(
+        '1 of their 3 games, may not repeat it',
+      );
+      const twice = rowIn(host, '6.Be2');
+      expect(twice.textContent).toContain('2/3');
+      expect(twice.querySelector('[data-icon="help-circle-outline"]')).toBeNull();
+    });
   });
 
   it('unfolds a branch with its chevron', () => {

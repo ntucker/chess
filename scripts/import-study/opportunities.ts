@@ -41,7 +41,7 @@ import { MAIA_RATINGS, type MaiaRating } from '@/maia/ratings';
 import { byScore, type Find, type FinderResult } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import { keepsGuide } from '@/opportunity/payoff';
-import type { ReplySource } from '@/opportunity/walk';
+import type { LevelSource } from '@/opportunity/walk';
 
 import { numberedAfter, readCommand, runScript, UsageError, write } from './cli';
 import { FIND_BAND, finderHost, lessonStart, positionHost, runFinder } from './finderHost';
@@ -74,7 +74,7 @@ async function reportLesson(id: string, band: number, { top, out }: Options) {
 async function reportFrom(
   line: readonly Uci[],
   side: Color,
-  source: ReplySource,
+  source: LevelSource,
   { top, out }: Options,
 ) {
   const start = Chess.default();
@@ -182,7 +182,7 @@ function lessonReport(
 }
 
 /** Where `source`'s replies come from, for the report's title, and what that means for the run. */
-function describeSource(source: ReplySource): { title: string; note: string } {
+function describeSource(source: LevelSource): { title: string; note: string } {
   if (source.from === 'lichess') return { title: `lichess ${source.band} band`, note: '' };
   return {
     title: `Maia ${source.rating} (estimates)`,
@@ -200,7 +200,7 @@ function positionReport(
   start: Chess,
   line: readonly Uci[],
   side: Color,
-  source: ReplySource,
+  source: LevelSource,
   { finds, dropped, offGuide }: FinderResult,
   top: number,
 ): string {
@@ -289,7 +289,7 @@ const USAGE = [
  * Where a run from moves takes its replies: Maia at the rating `maia`, which
  * can't go with a `band` (undefined for both), else the lichess band.
  */
-function sourceAsked(band?: number, maia?: MaiaRating): ReplySource | undefined {
+function sourceAsked(band?: number, maia?: MaiaRating): LevelSource | undefined {
   if (maia === undefined) return { from: 'lichess', band: band ?? FIND_BAND };
   return band === undefined ? { from: 'maia', rating: maia } : undefined;
 }

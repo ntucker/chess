@@ -43,6 +43,8 @@ export interface LineReply {
   readonly uci: Uci;
   /** Its share of the band's games here, or Maia's estimate where too few games reach the position (`repliesAt`). */
   readonly share: number;
+  /** How many games `share` is of, where they are one person's (`Replies.ofGames`). */
+  readonly ofGames?: number;
   /** `share` is an estimate standing in for the source's counts (`Replies.estimated`). */
   readonly estimated?: true;
   /**
@@ -163,6 +165,7 @@ export function linesFrom(
       const reply: LineReply = {
         uci,
         share: replies.shares[uci] ?? 0,
+        ...(replies.ofGames && { ofGames: replies.ofGames }),
         ...(replies.estimated && { estimated: true }),
         weight,
         ...(cost !== undefined && { cost }),

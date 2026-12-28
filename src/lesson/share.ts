@@ -53,18 +53,40 @@ export function moveShare(
   return games === undefined || of <= 0 ? undefined : games / of;
 }
 
-/** A move's share in a band, and whether it is Maia's estimate, not a count of games. */
-interface BandShare {
+/** A move's share, and how many games it is of where they are one person's: too few for a percentage. */
+export interface CountedShare {
   readonly share?: number;
+  readonly ofGames?: number;
+}
+
+/** A move's share in a band, and whether it is Maia's estimate, not a count of games. */
+interface BandShare extends CountedShare {
   readonly estimated?: true;
 }
+
+/** In how many of a person's games from a position they played a move. */
+export interface GameCount {
+  readonly games: number;
+  readonly of: number;
+}
+
+/** A person's `count` games, in words: "their 9 games", "their one game". */
+export const theirGamesText = (count: number) =>
+  count === 1 ? 'their one game' : `their ${count} games`;
+
+/** The count behind a share of one person's games; none for any other share. */
+export const personCount = ({ share, ofGames }: CountedShare): GameCount | undefined =>
+  share === undefined || ofGames === undefined
+    ? undefined
+    : { games: Math.round(share * ofGames), of: ofGames };
 
 /**
  * Each of `entry`'s moves' share in `band` (`moveShare`), by move: none
  * for a move without counts there, and for every move without a band.
  * `entry` is a lesson position or a node of a set-up's lines (`SetupNode`);
  * where fewer than `MIN_GAMES` of the band's games reach it, its moves'
- * shares are Maia's (`LessonMove.estimate`, `SetupMove.estimate`).
+ * shares are Maia's (`LessonMove.estimate`, `SetupMove.estimate`), unless
+ * they are one person's (`personLesson`), who has few games and yet plays as they do.
  */
 export function bandShares<M extends LessonMove | SetupMove>(
   entry: (LessonPosition | SetupNode) & { readonly moves: readonly M[] },
@@ -73,11 +95,12 @@ export function bandShares<M extends LessonMove | SetupMove>(
   if (band === undefined) return () => ({});
   const listed = entry.moves.reduce((sum, move) => sum + (moveGames(move, band) ?? 0), 0);
   const total = positionGames(entry, band);
-  const thin = thinBy(total);
+  const thin = !entry.person && thinBy(total);
+  const person = entry.person && { ofGames: total };
   return (move) => {
     const estimate = thin ? move.estimate?.[band] : undefined;
     return estimate === undefined
-      ? { share: moveShare(moveGames(move, band), listed, total) }
+      ? { share: moveShare(moveGames(move, band), listed, total), ...person }
       : { share: estimate, estimated: true };
   };
 }

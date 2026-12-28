@@ -30,6 +30,7 @@ import { type LessonIndex, withOpenings } from '@/lesson/openings';
 import { guideMove } from '@/lesson/select';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { isMaiaRating } from '@/maia/ratings';
+import { parseProfileId, profileKey } from '@/profile/profile';
 
 import { findScore, rankBy } from './finder';
 import { LIMITS } from './limits';
@@ -112,7 +113,13 @@ export const estimatedSetup = (
     reach,
     trapped,
     gain,
-    lines: mistakes.map(({ uci, share, estimated, cost }) => ({ uci, share, estimated, cost })),
+    lines: mistakes.map(({ uci, share, ofGames, estimated, cost }) => ({
+      uci,
+      share,
+      ofGames,
+      estimated,
+      cost,
+    })),
     measured: false,
   });
 
@@ -300,16 +307,17 @@ function readLines(value: unknown, pos: Chess, depth: number): GuideLines | unde
 }
 
 function readLine(
-  { uci, share, estimated, cost, best, answer, end, then }: Record<string, unknown>,
+  { uci, share, ofGames, estimated, cost, best, answer, end, then }: Record<string, unknown>,
   pos: Chess,
   depth: number,
 ): GuideLine | undefined {
   if (typeof uci !== 'string' || !playMove(pos, uci)) return undefined;
-  if (!isOptionalNumber(share) || !isOptionalNumber(cost)) return undefined;
+  if (!isOptionalNumber(share) || !isOptionalNumber(cost) || !isOptionalNumber(ofGames))
+    return undefined;
   if (best !== undefined && best !== true) return undefined;
   if (estimated !== undefined && estimated !== true) return undefined;
   if (end !== undefined && end !== 'mate' && end !== 'won') return undefined;
-  const reply: GuideLine = { uci, share, estimated, cost, best, end };
+  const reply: GuideLine = { uci, share, ofGames, estimated, cost, best, end };
   if (answer === undefined) return then === undefined ? reply : undefined;
   if (typeof answer !== 'string' || !playMove(pos, answer)) return undefined;
   const after = then === undefined ? undefined : readLines(then, pos, depth + 1);
@@ -377,7 +385,8 @@ const isMoves = (value: unknown): value is Uci[] =>
 function isSource(value: unknown): value is ReplySource {
   if (!isObject(value)) return false;
   if (value.from === 'lichess') return (RATING_BANDS as readonly unknown[]).includes(value.band);
-  return value.from === 'maia' && isMaiaRating(value.rating);
+  if (!isMaiaRating(value.rating)) return false;
+  return value.from === 'maia' || (value.from === 'person' && parseProfileId(value) !== undefined);
 }
 
 /**
@@ -453,8 +462,8 @@ export function ownSetups(
 
 /**
  * `setups` in one group per source, so no score ranks beside another
- * source's: lichess's bands first, lowest first, then Maia's estimates by
- * rating; each group best first.
+ * source's: the people's first, then lichess's bands, lowest first, then
+ * Maia's estimates by rating; each group best first.
  */
 export function bySource(setups: readonly SavedSetup[]): SavedGroup[] {
   const groups = new Map<string, { source: ReplySource; setups: SavedSetup[] }>();
@@ -470,20 +479,32 @@ export function bySource(setups: readonly SavedSetup[]): SavedGroup[] {
 }
 
 /** One source's id, the same for each of its saves. */
-export const sourceId = (source: ReplySource) =>
-  source.from === 'lichess' ? `lichess ${source.band}` : `maia ${source.rating}`;
+export function sourceId(source: ReplySource) {
+  switch (source.from) {
+    case 'lichess':
+      return `lichess ${source.band}`;
+    case 'maia':
+      return `maia ${source.rating}`;
+    case 'person':
+      return `person ${profileKey(source)} ${source.rating}`;
+  }
+}
 
 /** Whose replies `source` counts or estimates, in a tooltip's words. */
 export function sourceShares(source: ReplySource) {
   if (source.from === 'lichess') {
     return `Counted: how often lichess players rated ${bandRatings(source.band)} play each move, from lichess's opening explorer with your account.`;
   }
+  if (source.from === 'person')
+    return `Counted: how often ${source.name} played each move, in their own games.`;
   return `Estimates: how often players rated about ${source.rating} play each move is Maia ${source.rating}'s guess, not counted games.`;
 }
 
-/** Lichess's counted games before Maia's estimates, each by rating. */
+/** A person's games, then lichess's, then Maia's estimates, each by rating. */
 const sourceOrder = (source: ReplySource) =>
-  source.from === 'lichess' ? source.band : 10_000 + source.rating;
+  source.from === 'lichess'
+    ? 10_000 + source.band
+    : (source.from === 'maia' ? 20_000 : 0) + source.rating;
 
 /**
  * `lesson` as its screen plays it: with the mistakes the learner's `saved`

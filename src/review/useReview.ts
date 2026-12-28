@@ -31,6 +31,7 @@ import { LessonIndexContext } from '@/resources/lesson';
 import { useProfile } from '@/resources/profiles';
 import { getProgress } from '@/resources/progress';
 import { useSavedSetups } from '@/resources/savedSetups';
+import { personLesson } from '@/profile/lesson';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import type { JudgedLine, Searches } from './line';
@@ -361,7 +362,11 @@ function useGuideList({
     [lesson, ply, line, opponent, profile],
   );
   const picking = !!lesson && isPicking(index, lesson.side, line);
-  const sources = useStepSources(shipped, shipped && opponentBand(shipped, opponent), saved);
+  const counted = useMemo(
+    () => (shipped && profile ? personLesson(shipped, profile.games) : shipped),
+    [shipped, profile],
+  );
+  const sources = useStepSources(counted, counted && opponentBand(counted, opponent), saved);
   const { steps, stepRows } = useListSteps({
     view,
     line,

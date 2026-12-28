@@ -23,6 +23,8 @@ interface Input {
   readonly id: LessonId | undefined;
   /** The lesson as shipped, or the openings before one is picked: its own set-ups' guides read its counts. */
   readonly shipped: Lesson;
+  /** `shipped` as the person played against plays it (`personLesson`), or as shipped: its set-ups' numbers. */
+  readonly counted: Lesson;
   /** The set-up the address opened, by name (`opportunityName`). */
   readonly opened: string | undefined;
   /** Names it anew in the address, once saved or forgotten. */
@@ -64,6 +66,7 @@ export interface OpenedSetup {
 export function useOpenedSetup({
   id,
   shipped,
+  counted,
   opened,
   onRename,
   saved,
@@ -114,16 +117,19 @@ export function useOpenedSetup({
   const { key } = at;
   const forget = (lesson: string) => void ctrl.fetch(unsaveSetup, { lesson, key });
   if (!at.from) {
-    const guide = opportunityGuide(shipped, key, band);
+    const guide = opportunityGuide(counted, key, band);
+    const everyones = opportunityGuide(shipped, key, band);
     return (
-      guide && {
+      guide &&
+      everyones && {
         guide,
-        meters: setupMeters(guideSetup(shipped, band, board, guide)),
+        meters: setupMeters(guideSetup(counted, band, board, guide)),
         bookmark:
           id && saved.some((save) => savedKey(save) === key)
             ? forgetAction(() => forget(id))
             : undefined,
-        walk: guideWalk(shipped, guide),
+        // By everyone's counts: a run meets each of the trap's lines, whoever is played against.
+        walk: guideWalk(shipped, everyones),
       }
     );
   }

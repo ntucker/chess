@@ -26,6 +26,7 @@ import {
   setupMeters,
 } from './opportunities';
 import { type GuideOutline, guideOutline } from './opportunityGuide';
+import type { CountedShare } from './share';
 import type { SetupPreview } from './view';
 
 /** What a row says of its set-up or mistake, and what pressing it does. */
@@ -40,6 +41,8 @@ export interface OpportunityRow {
   /** The two moves before `move`, which tell apart one move played after several: only without a `name` or `outline`. */
   readonly leadIn?: string;
   readonly meters: MeterValues;
+  /** How often its likeliest mistake is played. */
+  readonly mistake?: CountedShare;
   readonly mark?: Mark;
   /** A guided set-up's outline, whose line the row reads as cause and effect. */
   readonly outline?: GuideOutline;
@@ -169,6 +172,7 @@ function measuredRow(
     name,
     leadIn: name || outline ? undefined : leadIn(line),
     meters: setupMeters(setup),
+    mistake: cause?.reply ?? likeliest,
     mark,
     outline,
     press: outline
@@ -183,7 +187,7 @@ function measuredRow(
 
 /** A marked mistake as a row: a press plays Act I and the mistake, handing the learner the board at the cue. */
 function mistakeRow(
-  { key, move, san, line, next, reply, reach, share, mates, gain }: MistakeOpportunity,
+  { key, move, san, line, next, reply, reach, share, ofGames, mates, gain }: MistakeOpportunity,
   mark: Mark | undefined,
 ): OpportunityRow {
   const name = move.mistake?.name;
@@ -194,6 +198,7 @@ function mistakeRow(
     name,
     leadIn: name ? undefined : leadIn(line),
     meters: { reach, share, gain },
+    mistake: { share, ofGames },
     mark,
     press: { opens: 'game', line, hint: 'Plays the line up to your cue' },
   };
@@ -221,6 +226,7 @@ function ownRow(own: OwnSetup): OpportunityRow {
     },
     move: numberedMove(entering.san, own.setup.line.length),
     meters: setupMeters(own.setup),
+    mistake: cause?.reply,
     outline,
     own,
     press: { opens: 'guide', from: own.from },

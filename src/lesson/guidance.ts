@@ -9,14 +9,13 @@
  *   are listed every note's ideas are.
  *   Only a note about the position on the board can be pointed at, and
  *   Stockfish's best move shows only while nothing is previewed, pointed at
- *   or playing back. Past the guide's moves, and those of a person
- *   played against (`isPastMoves`), Stockfish's top three are
- *   listed in the candidates' place, and preview and play as they do; the
- *   resting board marks only the first, as the best move, with no arrows
- *   for the other two. Before that, on the opponent's turn, Stockfish's
- *   best is listed after the candidates when it isn't one of them, so the
- *   learner can practice the strongest reply beside the guide's
- *   (`listedEngineMoves`).
+ *   or playing back. Where neither the guide nor a person played against
+ *   has a move (`isPastMoves`), Stockfish's top three are listed in the
+ *   candidates' place, and preview and play as they do; the resting board
+ *   marks only the first, as the best move, with no arrows for the other
+ *   two. Where either has one, on the opponent's turn, Stockfish's best is
+ *   listed after the candidates when it isn't one of them, so the learner
+ *   can practice the strongest reply beside theirs (`listedEngineMoves`).
  * - Practice hides every hint while it is the learner's turn: no candidates,
  *   previews, best move or top moves, and of the notes only those of the move
  *   just played, and a trap's warning while traps are shown. What names the

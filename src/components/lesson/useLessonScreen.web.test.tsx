@@ -1167,7 +1167,7 @@ describe('useLessonScreen', () => {
     const { guide, replies } = openedAs('branches');
     expect(Object.keys(guide)).toEqual(['key', 'entering']);
     for (const reply of replies)
-      expect(Object.keys(reply)).toEqual(['id', 'move', 'share', 'mark']);
+      expect(Object.keys(reply)).toEqual(['id', 'move', 'share', 'ofGames', 'mark']);
     await act(async () => shown().header.onRestart!());
     const picked = uciLine(...BC5).slice(0, pickingMoves(FIXTURE_INDEX, 'black', uciLine(...BC5)));
     expect(picked.length).toBeGreaterThan(0);

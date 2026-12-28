@@ -50,7 +50,7 @@ import {
 import { withoutTrapAt } from './mistakes';
 import { estimatedBy, guideMove, lineKeys } from './select';
 import { setupTree } from './setupTree';
-import { bandShare, bandShares } from './share';
+import { bandShares, type CountedShare } from './share';
 import type { GuideRowPreview } from './view';
 
 /** A move of the guide as the scoresheet names it: `ply` 1 is White's first move. */
@@ -76,6 +76,8 @@ export interface GuideReply {
   readonly move: GuideMove;
   /** Its share of the band's games where it is played, where counted. */
   readonly share?: number;
+  /** How many games `share` is of, where they are one person's (`CountedShare`). */
+  readonly ofGames?: number;
   /** Whose replies `share` counts or estimates, where not the lesson's games (`ShareSources`). */
   readonly sharedBy?: ReplySource;
   /** What it gives away, where it is a mistake. */
@@ -106,7 +108,7 @@ export interface GuideOutline {
   /** The moves from the lesson's start to the set-up, the entering move last (the guide's walk). */
   readonly line: readonly Uci[];
   /** "Get there": the opponent's move before the entering move, with its share, where it has one. */
-  readonly before?: GuideMove & { readonly share?: number };
+  readonly before?: GuideMove & CountedShare;
   readonly entering: GuideMove;
   /** What the set-up is called and why it works, where the importer wrote them (`SetupMeasure.name`, `SetupMeasure.idea`). */
   readonly name?: string;
@@ -130,7 +132,7 @@ export interface OpportunityGuide extends GuideOutline {
 }
 
 /** What an outline's likeliest mistake shows of its row. */
-type CauseReply = Pick<GuideReply, 'move' | 'share' | 'answer'>;
+type CauseReply = Pick<GuideReply, 'move' | 'share' | 'ofGames' | 'answer'>;
 
 /** The likeliest mistake at a set-up, whether its likeliest line mates, and how many other mistakes there are. */
 export interface GuideCause {
@@ -152,6 +154,8 @@ export interface GuideLine {
   readonly uci: Uci;
   /** Its share of the games where it is played, where counted. */
   readonly share?: number;
+  /** How many games `share` is of, where they are one person's (`CountedShare`). */
+  readonly ofGames?: number;
   /** `share` is an estimate, standing in where too few games reach the position to count it. */
   readonly estimated?: true;
   /** What it gives away, where it is a mistake. */
@@ -259,12 +263,12 @@ function fromSetup<Built extends GuideOutline>(
   };
 }
 
-/** The share in `band` of the opponent's move before `line`'s last (the entering move), where the lesson counts it. */
+/** The share in `band` of the opponent's move before `line`'s last (the entering move): none where the lesson lacks it. */
 function beforeShare(lesson: Lesson, line: readonly Uci[], band: number | undefined) {
   if (line.length < 2) return undefined;
   const at = positionKey(playUnchecked(parsePosition(lesson.start)!, ...line.slice(0, -2)));
   const move = guideMove(lesson, at, line[line.length - 2]);
-  return move && bandShare(lesson.positions[at], band)(move);
+  return move && bandShares(lesson.positions[at], band)(move);
 }
 
 /** Whether `lines`, the opponent's replies at a position, hold a mistake: a set-up's do. */
@@ -312,9 +316,10 @@ function withDefence(lines: GuideLines, defence: Uci | undefined): GuideLines {
 
 const theirLines = (turn: TheirTurn): GuideLines =>
   'replies' in turn
-    ? turn.replies.map(({ uci, share, estimated, cost, then }) => ({
+    ? turn.replies.map(({ uci, share, ofGames, estimated, cost, then }) => ({
         uci,
         share,
+        ofGames,
         estimated,
         cost,
         ...ourLine(then),
@@ -345,7 +350,7 @@ export function guideOf(
   start: string,
   line: readonly Uci[],
   lines: GuideLines,
-  before?: number,
+  before?: CountedShare,
   sources: ShareSources = {},
 ): OpportunityGuide {
   const { pos, enteringAt, way } = wayIn(start, line, before);
@@ -364,7 +369,7 @@ export function outlineOf(
   start: string,
   line: readonly Uci[],
   lines: GuideLines,
-  before?: number,
+  before?: CountedShare,
 ): GuideOutline {
   const { pos, way } = wayIn(start, line, before);
   const rows = replyRows(lines, () => pos);
@@ -373,13 +378,13 @@ export function outlineOf(
     ...readRows(rows, (at) => {
       const reply = rows[at].line;
       const { move, answer } = rowMoves(reply, pos.clone(), line.length);
-      return { move, share: reply.share, answer };
+      return { move, share: reply.share, ofGames: reply.ofGames, answer };
     }),
   };
 }
 
 /** The way into the set-up `line` enters from `start`, the position the entering move is played in, and the set-up's (`pos`). */
-function wayIn(start: string, line: readonly Uci[], before: number | undefined) {
+function wayIn(start: string, line: readonly Uci[], before: CountedShare | undefined) {
   // The entering move is the learner's, so the move before it is the opponent's: only
   // those two show, so the moves before them are played unchecked.
   const shown = line.slice(-2);
@@ -398,7 +403,10 @@ function wayIn(start: string, line: readonly Uci[], before: number | undefined) 
     way: {
       key: steps[shown.length].key,
       line,
-      before: line.length >= 2 ? { ...moveAt(0), share: before } : undefined,
+      before:
+        line.length >= 2
+          ? { ...moveAt(0), share: before?.share, ofGames: before?.ofGames }
+          : undefined,
       entering: moveAt(shown.length - 1),
     },
   };
@@ -551,6 +559,7 @@ function replyOf(
     path: through,
     move,
     share: line.share,
+    ofGames: line.ofGames,
     sharedBy: line.estimated ? sources.estimated : sources.counted,
     cost: line.cost,
     best: !!line.best,

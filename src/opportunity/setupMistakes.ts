@@ -18,6 +18,8 @@ import { legalChild, type Node, punishingLoss, repliesAt, resultAt } from './wal
 export interface SetupMistake {
   readonly uci: Uci;
   readonly share: number;
+  /** How many games `share` is of, where they are one person's (`Replies.ofGames`). */
+  readonly ofGames?: number;
   /** `share` is an estimate standing in for the source's counts (`Replies.estimated`). */
   readonly estimated?: true;
   readonly cost: number;
@@ -98,7 +100,7 @@ function likelyMistakes(
     const replies = repliesAt(node, games, context);
     const before = context.sketch(node);
     if (!replies || !before) return undefined;
-    const estimated = replies.estimated && { estimated: replies.estimated };
+    const { ofGames, estimated } = replies;
     const found: SetupMistake[] = [];
     let pending = false;
     for (const [uci, share] of Object.entries(replies.shares)) {
@@ -108,7 +110,7 @@ function likelyMistakes(
       const cost = lossOf({ node, uci, next, before, mover: node.pos.turn });
       if (cost === 'pending') pending = true;
       else if (cost !== undefined && cost >= MISTAKE_LOSS)
-        found.push({ uci, share, ...estimated, cost });
+        found.push({ uci, share, ofGames, ...(estimated && { estimated }), cost });
     }
     return pending ? undefined : found.sort((a, b) => b.share - a.share);
   };
