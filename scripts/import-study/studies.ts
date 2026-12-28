@@ -2317,7 +2317,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         // For 2...Nf6 and 3...Qd6; against 3...Qa5 it plays 4.d4.
         chapters: (title: string) => title === 'Beat the Scandinavian Defense',
         leave: ['e4 d5 exd5 Qxd5 Nc3 Qa5 d4'],
-        unsaid: ['e4 d5 exd5 Qxd5 Nc3 Qa5'],
+        // d4 against 3...Qa5 and 3.Nf3 against 2...Nf6, where the lesson plays 4.b4 and 3.Bb5+.
+        unsaid: ['e4 d5 exd5 Qxd5 Nc3 Qa5', 'e4 d5 exd5 Nf6'],
         ...NAMES_NO_LINE,
       },
       {
@@ -2340,8 +2341,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         // Black's view, reworded for White.
         writtenFor: 'black',
         ...onlyChapters(SHREKSIFY_SCANDINAVIAN_CHAPTERS),
-        // Its case for 3...Qd6, on the move before.
-        unsaid: ['e4 d5 exd5 Qxd5'],
+        // Its case for 3...Qd6, on the move before; and an e3 plan after White's e-pawn has gone.
+        unsaid: ['e4 d5 exd5 Qxd5', 'e4 d5 exd5 Qxd5 Nc3 Qd6 Bc4'],
       },
       {
         root: 'Chess_Opening_Theory/1._e4/1...d5/2._exd5/2...Nf6',
