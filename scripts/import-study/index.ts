@@ -539,7 +539,7 @@ async function buildWithEngines(
 
 /**
  * The chapters of `study`'s sources and what they say, their comments rewritten
- * by AI: with the answers its answers file holds, and where that lacks them and
+ * by AI: with the answers `answers/` holds for the lesson, and where that lacks them and
  * `callModel`, by asking.
  */
 async function convertedGuides(study: (typeof STUDIES)[string], callModel: boolean) {
