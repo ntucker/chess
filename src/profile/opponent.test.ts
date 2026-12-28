@@ -143,9 +143,7 @@ describe('pastTheirGames', () => {
     expect(past('d4', 'd5')).toBe(true);
   });
 
-  it('is so everywhere with no game that counts, but not while none has loaded yet', () => {
-    const nobody = profileOf();
-    expect(pastTheirGames(nobody, 'black', E4)).toBe(false);
-    expect(pastTheirGames({ ...nobody, complete: true }, 'black', E4)).toBe(true);
+  it('is so everywhere with no game that counts', () => {
+    expect(pastTheirGames(profileOf(), 'black', E4)).toBe(true);
   });
 });
