@@ -199,8 +199,8 @@ function useSourceGames(
   const kept = person && people.find(isPerson(person));
   const id = kept && { site: kept.site, name: kept.name };
   const profile = useProfile(id);
-  const walked = id && ctrl.get(Profile, id, held);
-  const whole = !person || (!!walked && hasWanted(walked));
+  const heldProfile = id && ctrl.get(Profile, id, held);
+  const whole = !person || (!!heldProfile && hasWanted(heldProfile));
   const loads = useInFront() && !whole;
   const { loading, error, retry } = useProfileLoading(loads ? profile : undefined);
   const [askAgain, asking] = useLoading(retry);

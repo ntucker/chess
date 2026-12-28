@@ -418,6 +418,9 @@ describe('useSetupMeasure', () => {
     // Ned's one game, from the Stafford on.
     const sans = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5'];
     const theirs = profileOf(game('black', ...sans));
+    /** Before any of his games came, and the page that brings them all. */
+    const started = { ...theirs, games: [], loaded: { from: 0, to: 0 }, checked: Date.now() };
+    const page = { games: theirs.games, covers: undefined, last: true };
     const ann = { site: 'lichess', name: 'Ann', level: 1900 } as const;
     const ned = { site: NED.site, name: NED.name, level: 1500 } as const;
     const store = (profile: ProfileGames) =>
@@ -431,7 +434,6 @@ describe('useSetupMeasure', () => {
     const stopped = { whole: false, running: false };
 
     it('loads the games of theirs that are missing first, whoever is played now, and counts them', async () => {
-      const started = { ...theirs, games: [], loaded: { from: 0, to: 0 }, checked: Date.now() };
       jest.spyOn(storage, 'readStorage').mockReturnValue(profileText(started));
       const loading = Promise.withResolvers<load.Page>();
       const asks = jest.spyOn(load, 'askGames').mockReturnValue(loading.promise);
@@ -450,7 +452,6 @@ describe('useSetupMeasure', () => {
       expect(measures.at(-1)).toMatchObject({ whole: false, running: true });
       expect(mockWatched).toEqual([]);
 
-      const page = { games: theirs.games, covers: undefined, last: true };
       await act(async () => again.resolve(page));
       expect(asks).toHaveBeenLastCalledWith({ site: 'lichess', name: 'Ned' }, expect.anything());
       expect(mockWatched).not.toEqual([]);
@@ -464,12 +465,12 @@ describe('useSetupMeasure', () => {
         onDevice.mockReturnValue(profileText(profile));
         return store(profile);
       };
-      const started = { ...theirs, loaded: { from: 0, to: 0 } };
+      const enough = { ...theirs, complete: true, loaded: { from: 0, to: 0 } };
       mockPeople = [ned];
       await measure(undefined);
       await keep(started);
       await measureNed(false);
-      await keep({ ...started, complete: true });
+      await keep(enough);
       await measureNed();
       expect(measures.at(-1)!.running).toBe(true);
       expect(asks).not.toHaveBeenCalled();
@@ -479,19 +480,24 @@ describe('useSetupMeasure', () => {
       const walks = jest
         .spyOn(setups, 'measureSetup')
         .mockReturnValue({ whole: true, requests: [] });
+      jest.spyOn(storage, 'readStorage').mockReturnValue(profileText(started));
+      const loading = Promise.withResolvers<load.Page>();
+      const asks = jest.spyOn(load, 'askGames').mockReturnValue(loading.promise);
       mockPeople = [ned];
       await measure(undefined);
-      await store({ ...theirs, games: [] });
+      await store(started);
       await measureNed();
+      expect(asks).toHaveBeenCalledTimes(1);
       await measureNed(false);
-      await store({ ...theirs, complete: true });
+      await act(async () => loading.resolve(page));
       expect(measures.at(-1)).toEqual(stopped);
       expect(walks).not.toHaveBeenCalled();
 
       await measureNed();
       expect(measures.at(-1)).toEqual({ whole: true, running: false });
       const { answers } = walks.mock.lastCall![0];
-      expect(answers.replies({ line, key: lineKeys(line).at(-1)! })).toMatchObject({ ofGames: 1 });
+      const at = { line, key: lineKeys(line).at(-1)! };
+      expect(answers.replies(at)).toMatchObject({ ofGames: 1 });
     });
 
     it('stops once they are removed, and asks for no games of theirs, which would keep them again', async () => {

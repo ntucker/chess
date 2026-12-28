@@ -304,6 +304,38 @@ describe('OpportunityList', () => {
     for (const label of twice) expect(label).not.toContain(doubt);
   });
 
+  it('keeps a trap they fell for once in doubt, also where they got there by another order of moves', () => {
+    // Ned answers 1.e4 e5 with 2.Nc3, and once got to the trap by 1.Nf3 e5 2.e4.
+    const other = game('white', 'e4', 'e5', 'Nc3');
+    const byNf3 = game('white', 'Nf3', 'e5', 'e4', ...BC5.slice(3), 'Bg5');
+    const row = (fell: number) =>
+      render(
+        {
+          lesson: personLesson(STAFFORD, [other, other, ...Array(fell).fill(byNf3)]),
+          line: uciLine('e4', 'e5'),
+          person: 'Ned',
+        },
+        (host) => {
+          const found = rowsIn(host).find((each) =>
+            each.getAttribute('aria-label')!.startsWith('5...Bc5, after 4...dxc6 5.d3'),
+          )!;
+          const name = found.querySelector<HTMLElement>('[dir="auto"]')!;
+          return {
+            said: found.getAttribute('aria-label')!,
+            shown: found.textContent!,
+            color: getComputedStyle(name).color,
+          };
+        },
+      );
+    const [once, twice] = [row(1), row(2)];
+    for (const { said } of [once, twice]) expect(said).toContain('set up in 0% of games');
+    expect(once.said).toContain('may not repeat it');
+    expect(once.shown).toContain('in only one of their games');
+    expect(twice.shown).not.toContain('in only one of their games');
+    // It is still a trap their games never go towards.
+    expect(once.color).toBe(twice.color);
+  });
+
   it("names the person's games in its tip, or says why none counts from the board on", () => {
     expect(text({ person: 'Ned' })).toContain(
       'against Ned, by their own games and, where they have none, Lichess players rated 1400–1599',

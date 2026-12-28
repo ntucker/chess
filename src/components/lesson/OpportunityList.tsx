@@ -463,12 +463,15 @@ const DOUBTS = {
     'They played something else in their only game from there, so next time they may play into this',
 } as const;
 
+/** Whether a row's line leaves the person's games at a position only one of them was in. */
+const leftOnce = (left: OpportunityRow['left']) => left?.games === 1;
+
 /** What of a row a single game leaves in doubt (`DOUBTS`), if any. */
 function doubtOf({ mistake, left }: OpportunityRow): keyof typeof DOUBTS | undefined {
-  if (left) return left.games === 1 ? 'passedOnce' : undefined;
-  if (!mistake) return undefined;
-  if (playedOnce(mistake)) return 'fellOnce';
-  return personCount(mistake)?.of === 1 ? 'passedOnce' : undefined;
+  // Also where its line leaves their games: they can fall for it by another order of moves.
+  if (mistake && playedOnce(mistake)) return 'fellOnce';
+  const passed = leftOnce(left) || (mistake && personCount(mistake)?.of === 1);
+  return passed ? 'passedOnce' : undefined;
 }
 
 /** What pressing a row that opens a guide does, for screen readers. */
@@ -497,8 +500,8 @@ type RowActions = Pick<
  * previewed anew. A saved or found set-up's bookmark, beside it, forgets or
  * saves it; every row keeps the bookmark's room, so the meters line up down
  * the list. An opportunity the person played against never plays into is dimmed,
- * like a move they never play in the candidate list, unless a single game says
- * so (`doubtOf`).
+ * like a move they never play in the candidate list, unless only one game says
+ * so (`leftOnce`).
  */
 function Row({
   row,
@@ -584,7 +587,7 @@ function Row({
               <Text
                 role="body"
                 numberOfLines={2}
-                tone={left && !doubt ? 'secondary' : undefined}
+                tone={left && !leftOnce(left) ? 'secondary' : undefined}
                 style={STATIC.shrink}
               >
                 {name ?? <Notation>{move}</Notation>}
