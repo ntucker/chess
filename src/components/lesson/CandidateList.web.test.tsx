@@ -10,27 +10,33 @@ import type { EngineVerdict } from '@/analysis/quality';
 import { NO_CHANGE } from '@/evaluation/evaluation';
 import { isCountedMistake, type TrapStep } from '@/lesson/opportunityGuide';
 import type { Candidate } from '@/lesson/select';
+import type { TrapChance, TrapOdds } from '@/lesson/trapOdds';
 import { sourceShares } from '@/opportunity/saved';
 import { SettingsProvider } from '@/settings/SettingsProvider';
-import type { Density } from '@/theme/Narrow';
+import { type Density, FadingScroll } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
 
-import { CandidateList, trapsTip } from './CandidateList';
+import { CandidateList } from './CandidateList';
 
+// Jest can't load a stylesheet.
+jest.mock('@/theme/narrow.css', () => ({}));
 // Its font needs Expo's asset registry too.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
 // Silk's own tests cover how the list moves; these check what the list is told: one
 // object per mount of it (a new key mounts a new one), and its layoutDependency.
 const mockRenders: { list: object; dependency: unknown }[] = [];
+/** As the list starts its rows gliding: once each commit's layout effects inside it have run. */
+const mockGlide = jest.fn<() => void>();
 jest.mock('@reactive/silk-native', () => {
   const silk = jest.requireActual<typeof import('@reactive/silk-native')>('@reactive/silk-native');
-  const { useState } = jest.requireActual<typeof import('react')>('react');
+  const { useLayoutEffect, useState } = jest.requireActual<typeof import('react')>('react');
   return {
     ...silk,
     MotionList: ({ layoutDependency, children }: Parameters<typeof silk.MotionList>[0]) => {
       const [list] = useState(() => ({}));
       mockRenders.push({ list, dependency: layoutDependency });
+      useLayoutEffect(() => mockGlide());
       return children;
     },
   };
@@ -47,6 +53,14 @@ const COMMON = candidate('g1f3', 'Nf3');
 const RARE = candidate('h2h4', 'h4', true);
 /** Where a step that leads on heads: any position, since these tests don't read it. */
 const SET_UP = 'set-up';
+/** Odds that trap the opponent in `chance` of games, with `next` the learner's next move where one serves. */
+const odds = (
+  chance: number,
+  next?: string,
+  traps: readonly TrapChance[] = [],
+  branches: TrapOdds['branches'] = [],
+  more = 0,
+): TrapOdds => ({ chance, next, traps, branches, more });
 
 type Props = Partial<Parameters<typeof CandidateList>[0]>;
 
@@ -84,12 +98,19 @@ function mount() {
   const root = createRoot(host);
   return {
     host,
-    show: (props: Props) =>
+    /** Shows the list, in a pane that scrolls where `scrolls`. */
+    show: (props: Props, scrolls = false) =>
       act(() =>
         root.render(
           <SilkProvider theme={themes.dark}>
             <SettingsProvider>
-              <CandidateList {...DEFAULTS} {...props} />
+              {scrolls ? (
+                <FadingScroll>
+                  <CandidateList {...DEFAULTS} {...props} />
+                </FadingScroll>
+              ) : (
+                <CandidateList {...DEFAULTS} {...props} />
+              )}
             </SettingsProvider>
           </SilkProvider>,
         ),
@@ -132,21 +153,6 @@ const SHARED = [
   { ...COMMON, share: 0.6 },
   { ...candidate('e2e4', 'e4'), share: 0.4 },
 ];
-
-describe('trapsTip', () => {
-  const leads = (traps: (string | undefined)[]) => trapsTip({ kind: 'leads', to: 'x', traps });
-  it('names up to five traps and counts the rest and the unnamed', () => {
-    expect(leads(['A', undefined])).toBe('Leads to A and 1 more');
-    expect(leads(['A', 'B', 'C', 'D', 'E', 'F', 'G'])).toBe('Leads to A, B, C, D, E and 2 more');
-  });
-  it("has none where the learner's next move sets the trap, which the caption names", () => {
-    expect(trapsTip({ kind: 'leads', to: 'x', next: true, traps: ['A', 'B'] })).toBeUndefined();
-  });
-  it('has none for one trap, which the caption names, or for traps without names', () => {
-    expect(leads(['A'])).toBeUndefined();
-    expect(leads([undefined, undefined])).toBeUndefined();
-  });
-});
 
 describe('CandidateList', () => {
   it('shows the wait on the row whose move picked the lesson loading, and on no other', () => {
@@ -333,7 +339,7 @@ describe('CandidateList', () => {
         },
       );
     const MISTAKE = 'An opportunity: this mistake gives away 26% of the winning chances';
-    expect(stepped({ kind: 'enters' }, ['Sets the trap'], 'compact')).toEqual([
+    expect(stepped({ kind: 'enters', to: SET_UP }, ['Sets the trap'], 'compact')).toEqual([
       'Nf3, Sets the trap',
       ['Sets the trap'],
     ]);
@@ -344,36 +350,9 @@ describe('CandidateList', () => {
       'Nf3, Leads to a trap',
       ['Leads to a trap'],
     ]);
-    // A move toward several traps counts them; its tooltip names them.
-    const traps = ['Pin that backfires', 'Bishop check on f2', 'Knight and queen raid'];
-    const names = 'Leads to Pin that backfires, Bishop check on f2 and Knight and queen raid';
-    expect(
-      stepped({ kind: 'leads', to: SET_UP, name: traps[0], traps }, ['Leads to 3 traps', names]),
-    ).toEqual(['Nf3, Leads to 3 traps', ['Leads to 3 traps', names]]);
-    // One trap the games get to is named, even where an unplayed line reaches another first.
-    expect(
-      stepped({ kind: 'leads', to: SET_UP, name: traps[1], traps: traps.slice(0, 1) }, ['traps']),
-    ).toEqual(['Nf3, Leads to Pin that backfires', []]);
-    expect(
-      stepped({ kind: 'leads', to: SET_UP, name: traps[1], traps: [undefined] }, ['Leads to a']),
-    ).toEqual(['Nf3, Leads to a trap', ['Leads to a']]);
-    // The chance of getting there once the move is played, rounded as a share is.
-    expect(
-      stepped({ kind: 'leads', to: SET_UP, chance: 0.0249 }, ['Leads to a trap', '2%', '2.5%']),
-    ).toEqual(['Nf3, Leads to a trap, then set up in 2% of games', ['Leads to a trap', '2%']]);
-    expect(stepped({ kind: 'leads', to: SET_UP, chance: 0.004 }, ['<1%'])).toEqual([
-      'Nf3, Leads to a trap, then set up in <1% of games',
-      ['<1%'],
-    ]);
-    // Short of certain never reads 100%, which says every game gets there.
-    expect(stepped({ kind: 'leads', to: SET_UP, chance: 0.996 }, ['99%'])).toEqual([
-      'Nf3, Leads to a trap, then set up in 99% of games',
-      ['99%'],
-    ]);
-    expect(stepped({ kind: 'leads', to: SET_UP, chance: 1 }, ['100%'])[1]).toEqual(['100%']);
-    // Where the learner's next move sets the trap, the set-up is done: a check, no chance.
-    const next = { kind: 'leads', to: SET_UP, name: traps[0], next: true, chance: 1 } as const;
-    expect(stepped(next, ['You set Pin that backfires next', '100%', 'set-up is done'])).toEqual([
+    // Where the learner's next move sets the trap and no games are counted, a check says so.
+    const next = { kind: 'leads', to: SET_UP, name: 'Pin that backfires', next: true } as const;
+    expect(stepped(next, ['You set Pin that backfires next', 'set-up is done'])).toEqual([
       'Nf3, You set Pin that backfires next',
       ['You set Pin that backfires next', 'set-up is done'],
     ]);
@@ -484,6 +463,27 @@ describe('CandidateList', () => {
       expect(texts[0]).toMatch(/^Nf38\/9/);
       expect(texts[1]).toMatch(/^e41\/9May not repeat it/);
       expect(texts[2]).toBe('d40/9');
+    });
+
+    it('says how often each move traps them, and under it which is no habit, dimming one never played', () => {
+      const step = { kind: 'leads', to: SET_UP, odds: odds(0.21, '...Bc5') } as const;
+      const steps = new Map(props.candidates.map(({ move }) => [move.uci, step]));
+      const read = render({ ...props, steps }, (host) =>
+        [...host.querySelectorAll('[aria-label*="Traps after"]')].map((toggle) => ({
+          under: toggle.parentElement!.parentElement!.textContent,
+          color: getComputedStyle(toggle.firstElementChild!).color,
+        })),
+      );
+      expect(read[0].under).not.toMatch(/repeat it|Never/);
+      expect(read[1].under).toMatch(/^Traps them, with ...Bc521%.*May not repeat it/);
+      expect(read[2].under).toMatch(/^Traps them, with ...Bc521%.*Never played it$/);
+      expect(read[1].color).toBe(read[0].color);
+      expect(read[2].color).not.toBe(read[0].color);
+      const [, , once] = rows({ ...props, steps, density: 'compact' });
+      expect(once[0]).toMatch(/^e41\/9/);
+      expect(once[1]).toBe(
+        'e4, Traps with ...Bc5, in 21% of games, May not repeat it, played in 1 of their 9 games',
+      );
     });
   });
 
@@ -667,15 +667,15 @@ describe('CandidateList', () => {
       density: 'compact',
       shareTip: 'Percentages: who plays each move.',
       marks: new Map([['f8b4', 'seen'] as const]),
-      steps: new Map([['f8b4', { kind: 'leads', to: SET_UP, chance: 0.2 } as const]]),
+      steps: new Map([['f8b4', { kind: 'leads', to: SET_UP, odds: odds(0.2) } as const]]),
       verdicts: new Map([
         ['f8b4', { quality: 'best', change: { label: '0.0', description: NO_CHANGE }, loss: 0 }],
       ] as const),
     } as const;
     expect(render(props, read)).toEqual({
       label:
-        'Bb4+, Book move, Stockfish: Best move, Played in the game, sharp, Leads to a trap, ' +
-        'then set up in 20% of games, played in 60% of games, seen',
+        'Bb4+, Book move, Stockfish: Best move, Played in the game, sharp, Traps them, ' +
+        'in 20% of games, played in 60% of games, seen',
       // Nothing between the book move's sentence and the chance's: the label says the verdict and where it was played.
       hint: expect.stringMatching(
         /^Shows this move on the board\. Book move: the guide's own move\. After this move: .*\. Percentages: who plays each move$/,
@@ -828,6 +828,228 @@ describe('CandidateList', () => {
     expect(dots).toEqual(['0px', '0px', '2px']);
   });
 
+  describe('a row that traps the opponent', () => {
+    const A = { name: 'Trap A', chance: 0.12 };
+    const B = { name: 'Trap B', chance: 0.09 };
+    const BC5 = { move: '...Bc5', chance: 0.21, traps: [A, B] };
+    const H5 = { move: '...h5', chance: 0.15, traps: [{ name: 'Trap C', chance: 0.15 }] };
+    /** ...Bc5 alone, and as the better of two. */
+    const ONE = odds(0.21, '...Bc5', [A, B]);
+    const TWO = odds(0.21, '...Bc5', [A, B], [{ options: [BC5, H5] }]);
+    const stepsOf = (after: TrapOdds) =>
+      new Map([['g1f3', { kind: 'leads', to: SET_UP, odds: after } as const]]);
+    /** The row, and the button that opens its traps. */
+    const parts = (host: HTMLElement) =>
+      [...host.querySelectorAll<HTMLElement>('[role="button"]')] as [HTMLElement, HTMLElement];
+    const press = (button: HTMLElement) => act(() => button.click());
+    /** The text of each piece of text under `node`, in order. */
+    const texts = (node: Element): string[] =>
+      node.children.length && [...node.childNodes].every((child) => child.nodeType !== 3)
+        ? [...node.children].flatMap(texts)
+        : node.textContent
+          ? [node.textContent.trim()].filter(Boolean)
+          : [];
+
+    /** The caption's line, of which `toggle` is only a part. */
+    const lineOf = (toggle: HTMLElement) => toggle.parentElement!.parentElement!;
+    /** What opens under the caption, by group: each line, with its chance. */
+    const linesUnder = (toggle: HTMLElement) =>
+      [...(lineOf(toggle).nextElementSibling?.firstElementChild?.children ?? [])].map((group) =>
+        texts(group).join(' '),
+      );
+
+    it('says how often it does by the best line, whose next move it names', () => {
+      const read = (props: Props) =>
+        render({ rare: [], ...props }, (host) => {
+          const [row, toggle] = parts(host);
+          return [row.getAttribute('aria-label'), toggle.textContent];
+        });
+      expect(read({ steps: stepsOf(TWO) })).toEqual([
+        'Nf3, Traps them, with ...Bc5, in 21% of games',
+        'Traps them, with ...Bc5',
+      ]);
+      expect(read({ steps: stepsOf(TWO), density: 'compact' })[1]).toBe('Traps with ...Bc5');
+      expect(read({ steps: stepsOf(odds(0.004)) })).toEqual([
+        'Nf3, Traps them, in <1% of games',
+        'Traps them',
+      ]);
+      // Short of certain never reads 100%.
+      expect(read({ steps: stepsOf(odds(0.996)) })[0]).toContain('in 99% of games');
+      expect(read({ steps: stepsOf(ONE), trapsBy: 'black' })[1]).toBe('Traps White, with ...Bc5');
+      const enters = new Map([['g1f3', { kind: 'enters', to: SET_UP, odds: ONE } as const]]);
+      expect(read({ steps: enters })).toEqual([
+        'Nf3, Sets the trap, the opponent is trapped in 21% of games',
+        'Sets the trap',
+      ]);
+    });
+
+    it("opens to each of the learner's options with its traps, and closes", () => {
+      const list = mount();
+      const onPlay = jest.fn();
+      list.show({ rare: [], playable: true, onPlay, steps: stepsOf(TWO) });
+      const [, toggle] = parts(list.host);
+      expect(toggle.getAttribute('aria-label')).toBe('Traps them, with ...Bc5. Traps after Nf3');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(linesUnder(toggle)).toEqual([]);
+      press(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(linesUnder(toggle)).toEqual([
+        'If you play ...Bc5 21% Trap A 12% Trap B 9% If you play ...h5 15% Trap C 15%',
+      ]);
+      press(toggle);
+      expect(linesUnder(toggle)).toEqual([]);
+      // Opening is not playing the row's move, but a press beside the toggle is, for a pointer alone.
+      expect(onPlay).not.toHaveBeenCalled();
+      const line = lineOf(toggle);
+      expect([line.getAttribute('role'), line.tabIndex]).toEqual([null, -1]);
+      press(line);
+      expect(onPlay).toHaveBeenCalledTimes(1);
+      list.unmount();
+    });
+
+    it('explains its chance to a finger, which neither plays the move nor opens the traps', () => {
+      const list = mount();
+      document.body.append(list.host);
+      const onPlay = jest.fn();
+      list.show({ rare: [], playable: true, onPlay, steps: stepsOf(ONE) });
+      const [, toggle] = parts(list.host);
+      const chance = toggle.nextElementSibling as HTMLElement;
+      // A finger's press, as the browser tells it.
+      for (const type of ['pointerdown', 'mousedown', 'mouseup', 'click']) {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true });
+        act(() => void chance.dispatchEvent(Object.assign(event, { pointerType: 'touch' })));
+      }
+      expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('how often');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(onPlay).not.toHaveBeenCalled();
+      list.unmount();
+      list.host.remove();
+    });
+
+    /** The lines a row opens to, by group. */
+    const opened = (after: TrapOdds) =>
+      render({ rare: [], steps: stepsOf(after) }, (host) => {
+        const [, toggle] = parts(host);
+        press(toggle);
+        return linesUnder(toggle);
+      });
+
+    it('heads one line with its move where one serves, and counts the traps past the first few', () => {
+      expect(opened(ONE)).toEqual(['If you play ...Bc5 21% Trap A 12% Trap B 9%']);
+      const traps = Array.from({ length: 7 }, (_, i) => ({ name: `Trap ${i}`, chance: 0.1 }));
+      expect(opened(odds(0.7, undefined, traps)).join(' ')).toBe(
+        `${traps
+          .slice(0, 5)
+          .map(({ name }) => `${name} 10%`)
+          .join(' ')} 2 more 20%`,
+      );
+    });
+
+    it("groups the options by the opponent's reply where the best one depends on it", () => {
+      const reply = (move: string, share: number) => ({ move, share });
+      const after = odds(
+        0.3,
+        undefined,
+        [A, B],
+        [
+          { options: [{ chance: 0.12, traps: [A] }] },
+          { reply: reply('Be2', 0.4), options: [BC5, H5] },
+          { reply: reply('h3', 0.3), options: [H5] },
+          { reply: reply('a3', 0.1), options: [H5] },
+        ],
+        2,
+      );
+      expect(opened(after)).toEqual([
+        'Straight away 12% Trap A 12%',
+        'After Be2 (played 40%) If you play ...Bc5 21% Trap A 12% Trap B 9% If you play ...h5 15% Trap C 15%',
+        'After h3 (played 30%) If you play ...h5 15% Trap C 15%',
+        // One it had no room for, and two too rare to tell apart.
+        '3 more replies',
+      ]);
+    });
+
+    it("heads a person's reply with its count in their games", () => {
+      const reply = { move: 'Be2', share: 1 / 3, ofGames: 3 };
+      const after = odds(0.1, undefined, [A, B], [{ reply, options: [BC5, H5] }]);
+      expect(opened(after)[0]).toContain('After Be2 (played in 1 of their 3 games) If you play');
+    });
+
+    it('scrolls an opened row into view, but not one the list comes back with', () => {
+      const list = mount();
+      const props = { rare: [], steps: stepsOf(ONE) };
+      const scroller = () =>
+        [...list.host.querySelectorAll<HTMLElement>('*')].find(
+          (element) => getComputedStyle(element).overflowY === 'auto',
+        )!;
+      // jsdom lays nothing out: each element at its place in a pane 200 tall, the row's foot past it.
+      const rects = jest
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          return this === scroller()
+            ? new DOMRect(0, 0, 300, 200)
+            : new DOMRect(0, 150 - scroller().scrollTop, 300, 100);
+        });
+      list.show({ ...props, position: 'a' }, true);
+      // Before the rows glide to their places: from then on, a row's box says where it was.
+      let atGlide = 0;
+      mockGlide.mockImplementation(() => {
+        atGlide = scroller().scrollTop;
+      });
+      press(parts(list.host)[1]);
+      expect(atGlide).toBeGreaterThan(0);
+      mockGlide.mockReset();
+      scroller().scrollTop = 0;
+      list.show({ ...props, position: 'b' }, true);
+      list.show({ ...props, position: 'a' }, true);
+      expect(parts(list.host)[1].getAttribute('aria-expanded')).toBe('true');
+      expect(scroller().scrollTop).toBe(0);
+      rects.mockRestore();
+      list.unmount();
+    });
+
+    it('opens one row at a time, and none once the board moves on', () => {
+      const list = mount();
+      const step = { kind: 'leads', to: SET_UP, odds: ONE } as const;
+      const props = {
+        candidates: SHARED,
+        rare: [],
+        steps: new Map([
+          ['g1f3', step],
+          ['e2e4', step],
+        ]),
+      };
+      const open = () =>
+        [...list.host.querySelectorAll('[aria-expanded="true"]')].map((toggle) =>
+          toggle.getAttribute('aria-label'),
+        );
+      const toggle = (san: string) =>
+        list.host.querySelector<HTMLElement>(`[aria-label$="Traps after ${san}"]`)!;
+      list.show({ ...props, position: 'a' });
+      press(toggle('Nf3'));
+      press(toggle('e4'));
+      expect(open()).toEqual(['Traps them, with ...Bc5. Traps after e4']);
+      list.show({ ...props, position: 'b' });
+      expect(open()).toEqual([]);
+      list.unmount();
+    });
+
+    it("leaves a Tab to the row's own traps, and only then moves on to the notes", () => {
+      const list = mount();
+      const onTabOut = jest.fn();
+      list.show({ rare: [], steps: stepsOf(ONE), onTabOut });
+      const [row, toggle] = parts(list.host);
+      const tab = (button: HTMLElement) =>
+        act(() => {
+          button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        });
+      tab(row);
+      expect(onTabOut).not.toHaveBeenCalled();
+      tab(toggle);
+      expect(onTabOut).toHaveBeenCalledTimes(1);
+      list.unmount();
+    });
+  });
+
   describe('motion', () => {
     beforeEach(() => {
       mockRenders.length = 0;
@@ -844,10 +1066,12 @@ describe('CandidateList', () => {
       list.show({ position: 'a', rareShown: true });
       list.show({ position: 'b' });
       list.unmount();
+      const [[, hidden], [, shown]] = renders();
+      expect(shown).not.toBe(hidden);
       expect(renders()).toEqual([
-        [0, false],
-        [0, true],
-        [1, false],
+        [0, hidden],
+        [0, shown],
+        [1, hidden],
       ]);
     });
 
@@ -857,9 +1081,10 @@ describe('CandidateList', () => {
       list.show({ candidates: [COMMON, other] });
       list.show({ candidates: [other, COMMON] });
       list.unmount();
+      const [[, change]] = renders();
       expect(renders()).toEqual([
-        [0, false],
-        [0, false],
+        [0, change],
+        [0, change],
       ]);
     });
   });

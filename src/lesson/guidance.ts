@@ -133,7 +133,7 @@ import { type Acts, followedTo, payoffAt, type ReachedCue } from './cue';
 import { drawsOnBoard } from './drawings';
 import type { PositionKey, Uci } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
-import { isCountedMistake, type TrapStep } from './opportunityGuide';
+import { isCountedMistake, isWayToTrap, type TrapStep } from './opportunityGuide';
 import { type Candidate, mainCandidate, moveCandidates, neverPlayed } from './select';
 import type { MarkedTrap } from './trapMarks';
 import {
@@ -367,6 +367,31 @@ export const opportunitiesShown = (mode: LessonMode, walked: boolean) =>
  */
 export const listsOtherSteps = (mode: LessonMode, picking: boolean) =>
   listsOpportunities(mode) && !picking;
+
+/**
+ * `steps` at `key` without what names an answer the learner is still to find,
+ * at one of the `withheld` positions: a move that leads straight to one says
+ * nothing yet ("Then Nxe4!"), and no trap's odds name a move of the
+ * learner's, wherever they are counted from, since one answer often serves
+ * positions a move apart. The same map while nothing is withheld.
+ */
+export function withoutAnswersAt(
+  key: PositionKey,
+  steps: ReadonlyMap<Uci, TrapStep>,
+  withheld: ReadonlySet<PositionKey>,
+): ReadonlyMap<Uci, TrapStep> {
+  if (!withheld.size || !steps.size) return steps;
+  const told = new Map(steps);
+  for (const { move, next } of moveCandidates(key, [...steps.keys()])) {
+    const step = steps.get(move.uci)!;
+    if (withheld.has(next)) told.delete(move.uci);
+    else if (isWayToTrap(step) && step.odds) {
+      const { chance, traps } = step.odds;
+      told.set(move.uci, { ...step, odds: { chance, traps, branches: [], more: 0 } });
+    }
+  }
+  return told;
+}
 
 /**
  * Rows for the moves of `steps` at `key` that `listed` (the guide's

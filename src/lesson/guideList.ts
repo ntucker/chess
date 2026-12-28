@@ -54,8 +54,8 @@ export interface ListProps extends Leads {
   readonly opportunities: ReadonlySet<Uci>;
   /**
    * What each row's move does for an opportunity (`TrapStep`): on the way to
-   * a trap, with the chance of getting there; the move that sets it up, or
-   * the answer that punishes the mistake; inside an opened guide, also each
+   * a trap or setting it up, with how often the opponent falls in; or the
+   * answer that punishes the mistake; inside an opened guide, also each
    * reply's share, its cost and the answer after it, and the best defence.
    */
   readonly steps: ReadonlyMap<Uci, TrapStep> | undefined;

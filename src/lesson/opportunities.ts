@@ -21,7 +21,7 @@ import {
 import { findScore, rankBy, setupsBestFirst } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import { setupPayoff, setupTrapped, setupWorth } from '@/opportunity/setups';
-import { append, type Move, type Node, reachOf, walkTo } from '@/opportunity/walk';
+import { append, type Node, reachOf, walkTo } from '@/opportunity/walk';
 
 import {
   bandEnds,
@@ -35,7 +35,8 @@ import {
 import { cached, remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove } from './select';
-import { bandShare, bandShares, type CountedShare, measuredIn } from './share';
+import { bandShares, type CountedShare, measuredIn } from './share';
+import { type OddsMove, type TrapOdds, trapOdds } from './trapOdds';
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
 export interface LessonOpportunities {
@@ -43,35 +44,16 @@ export interface LessonOpportunities {
   readonly setups: readonly SetupOpportunity[];
   /** The marked mistakes ahead that no set-up row holds, best first. */
   readonly mistakes: readonly MistakeOpportunity[];
-  /** After each guide move at the board, how often games go on to any trap ahead. */
-  readonly reachAfter: ReachAfter;
+  /** How often the opponent falls into any trap ahead, after each guide move at the board. */
+  readonly ahead: TrapsAhead;
 }
 
-/**
- * The chance of getting to a trap after each guide move at the board, any of
- * them, so every way counts once: two traps a move leads to add up, but a game
- * counts at the first it gets to (`reachOf`'s `after`). The move's own share
- * is left out, for the learner's and the opponent's moves alike: it answers
- * "if this move is played, what then?", so it can be above the move's share.
- * Empty without a band.
- */
-export interface ReachAfter {
-  /** The positions ahead where a marked mistake is played, the board's own left out. */
+/** How often the opponent falls into a trap after each guide move at the board: empty without a band. */
+export interface TrapsAhead {
+  /** Where each marked mistake the guide's moves lead to is played, the board's position too: more than `odds` counts. */
   readonly traps: ReadonlySet<PositionKey>;
-  /** Each guide move's way to `traps`, where the games after it get to one. */
-  readonly moves: ReadonlyMap<Uci, TrapsAfter>;
-}
-
-/** How a move at the board leads to the lesson's traps (`ReachAfter`). */
-export interface TrapsAfter {
-  /** How often games get to one of them once the move is played. */
-  readonly chance: number;
-  /**
-   * The traps the move leads to, nearest first, each by its set-up's name
-   * where it has one: a way stops at the first it gets to. Where the learner
-   * has a choice of ways, these are all of them; `chance` steers to the best.
-   */
-  readonly names: readonly (string | undefined)[];
+  /** What follows each move, where some counted game falls into one of them (`trapOdds`). */
+  readonly odds: ReadonlyMap<Uci, TrapOdds>;
 }
 
 /**
@@ -232,7 +214,7 @@ const listKey = (band: number | undefined, line: readonly Uci[]) => `${band} ${l
 const NONE: LessonOpportunities = {
   setups: [],
   mistakes: [],
-  reachAfter: { traps: new Set(), moves: new Map() },
+  ahead: { traps: new Set(), odds: new Map() },
 };
 
 /**
@@ -270,7 +252,18 @@ function rankOpportunities(
   // Every move the walk takes is on the guide, so reach counts those alone.
   // Without a band there are no counts to reach by.
   const onGuide = (key: PositionKey) => (band === undefined ? undefined : reachAt(key, true));
-  const reachAfter = band === undefined ? NONE.reachAfter : reachAfterMoves(lesson, walk, reachAt);
+  const ahead: TrapsAhead =
+    band === undefined
+      ? NONE.ahead
+      : {
+          traps: new Set(walk.lines.keys()),
+          // A guess says nothing of how often: no game is counted past one.
+          odds: trapOdds(
+            walk.start,
+            walk.moves.map((move) => (move.guessed ? { ...move, share: 0 } : move)),
+            walk.plies,
+          ),
+        };
   // The marks on each measured set-up, which are its cues.
   const atSetup = new Map<PositionKey, MarkedMove[]>();
   for (const mark of marks) {
@@ -321,52 +314,7 @@ function rankOpportunities(
   return {
     setups: setups.sort(setupsBestFirst),
     mistakes: mistakes.sort(mistakesBestFirst),
-    reachAfter,
-  };
-}
-
-/** The reach of any of `walk`'s marks ahead after each of the walk's moves at its start (`ReachAfter`). */
-function reachAfterMoves(
-  lesson: Lesson,
-  walk: ReturnType<typeof weighGuide>,
-  reachAt: ReturnType<typeof reachOf>,
-): ReachAfter {
-  const trapKeys = [...walk.lines.keys()].filter((key) => key !== walk.start);
-  const traps = new Set(trapKeys);
-  const afterByPosition = reachAt.after(trapKeys, true);
-  const trapsFrom = trapsAhead(walk.moves, traps);
-  const moves = new Map(
-    walk.first.flatMap(({ move, to }): [Uci, TrapsAfter][] => {
-      const chance = afterByPosition.get(to);
-      if (chance === undefined) return [];
-      const names = trapsFrom(to).map((key) => lesson.positions[key].setup?.name);
-      return [[move.uci, { chance, names }]];
-    }),
-  );
-  return { traps, moves };
-}
-
-/**
- * The traps each position leads to along `moves` that games play, nearest
- * first, each way stopping at the first it gets to, as `steeredReach` counts.
- */
-function trapsAhead(moves: readonly Move[], traps: ReadonlySet<PositionKey>) {
-  const out = new Map<PositionKey, PositionKey[]>();
-  for (const move of moves) if (move.share > 0) append(out, move.from, move.to);
-  return (from: PositionKey): PositionKey[] => {
-    if (traps.has(from)) return [from];
-    const queue = [from];
-    const seen = new Set(queue);
-    const found: PositionKey[] = [];
-    for (const key of queue) {
-      for (const to of out.get(key) ?? []) {
-        if (seen.has(to)) continue;
-        seen.add(to);
-        if (traps.has(to)) found.push(to);
-        else queue.push(to);
-      }
-    }
-    return found;
+    ahead,
   };
 }
 
@@ -482,17 +430,18 @@ const mistakesBestFirst = rankBy<MistakeOpportunity>(
  * position where the mistake is played (`enters`); either side's leads on
  * toward it (`leads`), named by that set-up's name where it has one.
  */
-export type RouteStep = { readonly kind: 'enters' } | LeadsStep;
-
-/** A move that leads on toward an opportunity (`RouteStep`). */
-export interface LeadsStep {
-  readonly kind: 'leads';
-  /** The opportunity it heads for: the position its mistake is played in. */
+export type RouteStep = {
+  /** The opportunity it enters or heads for: the position its mistake is played in. */
   readonly to: PositionKey;
-  readonly name?: string;
-  /** The opponent's move leaves the learner a move that sets a trap. */
-  readonly next?: true;
-}
+} & (
+  | { readonly kind: 'enters' }
+  | {
+      readonly kind: 'leads';
+      readonly name?: string;
+      /** The opponent's move leaves the learner a move that sets a trap. */
+      readonly next?: true;
+    }
+);
 
 /**
  * Each position of `lesson`'s guide where a guide move, the learner's or the
@@ -539,7 +488,7 @@ function walkRoutes(lesson: Lesson): Map<PositionKey, Map<Uci, RouteStep>> {
     for (const { from, move } of into.get(to) ?? []) {
       // Only the learner's move reaches a target, where the opponent is to move.
       const step: RouteStep = targets.has(to)
-        ? { kind: 'enters' }
+        ? { kind: 'enters', to }
         : { kind: 'leads', to: target, name, ...(oneFromTarget.has(to) && { next: true }) };
       if (targets.has(to)) oneFromTarget.add(from);
       const steps = found.get(from);
@@ -680,7 +629,7 @@ function levelsTo(
 
 /**
  * The guide's levels (`levelsTo`) weighed in `band`: the moves `reachOf`
- * reads, each with the opponent's share, and the line into each of `wanted`:
+ * and `trapOdds` read, each with the opponent's share, and the line into each of `wanted`:
  * of the lines with fewest moves, the one games play most often.
  */
 function weighGuide(
@@ -695,8 +644,8 @@ function weighGuide(
     PositionKey,
     { depth: number; odds: number; from?: PositionKey; uci?: Uci }
   >([[start, { depth: 0, odds: 1 }]]);
-  const moves: Move[] = [];
-  const shares = new Map<PositionKey, (move: LessonMove) => number>();
+  const moves: (OddsMove & WalkShare)[] = [];
+  const shares = new Map<PositionKey, ReturnType<typeof walkShare>>();
   const shareAt = (key: PositionKey) => {
     let share = shares.get(key);
     if (!share) shares.set(key, (share = walkShare(lesson.positions[key], band)));
@@ -706,8 +655,10 @@ function weighGuide(
   levels.forEach((level, i) => {
     const depth = i + 1;
     for (const { from, to, move, learner } of level) {
-      const share = learner ? 1 : shareAt(from)(move);
-      moves.push({ from, to, share, guided: true, chosen: learner });
+      const weight = learner ? CHOSEN : shareAt(from)(move);
+      const { share } = weight;
+      const trap = !learner && move.mistake ? trapName(lesson, from, move) : undefined;
+      moves.push({ from, to, ...weight, guided: true, chosen: learner, uci: move.uci, trap });
       const odds = reached.get(from)!.odds * share;
       const known = reached.get(to);
       if (!known || (known.depth === depth && odds > known.odds)) {
@@ -719,28 +670,46 @@ function weighGuide(
     start,
     moves,
     plies: DETOUR * levels.length,
-    /** The walk's moves at its start. */
-    first: levels[0] ?? [],
     lines: linesInto(reached, wanted),
     /** Where the line into `key` (`lines`) last moved from: none at the walk's start. */
     before: (key: PositionKey) => reached.get(key)?.from,
   };
 }
 
+/** What a list calls the trap `move`, a marked mistake at `key`, falls into: its set-up's name, its own, or else the move ("Bg5?"). */
+const trapName = (lesson: Lesson, key: PositionKey, move: LessonMove) =>
+  lesson.positions[key].setup?.name ?? move.mistake?.name ?? `${sanAt(key, move.uci)}?`;
+
 /**
  * Each of `entry`'s moves' share of its games in `band` for the walk
- * (`bandShare`): none for a move the band doesn't count, since the games
+ * (`bandShares`): none for a move the band doesn't count, since the games
  * that leave the guide don't reach what lies past it. Where the band
  * measured nothing here (no band, or a position lichess wasn't asked about
- * yet), an equal part each.
+ * yet), an equal part each, `guessed`.
  */
-function walkShare(entry: LessonPosition, band: number | undefined) {
-  const equal = () => 1 / entry.moves.length;
-  if (band === undefined) return equal;
-  if (!measuredIn(entry, band)) return equal;
-  const share = bandShare(entry, band);
-  return (move: LessonMove) => share(move) ?? 0;
+function walkShare(
+  entry: LessonPosition,
+  band: number | undefined,
+): (move: LessonMove) => WalkShare {
+  if (band === undefined || !measuredIn(entry, band)) {
+    const equal = { share: 1 / entry.moves.length, guessed: true };
+    return () => equal;
+  }
+  const shares = bandShares(entry, band);
+  return (move) => {
+    const { share = 0, ofGames } = shares(move);
+    return { share, ofGames, guessed: false };
+  };
 }
+
+/** A move's share for the walk, and whether it only stands in for one the band never measured. */
+interface WalkShare extends CountedShare {
+  readonly share: number;
+  readonly guessed: boolean;
+}
+
+/** The learner's own move, which they always play. */
+const CHOSEN: WalkShare = { share: 1, guessed: false };
 
 /** The line into each of `wanted` the walk reached, back along each position's last step. */
 function linesInto(

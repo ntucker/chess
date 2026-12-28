@@ -22,7 +22,7 @@ import {
 } from 'react-native';
 import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { elementScroller, keeperOfRows, type RowShower } from '@/theme/reveal';
+import { elementScroller, keeperOfRows, laidOut, type RowShower } from '@/theme/reveal';
 import { NARROW_PAGE_MIN, SIDE_BY_SIDE_MIN } from '@/theme/sideBySide';
 import {
   NARROW_CSS_LOADS,
@@ -290,7 +290,9 @@ export function useKeepInView() {
   const keeper = use(RowKeeper);
   const row = useRef<ComponentRef<typeof View>>(null);
   const keep = () => {
-    if (row.current) keeper?.show(row.current);
+    if (!row.current) return;
+    // On the web a View's ref is its element.
+    keeper?.show(NARROW_CSS_LOADS ? laidOut(row.current as unknown as HTMLElement) : row.current);
   };
   return [row, keep] as const;
 }

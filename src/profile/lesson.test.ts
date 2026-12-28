@@ -42,6 +42,13 @@ describe('personLesson', () => {
     expect(half.trapped).toBeLessThan(falls.trapped!);
   });
 
+  it('tells how often they fall into a trap after a move, by their own games', () => {
+    const oddsOf = (lesson: typeof STAFFORD) =>
+      lessonOpportunities(lesson, BAND, uciLine(...D3)).ahead.odds.get(uci(...BC5))!;
+    expect(oddsOf(STAFFORD).chance).toBeLessThan(0.7);
+    expect(oddsOf(personLesson(STAFFORD, after('Bg5')))).toMatchObject({ chance: 1 });
+  });
+
   it('counts the lines they play to the end as they went, whatever a band makes of the trap', () => {
     const london = readShippedLesson('london');
     const line = ['d4', 'c5', 'd5', 'Nf6', 'Nc3', 'e6', 'e4', 'exd5', 'e5', 'd4', 'exf6'];
