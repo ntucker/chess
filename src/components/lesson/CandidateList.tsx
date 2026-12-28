@@ -1071,13 +1071,14 @@ function NamedTraps({
   ));
 }
 
-/** `traps`, likeliest first, those past `most` summed into one ("3 more"). */
+/** `traps`, likeliest first, those past `most` summed into one ("3 more"), `once` where each of them is. */
 function namedTraps(traps: readonly TrapChance[], most: number): readonly TrapChance[] {
   // One left over would take the line its count does.
   if (traps.length <= most + 1) return traps;
   const rest = traps.slice(most);
   const chance = rest.reduce((sum, trap) => sum + trap.chance, 0);
-  return [...traps.slice(0, most), { name: `${rest.length} more`, chance }];
+  const once = rest.every((trap) => trap.once) || undefined;
+  return [...traps.slice(0, most), { name: `${rest.length} more`, chance, once }];
 }
 
 interface OptionFacts {

@@ -982,6 +982,16 @@ describe('CandidateList', () => {
       expect(marks(whole)).toBe(0);
       // Two games, each its own trap; then an option that is one of them.
       expect(marks(odds(0.21, '...Bc5', option.traps))).toBe(2);
+      // The two past the first five share a line, marked where both would be.
+      const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+      const seven = (once: readonly string[]) =>
+        names.map((name) =>
+          once.includes(name)
+            ? ({ name, chance: 0.1, once: true } as const)
+            : { name, chance: 0.1 },
+        );
+      expect(marks(odds(0.7, undefined, seven(['F', 'G'])))).toBe(1);
+      expect(marks(odds(0.7, undefined, seven(['F'])))).toBe(0);
       const single = { ...option, traps: [one], once: true } as const;
       expect(marks(odds(0.21, undefined, [A, B], [{ options: [single, H5] }]))).toBe(1);
       // A reply played once, whose options count from there on.
@@ -989,6 +999,10 @@ describe('CandidateList', () => {
       const split = odds(0.1, undefined, [A, B], [{ reply, options: [single] }]);
       expect(marks(split)).toBe(1);
       expect(marks({ ...split, once: true })).toBe(0);
+      // Under it, an option not marked itself leaves its traps unmarked too.
+      const further = odds(0.1, undefined, [A, B], [{ reply, options: [option] }]);
+      expect(marks(further)).toBe(1);
+      expect(marks({ ...further, once: true })).toBe(0);
     });
 
     it("heads a person's reply with its count in their games", () => {
