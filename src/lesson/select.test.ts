@@ -521,6 +521,8 @@ describe('lineLeft', () => {
     );
     expect(lineLeft(his, uciLine(...BC5, 'Be2'), 0)).toBeUndefined();
     expect(lineLeft(his, uciLine(...BC5, 'Bg5'), 0)).toEqual({ ply: BC5.length, games: 2 });
+    // What is before the board doesn't count.
+    expect(lineLeft(his, uciLine(...BC5, 'Bg5'), BC5.length + 1)).toBeUndefined();
     // The learner's own move left them, or nobody's games are counted.
     expect(lineLeft(his, uciLine('e4', 'c5', 'Nf3'), 0)).toBeUndefined();
     expect(lineLeft(stafford, uciLine(...BC5, 'Bg5'), 0)).toBeUndefined();

@@ -54,6 +54,21 @@ describe('personLesson', () => {
     ]);
   });
 
+  it('counts their games that join a trap further down, by another order of moves', () => {
+    const london = readShippedLesson('london');
+    const line = ['d4', 'c5', 'd5', 'Nf6', 'Nc3', 'e6', 'e4', 'exd5', 'e5', 'd4', 'exf6'];
+    const { won, lines } = london.positions[keyAfter(...line)].setup!;
+    const joined = [...line, 'Qxf6', 'Qe2+'];
+    const whole = game('black', ...joined, 'Be7', 'Nd5', 'Qe6');
+    // The turns before they join it are other positions.
+    const movedIn = whole.movedIn.map((hash, turn) => (turn < 6 ? `other ${turn}` : hash));
+    const his = personLesson(london, [{ ...whole, movedIn }]);
+    // 6...Qxf6 comes in 27 of 208 games of the second band, and then always goes his way. The
+    // others stay at the none the importer's walk found.
+    expect([won[1], lines!.games![1]]).toEqual([0, 208]);
+    expect(his.positions[keyAfter(...line)].setup!.won[1]).toBeCloseTo(27 / 208, 5);
+  });
+
   it('keeps a trap that does not pay against them, ranked by what it costs', () => {
     // From the start, the gambit's own cost outweighs what is left to fall for after 6.Be2.
     const { trapped, score } = setupIn(personLesson(STAFFORD, after('Be2', 'Be2')), [])!;

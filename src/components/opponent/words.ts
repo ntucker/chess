@@ -51,14 +51,13 @@ export function noneCounted(
   if (personPlaysFrom(lesson, keys.at(-1)!)) return undefined;
   const side = opposite(lesson.side);
   // From their games, not the lesson's counts, which leave out a move it doesn't list.
-  const left = line.findIndex((uci, ply) => {
-    const played = keyTurn(keys[ply]) === side ? playedAt(person.games, keys[ply]) : [];
-    return played.length > 0 && !gamesOf(played, uci);
-  });
-  const leaves = left !== -1;
+  const theirs = keys.map((key) => (keyTurn(key) === side ? playedAt(person.games, key) : []));
+  // The last of their turns the line shares with their games, as it can leave them, come back and leave again.
+  const last = theirs.slice(0, -1).findLastIndex((played) => played.length > 0);
+  const leaves = last !== -1 && !theirs.at(-1)!.length && !gamesOf(theirs[last], line[last]);
   if (!leaves && !(person.games.length && pastTheirGames(person, side, line))) return undefined;
   const why = leaves
-    ? `${person.name} plays ${numberedMove(lineSans(line)[left], left + 1)} in ${gameCountText({ games: 0, of: gamesIn(playedAt(person.games, keys[left])) })}.`
+    ? `${person.name} plays ${numberedMove(lineSans(line)[last], last + 1)} in ${gameCountText({ games: 0, of: gamesIn(theirs[last]) })}.`
     : `None of ${person.name}'s games gets here.`;
   return players ? `${why} These count ${players}.` : why;
 }

@@ -49,5 +49,7 @@ describe('noneCounted', () => {
     expect(said('Nf3', 'Nf6')).toMatch(/^Ned plays 1\.Nf3 in none of/);
     expect(said('Nf3', 'e5', 'e4')).toBeUndefined();
     expect(said('Nf3', 'e5', 'e4', 'Nf6')).toBeUndefined();
+    // Out of them again, by the move that left them last.
+    expect(said('Nf3', 'e5', 'e4', 'Nf6', 'd3')).toMatch(/^Ned plays 3\.d3 in none of/);
   });
 });
