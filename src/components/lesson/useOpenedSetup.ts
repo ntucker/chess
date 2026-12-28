@@ -58,11 +58,11 @@ export interface OpenedSetup {
  * from its stored lines (`opportunityGuide`), or a saved one's or one the
  * set-up estimate found, from that set-up's lines (`savedGuide`). One
  * saved measured opens at once. Any other is measured (`useSetupMeasure`)
- * while the screen is in front, its lines filling in as Stockfish searches,
- * but not one saved against a person since removed, which shows as saved;
+ * while the screen is in front, its lines filling in as Stockfish searches;
  * a saved one's measure, once whole, is kept on the device (`keepMeasure`),
- * so it is measured once. Practice plays its walk once its lines are whole.
- * None where the name is none of these: the list shows.
+ * so it is measured once. One saved against a person the learner has removed
+ * since isn't measured: it stays as saved. Practice plays its walk once its
+ * lines are whole. None where the name is none of these: the list shows.
  */
 export function useOpenedSetup({
   id,

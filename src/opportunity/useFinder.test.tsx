@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'test-renderer';
 import { InFront } from '@/context/inFront';
 import * as storage from '@/context/storage';
 import type { Uci } from '@/lesson/lesson';
+import * as load from '@/profile/load';
 import {
   type AnalysisEngine,
   AnalysisManager,
@@ -13,7 +14,6 @@ import {
   PositionAnalysis,
 } from '@/resources/analysis';
 import { estimateKey, getMaiaShares } from '@/resources/maia';
-import * as load from '@/profile/load';
 import { game, NED, profileOf } from '@/profile/profile.fixture';
 import { type ProfileGames, profileText } from '@/profile/profile';
 import { getProfile } from '@/resources/profiles';
@@ -339,12 +339,14 @@ describe('useSetupMeasure', () => {
     measures.push(useSetupMeasure(ask));
     return null;
   }
-  const measure = (ask: FinderAsk | undefined) =>
+  const measure = (ask: FinderAsk | undefined, inFront = true) =>
     act(async () => {
       root ??= createRoot();
       root.render(
         <DataProvider managers={managers}>
-          <Measure ask={ask} />
+          <InFront value={inFront}>
+            <Measure ask={ask} />
+          </InFront>
         </DataProvider>,
       );
     });
@@ -425,9 +427,8 @@ describe('useSetupMeasure', () => {
       });
     /** Into 5.d3, which his game answers. */
     const line: Uci[] = [...STAFFORD, 'd2d3'];
-    const measureNed = () => measure({ ...ASK, line, source: NED });
-    /** Neither whole nor under way. */
-    const waits = { whole: false, running: false };
+    const measureNed = (inFront?: boolean) => measure({ ...ASK, line, source: NED }, inFront);
+    const stopped = { whole: false, running: false };
 
     it('loads the games of theirs that are missing first, whoever is played now, and counts them', async () => {
       const started = { ...theirs, games: [], loaded: { from: 0, to: 0 }, checked: Date.now() };
@@ -440,7 +441,7 @@ describe('useSetupMeasure', () => {
       await measureNed();
       expect(measures.at(-1)).toMatchObject({ whole: false, running: true });
       await act(async () => loading.reject(new Error('offline')));
-      expect(measures.at(-1)).toMatchObject({ ...waits, retry: expect.any(Function) });
+      expect(measures.at(-1)).toMatchObject({ ...stopped, retry: expect.any(Function) });
       expect(mockWatched).toEqual([]);
 
       const again = Promise.withResolvers<load.Page>();
@@ -455,6 +456,24 @@ describe('useSetupMeasure', () => {
       expect(mockShares).not.toHaveBeenCalledWith(NED.rating, line);
     });
 
+    it('loads none behind another screen, nor newer ones once it has as many as wanted', async () => {
+      const asks = jest.spyOn(load, 'askGames').mockRejectedValue(new Error('offline'));
+      const onDevice = jest.spyOn(storage, 'readStorage');
+      const keep = (profile: ProfileGames) => {
+        onDevice.mockReturnValue(profileText(profile));
+        return store(profile);
+      };
+      const started = { ...theirs, loaded: { from: 0, to: 0 } };
+      mockPeople = [ned];
+      await measure(undefined);
+      await keep(started);
+      await measureNed(false);
+      await keep({ ...started, complete: true });
+      await measureNed();
+      expect(measures.at(-1)!.running).toBe(true);
+      expect(asks).not.toHaveBeenCalled();
+    });
+
     it('stops once they are removed, and asks for no games of theirs, which would keep them again', async () => {
       mockPeople = [ned];
       await measure(undefined);
@@ -465,13 +484,13 @@ describe('useSetupMeasure', () => {
       // Their games are still in the store, as where another tab removed them.
       mockPeople = [ann];
       await measureNed();
-      expect(measures.at(-1)).toEqual(waits);
+      expect(measures.at(-1)).toEqual(stopped);
 
       await act(async () => root?.unmount());
       root = undefined;
       const asks = jest.spyOn(getProfile, 'fetch');
       await measureNed();
-      expect(measures.at(-1)).toEqual(waits);
+      expect(measures.at(-1)).toEqual(stopped);
       expect(asks).not.toHaveBeenCalled();
     });
 

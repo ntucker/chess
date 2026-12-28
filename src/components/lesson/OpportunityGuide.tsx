@@ -312,10 +312,10 @@ function SetupIdea({ note }: { readonly note: Note }) {
 }
 
 const MEASURING_TIP =
-  'Searching on this device: the first replies show within seconds, and deeper lines fill in as Stockfish looks at them.';
+  "Searching on this device: the first replies show within seconds, or once a player's games are loaded, and deeper lines fill in as Stockfish looks at them.";
 
 /** A walk that stopped short: some answer failed, which a retry asks again. */
-export const STOPPED_SHORT = 'The search stopped short: an engine or lichess failed.';
+export const STOPPED_SHORT = 'The search stopped short: an engine, lichess or chess.com failed.';
 
 const RETRY_TIP = `${STOPPED_SHORT} Try again`;
 

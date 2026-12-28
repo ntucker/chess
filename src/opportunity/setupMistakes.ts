@@ -14,7 +14,7 @@ import { fullAnalysis } from './payoff';
 import type { SetupContext } from './setupSearches';
 import { legalChild, type Node, punishingLoss, repliesAt, resultAt } from './walk';
 
-/** A likely mistake at a set-up: the erring side's reply, its share of the band's games, and what it gives away. */
+/** A likely mistake at a set-up: the erring side's reply, its share of the band's games, or a person's (`ofGames`), and what it gives away. */
 export interface SetupMistake extends CountedShare {
   readonly uci: Uci;
   readonly share: number;

@@ -21,9 +21,9 @@ export const PLAYED_ONCE = {
   // Short, since the count beside it says "1 of 9" and a phone's row is narrow.
   text: 'May not repeat it',
   tip: 'Played in only one of their games, so next time they may play something else',
-  /** Of a chance that rests on such a move (`Trapped.once`). */
+  /** Of a chance whose every trap rests on such a move (`Trapped.once`). */
   chanceTip:
-    'Rests on a move they played in only one of their games, so next time they may play something else',
+    'Each trap behind it rests on a move they played in only one of their games, so next time they may play something else',
 } as const;
 
 /** `text`, read aloud with what a move played once means. */

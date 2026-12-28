@@ -182,9 +182,10 @@ export function useSetupMeasure(ask: FinderAsk | undefined): SetupMeasureRun {
 /**
  * The games `source` counts, `whole` once they are all on the device, as many
  * as are wanted of a person's: while the screen is in front, the ones missing
- * load, whoever is played now. Never whole once the learner has removed that person, whom asking for their
- * games would keep on the device again (`getProfile`). Any other source has
- * none to load: it is asked position by position.
+ * load, whoever is played now. Never whole once the learner has removed that
+ * person: asking for their games would keep them on the device again
+ * (`getProfile`). Any other source has none to load: it is asked position by
+ * position.
  */
 function useSourceGames(
   source: ReplySource | undefined,
