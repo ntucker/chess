@@ -11,8 +11,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { describeOpponent, type Opponent, OPPONENT_PRESETS, OPPONENTS } from '@/opponent/opponent';
-import { useProfile } from '@/resources/profiles';
-import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
+import { BEYOND_THEIR_GAMES, useChooseOpponent, useOpponent } from '@/opponent/useOpponent';
 import { fonts } from '@/theme/theme';
 
 import { Eyebrow } from './Eyebrow';
@@ -60,15 +59,12 @@ function aboutOf(opponent: Opponent) {
 
 /** The opponent setting on the strength slider: the bar's picker and a phone's settings sheet. */
 export function OpponentStrength() {
-  const { opponent, profile } = useSettings();
-  const dispatch = useSettingsDispatch();
-  // A person plays their own moves first: the strength is only for what comes after them.
-  const beyond = useProfile(profile) !== undefined;
+  const { opponent, profile } = useOpponent();
   return (
     <StrengthSlider
-      heading={beyond ? 'Where they have no game' : 'Opponent strength'}
+      heading={profile ? BEYOND_THEIR_GAMES : 'Opponent strength'}
       value={opponent}
-      onChoose={(choice) => dispatch({ type: 'chosen', choice: { opponent: choice } })}
+      onChoose={useChooseOpponent()}
     />
   );
 }

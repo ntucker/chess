@@ -4,7 +4,7 @@ import { keyAfter } from '@/lesson/lesson.fixture';
 import { positionHash } from '@/progress/progress';
 
 import { type Ask, askGames, nextAsk, withPage } from './load';
-import { newProfile, type ProfileGames, type ProfileId } from './profile';
+import { newProfile, PROFILE_PLIES, type ProfileGames, type ProfileId } from './profile';
 
 const ERIK = { site: 'lichess', name: 'erik' } as const;
 const OPENED = 5000;
@@ -133,6 +133,16 @@ describe('loading from lichess', () => {
       },
     ]);
   });
+});
+
+it("keeps a long game's first moves only", async () => {
+  // Both queen's knights out and back, 8 moves a round.
+  const round = (n: number) =>
+    `${n}. Nc3 Nc6 ${n + 1}. Nb1 Nb8 ${n + 2}. Na3 Na6 ${n + 3}. Nb1 Nb8`;
+  serve(() => pgn(1, {}, `${[1, 5, 9, 13].map(round).join(' ')} *`));
+  const [game] = (await askGames(ERIK, { before: undefined })).games;
+  expect(game.moves).toHaveLength(PROFILE_PLIES);
+  expect(game.movedIn).toHaveLength(PROFILE_PLIES / 2);
 });
 
 describe('loading from chess.com', () => {

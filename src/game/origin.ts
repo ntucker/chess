@@ -35,7 +35,8 @@ export const pgnResult = (text?: string): PgnResult | undefined =>
   text === '1-0' || text === '0-1' || text === '1/2-1/2' ? text : undefined;
 
 /** The sites whose game pages the review links to. */
-export type GameSite = 'lichess' | 'chess.com';
+export const GAME_SITES = ['lichess', 'chess.com'] as const;
+export type GameSite = (typeof GAME_SITES)[number];
 
 /** A game's page on lichess or chess.com (`gameLink`). */
 export interface GameLinkTarget {

@@ -7,7 +7,7 @@ import { NameInput, SETTLE_MS } from '@/components/sites/NameInput';
 import { Reason, SiteAnswer } from '@/components/sites/SiteAnswer';
 import { SiteMark } from '@/components/sites/SiteMark';
 import { useSettled } from '@/components/useSettled';
-import { type GameSite, sidePlayed } from '@/game/origin';
+import { GAME_SITES, type GameSite, sidePlayed } from '@/game/origin';
 import { dayLabel, type ImportedGame } from '@/import/game';
 import { USERNAME } from '@/import/input';
 import { PROFILE_SPEEDS, type ProfileId } from '@/profile/profile';
@@ -15,8 +15,8 @@ import { PLAYER_GAMES } from '@/resources/imported';
 import { addProfile } from '@/resources/profiles';
 
 interface Props {
-  /** Someone was picked, and is on the device now: with their latest rating, when a game gives one. */
-  readonly onFound: (id: ProfileId, rating?: number) => void;
+  /** Someone was picked, and is on the device now. */
+  readonly onFound: (id: ProfileId) => void;
 }
 
 /**
@@ -40,7 +40,7 @@ export function ProfileSearch({ onFound }: Props) {
         />
       </View>
       {settled && USERNAME.test(name)
-        ? SITES.map((site) => (
+        ? GAME_SITES.map((site) => (
             <View key={`${site} ${name.toLowerCase()}`} style={styles.site}>
               <SiteMark site={site} />
               <View style={styles.answer}>
@@ -55,8 +55,6 @@ export function ProfileSearch({ onFound }: Props) {
   );
 }
 
-const SITES: readonly GameSite[] = ['lichess', 'chess.com'];
-
 /** The player `site` has under the name typed: as they write it, their rating and their last game. */
 function Found({
   site,
@@ -70,14 +68,16 @@ function Found({
   if (!latest) return <Reason text="No games yet." />;
   const side = sidePlayed(latest.players, typed);
   const name = (side && latest.players[side]) ?? typed;
-  const rating = latestRating(games, typed);
-  const about = [rating, latest.date && `last game: ${dayLabel(latest.date, new Date())}`];
+  const about = [
+    latestRating(games, typed),
+    latest.date && `last game: ${dayLabel(latest.date, new Date())}`,
+  ];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Practise against ${name} from ${site}`}
       onPress={() =>
-        void ctrl.fetch(addProfile, { site, name }).then(() => onFound({ site, name }, rating))
+        void ctrl.fetch(addProfile, { site, name }).then(() => onFound({ site, name }))
       }
       style={({ hovered, pressed }) => [
         styles.found,

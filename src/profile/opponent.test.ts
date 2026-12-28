@@ -6,7 +6,7 @@ import { keyAfter, uciLine } from '@/lesson/lesson.fixture';
 import { positionHash } from '@/progress/progress';
 
 import { playedAt } from './moves';
-import { leastMet, profileOpponent } from './opponent';
+import { leastMet, pastTheirGames, profileOpponent } from './opponent';
 import { newProfile, type ProfileGame } from './profile';
 
 /** A game of theirs as `side`, from its moves in SAN. */
@@ -98,5 +98,24 @@ describe('profileOpponent', () => {
     expect(await run([...E4])).toBe('e7e5');
     expect(await run([...E4])).toBe('c7c5');
     expect(await run(uciLine('d4'))).toBe('h2h3');
+  });
+});
+
+describe('pastTheirGames', () => {
+  it('is whether they have no game from where they last replied, or reply next', () => {
+    const ned = profileOf(game('black', 'e4', 'c5', 'Nf3', 'd6'));
+    const past = (...sans: string[]) => pastTheirGames(ned, 'black', uciLine(...sans));
+    expect(past()).toBe(false);
+    expect(past('e4')).toBe(false);
+    expect(past('e4', 'c5', 'Nf3')).toBe(false);
+    expect(past('d4')).toBe(true);
+    // Still so while the learner thinks over the engine's answer.
+    expect(past('d4', 'd5')).toBe(true);
+  });
+
+  it('is so everywhere with no game that counts, but not while none has loaded yet', () => {
+    const nobody = profileOf();
+    expect(pastTheirGames(nobody, 'black', E4)).toBe(false);
+    expect(pastTheirGames({ ...nobody, complete: true }, 'black', E4)).toBe(true);
   });
 });

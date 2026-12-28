@@ -15,11 +15,11 @@ export type NotationStyle = (typeof NOTATION_STYLES)[number];
 
 /** What the learner chose, remembered on the device as one object. */
 export interface Settings {
-  /** Who plays the other side: a step on the ladder of `Opponent`. */
+  /** Who plays the other side, a step on the ladder of `Opponent`, while no person does (`useOpponent`). */
   readonly opponent: Opponent;
   /**
    * The person the opponent plays as, while their games are on the device:
-   * their own moves, then `opponent`'s where they have no game. Undefined is anyone.
+   * their own moves, then an engine near their level. Undefined is nobody in particular.
    */
   readonly profile: ProfileId | undefined;
   /** Who judges positions for the evaluation bar. */

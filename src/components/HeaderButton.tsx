@@ -32,6 +32,7 @@ interface Base extends Pick<
   | 'onLongPress'
   | 'delayLongPress'
   | 'disabled'
+  | 'hitSlop'
 > {
   /** Whether it is on, for a switch. */
   readonly checked?: boolean;

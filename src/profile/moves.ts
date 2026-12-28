@@ -2,7 +2,7 @@
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { positionHash } from '@/progress/progress';
 
-import type { ProfileGame } from './profile';
+import { movesOf, type ProfileGame } from './profile';
 
 /** A move they played in a position, and in how many of their games. */
 export interface PlayedMove {
@@ -37,12 +37,12 @@ const counted = new WeakMap<readonly ProfileGame[], ReadonlyMap<string, readonly
 function countMoves(games: readonly ProfileGame[]) {
   const positions = new Map<string, Map<Uci, number>>();
   for (const { side, moves, movedIn } of games) {
-    const first = side === 'white' ? 0 : 1;
+    const own = movesOf(side, moves);
     movedIn.forEach((position, n) => {
       if (movedIn.indexOf(position) !== n) return;
       const played = positions.get(position) ?? new Map<Uci, number>();
       positions.set(position, played);
-      const uci = moves[first + 2 * n];
+      const uci = own[n];
       played.set(uci, (played.get(uci) ?? 0) + 1);
     });
   }

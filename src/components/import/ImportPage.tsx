@@ -17,7 +17,7 @@ import { InfoMark, Tip } from '@/components/Tip';
 import { useSettled } from '@/components/useSettled';
 import { type Color, colorName, opposite } from '@/game/replay';
 import { type Mood, sideMood } from '@/game/ending';
-import { type GameSite, sideOf } from '@/game/origin';
+import { GAME_SITES, type GameSite, sideOf } from '@/game/origin';
 import { dayLabel, type ImportedGame, type Speed } from '@/import/game';
 import { type ImportInput, readInput, USERNAME } from '@/import/input';
 import { lessonOf } from '@/lesson/openings';
@@ -267,7 +267,7 @@ const keepable = (typed: string) => {
 function PlayerLists({ name }: { readonly name: string }) {
   return (
     <View style={styles.lists}>
-      {(['lichess', 'chess.com'] as const).map((site) => (
+      {GAME_SITES.map((site) => (
         <PlayerGames key={site} site={site} name={name} />
       ))}
     </View>

@@ -1,11 +1,11 @@
 /**
- * A person the learner practises against: a player of lichess or chess.com
- * whose games the device keeps, so the app can play as they do. It is read
+ * A person: a player of lichess or chess.com whose games the device keeps,
+ * for the app to play as they do. It is read
  * and saved through src/resources/profiles.ts, loaded a page at a time by
  * `src/profile/load.ts`, and plays through `src/profile/opponent.ts`.
  */
 import { isObject, parseStoredObject } from '@/context/storage';
-import { type GameSite, type PgnResult, pgnResult } from '@/game/origin';
+import { GAME_SITES, type GameSite, type PgnResult, pgnResult } from '@/game/origin';
 import { type Color, COLORS } from '@/game/replay';
 import type { Speed } from '@/import/game';
 import type { Uci } from '@/lesson/lesson';
@@ -17,7 +17,7 @@ export interface ProfileId {
   readonly name: string;
 }
 
-/** One of their games, as far as practising against them needs it. */
+/** One of their games, as far as the app reads it. */
 export interface ProfileGame {
   /** When it started, in seconds since 1970. */
   readonly at: number;
@@ -53,12 +53,18 @@ export interface ProfileGames extends ProfileId {
   readonly wanted: number;
   /** When their site last had no newer game, in milliseconds since 1970; 0 before the first page. */
   readonly checked: number;
+  /** The strength the learner gave them where they have no game; undefined is near their rating. */
+  readonly level: Opponent | undefined;
 }
 
 export interface LoadedSpan {
   readonly from: number;
   readonly to: number;
 }
+
+/** `side`'s own of a game's `moves`. */
+export const movesOf = (side: Color, moves: readonly Uci[]) =>
+  moves.filter((_, ply) => (ply % 2 === 0) === (side === 'white'));
 
 /** The paces whose games count: a bullet game's moves say less about a person's openings. */
 export const PROFILE_SPEEDS: readonly Speed[] = ['blitz', 'rapid', 'classical'];
@@ -68,6 +74,9 @@ export const PROFILE_PLIES = 24;
 
 /** How many games load at first, and how many more each time the learner asks. */
 export const GAMES_STEP = 500;
+
+/** The most of a person's games the device keeps, about 400 characters each: the web gives the app 5 million. */
+export const MOST_GAMES = 2000;
 
 /** Names a person across the app: the same for a name typed in any case. */
 export const profileKey = ({ site, name }: ProfileId) => `${site}/${name.toLowerCase()}`;
@@ -81,7 +90,14 @@ export const newProfile = ({ site, name }: ProfileId): ProfileGames => ({
   complete: false,
   wanted: GAMES_STEP,
   checked: 0,
+  level: undefined,
 });
+
+/** Who plays as strong as they do, where they have no game; undefined while nothing says how strong. */
+export function profileLevel({ site, games, level }: ProfileGames): Opponent | undefined {
+  const rating = profileRating(games);
+  return level ?? (rating === undefined ? undefined : levelFor(site, rating));
+}
 
 /** Their rating in their latest rated game, if any has one. */
 export const profileRating = (games: readonly Pick<ProfileGame, 'rating'>[]) =>
@@ -145,14 +161,15 @@ function parseProfile(saved: unknown): ProfileGames | undefined {
     complete: complete === true,
     wanted: typeof wanted === 'number' ? wanted : GAMES_STEP,
     checked: typeof checked === 'number' ? checked : 0,
+    level: OPPONENTS.find((opponent) => opponent === saved.level),
   };
 }
 
 /** A person as saved, in a setting or with their games. */
 export function parseProfileId(saved: unknown): ProfileId | undefined {
   if (!isObject(saved) || typeof saved.name !== 'string') return undefined;
-  const { site, name } = saved;
-  return site === 'lichess' || site === 'chess.com' ? { site, name } : undefined;
+  const site = GAME_SITES.find((known) => known === saved.site);
+  return site && { site, name: saved.name };
 }
 
 function parseGame(saved: unknown): ProfileGame | undefined {
@@ -166,11 +183,15 @@ function parseGame(saved: unknown): ProfileGame | undefined {
   }
   const side = COLORS.find((color) => color === saved.side);
   if (!side) return undefined;
+  const moves = saved.moves.split(' ');
+  const movedIn = saved.movedIn.split(' ');
+  // One position for each move of theirs, which counting them relies on.
+  if (movedIn.length !== movesOf(side, moves).length) return undefined;
   return {
     at: saved.at,
     side,
-    moves: saved.moves.split(' '),
-    movedIn: saved.movedIn.split(' '),
+    moves,
+    movedIn,
     rating: typeof saved.rating === 'number' ? saved.rating : undefined,
     result: typeof saved.result === 'string' ? pgnResult(saved.result) : undefined,
     from: typeof saved.from === 'string' ? saved.from : undefined,

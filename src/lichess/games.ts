@@ -5,6 +5,7 @@
 
 import type { Speed } from '@/import/game';
 import { type Failures, siteAnswer } from '@/sites/answer';
+import { inTurn } from '@/sites/turn';
 
 import { LICHESS } from './oauth';
 
@@ -27,9 +28,7 @@ const GAME_FAILURES: Failures = {
 
 /** The lichess player `name`'s newest `max` games as PGN, newest first. */
 export const lichessPlayerPgn = (name: string, max: number) =>
-  lichessPgn(`/api/games/user/${encodeURIComponent(name)}`, PLAYER_FAILURES, {
-    max: String(max),
-  });
+  playerPgn(name, { max: String(max) });
 
 /** Which of a player's games to ask for, and in what order. */
 export interface GameSpan {
@@ -50,13 +49,19 @@ export interface GameSpan {
  * ```
  */
 export const lichessPlayerSpan = (name: string, { max, speeds, since, until }: GameSpan) =>
-  lichessPgn(`/api/games/user/${encodeURIComponent(name)}`, PLAYER_FAILURES, {
+  playerPgn(name, {
     max: String(max),
     perfType: speeds.join(),
     ...(since !== undefined && { since: String(since * 1000), sort: 'dateAsc' }),
     // lichess counts in milliseconds, so to the end of that second.
     ...(until !== undefined && { until: String(until * 1000 + 999) }),
   });
+
+/** A player's games, one request at a time: lichess refuses a second while it sends the first. */
+const playerPgn = (name: string, params: Record<string, string>) =>
+  inTurn('lichess-player-games', () =>
+    lichessPgn(`/api/games/user/${encodeURIComponent(name)}`, PLAYER_FAILURES, params),
+  );
 
 const PLAYER_FAILURES: Failures = { missing: 'No lichess player by that name.' };
 

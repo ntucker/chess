@@ -10,8 +10,8 @@ import {
 import { hoversControl } from '@/pointing';
 import { reload } from '@/files/reload';
 import { describeOpponent, opponentEngine } from '@/opponent/opponent';
+import { useOpponent } from '@/opponent/useOpponent';
 import { type DownloadFailure, useFullStockfishDownload } from '@/resources/download';
-import { useSettings } from '@/settings/SettingsProvider';
 import { OUTDATED_NEEDS } from '@/stockfish/fullFiles';
 
 import { ProfileChoice } from './opponent/ProfileChoice';
@@ -46,7 +46,7 @@ type Opened = 'hover' | 'held' | 'pressed';
  * focused, the arrows, Home and End choose, and Escape closes it.
  */
 export function OpponentPicker() {
-  const { opponent } = useSettings();
+  const { opponent } = useOpponent();
   const { color } = useTheme().theme.semantic;
   const [opened, setOpened] = useState<Opened>();
   // A press (or key) moves focus onto the slider; pointing leaves it on the trigger.
@@ -131,7 +131,7 @@ export function OpponentPicker() {
         hitSlop={8}
         onHoverIn={() => hover('trigger', true)}
         onHoverOut={() => hover('trigger', false)}
-        onPress={() => (opened === 'pressed' ? close() : open('pressed'))}
+        onPress={() => (opened === 'pressed' || opened === 'held' ? close() : open('pressed'))}
         style={styles.trigger}
       >
         {({ hovered }) => {
@@ -201,17 +201,21 @@ const focusSlider = (popover: unknown) =>
   (popover as HTMLElement | null)?.querySelector<HTMLElement>('[role="slider"]')?.focus();
 
 /**
- * Full Stockfish's download while it runs and is the opponent, for the
- * opponent's disc to show (`PlayerBar`); a failed one is told beside the
- * opponent's name instead. The download stays in the store after another
- * opponent is picked, so the setting decides.
+ * What the opponent still downloads, for its disc to show (`PlayerBar`): full
+ * Stockfish, or a person's games, up to as many as are wanted. A failed
+ * download of Stockfish is told beside the opponent's name instead. That
+ * download stays in the store after another opponent is picked, so the
+ * setting decides.
  */
 export function useOpponentDownload(): DiscDownload | undefined {
-  const { opponent } = useSettings();
+  const { opponent, profile } = useOpponent();
   const download = useFullStockfishDownload();
-  return opponentEngine(opponent).engine === 'stockfish-full' && download && !download.failure
-    ? { label: 'Full Stockfish', percent: download.percent }
-    : undefined;
+  if (opponentEngine(opponent).engine === 'stockfish-full' && download && !download.failure) {
+    return { label: 'Full Stockfish', percent: download.percent };
+  }
+  if (!profile || profile.complete || profile.games.length >= profile.wanted) return undefined;
+  const { name, games, wanted } = profile;
+  return { label: `${name}'s games`, percent: Math.floor((100 * games.length) / wanted) };
 }
 
 /** What a failed download says, kept short to fit beside the name on a phone. */

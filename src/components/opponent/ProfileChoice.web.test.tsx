@@ -114,10 +114,7 @@ describe('ProfileChoice', () => {
     await search('ned');
     expect(popover()!.textContent).toContain('No chess.com player by that name.');
     await press('Practise against Ned from lichess');
-    expect(settings()).toMatchObject({
-      profile: { site: 'lichess', name: 'Ned' },
-      opponent: 1400,
-    });
+    expect(settings()).toMatchObject({ profile: { site: 'lichess', name: 'Ned' }, opponent: 1500 });
     await pass(100);
     // Both pages, whose edge repeats a game.
     expect(popover()!.textContent).toContain('1437 · 130 games');
@@ -133,6 +130,25 @@ describe('ProfileChoice', () => {
     expect(settings().profile).toEqual({ site: 'lichess', name: 'Ned' });
   });
 
+  it('keeps a strength of theirs, near their rating until another is set, beside the one for anyone', async () => {
+    pages = [() => answered(pgns(5).join(''))];
+    const strength = () =>
+      popover()!.querySelector('[role="slider"]')!.getAttribute('aria-valuetext');
+    await pickNed();
+    expect(strength()).toBe('1400');
+    const thumb = () => popover()!.querySelector('[role="slider"]')!;
+    const right = () => new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true });
+    await act(async () => thumb().dispatchEvent(right()));
+    await act(async () => thumb().dispatchEvent(right()));
+    expect(strength()).toMatch(/^1900/);
+    expect(saved()[0].level).toBe(1900);
+    await press('Anyone');
+    expect(strength()).toMatch(/^1500/);
+    await press('Ned');
+    expect(strength()).toMatch(/^1900/);
+    expect(settings().opponent).toBe(1500);
+  });
+
   it('says why loading stopped, and goes on from there', async () => {
     pages = [
       () => answered(pgns(100).join('')),
@@ -146,6 +162,24 @@ describe('ProfileChoice', () => {
     await pass(100);
     expect(popover()!.textContent).toContain('130 games');
     expect(popover()!.textContent).not.toContain('lichess asked');
+  });
+
+  it('asks again by itself a minute after a page failed', async () => {
+    pages = [() => answered('', 429), () => answered(pgns(5).join(''))];
+    await pickNed();
+    await pass(50_000);
+    expect(popover()!.textContent).toContain('0 games');
+    await pass(15_000);
+    expect(popover()!.textContent).toContain('5 games');
+  });
+
+  it('keeps the focus on the choice when what had it goes away', async () => {
+    pages = [() => answered(pgns(5).join(''))];
+    await pickNed();
+    expect(document.activeElement).toBe(named('Ned'));
+    await act(async () => named('Remove Ned')!.focus());
+    await press('Remove Ned');
+    expect(document.activeElement).toBe(named('Anyone'));
   });
 
   it('forgets a person and their games, even those still on their way', async () => {

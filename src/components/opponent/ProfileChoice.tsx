@@ -1,14 +1,21 @@
 import { useController, useDLE } from '@data-client/react';
 import { a11yState, Pressable, Spinner, Stack, Text, useTheme } from '@reactive/silk-native';
-import { type ReactNode, useState } from 'react';
-import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
+import { ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
 import { HeaderButton } from '@/components/HeaderButton';
 import { LookupFailure } from '@/components/sites/SiteAnswer';
 import { SiteMark } from '@/components/sites/SiteMark';
 import { InfoMark, Tip } from '@/components/Tip';
-import { GAMES_STEP, levelFor, type ProfileId, profileKey, profileRating } from '@/profile/profile';
+import {
+  GAMES_STEP,
+  MOST_GAMES,
+  type ProfileGame,
+  type ProfileId,
+  profileKey,
+  profileRating,
+} from '@/profile/profile';
 import {
   getProfiles,
   type Profile,
@@ -22,6 +29,8 @@ import { plural } from '@/words';
 
 import { ProfileSearch } from './ProfileSearch';
 
+const WEB = process.env.EXPO_OS === 'web';
+
 interface Props {
   /** A name is about to be typed, so what holds this mustn't close by itself. */
   readonly onType?: () => void;
@@ -31,42 +40,36 @@ interface Props {
 /**
  * Who the opponent plays as: anyone, or a person from lichess or chess.com
  * whose games the device keeps, and a search to add one. Under the choice,
- * what is known of the person chosen. Choosing a person sets the opponent's
- * strength near theirs, which plays where they have no game.
+ * what is known of the person chosen.
  */
 export function ProfileChoice({ onType, style }: Props) {
   const { profile: chosen } = useSettings();
   const dispatch = useSettingsDispatch();
-  const profiles = useDLE(getProfiles).data ?? [];
+  // Whoever was chosen as this opened comes first, in view; a choice made here moves nobody.
+  const [first] = useState(chosen && profileKey(chosen));
+  const isFirst = (person: ProfileId) => Number(profileKey(person) === first);
+  const profiles = [...(useDLE(getProfiles).data ?? [])].sort((a, b) => isFirst(b) - isFirst(a));
   const profile = useProfile(chosen);
   const [searching, setSearching] = useState(false);
 
-  const choose = (id: ProfileId | undefined, rating?: number) => {
+  const people = useRef<ComponentRef<typeof View>>(null);
+  // Choosing took away what had the focus: a row found, or the button that removed them.
+  const refocus = useRef(false);
+  const whose = profile && profileKey(profile);
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    if (WEB) focusChosen(people.current);
+  }, [whose]);
+
+  const choose = (id: ProfileId | undefined) => {
     setSearching(false);
-    dispatch({
-      type: 'chosen',
-      choice: { profile: id, ...(id && rating && { opponent: levelFor(id.site, rating) }) },
-    });
+    dispatch({ type: 'chosen', choice: { profile: id } });
   };
   return (
     <Stack gap="2" style={style}>
-      <Eyebrow>Who you play</Eyebrow>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Who you play" style={styles.people}>
-        <Chip chosen={!profile} onPress={() => choose(undefined)}>
-          Anyone
-        </Chip>
-        {profiles.map((person) => (
-          <Chip
-            key={profileKey(person)}
-            chosen={person === profile}
-            onPress={() =>
-              choose({ site: person.site, name: person.name }, profileRating(person.games))
-            }
-            mark={<SiteMark site={person.site} />}
-          >
-            {person.name}
-          </Chip>
-        ))}
+      <View style={styles.heading}>
+        <Eyebrow>Who you play</Eyebrow>
         <Tip tip="Practise against a lichess or chess.com player: the opponent makes the moves they play.">
           <HeaderButton
             icon={searching ? 'close' : 'search'}
@@ -80,18 +83,52 @@ export function ProfileChoice({ onType, style }: Props) {
           />
         </Tip>
       </View>
+      <ScrollView nestedScrollEnabled style={styles.peopleBox}>
+        <View
+          ref={people}
+          accessibilityRole="radiogroup"
+          accessibilityLabel="Who you play"
+          style={styles.people}
+        >
+          <Chip chosen={!profile} onPress={() => choose(undefined)}>
+            Anyone
+          </Chip>
+          {profiles.map((person) => (
+            <Chip
+              key={profileKey(person)}
+              chosen={profileKey(person) === whose}
+              onPress={() => choose({ site: person.site, name: person.name })}
+              mark={<SiteMark site={person.site} />}
+            >
+              {person.name}
+            </Chip>
+          ))}
+        </View>
+      </ScrollView>
       {searching ? (
-        <ProfileSearch onFound={choose} />
+        <ProfileSearch
+          onFound={(id) => {
+            refocus.current = true;
+            choose(id);
+          }}
+        />
       ) : profile ? (
         <ProfileGamesLine
           key={profileKey(profile)}
           profile={profile}
-          onRemove={() => choose(undefined)}
+          onRemove={() => {
+            refocus.current = true;
+            choose(undefined);
+          }}
         />
       ) : null}
     </Stack>
   );
 }
+
+/** Focuses the chosen one of `people`, a page's element. */
+const focusChosen = (people: unknown) =>
+  (people as HTMLElement | null)?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 
 /** One of the people to choose from, as a pill, outlined in the accent while chosen. */
 function Chip({
@@ -146,28 +183,37 @@ function ProfileGamesLine({
   const { site, name, games, complete } = profile;
   const { loading, error, retry } = useProfileLoading(profile);
   const rating = profileRating(games);
-  const asWhite = games.filter(({ side }) => side === 'white').length;
+  const full = complete || games.length >= MOST_GAMES;
   return (
     <View>
       <View style={styles.line}>
-        <Tip tip={gamesTip(asWhite, games.length - asWhite)} style={styles.count}>
+        <Tip tip={gamesTip(games)} style={styles.count}>
           <Text role="label" tone="secondary" numberOfLines={1}>
-            {[rating, plural(games.length, 'game')].filter(Boolean).join(' · ')}
+            {complete && !games.length
+              ? 'No blitz, rapid or classical games'
+              : [rating, plural(games.length, 'game')].filter(Boolean).join(' · ')}
           </Text>
           <InfoMark size={14} />
         </Tip>
         {loading ? <Spinner size="sm" tone="accent" label={`Loading ${name}'s games`} /> : null}
         <View style={styles.actions}>
           <Tip
-            tip={complete ? 'Every game they have is here.' : `Load ${GAMES_STEP} older games.`}
-            focusable={complete || loading}
+            tip={
+              complete
+                ? 'Every game they have is here.'
+                : full
+                  ? `Their newest ${MOST_GAMES} games are here, the most the app keeps.`
+                  : `Load ${GAMES_STEP} older games.`
+            }
+            focusable={full || loading}
           >
             <HeaderButton
               icon="download-outline"
               iconSize={18}
               accessibilityRole="button"
               accessibilityLabel="Load older games"
-              disabled={complete || loading}
+              disabled={full || loading}
+              hitSlop={TOUCH_SLOP}
               onPress={() => void ctrl.fetch(wantMoreGames, { site, name })}
             />
           </Tip>
@@ -177,6 +223,7 @@ function ProfileGamesLine({
               iconSize={18}
               accessibilityRole="button"
               accessibilityLabel={`Remove ${name}`}
+              hitSlop={TOUCH_SLOP}
               onPress={() => {
                 onRemove();
                 void ctrl.fetch(removeProfile, { site, name });
@@ -190,22 +237,35 @@ function ProfileGamesLine({
   );
 }
 
-const gamesTip = (white: number, black: number) =>
-  `${white} as White and ${black} as Black: blitz, rapid and classical, the newest first.`;
+function gamesTip(games: readonly ProfileGame[]) {
+  const rating = profileRating(games);
+  const white = games.filter(({ side }) => side === 'white').length;
+  const counts = `${white} as White and ${games.length - white} as Black, blitz, rapid and classical.`;
+  return rating ? `Rated ${rating} in their latest game. ${counts}` : counts;
+}
+
+/** Brings a phone's 28 px button to the 44 px a finger needs. */
+const TOUCH_SLOP = 8;
+/** A chip's height, and the space between two. */
+const CHIP = { height: 34, gap: 8 };
 
 const styles = StyleSheet.create({
-  people: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // Two rows of people and half of the next, which says there are more; then it scrolls.
+  peopleBox: { flexGrow: 0, maxHeight: 2.5 * CHIP.height + 2 * CHIP.gap },
+  people: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: CHIP.gap },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     maxWidth: '100%',
-    minHeight: 34,
+    minHeight: CHIP.height,
     paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: 1.5,
   },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
-  actions: { flexDirection: 'row', marginLeft: 'auto' },
+  // Apart enough that a finger's reach of one stays off the other.
+  actions: { flexDirection: 'row', gap: 2 * TOUCH_SLOP, marginLeft: 'auto' },
 });

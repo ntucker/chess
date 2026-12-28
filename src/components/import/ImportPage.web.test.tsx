@@ -346,7 +346,8 @@ describe('Importer', () => {
     expect(asked).toEqual([]);
     await settle(600);
     await settle();
-    expect(asked.map((url) => new URL(url).pathname)).toEqual([
+    // At the same time, so in either order.
+    expect(asked.map((url) => new URL(url).pathname).sort()).toEqual([
       '/api/games/user/erik',
       '/pub/player/erik/games/archives',
     ]);

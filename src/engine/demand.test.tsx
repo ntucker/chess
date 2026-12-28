@@ -14,6 +14,7 @@ const mockSettings: { evaluationEngine: string; opponent: number | string } = {
 jest.mock('@/settings/SettingsProvider', () => ({
   useSettings: () => mockSettings,
 }));
+jest.mock('@/opponent/useOpponent', () => ({ useOpponent: () => mockSettings }));
 
 // How many hosts are mounted now, and how many were ever started.
 let hosts = 0;

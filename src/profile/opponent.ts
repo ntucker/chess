@@ -1,6 +1,6 @@
 /** Plays as a person does: their own moves, while their games have them. */
 import type { GameOpponent } from '@/game/game';
-import { playUnchecked, positionKey, readPositionKey } from '@/game/replay';
+import { type Color, playUnchecked, positionKey, readPositionKey } from '@/game/replay';
 import type { PositionKey } from '@/lesson/lesson';
 import { freshReply } from '@/lesson/opponent';
 import { lineKeys } from '@/lesson/select';
@@ -50,6 +50,21 @@ export const profileOpponent = (
     return pick(replies, keys, line)?.uci ?? beyond.reply(line);
   },
 });
+
+/**
+ * Whether `profile`, playing `side`, has no game from the position they last
+ * replied in, or reply in next, after `line`: the engine plays there. Not
+ * while none of their games have loaded.
+ */
+export function pastTheirGames(
+  { games, complete }: ProfileGames,
+  side: Color,
+  line: readonly string[],
+) {
+  if (!games.length && !complete) return false;
+  const key = lineKeys(line).findLast((_, ply) => (ply % 2 === 0) === (side === 'white'));
+  return key !== undefined && !playedAt(games, key).length;
+}
 
 /**
  * A pick for practice, so the learner meets everything the person plays: the

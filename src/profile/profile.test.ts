@@ -19,6 +19,7 @@ const PERSON = {
   complete: true,
   wanted: 1000,
   checked: 1700000001000,
+  level: 1900,
 } as const;
 
 describe('the people kept on the device', () => {
@@ -32,10 +33,18 @@ describe('the people kept on the device', () => {
       profiles: [
         { site: 'lichess', name: 'Erik', games: [{ at: 'today', side: 'black', moves: 'e2e4' }] },
         { site: 'playchess', name: 'Anna', games: [] },
+        // A position missing for one of Black's two moves.
+        {
+          ...{ site: 'chess.com', name: 'Eve' },
+          games: [{ at: 1, side: 'black', moves: 'e2e4 e7e5 g1f3 b8c6', movedIn: 'abc' }],
+        },
         'Ned',
       ],
     });
-    expect(parseProfiles(text)).toEqual([newProfile({ site: 'lichess', name: 'Erik' })]);
+    expect(parseProfiles(text)).toEqual([
+      newProfile({ site: 'lichess', name: 'Erik' }),
+      newProfile({ site: 'chess.com', name: 'Eve' }),
+    ]);
     expect(parseProfiles('')).toEqual([]);
     expect(parseProfiles('{"version":2,"profiles":[]}')).toEqual([]);
   });
