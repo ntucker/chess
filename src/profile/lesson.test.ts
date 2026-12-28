@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { chanceText } from '@/analysis/quality';
 import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixture';
-import { lessonOpportunities } from '@/lesson/opportunities';
+import { lessonOpportunities, personAhead } from '@/lesson/opportunities';
 import { type GuideReply, opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
 import { setupTree } from '@/lesson/setupTree';
@@ -165,5 +165,18 @@ describe('personLesson', () => {
   it("is the lesson itself for a person none of whose games are its opponent's", () => {
     expect(personLesson(STAFFORD, [])).toBe(STAFFORD);
     expect(personLesson(STAFFORD, [game('black', ...BC5)])).toBe(STAFFORD);
+  });
+});
+
+describe('personAhead', () => {
+  it("finds their games on a set-up's lines, where the guide has none of them", () => {
+    // They get to 6.Be2 Ng4 by 5.Be2, never through 5...Bc5's position.
+    const games = [game('white', ...D3.slice(0, -1), 'Be2', 'Bc5', 'd3', 'Ng4', 'Bxg4')];
+    expect(personAhead(personLesson(STAFFORD, games), uciLine(...BC5))).toBe(true);
+  });
+
+  it('finds none where they left the guide before the board', () => {
+    const games = [game('white', 'd4', 'd5', 'c4')];
+    expect(personAhead(personLesson(STAFFORD, games), uciLine(...BC5))).toBe(false);
   });
 });

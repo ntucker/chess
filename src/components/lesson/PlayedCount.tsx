@@ -13,7 +13,7 @@ import {
 } from '@/lesson/share';
 
 /** In how many of a person's games they played a move: "8 of 9", or "8/9" where there is little room (`compact`). */
-const countText = ({ games, of }: GameCount, compact: boolean) =>
+export const countText = ({ games, of }: GameCount, compact: boolean) =>
   compact ? `${games}/${of}` : `${games} of ${of}`;
 
 /** Said of a move a person played once: it may not be their habit. */
