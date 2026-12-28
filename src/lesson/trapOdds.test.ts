@@ -266,6 +266,20 @@ describe('trapOdds', () => {
       expect([round(chance), rests]).toEqual([0.111, undefined]);
     }
     expect(after([reply(NC6, 'Bb5', 1), ...once]).once).toBe(true);
+    // As often but for rounding: the trap told is the one the move named leads to.
+    const a6 = [choice(afterBb5, 'a6'), { ...reply(afterA6, 'Bxc6', 1 / 103, 'A'), once: true }];
+    const nf6 = [
+      choice(afterBb5, 'Nf6'),
+      reply([...afterBb5, 'Nf6'], 'O-O', 1 / 309, 'C'),
+      reply([...afterBb5, 'Nf6'], 'd3', 2 / 309, 'C'),
+    ];
+    for (const choices of [
+      [...a6, ...nf6],
+      [...nf6, ...a6],
+    ]) {
+      const { next, traps, once: rests } = after([reply(NC6, 'Bb5', 1), ...choices]);
+      expect([next, traps.map(({ name }) => name), rests]).toEqual(['...Nf6', ['C'], undefined]);
+    }
     // A reply nobody plays changes nothing.
     const none = [reply(NC6, 'd4', 0, 'A'), reply(afterA6, 'Bxc6', 0.5, 'A')];
     expect(onceOf(after([...way, ...none]))).toEqual([true, true]);
