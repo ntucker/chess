@@ -56,9 +56,9 @@ export function gameTheory(
   const lessonAt = (n: number) => guideAt(guides, n)?.lesson;
   const recommends = moves.map((_, n) => recommended(lessonAt(n), keys[n]));
   if (from < moves.length && !entryWithMoves(guides[0].lesson, keys[from])) return undefined;
-  const enters = (n: number) => n < from || guides.some(({ ply }) => ply === n + 1);
+  const onTheWay = (n: number) => n < from || guides.some(({ ply }) => ply === n + 1);
   const steps = moves.map((uci, n) =>
-    enters(n) ? 'in' : guideStep(lessonAt(n), keys[n], uci, recommends[n]),
+    onTheWay(n) ? 'in' : guideStep(lessonAt(n), keys[n], uci, recommends[n]),
   );
   const first = steps.findIndex((step) => step !== 'in');
   const departure: Departure =

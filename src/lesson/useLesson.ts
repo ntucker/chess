@@ -51,9 +51,9 @@ const LINE_END_SLICE_MS = 8;
  * (`guideWalk`): a Practice run plays it in the lesson's place, and Explore
  * marks its positions seen. A saved or found set-up's guide stays open from
  * one lesson into another, so with `walkAnywhere` its marks are those of
- * every lesson of its side (`sideLessons`). In Explore the candidate list tells what each move
- * does for the opened guide's trap and for the other opportunities
- * (`steps`), listing those moves nothing else lists.
+ * every lesson of its side (`sideLessons`). In Explore the candidate list
+ * tells what each move does for the opened guide's trap and for the other
+ * opportunities (`steps`), listing those moves nothing else lists.
  */
 export function useLesson(
   explored: Lesson,
@@ -67,7 +67,7 @@ export function useLesson(
     opened,
     stepSources,
     through,
-    from: joined,
+    from: cameAt,
   }: {
     readonly pending: boolean;
     readonly playedThrough?: boolean;
@@ -100,7 +100,7 @@ export function useLesson(
   const [{ moves, ply: shownPly }] = store;
   const line = useShownLine(store);
   // A walk's lines are its own, whichever guides the game goes through.
-  const from = walking ? undefined : joined;
+  const from = walking ? undefined : cameAt;
   const own = useMemo(() => [{ lesson, ply: 0 }], [lesson]);
   const guides = (!walking && through) || own;
   // The guide alone says whether the board is at a cue, which decides who replies there.

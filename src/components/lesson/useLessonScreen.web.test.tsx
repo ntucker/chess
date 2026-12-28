@@ -437,6 +437,27 @@ describe('useLessonScreen', () => {
     expect(shown().header.place).toMatchObject({ name: 'boden-kieseritzky' });
   });
 
+  it('tells a clean run its line is complete where the game goes on in another lesson', async () => {
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={MEETING_INDEX}>
+          <Following start={[]} side="white" lessons={MEETING_LESSONS} />
+        </LessonIndexContext>,
+      );
+    });
+    await act(async () => shown().settings.onMode('practice'));
+    const line = uciLine(...MEETING_LINE);
+    const play = (uci: string) => act(async () => followed.at(-1)![1]({ type: 'move', uci }));
+    for (const uci of line.slice(0, 5)) await play(uci);
+    expect(shown().headline.title).not.toBe('Line complete.');
+    await play(line[5]);
+    expect(shown().header.place).toMatchObject({ name: 'italian' });
+    expect(shown().headline.title).toBe('Line complete.');
+    await play(line[6]);
+    expect(shown().headline.title).not.toBe('Line complete.');
+  });
+
   it('marks a position in the lesson the game was in there, whichever the page shows', async () => {
     const line = uciLine(...MEETING_LINE);
     mockFetch.mockClear();

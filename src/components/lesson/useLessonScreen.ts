@@ -232,6 +232,7 @@ export function useLessonScreen({
   );
   const guide = opening ? at + 1 : at;
   const lesson = withPast(guides, guide, store[0].moves);
+  const { ply: cameAt } = guides[guide];
   const { auto, opponent } = useSettings();
   // The opponent's band in the file's own counts.
   const band = opponentBand(shipped, opponent);
@@ -298,7 +299,7 @@ export function useLessonScreen({
     opened: openedSetup?.guide,
     stepSources,
     through: guides,
-    from: guides[guide].ply,
+    from: cameAt,
   });
   const { acts, opportunity } = guidance;
   // The screen's last hook: what follows is worked out from these, and the
@@ -416,7 +417,6 @@ export function useLessonScreen({
       }
     : null;
 
-  const { ply: cameAt } = guides[guide];
   const wentOn =
     cameAt <= view.ply && newsShown(view, cameAt)
       ? endedInto(guides, guide, view.line, view.keys)
