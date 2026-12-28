@@ -101,6 +101,17 @@ describe('candidates', () => {
     expect(ucis(rated(['safe', 'safe']), key, 0)[0]).toBe('e4d5');
   });
 
+  it('lists the safer of two rated book moves first without a band', () => {
+    const lesson = withMoves(forWhite, key, (moves) =>
+      moves.map((move, i) => ({
+        ...move,
+        book: i < 2,
+        risk: (['sharp', 'safe'] as const)[i],
+      })),
+    );
+    expect(ucis(lesson, key, undefined)).toEqual(['e4d5', 'e4e5', 'b1c3', 'b1d2']);
+  });
+
   it('goes by the games where fewer than two book moves are rated', () => {
     const lastRated = (book: true | undefined) =>
       withMoves(forWhite, key, (moves) =>
@@ -177,7 +188,7 @@ describe('candidates', () => {
     ]);
   });
 
-  it("keeps the file's order without a band", () => {
+  it("keeps the file's order without a band where no two book moves are rated", () => {
     expect(ucis(SAMPLE, key, undefined)).toEqual(['e4e5', 'e4d5', 'b1c3', 'b1d2']);
   });
 
