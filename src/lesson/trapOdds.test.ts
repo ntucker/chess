@@ -224,6 +224,41 @@ describe('trapOdds', () => {
     });
   });
 
+  it("says which chances rest on one of a person's games", () => {
+    /** White's `san`, played in `games` of the person's 9 games from there. */
+    const theirs = (line: Line, san: string, games: number, trap?: string) => ({
+      ...reply(line, san, games / 9, trap),
+      ofGames: 9,
+    });
+    const after = (moves: readonly OddsMove[]) =>
+      trapOdds(keyAfter(...NF3), [choice(NF3, 'Nc6'), ...moves], 20).get(uci(...NC6))!;
+    const onceOf = ({ once, traps }: Trapped) => [once, ...traps.map((trap) => trap.once)];
+
+    expect(onceOf(after([theirs(NC6, 'Bc4', 1, 'A')]))).toEqual([true, true]);
+    expect(onceOf(after([theirs(NC6, 'Bc4', 2, 'A')]))).toEqual([undefined, undefined]);
+    // Two traps they fell for once each are two games.
+    const two = [theirs(NC6, 'Bc4', 1, 'A'), theirs(NC6, 'd4', 1, 'B')];
+    expect(onceOf(after(two))).toEqual([undefined, true, true]);
+    // A band's share is of no one's games.
+    expect(onceOf(after([reply(NC6, 'Bc4', 1 / 9, 'A')]))).toEqual([undefined, undefined]);
+
+    // The way there was played once, whatever is played most after it.
+    const afterBb5 = [...NC6, 'Bb5'];
+    const later = after([
+      theirs(NC6, 'Bb5', 1),
+      choice(afterBb5, 'a6'),
+      choice(afterBb5, 'Nf6'),
+      reply([...afterBb5, 'a6'], 'Bxc6', 0.5, 'A'),
+      reply([...afterBb5, 'Nf6'], 'O-O', 0.25, 'B'),
+    ]);
+    expect(onceOf(later)).toEqual([true, true]);
+    // Counted from the reply on, whose heading says it was played once.
+    expect(later.branches[0].options.map(onceOf)).toEqual([
+      [undefined, undefined],
+      [undefined, undefined],
+    ]);
+  });
+
   it("leaves a choice further on than the learner's next move to best play", () => {
     const deep = [...NC6, 'Bb5', 'a6', 'Ba4'];
     const moves = [

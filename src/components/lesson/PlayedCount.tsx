@@ -17,6 +17,10 @@ export const PLAYED_ONCE = {
   tip: 'Played in only one of their games, so next time they may play something else',
 } as const;
 
+/** Said of a chance that rests on one game of a person's (`Trapped.once`). */
+export const ONCE_TIP =
+  'Counted from only one of their games, so next time they may play something else';
+
 /** Whether the person played against played a move in one game only. */
 export const playedOnce = (share: CountedShare) => personCount(share)?.games === 1;
 

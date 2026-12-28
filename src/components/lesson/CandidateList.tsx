@@ -54,7 +54,7 @@ import {
   type TrapWords,
   trapWords,
 } from './OpportunityMeters';
-import { countText, PLAYED_ONCE } from './PlayedCount';
+import { countText, DoubtMark, ONCE_TIP, PLAYED_ONCE } from './PlayedCount';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
@@ -776,19 +776,22 @@ function HabitNote({
 
 /**
  * The mark after `step`'s caption: how often the opponent then falls into a
- * trap, or where no games are counted, a check once the learner's next move
- * sets one. `inRow` is how the row draws it, a chance underlined as words
- * that open a tip.
+ * trap, in doubt where that rests on one game, or where no games are counted,
+ * a check once the learner's next move sets one. `inRow` is how the row draws
+ * it, a chance underlined as words that open a tip.
  */
 function afterStep(step: TrapStep | undefined, words: TrapWords, size: number, tone: StepTone) {
-  const chance = oddsOf(step)?.chance;
-  if (chance !== undefined) {
+  const odds = oddsOf(step);
+  if (odds) {
+    const { chance, once } = odds;
+    const mark = { chance, once, size, tone };
+    const often = `${step?.kind === 'enters' ? words.trappedIn : 'in'} ${chanceText(chance)} of games`;
     return {
       key: 'after',
-      shows: <TrappedMark chance={chance} size={size} tone={tone} />,
-      inRow: <TrappedMark chance={chance} size={size} tone={tone} tipped />,
-      tip: words.trapped,
-      spoken: `${step?.kind === 'enters' ? words.trappedIn : 'in'} ${chanceText(chance)} of games`,
+      shows: <TrappedMark {...mark} />,
+      inRow: <TrappedMark {...mark} tipped />,
+      tip: once ? `${ONCE_TIP}. ${words.trapped}` : words.trapped,
+      spoken: once ? `${often}, ${PLAYED_ONCE.text.toLowerCase()}` : often,
     };
   }
   if (step?.kind !== 'leads' || !step.next) return undefined;
@@ -900,21 +903,30 @@ function SetUpDone({ size }: { readonly size: number }) {
 /** How often the opponent falls into a trap once a row's move is played. `tipped` marks it as words that open a tip, as it is in the row. */
 function TrappedMark({
   chance,
+  once,
   size,
   tone,
   tipped = false,
-}: {
-  readonly chance: number;
+}: Pick<TrapOdds, 'chance' | 'once'> & {
   readonly size: number;
   readonly tone: StepTone;
   readonly tipped?: boolean;
 }) {
+  const { color } = useTheme().theme.semantic;
   return (
     <>
       <InfoMark name={TRAPPED_ICON} size={size} />
       <Text role="caption" tone={tone} style={[STATIC.chance, tipped && TIPPED_TEXT]}>
         <Span>{chanceText(chance)}</Span>
       </Text>
+      {once ? (
+        <Icon
+          name={PLAYED_ONCE.icon}
+          size={size}
+          color={color.tones.accent.text}
+          style={STATIC.gap}
+        />
+      ) : null}
     </>
   );
 }
@@ -974,7 +986,7 @@ function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words:
     return (
       <View style={STATIC.opened}>
         <View>
-          {next ? <OptionHead move={next} chance={odds.chance} words={words} /> : null}
+          {next ? <OptionHead option={{ ...odds, move: next }} words={words} /> : null}
           <NamedTraps traps={odds.traps} most={NAMED.alone} />
         </View>
       </View>
@@ -992,7 +1004,7 @@ function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words:
           ) : null}
           {options.slice(0, NAMED.options).map((option) => (
             <View key={option.move ?? ''} style={reply && STATIC.trap}>
-              <OptionHead move={option.move} chance={option.chance} words={words} />
+              <OptionHead option={option} words={words} />
               <NamedTraps traps={option.traps} most={NAMED.beside} />
             </View>
           ))}
@@ -1024,15 +1036,15 @@ function More({
 
 /** An option's heading, over a bar of how often it traps the opponent. */
 function OptionHead({
-  move,
-  chance,
+  option: { move, chance, once },
   words,
-}: Pick<TrapOption, 'move' | 'chance'> & {
+}: {
+  readonly option: TrapOption;
   readonly words: TrapWords;
 }) {
   return (
     <>
-      <OptionLine label={words.option(move)} chance={chance} head />
+      <OptionLine label={words.option(move)} chance={chance} once={once} head />
       <Progress size="sm" tone="success" value={chance} max={1} aria-hidden />
     </>
   );
@@ -1046,8 +1058,8 @@ function NamedTraps({
   readonly traps: readonly TrapChance[];
   readonly most: number;
 }) {
-  return namedTraps(traps, most).map(({ name, chance }) => (
-    <OptionLine key={name} label={name} chance={chance} />
+  return namedTraps(traps, most).map(({ name, ...chance }) => (
+    <OptionLine key={name} label={name} {...chance} />
   ));
 }
 
@@ -1060,14 +1072,14 @@ function namedTraps(traps: readonly TrapChance[], most: number): readonly TrapCh
   return [...traps.slice(0, most), { name: `${rest.length} more`, chance }];
 }
 
-/** An option's heading (`head`) or one of its traps, with its chance at the line's end. */
+/** An option's heading (`head`) or one of its traps, with its chance at the line's end, in doubt where it rests on one game. */
 function OptionLine({
   label,
   chance,
+  once,
   head = false,
-}: {
+}: Pick<TrapOption, 'chance' | 'once'> & {
   readonly label: string;
-  readonly chance: number;
   readonly head?: boolean;
 }) {
   const tone = head ? 'primary' : 'secondary';
@@ -1076,6 +1088,7 @@ function OptionLine({
       <Text role="caption" tone={tone} style={STATIC.optionLabel}>
         <Notation>{label}</Notation>
       </Text>
+      {once ? <DoubtMark tip={ONCE_TIP} /> : null}
       <Text role="caption" tone={tone} style={STATIC.optionChance}>
         {chanceText(chance)}
       </Text>
