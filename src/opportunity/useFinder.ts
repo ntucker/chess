@@ -16,7 +16,7 @@ import {
   useSearch,
   type WholeSearch,
 } from '@/resources/analysis';
-import { useProfile, useProfileLoading } from '@/resources/profiles';
+import { Profile, useProfile, useProfileLoading } from '@/resources/profiles';
 import {
   forgetRepliesError,
   type RepliesAsk,
@@ -182,7 +182,9 @@ export function useSetupMeasure(ask: FinderAsk | undefined): SetupMeasureRun {
 /**
  * The games `source` counts, `whole` once they are all on the device, as many
  * as are wanted of a person's: while the screen is in front, the ones missing
- * load, whoever is played now. Never whole once the learner has removed that
+ * load, whoever is played now. It asks the store the walk reads
+ * (`useHeldState`), since games that come while the screen is behind another
+ * aren't in that one yet. Never whole once the learner has removed that
  * person: asking for their games would keep them on the device again
  * (`getProfile`). Any other source has none to load: it is asked position by
  * position.
@@ -190,11 +192,15 @@ export function useSetupMeasure(ask: FinderAsk | undefined): SetupMeasureRun {
 function useSourceGames(
   source: ReplySource | undefined,
 ): Pick<SetupMeasureRun, 'whole' | 'running' | 'retry'> {
+  const ctrl = useController();
+  const held = useHeldState();
   const { people } = useSettings();
   const person = source?.from === 'person' ? source : undefined;
   const kept = person && people.find(isPerson(person));
-  const profile = useProfile(kept && { site: kept.site, name: kept.name });
-  const whole = !person || (!!profile && hasWanted(profile));
+  const id = kept && { site: kept.site, name: kept.name };
+  const profile = useProfile(id);
+  const walked = id && ctrl.get(Profile, id, held);
+  const whole = !person || (!!walked && hasWanted(walked));
   const loads = useInFront() && !whole;
   const { loading, error, retry } = useProfileLoading(loads ? profile : undefined);
   const [askAgain, asking] = useLoading(retry);

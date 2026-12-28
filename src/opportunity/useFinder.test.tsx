@@ -452,7 +452,8 @@ describe('useSetupMeasure', () => {
 
       const page = { games: theirs.games, covers: undefined, last: true };
       await act(async () => again.resolve(page));
-      expect(measures.at(-1)).toMatchObject({ whole: false, running: true });
+      expect(asks).toHaveBeenLastCalledWith({ site: 'lichess', name: 'Ned' }, expect.anything());
+      expect(mockWatched).not.toEqual([]);
       expect(mockShares).not.toHaveBeenCalledWith(NED.rating, line);
     });
 
@@ -472,6 +473,25 @@ describe('useSetupMeasure', () => {
       await measureNed();
       expect(measures.at(-1)!.running).toBe(true);
       expect(asks).not.toHaveBeenCalled();
+    });
+
+    it("waits for its screen to be in front again where games came behind it, as the walk doesn't see them there", async () => {
+      const walks = jest
+        .spyOn(setups, 'measureSetup')
+        .mockReturnValue({ whole: true, requests: [] });
+      mockPeople = [ned];
+      await measure(undefined);
+      await store({ ...theirs, games: [] });
+      await measureNed();
+      await measureNed(false);
+      await store({ ...theirs, complete: true });
+      expect(measures.at(-1)).toEqual(stopped);
+      expect(walks).not.toHaveBeenCalled();
+
+      await measureNed();
+      expect(measures.at(-1)).toEqual({ whole: true, running: false });
+      const { answers } = walks.mock.lastCall![0];
+      expect(answers.replies({ line, key: lineKeys(line).at(-1)! })).toMatchObject({ ofGames: 1 });
     });
 
     it('stops once they are removed, and asks for no games of theirs, which would keep them again', async () => {
