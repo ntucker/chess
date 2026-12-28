@@ -15,6 +15,7 @@ import { useProfile } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { cueActs, guidance } from './guidance';
+import { bookAlong, type LessonStretch, lineEndedIn } from './guides';
 import { walkImpliedEnds } from './impliedEnds';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import type { OpportunityGuide, StepSources } from './opportunityGuide';
@@ -65,6 +66,7 @@ export function useLesson(
     walkAnywhere = false,
     opened,
     stepSources,
+    guiding,
   }: {
     readonly pending: boolean;
     readonly playedThrough?: boolean;
@@ -74,6 +76,12 @@ export function useLesson(
     readonly opened?: OpportunityGuide;
     /** Where the other opportunities' steps come from. */
     readonly stepSources?: StepSources;
+    /**
+     * The guides the game goes through and the place among them of
+     * `explored`'s (`withPast`): each labels the moves played in it. Without
+     * them `explored` labels them all.
+     */
+    readonly guiding?: { readonly guides: readonly LessonStretch[]; readonly at: number };
   },
 ) {
   const [{ mode: run, peek, rareKey }, dispatch] = screen;
@@ -125,6 +133,8 @@ export function useLesson(
     line,
     picking,
     mode: run,
+    // A walk's lines are its own.
+    ended: guiding && !walking ? lineEndedIn(guiding.guides, guiding.at, moves, view) : undefined,
   });
   const rival = useLessonOpponent({
     lesson,
@@ -137,7 +147,11 @@ export function useLesson(
     replier,
     replies: !playedThrough,
   });
-  const book = useMemo(() => bookMoves(lesson, moves), [lesson, moves]);
+  const guides = walking ? undefined : guiding?.guides;
+  const book = useMemo(
+    () => (guides ? bookAlong(guides, moves) : bookMoves(lesson, moves)),
+    [guides, lesson, moves],
+  );
   const game = useGame(store, rival, { side: lesson.side, judge: 'stockfish', book });
   const { ply, plies, current, quality, refutation } = game;
   // The store drops a move made while a lesson loads, so the board offers

@@ -130,3 +130,34 @@ export const BOTVINNIK: Lesson = {
  * only their ids, typed as the shipped index for the hooks that read it.
  */
 export const FIXTURE_INDEX = lessonIndex(Object.values(FIXTURE_LESSONS)) as LessonIndex<LessonId>;
+
+/**
+ * Two lessons for White whose guides meet: the Boden-Kieseritzky (2...Nf6
+ * picks it) has no move after 3.Bc4 Nc6, where the Italian (2...Nc6) goes on
+ * with 4.Ng5.
+ */
+export const MEETING_LESSONS = {
+  'boden-kieseritzky': guideLesson(
+    'boden-kieseritzky',
+    'white',
+    ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6'],
+    ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nxe4', 'Nc3'],
+  ),
+  italian: guideLesson('italian', 'white', [
+    'e4',
+    'e5',
+    'Nf3',
+    'Nc6',
+    'Bc4',
+    'Nf6',
+    'Ng5',
+    'd5',
+    'exd5',
+  ]),
+} satisfies Partial<Record<LessonId, Lesson>>;
+
+/** The index of `MEETING_LESSONS`. */
+export const MEETING_INDEX = lessonIndex(Object.values(MEETING_LESSONS)) as LessonIndex<LessonId>;
+
+/** A game from the first of `MEETING_LESSONS` into the other, after its sixth move. */
+export const MEETING_LINE = ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'Ng5', 'd5'];

@@ -22,6 +22,7 @@ import {
 import { candidateWords } from '@/lesson/candidateWords';
 import type { ReachedCue } from '@/lesson/cue';
 import { listProps } from '@/lesson/guideList';
+import { type LessonStretch, withPast } from '@/lesson/guides';
 import { countedBranches } from '@/lesson/guideWalk';
 import { type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
@@ -56,7 +57,7 @@ import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
-import { saveSetup, unsaveSetup, useSavedSetups } from '@/resources/savedSetups';
+import { saveSetup, unsaveSetup, useSavedIn } from '@/resources/savedSetups';
 import {
   opportunityHref,
   opportunityName,
@@ -80,10 +81,10 @@ import { describeStatus, OPENINGS_TITLE, type Status, shownEnding } from './stat
 
 /** What the lesson screen is given: the address's lesson and the game held above it. */
 export interface LessonScreenInput {
-  /** The lesson the address names, none at the start. */
-  readonly id?: LessonId;
-  /** That lesson, loaded; none before one is picked. */
-  readonly picked: Lesson | undefined;
+  /** The guides the game goes through (`guidesOf`), loaded: none before a lesson is picked. */
+  readonly guides: readonly LessonStretch[];
+  /** The place among them of the lesson shown; -1 before one is picked. */
+  readonly at: number;
   /** The side the learner plays, the lesson's once one is picked. */
   readonly side: Color;
   /** The learner chooses to play as the other side, from its start. */
@@ -190,12 +191,12 @@ export interface LessonScreenModel {
 }
 
 /**
- * The lesson `picked`, played on the board in Explore or Practice, or before
+ * The lesson `guides[at]`, played on the board in Explore or Practice, or before
  * one is picked the openings of `side` alone: everything the screen shows.
  */
 export function useLessonScreen({
-  id,
-  picked,
+  guides: loaded,
+  at,
   side,
   onPlayAs,
   store,
@@ -210,15 +211,29 @@ export function useLessonScreen({
   const closeOpportunity = useCloseOpportunity();
   const renameOpportunity = useRenameOpportunity();
   const index = use(LessonIndexContext);
-  const saved = useSavedSetups(id);
+  const picked = loaded[at]?.lesson;
+  // `getLessons` loads by `LessonId`.
+  const id = picked?.id as LessonId | undefined;
+  const savedIn = useSavedIn();
+  const saved = savedIn(id);
   // What the opportunities read: the lesson's file, whose counts `withOpenings` drops where
   // the openings are picked; before one is, the openings of `side` alone.
   const shipped = picked ?? openingsLesson(index, side);
-  // The mistakes the learner's saved set-ups measured play as the lesson's own marks (`playedLesson`).
-  const lesson = useMemo(
-    () => (picked ? playedLesson(picked, saved, index) : shipped),
-    [picked, saved, index, shipped],
+  // The mistakes the learner's saved set-ups measured play as the lesson's own marks
+  // (`playedLesson`). Before its first guide a game is in the openings.
+  const opening = !loaded.length || loaded[0].ply > 0;
+  const guides = useMemo(
+    () => [
+      ...(opening ? [{ lesson: openingsLesson(index, side), ply: 0 }] : []),
+      ...loaded.map(({ lesson, ply }) => ({
+        lesson: playedLesson(lesson, savedIn(lesson.id), index),
+        ply,
+      })),
+    ],
+    [loaded, opening, savedIn, index, side],
   );
+  const guide = opening ? at + 1 : at;
+  const lesson = withPast(guides, guide, store[0].moves);
   const { auto, opponent } = useSettings();
   // The opponent's band in the file's own counts.
   const band = opponentBand(shipped, opponent);
@@ -284,6 +299,7 @@ export function useLessonScreen({
     walkAnywhere: !!openedSetup?.source,
     opened: openedSetup?.guide,
     stepSources,
+    guiding: { guides, at: guide },
   });
   const { acts, opportunity } = guidance;
   // The screen's last hook: what follows is worked out from these, and the

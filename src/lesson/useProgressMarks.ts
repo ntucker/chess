@@ -2,16 +2,34 @@
 import { useController, useSuspense } from '@data-client/react';
 import { use, useEffect, useMemo } from 'react';
 
-import { hasMark, marksOf, UNTOUCHED } from '@/progress/progress';
+import { hasMark, type Mark, marksOf, type SavedProgress, UNTOUCHED } from '@/progress/progress';
 import { LessonIndexContext } from '@/resources/lesson';
 import { addMark, getProgress } from '@/resources/progress';
 
 import { linePlace } from './cleanRun';
-import type { Lesson, Uci } from './lesson';
+import type { Lesson, PositionKey, Uci } from './lesson';
 import { earnedMark, listMarks } from './marks';
 import { sideLessons } from './openings';
 import type { ModeState } from './practice';
 import type { LessonView } from './view';
+
+/** Marks `key` as `earned` in the lesson `id`, unless `progress` has it. */
+function useEarned(
+  id: string,
+  progress: SavedProgress,
+  earned: Mark | undefined,
+  key: PositionKey,
+) {
+  const ctrl = useController();
+  const marks = progress[id] ?? UNTOUCHED;
+  useEffect(() => {
+    // addMark keeps a mark already there; checking first skips the request.
+    if (earned && !hasMark(marks, earned, key)) {
+      // Saving can't fail beyond storage being blocked, which addMark already allows for.
+      ctrl.fetch(addMark, { lesson: id, mark: earned, key }).catch(() => {});
+    }
+  }, [ctrl, earned, key, id, marks]);
+}
 
 /**
  * The learner's progress in `lesson`, read from what is saved, and earned as
@@ -28,6 +46,7 @@ export function useProgressMarks({
   line,
   picking,
   mode,
+  ended,
 }: {
   readonly lesson: Lesson;
   readonly walk: Lesson | undefined;
@@ -38,8 +57,9 @@ export function useProgressMarks({
   readonly line: readonly Uci[];
   readonly picking: boolean;
   readonly mode: ModeState;
+  /** Another lesson whose line ends at the board's position, as the game goes on in `lesson` (`lineEndedIn`). */
+  readonly ended: string | undefined;
 }) {
-  const ctrl = useController();
   const index = use(LessonIndexContext);
   const everyProgress = useSuspense(getProgress);
   const progress = everyProgress[lesson.id] ?? UNTOUCHED;
@@ -57,13 +77,10 @@ export function useProgressMarks({
   const { key } = view;
   const place = view.place === 'beyond' && walk ? linePlace(walk, key) : view.place;
   const earned = picking ? undefined : earnedMark(place, mode);
-  useEffect(() => {
-    // addMark keeps a mark already there; checking first skips the request.
-    if (earned && !hasMark(progress, earned, key)) {
-      // Saving can't fail beyond storage being blocked, which addMark already allows for.
-      ctrl.fetch(addMark, { lesson: lesson.id, mark: earned, key }).catch(() => {});
-    }
-  }, [ctrl, earned, key, lesson.id, progress]);
+  useEarned(lesson.id, everyProgress, earned, key);
+  // The learner may never play this position in the lesson left again without leaving it, so it
+  // is marked there too, or none of its rows above could be passed.
+  useEarned(ended ?? lesson.id, everyProgress, ended ? earnedMark('end', mode) : undefined, key);
 
   // Where the openings are picked, each row is marked from its lessons'
   // progress and the line ends the index lists, so no lesson loads for it.

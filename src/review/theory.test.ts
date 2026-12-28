@@ -3,14 +3,18 @@ import { describe, expect, it } from '@jest/globals';
 import type { BookLabels } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
 
-import { ADVANCE, SAMPLE, TRAP, uciLine } from '@/lesson/lesson.fixture';
+import { ADVANCE, SAMPLE, throughout, TRAP, uciLine } from '@/lesson/lesson.fixture';
+import type { Lesson } from '@/lesson/lesson';
+import { guidesOf } from '@/lesson/openings';
+import { MEETING_INDEX, MEETING_LESSONS, MEETING_LINE } from '@/lesson/openings.fixture';
 import { lineKeys } from '@/lesson/select';
+import type { LessonId } from '@/resources/lesson';
 
 import { gameTheory, learnerLeft } from './theory';
 
 const theoryOf = (...sans: string[]) => {
   const moves = uciLine(...sans);
-  return gameTheory(SAMPLE, moves, lineKeys(moves));
+  return gameTheory(throughout(SAMPLE), moves, lineKeys(moves));
 };
 
 describe('gameTheory', () => {
@@ -32,18 +36,31 @@ describe('gameTheory', () => {
     expect(theoryOf(...ADVANCE, 'Bf5')?.departure).toEqual({ kind: 'followed' });
   });
 
+  it('follows a game from one guide into another its moves lead to', () => {
+    const theoryAlong = (...sans: string[]) => {
+      const moves = uciLine(...sans);
+      const guides = guidesOf(MEETING_INDEX, 'white', moves).map(({ id, ply }) => ({
+        lesson: (MEETING_LESSONS as Partial<Record<LessonId, Lesson>>)[id]!,
+        ply,
+      }));
+      return gameTheory(guides, moves, lineKeys(moves));
+    };
+    expect(theoryAlong(...MEETING_LINE)?.departure).toEqual({ kind: 'followed' });
+    expect(theoryAlong(...MEETING_LINE, 'a3')?.departure).toEqual({ kind: 'left', ply: 8 });
+  });
+
   it('has nothing to compare with where the guide has no moves at the start', () => {
     const moves = uciLine('d4', 'd5');
     const keys = lineKeys(moves);
     const { [keys[0]]: _, ...positions } = SAMPLE.positions;
-    expect(gameTheory({ ...SAMPLE, positions }, moves, keys)).toBeUndefined();
+    expect(gameTheory(throughout({ ...SAMPLE, positions }), moves, keys)).toBeUndefined();
   });
 });
 
 describe('learnerLeft', () => {
   const left = (sans: string[], learner: Color = 'black', book: BookLabels = []) => {
     const moves = uciLine(...sans);
-    return learnerLeft(gameTheory(SAMPLE, moves, lineKeys(moves))!, learner, book);
+    return learnerLeft(gameTheory(throughout(SAMPLE), moves, lineKeys(moves))!, learner, book);
   };
 
   it("finds the learner's first move off the guide where the guide recommends one", () => {

@@ -39,9 +39,10 @@ interface Props {
   /** Where the move previewed leads, which a compact card's lead names after `title`. */
   readonly leadsTo?: string;
   /**
-   * A note from an earlier card names the move it was on (`onMove`), which
-   * leads its words: Practice shows a note that named the learner's next
-   * move once it's played (`GiveawayNote`).
+   * A note on an earlier move names it (`onMove`), which leads its words:
+   * Practice shows a note that named the learner's next move once it's
+   * played (`GiveawayNote`), and a drawn note shows where its move was
+   * played in another order (`playedLastElsewhere`).
    */
   readonly notes: readonly (NotePlace & NoteFrom)[];
   /** What the card says when it has no notes, in place of a hint to point at a move. */

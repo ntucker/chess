@@ -1,22 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { act, type ReactElement, use, useReducer } from 'react';
+import { act, type ReactElement, use, useMemo, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { gameReducer, startGame } from '@/game/game';
 import type { Color } from '@/game/replay';
 import type { GameStore } from '@/game/useGame';
 import type { Lesson } from '@/lesson/lesson';
-import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixture';
+import { keyAfter, readShippedLesson, throughout, uci, uciLine } from '@/lesson/lesson.fixture';
 import type { TrapStep } from '@/lesson/opportunityGuide';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
 import {
-  lessonOf,
+  guidesOf,
   type LessonIndex,
   lessonIndex,
   openingsId,
   pickingMoves,
 } from '@/lesson/openings';
-import { FIXTURE_INDEX, FIXTURE_LESSONS, guideLesson } from '@/lesson/openings.fixture';
+import {
+  FIXTURE_INDEX,
+  FIXTURE_LESSONS,
+  guideLesson,
+  MEETING_INDEX,
+  MEETING_LESSONS,
+  MEETING_LINE,
+} from '@/lesson/openings.fixture';
 import { type LessonId, LessonIndexContext } from '@/resources/lesson';
 import {
   opportunityHref,
@@ -131,7 +138,6 @@ const renders: LessonScreenModel[] = [];
 
 function Screen({
   picked,
-  id = picked?.id as LessonId | undefined,
   side = 'black',
   start,
   pendingMove,
@@ -139,7 +145,6 @@ function Screen({
   opportunity,
 }: {
   readonly picked?: Lesson;
-  readonly id?: LessonId;
   readonly side?: Color;
   readonly start: string[];
   /** A pick's move whose lesson has been loading long enough to say so. */
@@ -151,8 +156,8 @@ function Screen({
 }) {
   renders.push(
     useLessonScreen({
-      id,
-      picked,
+      guides: useMemo(() => throughout(picked), [picked]),
+      at: picked ? 0 : -1,
       side,
       onPlayAs,
       store: useReducer(gameReducer, start, startGame),
@@ -168,25 +173,33 @@ function Screen({
 
 /** `Following`'s game on each render; the latest last. */
 const followed: GameStore[] = [];
-/** The screen as the page shows it to Black: the lesson, none or one of the samples, follows the game's own moves. */
+/** The screen as the page shows it, to Black unless told: the lesson, none or one of the samples, follows the game's own moves. */
 function Following({
   start,
   opportunity,
+  side = 'black',
   lessons = FIXTURE_LESSONS,
 }: {
   readonly start: string[];
   readonly opportunity?: string;
+  readonly side?: Color;
   /** The lessons of the index it is under, the samples unless a test gives its own. */
   readonly lessons?: Partial<Record<LessonId, Lesson>>;
 }) {
   const store = useReducer(gameReducer, start, startGame);
   followed.push(store);
-  const id = lessonOf(use(LessonIndexContext), 'black', store[0].moves);
+  const [{ moves, ply }] = store;
+  const index = use(LessonIndexContext);
+  const stretches = guidesOf(index, side, moves);
+  const guides = useMemo(
+    () => stretches.map(({ id, ply }) => ({ lesson: lessons[id]!, ply })),
+    [stretches, lessons],
+  );
   renders.push(
     useLessonScreen({
-      id,
-      picked: id && lessons[id],
-      side: 'black',
+      guides,
+      at: stretches.findLastIndex((guide) => guide.ply <= ply),
+      side,
       onPlayAs,
       store,
       pending: false,
@@ -339,12 +352,12 @@ describe('useLessonScreen', () => {
     const line = uciLine('e4', 'c6', 'f3', 'd5', 'Nh3');
     const off: string[] = [];
     const key = keyAfter('e4', 'c6', 'f3', 'd5');
-    const show = (picked?: Lesson, opportunity?: string, side?: Color, id?: LessonId) =>
+    const show = (picked?: Lesson, opportunity?: string, side?: Color) =>
       act(async () => {
         root ??= createRoot();
         root.render(
           <LessonIndexContext value={FIXTURE_INDEX}>
-            <Screen id={id} picked={picked} side={side} start={off} opportunity={opportunity} />
+            <Screen picked={picked} side={side} start={off} opportunity={opportunity} />
           </LessonIndexContext>,
         );
       });
@@ -385,7 +398,7 @@ describe('useLessonScreen', () => {
     // Picking the lesson doesn't start its measure again.
     expect(mockUseMeasure).toHaveBeenLastCalledWith(measured);
     // Another lesson of the side would save it as its own.
-    await show(GUIDED, name, 'black', 'stafford');
+    await show(GUIDED, name, 'black');
     expect(shown().opportunities!.opened).toBeUndefined();
     // It is Black's: White has none to open or measure.
     await show(undefined, name, 'white');
@@ -396,6 +409,31 @@ describe('useLessonScreen', () => {
     expect(mockUseFinder.mock.lastCall![0]).toBe(ask);
     expect(shown().opportunities!.finder.from).toBe('here');
     mockUseFinder.mockImplementation(() => none);
+  });
+
+  it('goes on with the moves of the guide its moves lead to, marking the line that ended there too', async () => {
+    const line = uciLine(...MEETING_LINE.slice(0, 6));
+    mockFetch.mockClear();
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={MEETING_INDEX}>
+          <Following start={line} side="white" lessons={MEETING_LESSONS} />
+        </LessonIndexContext>,
+      );
+    });
+    expect(shown().header.place).toMatchObject({ name: 'italian' });
+    expect(shown().moves!.candidates.map(({ move }) => move.uci)).toEqual(
+      uciLine(...MEETING_LINE).slice(6, 7),
+    );
+    // The line of the lesson left ends here, and this one's goes on: both have seen it.
+    const key = keyAfter(...MEETING_LINE.slice(0, 6));
+    for (const lesson of ['italian', 'boden-kieseritzky']) {
+      expect(mockFetch).toHaveBeenCalledWith(addMark, { lesson, key, mark: 'seen' });
+    }
+    // Stepping back shows the lesson the game was in there.
+    await act(async () => followed.at(-1)![1]({ type: 'goto', ply: 5 }));
+    expect(shown().header.place).toMatchObject({ name: 'boden-kieseritzky' });
   });
 
   it('opens an opportunity at its own address, so Back returns to the game', async () => {
@@ -500,14 +538,7 @@ describe('useLessonScreen', () => {
     const open = (saved: SavedSetup) => {
       mockSaved = { stafford: [saved] };
       const start = NXF7.slice(0, 5);
-      return mount(
-        <Screen
-          picked={GUIDED}
-          id="stafford"
-          start={start}
-          opportunity={savedIn('stafford', key)}
-        />,
-      );
+      return mount(<Screen picked={GUIDED} start={start} opportunity={savedIn('stafford', key)} />);
     };
     afterEach(() => {
       mockSaved = undefined;
@@ -632,12 +663,7 @@ describe('useLessonScreen', () => {
       const stepOf = async (opportunity?: string) => {
         await act(async () => root?.unmount());
         await mount(
-          <Screen
-            picked={GUIDED}
-            id="stafford"
-            start={uciLine(...BC5).slice(0, -1)}
-            opportunity={opportunity}
-          />,
+          <Screen picked={GUIDED} start={uciLine(...BC5).slice(0, -1)} opportunity={opportunity} />,
         );
         return shown().moves!.steps!.get(uci(...BC5));
       };
@@ -1032,12 +1058,7 @@ describe('useLessonScreen', () => {
           root ??= createRoot();
           root.render(
             <LessonIndexContext value={index}>
-              <Screen
-                picked={picked}
-                id={picked && 'stafford'}
-                start={start}
-                opportunity={opportunity}
-              />
+              <Screen picked={picked} start={start} opportunity={opportunity} />
             </LessonIndexContext>,
           );
         });

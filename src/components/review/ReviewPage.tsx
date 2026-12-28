@@ -1,5 +1,5 @@
 import { AsyncBoundary, useSuspense } from '@data-client/react';
-import { use, useState } from 'react';
+import { use, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { lastMoveBadge, moveArrow } from '@/board/drawing';
@@ -17,8 +17,8 @@ import { type Color, colorName, fenAfter, opposite } from '@/game/replay';
 import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
 import type { LessonMode } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
-import { type LessonIndex, lessonHref, lessonOf } from '@/lesson/openings';
-import { getLesson, isLessonId, LessonIndexContext, type LessonId } from '@/resources/lesson';
+import { guidesOf, type GuideStretch, type LessonIndex, lessonHref } from '@/lesson/openings';
+import { getLessons, isLessonId, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import {
   addressMoves,
   addressOrigin,
@@ -77,7 +77,8 @@ function AddressedReview(address: ReviewAddress) {
   }
   const played = addressMoves(moves);
   if (!played.length) return <ReviewMissing message={NO_GAME} lesson={lesson} />;
-  const guide = lesson ?? guideFor(index, side, played);
+  const guides = guidesFor(index, side, lesson, played);
+  const guide = guides.at(-1)?.id;
   return (
     <AsyncBoundary
       // A review opens at the start (`startReview`).
@@ -90,7 +91,7 @@ function AddressedReview(address: ReviewAddress) {
         moves={played}
         learner={side}
         lesson={lesson}
-        guide={guide}
+        guides={guides}
         opensAt={addressPly(ply)}
         mode={addressMode(address)}
         {...addressOrigin(address)}
@@ -102,17 +103,29 @@ function AddressedReview(address: ReviewAddress) {
 const NO_GAME = 'There is no game here to review.';
 
 /**
- * The lesson whose guide a game named with none is judged by: the
- * `learner`'s lesson of the opening it plays, else the other side's.
+ * The guides a game is judged by, those it goes through: as the side of the
+ * `lesson` the address names, else as the `learner`, else as the other side.
+ * A named lesson the moves don't lead to judges them all.
  */
-const guideFor = (index: LessonIndex<LessonId>, learner: Color, moves: readonly Uci[]) =>
-  lessonOf(index, learner, moves) ?? lessonOf(index, opposite(learner), moves);
+function guidesFor(
+  index: LessonIndex<LessonId>,
+  learner: Color,
+  lesson: LessonId | undefined,
+  moves: readonly Uci[],
+): readonly GuideStretch<LessonId>[] {
+  if (lesson !== undefined) {
+    const guides = guidesOf(index, index[lesson].side, moves);
+    return guides.some(({ id }) => id === lesson) ? guides : [{ id: lesson, ply: 0 }];
+  }
+  const own = guidesOf(index, learner, moves);
+  return own.length ? own : guidesOf(index, opposite(learner), moves);
+}
 
 function ReviewScreen({
   moves,
   learner,
   lesson,
-  guide,
+  guides,
   opensAt,
   mode,
   players,
@@ -122,8 +135,8 @@ function ReviewScreen({
   readonly moves: readonly Uci[];
   readonly learner: Color;
   readonly lesson?: LessonId;
-  /** The lesson whose guide the review judges by: `lesson`, else the one the game plays (`guideFor`). */
-  readonly guide?: LessonId;
+  /** The guides the review judges by (`guidesFor`). */
+  readonly guides: readonly GuideStretch<LessonId>[];
   /** The move the review opens at (`?ply=`, a shared link's); the start without one. */
   readonly opensAt?: number;
   /** The lesson's mode the game was played in (`?mode=`): only Practice's review hides each mistake's answer for a retry. */
@@ -135,11 +148,15 @@ function ReviewScreen({
   /** How it ended there, when the board doesn't show it (`summaryHeadline`). */
   readonly ended?: PgnResult;
 }) {
-  const picked = useSuspense(getLesson, guide ?? null);
+  const lessons = useSuspense(getLessons, guides.length ? guides.map(({ id }) => id) : null);
+  const loaded = useMemo(
+    () => guides.map(({ ply }, n) => ({ lesson: lessons![n], ply })),
+    [guides, lessons],
+  );
   const review = useReview({
     moves,
     learner,
-    lesson: picked,
+    guides: loaded,
     guessed: lesson === undefined,
     opensAt,
     practice: mode === 'practice',
@@ -156,7 +173,7 @@ function ReviewScreen({
   const [room, setRoom] = useState(Infinity);
   const named = accuracyNamed(room, useFontScale());
   const scoresheetShown = page === 'scoresheet';
-  const { place, eyebrow } = reviewNames(picked?.title);
+  const { place, eyebrow } = reviewNames(loaded.at(-1)?.lesson.title);
   const share = reviewHref(moves, learner, lesson, {
     ply,
     mode,

@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { game, profileOf } from '@/profile/profile.fixture';
 
+import type { Lesson, Note } from './lesson';
 import {
   ADVANCE,
   keyAfter,
@@ -18,8 +19,9 @@ import {
   withMoves,
   withMistakeLine,
 } from './lesson.fixture';
+import { guideLesson } from './openings.fixture';
 import { guideMove, lineKeys } from './select';
-import { lessonView, type Pointer, preview } from './view';
+import { lessonView, type Pointer, preview, type ShownNote } from './view';
 
 describe('lessonView', () => {
   it('places the position in the guide, and says whether the learner is to move', () => {
@@ -110,6 +112,64 @@ describe('lessonView', () => {
       SAMPLE.positions[keys[0]].notes!.map((note) => ({ note, after: keys[0] })),
     );
     expect(view([...ADVANCE, 'a6']).notes).toEqual([]);
+  });
+
+  describe('where another order of its moves has the note', () => {
+    // The note is on 2...d5, played last; the other order plays it first.
+    const drawn: Note = {
+      text: 'You hold e4.',
+      ideas: [{ type: 'purpose', from: 'd5', relation: 'controls', targets: ['e4'] }],
+    };
+    const lesson = (...onNf6: Note[]) => {
+      const guide = guideLesson(
+        'anti-london',
+        'black',
+        ['d4', 'd5', 'Bf4', 'Nf6', 'e3'],
+        ['d4', 'Nf6', 'Bf4', 'd5'],
+      );
+      const noted = withMoves(guide, keyAfter('d4', 'Nf6', 'Bf4'), (moves) =>
+        moves.map((move) => ({ ...move, notes: [{ text: 'Your main move.' }, drawn] })),
+      );
+      return withMoves(noted, keyAfter('d4', 'd5', 'Bf4'), (moves) =>
+        moves.map((move) => ({ ...move, notes: onNf6 })),
+      );
+    };
+    const words = (notes: readonly ShownNote[]) =>
+      notes.map(({ onMove, note: { text } }) => [onMove, text]);
+    const after = (of: Lesson, ...sans: string[]) =>
+      words(
+        lessonView({ lesson: of, line: uciLine(...sans), ply: sans.length, opponent: 1500 }).notes,
+      );
+
+    it('shows what that draws, naming its move, after the words of the move played', () => {
+      const own = { text: 'You develop.' };
+      expect(after(lesson(own), 'd4', 'd5', 'Bf4', 'Nf6')).toEqual([
+        [undefined, own.text],
+        ['1…d5', drawn.text],
+      ]);
+      // Also in the preview of the move.
+      const line = uciLine('d4', 'd5', 'Bf4');
+      const before = lessonView({ lesson: lesson(), line, ply: 3, opponent: 1500 });
+      const shown = preview(lesson(), before, { at: 'row', uci: 'g8f6' });
+      expect(shown?.kind === 'candidate' && words(shown.notes)).toEqual([['1…d5', drawn.text]]);
+      // In its own order it is the move's.
+      expect(after(lesson(), 'd4', 'Nf6', 'Bf4', 'd5')).toEqual([
+        [undefined, 'Your main move.'],
+        [undefined, drawn.text],
+      ]);
+    });
+
+    it("keeps to the move's own where that draws something", () => {
+      const own = { ...drawn, text: 'Your knight holds e4 too.' };
+      expect(after(lesson(own), 'd4', 'd5', 'Bf4', 'Nf6')).toEqual([[undefined, own.text]]);
+    });
+
+    it('shows none of a move the line never played', () => {
+      // The pawn went to d5 in two steps, so 2...d5 was never played.
+      const slow = guideLesson('slow', 'black', ['d4', 'd6', 'Bf4', 'Nf6', 'Bg3', 'd5', 'Bf4']);
+      const merged = { ...lesson(), positions: { ...slow.positions, ...lesson().positions } };
+      expect(after(merged, 'd4', 'd6', 'Bf4', 'Nf6', 'Bg3', 'd5', 'Bf4')).toEqual([]);
+    });
   });
 
   it("says which notes name a move the learner's side plays next", () => {

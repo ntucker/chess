@@ -3,7 +3,7 @@ import { createContext } from 'react';
 
 import INDEX from '@/assets/lessons/index.json';
 import { explainLoadFailure } from '@/files/newVersion';
-import { readLesson } from '@/lesson/lesson';
+import { type Lesson, readLesson } from '@/lesson/lesson';
 import type { LessonIndex } from '@/lesson/openings';
 
 import { lessonData } from './lessonData';
@@ -73,12 +73,40 @@ export const LessonIndexContext = createContext(LESSON_INDEX);
  * const lesson = useSuspense(getLesson, 'caro-kann');
  * ```
  */
-export const getLesson = new Endpoint(
-  async (id: LessonId) => {
-    const file = await LESSONS[id]().catch(async (error: unknown) => {
-      throw await explainLoadFailure(error);
-    });
-    return readLesson(await lessonData(file.default));
-  },
-  { name: 'getLesson', dataExpiryLength: Infinity },
+export const getLesson = new Endpoint((id: LessonId) => loadLesson(id), {
+  name: 'getLesson',
+  dataExpiryLength: Infinity,
+});
+
+/**
+ * The lessons of the guides a game goes through (`guidesOf`), in its order,
+ * each the same object `getLesson` gives.
+ *
+ * ```ts
+ * const lessons = useSuspense(getLessons, ['boden-kieseritzky', 'italian']);
+ * ```
+ */
+export const getLessons = new Endpoint(
+  (ids: readonly LessonId[]) => Promise.all(ids.map(loadLesson)),
+  { name: 'getLessons', dataExpiryLength: Infinity },
 );
+
+/** Each lesson loaded or on its way, so both endpoints answer with one object; a failed one loads again when asked. */
+const loads = new Map<LessonId, Promise<Lesson>>();
+
+function loadLesson(id: LessonId): Promise<Lesson> {
+  let load = loads.get(id);
+  if (!load) {
+    load = readFile(id);
+    loads.set(id, load);
+    load.catch(() => loads.delete(id));
+  }
+  return load;
+}
+
+async function readFile(id: LessonId): Promise<Lesson> {
+  const file = await LESSONS[id]().catch(async (error: unknown) => {
+    throw await explainLoadFailure(error);
+  });
+  return readLesson(await lessonData(file.default));
+}

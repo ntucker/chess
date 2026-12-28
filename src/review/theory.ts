@@ -7,7 +7,9 @@
  */
 import type { BookLabels } from '@/analysis/quality';
 import { type Color, keyTurn, moverAt } from '@/game/replay';
+import type { LessonStretch } from '@/lesson/guides';
 import { type Lesson, playsAsBook, type PositionKey, type Uci } from '@/lesson/lesson';
+import { guideAt } from '@/lesson/openings';
 import { entryWithMoves, guideMove } from '@/lesson/select';
 
 /**
@@ -37,20 +39,24 @@ export interface Theory {
 }
 
 /**
- * The game `moves`, played from the starting position, against `lesson`'s
- * guide, or undefined where the guide has no moves at the game's start, so
- * there is nothing to compare with. `keys` are the game's positions' keys
- * (`lineKeys`).
+ * The game `moves`, played from the starting position, against the `guides`
+ * it goes through, each move against the one it was played in, or undefined
+ * where the first has no moves when the game gets to it, so there is nothing
+ * to compare with. The game follows no guide before that, which isn't
+ * leaving one. `keys` are the game's positions' keys (`lineKeys`).
  */
 export function gameTheory(
-  lesson: Lesson,
+  guides: readonly LessonStretch[],
   moves: readonly Uci[],
   keys: readonly PositionKey[],
 ): Theory | undefined {
-  const recommends = keys.slice(0, moves.length).map((key) => recommended(lesson, key));
-  const steps = moves.map((uci, n) => guideStep(lesson, keys[n], uci, recommends[n]));
-  if (steps[0] === 'out') return undefined;
-  const first = steps.findIndex((step) => step !== 'in');
+  const from = guides[0]?.ply;
+  if (from === undefined) return undefined;
+  const lessonAt = (n: number) => guideAt(guides, n)?.lesson;
+  const recommends = moves.map((_, n) => recommended(lessonAt(n), keys[n]));
+  const steps = moves.map((uci, n) => guideStep(lessonAt(n), keys[n], uci, recommends[n]));
+  if (steps[from] === 'out') return undefined;
+  const first = steps.findIndex((step, n) => n >= from && step !== 'in');
   const departure: Departure =
     first === -1
       ? { kind: 'followed' }
@@ -59,12 +65,17 @@ export function gameTheory(
 }
 
 /** Whether the guide recommends a move at `key`: the lesson's side to move, with a book move. */
-const recommended = (lesson: Lesson, key: PositionKey) =>
-  keyTurn(key) === lesson.side && !!entryWithMoves(lesson, key)?.moves.some(playsAsBook);
+const recommended = (lesson: Lesson | undefined, key: PositionKey) =>
+  keyTurn(key) === lesson?.side && !!entryWithMoves(lesson, key)?.moves.some(playsAsBook);
 
 /** Where `uci`, played at `key`, stands: where the guide `recommends` a move, it must be one. */
-function guideStep(lesson: Lesson, key: PositionKey, uci: Uci, recommends: boolean): GuideStep {
-  if (!entryWithMoves(lesson, key)) return 'out';
+function guideStep(
+  lesson: Lesson | undefined,
+  key: PositionKey,
+  uci: Uci,
+  recommends: boolean,
+): GuideStep {
+  if (!lesson || !entryWithMoves(lesson, key)) return 'out';
   const move = guideMove(lesson, key, uci);
   const followed = !!move && (!recommends || playsAsBook(move));
   return followed ? 'in' : 'left';

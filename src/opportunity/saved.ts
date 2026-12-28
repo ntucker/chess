@@ -489,10 +489,25 @@ const sourceOrder = (source: ReplySource) =>
  * `lesson` as its screen plays it: with the mistakes the learner's `saved`
  * set-ups measured (`withSavedSetups`) and the first moves of the openings
  * it is picked among (`withOpenings`). The lesson screen and the review
- * list its moves alike.
+ * list its moves alike. The same object while `saved` and `index` stay, since
+ * what is worked out of a lesson is kept by lesson.
  */
-export const playedLesson = (
+export function playedLesson(
   lesson: Lesson,
   saved: readonly SavedSetup[],
   index: LessonIndex,
-): Lesson => withOpenings(withSavedSetups(lesson, saved), index);
+): Lesson {
+  const last = lastPlayed.get(lesson);
+  if (last?.saved === saved && last.index === index) return last.played;
+  const played = withOpenings(withSavedSetups(lesson, saved), index);
+  lastPlayed.set(lesson, { saved, index, played });
+  return played;
+}
+const lastPlayed = new WeakMap<
+  Lesson,
+  {
+    readonly saved: readonly SavedSetup[];
+    readonly index: LessonIndex;
+    readonly played: Lesson;
+  }
+>();

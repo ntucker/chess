@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { Controller, DataProvider, getDefaultManagers, useController } from '@data-client/react';
-import { act } from 'react';
+import { act, useMemo } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
@@ -10,6 +10,7 @@ import {
   ADVANCE,
   readShippedLesson,
   SAMPLE,
+  throughout,
   uci,
   uciLine,
   WITH_RARE,
@@ -49,7 +50,10 @@ const controllers: Controller[] = [];
 const reviews: Review[] = [];
 const managers = () => [new AnalysisManager(), ...getDefaultManagers()];
 
-function Reviewed(props: {
+function Reviewed({
+  lesson,
+  ...props
+}: {
   readonly moves: string[];
   readonly lesson?: Lesson;
   readonly guessed?: boolean;
@@ -58,7 +62,8 @@ function Reviewed(props: {
   readonly learner?: 'white' | 'black';
 }) {
   controllers.push(useController());
-  reviews.push(useReview({ practice: true, learner: 'black', ...props }));
+  const guides = useMemo(() => throughout(lesson), [lesson]);
+  reviews.push(useReview({ practice: true, learner: 'black', guides, ...props }));
   return null;
 }
 

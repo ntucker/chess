@@ -20,9 +20,17 @@ import type { ProfileGames } from '@/profile/profile';
 
 import { type LinePlace, linePlace } from './cleanRun';
 import { lineCue, type ReachedCue } from './cue';
-import type { Idea, Lesson, LessonMove, PositionKey, Uci } from './lesson';
+import {
+  type Idea,
+  type Lesson,
+  type LessonMove,
+  noteShows,
+  type PositionKey,
+  type Uci,
+} from './lesson';
 import { type BoardNote, boardNote, followedMoves, type Trap } from './mistakes';
 import { namedMoves, type Names, namesAny, nextMoves } from './named';
+import { hasDrawnNote, playedLastElsewhere } from './otherOrder';
 import {
   type Candidate,
   candidates,
@@ -47,8 +55,18 @@ export interface NotePlace {
   readonly before?: PositionKey;
 }
 
+/** The move a note is on, where that isn't the one just played. */
+export interface NoteFrom {
+  /**
+   * The move, numbered, which leads the note's words: "4.Bxc6"; none at the
+   * start. On an earlier card's note (`GiveawayNote`), or on a note of a move
+   * the line played earlier (`playedLastElsewhere`).
+   */
+  readonly onMove?: string;
+}
+
 /** A note to show, and what it gives away. */
-export interface ShownNote extends NotePlace {
+export interface ShownNote extends NotePlace, NoteFrom {
   /** The moves it names or draws, either side's, and the squares it names (`namedMoves`). */
   readonly names: Names;
   /**
@@ -62,14 +80,8 @@ export interface ShownNote extends NotePlace {
   readonly givesAway: boolean;
 }
 
-/** A note on the idea card, which may be from an earlier card. */
-export interface NoteFrom {
-  /** The move that led to its earlier card, numbered, which leads its words: "4.Bxc6"; none at the start. */
-  readonly onMove?: string;
-}
-
 /** A note of an earlier Practice card (`practiceCard`) that gave a move away there (`ShownNote.givesAway`). */
-export interface GiveawayNote extends ShownNote, NoteFrom {
+export interface GiveawayNote extends ShownNote {
   /** The card it was on: the position after `ply` moves. */
   readonly ply: number;
   /**
@@ -119,6 +131,8 @@ export interface LessonView {
   readonly key: PositionKey;
   /** How many moves of the line the board shows. */
   readonly ply: number;
+  /** Every move played, in UCI. */
+  readonly line: readonly Uci[];
   readonly learnerToMove: boolean;
   /** Where the board's position stands in the guide (see `linePlace`). */
   readonly place: LinePlace;
@@ -130,7 +144,7 @@ export interface LessonView {
   readonly candidates: readonly Candidate[];
   /** Whose games the candidates' shares count, on the opponent's turn where the person played against has any. */
   readonly theirs?: TheirGames;
-  /** The idea card's notes: the move that led here, then the position. */
+  /** The idea card's notes: the move that led here, then the position (`cardPlaces`). */
   readonly notes: readonly ShownNote[];
   /**
    * The idea card's `notes` of the position the move that led here was played
@@ -166,13 +180,14 @@ export function lessonView({ lesson, line, ply, opponent, profile }: LessonViewI
   const places = keys.slice(0, ply + 1).map((at) => linePlace(lesson, at));
   const lineEnd = places.lastIndexOf('end');
   const cue = lineCue(lesson, line, keys, guideMoves, ply);
-  const notes = arrivalNotes(lesson, keys, guideMoves, ply);
-  const playedFrom = ply === 0 ? [] : arrivalNotes(lesson, keys, guideMoves, ply - 1);
+  const notes = arrivalNotes(lesson, line, keys, guideMoves, ply);
+  const playedFrom = ply === 0 ? [] : arrivalNotes(lesson, line, keys, guideMoves, ply - 1);
   const learnerToMove = keyTurn(key) === lesson.side;
   const played = profile && !learnerToMove ? playedAt(profile.games, key) : [];
   return {
     key,
     ply,
+    line,
     learnerToMove,
     place: places[ply],
     lineEnd: lineEnd === -1 ? undefined : lineEnd,
@@ -333,7 +348,7 @@ export function preview(
   const found = pointed(view.key, [...view.candidates, ...engine], pointer);
   if (!found) return undefined;
   const { move, next } = found.candidate;
-  return { kind: 'candidate', ...found, notes: cardNotes(lesson, move, view.key, next) };
+  return { kind: 'candidate', ...found, notes: previewNotes(lesson, view, move, next) };
 }
 
 function pointed(
@@ -351,20 +366,48 @@ function pointed(
   return candidate && { candidate, slide: false };
 }
 
-/** The idea card for a move from `before` to `after`: the move's notes, then the position's. */
-const cardNotes = (
+/** The idea card once `move` is played from the board's position to `after`. */
+const previewNotes = (
   lesson: Lesson,
-  move: LessonMove | undefined,
-  before: PositionKey,
+  { key, line, ply }: LessonView,
+  move: LessonMove,
   after: PositionKey,
-): ShownNote[] => cardPlaces(lesson, move, before, after).map((place) => shownNote(lesson, place));
+): ShownNote[] =>
+  cardPlaces(lesson, [...line.slice(0, ply), move.uci], move, key, after).map((place) =>
+    shownNote(lesson, place),
+  );
 
+/**
+ * The idea card's notes at `after`, which `line` leads to with its last move,
+ * from `before`: those of that move (`move`, a guide move), then, if none of
+ * them draws anything, those that do on a move the guide plays last there in
+ * another order (`playedLastElsewhere`), then the position's own.
+ */
 const cardPlaces = (
   lesson: Lesson,
+  line: readonly Uci[],
   move: LessonMove | undefined,
   before: PositionKey,
   after: PositionKey,
-): NotePlace[] => [...movePlaces(lesson, move, before, after), ...positionPlaces(lesson, after)];
+): (NotePlace & NoteFrom)[] => [
+  ...movePlaces(lesson, move, before, after),
+  ...(hasDrawnNote(move) ? [] : otherOrderPlaces(lesson, line, after)),
+  ...positionPlaces(lesson, after),
+];
+
+function otherOrderPlaces(
+  lesson: Lesson,
+  line: readonly Uci[],
+  after: PositionKey,
+): (NotePlace & NoteFrom)[] {
+  const earlier = playedLastElsewhere(lesson, line, after);
+  if (!earlier) return [];
+  const { move, before, ply } = earlier;
+  const onMove = shownMove(sanAt(before, move.uci), ply);
+  return movePlaces(lesson, move, before, after)
+    .filter(({ note }) => noteShows(note.ideas) === 'drawn')
+    .map((place) => ({ ...place, onMove }));
+}
 
 const movePlaces = (
   lesson: Lesson,
@@ -385,7 +428,7 @@ const positionPlaces = (lesson: Lesson, key: PositionKey): NotePlace[] =>
  * card shows it (`practiceCard`). Only notes that may show need it, as it
  * reads their text.
  */
-function shownNote(lesson: Lesson, place: NotePlace, at = place.after): ShownNote {
+function shownNote(lesson: Lesson, place: NotePlace & NoteFrom, at = place.after): ShownNote {
   const names = namedMoves(lesson, place);
   return {
     ...place,
@@ -394,14 +437,15 @@ function shownNote(lesson: Lesson, place: NotePlace, at = place.after): ShownNot
   };
 }
 
-/** The idea card at `keys[ply]`: the notes of the move played into it, then its own. */
+/** The idea card at `keys[ply]` (`cardPlaces`). */
 const arrivalNotes = (
   lesson: Lesson,
+  line: readonly Uci[],
   keys: readonly PositionKey[],
   guideMoves: readonly (LessonMove | undefined)[],
   ply: number,
 ): ShownNote[] =>
-  arrivalPlaces(lesson, keys, guideMoves, ply).map((place) => shownNote(lesson, place));
+  arrivalPlaces(lesson, line, keys, guideMoves, ply).map((place) => shownNote(lesson, place));
 
 /**
  * The notes of Practice's idea card at `key`, from the card's notes
@@ -437,14 +481,18 @@ function giveawayNotes(
   ply: number,
 ): GiveawayNote[] {
   const nexts = keys.slice(0, ply + 1).map((key) => nextMoves(lesson, key));
-  const arrivals = keys.slice(0, ply).map((_, at) => arrivalNotes(lesson, keys, guideMoves, at));
+  const arrivals = keys
+    .slice(0, ply)
+    .map((_, at) => arrivalNotes(lesson, line, keys, guideMoves, at));
   return arrivals.flatMap((arrived, at) =>
     practiceCard(lesson, keys[at], arrived, arrivals[at - 1] ?? [])
       .filter(({ givesAway }) => givesAway)
       .map((shown) => ({
         ...shown,
         ply: at,
-        ...(at > 0 && { onMove: shownMove(sanAt(keys[at - 1], line[at - 1]), at) }),
+        ...(at > 0 && {
+          onMove: shown.onMove ?? shownMove(sanAt(keys[at - 1], line[at - 1]), at),
+        }),
         holds: nexts.slice(at).map((later) => namesAny(shown.names, later)),
       })),
   );
@@ -457,12 +505,13 @@ export function isPositionNote({ before }: NotePlace): boolean {
 
 function arrivalPlaces(
   lesson: Lesson,
+  line: readonly Uci[],
   keys: readonly PositionKey[],
   guideMoves: readonly (LessonMove | undefined)[],
   ply: number,
-): NotePlace[] {
+): (NotePlace & NoteFrom)[] {
   if (ply === 0) return positionPlaces(lesson, keys[0]);
-  return cardPlaces(lesson, guideMoves[ply - 1], keys[ply - 1], keys[ply]);
+  return cardPlaces(lesson, line.slice(0, ply), guideMoves[ply - 1], keys[ply - 1], keys[ply]);
 }
 
 /**
@@ -486,7 +535,7 @@ function landedTrap(
   guideMoves: readonly (LessonMove | undefined)[],
 ): LandedTrap | undefined {
   for (let ply = shownMoves - 1; ply >= 0; ply--) {
-    for (const note of arrivalPlaces(lesson, keys, guideMoves, ply)) {
+    for (const note of arrivalPlaces(lesson, line, keys, guideMoves, ply)) {
       if (note.after !== keys[ply]) continue;
       for (const trap of note.note.ideas ?? []) {
         if (trap.type !== 'trap') continue;

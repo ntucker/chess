@@ -9,8 +9,10 @@ import type { BookLabel, BookLabels } from '@/analysis/quality';
 import { finalOnly } from '@/evaluation/evaluation';
 import { captures } from '@/game/material';
 import { analyze, type Color, placeDests, replay } from '@/game/replay';
-import type { Lesson, Uci } from '@/lesson/lesson';
-import { bookMoves, bookMovesAt } from '@/lesson/select';
+import { bookAlong, type LessonStretch } from '@/lesson/guides';
+import type { Uci } from '@/lesson/lesson';
+import { guideAt } from '@/lesson/openings';
+import { bookMovesAt } from '@/lesson/select';
 
 import { gameAccuracy } from './accuracy';
 import { compareMove } from './comparison';
@@ -31,11 +33,11 @@ export interface ShownReviewOf {
   readonly learner: Color;
   /** Whether the game was played in Practice: only there does a mistake hide the other moves for a retry. */
   readonly practice: boolean;
-  /** The lesson whose guide the game is compared with, as its screen plays it (`playedLesson`): its moves are book. */
-  readonly lesson?: Lesson;
-  /** The game's book moves where no `lesson` says them. */
+  /** The guides the game is compared with, those it goes through, as the lesson's screen plays them (`playedLesson`): their moves are book. */
+  readonly guides?: readonly LessonStretch[];
+  /** The game's book moves where no `guides` say them. */
   readonly book?: BookLabels;
-  /** Whether leaving that guide is a moment to retry (`learnerLeft`): the learner chose or studied its lesson. */
+  /** Whether leaving a guide is a moment to retry (`learnerLeft`): the learner chose or studied one's lesson. */
   readonly studied?: boolean;
   readonly screen: ReviewScreen;
   /** What Stockfish has found of the game, its side lines and the learner's tries. */
@@ -47,7 +49,7 @@ export function shownReview({
   moves,
   learner,
   practice,
-  lesson,
+  guides = [],
   book = [],
   studied,
   screen,
@@ -55,7 +57,7 @@ export function shownReview({
 }: ShownReviewOf) {
   const { ply } = screen;
   const judge = (line: Line, given: BookLabels) =>
-    judgeLine(line, lesson ? bookMoves(lesson, line.moves, line.keys) : given, searches);
+    judgeLine(line, guides.length ? bookAlong(guides, line.moves, line.keys) : given, searches);
   const game = judge(lineOf(moves), book);
   const offered = offeredLine(screen);
   // Its own moves aren't the ones `book` labels.
@@ -63,14 +65,16 @@ export function shownReview({
   const at = side && sideAt(screen);
   /** The line whose move the board shows, the side line or the game, and that move's ply from the start. */
   const stepped = side && at !== undefined ? { line: side, ply: ply + at } : { line: game, ply };
-  const theory = lesson && gameTheory(lesson, game.moves, game.keys);
+  const theory = gameTheory(guides, game.moves, game.keys);
   const leftAt = theory && studied ? learnerLeft(theory, learner, game.book) : undefined;
   // The board's ply after each moment's move.
   const shownMoments = moments(game.judged, learner, leftAt).map((move) => move + 1);
 
   /** The guide's book moves where the move leading to `line.plies[target]` was played. */
-  const bookBefore = (line: JudgedLine, target: number) =>
-    lesson && target > 0 ? bookMovesAt(lesson, line.keys[target - 1]) : NO_BOOK;
+  const bookBefore = (line: JudgedLine, target: number) => {
+    const guide = guideAt(guides, target - 1);
+    return guide ? bookMovesAt(guide.lesson, line.keys[target - 1]) : NO_BOOK;
+  };
   const triesAt = (target: number) =>
     (screen.tries.get(target) ?? []).map((uci) => [...game.lines[target - 1], uci]);
   /** The moment `view` shows, its answer `shown` already or not. */
@@ -85,8 +89,8 @@ export function shownReview({
       book: bookBefore(game, view.ply),
       // The guide's move is the answer only where the learner left it.
       guide:
-        lesson && leftAt !== undefined && view.ply - 1 === leftAt
-          ? guideAnswer(lesson, game.lines[leftAt])
+        leftAt !== undefined && view.ply - 1 === leftAt
+          ? guideAnswer(guideAt(guides, leftAt)!.lesson, game.lines[leftAt])
           : undefined,
       screen: view,
       answered: shown,

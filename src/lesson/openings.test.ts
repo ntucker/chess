@@ -1,8 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { checkLesson } from './check';
+import INDEX_FILE from '@/assets/lessons/index.json';
+import type { Color } from '@/game/replay';
 import { positionHash } from '@/progress/progress';
 
+import { checkLesson } from './check';
 import type { Lesson } from './lesson';
 import {
   keyAfter,
@@ -13,10 +15,20 @@ import {
   withMoves,
 } from './lesson.fixture';
 import { rowMarks } from './marks';
-import { BOTVINNIK, FIXTURE_INDEX, FIXTURE_LESSONS, guideLesson } from './openings.fixture';
 import {
+  BOTVINNIK,
+  FIXTURE_INDEX,
+  FIXTURE_LESSONS,
+  guideLesson,
+  MEETING_INDEX,
+  MEETING_LESSONS,
+  MEETING_LINE,
+} from './openings.fixture';
+import {
+  guidesOf,
   type IndexEntry,
   isPicking,
+  type LessonIndex,
   pickingMoves,
   lessonIndex,
   lessonOf,
@@ -48,6 +60,7 @@ const INDEX = {
     side: 'black',
     sources: [study('Kampf')],
     variations: [],
+    early: [],
     lines: [line(['e4'])],
   },
   slav: {
@@ -55,6 +68,7 @@ const INDEX = {
     side: 'black',
     sources: [study('Matkun')],
     variations: [],
+    early: [],
     lines: [line(['d4', 'd5', 'c4'], ['a'])],
   },
   'anti-london': {
@@ -62,6 +76,7 @@ const INDEX = {
     side: 'black',
     sources: [study('Cold')],
     variations: [],
+    early: [],
     lines: [line(['d4', 'd5', 'Bf4'], ['b']), line(['d4', 'd5', 'Nf3'])],
   },
   london: {
@@ -69,6 +84,7 @@ const INDEX = {
     side: 'white',
     sources: [study('Enjoyer')],
     variations: [],
+    early: [],
     lines: [line(['d4'], ['c'])],
   },
 } as const;
@@ -260,7 +276,7 @@ describe('lessonIndex', () => {
       ...Object.fromEntries(
         lines.map((sans) => [
           keyAfter(...sans),
-          { ...lesson.positions[keyAfter(...sans)], variation },
+          { ...(lesson.positions[keyAfter(...sans)] ?? { moves: [] }), variation },
         ]),
       ),
     },
@@ -546,6 +562,76 @@ describe('lessonOf', () => {
     expect(lessonOf(INDEX, 'black', uciLine('c4'))).toBeUndefined();
     expect(lessonOf(INDEX, 'black', [])).toBeUndefined();
     expect(lessonOf(INDEX, 'white', uciLine('d4', 'd5', 'c4'))).toBe('london');
+  });
+});
+
+describe('guidesOf', () => {
+  const guides = (index: LessonIndex, side: Color, ...sans: string[]) =>
+    guidesOf(index, side, uciLine(...sans)).map(({ id, ply }) => `${id} ${ply}`);
+
+  it("goes on in another lesson where a line's moves lead to a position only that one has", () => {
+    expect(guides(MEETING_INDEX, 'white', ...MEETING_LINE)).toEqual([
+      'boden-kieseritzky 0',
+      'italian 6',
+    ]);
+    // In the usual order it was never in the other.
+    expect(guides(MEETING_INDEX, 'white', 'e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6')).toEqual([
+      'italian 0',
+    ]);
+    // A position no lesson has leaves the game in the one it was in.
+    expect(guides(MEETING_INDEX, 'white', 'e4', 'e5', 'Nf3', 'Nf6', 'a3')).toEqual([
+      'boden-kieseritzky 0',
+    ]);
+    // Each lesson is its own side's.
+    expect(guides(MEETING_INDEX, 'black', ...MEETING_LINE)).toEqual([]);
+  });
+
+  it('stays in a guide for as long as it has moves, whichever others do', () => {
+    const both = guideLesson('boden-kieseritzky', 'white', [
+      'e4',
+      'e5',
+      'Nf3',
+      'Nf6',
+      'Bc4',
+      'Nc6',
+      'd3',
+    ]);
+    const index = lessonIndex([MEETING_LESSONS.italian, both]);
+    expect(guides(index, 'white', 'e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'd3')).toEqual([
+      'boden-kieseritzky 0',
+    ]);
+    expect(guides(index, 'white', ...MEETING_LINE)).toEqual(['boden-kieseritzky 0', 'italian 7']);
+  });
+
+  it('picks a lesson whose position the first moves reach by no line of it', () => {
+    const french = guideLesson('french', 'black', ['e4', 'e6', 'd4', 'd5']);
+    const index = lessonIndex([french, FIXTURE_LESSONS.slav, FIXTURE_LESSONS['anti-london']]);
+    const line = ['d4', 'e6', 'e4', 'd5'];
+    expect(guides(index, 'black', ...line)).toEqual(['french 3']);
+    expect(lessonOf(index, 'black', uciLine(...line))).toBe('french');
+    expect(lessonOf(index, 'black', uciLine(...line), 2)).toBeUndefined();
+    expect(pickingMoves(index, 'black', uciLine(...line))).toBe(3);
+  });
+
+  it("names a position's lesson by its place in the line", () => {
+    const at = (ply: number) => lessonOf(MEETING_INDEX, 'white', uciLine(...MEETING_LINE), ply);
+    expect([5, 6, 8].map(at)).toEqual(['boden-kieseritzky', 'italian', 'italian']);
+  });
+
+  it('joins every order of the shipped Italian, and keeps each shipped line in its own lesson', () => {
+    const shipped: LessonIndex = INDEX_FILE as LessonIndex<string>;
+    expect(guides(shipped, 'white', 'e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6')).toEqual([
+      'boden-kieseritzky 0',
+      'italian 6',
+    ]);
+    expect(guides(shipped, 'white', 'e4', 'e5', 'Bc4', 'Nf6', 'Nf3', 'Nc6').at(-1)).toMatch(
+      /^italian /,
+    );
+    for (const [id, { side, lines, variations }] of Object.entries(shipped)) {
+      for (const { moves } of [...lines, ...variations]) {
+        expect([id, guidesOf(shipped, side, moves).map((guide) => guide.id)]).toEqual([id, [id]]);
+      }
+    }
   });
 });
 

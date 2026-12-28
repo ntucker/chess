@@ -142,7 +142,6 @@ import {
   isPositionNote,
   type LandedTrap,
   type LessonView,
-  type NoteFrom,
   type Preview,
   previewedCandidate,
   previewedOpportunity,
@@ -235,10 +234,9 @@ export interface Guidance {
   readonly preview?: Preview;
   /**
    * The idea card's notes: the preview's while a move is previewed. In
-   * Practice the last may be from earlier cards (`freedNotes`), with the move
-   * each was on (`onMove`).
+   * Practice the last may be from earlier cards (`freedNotes`).
    */
-  readonly notes: readonly (ShownNote & NoteFrom)[];
+  readonly notes: readonly ShownNote[];
   /**
    * Of those notes, the ones the learner can point at: those about the
    * position on the board (`shownKey`) whose ideas draw.

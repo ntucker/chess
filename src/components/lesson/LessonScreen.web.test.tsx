@@ -22,6 +22,7 @@ jest.mock('@/components/OpponentPicker', () => ({
 jest.mock('./useOpeningsGame', () => ({
   useOpeningsGame: () => ({
     store: [{ moves: [], ply: 0 }, () => {}],
+    guiding: { guides: [], at: -1 },
     lesson: undefined,
     side: 'black',
     pending: false,
