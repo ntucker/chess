@@ -29,6 +29,7 @@ import {
   type LessonPosition,
   type PositionKey,
   ratingBandIndex,
+  RISKS,
   type SetupMove,
   type SetupNode,
   type Uci,
@@ -127,8 +128,11 @@ export const mainCandidate = (candidates: readonly Candidate[]): Candidate | und
  * The guide's moves at `key`, most played in `band` first (an index into
  * `LessonMove.games`). Moves without counts follow those with counts; ties,
  * and moves without counts, keep the file's order, which puts the main line
- * first. Empty unless `key` is inside the guide. On the opponent's turn the
- * rare ones are marked and come last (`rareLast`).
+ * first. Where the guide offers several book moves and rates the risk of each,
+ * the safest comes first whatever is played: in the Tennison Gambit after
+ * 3...Nf6, the safe 4.Bc4 before the sharp 4.d3, which club players choose
+ * three times as often. Empty unless `key` is inside the guide. On the
+ * opponent's turn the rare ones are marked and come last (`rareLast`).
  *
  * Against a person, `theirs` are the moves they played at `key`, most played
  * first, on the opponent's turn: where there are any they come first, the
@@ -166,7 +170,19 @@ function theirsFirst(
   return [...played, ...unplayed];
 }
 
-/** The guide's moves at `key`, its position `pos`, most played in `band` first (`candidates`). */
+/**
+ * Each move's place by risk where a position offers a choice of book moves
+ * and the study rates them all: safest first, then the moves that aren't book
+ * ones. Elsewhere all share one place, since a move the study left unrated
+ * can't be compared.
+ */
+function riskOrder({ moves }: LessonPosition): (move: LessonMove) => number {
+  const choices = moves.filter(({ book }) => book);
+  if (choices.length < 2 || !choices.every(({ risk }) => risk)) return () => 0;
+  return (move) => (move.book && move.risk ? RISKS.indexOf(move.risk) : RISKS.length);
+}
+
+/** The guide's moves at `key`, its position `pos`, by `riskOrder`, then most played in `band` first. */
 function guideCandidates(
   lesson: Lesson,
   key: PositionKey,
@@ -190,9 +206,10 @@ function guideCandidates(
       sharedBy: estimated && maia,
     };
   });
+  const byRisk = riskOrder(entry);
   // Shares at one position share a denominator, so this is by count. Array.sort is stable, so
   // equal counts keep the file's order.
-  return rows.sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
+  return rows.sort((a, b) => byRisk(a.move) - byRisk(b.move) || (b.share ?? -1) - (a.share ?? -1));
 }
 
 /**

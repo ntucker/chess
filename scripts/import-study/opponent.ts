@@ -38,6 +38,30 @@ export interface Walk {
   readonly open: readonly Step[];
 }
 
+/** The moves made at a position, each with its share of the games there. */
+export type MoveShares = (step: Step) => Promise<readonly (readonly [Uci, number])[]>;
+
+/**
+ * An opponent who plays each move that at least `least` of the games from the
+ * start reach, by the `shares` of the moves made at each position. The
+ * learner's moves count as certain, since the learner chooses them. A line
+ * ends where no move is reached that often. Make one for each `walk`. A
+ * position two move orders reach counts only the first one's games, since the
+ * walk asks once there.
+ */
+export function reachingOpponent(shares: MoveShares, least: number): Players['opponent'] {
+  /** The share of games reaching each line that ends in an opponent's move (UCI, space-separated). */
+  const reached = new Map<string, number>();
+  return async (step) => {
+    const before = reached.get(step.ucis.slice(0, -1).join(' ')) ?? 1;
+    const played = (await shares(step))
+      .map(([uci, share]) => [uci, before * share] as const)
+      .filter(([, reach]) => reach >= least);
+    for (const [uci, reach] of played) reached.set([...step.ucis, uci].join(' '), reach);
+    return played.map(([uci]) => uci);
+  };
+}
+
 /** The number of the learner's next move, at `ply` plies from the start or after. */
 export const nextLearnerMove = (side: Lesson['side'], ply: number) =>
   (side === 'white' ? Math.ceil(ply / 2) : Math.floor(ply / 2)) + 1;
