@@ -348,7 +348,7 @@ function checkMove(
   return legalAfter(pos, move.uci, path, report);
 }
 
-/** Checks the query and the sources `lesson`'s `popularity` names, as a lesson file may give them. */
+/** Checks the query `lesson`'s `popularity` names and the sources it must give with it. */
 function checkPopularity(lesson: Lesson, report: Report) {
   if (!lesson.popularity) return;
   const { ratingBands: bands, answered, unanswered, maia } = lesson.popularity;
