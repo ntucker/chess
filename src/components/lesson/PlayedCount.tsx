@@ -63,11 +63,14 @@ export function spokenPlayed(played: CountedShare): string | undefined {
 export const OnceMark = ({ played }: { readonly played?: CountedShare }) =>
   played && playedOnce(played) ? <DoubtMark tip={PLAYED_ONCE.tip} /> : null;
 
+/** How large `DoubtMark` is. */
+export const DOUBT_SIZE = 14;
+
 /** The mark of what rests on a single game of a person's, `tip` saying what. */
 export function DoubtMark({ tip }: { readonly tip: string }) {
   return (
     <Tip tip={tip}>
-      <DoubtIcon size={14} />
+      <DoubtIcon size={DOUBT_SIZE} />
     </Tip>
   );
 }

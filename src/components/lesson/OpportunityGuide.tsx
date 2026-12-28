@@ -39,7 +39,14 @@ import { fonts, lineHeightOf } from '@/theme/theme';
 
 import { ModelMark } from './IdeaCard';
 import { BEST_DEFENCE, MATE_MARK, Meters, spokenMeters } from './OpportunityMeters';
-import { DOUBT_TIPS, DoubtMark, OnceMark, playedText, spokenPlayed } from './PlayedCount';
+import {
+  DOUBT_SIZE,
+  DOUBT_TIPS,
+  DoubtMark,
+  OnceMark,
+  playedText,
+  spokenPlayed,
+} from './PlayedCount';
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
@@ -134,8 +141,8 @@ export function OpportunityGuide(props: Props) {
         <GuideTitle
           guide={{ name, entering: guide.entering }}
           spoken={meters && [...spokenMeters(meters), ...(doubt ? [DOUBT_TIPS[doubt]] : [])]}
+          mark={doubt && <DoubtMark tip={DOUBT_TIPS[doubt]} />}
         />
-        {doubt ? <DoubtMark tip={DOUBT_TIPS[doubt]} /> : null}
         {meters ? <Meters {...meters} meter={styles.meter} /> : null}
         {measure?.running ? (
           <Tip tip={MEASURING_TIP}>
@@ -344,28 +351,36 @@ interface Previewing {
 /**
  * An opportunity's title, as one header: "Opportunity" over its name (its
  * set-up's name in words, else its entering move in notation). It
- * takes the room its row leaves; `spoken` follows the name for a screen reader.
+ * takes the room its row leaves; `spoken` follows the name for a screen
+ * reader, and `mark` ends its first line, so the name keeps the whole width.
  */
 export function GuideTitle({
   guide,
   spoken = [],
+  mark,
 }: {
   readonly guide: Pick<Guide, 'name' | 'entering'>;
   readonly spoken?: readonly string[];
+  readonly mark?: ReactNode;
 }) {
   const name = guideName(guide);
   return (
-    <View
-      style={styles.title}
-      accessible
-      accessibilityRole="header"
-      accessibilityLabel={['Opportunity', name, ...spoken].join(', ')}
-    >
-      <Eyebrow numberOfLines={1}>Opportunity</Eyebrow>
-      {/* A name of a few words wraps rather than cut off beside the meters. */}
-      <Text role="headingSm" numberOfLines={2}>
-        {guide.name ?? <Notation>{name}</Notation>}
-      </Text>
+    <View style={styles.title}>
+      <View
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel={['Opportunity', name, ...spoken].join(', ')}
+      >
+        <Eyebrow numberOfLines={1} style={mark ? styles.marked : undefined}>
+          Opportunity
+        </Eyebrow>
+        {/* A name of a few words wraps rather than cut off beside the meters. */}
+        <Text role="headingSm" numberOfLines={2}>
+          {guide.name ?? <Notation>{name}</Notation>}
+        </Text>
+      </View>
+      {/* Beside the header, not in it, which screen readers take as one. */}
+      {mark ? <View style={styles.titleMark}>{mark}</View> : null}
     </View>
   );
 }
@@ -876,6 +891,14 @@ const styles = StyleSheet.create({
   guide: { gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38 },
   title: { flex: 1, minWidth: 0 },
+  marked: { paddingRight: DOUBT_SIZE + 4 },
+  titleMark: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    height: lineHeightOf('caption'),
+    justifyContent: 'center',
+  },
   idea: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   ideaText: { flex: 1, minWidth: 0 },
   meter: { width: 44, gap: 3 },

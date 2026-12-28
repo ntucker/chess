@@ -40,7 +40,7 @@ import { useSpokenHint } from '@/components/SpokenHint';
 import { HeadingTip, InfoMark, MaybeTip, Tip, TIPPED_TEXT } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
 import { NARROW_CSS_LOADS, NARROW_PX, spokenOnly } from '@/theme/narrow';
-import { type Density, useFontScale, useKeepInView } from '@/theme/Narrow';
+import { type Density, useKeepInView } from '@/theme/Narrow';
 import { fonts, lineHeightOf, monoWidth } from '@/theme/theme';
 import { touchPadding } from '@/theme/touch';
 import { toneColors } from '@/theme/drawingTones';
@@ -179,19 +179,15 @@ export function CandidateList({
   // Every row keeps room for a share once one has one, so the columns line up.
   const shareSlot = rows.some(({ share }) => share !== undefined);
   const compact = density === 'compact';
-  const fontScale = useFontScale();
-  // Counts are as wide as the longest there could be, so the bars line up too. A compact list
-  // has no bars: there larger text gets no more room than that, as the moves need it, and a
-  // count shrinks where its row has no more (`COUNT_TO_LINE`).
+  // Counts are as wide as the longest there could be, so the bars line up too. Larger text gets
+  // them no more room than that, as the moves need it: they shrink to it (`COUNT_TO_LINE`).
   const countLength = Math.max(
     0,
     ...rows.map(({ ofGames }) =>
       ofGames ? countText({ games: ofGames, of: ofGames }, compact).length : 0,
     ),
   );
-  const countWidth = countLength
-    ? monoWidth('caption', countLength) * (compact ? 1 : fontScale)
-    : undefined;
+  const countWidth = countLength ? monoWidth('caption', countLength) : undefined;
   const shownMarks = new Set(
     rows.map(({ candidate }) => marks.get(candidate.move.uci)).filter((mark) => mark !== undefined),
   );
@@ -596,7 +592,11 @@ function Row({
               style={[
                 styles.numbers,
                 styles.compact &&
-                  countWidth !== undefined && { minWidth: Math.max(COMPACT_SCORE, countWidth) },
+                  countWidth !== undefined && {
+                    minWidth: Math.max(COMPACT_SCORE, countWidth),
+                    // "0.0" close to "0/2" would read as one number.
+                    columnGap: COUNT_GAP,
+                  },
               ]}
             >
               {judged ? (
@@ -1163,7 +1163,7 @@ function ShareCell({
   readonly share?: number;
   readonly text?: string;
   readonly tip?: string;
-  /** The least width of a count, so that they line up. */
+  /** The width a count is given, so that they line up: a compact row's grows where there is room. */
   readonly countWidth?: number;
   /** The bar's color, the row's dot's. */
   readonly tone: string;
@@ -1192,7 +1192,10 @@ function ShareCell({
           tone="secondary"
           style={[
             styles.percent,
-            countWidth !== undefined && { minWidth: countWidth },
+            countWidth !== undefined &&
+              (styles.compact || NARROW_CSS_LOADS
+                ? { minWidth: countWidth }
+                : { width: countWidth }),
             tip && TIPPED_TEXT,
           ]}
           {...(countWidth !== undefined && COUNT_TO_LINE)}
@@ -1316,10 +1319,14 @@ const SHRINK_TO_LINE = NARROW_CSS_LOADS
   : ({ numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.55 } as const);
 
 /**
- * A person's count, the same, down to its size at normal text from the
- * largest, twice that: a compact row keeps it no more room than it takes there.
+ * The same for a person's count, which may shrink further: a row keeps it only
+ * the room it takes at normal text size, and Android's largest text is twice
+ * that, so it must fit at half its size, and a little under for rounding.
  */
 const COUNT_TO_LINE = NARROW_CSS_LOADS ? {} : { ...SHRINK_TO_LINE, minimumFontScale: 0.45 };
+
+/** Space between a compact row's score and a person's count. */
+const COUNT_GAP = 8;
 
 /** Space between a row's move and its badge. */
 const TITLE_GAP = 8;
