@@ -3,8 +3,10 @@
  * opponent plays? The opponent plays what their own lesson lists for them;
  * where it ends, every move club players commonly make (`SETTINGS`), and
  * Stockfish's move where too few of them reached the position or none of their
- * moves is common. A gap is a position on the learner's turn, before their
- * `SETTINGS.moves + 1`th move, where the learner's lesson has no book move.
+ * moves is common. An opponent with no lesson is club players throughout, each
+ * line followed while enough of their games reach it (`SETTINGS.reach`). A gap
+ * is a position on the learner's turn, before their `SETTINGS.moves + 1`th
+ * move, where the learner's lesson has no book move.
  *
  *   yarn cover-opponent <source> --measure   counts the gaps
  *   yarn cover-opponent <source>             writes scripts/import-study/sources/<source>.pgn
@@ -41,9 +43,17 @@ import { readCommand, runScript, UsageError } from './cli';
 import { chunks, claudeJson, MODELS, PARALLEL, pool } from './convert/claude';
 import { answersFile } from './jsonLines';
 import { refuseLegacyFiles } from './migrateAnswers';
-import { mergeTrees, pgnOf, type Step, walk } from './opponent';
+import {
+  mergeTrees,
+  type MoveShares,
+  pgnOf,
+  type Players,
+  reachingOpponent,
+  type Step,
+  walk,
+} from './opponent';
 import { lessonFile, ROOT } from './paths';
-import { lichessExplorer } from './popularity';
+import { type LichessExplorer, lichessExplorer } from './popularity';
 import { readLessonFile } from './register';
 import { nodeStockfish, type NodeStockfish } from './stockfish';
 
@@ -55,6 +65,11 @@ const SETTINGS = {
   share: 0.1,
   /** ...when at least this many games reached the position; else Stockfish's move stands in. */
   minGames: 30,
+  /**
+   * An opponent with no lesson plays each move that at least this share of the games from the
+   * start reaches, the learner's moves counting as certain.
+   */
+  reach: 0.015,
   /** The learner is answered through this move of theirs. */
   moves: 10,
   /** Engine moves this close to the best (in pawns) are left to Fable to pick from. */
@@ -66,7 +81,8 @@ const SETTINGS = {
 /** One generated source: the learner's lesson against the opponent's, from a start. */
 interface OpponentSource {
   readonly mine: string;
-  readonly theirs: string;
+  /** The opponent's lesson; without one, the opponent is club players (`SETTINGS.reach`). */
+  readonly theirs?: string;
   /** Moves both play first (SAN), up to where the opponent's choices begin. */
   readonly start: readonly string[];
   /** What Fable is told about the opponent's style. */
@@ -75,8 +91,9 @@ interface OpponentSource {
 
 /**
  * The opponents checked so far: one player who plays the Bowdler as White
- * (bc4-system) and the London Mirror as Black (albin). Each source's title and
- * credit live on its `committedPgn` entry in studies.ts.
+ * (bc4-system) and the London Mirror as Black (albin); and club players, for
+ * the common replies the gambits' guides skip. Each source's title and credit
+ * live on its `committedPgn` entry in studies.ts.
  */
 const OPPONENT_SOURCES: Readonly<Record<string, OpponentSource>> = {
   // Most of london-mirror.pgn's White moves came from a deeper search (full Stockfish, depth 18);
@@ -95,26 +112,51 @@ const OPPONENT_SOURCES: Readonly<Record<string, OpponentSource>> = {
     style:
       'The opponent plays an early Bc4 against everything (2.Bc4 here, often Bb3 and an early Qh5).',
   },
+  'tennison-replies': {
+    mine: 'tennison-gambit',
+    start: ['e4', 'd5'],
+    style: 'White gambits the e4 pawn with 2.Nf3 for quick development and an attack on f7.',
+  },
+  'leonhardt-replies': {
+    mine: 'leonhardt-gambit',
+    start: ['e4', 'd5'],
+    style:
+      'White gambits the b4 pawn against 3...Qa5 to gain time on the queen, and develops quickly against other replies.',
+  },
+  'blackmar-diemer-replies': {
+    mine: 'blackmar-diemer',
+    start: ['e4', 'd5'],
+    style: 'White gambits a pawn with f3 for open lines, quick development and a kingside attack.',
+  },
 };
 
 const lessonAt = (id: string) => readLessonFile(lessonFile(id));
 const picksFile = (source: string) =>
   join(ROOT, `scripts/import-study/answers/opponent-${source}-picks.jsonl`);
 
-/** The opponent's moves: their lesson's, else club players' common ones, else Stockfish's. */
-function opponentModel(theirs: Lesson, engine: NodeStockfish) {
-  const explorer = lichessExplorer({ asks: 'missing' });
-  return async ({ pos, ucis }: Step): Promise<readonly Uci[]> => {
-    const key = positionKey(pos);
+/** The moves of the band's club players; none where too few of their games reached the position. */
+const clubShares =
+  (explorer: LichessExplorer): MoveShares =>
+  async ({ pos }) => {
+    const counts = Object.entries((await explorer.ask(positionKey(pos), SETTINGS.band)).counts);
+    const games = counts.reduce((sum, [, n]) => sum + n, 0);
+    if (games < SETTINGS.minGames) return [];
+    return counts.map(([uci, n]) => [uci, moveShare(n, games) ?? 0]);
+  };
+
+/** An opponent with a lesson: its moves, else club players' common ones, else Stockfish's. */
+function lessonOpponent(
+  theirs: Lesson,
+  shares: MoveShares,
+  engine: NodeStockfish,
+): Players['opponent'] {
+  return async (step) => {
+    const key = positionKey(step.pos);
     const listed = theirs.positions[key]?.moves.map((move) => move.uci) ?? [];
     if (listed.length) return listed;
-    const counts = Object.entries((await explorer.ask(key, SETTINGS.band)).counts);
-    const games = counts.reduce((sum, [, n]) => sum + n, 0);
-    const common = counts
-      .filter(([, n]) => (moveShare(n, games) ?? 0) >= SETTINGS.share)
-      .map(([uci]) => uci);
-    if (games >= SETTINGS.minGames && common.length) return common;
-    const best = (await engine.evaluate(ucis, key)).lines[0]?.uci;
+    const common = (await shares(step)).filter(([, share]) => share >= SETTINGS.share);
+    if (common.length) return common.map(([uci]) => uci);
+    const best = (await engine.evaluate(step.ucis, key)).lines[0]?.uci;
     return best ? [best] : [];
   };
 }
@@ -220,19 +262,22 @@ async function main() {
   const source = OPPONENT_SOURCES[name];
   refuseLegacyFiles();
   const mine = lessonAt(source.mine);
-  const theirs = lessonAt(source.theirs);
+  const theirs = source.theirs ? lessonAt(source.theirs) : undefined;
   const engine = await nodeStockfish(APP_SEARCH);
+  const shares = clubShares(lichessExplorer({ asks: 'missing' }));
   const filler = measure ? undefined : gapFiller(name, mine, source.style, engine);
   const { tree, learnerTurns, open } = await walk(source.start, {
     learner: mine,
     moves: SETTINGS.moves,
-    opponent: opponentModel(theirs, engine),
+    opponent: theirs
+      ? lessonOpponent(theirs, shares, engine)
+      : reachingOpponent(shares, SETTINGS.reach),
     answer: filler?.fill ?? (async (steps) => steps.map(() => undefined)),
   });
   engine.stop();
 
   console.log(
-    `${mine.id} against ${theirs.id}, through ${mine.side}'s move ${SETTINGS.moves}: ${learnerTurns} positions on ${mine.side}'s turn, ${open.length} with no book move`,
+    `${mine.id} against ${theirs?.id ?? 'club players'}, through ${mine.side}'s move ${SETTINGS.moves}: ${learnerTurns} positions on ${mine.side}'s turn, ${open.length} with no book move`,
   );
   for (const { line } of open) console.log(`  ${line.join(' ')}`);
   if (!filler) return;
