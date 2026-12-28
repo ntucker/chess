@@ -412,7 +412,7 @@ function setupOpportunity(
   const worth =
     measured &&
     (setupWorth(measured, LIMITS.minPayoff) ??
-      // Without a gain: knowing it adds nothing.
+      // It shows no gain, since knowing it gains nothing.
       (lesson.positions[key].byPerson && measured));
   if (measured && !worth) return undefined;
   return {

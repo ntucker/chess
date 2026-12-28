@@ -3,6 +3,8 @@ import { describe, expect, it } from '@jest/globals';
 import { makeUci } from 'chessops/util';
 
 import { parsePositionKey } from '@/game/replay';
+import { personLesson } from '@/profile/lesson';
+import { game } from '@/profile/profile.fixture';
 
 import type { Lesson, PositionKey } from './lesson';
 import { impliedEnds } from './impliedEnds';
@@ -17,6 +19,7 @@ import {
   WITH_RARE,
   withMoves,
 } from './lesson.fixture';
+import { BC5 } from './opportunityGuide.fixture';
 import {
   bookLabel,
   bookMoves,
@@ -31,6 +34,7 @@ import {
   guideMove,
   entryWithMoves,
   lineKeys,
+  lineLeft,
   lineVariation,
   lineVariationId,
   nameWithin,
@@ -505,5 +509,20 @@ describe('lineKeys', () => {
     expect(keys).toHaveLength(3);
     expect(keys[2]).toBe(keyAfter('e4', 'c6'));
     expect(keys[0]).toBe('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -');
+  });
+});
+
+describe('lineLeft', () => {
+  it("says where a line leaves a person's games", () => {
+    const stafford = readShippedLesson('stafford');
+    const his = personLesson(
+      stafford,
+      ['Be2', 'Be2'].map((san) => game('white', ...BC5, san)),
+    );
+    expect(lineLeft(his, uciLine(...BC5, 'Be2'))).toBeUndefined();
+    expect(lineLeft(his, uciLine(...BC5, 'Bg5'))).toEqual({ ply: BC5.length, games: 2 });
+    // The learner's own move left them, or nobody's games are counted.
+    expect(lineLeft(his, uciLine('e4', 'c5', 'Nf3'))).toBeUndefined();
+    expect(lineLeft(stafford, uciLine(...BC5, 'Bg5'))).toBeUndefined();
   });
 });

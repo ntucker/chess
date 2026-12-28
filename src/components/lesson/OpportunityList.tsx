@@ -27,6 +27,7 @@ import {
   type OpportunityRows,
 } from '@/lesson/opportunityList';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
+import { personCount } from '@/lesson/share';
 import type { SetupPreview } from '@/lesson/view';
 import { type OwnSetup, type SavedSetup, sourceId, sourceShares } from '@/opportunity/saved';
 import { bandRatings } from '@/lichess/explorer';
@@ -457,7 +458,7 @@ function doubtOf({ mistake, left }: OpportunityRow): keyof typeof DOUBTS | undef
   if (left) return left.games === 1 ? 'passedOnce' : undefined;
   if (!mistake) return undefined;
   if (playedOnce(mistake)) return 'fellOnce';
-  return mistake.ofGames === 1 ? 'passedOnce' : undefined;
+  return personCount(mistake)?.of === 1 ? 'passedOnce' : undefined;
 }
 
 /** What pressing a row that opens a guide does, for screen readers. */

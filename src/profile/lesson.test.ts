@@ -4,7 +4,6 @@ import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixtu
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { type GuideReply, opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
-import { lineLeft } from '@/lesson/select';
 import { personCount } from '@/lesson/share';
 
 import { personLesson } from './lesson';
@@ -55,15 +54,6 @@ describe('personLesson', () => {
     // From the position before their fifth move, which two games of three play on with 5.d3.
     const lesson = personLesson(STAFFORD, [toTrap, toTrap, other]);
     expect(setupIn(lesson, uciLine(...START))!.reach).toBeCloseTo(2 / 3, 5);
-  });
-
-  it('says where a line leaves their games', () => {
-    const lesson = personLesson(STAFFORD, after('Be2', 'Be2'));
-    expect(lineLeft(lesson, uciLine(...BC5, 'Be2'))).toBeUndefined();
-    expect(lineLeft(lesson, uciLine(...BC5, 'Bg5'))).toEqual({ ply: BC5.length, games: 2 });
-    // The learner's own move left them, or nobody's games are counted.
-    expect(lineLeft(lesson, uciLine('e4', 'c5', 'Nf3'))).toBeUndefined();
-    expect(lineLeft(STAFFORD, uciLine(...BC5, 'Bg5'))).toBeUndefined();
   });
 
   it('keeps the counts of the band where they have no game', () => {
