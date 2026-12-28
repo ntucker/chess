@@ -45,9 +45,9 @@ export type MoveShares = (step: Step) => Promise<readonly (readonly [Uci, number
  * An opponent who plays each move that at least `least` of the games from the
  * start reach, by the `shares` of the moves made at each position. The
  * learner's moves count as certain, since the learner chooses them. A line
- * ends where no move is reached that often. For one `walk`: that asks once at
- * each position, so a position two move orders reach counts the games of the
- * first alone.
+ * ends where no move is reached that often. Make one for each `walk`. A
+ * position two move orders reach counts only the first one's games, since the
+ * walk asks once there.
  */
 export function reachingOpponent(shares: MoveShares, least: number): Players['opponent'] {
   /** The share of games reaching each line that ends in an opponent's move (UCI, space-separated). */

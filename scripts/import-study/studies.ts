@@ -2399,7 +2399,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           url: 'https://lichess.org/study/3Jro9JCA',
         },
         ...onlyChapters(ANACAMPSEROTE_BLACKMAR_CHAPTERS),
-        // Only 2...d5 is answered there, which few games play, yet 1...Nc6 would pick the lesson.
+        // It answers only 2...d5 there, which few games play, yet the app would open this lesson at 1...Nc6.
         leave: ['e4 Nc6'],
       },
       {
