@@ -17,7 +17,8 @@ export const PLAYED_ONCE = {
   tip: 'Played in only one of their games, so next time they may play something else',
 } as const;
 
-const playedOnce = (share: CountedShare) => personCount(share)?.games === 1;
+/** Whether the person played against played a move in one game only. */
+export const playedOnce = (share: CountedShare) => personCount(share)?.games === 1;
 
 /** How often a move is played, for a row with little room: "36%" of a band's games, "3/9" of a person's. */
 export function playedText(played: CountedShare): string | undefined {

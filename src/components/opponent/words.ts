@@ -1,4 +1,7 @@
-import type { Color } from '@/game/replay';
+import { type Color, lineSans, numberedMove, opposite } from '@/game/replay';
+import type { Lesson, Uci } from '@/lesson/lesson';
+import { lineLeft } from '@/lesson/select';
+import { gameCountText } from '@/lesson/share';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
 import { pastTheirGames } from '@/profile/opponent';
 import type { ProfileGames } from '@/profile/profile';
@@ -28,4 +31,25 @@ export function describePerson(
   const whose = theirMoves(profile, side, line);
   const { lead, style } = describeOpponent(opponent);
   return { name: profile.name, lead: `${whose} ${lead.toLowerCase()}`, style: `${whose} ${style}` };
+}
+
+/**
+ * Why none of `person`'s games counts in `lesson`, as they play it
+ * (`personLesson`), after `line`, where none does, and that `players` count
+ * instead: "Ned plays 2.Nf3 in none of their 92 games. These count Lichess
+ * players rated 1800–1999."
+ */
+export function noneCounted(
+  person: ProfileGames,
+  lesson: Lesson,
+  line: readonly Uci[],
+  players: string | undefined,
+): string | undefined {
+  const left = lineLeft(lesson, line);
+  const past = person.games.length && pastTheirGames(person, opposite(lesson.side), line);
+  if (!left && !past) return undefined;
+  const why = left
+    ? `${person.name} plays ${numberedMove(lineSans(line)[left.ply], left.ply + 1)} in ${gameCountText({ games: 0, of: left.games })}.`
+    : `None of ${person.name}'s games gets here.`;
+  return players ? `${why} These count ${players}.` : why;
 }

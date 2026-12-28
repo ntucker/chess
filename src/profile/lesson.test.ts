@@ -4,9 +4,10 @@ import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixtu
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { type GuideReply, opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
+import { lineLeft } from '@/lesson/select';
 import { personCount } from '@/lesson/share';
 
-import { lineLeft, personLesson } from './lesson';
+import { personLesson } from './lesson';
 import { game } from './profile.fixture';
 
 const STAFFORD = readShippedLesson('stafford');

@@ -14,7 +14,6 @@ import {
   savedOutline,
 } from '@/opportunity/saved';
 import type { ReplySource } from '@/opportunity/walk';
-import { type LineLeft, lineLeft } from '@/profile/lesson';
 import type { Mark, MarkedPositions } from '@/progress/progress';
 
 import type { Lesson, PositionKey, Uci } from './lesson';
@@ -27,6 +26,7 @@ import {
   setupMeters,
 } from './opportunities';
 import { type GuideOutline, guideOutline } from './opportunityGuide';
+import { type LineLeft, lineLeft } from './select';
 import type { CountedShare } from './share';
 import type { SetupPreview } from './view';
 

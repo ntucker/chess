@@ -15,11 +15,9 @@ import type {
   SetupMeasure,
   SetupMove,
   SetupNode,
-  Uci,
 } from '@/lesson/lesson';
-import { lineKeys } from '@/lesson/select';
 import { setupTree } from '@/lesson/setupTree';
-import { bandShare, moveGames, positionGames } from '@/lesson/share';
+import { bandShare } from '@/lesson/share';
 import { positionHash } from '@/progress/progress';
 
 import { gamesIn, gamesOf, type PlayedMove, playedMoves } from './moves';
@@ -76,27 +74,6 @@ function countGames(lesson: Lesson, games: readonly ProfileGame[]): Lesson {
     if (setup !== entry.setup) theirs.positions[key] = { ...entry, setup };
   }
   return theirs;
-}
-
-/** Where a line leaves a person's games: they moved there, and never as the line does. */
-export interface LineLeft {
-  /** The move they never played, by its place in the line. */
-  readonly ply: number;
-  /** How many of their games were in the position. */
-  readonly games: number;
-}
-
-/** Where `line`, from the start of `lesson` as a person plays it (`personLesson`), first leaves their games, if it does. */
-export function lineLeft(lesson: Lesson, line: readonly Uci[]): LineLeft | undefined {
-  const keys = lineKeys(line);
-  for (const [ply, uci] of line.entries()) {
-    const entry = lesson.positions[keys[ply]];
-    if (!entry?.byPerson) continue;
-    const move = entry.moves.find((played) => played.uci === uci);
-    // Their games count alike in every band.
-    if (!move || !moveGames(move, 0)) return { ply, games: positionGames(entry, 0)! };
-  }
-  return undefined;
 }
 
 /** An entry, at the position of a `positionHash`, counting the person's games alone; the entry itself where none is from there. */

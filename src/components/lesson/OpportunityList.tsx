@@ -26,7 +26,6 @@ import {
   opportunityRows,
   type OpportunityRows,
 } from '@/lesson/opportunityList';
-import { personCount } from '@/lesson/share';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
 import { type OwnSetup, type SavedSetup, sourceId, sourceShares } from '@/opportunity/saved';
@@ -42,7 +41,7 @@ import { plural } from '@/words';
 import { GuideCaption, spokenCause, STOPPED_SHORT } from './OpportunityGuide';
 import { COLUMNS, MATE_MARK, Meters, metersRow, spokenMeters } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
-import { DoubtMark, PLAYED_ONCE, spokenPlayed } from './PlayedCount';
+import { DoubtMark, PLAYED_ONCE, playedOnce, spokenPlayed } from './PlayedCount';
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
@@ -444,16 +443,21 @@ function ColumnHeads({ styles }: { readonly styles: Styles }) {
 /** No rows, the same each render. */
 const NONE: readonly LessonRow[] = [];
 
-/** Said of a row that a person's only game from there passed by. */
-const OTHER_ONCE =
-  'They played something else in their only game from there, so next time they may play into this';
+/** Why a row is in doubt, resting on a single game of the person played against, as its mark says. */
+const DOUBTS = {
+  /** They fell for it in one game. */
+  fellOnce: PLAYED_ONCE.tip,
+  /** Their only game from there went past it. */
+  passedOnce:
+    'They played something else in their only game from there, so next time they may play into this',
+} as const;
 
-/** What of a row rests on a single game of the person played against, as its mark says; undefined where nothing does. */
-function doubtOf({ mistake, left }: OpportunityRow): string | undefined {
-  if (left) return left.games === 1 ? OTHER_ONCE : undefined;
-  const count = mistake && personCount(mistake);
-  if (count?.games === 1) return PLAYED_ONCE.tip;
-  return count?.of === 1 ? OTHER_ONCE : undefined;
+/** What of a row a single game leaves in doubt (`DOUBTS`), if any. */
+function doubtOf({ mistake, left }: OpportunityRow): keyof typeof DOUBTS | undefined {
+  if (left) return left.games === 1 ? 'passedOnce' : undefined;
+  if (!mistake) return undefined;
+  if (playedOnce(mistake)) return 'fellOnce';
+  return mistake.ofGames === 1 ? 'passedOnce' : undefined;
 }
 
 /** What pressing a row that opens a guide does, for screen readers. */
@@ -482,7 +486,8 @@ type RowActions = Pick<
  * previewed anew. A saved or found set-up's bookmark, beside it, forgets or
  * saves it; every row keeps the bookmark's room, so the meters line up down
  * the list. An opportunity the person played against never plays into is dimmed,
- * like a move they never play in the candidate list.
+ * like a move they never play in the candidate list, unless a single game says
+ * so (`doubtOf`).
  */
 function Row({
   row,
@@ -540,7 +545,8 @@ function Row({
           outline ? spokenCause(outline) : leadIn,
           ...spokenMeters(meters),
           mistake?.ofGames !== undefined && `mistake played in ${spokenPlayed(mistake)}`,
-          doubt === OTHER_ONCE && doubt,
+          // The count says the other aloud (`spokenPlayed`).
+          doubt === 'passedOnce' && DOUBTS[doubt],
           mates && 'punished with mate',
           mark && SPOKEN_MARKS[mark],
         ]
@@ -567,7 +573,7 @@ function Row({
               <Text
                 role="body"
                 numberOfLines={2}
-                tone={left && left.games > 1 ? 'secondary' : undefined}
+                tone={left && !doubt ? 'secondary' : undefined}
                 style={STATIC.shrink}
               >
                 {name ?? <Notation>{move}</Notation>}
@@ -593,7 +599,7 @@ function Row({
                 </Text>
               ) : null}
             </View>
-            {doubt ? <DoubtMark tip={doubt} /> : null}
+            {doubt ? <DoubtMark tip={DOUBTS[doubt]} /> : null}
           </View>
         </View>
       </Pressable>

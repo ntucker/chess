@@ -92,7 +92,7 @@ export interface SetupOpportunity {
   readonly reach?: number;
   /** The share of its lines that end above the baseline (`setupTrapped`), where scored. */
   readonly trapped?: number;
-  /** `payoff` ÷ `trapped`, where scored. */
+  /** `payoff` ÷ `trapped`, where scored and worth setting (`setupWorth`). */
   readonly gain?: number;
   /** The expected score where its lines end, over the higher of the board's and the before position's (`setupPayoff`). */
   readonly payoff?: number;
@@ -411,7 +411,9 @@ function setupOpportunity(
   const measured = band === undefined ? undefined : setupMeasured(lesson, band, key, before, board);
   const worth =
     measured &&
-    (setupWorth(measured, LIMITS.minPayoff) ?? (lesson.positions[key].byPerson && measured));
+    (setupWorth(measured, LIMITS.minPayoff) ??
+      // Without a gain: knowing it adds nothing.
+      (lesson.positions[key].byPerson && measured));
   if (measured && !worth) return undefined;
   return {
     key,

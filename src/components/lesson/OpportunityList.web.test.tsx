@@ -156,7 +156,6 @@ function mount(props: Partial<Props>) {
               line={BOARD}
               progress={UNTOUCHED}
               players="Lichess players rated 1400–1599"
-
               onOpen={() => {}}
               onGuide={() => {}}
               onPreview={() => {}}
@@ -308,8 +307,8 @@ describe('OpportunityList', () => {
     expect(text({ person: 'Ned' })).toContain(
       'against Ned, by their own games and, where they have none, Lichess players rated 1400–1599',
     );
-    const unmet = text({ person: 'Ned', unmet: 'Ned never plays 1...e5 (0 of 12 games).' });
-    expect(unmet).toContain('Ned never plays 1...e5');
+    const unmet = text({ person: 'Ned', unmet: 'Ned plays 1...e5 in none of their 12 games.' });
+    expect(unmet).toContain('Ned plays 1...e5');
     expect(unmet).not.toContain('by their own games');
   });
 

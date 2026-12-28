@@ -28,7 +28,7 @@ import {
   type VariationId,
 } from './lesson';
 import { guideKnows, impliedEnds } from './impliedEnds';
-import { bandShare, bandShares } from './share';
+import { bandShare, bandShares, moveGames, positionGames } from './share';
 
 /**
  * The guide's entry at `key` when it has moves there (the position is inside
@@ -281,6 +281,27 @@ export function bookMoves(
   keys: readonly PositionKey[] = lineKeys(line),
 ): BookLabels {
   return line.map((uci, n) => bookLabel(guideMove(lesson, keys[n], uci)));
+}
+
+/** Where a line leaves a person's games: they moved there, and never as the line does. */
+export interface LineLeft {
+  /** The move they never played, by its place in the line. */
+  readonly ply: number;
+  /** How many of their games were in the position. */
+  readonly games: number;
+}
+
+/** Where `line` first leaves the games of the person whose counts `lesson` has (`personLesson`), if it does. */
+export function lineLeft(lesson: Lesson, line: readonly Uci[]): LineLeft | undefined {
+  const keys = lineKeys(line);
+  for (const [ply, uci] of line.entries()) {
+    const entry = lesson.positions[keys[ply]];
+    if (!entry?.byPerson) continue;
+    const move = guideMove(lesson, keys[ply], uci);
+    // Their games count alike in every band.
+    if (!move || !moveGames(move, 0)) return { ply, games: positionGames(entry, 0)! };
+  }
+  return undefined;
 }
 
 /** The guide's book moves at `key`, each with its `bookLabel`. */
