@@ -13,7 +13,7 @@ import { importedGame, paceOf, splitPgn, startedAt } from '@/import/game';
 import { lichessPlayerPgn } from '@/lichess/games';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { positionHash } from '@/progress/progress';
-import { answeredWithout } from '@/sites/answer';
+import { SiteFailure } from '@/sites/answer';
 
 import {
   type LoadedSpan,
@@ -132,8 +132,9 @@ async function askChesscom(name: string, ask: Ask): Promise<Page> {
       : starts.findLastIndex((start) => start < (ask.before ?? Infinity));
   if (index < 0) return { games: [], covers: undefined, last: true };
   const pgns = await chesscomMonthPgns(months[index]).catch((error: unknown) => {
-    // A month chess.com can't send is passed over, or it would hold back all beyond it.
-    if (!answeredWithout(error)) throw error;
+    // A month chess.com no longer has is passed over, or it would hold back all
+    // beyond it. Any other failure may pass, so the page is asked for again.
+    if (!(error instanceof SiteFailure && error.status === 404)) throw error;
     return [];
   });
   const read = await readGames(pgns, name);

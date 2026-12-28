@@ -37,16 +37,18 @@ export function readStorage(key: string) {
 }
 
 /**
- * Calls `onChange` whenever another tab saves under `key` (the web's
- * `storage` event; native has one window), and returns how to stop. What that
- * tab saved replaces anything this visit could not save there.
+ * Calls `onChange` whenever another tab saves under `key`, or under any key
+ * that starts with it where it ends in `/`, with the key saved under (the
+ * web's `storage` event; native has one window), and returns how to stop.
+ * What that tab saved replaces anything this visit could not save there.
  */
-export function subscribeStorage(key: string, onChange: () => void) {
+export function subscribeStorage(key: string, onChange: (saved: string) => void) {
   if (process.env.EXPO_OS !== 'web') return () => {};
-  const onStorage = (event: StorageEvent) => {
-    if (event.key !== key) return;
-    unsaved.delete(key);
-    onChange();
+  const covers = (saved: string) => (key.endsWith('/') ? saved.startsWith(key) : saved === key);
+  const onStorage = ({ key: saved }: StorageEvent) => {
+    if (saved === null || !covers(saved)) return;
+    unsaved.delete(saved);
+    onChange(saved);
   };
   window.addEventListener('storage', onStorage);
   return () => window.removeEventListener('storage', onStorage);

@@ -7,7 +7,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { OpponentPicker } from '@/components/OpponentPicker';
-import { parseProfile } from '@/profile/profile';
+import { parseProfile, profileText } from '@/profile/profile';
+import { ProfilesSync } from '@/resources/profiles';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
@@ -29,6 +30,8 @@ const pgns = (count: number) =>
 /** What fetching gives; jsdom has no Response of its own. */
 const answered = (body: string, status = 200) =>
   ({ ok: status < 400, status, text: async () => body }) as Response;
+
+const managers = () => [new ProfilesSync(), ...getDefaultManagers()];
 
 let root: Root | undefined;
 let host: HTMLElement;
@@ -54,7 +57,7 @@ beforeEach(async () => {
   root = createRoot(host);
   await act(async () =>
     root!.render(
-      <DataProvider managers={getDefaultManagers}>
+      <DataProvider managers={managers}>
         <SilkProvider theme={themes.dark}>
           <SettingsProvider>
             <OpponentPicker />
@@ -168,6 +171,18 @@ describe('ProfileChoice', () => {
     expect(popover()!.textContent).toContain('0 games');
     await pass(15_000);
     expect(popover()!.textContent).toContain('5 games');
+  });
+
+  it('shows the games another tab loaded', async () => {
+    pages = [() => answered(pgns(5).join(''))];
+    await pickNed();
+    const ned = saved()!;
+    const older = ned.games.map((game) => ({ ...game, at: game.at - 100 }));
+    const text = profileText({ ...ned, games: [...ned.games, ...older] });
+    localStorage.setItem('profile/lichess/ned', text);
+    const event = new StorageEvent('storage', { key: 'profile/lichess/ned' });
+    await act(async () => window.dispatchEvent(event));
+    expect(popover()!.textContent).toContain('10 games');
   });
 
   it('keeps the focus on the choice when what had it goes away', async () => {

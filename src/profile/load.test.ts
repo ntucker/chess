@@ -187,14 +187,14 @@ describe('loading from chess.com', () => {
   const API = 'https://api.chess.com/pub/player/erik/games';
   const day = (text: string) => Date.parse(`${text}T12:00:00Z`) / 1000;
   /** chess.com with a game on each of `days` (`2026-03-05`), but not the months `lost`. */
-  function chesscom(days: string[], lost: string[] = []) {
+  function chesscom(days: string[], lost: string[] = [], failure = 404) {
     const months = [...new Set(days.map((date) => date.slice(0, 7).replace('-', '/')))].sort();
     return serve(({ href }) => {
       if (href.endsWith('/archives')) {
         return JSON.stringify({ archives: months.map((month) => `${API}/${month}`) });
       }
       const month = months.find((name) => href.includes(name))!;
-      if (lost.includes(month)) return 500;
+      if (lost.includes(month)) return failure;
       const games = days.filter((date) => date.replace('-', '/').startsWith(month));
       return JSON.stringify({ games: games.map((date) => ({ pgn: pgn(day(date)) })) });
     });
@@ -226,5 +226,10 @@ describe('loading from chess.com', () => {
   it('passes over a month chess.com has lost', async () => {
     chesscom(['2026-01-05', '2026-02-05', '2026-03-05'], ['2026/02']);
     expect((await load(HIM)).profile.games).toHaveLength(2);
+  });
+
+  it("stops at a month chess.com can't send now, rather than take it as read", async () => {
+    chesscom(['2026-01-05', '2026-02-05'], ['2026/02'], 500);
+    await expect(load(HIM)).rejects.toHaveProperty('status', 500);
   });
 });

@@ -18,8 +18,13 @@ import {
 import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
+import { StorageSync } from './storageSync';
+
+/** What each person's games are kept under. */
+const PROFILES = storageKey('profile/');
+
 /** Where a person's games are kept (`profileText`): a page of one's leaves the others' alone. */
-const keyOf = (id: ProfileId) => storageKey(`profile/${profileKey(id)}`);
+const keyOf = (id: ProfileId) => `${PROFILES}${profileKey(id)}`;
 
 /** When the app opened: each visit looks once for a person's newer games (`nextAsk`). */
 const OPENED = Date.now();
@@ -41,8 +46,10 @@ export class Profile extends Entity implements ProfileGames {
   static key = 'Profile';
 }
 
-/** `id`'s games as the device has them now, which another tab may have changed. */
-const saved = (id: ProfileId) => parseProfile(readStorage(keyOf(id)) ?? '');
+/** The games kept under `key` now, which another tab may have changed. */
+const savedUnder = (key: string) => parseProfile(readStorage(key) ?? '');
+
+const saved = (id: ProfileId) => savedUnder(keyOf(id));
 
 /** Keeps `profile` on the device, and answers with it. */
 const save = (profile: ProfileGames) => {
@@ -81,6 +88,21 @@ export const wantMoreGames = new Endpoint(
   },
   { schema: Profile, sideEffect: true, name: 'wantMoreGames' },
 );
+
+/**
+ * Takes in the games another tab loads, so each tab plays from all of them
+ * (`StorageSync`). A person it removes needs nothing: the settings, which tabs
+ * share too, no longer name them.
+ */
+export class ProfilesSync extends StorageSync {
+  constructor() {
+    super(PROFILES, (controller, key) => {
+      const profile = savedUnder(key);
+      if (!profile) return;
+      controller.setResponse(getProfile, { site: profile.site, name: profile.name }, profile);
+    });
+  }
+}
 
 /** A page of a person's games to ask their site for. */
 interface ProfilePage extends ProfileId {
