@@ -1,7 +1,7 @@
 // Renders Silk, which ships ES modules: the web project's transformIgnorePatterns
 // (package.json) lets @reactive through Babel for it.
 import { DataProvider, getDefaultManagers, useController } from '@data-client/react';
-import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -32,6 +32,7 @@ import { ProfilesSync } from '@/resources/profiles';
 import { AnalysisManager } from '@/resources/analysis';
 import { signOutLichess } from '@/resources/accounts';
 import { keepJudgements } from '@/resources/judgements';
+import { Profile } from '@/resources/profiles';
 import { reviewHref } from '@/review/address';
 import { ProfileLoader } from '@/components/opponent/ProfileLoader';
 import { SETTINGS_KEY } from '@/settings/settings';
@@ -60,8 +61,13 @@ const GAMES = [
   ...times(3, game('black', 'e4', 'e5', 'Nf3', 'f6')),
 ];
 const NO_LESSONS = lessonIndex([]) as LessonIndex<LessonId>;
+/** A game in which they walk into the Stafford's queen trap with 6.Bg5. */
+const TRAPPED = game(
+  'white',
+  ...['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5', 'Bg5'],
+);
 const FINE: Judgement = { before: 0.5, loss: 0, best: 'e7e5' };
-/** What Stockfish made of each move of `GAMES`, by its SAN. */
+/** What Stockfish made of each move of `GAMES`, by the move alone: `open` keeps it for every position the move is played in. */
 const JUDGED: Record<string, Judgement> = {
   [uciLine('d4', 'd5')[1]]: FINE,
   [uciLine('e4', 'e5')[1]]: FINE,
@@ -69,9 +75,19 @@ const JUDGED: Record<string, Judgement> = {
   f7f6: { before: 0.45, loss: 0.15, best: 'b8c6' },
 };
 
-function SignOut() {
+/** What other parts of the app do while the page is open: sign out, and bring in a third game of the Stafford. */
+function Elsewhere() {
   const ctrl = useController();
-  return <button onClick={() => void ctrl.fetch(signOutLichess)}>Sign out</button>;
+  const bring = () => {
+    const profile = { ...profileOf(...times(3, TRAPPED)), complete: true, checked: Date.now() };
+    void ctrl.set(Profile, profile, profile);
+  };
+  return (
+    <>
+      <button onClick={() => void ctrl.fetch(signOutLichess)}>Sign out</button>
+      <button onClick={bring}>Bring a game</button>
+    </>
+  );
 }
 
 /** Judges the first move of games that start 1.a3 a6, as Stockfish would. */
@@ -164,7 +180,7 @@ async function open(
           <SilkProvider theme={themes.dark}>
             <SettingsProvider>
               <ProfileLoader />
-              <SignOut />
+              <Elsewhere />
               <StopPractising />
               <FindFine />
               <Visits name={name} />
@@ -176,8 +192,9 @@ async function open(
   );
   await act(async () => jest.advanceTimersByTimeAsync(1000));
 }
-const button = (name: RegExp) =>
-  [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role="radio"]')].find(
+const button = (name: RegExp) => buttons(name).at(0);
+const buttons = (name: RegExp) =>
+  [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role="radio"]')].filter(
     (control) => name.test(control.getAttribute('aria-label') ?? control.textContent!),
   );
 
@@ -336,10 +353,10 @@ it('shows the costliest once they were all found before, ten at a time', async (
   expect(button(/^Show .* more$/)).toBeUndefined();
 });
 
-it('says nothing of their moves or openings until every game asked for is here', async () => {
+it('says nothing of their moves, openings or traps until every game asked for is here', async () => {
   globalThis.fetch = async () => ({ ok: false, status: 500, text: async () => '' }) as Response;
   await open({}, times(2, GAMES[0]), FIXTURE_INDEX, undefined, { lichess: NED }, false);
-  expect(host.textContent!.match(/Once your games are here/g)).toHaveLength(2);
+  expect(host.textContent!.match(/Once your games are here/g)).toHaveLength(3);
   expect(host.textContent).not.toContain('No move yet');
 });
 
@@ -348,7 +365,12 @@ it('leaves out a move whose lesson fails to load, says so, and tries again', asy
   await open(JUDGED);
   expect(host.textContent).not.toContain('2...f6');
   expect(host.textContent).toContain('Some of your moves could not be checked.');
-  await act(async () => button(/Try again/)!.click());
+  // Under the traps', since the fixture's other lessons have no file.
+  await act(async () =>
+    buttons(/Try again/)
+      .at(-1)!
+      .click(),
+  );
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(host.textContent).toContain('2...f6');
   expect(host.textContent).not.toContain('could not be checked');
@@ -628,6 +650,44 @@ it('asks a site that is down no more often after their games were removed', asyn
   }
   expect(down).toHaveBeenCalledTimes(1);
   expect(button(/^Try again/)).toBeDefined();
+});
+
+describe('traps opponents could set', () => {
+  const STAFFORD = readShippedLesson('stafford');
+  const openTrapped = () => open({}, times(2, TRAPPED), lessonIndex([STAFFORD]));
+
+  it('lists those their moves lead to', async () => {
+    jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
+    await openTrapped();
+    expect(host.textContent).toContain('Pin that backfires');
+    expect(host.textContent).toContain('you fell for it 2 of 2 times');
+    expect(host.textContent).not.toContain('left to look through');
+  });
+
+  it('keeps them while newer games are looked through', async () => {
+    const load = jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
+    await openTrapped();
+    let loaded!: (lesson: { default: typeof STAFFORD }) => void;
+    load.mockReturnValueOnce(new Promise((resolve) => (loaded = resolve)));
+    await act(async () => button(/^Bring a game$/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).toContain('1 opening left to look through');
+    expect(host.textContent).toContain('you fell for it 2 of 2 times');
+    await act(async () => loaded({ default: STAFFORD }));
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).toContain('you fell for it 3 of 3 times');
+  });
+
+  it('says so when a lesson fails to load, and tries again', async () => {
+    const load = jest.spyOn(LESSONS, 'stafford');
+    load.mockResolvedValue({ default: STAFFORD }).mockRejectedValueOnce(new Error('offline'));
+    await openTrapped();
+    expect(host.textContent).toContain('Some openings could not be looked through.');
+    expect(host.textContent).not.toContain('None: your moves rarely lead to a trap');
+    await act(async () => button(/Try again/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).toContain('Pin that backfires');
+  });
 });
 
 it('takes their games off the device', async () => {

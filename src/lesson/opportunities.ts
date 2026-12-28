@@ -22,6 +22,7 @@ import { findScore, rankBy, setupsBestFirst } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import { setupPayoff, setupTrapped, setupWorth } from '@/opportunity/setups';
 import { append, gamesFrom, type Node, reachIn, walkTo } from '@/opportunity/walk';
+import { atOnce, type Steps } from '@/slices';
 
 import {
   bandEnds,
@@ -197,7 +198,9 @@ export function lessonOpportunities(
 ): LessonOpportunities {
   let byLine = listed.get(lesson);
   if (!byLine) listed.set(lesson, (byLine = new Map()));
-  return remember(byLine, listKey(band, line), KEPT, () => rankOpportunities(lesson, band, line));
+  return remember(byLine, listKey(band, line), KEPT, () =>
+    atOnce(rankOpportunities(lesson, band, line)),
+  );
 }
 /** Each lesson's lists, by band and the board's line. */
 const listed = new WeakMap<Lesson, Map<string, LessonOpportunities>>();
@@ -237,19 +240,19 @@ export function personAhead(lesson: Lesson, line: readonly Uci[]): boolean {
   return false;
 }
 
-/** `lessonOpportunities`, worked out. */
-function rankOpportunities(
+/** `lessonOpportunities`, worked out afresh: a step for each level of the guide's walk, each set-up and each mark. */
+export function* rankOpportunities(
   lesson: Lesson,
   band: number | undefined,
   line: readonly Uci[],
-): LessonOpportunities {
+): Steps<LessonOpportunities> {
   const marks = markedMistakes(lesson);
   if (!marks.length) return NONE;
   // The board's moves are the game's, so they play.
   const from = walkTo(lesson.start, line)!;
-  const walk = weighGuide(lesson, band, new Set(marks.map(({ key }) => key)), from);
+  const walk = yield* weighGuide(lesson, band, new Set(marks.map(({ key }) => key)), from);
   // Without a band there are no counts to reach or trap by.
-  const counted = band === undefined ? undefined : countGames(walk);
+  const counted = band === undefined ? undefined : yield* countGames(walk);
   const reached = (key: PositionKey, into: readonly LineStep[]): Reached => {
     if (!counted) return {};
     const { reach, once } = counted.reached(key);
@@ -271,44 +274,46 @@ function rankOpportunities(
     else atSetup.set(mark.key, [mark]);
   }
   const board = bestPlayFor(lesson.positions[from.key], lesson.side);
-  const setups = [...atSetup].flatMap(([key, cues]) => {
+  const setups: SetupOpportunity[] = [];
+  for (const [key, cues] of atSetup) {
+    yield;
     const into = walk.into.get(key);
-    if (!into) return [];
+    if (!into) continue;
     // At the set-up itself, the board's last move entered it.
     const before =
       into.at(-1)?.from ?? (line.length ? walkTo(lesson.start, line.slice(0, -1))!.key : undefined);
-    if (before === undefined) return [];
+    if (before === undefined) continue;
     const row = setupOpportunity(
       lesson,
       band,
       { key, before, line: [...line, ...movesOf(into)], cues, reached: reached(key, into) },
       board,
     );
-    return row ? [row] : [];
-  });
+    if (row) setups.push(row);
+  }
   // A mark whose set-up makes no row here keeps its own.
   const setupRows = new Set(setups.map(({ key }) => key));
-  const mistakes = marks.flatMap((mark): MistakeOpportunity[] => {
+  const mistakes: MistakeOpportunity[] = [];
+  for (const mark of marks) {
+    yield;
     const { key, move } = mark;
     const into = walk.into.get(key);
-    if (!into || setupRows.has(key)) return [];
+    if (!into || setupRows.has(key)) continue;
     const cue = cueAt(lesson, band, mark);
     const gain = band === undefined ? undefined : move.mistake?.gain?.[band];
     const at = reached(key, into);
-    return [
-      {
-        ...cue,
-        key,
-        line: [...line, ...movesOf(into), move.uci],
-        ...at,
-        gain,
-        score:
-          gain === undefined || cue.share === undefined || at.reach === undefined
-            ? undefined
-            : findScore(at.reach, cue.share, gain),
-      },
-    ];
-  });
+    mistakes.push({
+      ...cue,
+      key,
+      line: [...line, ...movesOf(into), move.uci],
+      ...at,
+      gain,
+      score:
+        gain === undefined || cue.share === undefined || at.reach === undefined
+          ? undefined
+          : findScore(at.reach, cue.share, gain),
+    });
+  }
   return {
     setups: setups.sort(setupsBestFirst),
     mistakes: mistakes.sort(mistakesBestFirst),
@@ -610,33 +615,39 @@ const walks = new WeakMap<Lesson, Map<PositionKey, WalkedLevels>>();
  * played there, the mistakes into their cues, count toward reach), or all of
  * them.
  */
-function levelsTo(
+function* levelsTo(
   lesson: Lesson,
   wanted: ReadonlySet<PositionKey>,
   start: WalkStart,
-): readonly (readonly WalkMove[])[] {
-  const levels: (readonly WalkMove[])[] = [];
+): Generator<readonly WalkMove[]> {
   const left = new Set(wanted);
   left.delete(start.key);
   for (const level of sharedLevels(lesson, start)) {
-    levels.push(level);
-    if (!left.size) break;
+    yield level;
+    if (!left.size) return;
     for (const { to } of level) left.delete(to);
   }
-  return levels;
+}
+
+/** What `weighGuide` comes to. */
+interface Walk {
+  readonly start: PositionKey;
+  readonly moves: readonly (OddsMove & WalkShare)[];
+  readonly plies: number;
+  readonly into: ReturnType<typeof stepsInto>;
 }
 
 /**
  * The guide's levels (`levelsTo`) weighed in `band`: the moves games play
  * (`gamesFrom`), each with the opponent's share, and the line into each of
- * `wanted`: of the lines with fewest moves, the one games play most often.
+ * `wanted`: of the lines with fewest moves, the one games play most often. A step for each level.
  */
-function weighGuide(
+function* weighGuide(
   lesson: Lesson,
   band: number | undefined,
   wanted: ReadonlySet<PositionKey>,
   walkStart: WalkStart,
-) {
+): Steps<Walk> {
   const start = walkStart.key;
   // Each position reached: how deep, how likely its likeliest fewest-move line, and that line's last step.
   const reached = new Map<
@@ -650,9 +661,9 @@ function weighGuide(
     if (!share) shares.set(key, (share = walkShare(lesson.positions[key], band)));
     return share;
   };
-  const levels = levelsTo(lesson, wanted, walkStart);
-  levels.forEach((level, i) => {
-    const depth = i + 1;
+  let depth = 0;
+  for (const level of levelsTo(lesson, wanted, walkStart)) {
+    depth++;
     for (const { from, to, move, learner } of level) {
       const weight = learner ? CHOSEN : shareAt(from)(move);
       const { share } = weight;
@@ -665,11 +676,12 @@ function weighGuide(
         reached.set(to, { depth, odds, from, uci: move.uci });
       }
     }
-  });
+    yield;
+  }
   return {
     start,
     moves,
-    plies: DETOUR * levels.length,
+    plies: DETOUR * depth,
     into: stepsInto(reached, wanted),
   };
 }
@@ -679,10 +691,11 @@ function weighGuide(
  * follows each of the board's moves (`trapOdds`). Both read one layout of the
  * games, since a big lesson's takes a while, unless some shares are guessed. A
  * guess says nothing of how often a trap catches, so for traps no game is
- * counted past one.
+ * counted past one. A step for each, all told a while in a big lesson.
  */
-function countGames({ start, moves, plies }: ReturnType<typeof weighGuide>) {
+function* countGames({ start, moves, plies }: Walk) {
   const games = gamesFrom(start, moves, plies);
+  yield;
   const unguessed = moves.some(({ guessed }) => guessed)
     ? gamesFrom(
         start,
@@ -690,7 +703,10 @@ function countGames({ start, moves, plies }: ReturnType<typeof weighGuide>) {
         plies,
       )
     : games;
-  return { reached: reachIn(games), odds: trapOdds(unguessed) };
+  yield;
+  const reached = reachIn(games);
+  yield;
+  return { reached, odds: trapOdds(unguessed) };
 }
 
 /** What a list calls the trap `move`, a marked mistake at `key`, falls into: its set-up's name, its own, or else the move ("Bg5?"). */

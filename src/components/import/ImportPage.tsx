@@ -229,7 +229,7 @@ function YourGames({
 function LookOutButton({ name }: { readonly name?: string }) {
   const push = usePushUnlessNavigating();
   return (
-    <Tip tip="What your own games show: moves you keep playing that cost you, and openings you score below your level in.">
+    <Tip tip="What your own games show: moves you keep playing that cost you, openings you score below your level in, and traps opponents could set for you.">
       <Button
         variant="outline"
         onPress={() => push({ pathname: '/look-out', params: name ? { name } : {} })}

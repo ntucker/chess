@@ -20,6 +20,7 @@ import type {
 import { setupTree } from '@/lesson/setupTree';
 import { bandShare } from '@/lesson/share';
 import { positionHash } from '@/progress/progress';
+import { atOnce, type Steps } from '@/slices';
 
 import { gamesIn, gamesOf, type PlayedMove, playedMoves } from './moves';
 import type { ProfileGame } from './profile';
@@ -39,18 +40,22 @@ import type { ProfileGame } from './profile';
  * lessonOpportunities(personLesson(lesson, profile.games), band, line);
  * ```
  */
-export function personLesson(lesson: Lesson, games: readonly ProfileGame[]): Lesson {
+export const personLesson = (lesson: Lesson, games: readonly ProfileGame[]): Lesson =>
+  atOnce(personLessonSteps(lesson, games));
+
+/** `personLesson`, for `inSlices`. */
+export function* personLessonSteps(lesson: Lesson, games: readonly ProfileGame[]): Steps<Lesson> {
   let byGames = kept.get(lesson);
   if (!byGames) kept.set(lesson, (byGames = new WeakMap()));
   let theirs = byGames.get(games);
-  if (!theirs) byGames.set(games, (theirs = countGames(lesson, games)));
+  if (!theirs) byGames.set(games, (theirs = yield* countGames(lesson, games)));
   return theirs;
 }
 // One lesson for every screen that asks, so what is worked out from it is kept too
 // (`cached`), and let go with the shipped one or the games.
 const kept = new WeakMap<Lesson, WeakMap<readonly ProfileGame[], Lesson>>();
 
-function countGames(lesson: Lesson, games: readonly ProfileGame[]): Lesson {
+function* countGames(lesson: Lesson, games: readonly ProfileGame[]): Steps<Lesson> {
   const bands = lesson.popularity?.ratingBands;
   if (!bands || !games.length) return lesson;
   const played = playedMoves(games);
@@ -60,6 +65,7 @@ function countGames(lesson: Lesson, games: readonly ProfileGame[]): Lesson {
   let onLines = false;
   for (const [key, entry] of Object.entries(lesson.positions)) {
     if (keyTurn(key) === lesson.side) continue;
+    yield;
     const stored = entry.setup?.lines;
     const lines = stored && countedLines(stored, linePositions(stored, key), counted);
     const own = counted(entry, positionHash(key));
@@ -73,6 +79,7 @@ function countGames(lesson: Lesson, games: readonly ProfileGame[]): Lesson {
   // `setupTree` keeps the trees of `theirs`, so from here only what they don't hold may change, never `lines`.
   for (const [key, entry] of Object.entries(theirs.positions)) {
     if (!entry.setup) continue;
+    yield;
     const setup = trappedBy(theirs, lesson, key, entry.setup);
     if (setup !== entry.setup) theirs.positions[key] = { ...entry, setup };
   }

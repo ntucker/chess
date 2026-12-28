@@ -99,9 +99,10 @@ export const getLessons = new Endpoint(
 );
 
 /** Each lesson's file, read once, so both endpoints answer with one object. */
-const loadLesson = loadOnce(readFile);
+const loadLesson = loadOnce(readLessonFile);
 
-async function readFile(id: LessonId): Promise<Lesson> {
+/** `id`'s lesson, read anew and kept nowhere, for a page that asks many: `getLesson` keeps what it reads. */
+export async function readLessonFile(id: LessonId): Promise<Lesson> {
   return readLesson(await fileData(LESSONS[id]));
 }
 
@@ -232,7 +233,7 @@ export type TaughtMoves = Readonly<Record<Uci, readonly LessonId[]>>;
  */
 export const getTaughtMoves = new Endpoint(
   async (from: TaughtBy): Promise<Readonly<Record<PositionKey, TaughtMoves>>> => {
-    const guides = isSide(from) ? await getShared(from) : { [from]: await readFile(from) };
+    const guides = isSide(from) ? await getShared(from) : { [from]: await readLessonFile(from) };
     const taught: Record<PositionKey, Record<Uci, LessonId[]>> = {};
     for (const [id, guide] of Object.entries(guides)) {
       // Of the positions around the shared ones, the shared file may leave out moves.

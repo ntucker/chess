@@ -36,7 +36,7 @@ type TaughtAnswer =
 /**
  * The moves a learner keeps playing in `games` that cost them (`costlyMoves`),
  * as Stockfish finds them: one position at a time, behind every other search,
- * each move only once on this device (src/resources/judgements.ts). A move one
+ * none whose judgement the device still has (src/resources/judgements.ts). A move one
  * of the app's lessons teaches is left out, however it scores: the Stafford
  * Gambit's players know what it costs. While they aren't `listed` yet, their
  * order may still change.
