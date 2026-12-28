@@ -641,8 +641,9 @@ const countText = ({ games, of }: GameCount, density: Density = 'comfortable') =
  */
 function habitPart({ games }: GameCount, density: Density) {
   if (games === 1) {
-    const text = 'Played once, may not repeat it';
-    const tip = 'Only one of their games went this way, so next time they may play something else';
+    // Short, since the row's count says "1 of 9" and a phone's row is narrow.
+    const text = 'May not repeat it';
+    const tip = 'Played in only one of their games, so next time they may play something else';
     return { key: 'habit', shows: text, spoken: text, tip, once: true };
   }
   if (games > 0 || density === 'compact') return undefined;

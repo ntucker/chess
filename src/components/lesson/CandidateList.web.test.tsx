@@ -458,8 +458,8 @@ describe('CandidateList', () => {
       expect(rows(props)).toEqual([
         ['Nf38 of 9', 'Nf3, played in 8 of 9 of their games'],
         [
-          expect.stringMatching(/^e4Played once, may not repeat it.*1 of 9$/),
-          'e4, Played once, may not repeat it, played in 1 of 9 of their games',
+          expect.stringMatching(/^e4May not repeat it.*1 of 9$/),
+          'e4, May not repeat it, played in 1 of 9 of their games',
         ],
         ['d4Never played it0 of 9', 'd4, Never played it, played in 0 of 9 of their games'],
       ]);
@@ -468,7 +468,7 @@ describe('CandidateList', () => {
     it('shortens the counts on a compact row, which leaves never to them', () => {
       const texts = rows({ ...props, density: 'compact' }).map(([text]) => text);
       expect(texts[0]).toMatch(/^Nf38\/9/);
-      expect(texts[1]).toMatch(/^e41\/9Played once, may not repeat it/);
+      expect(texts[1]).toMatch(/^e41\/9May not repeat it/);
       expect(texts[2]).toBe('d40/9');
     });
   });
