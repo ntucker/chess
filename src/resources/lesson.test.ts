@@ -10,6 +10,8 @@ import type { Lesson } from '@/lesson/lesson';
 import { readShippedLesson, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
 import { markedMoves, markId } from '@/lesson/mistakes';
 import { lessonIndex, meets } from '@/lesson/openings';
+import { measuredIn } from '@/lesson/share';
+import { RATING_BANDS } from '@/lichess/explorer';
 
 import { getLesson, LESSON_INDEX, type LessonId, LESSONS } from './lesson';
 
@@ -47,6 +49,15 @@ describe('shipped lessons', () => {
     const lesson = readShippedLesson(id);
     expect(lesson.id).toBe(id);
     expect(checkLesson(lesson)).toEqual([]);
+  });
+
+  it.each(shippedIds)('%s counts or estimates every reply of the opponent, in each band', (id) => {
+    // A position with neither says nothing of how often a trap further on comes up.
+    const { positions, side } = readShippedLesson(id);
+    const uncounted = Object.entries(positions)
+      .filter(([key, { moves }]) => moves.length && parsePosition(key)?.turn !== side)
+      .filter(([, entry]) => !RATING_BANDS.every((_, band) => measuredIn(entry, band)));
+    expect(uncounted.map(([key]) => key)).toEqual([]);
   });
 
   it.each(shippedIds)('%s measures every trap: its cost, and its set-up or its gain', (id) => {

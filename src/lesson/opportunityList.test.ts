@@ -105,11 +105,10 @@ describe('lessonRows', () => {
 
   it("previews a guided row as its guide's cause, with its idea, not as the likeliest mistake", () => {
     // The lesson counts another of a set-up's mistakes far more often than its stored lines do.
-    const { key, cues } = lessonOpportunities(GUIDED, BAND, BOARD).setups.find(
-      ({ key, cues }) => cues.length > 1 && GUIDED.positions[key].setup?.lines,
-    )!;
+    const key = BC5_KEY;
     const entry = GUIDED.positions[key];
-    const likeliest = cues[1].move.uci;
+    const { mistake: cause } = at(rowsOf(GUIDED), key).setup;
+    const likeliest = entry.moves.find(({ uci, mistake }) => mistake && uci !== cause)!.uci;
     const moves = entry.moves.map((move) =>
       move.uci === likeliest ? { ...move, games: move.games!.map(() => 1e6) } : move,
     );
@@ -127,7 +126,7 @@ describe('lessonRows', () => {
         ...(outline!.idea?.ideas && { ideas: outline!.idea.ideas }),
       });
     expect(guided.some(({ setup }) => setup.ideas)).toBe(true);
-    expect(guided.find((row) => row.key === key)!.setup.mistake).not.toBe(likeliest);
+    expect(guided.find((row) => row.key === key)!.setup.mistake).toBe(cause);
   });
 
   it('marks its set-ups and its mistakes', () => {
