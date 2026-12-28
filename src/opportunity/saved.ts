@@ -51,6 +51,8 @@ export interface SavedSetup {
   readonly reachOnce?: true;
   /** Trapped: how often its lines end in the learner's favor (the estimate's: how often a mistake is played). */
   readonly trapped: number;
+  /** `trapped` rests on a move that person played in one game. Kept with it, since `lines` may be a measure's that has yet to change it. */
+  readonly trappedOnce?: true;
   /** Gain: what each of those adds to the learner's winning chances. */
   readonly gain: number;
   /**
@@ -101,15 +103,8 @@ const isCleared = ({ measured, trapped }: Pick<SavedSetup, 'measured' | 'trapped
 const withTrap = <T extends GuideOutline>(setup: SavedSetup, guide: T): T => ({
   ...guide,
   ...(isCleared(setup) && { cause: undefined }),
-  ...(savedOnce(setup) && { once: true }),
+  ...(setup.trappedOnce && { once: true }),
 });
-
-/** Whether `setup`'s Trapped rests on a move a person played once: until measured, it is the share of its mistakes. */
-function savedOnce({ measured, lines }: SavedSetup) {
-  if (measured) return trapOnce(lines);
-  const mistakes = lines.filter(({ cost, share }) => cost !== undefined && share);
-  return mistakes.length === 1 && playedOnce(mistakes[0]);
-}
 
 /**
  * The set-up estimate's `setup` (`estimateSetups`, run from `from`, the moves
@@ -120,13 +115,15 @@ export const estimatedSetup = (
   from: readonly Uci[],
   { line, reach, reachOnce, trapped, gain, mistakes }: Setup,
   source: ReplySource,
-): SavedSetup =>
-  rounded({
+): SavedSetup => {
+  const played = mistakes.filter(({ share }) => share);
+  return rounded({
     line: [...from, ...line],
     source,
     reach,
     ...(reachOnce && { reachOnce }),
     trapped,
+    ...(played.length === 1 && playedOnce(played[0]) && { trappedOnce: true }),
     gain,
     lines: mistakes.map(({ uci, share, ofGames, estimated, cost }) => ({
       uci,
@@ -137,6 +134,7 @@ export const estimatedSetup = (
     })),
     measured: false,
   });
+};
 
 /**
  * `seed` with its measure (`measureSetup`): while it runs, its lines as far
@@ -158,7 +156,8 @@ export function withMeasure(
   const lines = walked ? walkedLines(walked.lines, walked.defence) : [];
   if (whole) {
     const { trapped, gain } = setup ?? { trapped: 0, gain: 0 };
-    return rounded({ ...seed, trapped, gain, lines, measured: true });
+    const trappedOnce = trapOnce(lines) || undefined;
+    return rounded({ ...seed, trapped, trappedOnce, gain, lines, measured: true });
   }
   // Lines with no mistake yet (only the best defence searched) keep the seed's, so the guide
   // keeps its cause and a save keeps the mistake `parseSavedSetups` asks of it.
@@ -288,7 +287,7 @@ function onePerSetup(setups: readonly SavedSetup[]): SavedSetup[] {
 /** `value` as a saved set-up, in a list for `flatMap`: empty where it isn't one. */
 function readSetup(value: unknown): SavedSetup[] {
   if (!isObject(value)) return [];
-  const { line, source, reach, reachOnce, trapped, gain, lines, measured } = value;
+  const { line, source, reach, reachOnce, trapped, trappedOnce, gain, lines, measured } = value;
   if (
     !isMoves(line) ||
     !line.length ||
@@ -296,6 +295,7 @@ function readSetup(value: unknown): SavedSetup[] {
     !isNumber(reach) ||
     (reachOnce !== undefined && reachOnce !== true) ||
     !isNumber(trapped) ||
+    (trappedOnce !== undefined && trappedOnce !== true) ||
     !isNumber(gain) ||
     typeof measured !== 'boolean'
   )
@@ -305,10 +305,26 @@ function readSetup(value: unknown): SavedSetup[] {
   const read = readLines(lines, pos, 0);
   // Only a measure that cleared it leaves none (`withMeasure`), and it gains nothing.
   if (!read || !(holdsMistake(read) || (isCleared({ measured, trapped }) && !gain))) return [];
+  // Only one person's games are counted, so only they can have played a move once.
+  if (source.from !== 'person' && (reachOnce || trappedOnce || countGames(read))) return [];
   return [
-    { line, source, reach, ...(reachOnce && { reachOnce }), trapped, gain, lines: read, measured },
+    {
+      line,
+      source,
+      reach,
+      ...(reachOnce && { reachOnce }),
+      trapped,
+      ...(trappedOnce && { trappedOnce }),
+      gain,
+      lines: read,
+      measured,
+    },
   ];
 }
+
+/** Whether any of `lines` counts one person's games (`CountedShare.ofGames`). */
+const countGames = (lines: GuideLines): boolean =>
+  lines.some(({ ofGames, then }) => ofGames !== undefined || (then && countGames(then)));
 
 /** How deep saved lines may go: each of the learner's moves past the entering one, with the reply before it, and room for the last. */
 const MAX_DEPTH = LIMITS.setupMoves + 2;

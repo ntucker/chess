@@ -10,6 +10,7 @@ import { lessonOpportunities } from '@/lesson/opportunities';
 import { guidePlace, guideRows } from '@/lesson/opportunityGuide';
 import { lineKeys } from '@/lesson/select';
 
+import type { LineEnd } from './lines';
 import { at, START } from './opportunity.fixture';
 import {
   bySource,
@@ -175,6 +176,19 @@ describe('parseSavedSetups', () => {
     });
   });
 
+  it("drops a set-up that counts a person's games under another source", () => {
+    const once = { ...OFF_GUIDE.lines[0], ofGames: 4, share: 0.25 };
+    const theirs = [
+      { lines: [once] },
+      { lines: [{ ...OFF_GUIDE.lines[0], then: [{ ...once, uci: NXF7[8], answer: NXF7[9] }] }] },
+      { reachOnce: true },
+      { trappedOnce: true },
+    ].map((damaged) => ({ ...OFF_GUIDE, ...damaged }));
+    expect(parseSavedSetups(text(2, ...theirs, OFF_GUIDE))).toEqual({ stafford: [OFF_GUIDE] });
+    const ofNed = theirs.map((setup) => ({ ...setup, source: NED }));
+    expect(parseSavedSetups(text(2, ...ofNed))).toEqual({ stafford: ofNed });
+  });
+
   it('reads another version, or damaged text, as none', () => {
     expect(parseSavedSetups(text(3, OFF_GUIDE))).toEqual({});
     expect(parseSavedSetups(JSON.stringify({ stafford: [OFF_GUIDE] }))).toEqual({});
@@ -268,31 +282,46 @@ describe('estimatedSetup and withMeasure', () => {
   });
 
   it('says whether its trap rests on a move a person played once, measured or not', () => {
-    const [mistake, other] = [setup!.mistakes[0], { ...setup!.mistakes[0], uci: 'h2h3' }];
+    const [bg5] = setup!.mistakes;
+    /** 6.Bg5 and 6.h3 as played in this many of their 3 games. */
+    const mistakes = (...games: number[]) =>
+      games.map((n, i) => ({ ...bg5, uci: ['c1g5', 'h2h3'][i], share: n / 3, ofGames: 3 }));
+    const estimate = (...games: number[]) =>
+      estimatedSetup(from, { ...setup!, mistakes: mistakes(...games) }, NED);
+    /** `seed` with a measure's lines after both mistakes, which end this way. */
+    const walk = (seed: SavedSetup, games: number[], ends: LineEnd[], whole = true) => {
+      const replies = mistakes(...games).map((mistake, i) => ({
+        ...mistake,
+        weight: 1,
+        then: { uci: 'f6e4', end: ends[i] },
+      }));
+      return withMeasure(seed, { setup, walked: { lines: { replies } }, whole });
+    };
     const once = (saved: SavedSetup) => {
       const says = savedOutline(saved).once;
       expect(savedGuide(saved).once).toBe(says);
+      // The device keeps it.
+      const [read] = parseSavedSetups(savedSetupsText({ stafford: [saved] })).stafford;
+      expect(savedOutline(read).once).toBe(says);
       return says;
     };
-    const estimate = (...games: number[]) =>
-      estimatedSetup(
-        from,
-        {
-          ...setup!,
-          mistakes: [mistake, other]
-            .slice(0, games.length)
-            .map((each, i) => ({ ...each, share: games[i] / 3, ofGames: 3 })),
-        },
-        NED,
-      );
     expect(once(estimate(1))).toBe(true);
     expect(once(estimate(2))).toBeUndefined();
     expect(once(estimate(1, 1))).toBeUndefined();
-    // Measured, 6.h3's line stays open, so only 6.Bg5's traps.
-    const [bg5, h3] = estimate(1, 2).lines;
-    const lines = [{ ...bg5, answer: 'f6e4', end: 'won' as const }, h3];
-    expect(once({ ...estimate(1, 2), lines, measured: true })).toBe(true);
-    expect(once({ ...estimate(1, 2), lines })).toBeUndefined();
+
+    const [won, open, pending]: LineEnd[] = [
+      { kind: 'won', score: 0.9 },
+      { kind: 'open' },
+      { kind: 'pending' },
+    ];
+    // The full searches find 6.h3 a mistake too: until they are done, Trapped is the estimate's.
+    const walking = walk(estimate(1), [1, 2], [won, pending], false);
+    expect(walking.lines).toHaveLength(2);
+    expect([walking.trapped, once(walking)]).toEqual([estimate(1).trapped, true]);
+    expect(once(walk(walking, [1, 2], [won, won]))).toBeUndefined();
+    // A line that stays open traps nobody.
+    expect(once(walk(estimate(1, 2), [1, 2], [won, open]))).toBe(true);
+    expect(once(walk(estimate(1, 2), [1, 2], [won, pending], false))).toBeUndefined();
   });
 
   it("keeps the count behind a person's share", () => {

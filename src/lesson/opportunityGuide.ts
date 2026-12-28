@@ -119,7 +119,7 @@ export interface GuideOutline {
    * each once.
    */
   readonly nested: readonly PositionKey[];
-  /** Every line that traps rests on one move a person played in one of their games, who may not repeat it (`trapOnce`, `savedOnce`). */
+  /** Every line that traps rests on one move a person played in one of their games, who may not repeat it (`trapOnce`, `SavedSetup.trappedOnce`). */
   readonly once?: true;
 }
 
