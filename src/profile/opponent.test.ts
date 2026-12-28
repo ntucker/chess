@@ -89,7 +89,7 @@ describe('profileOpponent', () => {
       game('black', 'e4', 'c5'),
       game('black', 'e4', 'c5'),
     );
-    const pick = leastMet();
+    const pick = leastMet()(games);
     // A new opponent each render, as a screen makes one, with the pick it keeps.
     const run = (line: readonly string[]) => profileOpponent(games, engine(), pick).reply(line);
     const first = [...E4];
@@ -98,6 +98,24 @@ describe('profileOpponent', () => {
     expect(await run([...E4])).toBe('e7e5');
     expect(await run([...E4])).toBe('c7c5');
     expect(await run(uciLine('d4'))).toBe('h2h3');
+  });
+
+  it('is asked again as their first games load, and not for more', () => {
+    const id = (...games: ProfileGame[]) => profileOpponent(profileOf(...games), engine()).id;
+    const e5 = game('black', 'e4', 'e5');
+    expect(id(e5)).not.toBe(id());
+    expect(id(e5, e5)).toBe(id(e5));
+  });
+
+  it("answers the same turn by the new person's moves once another is chosen", async () => {
+    const pickFor = leastMet();
+    const ned = profileOf(game('black', 'e4', 'c5'));
+    const anna = { ...profileOf(game('black', 'e4', 'e5')), name: 'anna' };
+    const run = (person: typeof ned) =>
+      profileOpponent(person, engine(), pickFor(person)).reply(E4);
+    expect(await run(ned)).toBe('c7c5');
+    expect(await run(anna)).toBe('e7e5');
+    expect(await run(ned)).toBe('c7c5');
   });
 });
 

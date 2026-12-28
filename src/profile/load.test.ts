@@ -4,7 +4,13 @@ import { keyAfter } from '@/lesson/lesson.fixture';
 import { positionHash } from '@/progress/progress';
 
 import { type Ask, askGames, nextAsk, withPage } from './load';
-import { newProfile, PROFILE_PLIES, type ProfileGames, type ProfileId } from './profile';
+import {
+  MOST_GAMES,
+  newProfile,
+  PROFILE_PLIES,
+  type ProfileGames,
+  type ProfileId,
+} from './profile';
 
 const ERIK = { site: 'lichess', name: 'erik' } as const;
 const OPENED = 5000;
@@ -100,6 +106,26 @@ describe('loading from lichess', () => {
     const later = await load(ERIK, profile, OPENED + 1);
     expect(later.asks[0]).toEqual({ after: 3 });
     expect(later.profile.games.map(({ at }) => at)).toEqual(times(253).reverse());
+  });
+
+  it('keeps no more than the most, letting the oldest go as newer ones come', async () => {
+    lichess([1]);
+    const [game] = (await load(ERIK)).profile.games;
+    const full: ProfileGames = {
+      ...newProfile(ERIK),
+      games: times(MOST_GAMES)
+        .reverse()
+        .map((at) => ({ ...game, at })),
+      loaded: { from: 1, to: MOST_GAMES },
+      complete: true,
+      wanted: MOST_GAMES,
+      checked: OPENED,
+    };
+    lichess(times(MOST_GAMES + 3));
+    const { profile, asks } = await load(ERIK, full, OPENED + 1);
+    expect(asks).toEqual([{ after: MOST_GAMES }]);
+    expect(profile.games.map(({ at }) => at)).toEqual(times(MOST_GAMES, 4).reverse());
+    expect(profile).toMatchObject({ loaded: { from: 4 }, complete: false });
   });
 
   it('knows a player with no games, and asks again on another visit', async () => {

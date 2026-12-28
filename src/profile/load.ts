@@ -17,6 +17,7 @@ import { answeredWithout } from '@/sites/answer';
 
 import {
   type LoadedSpan,
+  MOST_GAMES,
   PROFILE_PLIES,
   PROFILE_SPEEDS,
   type ProfileGame,
@@ -62,7 +63,7 @@ export interface Page {
 export function withPage(profile: ProfileGames, ask: Ask, page: Page, now: number): ProfileGames {
   const { loaded } = profile;
   const newest = 'after' in ask ? page.last : ask.before === undefined;
-  return {
+  return newestKept({
     ...profile,
     games: joined(profile.games, page.games),
     loaded:
@@ -74,7 +75,15 @@ export function withPage(profile: ProfileGames, ask: Ask, page: Page, now: numbe
         : (page.covers ?? loaded),
     complete: 'after' in ask ? profile.complete : page.last,
     checked: newest ? now : profile.checked,
-  };
+  });
+}
+
+/** `profile` without the games older than its newest `MOST_GAMES`, as if they had not been asked for. */
+function newestKept(profile: ProfileGames): ProfileGames {
+  const { games, loaded } = profile;
+  if (!loaded || games.length <= MOST_GAMES) return profile;
+  const kept = games.slice(0, MOST_GAMES);
+  return { ...profile, games: kept, loaded: { ...loaded, from: kept.at(-1)!.at }, complete: false };
 }
 
 /** Both lists' games, newest first, each once: a page's edge repeats the game it carries on from. */

@@ -61,11 +61,12 @@ export function useLessonOpponent({
   const payoffCue = acts?.payoff === 'playing' ? acts.cue : undefined;
   const payoff = useMemo(() => payoffCue && payoffReplies(payoffCue), [payoffCue]);
   // For as long as the lesson is open, so its runs meet more of their moves.
-  const [pickLeastMet] = useState(leastMet);
+  const [pickFor] = useState(leastMet);
   if (!replies || !opponentPlays(mode.mode, auto, game, picking)) return undefined;
   const engine = gameOpponent(ctrl, opponent);
   if (replier) {
-    return profileOpponent(replier, engine, mode.mode === 'practice' ? pickLeastMet : undefined);
+    const pick = mode.mode === 'practice' ? pickFor(replier) : undefined;
+    return profileOpponent(replier, engine, pick);
   }
   const traps = walk && (() => walkTraps(walk));
   return lessonOpponent(lesson, opponent, engine, steering(lesson, marks, mode, traps) ?? payoff);

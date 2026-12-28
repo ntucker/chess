@@ -6,7 +6,7 @@ import { freshReply } from '@/lesson/opponent';
 import { lineKeys } from '@/lesson/select';
 
 import { playedAt, type PlayedMove } from './moves';
-import { type ProfileGames, profileKey } from './profile';
+import { type ProfileGames, type ProfileId, profileKey } from './profile';
 
 /** A move they played, with the position it leads to. */
 interface PlayedReply extends PlayedMove {
@@ -38,7 +38,9 @@ export const profileOpponent = (
   beyond: GameOpponent,
   pick: PickPlayed = freshReply,
 ): GameOpponent => ({
-  id: `${profileKey(profile)}:${beyond.id}`,
+  // Another once their first games load, so a reply the engine is still making
+  // for want of them is asked for again; more games don't ask again.
+  id: `${profileKey(profile)}:${profile.games.length ? '' : 'no games:'}${beyond.id}`,
   name: profile.name,
   reply: async (line) => {
     const keys = lineKeys(line);
@@ -70,10 +72,22 @@ export function pastTheirGames(
  * A pick for practice, so the learner meets everything the person plays: the
  * most played of the moves met least so far. Example: they answer 1.e4 with
  * 1...c5 in 8 games and 1...e5 in 2. The first run meets 1...c5, the second
- * 1...e5, the third 1...c5 again. It remembers while the caller keeps it; the
- * same `line` array asked again (a retry) gives the same move.
+ * 1...e5, the third 1...c5 again. It remembers while the caller keeps it, each
+ * person's moves apart; the same `line` array asked again (a retry) gives the
+ * same move.
  */
-export function leastMet(): PickPlayed {
+export function leastMet(): (person: ProfileId) => PickPlayed {
+  const picks = new Map<string, PickPlayed>();
+  return (person) => {
+    const key = profileKey(person);
+    const pick = picks.get(key) ?? leastMetOf();
+    picks.set(key, pick);
+    return pick;
+  };
+}
+
+/** `leastMet`'s pick for one person. */
+function leastMetOf(): PickPlayed {
   const met = new Map<PositionKey, number>();
   const answered = new WeakMap<readonly string[], PlayedReply>();
   return (replies, keys, line) => {
