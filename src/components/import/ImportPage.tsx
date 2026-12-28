@@ -1,5 +1,5 @@
 import { useController, useDLE, useSuspense } from '@data-client/react';
-import { Pressable, Stack, Text, Textarea, useTheme } from '@reactive/silk-native';
+import { Button, Pressable, Stack, Text, Textarea, useTheme } from '@reactive/silk-native';
 import { Link } from 'expo-router';
 import { type ReactNode, use, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -112,9 +112,15 @@ export function Importer({ initial }: { readonly initial: string }) {
         ) : null}
       </View>
       {settled && input?.kind === 'username' ? (
-        <PlayerLists key={lookup} name={input.name} />
+        <>
+          <LookOutButton name={input.name} />
+          <PlayerLists key={lookup} name={input.name} />
+        </>
       ) : !text.trim() && accounts ? (
-        <YourGames lichess={signedIn} chesscom={mine} />
+        <>
+          <LookOutButton />
+          <YourGames lichess={signedIn} chesscom={mine} />
+        </>
       ) : null}
     </>
   );
@@ -215,6 +221,21 @@ function YourGames({
       {lichess ? <PlayerGames site="lichess" name={lichess} /> : null}
       <PlayerGames site="chess.com" name={chesscom} head={<ChesscomName saved={chesscom} />} />
     </View>
+  );
+}
+
+/** The way to what the learner's own games show (`LookOutPage`): those of `name`, if they typed theirs. */
+function LookOutButton({ name }: { readonly name?: string }) {
+  const push = usePushUnlessNavigating();
+  return (
+    <Tip tip="What your own games show: moves you keep playing that cost you, and openings you score below your level in.">
+      <Button
+        variant="outline"
+        onPress={() => push({ pathname: '/look-out', params: name ? { name } : {} })}
+      >
+        <Icon name="eye-outline" size={16} /> What to look out for
+      </Button>
+    </Tip>
   );
 }
 

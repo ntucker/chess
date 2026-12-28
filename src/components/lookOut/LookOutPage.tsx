@@ -1,0 +1,228 @@
+import { useController, useDLE } from '@data-client/react';
+import { Stack } from '@reactive/silk-native';
+import { type ReactNode, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { type Accounts, accountNames } from '@/accounts/accounts';
+import { BrowserOnly } from '@/components/BrowserOnly';
+import { Eyebrow } from '@/components/Eyebrow';
+import { HeaderButton } from '@/components/HeaderButton';
+import { PersonChip, PersonChips } from '@/components/opponent/PersonChips';
+import { ProfileGamesLine } from '@/components/opponent/ProfileGamesLine';
+import { ProfileSearch } from '@/components/opponent/ProfileSearch';
+import { Page } from '@/components/Page';
+import { textColumn } from '@/components/PageIntro';
+import { Tip } from '@/components/Tip';
+import { hasWanted } from '@/profile/load';
+import { type ProfileId, profileKey } from '@/profile/profile';
+import { useCostlyMoves } from '@/profile/useCostlyMoves';
+import { getAccounts, rememberChesscomName, saveChesscomName } from '@/resources/accounts';
+import {
+  forgetProfile,
+  getProfile,
+  type Profile,
+  useProfile,
+  useProfileLoading,
+} from '@/resources/profiles';
+import { isPerson } from '@/settings/settings';
+import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
+import { touchTarget } from '@/theme/touch';
+
+import { CostlyMoves } from './CostlyMoves';
+import { WeakOpenings } from './WeakOpenings';
+import { Working } from './Working';
+
+/**
+ * What to look out for (/look-out): what the learner's own lichess or
+ * chess.com games show, the moves they keep playing that cost them, and the
+ * openings they score below their level in.
+ * `name` is one they typed on Import.
+ */
+export function LookOutPage({ name }: { readonly name?: string }) {
+  return (
+    <Page
+      title="What to look out for · Opening Night"
+      header={{
+        place: { name: 'What to look out for' },
+        placeBesideName: true,
+        back: { href: '/import', label: 'Back to Import' },
+      }}
+      maxWidth={PAGE_MAX}
+    >
+      <View style={styles.content}>
+        <BrowserOnly fallback={null}>
+          <LookOut key={name} name={name} />
+        </BrowserOnly>
+      </View>
+    </Page>
+  );
+}
+
+/** Whose games, and what they show (exported for its test). */
+export function LookOut({ name }: { readonly name?: string }) {
+  const { mine, people } = useSettings();
+  const dispatch = useSettingsDispatch();
+  const ctrl = useController();
+  const accounts = useDLE(getAccounts).data;
+  // Whether they look for a name; until they say, whether `name` is new here.
+  const [looking, setLooking] = useState<boolean>();
+  // Held while the page is open: the next visit starts from the name they typed last.
+  const [picked, setPicked] = useState<ProfileId>();
+  // The lichess account loads its games as the page opens, so taking them away holds only until then.
+  const [removed, setRemoved] = useState<ProfileId>();
+
+  const names = accounts ? ownNames(mine, accounts) : [];
+  const left = names.filter((id) => !(removed && isPerson(removed)(id)));
+  // `name` until they pick one, taken as theirs on whichever site they are known by it.
+  const typed = left.find((id) => id.name.toLowerCase() === name?.toLowerCase());
+  const chosen = (picked && left.find(isPerson(picked))) ?? typed ?? left[0];
+  const profile = useProfile(chosen);
+  if (!accounts) return null;
+
+  const choose = (id: ProfileId) => {
+    setLooking(false);
+    setPicked(id);
+    if (removed && isPerson(removed)(id)) setRemoved(undefined);
+    void ctrl.fetch(getProfile, id);
+  };
+  const remove = (id: ProfileId) => {
+    const others = mine.filter((other) => !isPerson(id)(other));
+    if (others.length < mine.length) dispatch({ type: 'chosen', choice: { mine: others } });
+    if (!accountNames(accounts).some(isPerson(id))) return;
+    // Their games go with a name (`ProfileLoader`), and chess.com's account is no more than one.
+    if (id.site === 'chess.com') return void ctrl.fetch(saveChesscomName, '');
+    // They stay signed in to lichess, so its games are taken here, unless they also play against them.
+    setRemoved(id);
+    if (!people.some(isPerson(id))) void ctrl.fetch(forgetProfile, id);
+  };
+  const searching = looking ?? (name !== undefined && !picked && !typed);
+  const picking = searching || !chosen;
+  return (
+    <>
+      <Stack gap="2" style={styles.whose}>
+        <View style={styles.heading}>
+          <View style={styles.names}>
+            <PersonChips label="Whose games">
+              {names.map((id) => (
+                <PersonChip
+                  key={profileKey(id)}
+                  site={id.site}
+                  chosen={id === chosen}
+                  onPress={() => choose(id)}
+                >
+                  {id.name}
+                </PersonChip>
+              ))}
+            </PersonChips>
+          </View>
+          {chosen ? (
+            <Tip tip="Look at the games of another of your names, on lichess or chess.com.">
+              <HeaderButton
+                icon={searching ? 'close' : 'search'}
+                iconSize={18}
+                style={styles.button}
+                accessibilityRole="button"
+                accessibilityLabel={searching ? 'Stop looking for a name' : 'Look for another name'}
+                onPress={() => setLooking(!searching)}
+              />
+            </Tip>
+          ) : null}
+        </View>
+        {picking ? (
+          <ProfileSearch
+            placeholder="Your lichess or chess.com name"
+            label="Your name"
+            pick="Look at the games of"
+            initial={name}
+            onFound={({ id }) => {
+              if (id.site === 'chess.com') void ctrl.fetch(rememberChesscomName, id.name);
+              dispatch({
+                type: 'chosen',
+                choice: { mine: [id, ...mine.filter((other) => !isPerson(id)(other))] },
+              });
+              choose(id);
+            }}
+          />
+        ) : profile ? (
+          <ProfileGamesLine
+            key={profileKey(profile)}
+            profile={profile}
+            onRemove={() => remove({ site: profile.site, name: profile.name })}
+          />
+        ) : null}
+      </Stack>
+      {!picking && profile?.games.length ? (
+        <Findings key={profileKey(profile)} profile={profile} />
+      ) : null}
+    </>
+  );
+}
+
+/** The learner's names, each once: those they typed (`Settings.mine`), then their accounts'. */
+function ownNames(mine: readonly ProfileId[], accounts: Accounts): readonly ProfileId[] {
+  const names = [...mine, ...accountNames(accounts)];
+  return names.filter((id, n) => names.findIndex(isPerson(id)) === n);
+}
+
+/** What the games show. */
+function Findings({ profile }: { readonly profile: Profile }) {
+  const { games } = profile;
+  const found = useCostlyMoves(games);
+  // Lists that count whole openings wait for every game asked for, and keep the last ones while
+  // older games load.
+  const [whole, setWhole] = useState<Profile['games']>();
+  if (hasWanted(profile) && whole !== games) setWhole(games);
+  // The line above says why, with a way to try again.
+  const { error: stuck } = useProfileLoading(profile);
+  return (
+    <View style={styles.lists}>
+      {/* Where the two stack, the moves go last, since Stockfish adds to them for minutes. */}
+      <Stack gap="6" style={styles.list}>
+        <List heading="Openings you score below your level in">
+          {whole ? (
+            <WeakOpenings games={whole} />
+          ) : (
+            <Working
+              label="Loading your games"
+              text="Once your games are here"
+              tip="How you score in an opening counts all the games asked for."
+              stuck={!!stuck}
+            />
+          )}
+        </List>
+      </Stack>
+      <View style={styles.list}>
+        <List heading="Moves you keep playing that cost you">
+          <CostlyMoves {...found} />
+        </List>
+      </View>
+    </View>
+  );
+}
+
+function List({ heading, children }: { readonly heading: string; readonly children: ReactNode }) {
+  return (
+    <Stack gap="3">
+      <View role="heading" aria-level={2}>
+        <Eyebrow>{heading}</Eyebrow>
+      </View>
+      {children}
+    </Stack>
+  );
+}
+
+/** The page's width at most: Import's. */
+const PAGE_MAX = 1120;
+/** How narrow a list gets before the two stack. */
+const LIST_MIN = 440;
+
+const styles = StyleSheet.create({
+  content: { ...textColumn, maxWidth: PAGE_MAX, gap: 28 },
+  whose: { width: '100%', maxWidth: 520 },
+  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  // Reversed: side by side, the moves that cost them are on the left.
+  lists: { flexDirection: 'row-reverse', flexWrap: 'wrap', columnGap: 48, rowGap: 32 },
+  list: { flexGrow: 1, flexShrink: 1, flexBasis: LIST_MIN, minWidth: 0 },
+  names: { flex: 1, minWidth: 0 },
+  button: { minWidth: touchTarget, minHeight: touchTarget },
+});

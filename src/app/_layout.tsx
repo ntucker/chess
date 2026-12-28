@@ -1,5 +1,5 @@
 // localStorage on Android, where the app remembers its settings, progress, accounts, saved
-// set-ups and the people practised against (src/context/storage.ts). The web has its own.
+// set-ups and the games of the learner and the people practised against (src/context/storage.ts). The web has its own.
 import 'expo-sqlite/localStorage/install';
 
 import { DataProvider, getDefaultManagers } from '@data-client/react';

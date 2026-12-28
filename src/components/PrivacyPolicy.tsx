@@ -34,14 +34,14 @@ export function PrivacyPolicy() {
         <PageIntro eyebrow={`Updated ${UPDATED}`} title="Privacy">
           Opening Night collects nothing about you. It has no accounts of its own, ads, analytics or
           tracking, and it sends nothing you do to anyone, except to lichess or chess.com when you
-          import a game from them or practise against one of their players, and to lichess when you
-          sign in with it.
+          import a game from them, practise against one of their players or look at your own games,
+          and to lichess when you sign in with it.
         </PageIntro>
         <Section heading="What stays on your device">
-          Your settings, your progress through the lessons, the opportunities you save and the
-          players you add to practise against are saved on your device, in the app&apos;s own
-          storage (or, on the web, the browser&apos;s). They never leave it. Uninstalling the app,
-          or clearing the site&apos;s data in your browser, deletes them.
+          Your settings, your progress through the lessons, the opportunities you save, the players
+          you add to practise against and your own games are saved on your device, in the app&apos;s
+          own storage (or, on the web, the browser&apos;s). They never leave it. Uninstalling the
+          app, or clearing the site&apos;s data in your browser, deletes them.
         </Section>
         <Section heading="Importing a game from lichess or chess.com">
           When you paste a game&apos;s link or type a player&apos;s name into Import, the app asks
@@ -68,6 +68,14 @@ export function PrivacyPolicy() {
           result, link and both players&apos; ratings until then or until later opponents&apos;
           games need the room. It sends the site only their name and the dates to look between,
           without your account.
+        </Section>
+        <Section heading="What to look out for in your own games">
+          When you open this page, the app asks lichess or chess.com for your own public games,
+          under the name you signed in or import with, or one you type there. It keeps them on your
+          device only, as it does another player&apos;s, until you remove them, sign out or other
+          players&apos; games need the room. What the engine on your device makes of the moves you
+          repeat is saved there too, without a name, and stays when you remove the games, so that no
+          move has to be checked twice.
         </Section>
         <Section heading="Signing in with lichess">
           You can sign in with your lichess account, so the opportunity finder counts real lichess
@@ -101,9 +109,9 @@ export function PrivacyPolicy() {
         </Section>
         <Section heading="Children">
           The app collects no information from anyone, including children under 13. Importing a
-          game, practising against a player and signing in with lichess, described above, are the
-          only times it sends anything about you, and only to lichess or chess.com (and a game
-          shared to the website, to its host).
+          game, practising against a player, looking at your own games and signing in with lichess,
+          described above, are the only times it sends anything about you, and only to lichess or
+          chess.com (and a game shared to the website, to its host).
         </Section>
         <Section heading="Questions">
           Ask on the app&apos;s{' '}

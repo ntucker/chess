@@ -5,9 +5,10 @@ import { createContext, useMemo } from 'react';
 import INDEX from '@/assets/lessons/index.json';
 import { explainLoadFailure } from '@/files/newVersion';
 import type { Color } from '@/game/replay';
-import { type Lesson, readLesson } from '@/lesson/lesson';
 import type { LessonStretch } from '@/lesson/guides';
+import { type Lesson, type PositionKey, readLesson, type Uci } from '@/lesson/lesson';
 import type { GuideStretch, LessonIndex } from '@/lesson/openings';
+import { bookMovesAt } from '@/lesson/select';
 import type { SharedGuides } from '@/lesson/shared';
 import { loadOnce } from '@/maia/loadOnce';
 
@@ -164,3 +165,20 @@ const idsOf = (guides: readonly GuideStretch<LessonId>[]) =>
 
 const stretchesOf = (guides: readonly GuideStretch<LessonId>[], lessons: readonly Lesson[]) =>
   guides.map(({ ply }, n) => ({ lesson: lessons[n], ply }));
+
+/**
+ * The moves a lesson teaches, by position, the main one first. It reads the
+ * file past the store and `loadLesson`, which would keep it: a page that asks several lessons
+ * would hold megabytes of each, more than a phone has room for.
+ */
+export const getTaughtMoves = new Endpoint(
+  async (id: LessonId): Promise<Readonly<Record<PositionKey, readonly Uci[]>>> => {
+    const lesson = await readFile(id);
+    return Object.fromEntries(
+      Object.keys(lesson.positions)
+        .map((key) => [key, [...bookMovesAt(lesson, key).keys()]] as const)
+        .filter(([, taught]) => taught.length),
+    );
+  },
+  { name: 'getTaughtMoves', dataExpiryLength: Infinity },
+);

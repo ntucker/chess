@@ -30,6 +30,8 @@ export interface Settings {
   readonly profile: ProfileId | undefined;
   /** The people the learner practises against, the last added first. */
   readonly people: readonly Person[];
+  /** The names the learner typed as their own, whose games show what to look out for, the last first; their accounts' come besides. */
+  readonly mine: readonly ProfileId[];
   /** Who judges positions for the evaluation bar. */
   readonly evaluationEngine: EvaluationEngine;
   /** In a lesson, the opponent replies by itself (auto play); off, the learner picks its move. */
@@ -56,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   opponent: 1500,
   profile: undefined,
   people: [],
+  mine: [],
   evaluationEngine: 'stockfish',
   auto: true,
   showMoves: true,
@@ -156,6 +159,7 @@ export function settingsFrom(stored: StoredSettings): Settings {
     opponent: savedOpponent(stored.opponent) ?? DEFAULT_SETTINGS.opponent,
     profile: profile && people.some(isPerson(profile)) ? profile : undefined,
     people,
+    mine: Array.isArray(stored.mine) ? stored.mine.flatMap((id) => parseProfileId(id) ?? []) : [],
     evaluationEngine:
       oneOf(EVALUATION_ENGINES, stored.evaluationEngine) ?? DEFAULT_SETTINGS.evaluationEngine,
     auto: oneOf(BOOLEANS, stored.auto) ?? DEFAULT_SETTINGS.auto,

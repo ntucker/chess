@@ -1,6 +1,11 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useController, useDLE } from '@data-client/react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
-import { useProfile, useProfileLoading } from '@/resources/profiles';
+import { accountNames } from '@/accounts/accounts';
+import type { ProfileId } from '@/profile/profile';
+import { getAccounts } from '@/resources/accounts';
+import { forgetProfile, useProfile, useProfileLoading } from '@/resources/profiles';
+import { isPerson } from '@/settings/settings';
 import { useSettings } from '@/settings/SettingsProvider';
 import { RETRY_AFTER_MS } from '@/sites/answer';
 
@@ -8,7 +13,8 @@ import { RETRY_AFTER_MS } from '@/sites/answer';
  * Loads the games of the person the opponent plays as, wherever in the app
  * the learner is and whether or not their choice shows (`ProfileChoice`,
  * which shows how it goes). A page that fails is asked for again after a
- * minute. Draws nothing.
+ * minute. It also takes games off the device once nobody needs them
+ * (`useForgetting`). Draws nothing.
  */
 export function ProfileLoader() {
   const { error, retry } = useProfileLoading(useProfile(useSettings().profile));
@@ -18,5 +24,28 @@ export function ProfileLoader() {
     const timer = setTimeout(retryNow, RETRY_AFTER_MS);
     return () => clearTimeout(timer);
   }, [error]);
+  useForgetting();
   return null;
+}
+
+/**
+ * Takes a person's games off the device once the learner names them nowhere:
+ * neither practises against them (`Settings.people`) nor is them, by a name
+ * typed (`Settings.mine`) or an account. Signing out counts too.
+ */
+function useForgetting() {
+  const ctrl = useController();
+  const { people, mine } = useSettings();
+  const accounts = useDLE(getAccounts).data;
+  // Only who was named here before: the settings may still be on their way.
+  const before = useRef<readonly ProfileId[]>([]);
+  useEffect(() => {
+    if (!accounts) return;
+    const named = [...people, ...mine, ...accountNames(accounts)];
+    for (const { site, name } of before.current) {
+      const id = { site, name };
+      if (!named.some(isPerson(id))) void ctrl.fetch(forgetProfile, id);
+    }
+    before.current = named;
+  }, [ctrl, people, mine, accounts]);
 }

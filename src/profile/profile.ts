@@ -66,7 +66,6 @@ export interface ProfileGame {
   readonly movedIn: readonly string[];
   /** Their rating then, on their site. */
   readonly rating?: number;
-  // Nothing reads the next three yet, but games loaded without them would all have to load again.
   /** Their opponent's rating then. */
   readonly against?: number;
   /** How it ended. */
