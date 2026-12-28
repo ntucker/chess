@@ -581,11 +581,20 @@ describe('checkLesson', () => {
     const path = `positions["${key}"].moves[0].estimate`;
 
     expect(at([500, 50], [0.4, 0.5])).toEqual([]);
-    // Not filled in yet: every lesson's rebuild from the answer store adds it.
-    expect(at([500, 50])).toEqual([]);
+    expect(at([500, 50])).toEqual([[path, 'needs one share from 0 to 1 per rating band']]);
     expect(at([500, 50], [0.4])).toEqual([[path, 'needs one share from 0 to 1 per rating band']]);
     expect(at([500, 500], [0.4, 0.5])).toEqual([
       [path, "is only where too few of some band's games reach the position"],
+    ]);
+    // The learner's own book move needs it too.
+    const e4 = positionKey(afterE4);
+    expect(
+      checkLesson(withPosition(e4, { ...lesson.positions[e4], games: [500, 50] })).map((p) => [
+        p.path,
+        p.message,
+      ]),
+    ).toEqual([
+      [`positions["${e4}"].moves[0].estimate`, 'needs one share from 0 to 1 per rating band'],
     ]);
   });
 
@@ -1134,8 +1143,12 @@ describe('checkLesson', () => {
     ]);
     // The sample's moves count games, which came from answers with dates.
     expect(problems({ answered: undefined })).toEqual(['popularity.answered']);
-    // A lesson imported before the stats step names no sources yet.
-    expect(problems({ answered: undefined, unanswered: undefined, maia: undefined })).toEqual([]);
+    // A lesson that names no sources fails every one of them.
+    expect(problems({ answered: undefined, unanswered: undefined, maia: undefined })).toEqual([
+      'popularity.answered',
+      'popularity.unanswered',
+      'popularity.maia',
+    ]);
     expect(problems({ unanswered: 1.5 })).toEqual(['popularity.unanswered']);
     expect(problems({ maia: [1100] })).toEqual(['popularity.maia']);
     expect(problems({ maia: [1100, 1300, 1500, 1700, 2000] })).toEqual(['popularity.maia']);

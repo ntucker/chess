@@ -10,15 +10,15 @@ export interface Viewport {
 }
 
 /**
- * Where to scroll so `frame` shows whole: the least distance, or undefined
- * where it already shows, or before the viewport has a height.
+ * Where to scroll so `frame` shows whole, or from its top where it is taller
+ * than the viewport: the least distance, or undefined where it already shows,
+ * or before the viewport has a height.
  */
 export function revealOffset(frame: Frame, { top, height }: Viewport) {
   if (height <= 0) return undefined;
   if (frame.y < top) return frame.y;
-  const bottom = frame.y + frame.height;
-  if (bottom > top + height) return bottom - height;
-  return undefined;
+  const down = Math.min(frame.y, frame.y + frame.height - height);
+  return down > top ? down : undefined;
 }
 
 /** A row's box on screen. */
@@ -81,6 +81,25 @@ export function elementScroller(
     getBoundingClientRect: () => element.getBoundingClientRect(),
     scrollTo: ({ y }) => {
       element.scrollTop = y;
+    },
+  };
+}
+
+/**
+ * `element` where the page lays it out, as a row to keep is measured on the
+ * web: a list that rearranges glides its rows there (Silk's `MotionList`), and
+ * until they land their boxes show each on its way.
+ */
+export function laidOut(element: HTMLElement): Measured {
+  return {
+    getBoundingClientRect: () => {
+      const { top, height, left, width } = element.getBoundingClientRect();
+      let glided = 0;
+      for (let up: Element | null = element; up; up = up.parentElement) {
+        // "none", "12px" (across alone) or "0px -40px"
+        glided += parseFloat(getComputedStyle(up).translate?.split(' ')[1]) || 0;
+      }
+      return { top: top - glided, height, left, width };
     },
   };
 }
