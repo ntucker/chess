@@ -508,7 +508,8 @@ function Row({
         </TrapsToggle>
         {afterTip}
       </View>
-      {habitNote}
+      {/* In a line of its own, so a tap beside it is the row's, not its tooltip's. */}
+      {habitNote && <View style={styles.title}>{habitNote}</View>}
     </>
   ) : null;
   // What a press on the row does, on its button or beside its toggle.

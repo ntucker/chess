@@ -470,6 +470,11 @@ describe('CandidateList', () => {
       expect(read[2].under).toMatch(/^Traps them, with ...Bc521%.*Never played it$/);
       expect(read[1].color).toBe(read[0].color);
       expect(read[2].color).not.toBe(read[0].color);
+      const [, , once] = rows({ ...props, steps, density: 'compact' });
+      expect(once[0]).toMatch(/^e41\/9/);
+      expect(once[1]).toBe(
+        'e4, Traps with ...Bc5, in 21% of games, May not repeat it, played in 1 of their 9 games',
+      );
     });
   });
 
