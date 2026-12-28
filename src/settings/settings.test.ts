@@ -73,7 +73,8 @@ describe('settings', () => {
 
   it('gives each person their own strength, beside the one for nobody in particular', () => {
     const anna = { site: 'lichess', name: 'Anna' } as const;
-    const added = settingsReducer(DEFAULT_SETTINGS, {
+    const own = { ...DEFAULT_SETTINGS, opponent: 1300 } as const;
+    const added = settingsReducer(own, {
       type: 'personAdded',
       id: anna,
       level: 1800,
@@ -87,10 +88,10 @@ describe('settings', () => {
     // With no rating, a person starts at the learner's own strength, not the last person's.
     const ned = { site: 'lichess', name: 'Ned' } as const;
     const unrated = settingsReducer(set, { type: 'personAdded', id: ned, level: undefined });
-    expect(settingsNow(unrated).opponent).toBe(DEFAULT_SETTINGS.opponent);
+    expect(settingsNow(unrated).opponent).toBe(1300);
     const nobody = settingsReducer(set, { type: 'chosen', choice: { profile: undefined } });
-    expect(settingsNow(nobody).opponent).toBe(DEFAULT_SETTINGS.opponent);
-    expect(settingsReducer(set, { type: 'personRemoved', id: anna })).toEqual(DEFAULT_SETTINGS);
+    expect(settingsNow(nobody).opponent).toBe(1300);
+    expect(settingsReducer(set, { type: 'personRemoved', id: anna })).toEqual(own);
   });
 
   it('reads a Patricia step saved under its old name as the same step, and an unknown one as the default', () => {

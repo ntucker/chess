@@ -119,7 +119,7 @@ const PEOPLES_LEVELS = OPPONENTS.filter((opponent) =>
 );
 
 /** The shape `profileText` writes; a save in another version reads as nothing, and loads again. */
-const VERSION = 1;
+const VERSION = 2;
 
 /** `profile` as the text the device keeps, each game's lists in one string, which takes a third less room. */
 export const profileText = (profile: ProfileGames) =>

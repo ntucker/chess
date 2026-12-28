@@ -177,7 +177,8 @@ function readGame(parsed: Game<PgnNodeData>, at: number, name: string): ProfileG
   const { moves, ratings, result, opening, from } = imported;
   const movedIn = positionsOf(moves, side).map(positionHash);
   if (!movedIn.length) return undefined;
-  const [rating, against] = [ratings[side], ratings[opposite(side)]];
+  const rating = ratings[side];
+  const against = ratings[opposite(side)];
   return { at, side, moves, movedIn, rating, against, result, opening, from };
 }
 
