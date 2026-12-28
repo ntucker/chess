@@ -130,6 +130,10 @@ describe('useLesson at a cue', () => {
     await play('c6');
     await replyTime();
     expect(lesson().game.moves.at(-1)).toBe(BERLIN_BC4);
+    // Nor are they listed there: the guide's are what is played.
+    await act(async () => lesson().game.goto(10));
+    expect(lesson().view.theirs).toBeUndefined();
+    expect(lesson().guidance.drawnCandidates.map(({ move }) => move.uci)).toContain(BERLIN_BC4);
     await act(async () => lesson().game.goto(9));
     await play('a6');
     await replyTime();

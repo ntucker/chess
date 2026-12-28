@@ -89,15 +89,33 @@ export function useLesson(
   useImpliedEnds(lesson);
   const [{ moves, ply: shownPly }] = store;
   const line = useShownLine(store);
-  // The person who plays, and whose own replies are listed; an opened guide that is
-  // practised plays its own moves instead.
-  const profile = useProfile(walking ? undefined : settings.profile);
-  const view = useMemo(
-    () => lessonView({ lesson, line: moves, ply: shownPly, opponent, profile }),
-    [lesson, moves, shownPly, opponent, profile],
+  // The guide alone says whether the board is at a cue, which decides who replies there.
+  const guideView = useMemo(
+    () => lessonView({ lesson, line: moves, ply: shownPly, opponent }),
+    [lesson, moves, shownPly, opponent],
   );
-  const { key } = view;
-  const { picking, picks } = useOpeningPick({ lesson, walk, walking, opened, view, moves, line });
+  const { key } = guideView;
+  const { picking, picks } = useOpeningPick({
+    lesson,
+    walk,
+    walking,
+    opened,
+    view: guideView,
+    moves,
+    line,
+  });
+  const acts = useMemo(() => cueActs(guideView, mode, picking), [guideView, mode, picking]);
+  // The person who plays, and whose own replies are listed. An opened guide that is practised
+  // plays its own moves instead, and so does a cue for as long as its payoff takes.
+  const profile = useProfile(walking ? undefined : settings.profile);
+  const replier = acts?.payoff === 'playing' ? undefined : profile;
+  const view = useMemo(
+    () =>
+      replier
+        ? lessonView({ lesson, line: moves, ply: shownPly, opponent, profile: replier })
+        : guideView,
+    [lesson, moves, shownPly, opponent, replier, guideView],
+  );
   const { progress, walkProgress, played, marks } = useProgressMarks({
     lesson,
     walk,
@@ -108,10 +126,6 @@ export function useLesson(
     picking,
     mode: run,
   });
-
-  const acts = useMemo(() => cueActs(view, mode, picking), [view, mode, picking]);
-  // A cue plays its own moves for as long as its payoff takes.
-  const replier = acts?.payoff === 'playing' ? undefined : profile;
   const rival = useLessonOpponent({
     lesson,
     walk: playedWalk,

@@ -465,6 +465,11 @@ describe('CandidateList', () => {
       ]);
     });
 
+    it("says nothing of a habit on Stockfish's best, which is no reply of the guide's or theirs", () => {
+      const [, , , best] = rows({ ...props, engineBest: candidate('g2g3', 'g3') });
+      expect(best[1]).toBe('g3, top engine move, played in none of their 9 games');
+    });
+
     it('shortens the counts on a compact row, which leaves never to them', () => {
       const texts = rows({ ...props, density: 'compact' }).map(([text]) => text);
       expect(texts[0]).toMatch(/^Nf38\/9/);

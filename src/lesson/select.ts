@@ -1,7 +1,7 @@
 /**
  * Reading the lesson tree: where a position stands in the guide, and the
- * guide's moves there (the candidate moves) in the order the screen lists
- * them. Pure functions over the lesson file, like the rest of src/lesson/.
+ * moves there (the candidates: the guide's, and against a person their own)
+ * in the order the screen lists them. Pure functions over the lesson file, like the rest of src/lesson/.
  */
 import type { Chess } from 'chessops/chess';
 import type { SquareName } from 'chessops/types';

@@ -604,7 +604,7 @@ function describeRow(facts: RowFacts) {
     // Its caption says the set-up is done.
     spoken: afterMove === 'done' ? undefined : spokenSetUpAfter(chanceText(afterMove)),
   };
-  const habit = count && habitPart(count, styles.compact);
+  const habit = habitPart(candidate, styles.compact);
   const shareCell =
     share === undefined
       ? undefined
@@ -655,15 +655,16 @@ const spokenCount = ({ games, of }: GameCount) =>
 /**
  * What a row says of a move that is no habit of the person's: one they played
  * once, which they may not repeat, or never. A compact row leaves never to its count.
+ * Rows of Stockfish's and the opportunities' say neither.
  */
-function habitPart({ games }: GameCount, compact: boolean) {
-  if (games === 1) {
+function habitPart(candidate: Candidate, compact: boolean) {
+  if (candidate.theirGames === 1) {
     // Short, since the row's count says "1 of 9" and a phone's row is narrow.
     const text = 'May not repeat it';
     const tip = 'Played in only one of their games, so next time they may play something else';
     return { key: 'habit', shows: text, spoken: text, tip };
   }
-  if (games > 0 || compact) return undefined;
+  if (!neverPlayed(candidate) || compact) return undefined;
   const text = 'Never played it';
   return { key: 'habit', shows: text, spoken: text, tip: undefined };
 }
