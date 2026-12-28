@@ -968,14 +968,22 @@ describe('CandidateList', () => {
       ]);
     });
 
-    it("marks a chance that rests on one of a person's games, on the row and in what it opens", () => {
-      const once = { ...odds(1, '...Bc5', [{ ...A, chance: 1, once: true }]), once: true } as const;
-      const steps = stepsOf(once);
-      const [[, label]] = rows({ rare: [], steps });
-      expect(label).toContain('in 100% of games, may not repeat it');
-      // The heading of the learner's move, and its one trap.
-      expect(opened(once)[0].match(/Counted from only one of their games/g)).toHaveLength(2);
-      expect(opened({ ...once, once: undefined })[0].match(/Counted from only/g)).toHaveLength(1);
+    it("marks the outermost chance that rests on one of a person's games", () => {
+      const marks = (opens: TrapOdds) =>
+        opened(opens)
+          .join(' ')
+          .match(/Counted from only one of their games/g)?.length ?? 0;
+      const one = { ...A, once: true } as const;
+      const option = { ...BC5, traps: [one, { ...B, once: true }] } as const;
+      // The row's own mark covers all it opens to.
+      const whole = { ...odds(0.12, '...Bc5', [one]), once: true } as const;
+      const [[, label]] = rows({ rare: [], steps: stepsOf(whole) });
+      expect(label).toContain('in 12% of games, may not repeat it');
+      expect(marks(whole)).toBe(0);
+      // Two games, each its own trap; then an option that is one of them.
+      expect(marks(odds(0.21, '...Bc5', option.traps))).toBe(2);
+      const single = { ...option, traps: [one], once: true } as const;
+      expect(marks(odds(0.21, undefined, [A, B], [{ options: [single, H5] }]))).toBe(1);
     });
 
     it("heads a person's reply with its count in their games", () => {

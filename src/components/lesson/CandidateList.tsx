@@ -29,7 +29,7 @@ import { isWayToTrap, type TrapStep } from '@/lesson/opportunityGuide';
 import { rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate, neverPlayed } from '@/lesson/select';
 import { type GameCount, gameCountText } from '@/lesson/share';
-import type { TrapChance, TrapOdds, TrapOption } from '@/lesson/trapOdds';
+import type { TrapChance, TrapOdds, TrapOption, Trapped } from '@/lesson/trapOdds';
 import type { LiveShares } from '@/opportunity/walk';
 import { hovers, keyboardFocused } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
@@ -978,7 +978,9 @@ const NAMED = { alone: 5, beside: 2, replies: 3, options: 3 };
  * An opened row's traps, by the learner's next move: each a heading, how
  * often it traps the opponent, as a number and a bar, and the traps that
  * adds up from, best first. Where the best move depends on the opponent's
- * reply, they are grouped by it, each counted from there on.
+ * reply, they are grouped by it, each counted from there on. Of those that
+ * rest on one game, only the outermost is marked: the row's own mark, or a
+ * heading's, covers what it adds up from.
  */
 function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words: TrapWords }) {
   const { next, branches, more } = odds;
@@ -986,8 +988,8 @@ function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words:
     return (
       <View style={STATIC.opened}>
         <View>
-          {next ? <OptionHead option={{ ...odds, move: next }} words={words} /> : null}
-          <NamedTraps traps={odds.traps} most={NAMED.alone} />
+          {next ? <OptionHead move={next} chance={odds.chance} words={words} /> : null}
+          <NamedTraps trapped={odds} most={NAMED.alone} />
         </View>
       </View>
     );
@@ -1004,8 +1006,8 @@ function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words:
           ) : null}
           {options.slice(0, NAMED.options).map((option) => (
             <View key={option.move ?? ''} style={reply && STATIC.trap}>
-              <OptionHead option={option} words={words} />
-              <NamedTraps traps={option.traps} most={NAMED.beside} />
+              <OptionHead {...option} once={!odds.once && option.once} words={words} />
+              <NamedTraps trapped={option} most={NAMED.beside} />
             </View>
           ))}
           <More count={options.length - NAMED.options} one="move" many="moves" />
@@ -1036,12 +1038,14 @@ function More({
 
 /** An option's heading, over a bar of how often it traps the opponent. */
 function OptionHead({
-  option: { move, chance, once },
+  move,
+  chance,
+  once,
   words,
-}: {
-  readonly option: TrapOption;
-  readonly words: TrapWords;
-}) {
+}: Omit<OptionFacts, 'label'> &
+  Pick<TrapOption, 'move'> & {
+    readonly words: TrapWords;
+  }) {
   return (
     <>
       <OptionLine label={words.option(move)} chance={chance} once={once} head />
@@ -1050,16 +1054,10 @@ function OptionHead({
   );
 }
 
-/** The `most` likeliest of `traps`, a line each, and the rest in one. */
-function NamedTraps({
-  traps,
-  most,
-}: {
-  readonly traps: readonly TrapChance[];
-  readonly most: number;
-}) {
-  return namedTraps(traps, most).map(({ name, ...chance }) => (
-    <OptionLine key={name} label={name} {...chance} />
+/** The `most` likeliest of the traps `trapped` adds up from, a line each, and the rest in one. */
+function NamedTraps({ trapped, most }: { readonly trapped: Trapped; readonly most: number }) {
+  return namedTraps(trapped.traps, most).map(({ name, chance, once }) => (
+    <OptionLine key={name} label={name} chance={chance} once={!trapped.once && once} />
   ));
 }
 
@@ -1072,16 +1070,20 @@ function namedTraps(traps: readonly TrapChance[], most: number): readonly TrapCh
   return [...traps.slice(0, most), { name: `${rest.length} more`, chance }];
 }
 
-/** An option's heading (`head`) or one of its traps, with its chance at the line's end, in doubt where it rests on one game. */
+interface OptionFacts {
+  readonly label: string;
+  readonly chance: number;
+  /** Marks the chance as resting on one game. */
+  readonly once?: boolean;
+}
+
+/** An option's heading (`head`) or one of its traps, with its chance at the line's end. */
 function OptionLine({
   label,
   chance,
   once,
   head = false,
-}: Pick<TrapOption, 'chance' | 'once'> & {
-  readonly label: string;
-  readonly head?: boolean;
-}) {
+}: OptionFacts & { readonly head?: boolean }) {
   const tone = head ? 'primary' : 'secondary';
   return (
     <View style={[STATIC.option, !head && STATIC.trap]}>
