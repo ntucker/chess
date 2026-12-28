@@ -1,6 +1,6 @@
 import { expect, it, jest } from '@jest/globals';
 import { act } from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { createRoot } from 'test-renderer';
 
 import { Notation } from './Notation';
@@ -12,7 +12,7 @@ jest.mock('@/settings/SettingsProvider', () => ({
 // The native project doesn't transform Silk's ES modules.
 jest.mock('@/theme/theme', () => ({ fonts: { figurines: 'figurines' } }));
 
-/** The strings `text` is drawn as, in order. */
+/** What a text draws of `text`: strings, and pieces as [font, letter]. */
 const drawn = (text: string) => {
   const root = createRoot();
   act(() => {
@@ -22,16 +22,20 @@ const drawn = (text: string) => {
       </Text>,
     );
   });
-  const strings = root.container
-    .queryAll(() => true)
-    .flatMap(({ children }) => children.filter((child) => typeof child === 'string'));
+  const [line] = root.container.children;
+  if (typeof line === 'string') throw new Error('the text is drawn in no element');
+  const parts = line.children.map((part) =>
+    typeof part === 'string'
+      ? part
+      : [StyleSheet.flatten(part.props.style).fontFamily, ...part.children],
+  );
   act(() => root.unmount());
-  return strings;
+  return parts;
 };
 
-it("lets Android break a line before Black's move, and finds its piece", () => {
+it("lets Android break a line before Black's move, and draws its piece", () => {
   mockNotation = 'icons';
-  expect(drawn('Traps with ...Nxe4').sort()).toEqual(['N', 'Traps with \u200b...', 'xe4']);
+  expect(drawn('Traps with ...Nxe4')).toEqual(['Traps with \u200b...', ['figurines', 'N'], 'xe4']);
   mockNotation = 'letters';
   expect(drawn('Traps with ...Nxe4')).toEqual(['Traps with \u200b...Nxe4']);
 });
