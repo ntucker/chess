@@ -194,13 +194,13 @@ const KEPT = 16;
  * The opportunities of `lesson` in `band` (an index into its rating bands,
  * none where it has no counts) still ahead of the board after `line`, the
  * moves from the lesson's start, in two parts (`LessonOpportunities`), each
- * with the scored rows best first, then the unscored; ties go by reach, then
- * by the line, as the finder ranks its finds (`rankBy`). Only what the
- * guide's moves reach from the board's position is listed, as the finder
- * keeps only finds on the guide for a lesson, so reach rises as the line
- * nears a set-up and one the opponent has answered drops out; a set-up
- * stays listed while the board is at it. In a band, a set-up that traps
- * nothing or pays no more than `LIMITS.minPayoff` from the board makes no row
+ * with the scored rows best first, then the unscored; ties go as the finder
+ * ranks its finds (`rankBy`). Only what the guide's moves reach from the
+ * board's position is listed, as the finder keeps only finds on the guide for
+ * a lesson, so reach rises as the line nears a set-up and one the opponent has
+ * answered drops out; a set-up stays listed while the board is at it. In a
+ * band, a set-up that traps nothing or pays no more than `LIMITS.minPayoff`
+ * from the board makes no row
  * (as the plan's Definition says), and its marks are listed as mistakes
  * instead, so no marked trap leaves the list. Worked out once per lesson,
  * band and position.
@@ -298,7 +298,11 @@ function rankOpportunities(
       },
     ];
   });
-  return { setups: setups.sort(byRank), mistakes: mistakes.sort(byRank), reachAfter };
+  return {
+    setups: setups.sort(setupsBestFirst),
+    mistakes: mistakes.sort(mistakesBestFirst),
+    reachAfter,
+  };
 }
 
 /** The reach of any of `walk`'s marks ahead after each of the walk's moves at its start (`ReachAfter`). */
@@ -441,8 +445,17 @@ function setupMeasured(
   return { payoff: setupPayoff(ends, scores), trapped: setupTrapped(ends, scores) };
 }
 
-/** Best first, as the finder ranks (`rankBy`), by each row's line. */
-const byRank = rankBy<SetupOpportunity | MistakeOpportunity>(({ line }) => line);
+/** Set-ups best first, as the finder ranks (`rankBy`). */
+const setupsBestFirst = rankBy<SetupOpportunity>(
+  ({ line }) => line,
+  ({ payoff }) => payoff,
+);
+
+/** Mistakes likewise. */
+const mistakesBestFirst = rankBy<MistakeOpportunity>(
+  ({ line }) => line,
+  ({ gain }) => gain,
+);
 
 /**
  * What a guide move does toward the lesson's nearest opportunity (a marked

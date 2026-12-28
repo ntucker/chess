@@ -231,7 +231,10 @@ const searchesFor = ({ side, answers, limits }: SetupInput) =>
 const scoreIn = (analysis: Analysis | undefined, { side }: SetupContext) =>
   analysis && bestScore(analysis, side);
 
-const BEST_FIRST = rankBy<Setup>(({ line }) => line);
+const BEST_FIRST = rankBy<Setup>(
+  ({ line }) => line,
+  ({ payoff }) => payoff,
+);
 
 /**
  * Measures one entered position after another, for one run, in this order:

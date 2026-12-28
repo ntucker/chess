@@ -361,16 +361,20 @@ export const findScore = (reach: number, share: number, gain: number) => reach *
 
 /**
  * Best first: the higher score (the unscored last), on a tie the more
- * reached, then by the moves `through` the mistake, so the order is stable.
+ * reached, then the more it `pays` once reached, which orders the many a
+ * person never played towards, then by the moves `through` the mistake, so the
+ * order is stable.
  * The finder and the lesson's list rank alike.
  */
 export const rankBy =
   <T extends { readonly score?: number; readonly reach?: number }>(
     through: (item: T) => readonly Uci[],
+    pays: (item: T) => number | undefined = () => undefined,
   ) =>
   (a: T, b: T) =>
     (b.score ?? -1) - (a.score ?? -1) ||
     (b.reach ?? -1) - (a.reach ?? -1) ||
+    (pays(b) ?? -1) - (pays(a) ?? -1) ||
     through(a).join(' ').localeCompare(through(b).join(' '));
 
 export const byScore = rankBy<Find>(({ line, mistake }) => [...line, mistake]);

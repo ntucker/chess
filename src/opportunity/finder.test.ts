@@ -531,6 +531,16 @@ describe('byScore', () => {
       rows.sort(rankBy<(typeof rows)[number]>(({ line }) => line)).map(({ line }) => line[0]),
     ).toEqual(['c', 'a', 'a', 'b']);
   });
+
+  it('ranks those never reached by what they pay', () => {
+    const at = (line: string, payoff: number) => ({ line: [line], score: 0, reach: 0, payoff });
+    const rows = [at('a', 0.1), at('b', 0.3), at('c', 0.2)];
+    const best = rankBy<(typeof rows)[number]>(
+      ({ line }) => line,
+      ({ payoff }) => payoff,
+    );
+    expect(rows.sort(best).map(({ line }) => line[0])).toEqual(['b', 'c', 'a']);
+  });
 });
 
 describe('gainIfKnown', () => {
