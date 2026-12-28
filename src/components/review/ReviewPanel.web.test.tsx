@@ -475,9 +475,10 @@ describe('ReviewPanel against the guide', () => {
     stepRows: [],
     trapsBy: undefined,
     shareTip: undefined,
+    theirs: undefined,
     marks: new Map(),
     leadsTo: () => undefined,
-    leadsAlways: false,
+    leadsAlways: () => false,
   });
   /** The guide plays 2.Nf3 or 2.Nc3 after 1.e4 e5, so 2.Qh5 leaves it. */
   const LEFT_AT_QH5: Theory = { departure: { kind: 'left', ply: 2 }, step: 'left' };

@@ -16,8 +16,8 @@ import type { Lesson, PositionKey, Uci } from './lesson';
 import { listMarks } from './marks';
 import type { LessonIndex } from './openings';
 import type { TrapStep } from './opportunityGuide';
-import { type Candidate, shareSource } from './select';
-import type { LessonView } from './view';
+import { type Candidate, isGuideRow, shareSource } from './select';
+import type { LessonView, TheirGames } from './view';
 
 /**
  * What the lesson's list and the review's both say, for `CandidateList`.
@@ -69,13 +69,15 @@ export interface ListProps extends Leads {
   readonly trapsBy: Color | undefined;
   /** Whose games the shares count on rows that name no source of their own (`Candidate.sharedBy`): `shareSource`, said in a tooltip on the heading, or compact on each share. */
   readonly shareTip: string | undefined;
+  /** The person whose games every share counts instead, where they have any from here (`LessonView.theirs`). */
+  readonly theirs: TheirGames | undefined;
   /** Each row's progress mark, by its move (`rowMarks`). */
   readonly marks: ReadonlyMap<Uci, Mark>;
 }
 
 /**
- * The list of what `shown` lists at `position`, in one of three kinds: the
- * guide's moves, with any of Stockfish's after them; past them, Stockfish's
+ * The list of what `shown` lists at `view`'s position, in one of three kinds: the
+ * candidates, with any of Stockfish's after them; past them, Stockfish's
  * top moves alone; or only the opportunities' rows, under `stepsHeading`,
  * which end the other two as well. Undefined where `shown` lists nothing.
  * `words` are `candidateWords` there, for the `learner` of `lesson`; `marks`
@@ -88,7 +90,7 @@ export function listProps({
   lesson,
   learner,
   opponent,
-  position,
+  view,
   marks,
 }: {
   readonly shown: Guidance;
@@ -97,14 +99,15 @@ export function listProps({
   readonly lesson: Lesson;
   readonly learner: Color;
   readonly opponent: Opponent;
-} & Pick<ListProps, 'position' | 'marks'>): ListProps | undefined {
+  readonly view: Pick<LessonView, 'key' | 'candidates' | 'theirs'>;
+} & Pick<ListProps, 'marks'>): ListProps | undefined {
   const { candidates, top, stepRows } = shown;
   if (!candidates.length && !top.length && !stepRows.length) return undefined;
-  // Inside the guide, Stockfish's rows are at most its best (`listedEngineMoves`).
+  // Beside candidates, Stockfish's rows are at most its best (`listedEngineMoves`).
   const listed = candidates.length
     ? {
         ...words.heading,
-        ...words.inGuide,
+        ...(view.candidates.some(isGuideRow) ? words.inGuide : words.offGuide),
         candidates,
         engineBest: top.at(0),
         main: shown.main,
@@ -118,7 +121,7 @@ export function listProps({
       };
   return {
     ...listed,
-    position,
+    position: view.key,
     rare: shown.rare,
     // Past the guide too, the opportunities' rows are judged like the guide's.
     verdicts: shown.verdicts,
@@ -128,6 +131,7 @@ export function listProps({
     trapsBy: learner === lesson.side ? undefined : lesson.side,
     // An opened guide's replies show their shares in every kind of list.
     shareTip: shareSource(lesson, opponent),
+    theirs: view.theirs,
     marks,
   };
 }
@@ -194,7 +198,7 @@ export function guideList({
     lesson,
     learner,
     opponent,
-    position: view.key,
+    view,
     marks: listMarks({ lesson, index, line, progress, view, picking }),
   });
   return list && { ...list, played };

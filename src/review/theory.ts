@@ -6,7 +6,7 @@
  * the review.
  */
 import type { BookLabels } from '@/analysis/quality';
-import { type Color, keyTurn } from '@/game/replay';
+import { type Color, keyTurn, moverAt } from '@/game/replay';
 import { type Lesson, playsAsBook, type PositionKey, type Uci } from '@/lesson/lesson';
 import { entryWithMoves, guideMove } from '@/lesson/select';
 
@@ -57,9 +57,6 @@ export function gameTheory(
       : { kind: steps[first] === 'left' ? 'left' : 'ended', ply: first };
   return { steps, recommends, departure };
 }
-
-/** The side that plays the move from `plies[ply]` of a game from the starting position. */
-const moverAt = (ply: number): Color => (ply % 2 === 0 ? 'white' : 'black');
 
 /** Whether the guide recommends a move at `key`: the lesson's side to move, with a book move. */
 const recommended = (lesson: Lesson, key: PositionKey) =>

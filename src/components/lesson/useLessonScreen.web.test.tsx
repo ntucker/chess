@@ -100,6 +100,8 @@ jest.mock('@data-client/react', () => ({
   useDLE: (endpoint: { name: string }, args?: unknown) => {
     if (endpoint.name === 'getSavedSetups') return { data: { lessons: mockSaved } };
     if (endpoint.name === 'getLesson') return mockHome(args as LessonId | null);
+    // Nobody is chosen to play as.
+    if (endpoint.name === 'getProfile') return { data: undefined };
     return { data: mockSignedIn };
   },
 }));
@@ -254,7 +256,8 @@ describe('useLessonScreen', () => {
     expect(header.place).toEqual({ name: 'Openings' });
     expect(header.placeLink?.href).toEqual({ pathname: '/openings', params: {} });
     expect(title).toBe('Openings · Opening Night');
-    expect(moves).toMatchObject({ heading: 'first move', owner: 'White', leadsAlways: true });
+    expect(moves).toMatchObject({ heading: 'first move', owner: 'White' });
+    expect(moves!.candidates.every(moves!.leadsAlways)).toBe(true);
     expect(moves!.candidates.map((row) => moves!.leadsTo(row))).toContain('Caro-Kann Defence');
     // The openings list without counts, so none are asked of lichess.
     expect(mockLichessShares.mock.lastCall?.[2]).toBe(false);
@@ -290,11 +293,8 @@ describe('useLessonScreen', () => {
     const { header, moves, board, idea, learner, scoresheet, review } = shown();
     expect(header.place).toStrictEqual({ name: 'Caro-Kann Defence', parent: undefined });
     expect(header.placeLink?.href).toMatchObject({ params: { lesson: 'caro-kann' } });
-    expect(moves).toMatchObject({
-      heading: 'Your candidates',
-      owner: undefined,
-      leadsAlways: false,
-    });
+    expect(moves).toMatchObject({ heading: 'Your candidates', owner: undefined });
+    expect(moves!.candidates.some(moves!.leadsAlways)).toBe(false);
     expect(board.onSwap).toBeUndefined();
     expect(board.rival.name).toBe('White');
     expect(board.rival.detail).toMatch(/^The guide's moves, then /);
@@ -1274,6 +1274,7 @@ describe('useLessonScreen', () => {
     const { opponent } = mockSettings;
     const {
       leadsTo,
+      leadsAlways: _always,
       played: _,
       ...list
     } = guideList({

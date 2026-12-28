@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { EngineVerdict, MoveQuality } from '@/analysis/quality';
 import { sanAt } from '@/game/replay';
+import { game, profileOf } from '@/profile/profile.fixture';
 import type { AnalysisSearch, MovesSearch, SearchState } from '@/resources/analysis';
 
 import {
@@ -302,6 +303,23 @@ describe('guidance', () => {
       expect(shown(beyond, 'explore', {}, { engine: {} }).best).toBeUndefined();
     });
 
+    it("lists them after a line's end that keeps only marked mistakes", () => {
+      const line = [...ADVANCE, 'a6', 'h4'];
+      const g5 = { uci: 'g7g5', mistake: { cost: 0.2, line: [] } };
+      const lesson = {
+        ...SAMPLE,
+        positions: {
+          ...SAMPLE.positions,
+          [keyAfter(...line)]: { variation: 'advance', moves: [g5] },
+        },
+      } as Lesson;
+      const view = viewAfter(lesson, line);
+      expect(view).toMatchObject({ place: 'end', candidates: [{ san: 'g5' }] });
+      const { top } = engineView(line, { top: ['h7h5', 'c8f5'] });
+      const listed = listedEngineMoves(view, 'explore', false, top, false);
+      expect(listed.map(({ san }) => san)).toEqual(['h5', 'Bf5']);
+    });
+
     it("previews and plays Stockfish's top moves as the guide's candidates", () => {
       const beyond = [...ADVANCE, 'a6'];
       const engine = { top: ['g1f3', 'c2c3', 'f1d3'] };
@@ -325,6 +343,27 @@ describe('guidance', () => {
       // Practice hides them, as every hint.
       const practice = shown(beyond, 'practice', {}, { engine });
       expect(summary(practice)).toMatchObject({ top: [], best: undefined });
+    });
+
+    it("draws a person's own replies, not those they never play", () => {
+      const played = profileOf(game('white', ...MAIN, 'Nc3'), game('white', ...MAIN, 'f3'));
+      const view = sampleView(MAIN, { profile: played });
+      const list = { view, mode: 'explore', switches: ALL_ON, picking: false } as const;
+      const drawn = ({ drawnCandidates }: Guidance) => drawnCandidates.map(({ san }) => san);
+      expect(drawn(guidance(list))).toEqual(['Nc3', 'f3']);
+      expect(guidance(list).main?.san).toBe('Nc3');
+      // A piece picked up still lights every move listed.
+      expect(drawn(guidance({ ...list, lifted: 'e4' }))).toEqual(['e5', 'exd5']);
+    });
+
+    it("lists Stockfish's best after a person's moves past the guide, once it is final", () => {
+      const past = [...ADVANCE, 'a6'];
+      const view = sampleView(past, { profile: profileOf(game('white', ...past, 'f4')) });
+      const { top } = engineView(past, { top: ['g1f3', 'f1d3'] });
+      const listed = (final: boolean) =>
+        listedEngineMoves(view, 'explore', false, top, final).map(({ san }) => san);
+      expect(listed(true)).toEqual(['Nf3']);
+      expect(listed(false)).toEqual([]);
     });
 
     it("lists Stockfish's best after the opponent's candidates when the guide lacks it", () => {

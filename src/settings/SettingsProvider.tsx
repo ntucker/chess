@@ -19,6 +19,7 @@ import {
   settingsFrom,
   type Settings,
   type SettingsAction,
+  settingsNow,
   settingsReducer,
 } from './settings';
 
@@ -76,13 +77,13 @@ export function SettingsProvider({ children }: { readonly children: ReactNode })
   }, [settings]);
 
   return (
-    <SettingsContext value={settings}>
+    <SettingsContext value={settingsNow(settings)}>
       <DispatchContext value={dispatch}>{children}</DispatchContext>
     </SettingsContext>
   );
 }
 
-/** The learner's settings. Throws outside SettingsProvider. */
+/** The learner's settings, as they apply now (`settingsNow`). Throws outside SettingsProvider. */
 export const useSettings = () => requireProvider(use(SettingsContext), 'SettingsProvider');
 
 /**

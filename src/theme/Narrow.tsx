@@ -213,13 +213,16 @@ function NativePanel({ part, style, children }: NarrowScrollProps) {
   const narrow = useIsNarrow();
   const fades = narrow && !(PAGED_PARTS as readonly ScrollingPart[]).includes(part);
   // A row kept in view in a pane inside it stays in view of the panel too.
-  const { keeper, scrollProps } = useKeeper(fades ? NARROW_PX.fade : 0);
+  const { keeper, scrollProps } = useKeeper(fades ? NARROW_PX.fade : 0, use(RowKeeper));
   return (
     <ScrollView
       {...partProps(narrow, part, style)}
       contentContainerStyle={narrow && (fades ? FADED : FILLS)}
       scrollEnabled={narrow}
       nestedScrollEnabled
+      // Around a sheet opened in it too, though not on screen, it hears the
+      // sheet's taps: one with the keyboard up presses what it lands on.
+      keyboardShouldPersistTaps="handled"
       fadingEdgeLength={fades ? FADING_EDGE : 0}
       {...scrollProps}
       // A card appearing in the head above a pane in it pushes the pane down.
@@ -257,7 +260,7 @@ export function FadingScroll({
   readonly startOver?: string;
   readonly children: ReactNode;
 }) {
-  const { keeper, scrollProps } = useKeeper(NARROW_PX.fade);
+  const { keeper, scrollProps } = useKeeper(NARROW_PX.fade, use(RowKeeper));
   useLayoutEffect(() => keeper.restart(), [keeper, startOver]);
   return (
     <ScrollView
@@ -274,7 +277,7 @@ export function FadingScroll({
 }
 
 /** The keeper of the scroll view around a row (`useKeepInView`). */
-const RowKeeper = createContext<RowShower | undefined>(undefined);
+export const RowKeeper = createContext<RowShower | undefined>(undefined);
 
 /**
  * A row's ref, and a press's way to keep that row in view of the scroll
@@ -322,11 +325,12 @@ export function usePanelContent() {
 }
 
 /**
- * The keeper of a scroll view whose foot fades by `fade`, within the one
- * around it, and the props that wire it to its scroll view.
+ * The keeper of a scroll view whose foot fades by `fade`, and the props that
+ * wire it to its scroll view. What the scroll view holds goes in a `RowKeeper`
+ * of it. `around` is the keeper of the scroll view it is drawn inside, which
+ * a sheet over the page has none of.
  */
-function useKeeper(fade: number) {
-  const around = use(RowKeeper);
+export function useKeeper(fade: number, around: RowShower | undefined) {
   const keeper = useMemo(() => keeperOfRows(fade, around, NARROW_CSS_LOADS), [fade, around]);
   return {
     keeper,

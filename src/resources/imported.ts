@@ -47,7 +47,7 @@ export const getLichessGame = new Endpoint(
  */
 export const getLichessGames = new Endpoint(
   async (name: string): Promise<ImportedGame[]> =>
-    gamesFromPgn(await lichessPlayerPgn(name, RECENT_GAMES)),
+    gamesFromPgn(await lichessPlayerPgn(name, { max: RECENT_GAMES })),
   {
     name: 'getLichessGames',
     key: (name: string) => `getLichessGames ${name.toLowerCase()}`,
@@ -79,6 +79,9 @@ export const getChesscomGames = new Endpoint(
     dataExpiryLength: LIST_EXPIRY,
   },
 );
+
+/** Each site's list of a player's games. */
+export const PLAYER_GAMES = { lichess: getLichessGames, 'chess.com': getChesscomGames } as const;
 
 /** A chess.com game's link (`game`), and a player of it, whose archive holds it. */
 export interface ChesscomLookup {

@@ -1,3 +1,4 @@
+import { oneOf } from '@/context/storage';
 import { MAIA_RATINGS, type MaiaRating } from '@/maia/ratings';
 import { FULL_STOCKFISH_MB } from '@/stockfish/fullFiles';
 
@@ -32,10 +33,16 @@ export const OPPONENTS: readonly Opponent[] = [
  * Patricia's were named for their ratings until those were measured (#292),
  * and these are the meanings those ids had then.
  */
-export const RENAMED_OPPONENTS: Readonly<Record<string, Opponent>> = {
+const RENAMED_OPPONENTS: Readonly<Record<string, Opponent>> = {
   'patricia-expert': 'patricia-8k',
   'patricia-master': 'patricia-64k',
 };
+
+/** The opponent `saved` names, under the id it has now, if it names one. */
+export const savedOpponent = (saved: unknown): Opponent | undefined =>
+  typeof saved === 'string' && Object.hasOwn(RENAMED_OPPONENTS, saved)
+    ? RENAMED_OPPONENTS[saved]
+    : oneOf(OPPONENTS, saved);
 
 /** Whether `opponent` is Maia, whose step is the rating of the players it learned from. */
 export const isMaia = (opponent: Opponent): opponent is MaiaRating => typeof opponent === 'number';

@@ -9,15 +9,23 @@ import type { LiveShares } from '@/opportunity/walk';
 
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
-import type { Uci } from './lesson';
 import type { TrapStep } from './opportunityGuide';
 import type { Candidate } from './select';
+import type { TheirGames } from './view';
+
+/** In how many of a person's games from the position they played a move. */
+export interface GameCount {
+  readonly games: number;
+  readonly of: number;
+}
 
 /** A row as the list shows it, with its share. */
 interface SharedRow {
   readonly candidate: Candidate;
   /** None where the row has none, or its own has no other to compare it with. */
   readonly share: number | undefined;
+  /** The games `share` is worked out from, where they are one person's: too few for a percentage. */
+  readonly count?: GameCount;
   /** Whose games it counts, on the first row of each source: on every row it would repeat to screen readers. */
   readonly shareTip: string | undefined;
 }
@@ -27,18 +35,22 @@ interface SharedRow {
  * the list's heading names (`headingTip`): the first own share's, passing
  * over a trap reply's, whose row says its own; else the first share's.
  * `live` are the shares asked for, and `shareTip` says whose games a share
- * counts that names no other source (`sharedBy`).
+ * counts that names no other source (`sharedBy`). Where the person played
+ * against has games from the position (`theirs`), every row says in how many of
+ * them they played its move, a lone row's too.
  */
 export function rowShares({
   live,
   steps,
   shareTip,
+  theirs,
   ...list
 }: Parameters<typeof shownRows>[0] &
-  Pick<ListProps, 'steps' | 'shareTip'> & {
+  Pick<ListProps, 'steps' | 'shareTip' | 'theirs'> & {
     readonly live?: LiveShares;
   }): { readonly rows: readonly SharedRow[]; readonly headingTip: string | undefined } {
   const rows = shownRows(list);
+  if (theirs) return theirShares(rows, theirs);
   // The list's candidates, whose shares are of the games at the position.
   const guided = list.candidates.length + (list.rareShown ? list.rare.length : 0);
   const owned = rows.map((row) => ownShare(row, live));
@@ -63,12 +75,34 @@ export function rowShares({
   };
 }
 
+/** Each of `rows` with the games `theirs` have of its move: all they played are candidates, so any other row has none. */
+function theirShares(rows: readonly Candidate[], { name, games: of }: TheirGames) {
+  const tip = `How often ${name} played each move, in ${of === 1 ? 'their one game' : `their ${of} games`} from here.`;
+  return {
+    rows: rows.map((candidate, n) => {
+      const { theirGames: games = 0, share = 0 } = candidate;
+      return {
+        candidate,
+        share,
+        count: { games, of },
+        shareTip: n === 0 ? tip : undefined,
+      };
+    }),
+    headingTip: tip,
+  };
+}
+
 /**
  * Whether to ask for live shares for `rows`, the list's: some has none to
  * show, and with them, which give every row one, the list would show them.
- * Example: a guide's lone, uncounted move beside Stockfish's best.
+ * Example: a guide's lone, uncounted move beside Stockfish's best. Not where
+ * a person's games are counted instead (`theirs`).
  */
-export const asksShares = (rows: readonly Candidate[], steps?: ReadonlyMap<Uci, TrapStep>) =>
+export const asksShares = (
+  rows: readonly Candidate[],
+  { steps, theirs }: Partial<Pick<ListProps, 'steps' | 'theirs'>> = {},
+) =>
+  !theirs &&
   offersChoice(rows.length) &&
   rows.some(({ move, share }) => share === undefined && !replyShare(steps?.get(move.uci)));
 
