@@ -437,7 +437,8 @@ function Row({
   const stepText = stepPart && (
     <Text
       role="caption"
-      numberOfLines={1}
+      // The words that open a row name the learner's move last: they run on rather than lose it.
+      numberOfLines={odds ? undefined : 1}
       style={[styles.step, { color: color.tones.success.text }]}
     >
       <Notation>{stepPart.shows}</Notation>
@@ -445,7 +446,7 @@ function Row({
   );
   // Where the move leads, or the trap's step, under it; a compact row's runs under its numbers too.
   const stepLine = stepText && (
-    <View style={[styles.title, STATIC.wraps]}>
+    <View style={[styles.title, !odds && STATIC.wraps]}>
       {odds ? (
         <TrapsToggle
           // The words it shows come first, so saying them by voice presses it, not the row.
@@ -461,7 +462,7 @@ function Row({
         stepText
       )}
       {after ? (
-        <Tip tip={after.tip} style={STATIC.tipped}>
+        <Tip tip={after.tip} style={odds ? STATIC.besideToggle : STATIC.tipped}>
           {after.inRow}
         </Tip>
       ) : null}
@@ -1077,6 +1078,9 @@ const TOP_ENGINE = {
   label: 'top engine move',
 };
 
+/** Under a finger, makes a caption line as tall as a compact row's least (`COMPACT`): a full target would double the row. */
+const TOGGLE_PADDING = touchPadding(2 * lineHeightOf('caption'));
+
 const STATIC = StyleSheet.create({
   // Around a share's or a chance's number, or a caption, as wide as it needs.
   tipped: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
@@ -1090,9 +1094,10 @@ const STATIC = StyleSheet.create({
     flexShrink: 1,
     // Rounded for its focus ring.
     borderRadius: 4,
-    // Under a finger, as tall as a compact row's least (`COMPACT`): a full target would double the row.
-    paddingVertical: touchPadding(2 * lineHeightOf('caption')),
+    paddingVertical: TOGGLE_PADDING,
   },
+  // The chance beside a toggle, as tall for a finger. Always whole: the toggle's words give it room.
+  besideToggle: { flexDirection: 'row', alignItems: 'center', paddingVertical: TOGGLE_PADDING },
   chevronOpen: { transform: [{ rotate: '90deg' }] },
   opened: { gap: 8, paddingBottom: 4 },
   branch: { gap: 4 },
@@ -1216,8 +1221,8 @@ const SAME = StyleSheet.create({
   title: { flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP },
   risk: { textTransform: 'capitalize' },
   mate: { fontFamily: fonts.mono, fontWeight: '600' },
-  // A step's caption shrinks only when it alone overflows its line:
-  // its chance wraps under it first.
+  // A step's caption shrinks only when it alone overflows its line: the mark after it wraps
+  // under it first, except beside a toggle.
   step: { flexShrink: 1 },
   share: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   track: { width: 52, height: 4, borderRadius: 2, overflow: 'hidden' },
