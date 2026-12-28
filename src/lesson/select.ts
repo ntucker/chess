@@ -120,11 +120,11 @@ export const mainCandidate = (candidates: readonly Candidate[]): Candidate | und
  * The guide's moves at `key`, most played in `band` first (an index into
  * `LessonMove.games`). Moves without counts follow those with counts; ties,
  * and moves without counts, keep the file's order, which puts the main line
- * first. Where the study rates every book move's risk, the safest comes first
- * whatever is played: in the Tennison Gambit after 3...Nf6, the safe 4.Bc4
- * before the sharp 4.d3, which club players choose three times as often. Empty
- * unless `key` is inside the guide. On the opponent's turn the rare ones are
- * marked and come last (`rareLast`).
+ * first. Where the guide offers several book moves and rates the risk of each,
+ * the safest comes first whatever is played: in the Tennison Gambit after
+ * 3...Nf6, the safe 4.Bc4 before the sharp 4.d3, which club players choose
+ * three times as often. Empty unless `key` is inside the guide. On the
+ * opponent's turn the rare ones are marked and come last (`rareLast`).
  *
  * Against a person, `theirs` are the moves they played at `key`, most played
  * first, on the opponent's turn: where there are any they come first, the
@@ -167,13 +167,15 @@ export const gamesIn = (played: readonly PlayedMove[]) =>
   played.reduce((sum, { games }) => sum + games, 0);
 
 /**
- * Each move's place by risk where the study rates every book move at `entry`,
- * safest first and moves that aren't book ones last. With a book move unrated
- * its silence says nothing about risk, so all share one place.
+ * Each move's place by risk where `entry` offers a choice of book moves and
+ * the study rates them all: safest first, then the moves that aren't book
+ * ones. Elsewhere all share one place, since a move the study left unrated
+ * can't be compared.
  */
 function riskOrder({ moves }: LessonPosition): (move: LessonMove) => number {
-  if (!moves.every(({ book, risk }) => !book || risk)) return () => 0;
-  return ({ risk }) => (risk ? RISKS.indexOf(risk) : RISKS.length);
+  const book = moves.filter((move) => move.book);
+  if (book.length < 2 || !book.every(({ risk }) => risk)) return () => 0;
+  return (move) => (move.book && move.risk ? RISKS.indexOf(move.risk) : RISKS.length);
 }
 
 /** The guide's moves at `key`, its position `pos`, by risk and then most played in `band` first (`candidates`). */

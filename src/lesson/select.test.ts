@@ -98,6 +98,20 @@ describe('candidates', () => {
     expect(ucis(rated(['safe', 'safe']), key, 0)[0]).toBe('e4d5');
   });
 
+  it('goes by the games where fewer than two book moves are rated', () => {
+    const lastRated = (book: true | undefined) =>
+      withMoves(SAMPLE, key, (moves) =>
+        moves.map((move, i) =>
+          i === moves.length - 1
+            ? { ...move, book, risk: 'sharp' as const }
+            : { ...move, book: undefined, risk: undefined },
+        ),
+      );
+    const byGames = ['e4e5', 'e4d5', 'b1c3', 'b1d2'];
+    expect(ucis(lastRated(undefined), key, 2)).toEqual(byGames);
+    expect(ucis(lastRated(true), key, 2)).toEqual(byGames);
+  });
+
   it("gives each move its share of the band's games, and what its row shows", () => {
     const [advance] = candidates(SAMPLE, key, 2);
     expect(advance).toMatchObject({
