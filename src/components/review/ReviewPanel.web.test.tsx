@@ -105,7 +105,7 @@ function review(
       learner,
       practice,
       guides: throughout(lesson),
-      studied: true,
+      studied: () => true,
       screen: at,
       searches,
     }).view,

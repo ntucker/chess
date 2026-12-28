@@ -5,9 +5,10 @@ import type { IconAction } from '@/components/IconActions';
 import { keyTurn } from '@/game/replay';
 import { guideWalk, sourceWalk, treeOf } from '@/lesson/guideWalk';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { guidesOf, lessonsAfter, openingsId, openingsLesson, startsWith } from '@/lesson/openings';
+import { guidesOf, lessonsAfter, openingsId, openingsLesson } from '@/lesson/openings';
 import { type MeterValues, setupMeters } from '@/lesson/opportunities';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
+import { lineKeys } from '@/lesson/select';
 import { type SavedSetup, savedGuide, savedKey, sourceId, withMeasure } from '@/opportunity/saved';
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
@@ -201,8 +202,9 @@ function useLearnersSetup({
       ? save
       : ((inIts ? found.find((each) => savedKey(each) === at.key) : undefined) ?? before?.setup);
   if (!setup) return undefined;
-  // Past the set-up, the game's own next moves say which lessons it got to: 1.d4 c6, then 2.e4.
-  const line = startsWith(board, setup.line) ? board : setup.line;
+  // Past the set-up, by whichever order, the game's own moves say which lessons it got to:
+  // 1.d4 c6, then 2.e4.
+  const line = lineKeys(board).includes(at.key) ? board : setup.line;
   const leadsHere =
     inIts ||
     id === undefined ||

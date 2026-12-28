@@ -120,9 +120,10 @@ export interface IndexVariation extends VariationOf {
 }
 
 /**
- * How many moves from the start `IndexEntry.early` goes: far enough for the
- * usual orders of an opening's first moves (1.Nf3 d5 2.d4, 1.d4 d5 2.Nf3 Nf6
- * 3.c4 c6); a seventh would add 6 KB to what the start page downloads.
+ * How many moves from the start `IndexEntry.early` follows the guides: far
+ * enough for the usual orders of an opening's first moves (1.Nf3 d5 2.d4,
+ * 1.d4 d5 2.Nf3 Nf6 3.c4 c6); a seventh would add 6 KB to what the start page
+ * downloads.
  */
 const EARLY_PLIES = 6;
 
@@ -188,7 +189,7 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
   );
 }
 
-/** `IndexEntry.early` for each of `lessons`, those of one side, which `picks` are the lines that pick. */
+/** Each of `lessons`, all of one side's, with its `IndexEntry.early`; `picks` are the lines that pick them. */
 function earlyPositions(
   lessons: readonly Lesson[],
   picks: readonly Uci[][],
@@ -701,6 +702,8 @@ function openingMoves(index: LessonIndex, side: Color): Map<PositionKey, Opening
  * the other's answers.
  */
 export const openingsId = (side: Color) => `openings-${side}`;
+/** Whether `lesson` is its side's `openingsLesson`: choices of a guide, not one. */
+export const isOpenings = ({ id, side }: Pick<Lesson, 'id' | 'side'>) => id === openingsId(side);
 /** `openingsLesson`'s one variation. */
 const OPENINGS_VARIATION = 'openings';
 

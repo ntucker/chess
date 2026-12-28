@@ -12,7 +12,7 @@ import { Chess } from 'chessops/chess';
 import { INITIAL_FEN } from 'chessops/fen';
 
 import { isObject, parseStoredObject } from '@/context/storage';
-import { lastStep, playMove } from '@/game/replay';
+import { type Color, lastStep, playMove } from '@/game/replay';
 import { cached } from '@/lesson/cache';
 import { findPlays, thousandths, writeFinds } from '@/lesson/finds';
 import type { LessonStretch } from '@/lesson/guides';
@@ -27,7 +27,7 @@ import {
   outlineOf,
   walkedLines,
 } from '@/lesson/opportunityGuide';
-import { type LessonIndex, withOpenings } from '@/lesson/openings';
+import { type LessonIndex, openingsLesson, withOpenings } from '@/lesson/openings';
 import { guideMove } from '@/lesson/select';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { isMaiaRating } from '@/maia/ratings';
@@ -489,18 +489,21 @@ const sourceOrder = (source: ReplySource) =>
 /**
  * `lesson` as its screen plays it: with the mistakes the learner's `saved`
  * set-ups measured (`withSavedSetups`) and the first moves of the openings
- * it is picked among (`withOpenings`). The lesson screen and the review
- * list its moves alike. The same object while `saved` and `index` stay, since
- * what is worked out of a lesson is kept by lesson.
+ * it is picked among (`withOpenings`), from `index`. Without one, for a game
+ * that got to it past where openings are picked, its own counts say what is
+ * played most. The lesson screen and the review list its moves alike. The same
+ * object while `saved` and `index` stay, since what is worked out of a lesson
+ * is kept by lesson.
  */
 export function playedLesson(
   lesson: Lesson,
   saved: readonly SavedSetup[],
-  index: LessonIndex,
+  index?: LessonIndex,
 ): Lesson {
   const last = lastPlayed.get(lesson);
   if (last?.saved === saved && last.index === index) return last.played;
-  const played = withOpenings(withSavedSetups(lesson, saved), index);
+  const marked = withSavedSetups(lesson, saved);
+  const played = index ? withOpenings(marked, index) : marked;
   lastPlayed.set(lesson, { saved, index, played });
   return played;
 }
@@ -508,18 +511,25 @@ const lastPlayed = new WeakMap<
   Lesson,
   {
     readonly saved: readonly SavedSetup[];
-    readonly index: LessonIndex;
+    readonly index: LessonIndex | undefined;
     readonly played: Lesson;
   }
 >();
 
-/** Each of `guides` with its lesson as its screen plays it (`playedLesson`). */
+/**
+ * The guides a game of `side`'s is in from its start: each of `guides` with
+ * its lesson as its screen plays it (`playedLesson`), after the openings
+ * (`openingsLesson`) where it is in none of them from the start.
+ */
 export const playedGuides = (
   guides: readonly LessonStretch[],
   savedIn: (id: string) => readonly SavedSetup[],
   index: LessonIndex,
-): readonly LessonStretch[] =>
-  guides.map(({ lesson, ply }) => ({
-    lesson: playedLesson(lesson, savedIn(lesson.id), index),
+  side: Color,
+): readonly LessonStretch[] => [
+  ...(guides[0]?.ply === 0 ? [] : [{ lesson: openingsLesson(index, side), ply: 0 }]),
+  ...guides.map(({ lesson, ply }) => ({
+    lesson: playedLesson(lesson, savedIn(lesson.id), ply === 0 ? index : undefined),
     ply,
-  }));
+  })),
+];

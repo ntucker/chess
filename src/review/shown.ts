@@ -10,8 +10,8 @@ import { finalOnly } from '@/evaluation/evaluation';
 import { captures } from '@/game/material';
 import { analyze, type Color, placeDests, replay } from '@/game/replay';
 import { bookMoves, type LessonStretch } from '@/lesson/guides';
-import type { Uci } from '@/lesson/lesson';
-import { guideAt, guideIndexAt } from '@/lesson/openings';
+import type { Lesson, Uci } from '@/lesson/lesson';
+import { guideAt, guideIndexAt, isOpenings } from '@/lesson/openings';
 import { bookMovesAt } from '@/lesson/select';
 
 import { gameAccuracy } from './accuracy';
@@ -33,12 +33,12 @@ export interface ShownReviewOf {
   readonly learner: Color;
   /** Whether the game was played in Practice: only there does a mistake hide the other moves for a retry. */
   readonly practice: boolean;
-  /** The guides the game is compared with, those it goes through, as the lesson's screen plays them (`playedLesson`): their moves are book. */
+  /** The guides the game is compared with, those it goes through and the openings before them, as the lesson's screen plays them (`playedGuides`): their moves are book. */
   readonly guides?: readonly LessonStretch[];
   /** The game's book moves where no `guides` say them. */
   readonly book?: BookLabels;
-  /** Whether leaving a guide is a moment to retry (`learnerLeft`): the learner chose or studied one's lesson. */
-  readonly studied?: boolean;
+  /** Whether leaving the guide of `lesson` is a moment to retry (`learnerLeft`): the learner chose or studied it. */
+  readonly studied?: (lesson: Lesson) => boolean;
   readonly screen: ReviewScreen;
   /** What Stockfish has found of the game, its side lines and the learner's tries. */
   readonly searches: Searches;
@@ -51,7 +51,7 @@ export function shownReview({
   practice,
   guides = [],
   book = [],
-  studied,
+  studied = () => false,
   screen,
   searches,
 }: ShownReviewOf) {
@@ -68,8 +68,11 @@ export function shownReview({
   /** The line whose move the board shows, the side line or the game, and that move's ply from the start. */
   const stepped = side && at !== undefined ? { line: side, ply: ply + at } : { line: game, ply };
   const guidesIn = (line: JudgedLine) => (line === side ? sideGuides : guides);
-  const theory = gameTheory(guides, game.moves, game.keys);
-  const leftAt = theory && studied ? learnerLeft(theory, learner, game.book) : undefined;
+  // The openings are no guide to leave.
+  const taught = guides.filter(({ lesson }) => !isOpenings(lesson));
+  const theory = gameTheory(taught, game.moves, game.keys);
+  const leftAt =
+    theory && learnerLeft(theory, learner, game.book, (n) => studied(guideAt(taught, n)!.lesson));
   // The board's ply after each moment's move.
   const shownMoments = moments(game.judged, learner, leftAt).map((move) => move + 1);
 

@@ -60,11 +60,11 @@ interface ReviewOf {
    */
   readonly guides: readonly LessonStretch[];
   /**
-   * `guides` were guessed from the game's moves, no lesson named by the address.
-   * Where the learner left a guessed guide is a moment to retry only once
-   * they've studied one's lesson (have a mark in it, `touched`).
+   * The lesson the address names, by id. Where the learner left the guide of
+   * another, which the game's moves alone say it was in, is a moment to retry
+   * only once they've studied that lesson (have a mark in it, `touched`).
    */
-  readonly guessed?: boolean;
+  readonly named?: string;
   /** The move the review opens at, as a shared link names it; the start without one. */
   readonly opensAt?: number;
   /**
@@ -93,7 +93,7 @@ interface ReviewOf {
  * const review = useReview({ moves, learner: 'black', guides, practice: true });
  * ```
  */
-export function useReview({ moves, learner, guides, guessed, opensAt, practice, ended }: ReviewOf) {
+export function useReview({ moves, learner, guides, named, opensAt, practice, ended }: ReviewOf) {
   const ctrl = useController();
   const state = useHeldState();
   useNeedsStockfish();
@@ -117,8 +117,12 @@ export function useReview({ moves, learner, guides, guessed, opensAt, practice, 
 
   const index = use(LessonIndexContext);
   const savedIn = useSavedIn();
-  // Each lesson as the game played it, as its screen plays it (`playedLesson`).
-  const asPlayed = useMemo(() => playedGuides(guides, savedIn, index), [guides, savedIn, index]);
+  // Each lesson as the game played it, as its screen plays it, after the openings where it began
+  // in none of them. A game in no guide has nothing to compare with.
+  const asPlayed = useMemo(
+    () => (guides.length ? playedGuides(guides, savedIn, index, guides[0].lesson.side) : []),
+    [guides, savedIn, index],
+  );
   // Read from the device, as the lesson's list reads it.
   const progress = useSuspense(getProgress);
 
@@ -131,7 +135,7 @@ export function useReview({ moves, learner, guides, guessed, opensAt, practice, 
     learner,
     practice,
     guides: asPlayed,
-    studied: !guessed || guides.some(({ lesson }) => touched(progress[lesson.id])),
+    studied: ({ id }) => id === named || touched(progress[id]),
     screen,
     searches,
   });
@@ -143,15 +147,17 @@ export function useReview({ moves, learner, guides, guessed, opensAt, practice, 
     () => (hiddenKeys ? new Set(hiddenKeys.split('\n')) : undefined),
     [hiddenKeys],
   );
-  const shipped = guides[guide]?.lesson;
+  const playedIn = asPlayed[guide];
+  // The lesson's file, or the openings themselves.
+  const shipped = guides[guide + guides.length - asPlayed.length]?.lesson ?? playedIn?.lesson;
   // None while hidden, so nothing is asked for its rows.
   const { shown: shownList, searches: listSearches } = useGuideList({
     moves: stepped.line.moves,
     plies: stepped.line.plies,
     ply: stepped.ply,
     before: stepped.line.final[stepped.ply - 1],
-    lesson: view.hidden ? undefined : asPlayed[guide]?.lesson,
-    from: guides[guide]?.ply,
+    lesson: view.hidden ? undefined : playedIn?.lesson,
+    from: playedIn?.ply,
     shipped,
     saved: savedIn(shipped?.id),
     learner,

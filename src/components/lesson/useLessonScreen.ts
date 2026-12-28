@@ -217,20 +217,18 @@ export function useLessonScreen({
   const id = picked?.id as LessonId | undefined;
   const savedIn = useSavedIn();
   const saved = savedIn(id);
+  // The lesson the whole game leads to, whichever the move shown is in: what a link to it names.
+  const led = loaded.at(-1)?.lesson.id as LessonId | undefined;
   // What the opportunities read: the lesson's file, whose counts `withOpenings` drops where
   // the openings are picked; before one is, the openings of `side` alone.
   const shipped = picked ?? openingsLesson(index, side);
   // The mistakes the learner's saved set-ups measured play as the lesson's own marks
-  // (`playedGuides`). Before its first guide a game is in the openings.
-  const opening = !loaded.length || loaded[0].ply > 0;
+  // (`playedGuides`), after the openings where the game begins in none of `loaded`.
   const guides = useMemo(
-    () => [
-      ...(opening ? [{ lesson: openingsLesson(index, side), ply: 0 }] : []),
-      ...playedGuides(loaded, savedIn, index),
-    ],
-    [loaded, opening, savedIn, index, side],
+    () => playedGuides(loaded, savedIn, index, side),
+    [loaded, savedIn, index, side],
   );
-  const guide = opening ? at + 1 : at;
+  const guide = at + guides.length - loaded.length;
   const lesson = withPast(guides, guide, store[0].moves);
   const { ply: cameAt } = guides[guide];
   const { auto, opponent } = useSettings();
@@ -417,8 +415,9 @@ export function useLessonScreen({
       }
     : null;
 
+  // An opened guide's walk ends its own lines.
   const wentOn =
-    cameAt <= view.ply && newsShown(view, cameAt)
+    !walk && cameAt <= view.ply && newsShown(view, cameAt)
       ? endedInto(guides, guide, view.line, view.keys)
       : undefined;
   const { pastGuide, news, ...headline } = describeStatus(view, {
@@ -492,14 +491,14 @@ export function useLessonScreen({
     status: { news, pastGuide },
     review: {
       button: {
-        href: reviewHref(game.moves, learner, id, { ...played, mode }),
+        href: reviewHref(game.moves, learner, led, { ...played, mode }),
         started,
         // An imported game's review ends it as its result says, not by a resignation.
         resigns: played?.result ? undefined : game.toMove,
       },
       offered: !!ending,
     },
-    share: { href: started ? positionHref(game.moves, game.ply, learner, id, played) : undefined },
+    share: { href: started ? positionHref(game.moves, game.ply, learner, led, played) : undefined },
     link: gameLink(played?.from),
     aside,
     path,

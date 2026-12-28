@@ -153,7 +153,7 @@ function ReviewScreen({
     moves,
     learner,
     guides: loaded,
-    guessed: lesson === undefined,
+    named: lesson,
     opensAt,
     practice: mode === 'practice',
     ended,

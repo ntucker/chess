@@ -435,6 +435,8 @@ describe('useLessonScreen', () => {
     // Stepping back shows the lesson the game was in there.
     await act(async () => followed.at(-1)![1]({ type: 'goto', ply: 5 }));
     expect(shown().header.place).toMatchObject({ name: 'boden-kieseritzky' });
+    // A link names the lesson the whole game leads to, whose address keeps its moves.
+    expect(shown().share.href).toEqual(positionHref(line, 5, 'white', 'italian'));
   });
 
   it('tells a clean run its line is complete where the game goes on in another lesson', async () => {
@@ -821,6 +823,38 @@ describe('useLessonScreen', () => {
       await mount(<Following start={[...line, e4]} opportunity={savedIn('slav', at)} />);
       expect(shown().header.place).toMatchObject({ name: 'Caro-Kann Defence' });
       expect(shown().opportunities!.opened?.guide.key).toBe(at);
+    });
+
+    it('keeps its guide into the next lesson by another order, its walk alone ending its lines', async () => {
+      // The Boden-Kieseritzky's set-up 3.Bc4, whose 3...Nc6 goes on in the Italian.
+      const line = uciLine(...MEETING_LINE.slice(0, 5));
+      const [nc6, ng5] = uciLine(...MEETING_LINE).slice(5);
+      const lines = [{ uci: nc6, share: 1, cost: 0.3, answer: ng5 }];
+      const at = keyAfter(...MEETING_LINE.slice(0, 5));
+      mockSaved = { 'boden-kieseritzky': [{ ...SEED, line, lines, measured: true }] };
+      const other = uciLine('e4', 'Nf6', 'Nf3', 'e5', 'Bc4');
+      await act(async () => {
+        root = createRoot();
+        root.render(
+          <LessonIndexContext value={MEETING_INDEX}>
+            <Following
+              start={other.slice(0, 4)}
+              side="white"
+              lessons={MEETING_LESSONS}
+              opportunity={savedIn('boden-kieseritzky', at)}
+            />
+          </LessonIndexContext>,
+        );
+      });
+      await act(async () => shown().settings.onMode('practice'));
+      const play = (uci: string) => act(async () => followed.at(-1)![1]({ type: 'move', uci }));
+      await play(other[4]);
+      await play(nc6);
+      expect(shown().header.place).toMatchObject({ name: 'italian' });
+      expect(shown().opportunities!.opened?.guide.key).toBe(at);
+      expect(shown().headline.title).not.toBe('Line complete.');
+      await play(ng5);
+      expect(shown().headline.title).toBe('Line complete.');
     });
 
     it('keeps its guide where starting over leaves its lesson, and into another its line leads to', async () => {

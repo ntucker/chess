@@ -3,6 +3,8 @@ import { describe, expect, it } from '@jest/globals';
 import { checkLesson } from '@/lesson/check';
 import { thousandths } from '@/lesson/finds';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { lessonIndex } from '@/lesson/openings';
+import { candidates } from '@/lesson/select';
 import { mistakeLine } from '@/lesson/mistakes';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { guideRows } from '@/lesson/opportunityGuide';
@@ -13,6 +15,7 @@ import {
   estimatedSetup,
   ownSetups,
   parseSavedSetups,
+  playedGuides,
   savedGuide,
   type SavedSetup,
   savedSetupsText,
@@ -290,6 +293,25 @@ describe('bySource', () => {
       { source: COUNTED.source, setups: [COUNTED] },
       { source: OFF_GUIDE.source, setups: [better, OFF_GUIDE] },
     ]);
+  });
+});
+
+describe('playedGuides', () => {
+  it('lists replies by their counts where another order gets to a position openings are picked in', () => {
+    const italian = readShippedLesson('italian');
+    const evans = readShippedLesson('evans-gambit');
+    const index = lessonIndex([italian, evans]);
+    const key = keyAfter('e4', 'e5', 'Nf3', 'Nc6', 'Bc4');
+    const repliesAt = (ply: number) => {
+      const guides = playedGuides([{ lesson: italian, ply }], () => [], index, 'white');
+      expect(guides.map(({ ply: from }) => from)).toEqual(ply === 0 ? [0] : [0, ply]);
+      const { lesson } = guides.at(-1)!;
+      return candidates(lesson, key, 0).map(({ move }) => move);
+    };
+    // In the lowest band 3...Nf6 is played most, though the file lists 3...Bc5 first.
+    expect(repliesAt(5)[0].uci).toBe('g8f6');
+    // Where they are picked, the openings keep the index's order.
+    expect(repliesAt(0)[0].uci).toBe('f8c5');
   });
 });
 

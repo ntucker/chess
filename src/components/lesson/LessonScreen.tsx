@@ -99,9 +99,10 @@ function Openings({ at, entry }: { readonly at: Address; readonly entry?: string
   // phone takes to draw it.
   const navigating = useNavigating() && !settingParams;
   const loading = useLongWait(pending || navigating);
-  // A failed lesson clears once the page shows another (Back to the start).
+  // A failed lesson clears once the page needs others (Back to the start).
   // A `key` would remount the page and lose the game, so the boundary resets.
-  const resetOnLesson = useMemo(() => resetListener(lesson), [lesson]);
+  const needed = guiding.guides.map(({ id }) => id).join(' ');
+  const resetOnLessons = useMemo(() => resetListener(needed), [needed]);
   const index = use(LessonIndexContext);
   const [game] = store;
   return (
@@ -116,7 +117,7 @@ function Openings({ at, entry }: { readonly at: Address; readonly entry?: string
         />
       }
       errorComponent={LessonFailure}
-      listen={resetOnLesson}
+      listen={resetOnLessons}
     >
       <LessonScreen
         guiding={guiding}

@@ -89,16 +89,19 @@ function guideStep(
  * The ply of `learner`'s first move that left the guide where it recommends
  * a move, the moment to retry with the guide's move; undefined while they
  * follow it, or where the guide is the other side's lesson, which
- * recommends no move of theirs. A move the review counts as book (`book`,
- * another opening's first move) picks that opening rather than leaving.
+ * recommends no move of theirs, or one they never `studied`, by the ply of
+ * the move. A move the review counts as book (`book`, another opening's
+ * first move) picks that opening rather than leaving.
  */
 export function learnerLeft(
   { steps, recommends }: Theory,
   learner: Color,
   book: BookLabels,
+  studied: (ply: number) => boolean = () => true,
 ): number | undefined {
   const ply = steps.findIndex(
-    (step, n) => step === 'left' && moverAt(n) === learner && recommends[n] && !book[n],
+    (step, n) =>
+      step === 'left' && moverAt(n) === learner && recommends[n] && !book[n] && studied(n),
   );
   return ply === -1 ? undefined : ply;
 }

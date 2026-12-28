@@ -7,9 +7,10 @@
 import type { BookLabels } from '@/analysis/quality';
 
 import { type LinePlace, linePlace } from './cleanRun';
+import { uniqueSources } from './credits';
 import { shareImpliedEnds } from './impliedEnds';
 import type { Lesson, PositionKey, Uci } from './lesson';
-import { guideAt, guideIndexAt, sameLine } from './openings';
+import { guideAt, guideIndexAt, isOpenings, sameLine } from './openings';
 import { bookLabel, guideMove, lineKeys } from './select';
 
 /** A guide a game goes through (`GuideStretch`), loaded: the lesson, from the position after its first `ply` moves on. */
@@ -22,9 +23,10 @@ export interface LessonStretch {
  * The lesson of `guides[at]` with each position `line` passed before it as
  * the guide it was in there has it, so what the screen says of the moves
  * that led here (the note on the last one, a trap they fell into) goes on
- * past the change of guide. The lesson itself where the game was in no guide
- * before, and the same object as the last asked for of that lesson while the
- * moves before it stay, since what is worked out of a lesson is kept by lesson.
+ * past the change of guide, with that guide's credits. The lesson itself where
+ * the game was in no guide before, and the same object as the last asked for
+ * of that lesson while the moves before it stay, since what is worked out of a
+ * lesson is kept by lesson.
  */
 export function withPast(
   guides: readonly LessonStretch[],
@@ -37,7 +39,12 @@ export function withPast(
   const moves = line.slice(0, ply);
   const last = lastWithPast.get(lesson);
   if (last && sameLine(last.moves, moves) && sameGuides(last.past, past)) return last.lesson;
-  const joined = { ...lesson, positions: withPositions(lesson, past, moves) };
+  const left = past.flatMap((guide) => (isOpenings(guide.lesson) ? [] : guide.lesson.sources));
+  const joined = {
+    ...lesson,
+    positions: withPositions(lesson, past, moves),
+    sources: uniqueSources([...lesson.sources, ...left]),
+  };
   shareImpliedEnds(joined, lesson);
   lastWithPast.set(lesson, { past, moves, lesson: joined });
   return joined;
@@ -112,7 +119,8 @@ export function placesIn(
 
 /**
  * The lesson before `guides[at]`'s, where the game played its line to the end
- * and goes on in that one: its own move led there. None where the game left it.
+ * and goes on in that one: its own move led there. None where the game left it,
+ * or was in the openings before, which no line of ends.
  */
 export function endedInto(
   guides: readonly LessonStretch[],
@@ -122,5 +130,7 @@ export function endedInto(
 ): Lesson | undefined {
   const before = guides[at - 1]?.lesson;
   const { ply } = guides[at];
-  return before && guideMove(before, keys[ply - 1], line[ply - 1]) ? before : undefined;
+  return before && !isOpenings(before) && guideMove(before, keys[ply - 1], line[ply - 1])
+    ? before
+    : undefined;
 }

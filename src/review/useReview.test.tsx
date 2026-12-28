@@ -52,18 +52,19 @@ const managers = () => [new AnalysisManager(), ...getDefaultManagers()];
 
 function Reviewed({
   lesson,
+  named = lesson?.id,
   ...props
 }: {
   readonly moves: string[];
   readonly lesson?: Lesson;
-  readonly guessed?: boolean;
+  readonly named?: string;
   readonly opensAt?: number;
   readonly practice?: boolean;
   readonly learner?: 'white' | 'black';
 }) {
   controllers.push(useController());
   const guides = useMemo(() => throughout(lesson), [lesson]);
-  reviews.push(useReview({ practice: true, learner: 'black', guides, ...props }));
+  reviews.push(useReview({ practice: true, learner: 'black', guides, named, ...props }));
   return null;
 }
 
@@ -224,7 +225,7 @@ describe('useReview', () => {
     expect(reviews.at(-1)!.moments).toContain(6);
     await act(async () => root?.unmount());
     root = undefined;
-    await render(true, moves, { lesson: SAMPLE, opensAt: 0, guessed: true });
+    await render(true, moves, { lesson: SAMPLE, opensAt: 0, named: '' });
     expect(reviews.at(-1)!.theory?.departure).toEqual({ kind: 'left', ply: 5 });
     expect(reviews.at(-1)!.moments).not.toContain(6);
     // The progress endpoint lists every lesson, untouched ones too: only a mark counts.

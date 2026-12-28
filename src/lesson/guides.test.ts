@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { bookMoves, placesIn, withPast } from './guides';
 import { ADVANCE, keyAfter, readShippedLesson, SAMPLE, uciLine, withMoves } from './lesson.fixture';
 import { walkImpliedEnds } from './impliedEnds';
-import { guidesOf } from './openings';
+import { guidesOf, openingsLesson } from './openings';
 import { MEETING_INDEX, MEETING_LESSONS, MEETING_LINE } from './openings.fixture';
 import { lineKeys } from './select';
 import { lessonView } from './view';
@@ -32,6 +32,15 @@ describe('withPast', () => {
     expect(view.notes.map(({ note: { text } }) => text)).toEqual([note.text]);
     // The passed positions are the opening's, whatever the other lesson calls them.
     expect(view.variation).toEqual([expect.objectContaining({ id: 'italian' })]);
+  });
+
+  it('credits the guide left with the one it goes on in, but not the openings', () => {
+    const [source] = SAMPLE.sources;
+    const own = { ...source, url: 'https://example.com/italian' };
+    const italian = { lesson: { ...MEETING_LESSONS.italian, sources: [own] }, ply: 6 };
+    expect(withPast([guides[0], italian], 1, line).sources).toEqual([own, ...SAMPLE.sources]);
+    const openings = { lesson: openingsLesson(MEETING_INDEX, 'white'), ply: 0 };
+    expect(withPast([openings, italian], 1, line).sources).toEqual([own]);
   });
 
   it("ends the guide's lines where it does by its own order", () => {
