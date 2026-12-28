@@ -455,6 +455,22 @@ describe('CandidateList', () => {
       expect(texts[1]).toMatch(/^e41\/9May not repeat it/);
       expect(texts[2]).toBe('d40/9');
     });
+
+    it('says how often each move traps them, and under it which is no habit, dimming one never played', () => {
+      const step = { kind: 'leads', to: SET_UP, odds: odds(0.21, '...Bc5') } as const;
+      const steps = new Map(props.candidates.map(({ move }) => [move.uci, step]));
+      const read = render({ ...props, steps }, (host) =>
+        [...host.querySelectorAll('[aria-label*="Traps after"]')].map((toggle) => ({
+          under: toggle.parentElement!.parentElement!.textContent,
+          color: getComputedStyle(toggle.firstElementChild!).color,
+        })),
+      );
+      expect(read[0].under).not.toMatch(/repeat it|Never/);
+      expect(read[1].under).toMatch(/^Traps them, with ...Bc521%.*May not repeat it/);
+      expect(read[2].under).toMatch(/^Traps them, with ...Bc521%.*Never played it$/);
+      expect(read[1].color).toBe(read[0].color);
+      expect(read[2].color).not.toBe(read[0].color);
+    });
   });
 
   it('folds the rare rows into a short last row in a compact list', () => {
