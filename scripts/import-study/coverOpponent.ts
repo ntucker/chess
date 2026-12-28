@@ -92,7 +92,7 @@ interface OpponentSource {
 /**
  * The opponents checked so far: one player who plays the Bowdler as White
  * (bc4-system) and the London Mirror as Black (albin); and club players, for
- * the common replies the gambits' guides skip. Each source's title and credit
+ * the common replies the guides skip. Each source's title and credit
  * live on its `committedPgn` entry in studies.ts.
  */
 const OPPONENT_SOURCES: Readonly<Record<string, OpponentSource>> = {
@@ -127,6 +127,12 @@ const OPPONENT_SOURCES: Readonly<Record<string, OpponentSource>> = {
     mine: 'blackmar-diemer',
     start: ['e4', 'd5'],
     style: 'White gambits a pawn with f3 for open lines, quick development and a kingside attack.',
+  },
+  'scandinavian-replies': {
+    mine: 'scandinavian',
+    start: ['e4', 'd5'],
+    style:
+      'Black takes back on d5 with the queen (then ...Qa5, ...Qd6 or ...Qd8) or plays 2...Nf6 first, brings the light-squared bishop out before ...e6, and keeps a solid ...c6 and ...e6 structure.',
   },
 };
 

@@ -224,6 +224,26 @@ const KITSUNE_EVANS = {
   },
 } as const;
 
+/** Bosburp's Scandinavian traps, for both sides: the Leonhardt Gambit lesson reads White's, the Scandinavian all. */
+const BOSBURP_SCANDINAVIAN = {
+  study: 'g29gizvW',
+  credit: {
+    title: '40 TRAPS in the Scandinavian Defense',
+    author: 'Bosburp',
+    url: 'https://lichess.org/study/g29gizvW',
+  },
+} as const;
+
+/** Shreksify's Scandinavian for Black: the Scandinavian lesson's own, and the Leonhardt Gambit's reworded for White. */
+const SHREKSIFY_SCANDINAVIAN = {
+  study: 'xA5kw3DJ',
+  credit: {
+    title: 'The Scandinavian Defence: Complete Repertoire',
+    author: 'Shreksify',
+    url: 'https://lichess.org/study/xA5kw3DJ',
+  },
+} as const;
+
 /** nohandlebars' Fischer Defense chapters the lesson reads, as variation names. */
 const FISCHER_CHAPTERS: Readonly<Record<string, string | undefined>> = {
   Overview: "King's Gambit: Fischer Defence",
@@ -643,7 +663,7 @@ const WONGZHANYI_SCANDINAVIAN_CHAPTERS: Readonly<Record<string, string | undefin
 };
 
 /** Shreksify's Scandinavian for Black: the lines White's Leonhardt Gambit can meet, as variation names. */
-const SHREKSIFY_SCANDINAVIAN_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+const SHREKSIFY_LEONHARDT_CHAPTERS: Readonly<Record<string, string | undefined>> = {
   'Scandinavian with Qa5: Classical #4 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qa5': 'Accepted: 5.Rb1',
   'Example Game #10 Nakamura, Hikaru - Firouzja, Alireza': 'Accepted: 5.Rb1',
   'Scandinavian With Qd6: Pytel-Wade #1 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qd6':
@@ -733,6 +753,123 @@ const ANACAMPSEROTE_BLACKMAR_CHAPTERS: Readonly<Record<string, string | undefine
   'Nimzowitsch: Knight Center': 'Nimzowitsch Defence',
   '3... Alternate Openings': undefined,
 };
+
+/** conorforchrist's Scandinavian for Black, as variation names. Not the quizzes, which replay the chapters. */
+const CONOR_SCANDINAVIAN_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  'Start Here: Why the Scandinavian?': undefined,
+  'Main Line: 3...Qa5': 'Main Line',
+  'The Modern Retreat: 3...Qd6': 'Gubinsky-Melts Defence',
+  'The Solid Retreat: 3...Qd8': 'Valencian Variation',
+  'The Modern Scandi: 2...Nf6': 'Modern Variation',
+  'When White Avoids the Main Line': undefined,
+  'Common Mistakes to Avoid': undefined,
+};
+
+/** Black's choices the Scandinavian teaches, in the order it lists them, as variation names. */
+const SCANDINAVIAN_CHOICES: Readonly<Record<string, string | undefined>> = {
+  '2...Qxd5': undefined,
+  '3.d4 Nxd5': 'Modern Variation: Marshall Variation',
+  '3.d4 Bg4': 'Modern Variation: Portuguese Gambit',
+  '3.c4 c6': 'Modern Variation: 3.c4',
+  '3.c4 e6': 'Modern Variation: 3.c4: Icelandic-Palme Gambit',
+  '3.Nf3 Nxd5': 'Modern Variation',
+};
+
+/** Shreksify's Scandinavian for Black: the theory chapters, as variation names, not the example games. */
+const SHREKSIFY_SCANDINAVIAN_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  'Scandinavian Defence - Nf6, Qa5, Qd6 - Different Move Orders and Systems': undefined,
+  'Scandinavian With Qd6: Pytel-Wade #1 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qd6':
+    'Gubinsky-Melts Defence',
+  'Scandinavian With Qd6: Pytel-Wade #2 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qd6':
+    'Gubinsky-Melts Defence',
+  'Scandinavian With Qd6: Pytel-Wade #3 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qd6':
+    'Gubinsky-Melts Defence',
+  'Scandinavian with Qd6: Pytel-Wade #3 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qd6':
+    'Gubinsky-Melts Defence',
+  'Scandinavian with Qa5: Classical #1 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qa5': 'Main Line',
+  'Scandinavian with Qa5: Classical #2 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qa5': 'Main Line',
+  'Scandinavian with Qa5: Classical #3 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qa5': 'Main Line',
+  'Scandinavian with Qa5: Classical #4 - 1. e4 d5 2. exd4 Qxd4 3. Nf6 Qa5':
+    'Main Line: Leonhardt Gambit',
+  'Scandinavian with Nf6: Marshall #1 - 1. e4 d5 2. exd5 Nf6':
+    'Modern Variation: Marshall Variation',
+  'Scandinavian with Nf6: Marshall #2 - 1. e4 d5 2. exd5 Nf6':
+    'Modern Variation: Marshall Variation',
+  'Scandinavian with Nf6: Marshall #3 - 1. e4 d5 2. exd4 Nf6': 'Modern Variation: 3.c4',
+};
+
+/**
+ * A_Dragon_Riding_King's Scandinavian for Black, as variation names. Left out: the Boehnke Gambit
+ * (2...e6), which gives a pawn for little, White's own chapters and the example games.
+ */
+const DRAGON_SCANDINAVIAN_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  'The Scandinavian': undefined,
+  'The Scandinavian 2.exd5': 'Main Line',
+  'The Scandinavian 2...Nf6': 'Modern Variation',
+  'The Scandinavian 3...Qd6': 'Gubinsky-Melts Defence',
+  'The Scandinavian 3.Nf3': undefined,
+};
+
+/** chessdesi's 2...Nf6 Scandinavian for Black, as variation names. Not its games. */
+const CHESSDESI_SCANDINAVIAN_CHAPTERS: Readonly<Record<string, string | undefined>> = {
+  '✨Scandinavian: An introduction': 'Modern Variation',
+  'Line A: Icelandic Gambit ✨ Rudd J v. Simons M✨':
+    'Modern Variation: 3.c4: Icelandic-Palme Gambit',
+  '💥Line D: Part A with 3. d4 and 4. ... Nb6 💥': 'Modern Variation: Marshall Variation',
+  '💥Line D: Part B 3. d4 Nxd5 4. c4 Nb4💥': 'Modern Variation: Kiel Variation',
+  '💥Line D: Part C with main lines after 4. Nb6💥': 'Modern Variation: Marshall Variation',
+  '💥Line E: 3.Bb5+ Critical Continuations💥': 'Modern Variation',
+  '💥Line C:  3. Nf3 lines💥': 'Modern Variation',
+  'Line F: 🐾🐾Scandinavian Gambit': 'Modern Variation: 3.c4',
+  '💖Zuketort Opening: Tenision Gambit💖': 'Tennison Gambit',
+};
+
+/** Bosburp's traps Black sets in the Scandinavian. Not the Kadas Gambit (3.d4 c6), which gives a pawn for little. */
+const BOSBURP_BLACK_TRAPS: ReadonlySet<string> = new Set([
+  'Trap 1 : 2.d3',
+  'Trap 2 : 2.f3',
+  'Trap 3 : Nc3',
+  'Trap 5 : Punishing the Tennison Gambit',
+  'Trap 7 : Punishing the Blackmar-Diemer',
+  'Trap 1 : Winning a bishop!',
+  'Trap 2 : win the bishop again!',
+  'Trap 1 : Scotch-like trap',
+  'Trap 2: Algerian Gambit #1',
+  'Trap 3: Algerian Gambit #2',
+  'Trap 4: How to demolish the White camp',
+  'Trap 5: How to demolish the White camp #2',
+  'Trap 11: Icelandic Gambit #1',
+  'Trap 12: Icelandic Gambit #2',
+  'Trap 13: Icelandic Gambit #3',
+  'Trap 14: Icelandic Gambit #4',
+  'Trap 15: Kiel Variation #1',
+  'Trap 16: Kiel variation #2',
+  'Trap 17: Kiel Variation #3',
+  'Trap 21: Get a -8 advantage or win the queen!',
+  'Trap 22: One trick but no so dubious',
+]);
+
+/** Bosburp's traps White sets in the Scandinavian, for Black to avoid. */
+const BOSBURP_WHITE_TRAPS: ReadonlySet<string> = new Set([
+  'Trap 4 : The Tennision Gambit: The Gambit for white that can win a queen',
+  'Trap 6 : What is Blackmar‐Diemer Gambit ?',
+  'Trap 3 : INCREDIBLE QUEEN SAC',
+  'Trap 4 : Trapped queen or fork',
+  'Trap 5 : Smothered mate or win the queen',
+  'Trap 6 : Hikaru vs Alireza',
+  'Trap 8: Epic Queen Sac!',
+  'Trap 9: Leonhart Gambit',
+  'Trap 10: Trap the Queen!',
+  'Trap 11: A Nice Checkmate!',
+  'Trap 12: 250,000 players made this mistake',
+  'Trap 6: Checkmate in 13 moves !',
+  'Trap 7: When a pin is actually not a pin',
+  "Trap 8: You don't need the queen to mate",
+  'Trap 9: BIG ATTACK',
+  "Trap 10: Don't move your knight multiple times in the opening",
+  'Trap 18: Win the knight',
+  'Trap 19: Get a slight advantage',
+]);
 
 /** LBB86's Berlin repertoire for Black: the theory chapters, as variation names, not the practice drills. */
 const LBB86_BERLIN_CHAPTERS: Readonly<Record<string, string | undefined>> = {
@@ -2291,12 +2428,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         ...onlyChapters(WONGZHANYI_SCANDINAVIAN_CHAPTERS),
       },
       {
-        study: 'g29gizvW',
-        credit: {
-          title: '40 TRAPS in the Scandinavian Defense',
-          author: 'Bosburp',
-          url: 'https://lichess.org/study/g29gizvW',
-        },
+        ...BOSBURP_SCANDINAVIAN,
         // Its traps for White in the gambit.
         chapters: (title: string) =>
           title === 'Trap 9: Leonhart Gambit' || title === 'Trap 6 : Hikaru vs Alireza',
@@ -2326,15 +2458,10 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         ...NAMES_NO_LINE,
       },
       {
-        study: 'xA5kw3DJ',
-        credit: {
-          title: 'The Scandinavian Defence: Complete Repertoire',
-          author: 'Shreksify',
-          url: 'https://lichess.org/study/xA5kw3DJ',
-        },
+        ...SHREKSIFY_SCANDINAVIAN,
         // Black's view, reworded for White.
         writtenFor: 'black',
-        ...onlyChapters(SHREKSIFY_SCANDINAVIAN_CHAPTERS),
+        ...onlyChapters(SHREKSIFY_LEONHARDT_CHAPTERS),
       },
       {
         root: 'Chess_Opening_Theory/1._e4/1...d5/2._exd5/2...Nf6',
@@ -2405,6 +2532,81 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
     ],
     gambit: true,
     info: { id: 'blackmar-diemer', title: 'Blackmar-Diemer Gambit', side: 'white' },
+  },
+  scandinavian: {
+    from: [
+      {
+        // First, so 2...Nf6 gets the sound third moves (3.d4 Nxd5, 3.c4 c6, 3.Nf3 Nxd5) beside the
+        // guides' gambits, 3.d4 Bg4 and 3.c4 e6.
+        ...committedPgn('scandinavian-choices.pgn', {
+          title: "Scandinavian Defence: Black's early choices",
+          author: 'Opening Night',
+        }),
+        ...onlyChapters(SCANDINAVIAN_CHOICES),
+        namedFrom: 6,
+      },
+      {
+        study: 'KjPGQzWZ',
+        credit: {
+          title: 'The Scandinavian Defense explained!',
+          author: 'conorforchrist',
+          url: 'https://lichess.org/study/KjPGQzWZ',
+        },
+        ...onlyChapters(CONOR_SCANDINAVIAN_CHAPTERS),
+      },
+      { ...SHREKSIFY_SCANDINAVIAN, ...onlyChapters(SHREKSIFY_SCANDINAVIAN_CHAPTERS) },
+      {
+        study: '3Mwq2Ptg',
+        credit: {
+          title: 'The Scandinavian Defense',
+          author: 'A_Dragon_Riding_King',
+          url: 'https://lichess.org/study/3Mwq2Ptg',
+        },
+        ...onlyChapters(DRAGON_SCANDINAVIAN_CHAPTERS),
+      },
+      {
+        study: 'Jp6wDx6z',
+        credit: {
+          title: 'Levy Scandinavian',
+          author: 'BoyWhoLived',
+          url: 'https://lichess.org/study/Jp6wDx6z',
+        },
+        // Its 'Other stuff' turns 2.e5 into a French Defence.
+        chapters: (title: string) => title !== 'Other stuff',
+        ...NAMES_NO_LINE,
+      },
+      {
+        ...BOSBURP_SCANDINAVIAN,
+        chapters: (title: string) => BOSBURP_BLACK_TRAPS.has(title),
+        ...NAMES_NO_LINE,
+      },
+      {
+        ...BOSBURP_SCANDINAVIAN,
+        writtenFor: 'white',
+        chapters: (title: string) => BOSBURP_WHITE_TRAPS.has(title),
+        ...NAMES_NO_LINE,
+      },
+      {
+        study: 'YJLi7FBp',
+        credit: {
+          title: 'Scandinavian Defense: Comprehensive Study',
+          author: 'chessdesi',
+          url: 'https://lichess.org/study/YJLi7FBp',
+        },
+        ...onlyChapters(CHESSDESI_SCANDINAVIAN_CHAPTERS),
+      },
+      {
+        root: 'Chess_Opening_Theory/1._e4/1...d5',
+        // Lines the guides already name, or a second name for the line around them.
+        rename: {
+          'Classical variation': '',
+          'Leonhardt gambit': '',
+          'Tennison gambit accepted': '',
+        },
+        maxPages: 60,
+      },
+    ],
+    info: { id: 'scandinavian', title: 'Scandinavian Defence', side: 'black' },
   },
   berlin: {
     from: [
