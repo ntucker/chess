@@ -35,9 +35,9 @@ export function describePerson(
 }
 
 /**
- * Why none of `person`'s games counts in `lesson`, as they play it
- * (`personLesson`), after `line`, where none does, and that `players` count
- * instead: "Ned plays 2.Nf3 in none of their 92 games. These count Lichess
+ * Why the board after `line` is in none of `person`'s games, where `lesson`
+ * counts none there, as they play it (`personLesson`), and that `players` count
+ * instead. Theirs can still count further on (`personAhead`). Example: "Ned plays 2.Nf3 in none of their 92 games. These count Lichess
  * players rated 1800–1999."
  */
 export function noneCounted(

@@ -87,7 +87,7 @@ export interface LiveShares extends Pick<Replies, 'shares'> {
  * band (`maiaForBand`); for a person, Maia at their level; for Maia, itself,
  * which is never thin, so never asked.
  */
-export const estimateSource = (source: ReplySource): LevelSource =>
+export const estimateSource = (source: ReplySource): Extract<LevelSource, { from: 'maia' }> =>
   source.from === 'maia'
     ? source
     : {

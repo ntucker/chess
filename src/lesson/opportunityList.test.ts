@@ -70,9 +70,13 @@ const at = (rows: readonly LessonRow[], key: string) => rows.find((row) => row.k
 describe('lessonRows', () => {
   it("lists what a person's games never get to last", () => {
     const rows = rowsOf(personLesson(GUIDED, [game('white', ...BC5)]));
-    const left = rows.map(({ left, nested }) => !!left && nested.every((child) => child.left));
-    expect(new Set(left).size).toBe(2);
-    expect(left).toEqual([...left].sort((a, b) => Number(a) - Number(b)));
+    const left = rows.map(({ move, left }) => [move, left?.games]);
+    // His one game got to 5...Bc5. It never plays on to 6...Ng4 or 8.d3.
+    expect(left[0]).toEqual(['5...Bc5', undefined]);
+    expect(left).toContainEqual(['6...Ng4', 1]);
+    expect(left.at(-1)).toEqual(['8.d3', 1]);
+    const first = left.findIndex(([, games]) => games);
+    expect(left.slice(first).every(([, games]) => games === 1)).toBe(true);
   });
 
   it('lists the set-ups, then the mistakes no set-up holds, in the order they rank', () => {

@@ -47,7 +47,7 @@ export interface FinderAsk {
   readonly line: readonly Uci[];
   /** The side looking for opportunities: the one that punishes. */
   readonly side: Color;
-  /** Where the opponents' replies come from: lichess's games in a band, or a Maia network's estimate. */
+  /** Where the opponents' replies come from: lichess's games in a band, a Maia network's estimate, or a person's games, Maia at their level past them. */
   readonly source: ReplySource;
   /** A lesson whose guide the punishing side follows where it has moves (`guideOrder`). */
   readonly lesson?: Lesson;

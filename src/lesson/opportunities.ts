@@ -35,6 +35,7 @@ import {
 import { cached, remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove } from './select';
+import { personOnLines, setupTree } from './setupTree';
 import { bandShare, bandShares, type CountedShare, measuredIn } from './share';
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
@@ -234,6 +235,25 @@ const NONE: LessonOpportunities = {
   mistakes: [],
   reachAfter: { traps: new Set(), moves: new Map() },
 };
+
+/**
+ * Whether the list after `line` counts games of the person whose counts
+ * `lesson` has (`personLesson`): on a guide move ahead, or on a set-up's lines.
+ * The board itself can be one they never had, and another order of moves get
+ * back to theirs: they open 1.Nf3 e5 2.e4 Nf6, and the board is after 1.e4 e5.
+ */
+export function personAhead(lesson: Lesson, line: readonly Uci[]): boolean {
+  const from = walkTo(lesson.start, line)!;
+  const onLines = (key: PositionKey) => {
+    const lines = lesson.positions[key]?.setup && setupTree(lesson, key);
+    return !!lines && personOnLines(lines);
+  };
+  if (onLines(from.key)) return true;
+  for (const level of sharedLevels(lesson, from)) {
+    if (level.some(({ from, to }) => lesson.positions[from].byPerson || onLines(to))) return true;
+  }
+  return false;
+}
 
 /** `lessonOpportunities`, worked out. */
 function rankOpportunities(

@@ -466,6 +466,14 @@ describe('CandidateList', () => {
       ]);
     });
 
+    it("says a saved guide's reply rests on one game, with nobody played against now", () => {
+      const source = { from: 'person', site: 'lichess', name: 'Ned', rating: 1500 } as const;
+      const once = { kind: 'reply', share: 1, ofGames: 1, mates: false, best: false } as const;
+      const steps = new Map([['g1f3', { ...once, sharedBy: source }]]);
+      const [[, label]] = rows({ ...props, theirs: undefined, candidates: [COMMON], steps });
+      expect(label).toContain('May not repeat it, played in their one game');
+    });
+
     it("says nothing of a habit on Stockfish's best, which is no reply of the guide's or theirs", () => {
       const [, , , best] = rows({ ...props, engineBest: candidate('g2g3', 'g3') });
       expect(best[1]).toBe('g3, top engine move, played in none of their 9 games');

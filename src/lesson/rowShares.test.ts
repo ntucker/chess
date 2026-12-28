@@ -127,6 +127,7 @@ describe('rowShares', () => {
 
 describe('a person’s games', () => {
   const theirs = { name: 'Ned', games: 9 };
+  const NED = { from: 'person', site: 'lichess', name: 'Ned', rating: 1500 } as const;
   const listOf = (...candidates: Candidate[]) =>
     rowShares({
       candidates,
@@ -139,6 +140,23 @@ describe('a person’s games', () => {
       shareTip: 'guide',
       theirs,
     });
+
+  it("counts an opened guide's reply in the games of the person it was found against", () => {
+    const { rows } = rowShares({
+      candidates: [d5],
+      stepRows: [],
+      rare: [],
+      rareShown: false,
+      steps: new Map([['d7d5', { ...reply, share: 1, ofGames: 1, sharedBy: NED }]]),
+      shareTip: 'guide',
+      theirs: undefined,
+    });
+    expect(rows[0]).toMatchObject({
+      share: 1,
+      count: { games: 1, of: 1 },
+      shareTip: sourceShares(NED),
+    });
+  });
 
   it('counts every row in them, whoever else counts its move', () => {
     const { rows, headingTip } = listOf(

@@ -146,6 +146,18 @@ describe('OpportunityGuide (plan, piece 7)', () => {
     expect(onPreviewEnd).toHaveBeenCalledTimes(2);
   });
 
+  it('says whose replies its percentages are, where the person played against has no game', () => {
+    const tips = (props: Partial<Props>) => {
+      let html = '';
+      render({ person: 'Ned', ...props }, (host) => void (html = host.innerHTML));
+      return html;
+    };
+    expect(tips({})).toContain('of other players');
+    const source = { from: 'person', site: 'lichess', name: 'Ned', rating: 1500 } as const;
+    expect(tips({ source })).toContain('Maia 1500');
+    expect(tips({ source })).not.toContain('of other players');
+  });
+
   it('previews a held row while another row is previewed', () => {
     jest.useFakeTimers();
     const onPreview = jest.fn<Props['onPreview']>();

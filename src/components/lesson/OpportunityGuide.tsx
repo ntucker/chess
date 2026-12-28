@@ -31,6 +31,7 @@ import { mistakeTip } from '@/lesson/trapMarks';
 import type { GuideRowPreview } from '@/lesson/view';
 import { nextBoard, type RowFamily, trapChipName } from '@/opportunity/families';
 import type { SetupMeasureRun } from '@/opportunity/useFinder';
+import { estimateSource, type ReplySource } from '@/opportunity/walk';
 import type { Mark } from '@/progress/progress';
 import { type Density, FadingScroll, useKeepInView } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
@@ -54,6 +55,8 @@ interface Frame {
   readonly measure?: Pick<SetupMeasureRun, 'running' | 'retry'>;
   /** The person whose replies it lists, where they have games; none where it was measured against players at a level. */
   readonly person?: string;
+  /** Where a saved or found one's shares come from; none for a lesson's own, whose counts they are. */
+  readonly source?: ReplySource;
 }
 
 /** The whole guide, in Explore. */
@@ -175,15 +178,20 @@ function RowsCard({
 function RepliesHead({
   opponent,
   person,
+  source,
   noTrap,
-}: Pick<Props, 'opponent' | 'person'> & { readonly noTrap: boolean }) {
+}: Pick<Props, 'opponent' | 'person' | 'source'> & { readonly noTrap: boolean }) {
+  // A lesson counts its players; the finder asks Maia wherever the person's games run out.
+  const others = source
+    ? `Maia ${estimateSource(source).rating}'s guess`
+    : "of other players' games, or Maia's guess where few of those get here";
   return (
     <>
       <Section
         label={`${person ?? colorName(opponent)}'s replies`}
         tip={
           person &&
-          `A count like 8/9 is of ${person}'s own games. A percentage is of other players', where ${person} has no game.`
+          `A count like 8/9 is of ${person}'s own games. Where ${person} has no game, a percentage is ${others}.`
         }
       />
       {noTrap ? (
@@ -201,12 +209,14 @@ function PracticeReplies({
   noTrap,
   opponent,
   person,
+  source,
   density,
-}: Pick<Branches, 'replies' | 'noTrap'> & Pick<Props, 'opponent' | 'person' | 'density'>) {
+}: Pick<Branches, 'replies' | 'noTrap'> &
+  Pick<Props, 'opponent' | 'person' | 'source' | 'density'>) {
   const markSlot = replies.some(({ mark }) => mark);
   return (
     <RowsCard density={density}>
-      <RepliesHead opponent={opponent} person={person} noTrap={noTrap} />
+      <RepliesHead opponent={opponent} person={person} source={source} noTrap={noTrap} />
       {replies.map((reply) => (
         <BranchRow key={reply.id} reply={reply} markSlot={markSlot} />
       ))}
@@ -229,6 +239,7 @@ function GuideTree({
   guide,
   opponent,
   person,
+  source,
   place,
   marks,
   familyOf,
@@ -237,7 +248,7 @@ function GuideTree({
   onPreview,
   onPreviewEnd,
   density,
-}: Whole & Pick<Props, 'opponent' | 'person' | 'density'>) {
+}: Whole & Pick<Props, 'opponent' | 'person' | 'source' | 'density'>) {
   // Whether the rows show their family chips: a render after the tree mounts, so it draws before
   // its families are worked out, which takes a big lesson a moment (`rowFamily`).
   // This hook stays above the values the rows are made of: the React Compiler can't keep a value
@@ -277,7 +288,7 @@ function GuideTree({
       <RowsCard density={density}>
         <Section label="Get there" />
         <RouteRow guide={guide} here={place.route} onJump={onJump} previewing={previewing} />
-        <RepliesHead opponent={opponent} person={person} noTrap={!guide.cause} />
+        <RepliesHead opponent={opponent} person={person} source={source} noTrap={!guide.cause} />
         {/* Under the section's heading, as the opening list's variations are under its
         opening: depth 1, so the lines under each reply hang from its chevron. */}
         {guide.replies.map((reply) => (

@@ -313,6 +313,19 @@ describe('OpportunityList', () => {
     expect(unmet).not.toContain('by their own games');
   });
 
+  it("still names the person's games on a board they never had, where they count further on", () => {
+    // Ned gets to the same trap by 1.Nf3 e5 2.e4 Nf6, never through 1.e4 e5.
+    const games = [game('white', 'Nf3', 'e5', 'e4', ...BC5.slice(3), 'Bg5')];
+    const said = text({
+      lesson: personLesson(STAFFORD, games),
+      line: uciLine('e4', 'e5'),
+      person: 'Ned',
+      unmet: 'Ned plays 1.e4 in none of their one game.',
+    });
+    expect(said).toContain('by their own games');
+    expect(said).not.toContain('Ned plays 1.e4');
+  });
+
   it("opens a row's opportunity, its line, when it is pressed", () => {
     const onOpen = jest.fn<OpenOpportunity>();
     render({ onOpen }, (host) => {

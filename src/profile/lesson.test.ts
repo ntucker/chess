@@ -55,22 +55,37 @@ describe('personLesson', () => {
   });
 
   it('finds no trap past a reply whose lines never end in one', () => {
-    const line = [...START, 'Nc3', 'Bc5'];
-    const won = (lesson: typeof STAFFORD) => lesson.positions[keyAfter(...line)].setup!.won[BAND];
-    // The importer's walk found more wins than the stored lines have, after other replies.
-    expect(won(STAFFORD)).toBeGreaterThan(0.3);
-    expect(won(personLesson(STAFFORD, [game('white', ...line, 'Be2')]))).toBe(0);
+    const vienna = readShippedLesson('vienna-gambit');
+    const line = ['e4', 'e5', 'Nc3', 'Nc6', 'f4', 'exf4', 'Nf3', 'g5', 'Bc4'];
+    const won = (lesson: typeof vienna) => lesson.positions[keyAfter(...line)].setup!.won[BAND];
+    // The importer's walk found twice the wins the stored lines have (0.15), after other replies.
+    expect(won(vienna)).toBeGreaterThan(0.28);
+    expect(won(personLesson(vienna, [game('black', ...line, 'd6')]))).toBe(0);
+  });
+
+  it('makes a mistake they always play nearly certain to trap them, however rarely the band falls for it', () => {
+    const { won } = personLesson(STAFFORD, after('Bg5')).positions[KEY].setup!;
+    // Some bands fall for it in 1 game of 9. The lines after 6.Bg5 win some 95% of the time.
+    expect(Math.min(...STAFFORD.positions[KEY].setup!.won)).toBeLessThan(0.12);
+    expect(Math.min(...won)).toBeGreaterThan(0.9);
+  });
+
+  it('never makes a trap more than certain, where rounded counts sum to more than all games', () => {
+    const line = 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 h6 b4 Bb6 b5 Na5 Bxf7+ Kxf7 Nxe5+ Ke7 Ng6+'.split(' ');
+    const italian = personLesson(readShippedLesson('italian'), [game('black', ...line, 'Kf7')]);
+    const { won } = italian.positions[keyAfter(...line)].setup!;
+    expect(Math.max(...won)).toBe(1);
+    expect(Math.min(...won)).toBeGreaterThan(0.99);
   });
 
   it('counts their games that join a trap further down, by another order of moves', () => {
     const london = readShippedLesson('london');
     const line = ['d4', 'c5', 'd5', 'Nf6', 'Nc3', 'e6', 'e4', 'exd5', 'e5', 'd4', 'exf6'];
     const { won, lines } = london.positions[keyAfter(...line)].setup!;
-    const joined = [...line, 'Qxf6', 'Qe2+'];
-    const whole = game('black', ...joined, 'Be7', 'Nd5', 'Qe6');
-    // The turns before they join it are other positions.
-    const movedIn = whole.movedIn.map((hash, turn) => (turn < 6 ? `other ${turn}` : hash));
-    const his = personLesson(london, [{ ...whole, movedIn }]);
+    // The same position before 7...Be7, with none of the turns before it in the lesson's lines.
+    const other = 'e4 e6 e5 Nf6 exf6 Qxf6 d4 c5 d5 exd5 Nc3 d4 Qe2+ Be7 Nd5 Qe6'.split(' ');
+    expect(keyAfter(...other.slice(0, 13))).toBe(keyAfter(...line, 'Qxf6', 'Qe2+'));
+    const his = personLesson(london, [game('black', ...other)]);
     // 6...Qxf6 comes in 27 of 208 games of the second band, and then always goes his way. The
     // others stay at the none the importer's walk found.
     expect([won[1], lines!.games![1]]).toEqual([0, 208]);

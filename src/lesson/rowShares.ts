@@ -11,7 +11,7 @@ import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
 import type { TrapStep } from './opportunityGuide';
 import type { Candidate } from './select';
-import { type GameCount, theirGamesText } from './share';
+import { type CountedShare, type GameCount, personCount, theirGamesText } from './share';
 import type { TheirGames } from './view';
 
 /** A row as the list shows it, with its share. */
@@ -55,15 +55,18 @@ export function rowShares({
     const { asked, ...row } = owned[n];
     // A reply's share shows wherever it is listed (how likely the trap is), over a live one, as the guide says it.
     const own = showsOwn && row.share !== undefined && !(asked && reply);
-    const { share, sharedBy } = own ? row : (reply ?? {});
+    const shows: SourcedShare = own ? row : (reply ?? {});
+    const { share, sharedBy } = shows;
     const counted = sharedBy ? sourceShares(sharedBy) : shareTip;
-    return { own, share, tip: share === undefined ? undefined : counted };
+    const tip = share === undefined ? undefined : counted;
+    return { own, share, count: personCount(shows), tip };
   });
   const named = shown.find(({ own }) => own) ?? shown.find(({ share }) => share !== undefined);
   return {
-    rows: shown.map(({ share, tip }, n) => ({
+    rows: shown.map(({ share, count, tip }, n) => ({
       candidate: rows[n],
       share,
+      count,
       shareTip: shown.findIndex((row) => row.tip === tip) === n ? tip : undefined,
     })),
     headingTip: named?.tip,
@@ -108,7 +111,7 @@ export const asksShares = (
 const offersChoice = (shared: number, guided = 0) => shared > 1 || (guided > 1 && shared > 0);
 
 /** A share, and whose replies it counts or estimates where not the lesson's games. */
-type SourcedShare = Pick<Candidate, 'share' | 'sharedBy'>;
+type SourcedShare = CountedShare & Pick<Candidate, 'sharedBy'>;
 
 /**
  * `row`'s own share at its position: the guide's, or where the guide has

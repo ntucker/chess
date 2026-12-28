@@ -26,6 +26,7 @@ import {
   opportunityRows,
   type OpportunityRows,
 } from '@/lesson/opportunityList';
+import { personAhead } from '@/lesson/opportunities';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
 import { personCount } from '@/lesson/share';
 import type { SetupPreview } from '@/lesson/view';
@@ -62,7 +63,7 @@ interface Props {
   readonly players: string | undefined;
   /** The person played against, whose games count first (`personLesson`). */
   readonly person?: string;
-  /** Why none of the person's games counts from the board on, where none does. */
+  /** Why the board is in none of the person's games, where it isn't: said while none counts further on either (`personAhead`). */
   readonly unmet?: string;
   /** The learner picks a row: the game opens it. */
   readonly onOpen: OpenOpportunity;
@@ -197,6 +198,10 @@ export function OpportunityList({
         : NONE,
     [shown],
   );
+  const alone = useMemo(
+    () => !!unmet && !!shown && !personAhead(shown.lesson, shown.line),
+    [unmet, shown],
+  );
   // Once per run's answer and change of the saved set-ups, not per render.
   const rows = useMemo(
     () => opportunityRows(ofLesson, saved.setups, finder.found),
@@ -224,8 +229,8 @@ export function OpportunityList({
     <PointingArea onLeave={onPreviewEnd} style={compact ? undefined : STATIC.fill}>
       <Stack style={compact ? STATIC.compact : [labelled, STATIC.fill]}>
         <View style={[STATIC.line, STATIC.headWrap]}>
-          <ListHeading players={players} person={unmet ? undefined : person} />
-          {unmet ? <DoubtMark tip={unmet} /> : null}
+          <ListHeading players={players} person={alone ? undefined : person} />
+          {alone && unmet ? <DoubtMark tip={unmet} /> : null}
           {anyRow ? <ColumnHeads styles={styles} /> : null}
         </View>
         {compact ? (

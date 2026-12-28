@@ -16,7 +16,7 @@ import type {
   SetupMove,
   SetupNode,
 } from '@/lesson/lesson';
-import { setupTree } from '@/lesson/setupTree';
+import { personOnLines, setupTree } from '@/lesson/setupTree';
 import { bandShare } from '@/lesson/share';
 import { positionHash } from '@/progress/progress';
 
@@ -135,11 +135,8 @@ const positionsOf = new WeakMap<SetupNode, Map<string, ReadonlyMap<SetupNode, st
 /**
  * `setup`, stored at `key`, with its trapped share (`SetupEnds.won`) changed to
  * what `theirs`, the lesson as they play it, makes of its lines; `setup`
- * itself where they have no game on them. Lines their games play to the end
- * count as they went. Past their games the band's share stands in: the stored
- * one, measured by a walk that also weighed replies too rare to store, moved
- * from `shipped`'s lines to those (`movedShare`). How well the trap pays once
- * it is fallen for stays as measured.
+ * itself where they have no game on them. How well the trap pays once it is
+ * fallen for stays as measured.
  */
 function trappedBy(
   theirs: Lesson,
@@ -148,21 +145,12 @@ function trappedBy(
   setup: SetupMeasure,
 ): SetupMeasure {
   const lines = setupTree(theirs, key);
-  if (!lines || !hasPerson(lines)) return setup;
-  const bands = setup.won.map((_, band) => band);
-  const now = wonShares(lines, bands);
-  const before = wonShares(setupTree(shipped, key)!, bands);
+  if (!lines || !personOnLines(lines)) return setup;
+  const bandLines = setupTree(shipped, key)!;
   const paid = setup.score.filter((score) => score > 0);
   return {
     ...setup,
-    won: setup.won.map((won, band) => {
-      const own = theirEnds(lines, band);
-      const past = 1 - own.known;
-      // Both are sums of shares, so what is left past their games can be a rounding error.
-      if (past < 1e-9) return own.won;
-      const wonPast = Math.max(0, now[band] - own.won) / past;
-      return own.won + past * movedShare(won, before[band], wonPast);
-    }),
+    won: setup.won.map((won, band) => theirTrapped(lines, bandLines, band, won)),
     // A band that never falls for it has no score there: the others say what it pays.
     score: setup.score.map(
       (score) => score || paid.reduce((sum, other) => sum + other, 0) / (paid.length || 1),
@@ -170,12 +158,55 @@ function trappedBy(
   };
 }
 
-/** Whether a person's games are counted anywhere on `node`'s lines. */
-const hasPerson = (node: SetupNode): boolean =>
-  !!node.byPerson ||
-  node.moves.some(({ then }) =>
-    then?.moves.some((answer) => answer.then && hasPerson(answer.then)),
-  );
+/**
+ * The stored trapped share `won` of `band`, for a person who plays its `lines`
+ * as they do where they have games and as the band does (`bandLines`)
+ * elsewhere. Each turn of theirs moves it by what their games change there,
+ * as often as the band gets to it: lines they play to the end count as they
+ * went, and the rest at the band's share for them (`measuredShare`).
+ */
+function theirTrapped(lines: SetupNode, bandLines: SetupNode, band: number, won: number): number {
+  const measured = measuredShare(wonShare(bandLines, band), won);
+  /** What their games below a turn change, and what they win there for sure, in shares of all of its lines. */
+  const changeAt = (node: SetupNode, bandNode: SetupNode): { change: number; sure: number } => {
+    if (node.byPerson) {
+      const { known, won: sure } = theirEnds(node, band);
+      const past = 1 - known;
+      const wonPast = past > ROUNDING ? past * measured((wonShare(node, band) - sure) / past) : 0;
+      return { change: sure + wonPast - measured(wonShare(bandNode, band)), sure };
+    }
+    const share = bandShare(node, band);
+    let change = 0;
+    let sure = 0;
+    node.moves.forEach((reply, n) => {
+      const next = reply.then?.moves[0]?.then;
+      if (!next || reply.then?.end) return;
+      const played = share(reply) ?? 0;
+      const below = changeAt(next, bandNode.moves[n].then!.moves[0].then!);
+      change += played * below.change;
+      sure += played * below.sure;
+    });
+    return { change, sure };
+  };
+  const { change, sure } = changeAt(lines, bandLines);
+  return Math.min(1, Math.max(sure, won + change));
+}
+/** What a sum of shares can be off by, as numbers are stored. */
+const ROUNDING = 1e-9;
+
+/**
+ * What a share of a set-up's stored lines is as the importer measures one,
+ * whose walk also weighed replies too rare to store: `measured` where it is
+ * `stored`, all of them, none and all staying none and all. Example: with 0.4
+ * of the lines measured as 0.3, 0.2 of them is 0.15, and 0.7 is 0.65. Counts
+ * are stored rounded, so a `sum` of shares can be just over 1.
+ */
+const measuredShare = (stored: number, measured: number) => (sum: number) => {
+  const share = Math.min(1, sum);
+  return share <= stored && stored > 0
+    ? (measured * share) / stored
+    : measured + ((1 - measured) * (share - stored)) / (1 - stored);
+};
 
 /** What a person's games say of the lines below a position, in shares of all of those lines. */
 interface TheirEnds {
@@ -207,37 +238,15 @@ function theirEnds(node: SetupNode, band: number): TheirEnds {
   return { known, won };
 }
 
-/**
- * The stored `share`, measured where the lines gave `before`, for lines that
- * give `now`: 0 where `now` is, and `share` where they give the same. It moves
- * in step with them, `share` 0.3 for `before` 0.4 halving with `now` 0.2; but
- * upward, where it was measured above the lines, as far toward 1 as they do:
- * 0.3 for `before` 0.2 is 0.65 once `now` 0.6 is halfway up to 1.
- */
-const movedShare = (share: number, before: number, now: number) =>
-  share >= before && now >= before
-    ? share + (1 - share) * (before < 1 ? (now - before) / (1 - before) : 0)
-    : (share * now) / before;
-
-/**
- * In each of `bands`, the share of the lines below `node`, the opponent's
- * turn, that end in a concrete advantage (`SetupNode.end`).
- */
-function wonShares(node: SetupNode, bands: readonly number[]): number[] {
-  const shares = bands.map((band) => bandShare(node, band));
-  const won = bands.map(() => 0);
+/** The share of the lines below `node`, the opponent's turn, that end in a concrete advantage in `band` (`SetupNode.end`). */
+function wonShare(node: SetupNode, band: number): number {
+  const share = bandShare(node, band);
+  let won = 0;
   for (const reply of node.moves) {
-    const played = shares.map((share) => share(reply) ?? 0);
-    if (!played.some((share) => share > 0)) continue;
-    const after = wonAfter(reply, bands);
-    played.forEach((share, band) => (won[band] += share * after[band]));
+    const played = share(reply) ?? 0;
+    const next = reply.then?.moves[0]?.then;
+    if (reply.then?.end) won += played;
+    else if (played && next) won += played * wonShare(next, band);
   }
   return won;
-}
-
-/** `wonShares` once a reply is played, and the learner's answer. */
-function wonAfter({ then }: SetupMove, bands: readonly number[]): readonly number[] {
-  if (then?.end) return bands.map(() => 1);
-  const [answer] = then?.moves ?? [];
-  return answer?.then ? wonShares(answer.then, bands) : bands.map(() => 0);
 }

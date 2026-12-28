@@ -37,7 +37,7 @@ import { useSpokenHint } from '@/components/SpokenHint';
 import { HeadingTip, InfoMark, MaybeTip, Tip, TIPPED_TEXT } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
 import { NARROW_CSS_LOADS, NARROW_PX, spokenOnly } from '@/theme/narrow';
-import type { Density } from '@/theme/Narrow';
+import { type Density, useFontScale } from '@/theme/Narrow';
 import { fonts, lineHeightOf, monoWidth } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
@@ -165,10 +165,15 @@ export function CandidateList({
   // Every row keeps room for a share once one has one, so the columns line up.
   const shareSlot = rows.some(({ share }) => share !== undefined);
   const compact = density === 'compact';
-  // Counts are as wide as the longest there could be, so the bars line up too.
-  const countWidth =
-    theirs &&
-    monoWidth('caption', countText({ games: theirs.games, of: theirs.games }, compact).length);
+  // Counts are as wide as the longest there could be, so the bars line up too, and none breaks in two.
+  const fontScale = useFontScale();
+  const longestCount = Math.max(
+    0,
+    ...rows.map(({ count }) =>
+      count ? countText({ games: count.of, of: count.of }, compact).length : 0,
+    ),
+  );
+  const countWidth = longestCount ? monoWidth('caption', longestCount) * fontScale : undefined;
   const shownMarks = new Set(
     rows.map(({ candidate }) => marks.get(candidate.move.uci)).filter((mark) => mark !== undefined),
   );
@@ -615,7 +620,7 @@ function describeRow(facts: RowFacts) {
     // Its caption says the set-up is done.
     spoken: afterMove === 'done' ? undefined : spokenSetUpAfter(chanceText(afterMove)),
   };
-  const habit = habitPart(candidate, styles.compact);
+  const habit = habitPart(candidate, count, styles.compact);
   const shareCell =
     share === undefined
       ? undefined
@@ -658,10 +663,10 @@ function describeRow(facts: RowFacts) {
 /**
  * What a row says of a move that is no habit of the person's: one they played
  * once, which they may not repeat, or never. A compact row leaves never to its count.
- * Rows of Stockfish's and the opportunities' say neither.
+ * A row of Stockfish's says neither.
  */
-function habitPart(candidate: Candidate, compact: boolean) {
-  if (candidate.theirGames === 1) {
+function habitPart(candidate: Candidate, count: GameCount | undefined, compact: boolean) {
+  if (count?.games === 1) {
     const { text, tip } = PLAYED_ONCE;
     return { key: 'habit', shows: text, spoken: text, tip };
   }

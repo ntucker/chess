@@ -606,16 +606,15 @@ export type TrapStep =
   // The chance of getting to a trap once the move is played, and the traps its games get to
   // (`withChances`), where the band counts it: the caption names these over `name`.
   | (LeadsStep & { readonly chance?: number; readonly traps?: TrapsAfter['names'] })
-  | {
+  | (CountedShare & {
       readonly kind: 'reply';
-      readonly share?: number;
       /** Whose replies `share` counts or estimates, where not the lesson's games (`ShareSources`). */
       readonly sharedBy?: ReplySource;
       readonly cost?: number;
       readonly mates: boolean;
       readonly best: boolean;
       readonly answer?: GuideMove;
-    }
+    })
   | { readonly kind: 'answer'; readonly punishes?: GuideMove; readonly mates: boolean };
 
 /** The opponent's reply, where the trap counts it as a mistake. */
@@ -664,9 +663,18 @@ export function guidePlace(
     if (!steps.has(uci)) steps.set(uci, value);
   };
   const replyStep = (rows: readonly GuideReply[]) => {
-    for (const { move, share, sharedBy, cost, end, best, answer } of rows) {
+    for (const { move, share, ofGames, sharedBy, cost, end, best, answer } of rows) {
       const mates = end === 'mate';
-      keepFirst(move.uci, { kind: 'reply', share, sharedBy, cost, mates, best, answer });
+      keepFirst(move.uci, {
+        kind: 'reply',
+        share,
+        ofGames,
+        sharedBy,
+        cost,
+        mates,
+        best,
+        answer,
+      });
     }
   };
   if (here === guide.enteringAt && guide.cause) keepFirst(guide.entering.uci, { kind: 'enters' });

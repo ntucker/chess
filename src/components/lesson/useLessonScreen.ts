@@ -554,6 +554,7 @@ export function useLessonScreen({
               bookmark: openedSetup.bookmark,
               measure: openedSetup.measure,
               person: guidePerson(person?.name, openedSetup.source),
+              source: openedSetup.source,
               onBack: closeOpportunity,
               ...(shown === 'all'
                 ? {
