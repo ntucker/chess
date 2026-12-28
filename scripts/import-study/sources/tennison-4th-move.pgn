@@ -1,0 +1,6 @@
+[Event "Tennison: the fourth move"]
+[ChapterName "Tennison: the fourth move"]
+[Annotator "Notes: Opening Night, from Stockfish 19"]
+[Result "*"]
+
+1. e4 d5 2. Nf3 dxe4 3. Ng5 Nf6 4. Bc4 { Choice guide: choose this for the sound game. Your bishop hits f7 and Nc3 comes next, about to win the e4 pawn back. Risk level: low. } ( 4. d3 { Choice guide: choose this for the trap. After 4...exd3 5.Bxd3 h6 you win Black's queen for two pieces, but if Black sees it coming you are down a pawn for little. Risk level: high. } 4... exd3 5. Bxd3 ) *

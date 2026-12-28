@@ -65,6 +65,8 @@ export interface StudySource {
   readonly trapStarts?: Readonly<Record<string, string>>;
   /** Side lines the study plays that the lesson leaves out (`withoutLines`), by their moves in SAN from the start. */
   readonly leave?: readonly string[];
+  /** Comments the lesson leaves out (`withoutComments`), each by the moves in SAN from the start to the one it is on. */
+  readonly unsaid?: readonly string[];
 }
 
 /**
@@ -606,7 +608,7 @@ function chapterNamed(
 /** Raidmax21's Tennison Gambit, by Black's third move. */
 const RAIDMAX_TENNISON_CHAPTERS: Readonly<Record<string, string | undefined>> = {
   'The Opening': undefined,
-  '3...Nf6': 'Accepted: 3...Nf6',
+  '3...Nf6': 'Accepted: 3...Nf6: ICBM Gambit',
   '3...Bf5': 'Accepted: 3...Bf5',
   '3...Qd5 4. d3 Analysis': 'Accepted: 3...Qd5',
   '3...Qd5 4. d3 Nf6': 'Accepted: 3...Qd5',
@@ -615,13 +617,14 @@ const RAIDMAX_TENNISON_CHAPTERS: Readonly<Record<string, string | undefined>> = 
   '3...f5': 'Accepted: 3...f5',
 };
 
-/** PlsLetMeBe's Tennison Gambit, by Black's third move. */
+/** PlsLetMeBe's Tennison Gambit, by Black's third move; its ICBM Gambit is 4.d3. */
 const PLSLETMEBE_TENNISON_CHAPTERS: Readonly<Record<string, string | undefined>> = {
   Introduction: undefined,
   '3....Nf6': 'Accepted: 3...Nf6',
-  'ICBM Gambit (it wont work most of the times)-3....Nf6 alternative': 'Accepted: 3...Nf6',
-  'ICBM Gambit without 5...h6??': 'Accepted: 3...Nf6',
-  'ICBM Gambit without 4...exd4': 'Accepted: 3...Nf6',
+  'ICBM Gambit (it wont work most of the times)-3....Nf6 alternative':
+    'Accepted: 3...Nf6: ICBM Gambit',
+  'ICBM Gambit without 5...h6??': 'Accepted: 3...Nf6: ICBM Gambit',
+  'ICBM Gambit without 4...exd4': 'Accepted: 3...Nf6: ICBM Gambit',
   '3....Nc6': 'Accepted: 3...Nc6',
 };
 
@@ -2208,6 +2211,16 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
   'tennison-gambit': {
     from: [
       {
+        // First, so 3...Nf6 gets the sound 4.Bc4 before the study's trap, 4.d3.
+        ...committedPgn('tennison-4th-move.pgn', {
+          title: 'Tennison Gambit: the fourth move',
+          author: 'Opening Night',
+        }),
+        chapters: () => true,
+        chapterName: () => 'Accepted: 3...Nf6',
+        namedFrom: 6,
+      },
+      {
         study: '7pODei7u',
         credit: {
           title: 'Dirty Chess Tricks in Tennison Gambit',
@@ -2215,6 +2228,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           url: 'https://lichess.org/study/7pODei7u',
         },
         ...onlyChapters(RAIDMAX_TENNISON_CHAPTERS),
+        replays: true,
       },
       {
         study: 'dI0gYVDA',
@@ -2268,6 +2282,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           url: 'https://lichess.org/study/mc8ZnCNS',
         },
         ...onlyChapters(BOYWHOLIVED_LEONHARDT_CHAPTERS),
+        // A game chapter's opening words, and a plan with a wrong square ("Bf7 Nf5").
+        unsaid: ['e4', 'e4 d5 exd5 Qxd5 Nc3 Qa5 b4 Qxb4 Rb1 Qd6 d4 Qd8 Bc4 Nf6 Nf3'],
       },
       {
         study: 'O1bDoa0D',
@@ -2301,6 +2317,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         // For 2...Nf6 and 3...Qd6; against 3...Qa5 it plays 4.d4.
         chapters: (title: string) => title === 'Beat the Scandinavian Defense',
         leave: ['e4 d5 exd5 Qxd5 Nc3 Qa5 d4'],
+        unsaid: ['e4 d5 exd5 Qxd5 Nc3 Qa5'],
         ...NAMES_NO_LINE,
       },
       {
@@ -2323,6 +2340,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         // Black's view, reworded for White.
         writtenFor: 'black',
         ...onlyChapters(SHREKSIFY_SCANDINAVIAN_CHAPTERS),
+        // Its case for 3...Qd6, on the move before.
+        unsaid: ['e4 d5 exd5 Qxd5'],
       },
       {
         root: 'Chess_Opening_Theory/1._e4/1...d5/2._exd5/2...Nf6',
