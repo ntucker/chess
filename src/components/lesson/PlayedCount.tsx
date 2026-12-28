@@ -18,7 +18,6 @@ export const countText = ({ games, of }: GameCount, compact = false) =>
 
 /** Said of a move a person played once: it may not be their habit. */
 export const PLAYED_ONCE = {
-  icon: 'help-circle-outline',
   // Short, since the count beside it says "1 of 9" and a phone's row is narrow.
   text: 'May not repeat it',
   tip: 'Played in only one of their games, so next time they may play something else',
@@ -30,19 +29,24 @@ export const PLAYED_ONCE = {
 /** `text`, read aloud with what a move played once means. */
 export const spokenOnce = (text: string) => `${text}, ${PLAYED_ONCE.text.toLowerCase()}`;
 
-/** How often a move is played, for a row with little room: "36%" of a band's games, "3/9" of a person's. */
-export function playedText(played: CountedShare): string | undefined {
+/** How often a move is played, as a row shows it: "36%" of a band's games, "3 of 9" of a person's (`countText`). */
+export function playedText(played: CountedShare, compact = true): string | undefined {
   const count = personCount(played);
-  if (count) return countText(count, true);
+  if (count) return countText(count, compact);
   return played.share === undefined ? undefined : shareText(played.share);
 }
 
-/** `playedText` as a screen reader says it, with what a move played once means. */
-export function spokenPlayed(played: CountedShare): string | undefined {
+/** `playedText` as a screen reader says it: "36% of games", "3 of their 9 games". */
+export function spokenGames(played: CountedShare): string | undefined {
   const count = personCount(played);
-  if (!count) return played.share === undefined ? undefined : `${shareText(played.share)} of games`;
-  const text = gameCountText(count);
-  return playedOnce(played) ? spokenOnce(text) : text;
+  if (count) return gameCountText(count);
+  return played.share === undefined ? undefined : `${shareText(played.share)} of games`;
+}
+
+/** `spokenGames`, with what a move played once means. */
+export function spokenPlayed(played: CountedShare): string | undefined {
+  const text = spokenGames(played);
+  return text && playedOnce(played) ? spokenOnce(text) : text;
 }
 
 /** The mark of a move `played` once by the person played against, its tooltip saying why; none for any other. */
@@ -61,5 +65,7 @@ export function DoubtMark({ tip }: { readonly tip: string }) {
 /** `DoubtMark` for a caller with a tooltip of its own. */
 export function DoubtIcon({ size, style }: Pick<ComponentProps<typeof Icon>, 'size' | 'style'>) {
   const { color } = useTheme().theme.semantic;
-  return <Icon name={PLAYED_ONCE.icon} size={size} color={color.tones.accent.text} style={style} />;
+  return (
+    <Icon name="help-circle-outline" size={size} color={color.tones.accent.text} style={style} />
+  );
 }

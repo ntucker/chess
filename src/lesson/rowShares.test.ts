@@ -153,7 +153,7 @@ describe('a person’s games', () => {
     });
     expect(rows[0]).toMatchObject({
       share: 1,
-      count: { games: 1, of: 1 },
+      ofGames: 1,
       shareTip: sourceShares(NED),
     });
   });
@@ -163,10 +163,10 @@ describe('a person’s games', () => {
       { ...nf6, theirGames: 8, share: 8 / 9 },
       { ...d5, theirGames: 1, share: 1 / 9 },
     );
-    expect(rows.map(({ share, count }) => [share, count])).toEqual([
-      [8 / 9, { games: 8, of: 9 }],
-      [1 / 9, { games: 1, of: 9 }],
-      [0, { games: 0, of: 9 }],
+    expect(rows.map(({ share, ofGames }) => [share, ofGames])).toEqual([
+      [8 / 9, 9],
+      [1 / 9, 9],
+      [0, 9],
     ]);
     expect(headingTip).toBe('How often Ned played each move, in their 9 games from here.');
     expect(rows.map(({ shareTip }) => shareTip)).toEqual([headingTip, undefined, undefined]);

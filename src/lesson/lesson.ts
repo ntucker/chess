@@ -242,6 +242,8 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
    * from here; a saved or found set-up's walk (`sourceWalk`) reads none.
    */
   readonly lines?: SetupNode;
+  /** One person's games count on its lines (`personLesson`), and in its `won`. Never in a lesson's file. */
+  readonly byPerson?: true;
   /**
    * What the opportunity guide calls the set-up, in a few plain words (at most
    * `MAX_SETUP_NAME_WORDS`), like "Pin that backfires". Written by the

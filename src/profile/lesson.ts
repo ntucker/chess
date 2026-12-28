@@ -152,6 +152,7 @@ function trappedBy(
   const paid = setup.score.filter((score) => score > 0);
   return {
     ...setup,
+    byPerson: true,
     won: setup.won.map((won, band) => theirTrapped(lines, bandLines, band, won)),
     // A band that never falls for it has no score there: the others say what it pays.
     score: setup.score.map(
@@ -180,9 +181,9 @@ function theirTrapped(lines: SetupNode, bandLines: SetupNode, band: number, won:
     }
     const share = bandShare(node, band);
     return node.moves.reduce((change, reply, n) => {
-      const next = reply.then?.moves[0]?.then;
+      const next = nextTurn(reply);
       if (!next || reply.then?.end) return change;
-      const bandNext = bandNode.moves[n].then!.moves[0].then!;
+      const bandNext = nextTurn(bandNode.moves[n])!;
       return change + (share(reply) ?? 0) * changeAt(next, bandNext);
     }, 0);
   };
@@ -212,9 +213,13 @@ const calibration = (stored: number, measured: number) => (sum: number) => {
 /** Whether a person's games are counted anywhere on `node`'s lines. */
 const hasPerson = (node: SetupNode): boolean =>
   !!node.byPerson ||
-  node.moves.some(({ then }) =>
-    then?.moves.some((answer) => answer.then && hasPerson(answer.then)),
-  );
+  node.moves.some((reply) => {
+    const next = nextTurn(reply);
+    return !!next && hasPerson(next);
+  });
+
+/** The opponent's next turn on a set-up's lines, after their `reply` and the learner's answer, where the lines go on. */
+const nextTurn = (reply: SetupMove) => reply.then?.moves[0]?.then;
 
 /** What a person's games say of the lines below a position, in shares of all of those lines. */
 interface TheirEnds {
@@ -235,7 +240,7 @@ function theirEnds(node: SetupNode, band: number): TheirEnds {
   let won = 0;
   for (const reply of node.moves) {
     const played = share(reply) ?? 0;
-    const next = reply.then?.moves[0]?.then;
+    const next = nextTurn(reply);
     if (node.byPerson && reply.then?.end) won += played;
     if (!next || reply.then?.end) continue;
     const below = theirEnds(next, band);
@@ -252,7 +257,7 @@ function wonShare(node: SetupNode, band: number): number {
   let won = 0;
   for (const reply of node.moves) {
     const played = share(reply) ?? 0;
-    const next = reply.then?.moves[0]?.then;
+    const next = nextTurn(reply);
     if (reply.then?.end) won += played;
     else if (played && next) won += played * wonShare(next, band);
   }

@@ -11,16 +11,12 @@ import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
 import type { TrapStep } from './opportunityGuide';
 import type { Candidate } from './select';
-import { type CountedShare, type GameCount, personCount, theirGamesText } from './share';
+import { type CountedShare, theirGamesText } from './share';
 import type { TheirGames } from './view';
 
-/** A row as the list shows it, with its share. */
-interface SharedRow {
+/** A row as the list shows it, with its share: none where the row has none, or its own has no other to compare it with. */
+interface SharedRow extends CountedShare {
   readonly candidate: Candidate;
-  /** None where the row has none, or its own has no other to compare it with. */
-  readonly share: number | undefined;
-  /** The games `share` is worked out from, where they are one person's: too few for a percentage. */
-  readonly count?: GameCount;
   /** Whose games it counts, on the first row of each source: on every row it would repeat to screen readers. */
   readonly shareTip: string | undefined;
 }
@@ -56,17 +52,17 @@ export function rowShares({
     // A reply's share shows wherever it is listed (how likely the trap is), over a live one, as the guide says it.
     const own = showsOwn && row.share !== undefined && !(asked && reply);
     const shows: SourcedShare = own ? row : (reply ?? {});
-    const { share, sharedBy } = shows;
+    const { share, ofGames, sharedBy } = shows;
     const counted = sharedBy ? sourceShares(sharedBy) : shareTip;
     const tip = share === undefined ? undefined : counted;
-    return { own, share, count: personCount(shows), tip };
+    return { own, share, ofGames, tip };
   });
   const named = shown.find(({ own }) => own) ?? shown.find(({ share }) => share !== undefined);
   return {
-    rows: shown.map(({ share, count, tip }, n) => ({
+    rows: shown.map(({ share, ofGames, tip }, n) => ({
       candidate: rows[n],
       share,
-      count,
+      ofGames,
       shareTip: shown.findIndex((row) => row.tip === tip) === n ? tip : undefined,
     })),
     headingTip: named?.tip,
@@ -74,18 +70,15 @@ export function rowShares({
 }
 
 /** Each of `rows` with the games `theirs` have of its move: all they played are candidates, so any other row has none. */
-function theirShares(rows: readonly Candidate[], { name, games: of }: TheirGames) {
-  const tip = `How often ${name} played each move, in ${theirGamesText(of)} from here.`;
+function theirShares(rows: readonly Candidate[], { name, games: ofGames }: TheirGames) {
+  const tip = `How often ${name} played each move, in ${theirGamesText(ofGames)} from here.`;
   return {
-    rows: rows.map((candidate, n) => {
-      const { theirGames: games = 0, share = 0 } = candidate;
-      return {
-        candidate,
-        share,
-        count: { games, of },
-        shareTip: n === 0 ? tip : undefined,
-      };
-    }),
+    rows: rows.map((candidate, n) => ({
+      candidate,
+      share: candidate.theirGames === undefined ? 0 : candidate.share,
+      ofGames,
+      shareTip: n === 0 ? tip : undefined,
+    })),
     headingTip: tip,
   };
 }

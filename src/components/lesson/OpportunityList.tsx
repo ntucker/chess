@@ -19,6 +19,7 @@ import { useSpokenHint } from '@/components/SpokenHint';
 import { HEADING_INFO_SIZE, HeadingTip, InfoMark, Tip } from '@/components/Tip';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { markId } from '@/lesson/mistakes';
+import { personAhead } from '@/lesson/opportunities';
 import {
   type LessonRow,
   lessonRows,
@@ -26,7 +27,6 @@ import {
   opportunityRows,
   type OpportunityRows,
 } from '@/lesson/opportunityList';
-import { personAhead } from '@/lesson/opportunities';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
 import { personCount, playedOnce } from '@/lesson/share';
 import type { SetupPreview } from '@/lesson/view';
@@ -201,10 +201,7 @@ export function OpportunityList({
   // Until the list is worked out, the board alone says whether the person's games count.
   const listed = shown ?? asked;
   const doubt = useMemo(
-    () =>
-      shown?.unmet && personAhead(shown.lesson, shown.shipped, shown.line)
-        ? undefined
-        : listed.unmet,
+    () => (shown?.unmet && personAhead(shown.lesson, shown.line) ? undefined : listed.unmet),
     [shown, listed.unmet],
   );
   // Once per run's answer and change of the saved set-ups, not per render.

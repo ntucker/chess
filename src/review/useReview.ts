@@ -17,6 +17,7 @@ import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
 import { useListShares } from '@/lichess/useListShares';
 import { playedLesson, type SavedSetup } from '@/opportunity/saved';
+import { personLesson } from '@/profile/lesson';
 import { touched, type SavedProgress } from '@/progress/progress';
 import {
   analysisError,
@@ -31,7 +32,6 @@ import { LessonIndexContext } from '@/resources/lesson';
 import { useProfile } from '@/resources/profiles';
 import { getProgress } from '@/resources/progress';
 import { useSavedSetups } from '@/resources/savedSetups';
-import { personLesson } from '@/profile/lesson';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import type { JudgedLine, Searches } from './line';

@@ -219,16 +219,13 @@ const NONE: LessonOpportunities = {
 
 /**
  * Whether the list after `line` counts games of the person whose counts
- * `lesson` has (`personLesson` of `shipped`): on a guide move ahead, or on a
- * set-up's lines. The board itself can be one they never had, and another order
- * of moves get back to theirs: they open 1.Nf3 e5 2.e4 Nf6, and the board is
- * after 1.e4 e5.
+ * `lesson` has (`personLesson`): on a guide move ahead, or on a set-up's
+ * lines. The board itself can be one they never had, and another order of moves
+ * get back to theirs: they open 1.Nf3 e5 2.e4 Nf6, and the board is after
+ * 1.e4 e5.
  */
-export function personAhead(lesson: Lesson, shipped: Lesson, line: readonly Uci[]): boolean {
-  if (lesson === shipped) return false;
-  // `personLesson` replaces a set-up's measure where they have games on its lines, and keeps the shipped object elsewhere.
-  const onLines = (key: PositionKey) =>
-    lesson.positions[key]?.setup !== shipped.positions[key]?.setup;
+export function personAhead(lesson: Lesson, line: readonly Uci[]): boolean {
+  const onLines = (key: PositionKey) => !!lesson.positions[key]?.setup?.byPerson;
   const board = walkTo(lesson.start, line)!;
   if (onLines(board.key)) return true;
   for (const level of sharedLevels(lesson, board)) {

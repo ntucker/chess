@@ -28,13 +28,13 @@ import type { Uci } from '@/lesson/lesson';
 import { isWayToTrap, type TrapStep } from '@/lesson/opportunityGuide';
 import { rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate, neverPlayed } from '@/lesson/select';
-import { type GameCount, gameCountText, playedOnce } from '@/lesson/share';
+import { type CountedShare, playedOnce } from '@/lesson/share';
 import type { TrapChance, TrapOdds, TrapOption } from '@/lesson/trapOdds';
 import type { LiveShares } from '@/opportunity/walk';
 import { hovers, keyboardFocused } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
-import { chanceText, type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
+import { chanceText, type EngineVerdict, lostPercent } from '@/analysis/quality';
 import { QualityBadge, qualityTip, verdictText } from '@/components/QualityBadge';
 import { useSpokenHint } from '@/components/SpokenHint';
 import { HeadingTip, InfoMark, MaybeTip, Tip, TIPPED_TEXT } from '@/components/Tip';
@@ -54,7 +54,16 @@ import {
   type TrapWords,
   trapWords,
 } from './OpportunityMeters';
-import { countText, DoubtIcon, DoubtMark, OnceMark, PLAYED_ONCE, spokenOnce } from './PlayedCount';
+import {
+  countText,
+  DoubtIcon,
+  DoubtMark,
+  OnceMark,
+  PLAYED_ONCE,
+  playedText,
+  spokenGames,
+  spokenOnce,
+} from './PlayedCount';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
@@ -176,8 +185,8 @@ export function CandidateList({
   // count shrinks where its row has no more (`SHRINK_TO_LINE`).
   const countLength = Math.max(
     0,
-    ...rows.map(({ count }) =>
-      count ? countText({ games: count.of, of: count.of }, compact).length : 0,
+    ...rows.map(({ ofGames }) =>
+      ofGames ? countText({ games: ofGames, of: ofGames }, compact).length : 0,
     ),
   );
   const countWidth = countLength
@@ -200,7 +209,7 @@ export function CandidateList({
   // (a deeper search re-ranking Stockfish's) still glide.
   const list = (
     <MotionList key={position} layoutDependency={`${rareShown} ${openedHere}`}>
-      {rows.map(({ candidate, share, count, shareTip: tip }, index) => (
+      {rows.map(({ candidate, share, ofGames, shareTip: tip }, index) => (
         <MotionView key={candidate.move.uci} id={candidate.move.uci}>
           <Row
             candidate={candidate}
@@ -223,7 +232,7 @@ export function CandidateList({
             leadsTo={compact && !leadsAlways(candidate) ? undefined : leadsTo(candidate)}
             styles={styles}
             share={share}
-            count={count}
+            ofGames={ofGames}
             shareSlot={shareSlot}
             countWidth={countWidth}
             shareTip={rowTip(tip)}
@@ -325,8 +334,8 @@ const tabOut = (onTabOut?: () => void) => (event: unknown) => {
   if (key === 'Tab' && !shiftKey) onTabOut?.();
 };
 
-/** What a row says of its move (`describeRow`). */
-interface RowFacts {
+/** What a row says of its move (`describeRow`), with the move's share of the games, when worth showing. */
+interface RowFacts extends CountedShare {
   readonly candidate: Candidate;
   /** One of Stockfish's moves listed after the guide's: marked as its top move. */
   readonly topEngine: boolean;
@@ -346,10 +355,6 @@ interface RowFacts {
   /** Where a review's move was played, on the row of that move. */
   readonly playedTip?: string;
   readonly mark?: Mark;
-  /** The move's share of the games, when worth showing. */
-  readonly share?: number;
-  /** The games the share is worked out from, said in its place where they are one person's. */
-  readonly count?: GameCount;
   /** Whose games the share counts, in a tooltip on it. */
   readonly shareTip?: string;
   /** Where the move leads, where the list says so at its density. */
@@ -402,7 +407,7 @@ function Row({
   leadsTo,
   styles,
   share,
-  count,
+  ofGames,
   shareSlot,
   countWidth,
   shareTip,
@@ -444,7 +449,7 @@ function Row({
     playedTip,
     mark,
     share,
-    count,
+    ofGames,
     shareTip,
     leadsTo,
     playable,
@@ -670,7 +675,7 @@ const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip;
  * keyboard focus explains (`explained`).
  */
 function describeRow(facts: RowFacts) {
-  const { candidate, step, words, mark, share, count, shareTip, leadsTo, playable, styles } = facts;
+  const { candidate, step, words, mark, share, shareTip, leadsTo, playable, styles } = facts;
   const beside = partsBeside(facts);
   const stepped = step && stepCaption(step, words, styles.compact);
   const caption = stepped ? { key: 'step', shows: stepped, spoken: stepped } : undefined;
@@ -678,17 +683,15 @@ function describeRow(facts: RowFacts) {
   const leads = !caption && leadsTo ? { key: 'leads', shows: leadsTo, spoken: leadsTo } : undefined;
   const odds = oddsOf(step);
   const after = afterStep(step, words, styles.badgeSize - 2, stepTone(candidate));
-  const habit = habitPart(candidate, count, styles.compact);
+  const habit = habitPart(facts);
   const shareCell =
     share === undefined
       ? undefined
       : {
           key: 'share',
-          shows: count ? countText(count, styles.compact) : shareText(share),
+          shows: playedText(facts, styles.compact),
           tip: shareTip,
-          spoken: count
-            ? `played in ${gameCountText(count)}`
-            : `played in ${shareText(share)} of games`,
+          spoken: `played in ${spokenGames(facts)}`,
         };
   const parts: readonly RowPart[] = [
     ...beside,
@@ -732,12 +735,12 @@ const oddsOf = (step: TrapStep | undefined) => (step && isWayToTrap(step) ? step
  * once, which they may not repeat, or never. A compact row leaves never to its count.
  * A row of Stockfish's says neither.
  */
-function habitPart(candidate: Candidate, count: GameCount | undefined, compact: boolean) {
-  if (count?.games === 1) {
+function habitPart({ candidate, styles, ...played }: RowFacts) {
+  if (playedOnce(played)) {
     const { text, tip } = PLAYED_ONCE;
     return { key: 'habit', shows: text, spoken: text, tip };
   }
-  if (!neverPlayed(candidate) || compact) return undefined;
+  if (!neverPlayed(candidate) || styles.compact) return undefined;
   // Its count says it to a screen reader.
   return { key: 'habit', shows: 'Never played it', spoken: undefined, tip: undefined };
 }
