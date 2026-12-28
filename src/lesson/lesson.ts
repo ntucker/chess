@@ -441,6 +441,8 @@ export interface Note<I = Idea> {
    * study's analysis. Absent on notes no model wrote.
    */
   readonly model?: AiModel;
+  /** The effort `model` was set to; absent where the importer didn't set or keep it. */
+  readonly effort?: AiEffort;
   /** What the board draws; none means the note is text only. */
   readonly ideas?: readonly I[];
   /** Where a video among the lesson's sources explains what the note says. */
@@ -484,6 +486,17 @@ export const AI_MODELS = {
   'gpt-6.3-astra': 'GPT-6.3 Astra',
 } as const;
 export type AiModel = keyof typeof AI_MODELS;
+
+/** How hard a model can be set to think, by the names Claude's and Codex's command lines share. */
+export const AI_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+export type AiEffort = (typeof AI_EFFORTS)[number];
+
+/** Who writes with AI, and what a note credits (`Note.model`, `Note.effort`). */
+export interface AiWriter {
+  readonly model: AiModel;
+  /** Its command line's default when absent. */
+  readonly effort?: AiEffort;
+}
 
 /** What a note shows: something drawn on the board, only an evaluation badge, or text alone. */
 export type NoteShows = 'drawn' | 'badge' | 'text';

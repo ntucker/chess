@@ -1,7 +1,7 @@
 /**
  * What the model answers for each comment: the lesson's ideas as the model
  * writes them, with moves in SAN rather than UCI (the converter replays them),
- * and `SCHEMA`, the JSON Schema its answer must match.
+ * and the JSON Schema its answer must match (`answerSchema`).
  */
 import type { Color, SquareName } from 'chessops/types';
 
@@ -11,6 +11,7 @@ import {
   IMBALANCE_KINDS,
   RELATIONS,
   SQUARE_FEATURES,
+  type AiEffort,
   type AiModel,
   type Evaluation,
   type ImbalanceKind,
@@ -19,10 +20,13 @@ import {
   type StructureFeature,
 } from '@/lesson/lesson';
 
+import type { Schema } from './schema';
+
 export interface Answer {
   readonly id: string;
-  /** Who wrote it, where that isn't the model asked (`Options.writers` in ./ask.ts). */
+  /** Who wrote it, where the asking step has its own writers (`Options.writers` in ./ask.ts); else the model asked. */
   readonly model?: AiModel;
+  readonly effort?: AiEffort;
   readonly notes: readonly AnswerNote[];
 }
 
@@ -82,25 +86,25 @@ export type AnswerFeature =
 
 // ---------------------------------------------------------------- schema
 
-const strings = (pattern?: string) => ({
+const strings = (pattern?: string): Schema => ({
   type: 'array',
   items: { type: 'string', ...(pattern && { pattern }) },
 });
 const squares = strings('^[a-h][1-8]$');
 const files = strings('^[a-h]$');
-const side = { enum: ['white', 'black'] };
+const side: Schema = { enum: ['white', 'black'] };
 const evaluation = { enum: EVALUATIONS };
 
 /** An object schema whose properties are all required except `optional`. */
-const object = (properties: Record<string, unknown>, optional: readonly string[] = []) => ({
+const object = (properties: Record<string, Schema>, optional: readonly string[] = []): Schema => ({
   type: 'object',
   properties,
   required: Object.keys(properties).filter((key) => !optional.includes(key)),
   additionalProperties: false,
 });
-const kind = (name: string) => ({ const: name });
+const kind = (name: string): Schema => ({ const: name });
 
-const feature = {
+const feature: Schema = {
   anyOf: [
     object({ kind: { enum: SQUARE_FEATURES }, squares }),
     object({ kind: { enum: FILE_FEATURES }, files }),
@@ -108,7 +112,7 @@ const feature = {
   ],
 };
 
-const idea = {
+const idea: Schema = {
   anyOf: [
     object({
       type: kind('purpose'),
@@ -154,29 +158,26 @@ const idea = {
 };
 
 /**
- * The JSON Schema of an answer whose items each have an id, notes and the
- * string fields `named` (a set-up's `name`, say).
+ * The JSON Schema of the answer for one item: its id, notes and the string
+ * fields `named` (a set-up's `name`, say).
  */
-export const answersSchema = (named: readonly string[] = []) =>
+export const answerSchema = (named: readonly string[] = []) =>
   object({
-    comments: {
+    id: { type: 'string' },
+    ...Object.fromEntries(named.map((field) => [field, { type: 'string' } as const])),
+    notes: {
       type: 'array',
       items: object({
-        id: { type: 'string' },
-        ...Object.fromEntries(named.map((field) => [field, { type: 'string' }])),
-        notes: {
-          type: 'array',
-          items: object({
-            about: { enum: NOTE_ABOUT },
-            text: { type: 'string' },
-            ideas: { type: 'array', items: idea },
-          }),
-        },
+        about: { enum: NOTE_ABOUT },
+        text: { type: 'string' },
+        ideas: { type: 'array', items: idea },
       }),
     },
   });
 
-export const SCHEMA = answersSchema();
+/** The JSON Schema of a whole reply, whose answers each fit `answer`. */
+export const replySchema = (answer: Schema) =>
+  object({ comments: { type: 'array', items: answer } });
 
 /** `value` if it has the shape of one comment's answer (the schema's details are checked idea by idea later). */
 export function asAnswer(value: unknown): Answer | undefined {

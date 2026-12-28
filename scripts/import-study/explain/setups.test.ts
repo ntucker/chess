@@ -24,7 +24,7 @@ const STAFFORD: Lesson = (() => {
 })();
 
 /** The model the explain step asks. */
-const FABLE = MODELS.explain;
+const FABLE = { model: MODELS.explain };
 
 /** Black's bishop on c5 aims at f2, which only White's king guards. */
 const AIMS_F2: AnswerIdea = { type: 'purpose', from: 'c5', relation: 'attacks', targets: ['f2'] };
@@ -77,7 +77,7 @@ describe('judgedSetup', () => {
       idea: {
         text: IDEA,
         generated: true,
-        model: FABLE,
+        ...FABLE,
         ideas: [{ type: 'purpose', from: 'c5', relation: 'attacks', targets: ['f2'] }],
       },
       refused: [],

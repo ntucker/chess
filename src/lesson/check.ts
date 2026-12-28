@@ -34,6 +34,7 @@ import {
 } from '@/game/replay';
 
 import {
+  AI_EFFORTS,
   AI_MODELS,
   EVALUATIONS,
   IMBALANCE_KINDS,
@@ -838,6 +839,12 @@ function checkNote(lesson: Lesson, note: Note, pos: Chess, path: string, report:
     ? notOneOf(Object.keys(AI_MODELS), note.model)
     : note.generated && 'is missing on a generated note, so the app could not credit it';
   if (modelProblem) report(`${path}.model`, modelProblem);
+  if (note.effort !== undefined) {
+    const effortProblem = note.model
+      ? notOneOf(AI_EFFORTS, note.effort)
+      : 'is on a note no model wrote';
+    if (effortProblem) report(`${path}.effort`, effortProblem);
+  }
   if (note.watch) {
     const { video, at } = note.watch;
     if (!lesson.sources.some((source) => source.video && source.url === video))

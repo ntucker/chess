@@ -8,9 +8,9 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { AiModel } from '@/lesson/lesson';
+import type { AiEffort, AiModel } from '@/lesson/lesson';
 
-import { runCommand, type Effort, type ModelOutput } from './command';
+import { runCommand, type ModelOutput } from './command';
 
 /**
  * One `codex exec --cloud` run, whose prompt is `system` and then `message`.
@@ -22,7 +22,7 @@ export async function codexJson(
   system: string,
   message: string,
   schema: object,
-  effort?: Effort,
+  effort?: AiEffort,
 ): Promise<ModelOutput> {
   const environment = process.env.CODEX_CLOUD_ENV;
   if (!environment) throw new Error('CODEX_CLOUD_ENV names no Codex cloud environment');

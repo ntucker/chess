@@ -10,25 +10,36 @@ const codex = jest.mocked(codexJson);
 const claude = jest.mocked(claudeJson);
 
 const [first, backup] = IDEA_WRITERS;
-const read = (output: unknown) => (output as { comments?: string[] }).comments ?? [];
-const ask = () => askWriters(IDEA_WRITERS, 'system', 'message', {}, read, () => {});
+const [a, b] = [{ id: 'a' }, { id: 'b' }];
+/** A reply that answers `items`. */
+const reply = (...items: { id: string }[]) => ({ output: items, cost: 0 });
+const request = { system: '', schema: {}, read: (output: unknown) => output as { id: string }[] };
+/** Who answered which items. */
+const ask = async () =>
+  (await askWriters(IDEA_WRITERS, [a, b], request, () => {})).map(({ writer, answers }) => [
+    writer.model,
+    ...answers.map(({ id }) => id),
+  ]);
 
 describe('askWriters', () => {
   beforeEach(async () => {
-    codex.mockResolvedValue({ output: { comments: ['codex'] }, cost: 0 });
-    claude.mockResolvedValue({ output: { comments: ['claude'] }, cost: 1 });
+    codex.mockResolvedValue(reply(a, b));
+    claude.mockImplementation(async (_model, _system, message) => reply(...JSON.parse(message)));
     // An answer clears the failures an earlier test left.
     await ask();
     codex.mockClear();
   });
 
-  it('asks the next writer when a reply answers nothing', async () => {
-    codex.mockResolvedValue({ output: { notes: [] }, cost: 0 });
-    expect(await ask()).toEqual({ answers: ['claude'], model: backup.model, cost: 1 });
+  it('asks the next writer about what a reply leaves unanswered', async () => {
+    codex.mockResolvedValue(reply(b, { id: 'miscopied' }));
+    expect(await ask()).toEqual([
+      [first.model, 'b'],
+      [backup.model, 'a'],
+    ]);
   });
 
-  it('throws when the last writer fails too', async () => {
-    codex.mockRejectedValue(new Error('limit'));
+  it('throws when no writer answers', async () => {
+    codex.mockResolvedValue(reply());
     claude.mockRejectedValue(new Error('signed out'));
     await expect(ask()).rejects.toThrow('signed out');
   });
@@ -38,10 +49,11 @@ describe('askWriters', () => {
     codex.mockRejectedValueOnce(new Error('timeout'));
     await ask();
     await ask();
-    expect((await ask()).model).toBe(first.model);
+    expect(await ask()).toEqual([[first.model, 'a', 'b']]);
 
+    codex.mockClear();
     codex.mockRejectedValue(new Error('limit'));
-    for (let i = 0; i < 5; i++) expect((await ask()).model).toBe(backup.model);
-    expect(codex).toHaveBeenCalledTimes(3 + 3);
+    for (let i = 0; i < 5; i++) expect(await ask()).toEqual([[backup.model, 'a', 'b']]);
+    expect(codex).toHaveBeenCalledTimes(3);
   });
 });

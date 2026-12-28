@@ -12,7 +12,7 @@ import type { Answer, AnswerIdea } from '../convert/answer';
 import { MODELS, type Ask } from '../convert/ask';
 import { at, testLesson } from '../fixture';
 import { writeLines } from '../jsonLines';
-import { explainBookMoves, explainCli, withoutWrittenNotes } from '.';
+import { explainBookMoves, explainCli, withoutIdeas } from '.';
 import { bookMoveItems, itemKey, type BookMove } from './items';
 import { explainedNote } from './notes';
 import { REFUSED } from './prompt';
@@ -113,7 +113,7 @@ describe('unexplainedMoves', () => {
 
 /** `explainedNote` for an answer Fable wrote. */
 const explained = (written: Answer, move: Parameters<typeof explainedNote>[1]) =>
-  explainedNote(written, move, 'claude-fable-5-2');
+  explainedNote(written, move, { model: 'claude-fable-5-2' });
 
 describe('explainedNote', () => {
   it('keeps a true note, marked generated and credited to its model', () => {
@@ -273,7 +273,7 @@ describe('explainBookMoves', () => {
       new Map(items.map(({ id }) => [id, { ...answer('Your pawn holds the centre.'), id }]));
     const { lesson } = await explainBookMoves(LESSON, ask, evaluate);
     expect(lesson).not.toEqual(LESSON);
-    expect(withoutWrittenNotes(lesson)).toEqual(LESSON);
+    expect(withoutIdeas(lesson)).toEqual(LESSON);
   });
 
   it('leaves a move unexplained when the model has no answer', async () => {

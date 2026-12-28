@@ -1,22 +1,15 @@
 /** Who writes an AI step's answers, and asking one of them after another. */
-import type { AiModel } from '@/lesson/lesson';
+import type { AiModel, AiWriter } from '@/lesson/lesson';
 
 import { claudeJson } from './claude';
 import { codexJson } from './codex';
-import type { Effort } from './command';
-
-export interface Writer {
-  readonly model: AiModel;
-  /** How hard it thinks; its command line's default when absent. */
-  readonly effort?: Effort;
-}
 
 /**
  * Who writes the ideas no guide gives, the first that answers: Codex, or Opus
  * where Codex isn't set up (./codex.ts) or past its plan's limit. Graded blind on 60
  * moves and set-ups, both did as well as Fable, at little or none of its cost.
  */
-export const IDEA_WRITERS: readonly Writer[] = [
+export const IDEA_WRITERS: readonly AiWriter[] = [
   { model: 'gpt-6.3-astra', effort: 'medium' },
   { model: 'claude-opus-5-6', effort: 'low' },
 ];
@@ -26,42 +19,62 @@ const GIVE_UP_AFTER = 3;
 /** Each model's failures since it last answered in this run. */
 const failures = new Map<AiModel, number>();
 
-/** What the first of `writers` that answered wrote, who that was, and what it cost. */
+/** What is asked about, or answered. */
+interface Identified {
+  readonly id: string;
+}
+
+interface Request<A> {
+  /** The system prompt. */
+  readonly system: string;
+  /** The JSON Schema of the output. */
+  readonly schema: object;
+  /** The usable answers in an output. */
+  readonly read: (output: unknown) => readonly A[];
+}
+
+/** What one writer answered, at what cost in dollars at list price. */
 interface Written<A> {
+  readonly writer: AiWriter;
   readonly answers: readonly A[];
-  readonly model: AiModel;
   readonly cost: number;
 }
 
 /**
- * The answers of the first of `writers` that gives any, which `schema` (a
- * JSON schema) shapes and `read` takes from its output. Throws the last one's
- * failure when none does.
+ * The answers of `writers` about `items`: the first is asked about all of
+ * them, and each next one about those still without an answer. Throws the last
+ * one's failure when none answers anything.
  */
-export async function askWriters<A>(
-  writers: readonly Writer[],
-  system: string,
-  message: string,
-  schema: object,
-  read: (output: unknown) => readonly A[],
+export async function askWriters<T extends Identified, A extends Identified>(
+  writers: readonly AiWriter[],
+  items: readonly T[],
+  { system, schema, read }: Request<A>,
   log: (message: string) => void,
-): Promise<Written<A>> {
-  const [{ model, effort }, ...others] = writers;
-  const failed = failures.get(model) ?? 0;
-  if (others.length > 0 && failed >= GIVE_UP_AFTER)
-    return askWriters(others, system, message, schema, read, log);
-  try {
-    const askModel = model.startsWith('claude-') ? claudeJson : codexJson;
-    const { output, cost } = await askModel(model, system, message, schema, effort);
-    const answers = read(output);
-    // Codex's cloud holds no reply to the schema.
-    if (answers.length === 0) throw new Error('its reply answers nothing it was asked');
-    failures.delete(model);
-    return { answers, model, cost };
-  } catch (error) {
-    failures.set(model, failed + 1);
-    if (others.length === 0) throw error;
-    log(`${model} did not answer, asking ${others[0].model}: ${String(error)}`);
-    return askWriters(others, system, message, schema, read, log);
+): Promise<readonly Written<A>[]> {
+  const written: Written<A>[] = [];
+  let left = items;
+  for (const [i, writer] of writers.entries()) {
+    const { model, effort } = writer;
+    const next = writers.at(i + 1);
+    const failed = failures.get(model) ?? 0;
+    if (next && failed >= GIVE_UP_AFTER) continue;
+    try {
+      const askModel = model.startsWith('claude-') ? claudeJson : codexJson;
+      const { output, cost } = await askModel(model, system, JSON.stringify(left), schema, effort);
+      const asked = new Set(left.map(({ id }) => id));
+      const answers = read(output).filter(({ id }) => asked.has(id));
+      if (answers.length === 0) throw new Error('its reply answers nothing it was asked');
+      failures.delete(model);
+      written.push({ writer, answers, cost });
+      const answered = new Set(answers.map(({ id }) => id));
+      left = left.filter(({ id }) => !answered.has(id));
+    } catch (error) {
+      failures.set(model, failed + 1);
+      if (!next && written.length === 0) throw error;
+      log(`${model} did not answer: ${String(error)}`);
+    }
+    if (left.length === 0) break;
+    if (next) log(`asking ${next.model} about the ${left.length} of ${items.length} left`);
   }
+  return written;
 }

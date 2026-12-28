@@ -34,7 +34,7 @@ import type { Mark } from '@/progress/progress';
 import { type Density, FadingScroll, useKeepInView } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
-import { ModelMark } from './IdeaCard';
+import { creditedWriter, ModelMark } from './IdeaCard';
 import { BEST_DEFENCE, MATE_MARK, Meters, spokenMeters } from './OpportunityMeters';
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
@@ -274,12 +274,13 @@ function GuideTree({
 
 /** The set-up's idea: its sentence, and the mark crediting the model that wrote it. */
 function SetupIdea({ note }: { readonly note: Note }) {
+  const writer = creditedWriter(note);
   return (
     <View style={styles.idea}>
       <Text role="bodySm" tone="secondary" style={styles.ideaText}>
         {note.text}
       </Text>
-      {note.generated && note.model ? <ModelMark model={note.model} subject="set-up" /> : null}
+      {writer ? <ModelMark writer={writer} subject="set-up" /> : null}
     </View>
   );
 }

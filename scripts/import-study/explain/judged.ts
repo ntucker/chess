@@ -1,4 +1,4 @@
-import type { AiModel } from '@/lesson/lesson';
+import type { AiModel, AiWriter } from '@/lesson/lesson';
 
 import type { Answer } from '../convert/answer';
 import type { Ask } from '../convert/ask';
@@ -11,6 +11,10 @@ export interface Refusal {
 
 /** An item as asked again, with what was refused and why. */
 type Retried<T> = T & { readonly refused?: readonly Refusal[] };
+
+/** Who wrote `answer`, which `model` was asked for. */
+const writerOf = ({ model, effort }: Answer, asked: AiModel): AiWriter =>
+  model ? { model, effort } : { model: asked };
 
 /**
  * The answers `model` is asked for about `items`, each judged by `judge` as
@@ -25,7 +29,7 @@ export async function judgedAnswers<T extends { readonly id: string }, A extends
   model: AiModel,
   items: readonly T[],
   ask: Ask<Retried<T>, A>,
-  judge: (answer: A, item: T, model: AiModel) => R,
+  judge: (answer: A, item: T, writer: AiWriter) => R,
   refusals: (result: R) => readonly Refusal[],
   addendum: string,
 ): Promise<{
@@ -39,7 +43,7 @@ export async function judgedAnswers<T extends { readonly id: string }, A extends
     const answers = await ask(model, asked, more);
     for (const item of asked) {
       const answer = answers.get(item.id);
-      if (answer) results.set(item.id, judge(answer, item, answer.model ?? model));
+      if (answer) results.set(item.id, judge(answer, item, writerOf(answer, model)));
     }
   };
   await round(items);

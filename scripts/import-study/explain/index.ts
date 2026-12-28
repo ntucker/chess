@@ -10,7 +10,7 @@
  * Runs after the book is final (book filled, engine check, transpositions),
  * so it explains exactly the moves the lesson recommends. Its answers are kept
  * in scripts/import-study/answers/<name>-explain.jsonl, committed like the
- * converter's: `--no-model` rebuilds the notes from it.
+ * converter's, so an import has the notes too.
  */
 import type { Color } from 'chessops/types';
 
@@ -56,7 +56,7 @@ const LEANS_ON_LINE = /\b(?:again|still)\b/i;
  * and says nothing of the line.
  */
 function stillExplains(answer: Answer, move: BookMove): boolean {
-  const explained = explainedNote(answer, move, MODELS.explain);
+  const explained = explainedNote(answer, move, { model: MODELS.explain });
   return 'note' in explained && !LEANS_ON_LINE.test(explained.note.text);
 }
 
@@ -72,7 +72,7 @@ export interface ExplainReport {
   readonly retried: number;
   /** Notes refused on both answers, with why the second was. */
   readonly refused: readonly Refusal[];
-  /** Moves left with no usable answer (a failed request, or none stored for `--no-model`). */
+  /** Moves left with no usable answer (a failed request, or none stored yet for an import). */
   readonly unanswered: number;
 }
 
@@ -125,12 +125,20 @@ const withNotes = (lesson: Lesson, notes: ReadonlyMap<string, Note>): Lesson =>
     return note ? { ...move, notes: [note, ...(move.notes ?? [])] } : move;
   });
 
-/** `lesson` without the notes this step wrote, as the step reads it. */
-export const withoutWrittenNotes = (lesson: Lesson): Lesson =>
-  withMoves(lesson, (move) => {
+/** `lesson` without the ideas AI wrote: the notes of this step, and the set-ups' names and ideas (./setups.ts). */
+export function withoutIdeas(lesson: Lesson): Lesson {
+  const { positions, ...rest } = withMoves(lesson, (move) => {
     const notes = move.notes?.filter((note) => !note.generated);
     return { ...move, notes: notes?.length ? notes : undefined };
   });
+  const unnamed = Object.entries(positions).map(([key, position]) => [
+    key,
+    position.setup
+      ? { ...position, setup: { ...position.setup, name: undefined, idea: undefined } }
+      : position,
+  ]);
+  return { ...rest, positions: Object.fromEntries(unnamed) };
+}
 
 const withMoves = (
   lesson: Lesson,

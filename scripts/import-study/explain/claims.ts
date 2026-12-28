@@ -7,21 +7,19 @@
  * draws nothing else goes. A refused text is asked again once with why, and
  * the old note stays if it is refused again.
  *
- * Runs on the finished lesson, so it reads every step's notes (all but
- * a set-up's idea), and on a shipped lesson file alone (`--claims`). Its answers are kept in
- * scripts/import-study/answers/<name>-claims.jsonl, so `--no-model` rebuilds
- * the notes from them.
+ * Reads every step's notes (all but a set-up's idea), and runs on a shipped
+ * lesson file alone too (`--claims`). Its answers are kept in
+ * scripts/import-study/answers/<name>-claims.jsonl, so an import has them too.
  */
 import type { Color } from 'chessops/types';
 
 import { parsePositionKey } from '@/game/replay';
 import { noteTextProblem } from '@/lesson/check';
-import type { AiModel, Idea, Lesson, Note, PositionKey, Uci } from '@/lesson/lesson';
+import type { AiWriter, Idea, Lesson, Note, PositionKey, Uci } from '@/lesson/lesson';
 
 import { hash } from '../board';
 import type { Answer } from '../convert/answer';
 import { modelRunner, MODELS, type Ask } from '../convert/ask';
-import type { Writer } from '../convert/writers';
 import { san } from '../lessonWalk';
 import type { Explorer } from '../popularity';
 import { judgedAnswers, type Refusal } from './judged';
@@ -29,7 +27,7 @@ import { refusalsOf, type Explained } from './notes';
 import { misstatesPlay, placedClaims, playClaims, playCounts, type NotePlace } from './playClaims';
 import { PLAY_CLAIMS, PLAY_CLAIMS_REFUSED } from './prompt';
 
-const WRITER: Writer = { model: MODELS.retry, effort: 'medium' };
+const WRITER: AiWriter = { model: MODELS.retry, effort: 'medium' };
 
 /** One note to reword as the model reads it. */
 export interface ClaimItem {
@@ -103,7 +101,7 @@ export async function correctPlayClaims(
   const wrong = new Map(
     verdicts.flatMap(({ shown, misstated }) => (misstated ? [[noteId(shown), shown]] : [])),
   );
-  const judge = (answer: Answer, { id }: ClaimItem, model: AiModel): Explained => {
+  const judge = (answer: Answer, { id }: ClaimItem, writer: AiWriter): Explained => {
     const { note } = wrong.get(id)!;
     const text = answer.notes[0]?.text.trim() ?? '';
     if (!text && !note.ideas) return { none: true };
@@ -111,7 +109,7 @@ export async function correctPlayClaims(
     const problem = noteTextProblem({ ...note, text });
     if (problem) return refuse(`it ${problem}`);
     if (playClaims(text).length > 0) return refuse('it still says how often a move is played');
-    return { note: reworded(note, text, model) };
+    return { note: reworded(note, text, writer) };
   };
   const { results } = await judgedAnswers(
     WRITER.model,
@@ -135,12 +133,13 @@ export async function correctPlayClaims(
   };
 }
 
-/** `note` saying `text`, which `model` wrote; a note in the guide's own words keeps them as its `original`. */
-const reworded = (note: Note, text: string, model: AiModel): Note => ({
+/** `note` saying `text`, which the model wrote at that effort; a note in the guide's own words keeps them as its `original`. */
+const reworded = (note: Note, text: string, { model, effort }: AiWriter): Note => ({
   ...note,
   text,
   ...(!note.generated && { original: note.original ?? note.text }),
   model,
+  effort,
 });
 
 /** By the whole note, since two in one place can say the same with another original or other drawings. */

@@ -1297,13 +1297,16 @@ describe('checkLesson', () => {
     ]);
   });
 
-  it('refuses a generated note no model is credited with, and a model it does not know', () => {
+  it('refuses a generated note no model is credited with, and a model or effort it does not know', () => {
     const key = positionKey(afterC6);
     const notes = [
       { text: 'Your pawn holds d5.', generated: true },
       { text: 'Your pawn holds d5.', model: 'gpt-4' },
       { text: 'Your pawn holds d5.', model: 'claude-sonnet-5-5' },
       { text: 'Your pawn holds d5.', generated: true, model: '' },
+      { text: 'Your pawn holds d5.', model: 'gpt-6.3-astra', effort: 'medium' },
+      { text: 'Your pawn holds d5.', model: 'gpt-6.3-astra', effort: 'hard' },
+      { text: 'Your pawn holds d5.', effort: 'low' },
     ] as Note[];
     expect(checkLesson(withPosition(key, { variation: 'caro', moves: [], notes }))).toEqual([
       {
@@ -1319,6 +1322,11 @@ describe('checkLesson', () => {
         path: `positions["${key}"].notes[3].model`,
         message: 'is missing on a generated note, so the app could not credit it',
       },
+      {
+        path: `positions["${key}"].notes[5].effort`,
+        message: 'hard is not one of low, medium, high, xhigh, max',
+      },
+      { path: `positions["${key}"].notes[6].effort`, message: 'is on a note no model wrote' },
     ]);
   });
 

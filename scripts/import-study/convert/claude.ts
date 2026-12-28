@@ -2,9 +2,9 @@
  * Asks Claude through the Claude Code CLI (`claude -p`), on the account it is
  * signed in to (or CLAUDE_CODE_OAUTH_TOKEN in CI), so it needs no API key.
  */
-import type { AiModel } from '@/lesson/lesson';
+import type { AiEffort, AiModel } from '@/lesson/lesson';
 
-import { runCommand, type Effort, type ModelOutput } from './command';
+import { runCommand, type ModelOutput } from './command';
 
 /**
  * One `claude -p` run with no tools: `system` as the system prompt and `message`
@@ -16,7 +16,7 @@ export async function claudeJson(
   system: string,
   message: string,
   schema: object,
-  effort?: Effort,
+  effort?: AiEffort,
 ): Promise<ModelOutput> {
   const args = [
     '-p',

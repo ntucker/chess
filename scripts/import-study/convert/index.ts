@@ -6,8 +6,8 @@
  * it dropped or the model left out, is asked again of Opus, and the answer
  * drawing that trap, else the one keeping more ideas, wins. A comment whose note text the checker refuses as notation is
  * asked again of Opus with that text, and the answer in words replaces it; if
- * Opus writes notation too, or gives no answer (a failed request, or a
- * `--no-model` run without one stored), the lesson checker refuses the import.
+ * Opus writes notation too, or gives no answer (a failed request, or none
+ * stored yet for an import), the lesson checker refuses the import.
  * A note that points to the study itself ("covered in chapter 12"), which the
  * learner never sees, is asked again the same way; if the answer still does,
  * the first note stays and the lesson checker refuses the import.
@@ -181,7 +181,7 @@ async function convertComments(
     const mistakes = undrawnMistakes(comment, result);
     return mistakes.length > 0 ? [{ ...comment, mistakes }] : [];
   });
-  // Without an answer (a --no-model run, a failed request) the earlier notes stay.
+  // Without an answer (none stored yet, a failed request) the earlier notes stay.
   if (punish.length > 0)
     await askAndKeep(
       MODELS.retry,

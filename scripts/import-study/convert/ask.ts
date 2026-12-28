@@ -11,14 +11,15 @@ import type { Color } from 'chessops/types';
 import { opposite } from 'chessops/util';
 
 import { colorName } from '@/game/replay';
-import type { AiModel } from '@/lesson/lesson';
+import type { AiModel, AiWriter } from '@/lesson/lesson';
 
 import { answersFile } from '../jsonLines';
 
-import { asAnswer, SCHEMA, type Answer } from './answer';
+import { answerSchema, asAnswer, replySchema, type Answer } from './answer';
 import type { Comment } from './comments';
 import { PROMPT } from './prompt';
-import { askWriters, type Writer } from './writers';
+import { fits, type Schema } from './schema';
+import { askWriters } from './writers';
 
 /**
  * The models the AI steps ask: Sonnet converts, and Opus retries what the
@@ -50,14 +51,14 @@ const BATCH = 20;
 /** Requests at once. */
 export const PARALLEL = 4;
 
-/** What the model answers with: a JSON Schema, and a reader that refuses anything else. */
+/** What the model answers with for each item: a JSON Schema, and a reader that refuses anything else. */
 export interface AnswerShape<A extends Answer> {
-  readonly schema: object;
+  readonly schema: Schema;
   readonly read: (value: unknown) => A | undefined;
 }
 
 /** The converter's answers: notes for each item. */
-const NOTES: AnswerShape<Answer> = { schema: SCHEMA, read: asAnswer };
+const NOTES: AnswerShape<Answer> = { schema: answerSchema(), read: asAnswer };
 
 interface Options<T, A extends Answer = Answer> {
   readonly learner: Color;
@@ -76,10 +77,10 @@ interface Options<T, A extends Answer = Answer> {
   readonly keeps?: (answer: A, item: T) => boolean;
   /**
    * Who answers in place of the model asked, the first that can. An answer is
-   * stored by the model asked and names its writer (`Answer.model`), so
+   * stored by the model asked and names its writer (`Answer.model`, `Answer.effort`), so
    * another choice of writers asks nothing again. By default, the model asked.
    */
-  readonly writers?: readonly Writer[];
+  readonly writers?: readonly AiWriter[];
   /** Items per request. */
   readonly batch?: number;
   /** The step's name in log lines. */
@@ -101,7 +102,7 @@ export interface ModelRunner<T, A extends Answer = Answer> {
   readonly saveUsed: () => void;
 }
 
-/** The converter's notes (`SCHEMA`, `asAnswer`) unless the options give another `answer` shape. */
+/** The converter's notes (`answerSchema`, `asAnswer`) unless the options give another `answer` shape. */
 export function modelRunner<T extends { readonly id: string } = Comment>(
   options: Options<T>,
 ): ModelRunner<T>;
@@ -136,6 +137,13 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
 
   /** What the file holds, by the id of the item each answer was for. */
   const byItem = Map.groupBy(cache.rows(), ({ answer }) => answer.id);
+
+  const schema = replySchema(shape.schema);
+  /** The answers in a reply, without any that breaks the schema: a stored one would break every later run. */
+  const read = (output: unknown) => {
+    const { comments = [] } = (output ?? {}) as { comments?: unknown[] };
+    return comments.flatMap((each) => (fits(shape.schema, each) && shape.read(each)) || []);
+  };
 
   const ask: Ask<T, A> = async (model, items, addendum = '') => {
     const system = prompt + addendum;
@@ -177,26 +185,16 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
     let cost = 0;
     await pool(batches, PARALLEL, async (group) => {
       try {
-        const ids = new Set(group.map((item) => item.id));
-        const written = await askWriters(
-          asked,
-          system,
-          JSON.stringify(group),
-          shape.schema,
-          (output) => {
-            const { comments = [] } = (output ?? {}) as { comments?: unknown[] };
-            return comments
-              .flatMap((each) => shape.read(each) ?? [])
-              .filter((answer) => ids.has(answer.id));
-          },
-          (message) => log(`${step}: ${message}`),
+        const written = await askWriters(asked, group, { system, schema, read }, (message) =>
+          log(`${step}: ${message}`),
         );
-        cost += written.cost;
-        const by = written.model;
-        for (const answer of written.answers) {
-          const key = keys.get(answer.id)!;
-          cache.add({ key, answer: by === model ? answer : { ...answer, model: by } });
-          for (const item of asking.get(key)!) answerFromFile(item);
+        for (const { writer, answers: given, cost: spent } of written) {
+          cost += spent;
+          for (const answer of given) {
+            const key = keys.get(answer.id)!;
+            cache.add({ key, answer: writers ? { ...answer, ...writer } : answer });
+            for (const item of asking.get(key)!) answerFromFile(item);
+          }
         }
       } catch (error) {
         log(

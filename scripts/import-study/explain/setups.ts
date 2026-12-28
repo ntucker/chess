@@ -7,14 +7,14 @@
  * The note passes the explain step's guards (./notes.ts), read against the
  * set-up's best defence; a refused name or note is asked again once with why.
  * Its answers are kept in scripts/import-study/answers/<name>-setups.jsonl,
- * so `--no-model` rebuilds them.
+ * so an import has them too.
  */
 import type { Color } from 'chessops/types';
 
 import { percent } from '@/analysis/quality';
 import { numberedLine, playLine } from '@/game/replay';
 import { setupNameProblem } from '@/lesson/check';
-import type { AiModel, Lesson, Note, PositionKey } from '@/lesson/lesson';
+import type { AiWriter, Lesson, Note, PositionKey } from '@/lesson/lesson';
 import {
   likeliestLine,
   opportunityGuide,
@@ -23,7 +23,7 @@ import {
 } from '@/lesson/opportunityGuide';
 import { RATING_BANDS } from '@/lichess/explorer';
 
-import { answersSchema, asAnswer, type Answer } from '../convert/answer';
+import { answerSchema, asAnswer, type Answer } from '../convert/answer';
 import { modelRunner, MODELS, type Ask } from '../convert/ask';
 import { IDEA_WRITERS } from '../convert/writers';
 import { boardFields, hash, type BoardFields } from '../board';
@@ -84,7 +84,7 @@ export function setupCli(options: {
 }) {
   return modelRunner<SetupItem, SetupAnswer>({
     ...options,
-    answer: { schema: answersSchema(['name']), read: asSetupAnswer },
+    answer: { schema: answerSchema(['name']), read: asSetupAnswer },
     prompt: SETUP_EXPLAIN,
     writers: IDEA_WRITERS,
     batch: BATCH,
@@ -156,14 +156,14 @@ export async function explainSetups(
   };
 }
 
-/** `answer` for the set-up `item`, credited to `model`: its name and note where they pass. */
-export function judgedSetup(answer: SetupAnswer, item: SetupItem, model: AiModel): NamedSetup {
+/** `answer` for the set-up `item`, credited to `writer`: its name and note where they pass. */
+export function judgedSetup(answer: SetupAnswer, item: SetupItem, writer: AiWriter): NamedSetup {
   const name = answer.name.trim();
   const nameProblem = setupNameProblem(name);
   const best = item.replies.find((reply) => reply.best);
   // The guards weigh a claimed win against the set-up's best defence.
   const guarded = { ...item, engine: { reply: best?.move } };
-  const explained = explainedNote(answer, guarded, model);
+  const explained = explainedNote(answer, guarded, writer);
   return {
     ...(!nameProblem && { name }),
     ...('note' in explained && { idea: explained.note }),
