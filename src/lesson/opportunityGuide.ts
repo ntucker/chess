@@ -119,7 +119,7 @@ export interface GuideOutline {
    * each once.
    */
   readonly nested: readonly PositionKey[];
-  /** Every line that traps rests on one move a person played in one of their games, who may not repeat it (`trapOnce`, `SavedSetup.trappedOnce`). */
+  /** Every line that traps rests on one move a person played in one of their games, who may not repeat it (`trapOnce`, `Setup.trappedOnce`). */
   readonly once?: true;
 }
 
@@ -386,9 +386,8 @@ export function outlineOf(
 }
 
 /**
- * Whether every line of `lines`, a lesson's or a measure's, that traps goes
- * through one move a person played once; `undefined` where none that is played
- * traps. A line traps where it ends in the learner's favor, as its Trapped
+ * Whether every line of `lines`, a lesson's, that traps goes through one
+ * move a person played once; `undefined` where none that is played traps. A line traps where it ends in the learner's favor, as its Trapped
  * share counts them: not at a mistake whose line stays open. Example: they were
  * there twice and fell for it once, so only that game says they do.
  */

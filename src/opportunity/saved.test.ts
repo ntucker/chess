@@ -10,7 +10,6 @@ import { lessonOpportunities } from '@/lesson/opportunities';
 import { guidePlace, guideRows } from '@/lesson/opportunityGuide';
 import { lineKeys } from '@/lesson/select';
 
-import type { LineEnd } from './lines';
 import { at, START } from './opportunity.fixture';
 import {
   bySource,
@@ -281,47 +280,42 @@ describe('estimatedSetup and withMeasure', () => {
     expect(kept(estimatedSetup(from, setup!, NED))).toBeUndefined();
   });
 
-  it('says whether its trap rests on a move a person played once, measured or not', () => {
+  it("says whether its trap rests on one of a person's games, as its number does", () => {
     const [bg5] = setup!.mistakes;
-    /** 6.Bg5 and 6.h3 as played in this many of their 3 games. */
-    const mistakes = (...games: number[]) =>
-      games.map((n, i) => ({ ...bg5, uci: ['c1g5', 'h2h3'][i], share: n / 3, ofGames: 3 }));
-    const estimate = (...games: number[]) =>
-      estimatedSetup(from, { ...setup!, mistakes: mistakes(...games) }, NED);
-    /** `seed` with a measure's lines after both mistakes, which end this way. */
-    const walk = (seed: SavedSetup, games: number[], ends: LineEnd[], whole = true) => {
-      const replies = mistakes(...games).map((mistake, i) => ({
-        ...mistake,
-        weight: 1,
-        then: { uci: 'f6e4', end: ends[i] },
-      }));
-      return withMeasure(seed, { setup, walked: { lines: { replies } }, whole });
-    };
-    const once = (saved: SavedSetup) => {
-      const says = savedOutline(saved).once;
-      expect(savedGuide(saved).once).toBe(says);
-      // The device keeps it.
+    const played = (n: number) => ({ ...bg5, share: n / 3, ofGames: 3 });
+    /** A set-up's Trapped and the mark its guide and row have of it, also once the device kept it. */
+    const says = (saved: SavedSetup) => {
       const [read] = parseSavedSetups(savedSetupsText({ stafford: [saved] })).stafford;
-      expect(savedOutline(read).once).toBe(says);
-      return says;
+      const all = [saved, read].map((each) => [
+        each.trapped,
+        savedOutline(each).once,
+        savedGuide(each).once,
+      ]);
+      expect(all[1]).toEqual(all[0]);
+      expect(all[0][1]).toBe(all[0][2]);
+      return all[0].slice(0, 2);
     };
-    expect(once(estimate(1))).toBe(true);
-    expect(once(estimate(2))).toBeUndefined();
-    expect(once(estimate(1, 1))).toBeUndefined();
-
-    const [won, open, pending]: LineEnd[] = [
-      { kind: 'won', score: 0.9 },
-      { kind: 'open' },
-      { kind: 'pending' },
+    const [once, twice] = [
+      { ...setup!, trapped: 0.333, trappedOnce: true as const, mistakes: [played(1)] },
+      { ...setup!, trapped: 0.667 },
     ];
     // The full searches find 6.h3 a mistake too: until they are done, Trapped is the estimate's.
-    const walking = walk(estimate(1), [1, 2], [won, pending], false);
+    const reply = { ...bg5, weight: 0.5, then: { end: { kind: 'won', score: 0.9 } } } as const;
+    const walked = { lines: { replies: [reply, { ...reply, uci: 'h2h3' }] } };
+    const seed = estimatedSetup(from, once, NED);
+    const walking = withMeasure(seed, { walked, whole: false });
     expect(walking.lines).toHaveLength(2);
-    expect([walking.trapped, once(walking)]).toEqual([estimate(1).trapped, true]);
-    expect(once(walk(walking, [1, 2], [won, won]))).toBeUndefined();
-    // A line that stays open traps nobody.
-    expect(once(walk(estimate(1, 2), [1, 2], [won, open]))).toBe(true);
-    expect(once(walk(estimate(1, 2), [1, 2], [won, pending], false))).toBeUndefined();
+    expect([seed, walking].map(says)).toEqual([
+      [0.333, true],
+      [0.333, true],
+    ]);
+    expect(says(withMeasure(walking, { setup: twice, walked, whole: true }))).toEqual([
+      0.667,
+      undefined,
+    ]);
+    const other = estimatedSetup(from, twice, NED);
+    expect(says(other)).toEqual([0.667, undefined]);
+    expect(says(withMeasure(other, { setup: once, walked, whole: true }))).toEqual([0.333, true]);
   });
 
   it("keeps the count behind a person's share", () => {

@@ -24,12 +24,10 @@ import {
   holdsMistake,
   type OpportunityGuide,
   outlineOf,
-  trapOnce,
   walkedLines,
 } from '@/lesson/opportunityGuide';
 import { type LessonIndex, withOpenings } from '@/lesson/openings';
 import { guideMove } from '@/lesson/select';
-import { playedOnce } from '@/lesson/share';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { isMaiaRating } from '@/maia/ratings';
 import { parseProfileId, profileKey } from '@/profile/profile';
@@ -51,7 +49,7 @@ export interface SavedSetup {
   readonly reachOnce?: true;
   /** Trapped: how often its lines end in the learner's favor (the estimate's: how often a mistake is played). */
   readonly trapped: number;
-  /** `trapped` rests on a move that person played in one game. Kept with it, since `lines` may be a measure's that has yet to change it. */
+  /** `trapped` rests on a move that person played in one game (`Setup.trappedOnce`). */
   readonly trappedOnce?: true;
   /** Gain: what each of those adds to the learner's winning chances. */
   readonly gain: number;
@@ -113,17 +111,16 @@ const withTrap = <T extends GuideOutline>(setup: SavedSetup, guide: T): T => ({
  */
 export const estimatedSetup = (
   from: readonly Uci[],
-  { line, reach, reachOnce, trapped, gain, mistakes }: Setup,
+  { line, reach, reachOnce, trapped, trappedOnce, gain, mistakes }: Setup,
   source: ReplySource,
-): SavedSetup => {
-  const played = mistakes.filter(({ share }) => share);
-  return rounded({
+): SavedSetup =>
+  rounded({
     line: [...from, ...line],
     source,
     reach,
     ...(reachOnce && { reachOnce }),
     trapped,
-    ...(played.length === 1 && playedOnce(played[0]) && { trappedOnce: true }),
+    ...(trappedOnce && { trappedOnce }),
     gain,
     lines: mistakes.map(({ uci, share, ofGames, estimated, cost }) => ({
       uci,
@@ -134,7 +131,6 @@ export const estimatedSetup = (
     })),
     measured: false,
   });
-};
 
 /**
  * `seed` with its measure (`measureSetup`): while it runs, its lines as far
@@ -155,8 +151,7 @@ export function withMeasure(
   if (seed.measured) return seed;
   const lines = walked ? walkedLines(walked.lines, walked.defence) : [];
   if (whole) {
-    const { trapped, gain } = setup ?? { trapped: 0, gain: 0 };
-    const trappedOnce = trapOnce(lines) || undefined;
+    const { trapped, trappedOnce, gain } = setup ?? { trapped: 0, trappedOnce: undefined, gain: 0 };
     return rounded({ ...seed, trapped, trappedOnce, gain, lines, measured: true });
   }
   // Lines with no mistake yet (only the best defence searched) keep the seed's, so the guide
@@ -293,9 +288,9 @@ function readSetup(value: unknown): SavedSetup[] {
     !line.length ||
     !isSource(source) ||
     !isNumber(reach) ||
-    (reachOnce !== undefined && reachOnce !== true) ||
+    !isMark(reachOnce) ||
     !isNumber(trapped) ||
-    (trappedOnce !== undefined && trappedOnce !== true) ||
+    !isMark(trappedOnce) ||
     !isNumber(gain) ||
     typeof measured !== 'boolean'
   )
@@ -312,9 +307,9 @@ function readSetup(value: unknown): SavedSetup[] {
       line,
       source,
       reach,
-      ...(reachOnce && { reachOnce }),
+      reachOnce,
       trapped,
-      ...(trappedOnce && { trappedOnce }),
+      trappedOnce,
       gain,
       lines: read,
       measured,
@@ -348,8 +343,7 @@ function readLine(
 ): GuideLine | undefined {
   if (typeof uci !== 'string' || !playMove(pos, uci)) return undefined;
   if (!isOptionalNumber(share) || !isOptionalNumber(cost)) return undefined;
-  if (best !== undefined && best !== true) return undefined;
-  if (estimated !== undefined && estimated !== true) return undefined;
+  if (!isMark(best) || !isMark(estimated)) return undefined;
   if (ofGames !== undefined && !isGames(ofGames)) return undefined;
   // A person's count is a share of their games, never Maia's estimate.
   if (ofGames !== undefined && (!isShare(share) || estimated)) return undefined;
@@ -415,6 +409,9 @@ const isNumber = (value: unknown): value is number =>
 
 const isOptionalNumber = (value: unknown): value is number | undefined =>
   value === undefined || isNumber(value);
+
+/** Whether `value` is a mark: `true`, or left out. */
+const isMark = (value: unknown): value is true | undefined => value === undefined || value === true;
 
 const isShare = (value: number | undefined) => value !== undefined && value >= 0 && value <= 1;
 

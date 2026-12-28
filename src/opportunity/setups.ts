@@ -17,6 +17,7 @@
 import { type Analysis, bestScore } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { SetupEnds, Uci } from '@/lesson/lesson';
+import { playedOnce } from '@/lesson/share';
 
 import { setupsBestFirst } from './finder';
 import { type Limits, LIMITS } from './limits';
@@ -45,6 +46,8 @@ export interface Setup {
   readonly payoff: number;
   /** The share of lines that end above that baseline. */
   readonly trapped: number;
+  /** `trapped` rests on a move that person played in one game. */
+  readonly trappedOnce?: true;
   /** `payoff` ÷ `trapped`. */
   readonly gain: number;
   /** `reach` × `payoff`. */
@@ -257,7 +260,7 @@ function measuring(context: SetupContext, mistakesAt: MistakesAt, board: number 
     const before = scoreIn(fullAnalysis(way.from, context), context);
     const atSetup = fullAnalysis(to, context);
     const setup = scoreIn(atSetup, context);
-    const { lines, ends } = linesAt(to, games);
+    const { lines, ends, wonOnce } = linesAt(to, games);
     const defence = atSetup?.lines[0]?.uci;
     const walked = { lines, ...(defence && { defence }) };
     if (before === undefined || setup === undefined || !ends || board === undefined)
@@ -268,6 +271,7 @@ function measuring(context: SetupContext, mistakesAt: MistakesAt, board: number 
       entering: Math.max(0, before - setup),
       payoff: setupPayoff(ends, scores),
       trapped: setupTrapped(ends, scores),
+      trappedOnce: wonOnce,
       ends,
       lines,
     });
@@ -297,6 +301,7 @@ function estimatedSetup(
     entering: way.cost,
     payoff: before - way.cost + gained - setupBaseline({ board, before }),
     trapped: mistakes.reduce((total, { share }) => total + share, 0),
+    trappedOnce: mistakes.length === 1 && playedOnce(mistakes[0]) ? true : undefined,
   });
 }
 
@@ -308,8 +313,9 @@ function setupOf(
   {
     payoff,
     trapped,
+    trappedOnce,
     ...rest
-  }: Pick<Setup, 'before' | 'entering' | 'payoff' | 'trapped' | 'ends' | 'lines'>,
+  }: Pick<Setup, 'before' | 'entering' | 'payoff' | 'trapped' | 'trappedOnce' | 'ends' | 'lines'>,
 ): Setup | undefined {
   const worth = setupWorth({ payoff, trapped }, limits.minPayoff);
   return (
@@ -319,6 +325,7 @@ function setupOf(
       reach,
       ...(reachOnce && { reachOnce }),
       ...worth,
+      ...(trappedOnce && { trappedOnce }),
       score: reach * payoff,
       ...rest,
     }
