@@ -213,7 +213,7 @@ function NativePanel({ part, style, children }: NarrowScrollProps) {
   const narrow = useIsNarrow();
   const fades = narrow && !(PAGED_PARTS as readonly ScrollingPart[]).includes(part);
   // A row kept in view in a pane inside it stays in view of the panel too.
-  const { keeper, scrollProps } = useKeeper(fades ? NARROW_PX.fade : 0);
+  const { keeper, scrollProps } = useKeeper(fades ? NARROW_PX.fade : 0, use(RowKeeper));
   return (
     <ScrollView
       {...partProps(narrow, part, style)}
@@ -257,7 +257,7 @@ export function FadingScroll({
   readonly startOver?: string;
   readonly children: ReactNode;
 }) {
-  const { keeper, scrollProps } = useKeeper(NARROW_PX.fade);
+  const { keeper, scrollProps } = useKeeper(NARROW_PX.fade, use(RowKeeper));
   useLayoutEffect(() => keeper.restart(), [keeper, startOver]);
   return (
     <ScrollView
@@ -320,12 +320,12 @@ export function usePanelContent() {
 }
 
 /**
- * The keeper of a scroll view whose foot fades by `fade`, within the one
- * around it, and the props that wire it to its scroll view. What the scroll
- * view holds goes in a `RowKeeper` of it.
+ * The keeper of a scroll view whose foot fades by `fade`, and the props that
+ * wire it to its scroll view. What the scroll view holds goes in a `RowKeeper`
+ * of it. `around` is the keeper of the scroll view it is drawn inside, which
+ * a sheet over the page has none of.
  */
-export function useKeeper(fade: number) {
-  const around = use(RowKeeper);
+export function useKeeper(fade: number, around?: RowShower) {
   const keeper = useMemo(() => keeperOfRows(fade, around, NARROW_CSS_LOADS), [fade, around]);
   return {
     keeper,

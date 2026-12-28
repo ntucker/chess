@@ -39,9 +39,9 @@ export const answeredWithout = (error: unknown) =>
 const ANSWER_LIMIT = 30 * 1000;
 
 /**
- * Names the app to a site where the system would name only its HTTP library:
- * lichess answers 404 to any request for a player's games from Android's
- * (okhttp). A browser names itself.
+ * Names the app to a site, as Android would name only its HTTP library,
+ * okhttp, and lichess answers 404 to okhttp asking for a player's games. A
+ * browser names itself.
  */
 const APP: Record<string, string> =
   process.env.EXPO_OS === 'web' ? {} : { 'User-Agent': 'OpeningNight' };

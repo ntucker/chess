@@ -135,7 +135,7 @@ async function askChesscom(name: string, ask: Ask): Promise<Page> {
   };
 }
 
-/** Each player's months as last asked for, by their name in lower case. */
+/** Each player's months as last asked for while the app is open, by their name in lower case. */
 const monthsKnown = new Map<string, readonly string[]>();
 
 /** `name`'s months, asked for again only where `ask` looks for new games: older months don't change. */
