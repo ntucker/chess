@@ -317,7 +317,7 @@ describe('withoutLines', () => {
 
 describe('withoutComments', () => {
   const pgn = [
-    chapter('Opening', '1. d4 d5 { Solid. } *'),
+    chapter('Opening', '1. d4 { The first move. } d5 { Solid. } *'),
     chapter('Game', '1. d4 { A famous game. } d5 2. c4 { Space. } *'),
   ].join('\n');
 

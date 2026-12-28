@@ -27,7 +27,7 @@ interface StatusInput {
   readonly names: readonly string[];
   /** The opponent's side, as shown: "White". */
   readonly rival: string;
-  /** Who plays past the guide: "Maia". */
+  /** Who plays past the guide: "Maia", or the person chosen. */
   readonly engine: string;
   /** The opponent is replying to the position shown (`Game.replying`). */
   readonly replying: boolean;

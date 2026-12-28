@@ -34,7 +34,7 @@ interface Props {
   readonly toMove: boolean;
   /** This player's engine is choosing a move: the disc's ring turns. */
   readonly thinking?: boolean;
-  /** This player's engine is downloading: the disc's ring fills, with how far in a tip. */
+  /** What this player plays by is downloading: the disc's ring fills, with how far in a tip. */
   readonly download?: DiscDownload;
   /** What each side is up and has taken on the board shown: the chip shows this player's edge. */
   readonly captures: Captures;

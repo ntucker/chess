@@ -303,7 +303,8 @@ export function withoutLines(chapters: readonly Chapter[], lines: readonly strin
  * `chapters` without the comments on the last moves of `lines` (moves in SAN
  * from the start), in every chapter that comments there: a game chapter's
  * "This is a game of 2 grandmasters" on 1.e4, which would be the lesson's first
- * note. Throws for a line no chapter comments on.
+ * note. A side line's introduction is on the move `parseStudy` puts it on, not
+ * where the PGN has it. Throws for a line no chapter comments on.
  */
 export function withoutComments(chapters: readonly Chapter[], lines: readonly string[]): Chapter[] {
   const edits = new Map<StudyMove, Edit>(

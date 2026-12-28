@@ -1,5 +1,5 @@
-// localStorage on Android, where the app remembers its settings, progress, accounts and saved
-// set-ups (src/context/storage.ts). The web has its own.
+// localStorage on Android, where the app remembers its settings, progress, accounts, saved
+// set-ups and the people practised against (src/context/storage.ts). The web has its own.
 import 'expo-sqlite/localStorage/install';
 
 import { DataProvider, getDefaultManagers } from '@data-client/react';
@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CutTextReveal } from '@/components/CutTextReveal';
 import { ScreenFailure } from '@/components/NewVersion';
+import { ProfileLoader } from '@/components/opponent/ProfileLoader';
 import { ScreenStack } from '@/components/ScreenStack';
 import { EnginesWhileNeeded } from '@/engine/demand';
 import { PatriciaHost } from '@/patricia/PatriciaHost';
@@ -18,6 +19,7 @@ import { AccountsSync } from '@/resources/accounts';
 import { AnalysisManager } from '@/resources/analysis';
 import { AppUpdates } from '@/resources/appUpdate';
 import { LichessTokens } from '@/resources/lichessTokens';
+import { ProfilesSync } from '@/resources/profiles';
 import { ProgressSync } from '@/resources/progress';
 import { SavedSetupsSync } from '@/resources/savedSetups';
 import { SettingsProvider } from '@/settings/SettingsProvider';
@@ -30,6 +32,7 @@ const managers = () => [
   new ProgressSync(),
   new AccountsSync(),
   new SavedSetupsSync(),
+  new ProfilesSync(),
   new LichessTokens(),
   new AnalysisManager(),
   new AppUpdates(),
@@ -61,6 +64,7 @@ export default function RootLayout() {
               underneath stays mounted: ScreenStack tells it so. */}
           <ScreenStack />
           <CutTextReveal />
+          <ProfileLoader />
         </EnginesWhileNeeded>
       </Providers>
     </GestureHandlerRootView>

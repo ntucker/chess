@@ -7,6 +7,10 @@ export type BySide<T> = Partial<Readonly<Record<Color, T>>>;
 /** Who played each side. */
 export type Players = BySide<string>;
 
+/** The side `name` played, in any case, if they played either. */
+export const sidePlayed = (players: Players, name: string): Color | undefined =>
+  COLORS.find((color) => players[color]?.toLowerCase() === name.toLowerCase());
+
 /**
  * The side the first of `names` to have played it played, in any case, or
  * White, which a game is seen from when none of them is a player.
@@ -17,8 +21,7 @@ export type Players = BySide<string>;
  */
 export function sideOf(players: Players, ...names: (string | undefined)[]): Color {
   for (const name of names) {
-    const named = name?.toLowerCase();
-    const side = named && COLORS.find((color) => players[color]?.toLowerCase() === named);
+    const side = name && sidePlayed(players, name);
     if (side) return side;
   }
   return 'white';
@@ -32,7 +35,8 @@ export const pgnResult = (text?: string): PgnResult | undefined =>
   text === '1-0' || text === '0-1' || text === '1/2-1/2' ? text : undefined;
 
 /** The sites whose game pages the review links to. */
-export type GameSite = 'lichess' | 'chess.com';
+export const GAME_SITES = ['lichess', 'chess.com'] as const;
+export type GameSite = (typeof GAME_SITES)[number];
 
 /** A game's page on lichess or chess.com (`gameLink`). */
 export interface GameLinkTarget {

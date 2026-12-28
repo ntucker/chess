@@ -1,6 +1,6 @@
 /** How the importer asks lichess (its explorer and its study downloads) for anything. */
 
-import { RETRY_AFTER_MS } from '@/lichess/explorer';
+import { RETRY_AFTER_MS } from '@/sites/answer';
 
 /** What the importer calls itself to lichess. */
 const USER_AGENT = 'opening-lesson-importer';

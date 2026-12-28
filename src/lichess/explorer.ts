@@ -8,6 +8,7 @@
 import { parsePositionKey, recordedMove } from '@/game/replay';
 import type { PositionKey } from '@/lesson/lesson';
 import type { MoveCounts } from '@/opportunity/walk';
+import { RETRY_AFTER_MS } from '@/sites/answer';
 
 /** The explorer's bands the app reads (see `ratingBandIndex`), each one of its rating groups (`bandRatings`). */
 export const RATING_BANDS = [1000, 1200, 1400, 1600, 1800];
@@ -51,8 +52,6 @@ const MAX_MOVES = 100;
 export const REQUEST_INTERVAL_MS = 2_500;
 /** How long a lane's question waits before it may go: a move and the reply to it ask only where the board rests. */
 export const LANE_SETTLE_MS = 600;
-/** lichess asks for a full minute's pause after a 429. */
-export const RETRY_AFTER_MS = 60_000;
 
 interface Options {
   readonly fetch?: typeof fetch;

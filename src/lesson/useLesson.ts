@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { haptic } from '@/components/haptics';
 import { useNeedsStockfish } from '@/engine/demand';
 import { type GameStore, useGame, useShownLine } from '@/game/useGame';
+import { useProfile } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { cueActs, guidance } from './guidance';
@@ -88,12 +89,33 @@ export function useLesson(
   useImpliedEnds(lesson);
   const [{ moves, ply: shownPly }] = store;
   const line = useShownLine(store);
-  const view = useMemo(
+  // The guide alone says whether the board is at a cue, which decides who replies there.
+  const guideView = useMemo(
     () => lessonView({ lesson, line: moves, ply: shownPly, opponent }),
     [lesson, moves, shownPly, opponent],
   );
-  const { key } = view;
-  const { picking, picks } = useOpeningPick({ lesson, walk, walking, opened, view, moves, line });
+  const { key } = guideView;
+  const { picking, picks } = useOpeningPick({
+    lesson,
+    walk,
+    walking,
+    opened,
+    view: guideView,
+    moves,
+    line,
+  });
+  const acts = useMemo(() => cueActs(guideView, mode, picking), [guideView, mode, picking]);
+  // The person who plays, and whose own replies are listed. An opened guide that is practised
+  // plays its own moves instead, and so does a cue for as long as its payoff takes.
+  const profile = useProfile(walking ? undefined : settings.profile);
+  const replier = acts?.payoff === 'playing' ? undefined : profile;
+  const view = useMemo(
+    () =>
+      replier
+        ? lessonView({ lesson, line: moves, ply: shownPly, opponent, profile: replier })
+        : guideView,
+    [lesson, moves, shownPly, opponent, replier, guideView],
+  );
   const { progress, walkProgress, played, marks } = useProgressMarks({
     lesson,
     walk,
@@ -104,8 +126,6 @@ export function useLesson(
     picking,
     mode: run,
   });
-
-  const acts = useMemo(() => cueActs(view, mode, picking), [view, mode, picking]);
   const rival = useLessonOpponent({
     lesson,
     walk: playedWalk,
@@ -114,6 +134,7 @@ export function useLesson(
     picking,
     marks: played,
     acts,
+    replier,
     replies: !playedThrough,
   });
   const book = useMemo(() => bookMoves(lesson, moves), [lesson, moves]);
@@ -230,6 +251,10 @@ export function useLesson(
   return {
     game,
     opponent,
+    /** The person the opponent plays as, if one does. */
+    profile,
+    /** The same, while the replies are their own moves rather than the guide's. */
+    replier,
     /** The board's position is where the openings are picked. */
     picking,
     /** Where the board is in the opened guide (`guidePlace`). */

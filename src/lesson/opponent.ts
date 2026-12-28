@@ -23,8 +23,10 @@ export type ReplyChoice = (
  * game's so far, else the first: a guide's moves can go round in a circle,
  * and a game that follows it repeats until it ends in a draw.
  */
-export const freshReply = (replies: readonly Candidate[], keys: readonly PositionKey[]) =>
-  replies.find(({ next }) => !keys.includes(next)) ?? replies[0];
+export const freshReply = <Reply extends { readonly next: PositionKey }>(
+  replies: readonly Reply[],
+  keys: readonly PositionKey[],
+): Reply | undefined => replies.find(({ next }) => !keys.includes(next)) ?? replies[0];
 
 /**
  * The opponent in a lesson against `opponent`. Inside the guide it plays the

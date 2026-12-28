@@ -700,8 +700,8 @@ async function studyChapters(from: StudySource): Promise<Chapter[]> {
     ? readFileSync(join(ROOT, 'scripts/import-study/sources', from.file), 'utf8')
     : await studyPgn(from.study);
   const read = parseStudy(pgn, from.chapters);
-  const played = from.leave ? withoutLines(read, from.leave) : read;
-  const kept = from.unsaid ? withoutComments(played, from.unsaid) : played;
+  const trimmed = from.leave ? withoutLines(read, from.leave) : read;
+  const kept = from.unsaid ? withoutComments(trimmed, from.unsaid) : trimmed;
   return from.namedFrom
     ? withoutLeadComments(withNamedFrom(kept, from.namedFrom), from.namedFrom)
     : kept;

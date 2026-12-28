@@ -44,6 +44,16 @@ describe('siteAnswer', () => {
     await expect(siteAnswer('lichess', ADDRESS, FAILURES)).resolves.toBe('1. e4 e5');
   });
 
+  it('names the app, which lichess refuses an unnamed Android request without', async () => {
+    let sent: HeadersInit | undefined;
+    globalThis.fetch = async (_url, init) => {
+      sent = init?.headers;
+      return answer(200, async () => '');
+    };
+    await siteAnswer('lichess', ADDRESS, FAILURES, { Accept: 'application/x-chess-pgn' });
+    expect(sent).toEqual({ 'User-Agent': 'OpeningNight', Accept: 'application/x-chess-pgn' });
+  });
+
   it('says a 404 is missing, and keeps the status', async () => {
     answers(404);
     const failure = siteAnswer('lichess', ADDRESS, FAILURES);
