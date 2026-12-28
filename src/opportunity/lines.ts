@@ -12,7 +12,7 @@ import {
 } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { SetupEnds, Uci } from '@/lesson/lesson';
-import { thinBy } from '@/lesson/share';
+import { type CountedShare, thinBy } from '@/lesson/share';
 
 import { GUIDE_MARGIN } from './limits';
 import { obviouslyWon } from './payoff';
@@ -39,12 +39,10 @@ export type LineEnd =
 export type TheirTurn = { readonly end: LineEnd } | { readonly replies: readonly LineReply[] };
 
 /** A reply of the erring side's on a walked line, and the line after it. */
-export interface LineReply {
+export interface LineReply extends CountedShare {
   readonly uci: Uci;
   /** Its share of the band's games here, or Maia's estimate where too few games reach the position (`repliesAt`). */
   readonly share: number;
-  /** How many games `share` is of, where they are one person's (`Replies.ofGames`). */
-  readonly ofGames?: number;
   /** `share` is an estimate standing in for the source's counts (`Replies.estimated`). */
   readonly estimated?: true;
   /**

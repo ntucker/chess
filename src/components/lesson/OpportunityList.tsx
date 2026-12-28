@@ -191,13 +191,7 @@ export function OpportunityList({
     onUnsave: saved.onUnsave,
   };
   // Each row reads its line: once per list, not per preview.
-  const ofLesson = useMemo(
-    () =>
-      shown
-        ? lessonRows(shown.lesson, shown.band, shown.line, shown.progress, shown.shipped)
-        : NONE,
-    [shown],
-  );
+  const ofLesson = useMemo(() => (shown ? lessonRows(shown) : NONE), [shown]);
   // Until the list is worked out, the board alone says whether the person's games count.
   const listed = shown ?? asked;
   const doubt = useMemo(

@@ -310,8 +310,6 @@ export function bookMoves(
 
 /** Where a line leaves a person's games: they moved there, and never as the line does. */
 export interface LineLeft {
-  /** The move they never played, by its place in the line. */
-  readonly ply: number;
   /** How many of their games were in the position. */
   readonly games: number;
 }
@@ -328,7 +326,7 @@ export function lineLeft(lesson: Lesson, line: readonly Uci[], from: number): Li
     if (!entry?.byPerson) continue;
     const move = guideMove(lesson, keys[ply], uci);
     // Their games count alike in every band.
-    if (!move || !moveGames(move, 0)) return { ply, games: positionGames(entry, 0)! };
+    if (!move || !moveGames(move, 0)) return { games: positionGames(entry, 0)! };
   }
   return undefined;
 }

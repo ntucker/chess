@@ -8,18 +8,16 @@ import { listedLoss, MISTAKE_LOSS, moveLoss } from '@/analysis/quality';
 import type { Analysis } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
-import { thinBy } from '@/lesson/share';
+import { type CountedShare, thinBy } from '@/lesson/share';
 
 import { fullAnalysis } from './payoff';
 import type { SetupContext } from './setupSearches';
 import { legalChild, type Node, punishingLoss, repliesAt, resultAt } from './walk';
 
 /** A likely mistake at a set-up: the erring side's reply, its share of the band's games, and what it gives away. */
-export interface SetupMistake {
+export interface SetupMistake extends CountedShare {
   readonly uci: Uci;
   readonly share: number;
-  /** How many games `share` is of, where they are one person's (`Replies.ofGames`). */
-  readonly ofGames?: number;
   /** `share` is an estimate standing in for the source's counts (`Replies.estimated`). */
   readonly estimated?: true;
   readonly cost: number;

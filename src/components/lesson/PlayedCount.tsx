@@ -12,8 +12,8 @@ import {
   playedOnce,
 } from '@/lesson/share';
 
-/** In how many of a person's games they played a move: "8 of 9", or "8/9" where there is little room. */
-export const countText = ({ games, of }: GameCount, compact = false) =>
+/** In how many of a person's games they played a move: "8 of 9", or "8/9" where there is little room (`compact`). */
+const countText = ({ games, of }: GameCount, compact: boolean) =>
   compact ? `${games}/${of}` : `${games} of ${of}`;
 
 /** Said of a move a person played once: it may not be their habit. */
@@ -29,7 +29,7 @@ export const PLAYED_ONCE = {
 /** `text`, read aloud with what a move played once means. */
 export const spokenOnce = (text: string) => `${text}, ${PLAYED_ONCE.text.toLowerCase()}`;
 
-/** How often a move is played, as a row shows it: "36%" of a band's games, "3 of 9" of a person's (`countText`). */
+/** How often a move is played, as a row shows it: "36%" of a band's games, "3/9" of a person's, or "3 of 9" where there is room for it. */
 export function playedText(played: CountedShare, compact = true): string | undefined {
   const count = personCount(played);
   if (count) return countText(count, compact);

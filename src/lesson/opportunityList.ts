@@ -126,13 +126,19 @@ function listing<Row extends OpportunityRow>(row: Row, own: OwnSetup | undefined
  * lines Practice plays whoever is played against. Each row replays its line,
  * so a big lesson's take a moment.
  */
-export function lessonRows(
-  lesson: Lesson,
-  band: number | undefined,
-  line: readonly Uci[],
-  progress: MarkedPositions,
-  shipped: Lesson,
-): readonly LessonRow[] {
+export function lessonRows({
+  lesson,
+  shipped,
+  band,
+  line,
+  progress,
+}: {
+  readonly lesson: Lesson;
+  readonly shipped: Lesson;
+  readonly band: number | undefined;
+  readonly line: readonly Uci[];
+  readonly progress: MarkedPositions;
+}): readonly LessonRow[] {
   const ranked = lessonOpportunities(lesson, band, line);
   const marks = opportunityMarks(shipped, progress, ranked);
   const setups = ranked.setups.map((setup, i) =>

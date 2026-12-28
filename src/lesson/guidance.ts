@@ -386,8 +386,8 @@ export function withoutAnswersAt(
     const step = steps.get(move.uci)!;
     if (withheld.has(next)) told.delete(move.uci);
     else if (isWayToTrap(step) && step.odds) {
-      const { next: _next, ...odds } = step.odds;
-      told.set(move.uci, { ...step, odds: { ...odds, branches: [], more: 0 } });
+      const { chance, once, traps } = step.odds;
+      told.set(move.uci, { ...step, odds: { chance, once, traps, branches: [], more: 0 } });
     }
   }
   return told;

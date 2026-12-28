@@ -21,9 +21,9 @@ import type { FinderProps } from './OpportunityList';
 interface Input {
   /** The lesson's id, under which its set-ups are saved: none before one is picked. */
   readonly id: LessonId | undefined;
-  /** The lesson as shipped, or the openings before one is picked: its own set-ups' guides read its counts. */
+  /** The lesson as shipped, or the openings before one is picked: what Practice walks and a measure reads, by everyone's counts. */
   readonly shipped: Lesson;
-  /** `shipped` as the person played against plays it (`personLesson`), or as shipped: its set-ups' numbers. */
+  /** `shipped` as the person played against plays it (`personLesson`), or as shipped: its own set-ups' guides and numbers read its counts. */
   readonly counted: Lesson;
   /** The set-up the address opened, by name (`opportunityName`). */
   readonly opened: string | undefined;

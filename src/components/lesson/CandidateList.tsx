@@ -55,7 +55,6 @@ import {
   trapWords,
 } from './OpportunityMeters';
 import {
-  countText,
   DoubtIcon,
   DoubtMark,
   OnceMark,
@@ -186,7 +185,7 @@ export function CandidateList({
   const countLength = Math.max(
     0,
     ...rows.map(({ ofGames }) =>
-      ofGames ? countText({ games: ofGames, of: ofGames }, compact).length : 0,
+      ofGames ? playedText({ share: 1, ofGames }, compact)!.length : 0,
     ),
   );
   const countWidth = countLength

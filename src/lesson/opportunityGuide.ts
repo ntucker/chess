@@ -716,7 +716,10 @@ export function guidePlace(
 
 /** Where the candidate list's steps come from, besides an opened guide (`opportunitySteps`). */
 export interface StepSources {
-  /** The lesson as shipped, whose set-ups and marked mistakes are its own opportunities. */
+  /**
+   * The lesson whose set-ups and marked mistakes are its own opportunities, as
+   * the person played against plays it if there is one (`personLesson`).
+   */
   readonly lesson: Lesson;
   /** The opponent's band in its counts, which its set-ups' trees are read in. */
   readonly band: number | undefined;

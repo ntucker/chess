@@ -70,6 +70,7 @@ function countGames(lesson: Lesson, games: readonly ProfileGame[]): Lesson {
   if (!Object.keys(changed).length) return lesson;
   const theirs = { ...lesson, positions: { ...lesson.positions, ...changed } };
   if (!onLines) return theirs;
+  // `setupTree` keeps the trees of `theirs`, so from here only what they don't hold may change, never `lines`.
   for (const [key, entry] of Object.entries(theirs.positions)) {
     if (!entry.setup) continue;
     const setup = trappedBy(theirs, lesson, key, entry.setup);

@@ -27,7 +27,7 @@ const BOARD = uciLine(...START);
 const BC5_KEY = keyAfter(...BC5);
 
 const rowsOf = (lesson = UNGUIDED, line = BOARD) =>
-  lessonRows(lesson, BAND, line, UNTOUCHED, lesson);
+  lessonRows({ lesson, shipped: lesson, band: BAND, line, progress: UNTOUCHED });
 
 const MAIA = { from: 'maia', rating: 1500 } as const;
 const LICHESS = { from: 'lichess', band: 1400 } as const;
@@ -150,7 +150,7 @@ describe('lessonRows', () => {
     const passed = cleanLineEnds(his, BC5_KEY).map(positionHash);
     const progress = { ...UNTOUCHED, passed };
     const marked = (lesson: Lesson, shipped: Lesson) =>
-      at(lessonRows(lesson, BAND, BOARD, progress, shipped), BC5_KEY).mark;
+      at(lessonRows({ lesson, shipped, band: BAND, line: BOARD, progress }), BC5_KEY).mark;
     expect(marked(his, his)).toBe('passed');
     expect(marked(his, GUIDED)).toBeUndefined();
   });
@@ -160,7 +160,13 @@ describe('lessonRows', () => {
     const { setups, mistakes } = lessonOpportunities(UNGUIDED, BAND, board);
     const [[setup], [mistake]] = [setups, mistakes];
     const seen = [setup.key, mistake.next].map(positionHash);
-    const rows = lessonRows(UNGUIDED, BAND, board, { ...UNTOUCHED, seen }, UNGUIDED);
+    const rows = lessonRows({
+      lesson: UNGUIDED,
+      shipped: UNGUIDED,
+      band: BAND,
+      line: board,
+      progress: { ...UNTOUCHED, seen },
+    });
     expect([at(rows, setup.key), at(rows, mistake.next)].map(({ mark }) => mark)).toEqual([
       'seen',
       'seen',
