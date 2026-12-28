@@ -34,7 +34,7 @@ copies.
   - The second reviewer, if `PROJECTS.md` names one, has reviewed the head, and each of its findings
     is fixed or answered on the PR. Ask again after a push. When 30 minutes have passed since it was
     asked about this head without a review, a comment on the PR that says so takes the review's place.
-  - The review below approves, run once all of the above holds.
+  - The review below approves.
 - A PR that ends a GitHub issue says `Closes #N` with that issue's number; one that ends a queue
   item names the item and repeats its source. Write a queue item as "queue item N", never as `#N`, which
   GitHub would link or close as an issue.
