@@ -1,4 +1,5 @@
 import type { Color } from '@/game/replay';
+import { describeOpponent, type Opponent } from '@/opponent/opponent';
 import { pastTheirGames } from '@/profile/opponent';
 import type { ProfileGames } from '@/profile/profile';
 
@@ -11,3 +12,18 @@ export const BEYOND_THEIR_GAMES = 'Where they have no game';
  */
 export const theirMoves = (profile: ProfileGames, side: Color, line: readonly string[]) =>
   pastTheirGames(profile, side, line) ? 'Past their games,' : 'Their moves, then';
+
+/**
+ * How `profile` plays `side` after `line`, as `describeOpponent` words
+ * it: their own moves, then `opponent`'s where they have no game.
+ */
+export function describePerson(
+  profile: ProfileGames,
+  side: Color,
+  line: readonly string[],
+  opponent: Opponent,
+) {
+  const whose = theirMoves(profile, side, line);
+  const { lead, style } = describeOpponent(opponent);
+  return { name: profile.name, lead: `${whose} ${lead}`, style: `${whose} ${style}` };
+}

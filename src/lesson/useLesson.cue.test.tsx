@@ -43,7 +43,8 @@ jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider((
 // Black's Berlin: White's 5.Nxe5? is marked, punished by 5...c6 6.Bc4 Qa5+;
 // 6.Bc4? is marked too, punished by 6...Qa5+ 7.Nc3 Qxe5.
 const BERLIN = readShippedLesson('berlin');
-const CUE = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'd3', 'Ne7', 'Nxe5');
+const CUE_SANS = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'd3', 'Ne7', 'Nxe5'];
+const CUE = uciLine(...CUE_SANS);
 const CUE_KEY = lineKeys(CUE).at(-1)!;
 const at = (san: string) => sanToUci(readPositionKey(CUE_KEY)!, san)!;
 
@@ -122,13 +123,13 @@ describe('useLesson at a cue', () => {
   it('plays the payoff before the moves of the person chosen, who then plays on', async () => {
     // Ned answers 5...c6 with 6.a3, not the line's 6.Bc4, and 5...a6 with 6.h3.
     const game = (reply: string, answer: string) => {
-      const moves = [...CUE, at(reply), answer];
+      const moves = uciLine(...CUE_SANS, reply, answer);
       const movedIn = lineKeys(moves).flatMap((key, ply) => (ply % 2 ? [] : [positionHash(key)]));
       return { at: 0, side: 'white' as const, moves, movedIn };
     };
     mockProfile = {
       ...newProfile({ site: 'lichess', name: 'Ned' }),
-      games: [game('c6', 'a2a3'), game('a6', 'h2h3')],
+      games: [game('c6', 'a3'), game('a6', 'h3')],
     };
     await atCue();
     await play('c6');

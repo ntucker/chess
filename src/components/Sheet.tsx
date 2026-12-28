@@ -86,7 +86,7 @@ export function Sheet({ open, title, aside, onClose, children }: Props) {
 const useBottomInset =
   process.env.EXPO_OS === 'web' ? () => 0 : () => useSafeAreaInsets().bottom + useKeyboardHeight();
 
-/** How far the keyboard rises above the navigation bar, 0 while it is down. */
+/** How far the keyboard rises above the navigation bar, as Android measures it: 0 while it is down. */
 const useKeyboardHeight = () => useSyncExternalStore(onKeyboard, keyboardHeight);
 
 const keyboardHeight = () => Keyboard.metrics()?.height ?? 0;

@@ -65,7 +65,7 @@ export function OpponentStrength() {
   const dispatch = useSettingsDispatch();
   return (
     <StrengthSlider
-      // Each person has a strength of theirs, whose stop it keeps (`kept`).
+      // Another person's starts over, so the stop it keeps (`kept`) is theirs.
       key={profile && profileKey(profile)}
       heading={profile ? BEYOND_THEIR_GAMES : 'Opponent strength'}
       value={opponent}

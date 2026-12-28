@@ -93,7 +93,10 @@ export const forgetProfile = new Endpoint(
   { schema: new Invalidate(Profile), sideEffect: true, name: 'forgetProfile' },
 );
 
-/** Asks for `GAMES_STEP` more of `id`'s older games, up to `MOST_GAMES`, which `useProfileLoading` then brings. */
+/**
+ * Asks for `GAMES_STEP` more of `id`'s older games, up to `MOST_GAMES`, which
+ * `useProfileLoading` then brings; for nothing once `id` is removed.
+ */
 export const wantMoreGames = new Endpoint(
   async (id: ProfileId) =>
     listOf(
