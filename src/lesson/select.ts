@@ -167,18 +167,18 @@ export const gamesIn = (played: readonly PlayedMove[]) =>
   played.reduce((sum, { games }) => sum + games, 0);
 
 /**
- * Each move's place by risk where `entry` offers a choice of book moves and
- * the study rates them all: safest first, then the moves that aren't book
+ * Each move's place by risk where a position offers a choice of book moves
+ * and the study rates them all: safest first, then the moves that aren't book
  * ones. Elsewhere all share one place, since a move the study left unrated
  * can't be compared.
  */
 function riskOrder({ moves }: LessonPosition): (move: LessonMove) => number {
-  const book = moves.filter((move) => move.book);
-  if (book.length < 2 || !book.every(({ risk }) => risk)) return () => 0;
+  const choices = moves.filter(({ book }) => book);
+  if (choices.length < 2 || !choices.every(({ risk }) => risk)) return () => 0;
   return (move) => (move.book && move.risk ? RISKS.indexOf(move.risk) : RISKS.length);
 }
 
-/** The guide's moves at `key`, its position `pos`, by risk and then most played in `band` first (`candidates`). */
+/** The guide's moves at `key`, its position `pos`, by `riskOrder`, then most played in `band` first. */
 function guideCandidates(
   lesson: Lesson,
   key: PositionKey,

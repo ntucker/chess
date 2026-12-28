@@ -88,9 +88,12 @@ describe('candidates', () => {
     expect(mainCandidate(rows)?.san).toBe('Bc4');
   });
 
+  /** The sample taught to White, whose move `key` is: only the learner has book moves. */
+  const forWhite: Lesson = { ...SAMPLE, side: 'white' };
+
   it('goes by the games where the study leaves a book move unrated, and among equal risks', () => {
     const rated = (risks: readonly (Risk | undefined)[]) =>
-      withMoves(SAMPLE, key, (moves) =>
+      withMoves(forWhite, key, (moves) =>
         moves.map((move, i) => ({ ...move, book: i < risks.length, risk: risks[i] })),
       );
     expect(ucis(rated(['sharp', 'safe']), key, 2)[0]).toBe('e4d5');
@@ -100,7 +103,7 @@ describe('candidates', () => {
 
   it('goes by the games where fewer than two book moves are rated', () => {
     const lastRated = (book: true | undefined) =>
-      withMoves(SAMPLE, key, (moves) =>
+      withMoves(forWhite, key, (moves) =>
         moves.map((move, i) =>
           i === moves.length - 1
             ? { ...move, book, risk: 'sharp' as const }
