@@ -47,6 +47,9 @@ export function gameFromPgn(pgn: string): ImportedGame | undefined {
 export const gamesFromPgn = (pgn: string): ImportedGame[] =>
   parsePgn(pgn).flatMap((game) => importedGame(game) ?? []);
 
+/** Each game of a site's export as its own PGN, for reading many a few at a time. */
+export const splitPgn = (pgn: string): string[] => pgn.split(/\n\s*\n(?=\[Event )/);
+
 /**
  * One game a PGN holds, unless it is standard chess with no moves. `plies`
  * stops its moves after that many, for a reader of many games' openings.

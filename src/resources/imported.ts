@@ -47,7 +47,7 @@ export const getLichessGame = new Endpoint(
  */
 export const getLichessGames = new Endpoint(
   async (name: string): Promise<ImportedGame[]> =>
-    gamesFromPgn(await lichessPlayerPgn(name, RECENT_GAMES)),
+    gamesFromPgn(await lichessPlayerPgn(name, { max: RECENT_GAMES })),
   {
     name: 'getLichessGames',
     key: (name: string) => `getLichessGames ${name.toLowerCase()}`,

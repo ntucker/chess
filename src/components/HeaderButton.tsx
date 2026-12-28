@@ -1,6 +1,6 @@
 import { a11yState, Pressable, type PressableProps, useTheme } from '@reactive/silk-native';
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import { StyleSheet, type View } from 'react-native';
+import { type StyleProp, StyleSheet, type View, type ViewStyle } from 'react-native';
 
 import { narrowLength, narrowStyles } from '@/theme/narrow';
 import { useNarrowStyles } from '@/theme/Narrow';
@@ -32,10 +32,11 @@ interface Base extends Pick<
   | 'onLongPress'
   | 'delayLongPress'
   | 'disabled'
-  | 'hitSlop'
 > {
   /** Whether it is on, for a switch. */
   readonly checked?: boolean;
+  /** Where it stands: a least size a finger can hit, for one outside the header. */
+  readonly style?: StyleProp<ViewStyle>;
   readonly ref?: Ref<ComponentRef<typeof View>>;
 }
 
@@ -45,7 +46,7 @@ interface Base extends Pick<
  * scoresheet's notation switch. It stays quiet in the
  * secondary ink and lights up on hover, like the transport's buttons.
  */
-export function HeaderButton({ icon, iconSize, face, checked, ...pressable }: Props) {
+export function HeaderButton({ icon, iconSize, face, checked, style, ...pressable }: Props) {
   const { theme } = useTheme();
   const { color } = theme.semantic;
   const styles = useNarrowStyles(STYLES);
@@ -58,6 +59,7 @@ export function HeaderButton({ icon, iconSize, face, checked, ...pressable }: Pr
         pressable.disabled
           ? STATIC.disabled
           : (pressed || hovered) && { backgroundColor: color.tones.neutral.subtle },
+        style,
       ]}
     >
       {({ pressed, hovered }) => {

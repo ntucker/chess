@@ -10,10 +10,12 @@ import {
 import { hoversControl } from '@/pointing';
 import { reload } from '@/files/reload';
 import { describeOpponent, opponentEngine } from '@/opponent/opponent';
-import { useOpponent } from '@/opponent/useOpponent';
 import { type DownloadFailure, useFullStockfishDownload } from '@/resources/download';
+import { useProfile } from '@/resources/profiles';
+import { useSettings } from '@/settings/SettingsProvider';
 import { OUTDATED_NEEDS } from '@/stockfish/fullFiles';
 
+import { focusIn } from './focusIn';
 import { ProfileChoice } from './opponent/ProfileChoice';
 import type { DiscDownload } from './PlayerBar';
 import { OpponentStrength } from './StrengthSlider';
@@ -29,11 +31,13 @@ const WEB = process.env.EXPO_OS === 'web';
 const HOVER_GRACE_MS = 200;
 
 /**
- * How the popover was opened: by pointing at the trigger, or by pressing it
- * (or a key). One opened by pointing is `held` once a name is typed in it,
- * so it stays while the pointer is away.
+ * What keeps the popover open: the pointer on it or its trigger, or a press of
+ * the trigger (or a key), which holds until another, as typing a name in it does.
  */
-type Opened = 'hover' | 'held' | 'pressed';
+type Opened = 'hover' | 'pressed';
+
+/** The slider's thumb, which the arrows that open the popover go on to move. */
+const THUMB = '[role="slider"]';
 
 /**
  * The opponent's step on the difficulty ladder ("1500", "Stockfish") as a
@@ -46,11 +50,9 @@ type Opened = 'hover' | 'held' | 'pressed';
  * focused, the arrows, Home and End choose, and Escape closes it.
  */
 export function OpponentPicker() {
-  const { opponent } = useOpponent();
+  const { opponent } = useSettings();
   const { color } = useTheme().theme.semantic;
   const [opened, setOpened] = useState<Opened>();
-  // A press (or key) moves focus onto the slider; pointing leaves it on the trigger.
-  const focusesSlider = opened === 'pressed';
   const trigger = useRef<ComponentRef<typeof View>>(null);
   const content = useRef<ComponentRef<typeof View>>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -71,6 +73,12 @@ export function OpponentPicker() {
     clearTimeout(closing.current);
     // Pointing never undoes a press.
     setOpened((was) => (how === 'hover' ? (was ?? how) : how));
+  };
+  /** Opens it by a press (or key), which moves focus onto the slider; pointing leaves it on the trigger. */
+  const press = () => {
+    open('pressed');
+    // One the pointer has already opened; any other focuses it as it opens.
+    focusIn(content.current, THUMB);
   };
   const close = () => {
     clearTimeout(closing.current);
@@ -115,7 +123,7 @@ export function OpponentPicker() {
     const { key } = event.nativeEvent;
     if (key !== 'ArrowDown' && key !== 'ArrowUp') return;
     event.preventDefault();
-    open('pressed');
+    press();
   };
 
   const { level, lead } = describeOpponent(opponent);
@@ -131,7 +139,7 @@ export function OpponentPicker() {
         hitSlop={8}
         onHoverIn={() => hover('trigger', true)}
         onHoverOut={() => hover('trigger', false)}
-        onPress={() => (opened === 'pressed' || opened === 'held' ? close() : open('pressed'))}
+        onPress={() => (opened === 'pressed' ? close() : press())}
         style={styles.trigger}
       >
         {({ hovered }) => {
@@ -165,8 +173,6 @@ export function OpponentPicker() {
         anchor={trigger}
       >
         <Popover.Content
-          // Opens anew when a press takes over from pointing, so focus moves in as on any open.
-          key={opened === 'pressed' ? 'pressed' : 'pointed'}
           nativeID={popoverId}
           role="dialog"
           aria-label="Opponent"
@@ -174,31 +180,23 @@ export function OpponentPicker() {
           align="start"
           sideOffset={6}
           ref={content}
-          // Silk's Popover focuses its first control as it opens: the slider's thumb is what the
-          // arrows that opened it go on to move. Opened by pointing, it takes no focus.
+          // Silk's Popover focuses its first control as it opens. Opened by pointing, it takes no focus.
           onOpenAutoFocus={(event) => {
             event.preventDefault();
-            if (focusesSlider) focusSlider(content.current);
+            if (opened === 'pressed') focusIn(content.current, THUMB);
           }}
           onPointerEnter={(event) => hoverPopover(event, true)}
           onPointerLeave={(event) => hoverPopover(event, false)}
           onPointerDown={holdWhilePressed}
           style={styles.popover}
         >
-          <ProfileChoice
-            onType={() => setOpened((was) => (was === 'hover' ? 'held' : was))}
-            style={styles.who}
-          />
+          <ProfileChoice onType={() => open('pressed')} style={styles.who} />
           <OpponentStrength />
         </Popover.Content>
       </Popover.Root>
     </>
   );
 }
-
-/** Focuses the slider's thumb inside `popover`, a page's element: only the web moves focus into it. */
-const focusSlider = (popover: unknown) =>
-  (popover as HTMLElement | null)?.querySelector<HTMLElement>('[role="slider"]')?.focus();
 
 /**
  * What the opponent still downloads, for its disc to show (`PlayerBar`): full
@@ -208,7 +206,8 @@ const focusSlider = (popover: unknown) =>
  * setting decides.
  */
 export function useOpponentDownload(): DiscDownload | undefined {
-  const { opponent, profile } = useOpponent();
+  const { opponent, profile: chosen } = useSettings();
+  const profile = useProfile(chosen);
   const download = useFullStockfishDownload();
   if (opponentEngine(opponent).engine === 'stockfish-full' && download && !download.failure) {
     return { label: 'Full Stockfish', percent: download.percent };

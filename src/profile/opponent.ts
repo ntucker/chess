@@ -1,6 +1,6 @@
 /** Plays as a person does: their own moves, while their games have them. */
 import type { GameOpponent } from '@/game/game';
-import { type Color, playUnchecked, positionKey, readPositionKey } from '@/game/replay';
+import { type Color, keyTurn, playUnchecked, positionKey, readPositionKey } from '@/game/replay';
 import type { PositionKey } from '@/lesson/lesson';
 import { freshReply } from '@/lesson/opponent';
 import { lineKeys } from '@/lesson/select';
@@ -62,7 +62,7 @@ export function pastTheirGames(
   line: readonly string[],
 ) {
   if (!games.length && !complete) return false;
-  const key = lineKeys(line).findLast((_, ply) => (ply % 2 === 0) === (side === 'white'));
+  const key = lineKeys(line).findLast((at) => keyTurn(at) === side);
   return key !== undefined && !playedAt(games, key).length;
 }
 

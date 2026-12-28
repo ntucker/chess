@@ -7,7 +7,7 @@ import { useLabelled } from '@/components/Eyebrow';
 import { GameStatus } from '@/components/GameStatus';
 import { LessonLink } from '@/components/LessonLink';
 import { OpponentChoice } from '@/components/OpponentChoice';
-import { useTheirMoves } from '@/components/opponent/useTheirMoves';
+import { theirMoves } from '@/components/opponent/words';
 import { OpponentPicker, useOpponentDownload } from '@/components/OpponentPicker';
 import { ScoresheetReview } from '@/components/ReviewLinks';
 import { Scoresheet, ScoresheetTitle } from '@/components/Scoresheet';
@@ -17,9 +17,9 @@ import { usePlayAddress } from '@/components/usePlayAddress';
 import { type Color, colorName, opposite } from '@/game/replay';
 import { useGame } from '@/game/useGame';
 import { describeOpponent } from '@/opponent/opponent';
-import { useOpponent } from '@/opponent/useOpponent';
 import { profileOpponent } from '@/profile/opponent';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
+import { useProfile } from '@/resources/profiles';
 import { reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 import { Icon } from '@/components/Icon';
@@ -31,8 +31,8 @@ import { Icon } from '@/components/Icon';
  */
 export default function PlayScreen() {
   const ctrl = useController();
-  const { evaluationEngine } = useSettings();
-  const { opponent, profile } = useOpponent();
+  const { opponent, profile: chosen, evaluationEngine } = useSettings();
+  const profile = useProfile(chosen);
   const described = describeOpponent(opponent);
   const opponentDownload = useOpponentDownload();
   const labelled = useLabelled();
@@ -45,7 +45,8 @@ export default function PlayScreen() {
     judge: evaluationEngine,
   });
   const { moves, ply, current, thinking, goto } = game;
-  const theirs = useTheirMoves(profile, opposite(playerColor), moves);
+  const rivalColor = opposite(playerColor);
+  const plays = [profile && theirMoves(profile, rivalColor, moves), described.lead].filter(Boolean);
   // Not `game`, which changes every move, so `newGame` and the header's restart don't either.
   const restart = game.newGame;
   const review = reviewHref(moves, playerColor);
@@ -65,7 +66,7 @@ export default function PlayScreen() {
           lastMover={game.lastMover}
           rival={{
             name: profile?.name ?? described.name,
-            detail: `${colorName(opposite(playerColor))} · ${theirs ? `${theirs.toLowerCase()} ` : ''}${described.lead.toLowerCase()}`,
+            detail: `${colorName(rivalColor)} · ${plays.join(' ').toLowerCase()}`,
             detailControl: <OpponentPicker />,
             download: opponentDownload,
           }}
@@ -86,7 +87,7 @@ export default function PlayScreen() {
           }}
           // Until the player's first move there is nothing to lose, so the
           // discs swap sides; afterwards, a new game keeps the side.
-          onSwap={game.started ? undefined : () => newGame(opposite(playerColor))}
+          onSwap={game.started ? undefined : () => newGame(rivalColor)}
         />
       }
       program={

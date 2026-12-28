@@ -7,8 +7,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { OpponentPicker } from '@/components/OpponentPicker';
-import { parseProfiles } from '@/profile/profile';
-import { ProfilesSync } from '@/resources/profiles';
+import { parseProfile } from '@/profile/profile';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
@@ -18,8 +17,6 @@ import { ProfileLoader } from './ProfileLoader';
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-const managers = () => [new ProfilesSync(), ...getDefaultManagers()];
 
 /** Ned's games on lichess, newest first: `count`, a second apart, alternately as White and Black. */
 const pgns = (count: number) =>
@@ -57,7 +54,7 @@ beforeEach(async () => {
   root = createRoot(host);
   await act(async () =>
     root!.render(
-      <DataProvider managers={managers}>
+      <DataProvider managers={getDefaultManagers}>
         <SilkProvider theme={themes.dark}>
           <SettingsProvider>
             <OpponentPicker />
@@ -87,7 +84,7 @@ const named = (name: string | RegExp) =>
 const press = (name: string | RegExp) => act(async () => named(name)!.click());
 const pass = (ms: number) => act(async () => jest.advanceTimersByTimeAsync(ms));
 const settings = () => JSON.parse(localStorage.getItem('settings') ?? '{}');
-const saved = () => parseProfiles(localStorage.getItem('profiles') ?? '');
+const saved = () => parseProfile(localStorage.getItem('profile/lichess/ned') ?? '');
 
 /** Types a name into the search and waits for the sites. */
 async function search(name: string) {
@@ -120,7 +117,7 @@ describe('ProfileChoice', () => {
     expect(popover()!.textContent).toContain('1437 · 130 games');
     expect(popover()!.textContent).toContain('65 as White and 65 as Black');
     expect(popover()!.textContent).toContain('Where they have no game');
-    expect(saved()[0].games).toHaveLength(130);
+    expect(saved()!.games).toHaveLength(130);
     expect(named('Load older games')!.getAttribute('aria-disabled')).toBe('true');
 
     await press('Anyone');
@@ -141,7 +138,7 @@ describe('ProfileChoice', () => {
     await act(async () => thumb().dispatchEvent(right()));
     await act(async () => thumb().dispatchEvent(right()));
     expect(strength()).toMatch(/^1900/);
-    expect(saved()[0].level).toBe(1900);
+    expect(settings().people[0].level).toBe(1900);
     await press('Anyone');
     expect(strength()).toMatch(/^1500/);
     await press('Ned');
@@ -186,11 +183,11 @@ describe('ProfileChoice', () => {
     let answer = (_: Response) => {};
     pages = [() => new Promise((resolve) => (answer = resolve))];
     await pickNed();
-    expect(saved()).toHaveLength(1);
+    expect(saved()).toBeDefined();
     await press('Remove Ned');
     await act(async () => answer(answered(pgns(5).join(''))));
     await pass(100);
-    expect(saved()).toEqual([]);
+    expect(saved()).toBeUndefined();
     expect(settings().profile).toBeUndefined();
     expect(named('Ned')).toBeUndefined();
 

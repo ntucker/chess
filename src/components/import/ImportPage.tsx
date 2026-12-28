@@ -19,7 +19,7 @@ import { type Color, colorName, opposite } from '@/game/replay';
 import { type Mood, sideMood } from '@/game/ending';
 import { GAME_SITES, type GameSite, sideOf } from '@/game/origin';
 import { dayLabel, type ImportedGame, type Speed } from '@/import/game';
-import { type ImportInput, readInput, USERNAME } from '@/import/input';
+import { blankOrUsername, type ImportInput, readInput, USERNAME } from '@/import/input';
 import { lessonOf } from '@/lesson/openings';
 import { getAccounts, rememberChesscomName, saveChesscomName } from '@/resources/accounts';
 import {
@@ -231,7 +231,7 @@ function ChesscomName({ saved }: { readonly saved?: string }) {
   // the saved name (unless typing started again), so a name another tab saves
   // later shows and is never written over by a draft kept before it.
   const keep = (typed: string) => {
-    if (!keepable(typed)) return;
+    if (!blankOrUsername(typed)) return;
     const handBack = () => setDraft((now) => (now === typed ? undefined : now));
     const name = typed.trim();
     if (name === (saved ?? '')) handBack();
@@ -250,18 +250,12 @@ function ChesscomName({ saved }: { readonly saved?: string }) {
       value={draft ?? saved ?? ''}
       onChangeText={setDraft}
       onBlur={leave}
-      invalid={draft !== undefined && !keepable(draft)}
+      invalid={draft !== undefined && !blankOrUsername(draft)}
       placeholder="Your chess.com name"
       accessibilityLabel="Your chess.com name"
     />
   );
 }
-
-/** Whether `typed` can be kept as a chess.com name: one chess.com allows, or blank to forget it. */
-const keepable = (typed: string) => {
-  const name = typed.trim();
-  return !name || USERNAME.test(name);
-};
 
 /** A player's games on each site, each list under its site's mark, side by side where they fit. */
 function PlayerLists({ name }: { readonly name: string }) {

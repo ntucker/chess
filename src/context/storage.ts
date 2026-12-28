@@ -4,8 +4,8 @@
 // (src/resources/progress.ts), the learner's lichess sign-in
 // (src/resources/accounts.ts), a web sign-in waiting for lichess's answer
 // (src/lichess/oauth.ts), saved set-ups (src/resources/savedSetups.ts) and the
-// people the learner practises against, with their games
-// (src/resources/profiles.ts), are kept here.
+// games of each person the learner practises against
+// (src/resources/profiles.ts) are kept here.
 
 // Pull request previews share the live site's origin, so their builds set a
 // prefix (.github/workflows/web.yml) to keep their own saves.
@@ -52,6 +52,16 @@ export function subscribeStorage(key: string, onChange: () => void) {
   return () => window.removeEventListener('storage', onStorage);
 }
 
+/** Forgets what is saved under `key`. */
+export function clearStorage(key: string) {
+  unsaved.delete(key);
+  try {
+    globalThis.localStorage?.removeItem(key);
+  } catch {
+    // Blocked, so nothing was saved there.
+  }
+}
+
 /** Saves `text` under `key`, for this visit only when storage is blocked. */
 export function writeStorage(key: string, text: string) {
   try {
@@ -78,3 +88,7 @@ export function parseStoredObject(text: string): Record<string, unknown> {
 /** Whether `value` is a plain object, as JSON reads one: not null, not an array. */
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** `value`, read from what was saved, if it is one of `choices`. */
+export const oneOf = <T>(choices: readonly T[], value: unknown) =>
+  choices.find((choice) => choice === value);

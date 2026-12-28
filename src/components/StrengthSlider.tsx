@@ -11,10 +11,11 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { describeOpponent, type Opponent, OPPONENT_PRESETS, OPPONENTS } from '@/opponent/opponent';
-import { BEYOND_THEIR_GAMES, useChooseOpponent, useOpponent } from '@/opponent/useOpponent';
+import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { fonts } from '@/theme/theme';
 
 import { Eyebrow } from './Eyebrow';
+import { BEYOND_THEIR_GAMES } from './opponent/words';
 import { useSpokenHint } from './SpokenHint';
 import { InfoMark } from './Tip';
 
@@ -59,12 +60,13 @@ function aboutOf(opponent: Opponent) {
 
 /** The opponent setting on the strength slider: the bar's picker and a phone's settings sheet. */
 export function OpponentStrength() {
-  const { opponent, profile } = useOpponent();
+  const { opponent, profile } = useSettings();
+  const dispatch = useSettingsDispatch();
   return (
     <StrengthSlider
       heading={profile ? BEYOND_THEIR_GAMES : 'Opponent strength'}
       value={opponent}
-      onChoose={useChooseOpponent()}
+      onChoose={(choice) => dispatch({ type: 'chosen', choice: { opponent: choice } })}
     />
   );
 }

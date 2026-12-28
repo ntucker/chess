@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { levelFor, newProfile, parseProfiles, profileKey, profilesText } from './profile';
+import { levelFor, newProfile, parseProfile, profileKey, profileText } from './profile';
 
 const PERSON = {
   ...newProfile({ site: 'lichess', name: 'Erik' }),
@@ -19,37 +19,28 @@ const PERSON = {
   complete: true,
   wanted: 1000,
   checked: 1700000001000,
-  level: 1900,
 } as const;
 
-describe('the people kept on the device', () => {
-  it('read back as they were saved', () => {
-    expect(parseProfiles(profilesText([PERSON]))).toEqual([PERSON]);
+describe('a person kept on the device', () => {
+  it('reads back as they were saved', () => {
+    expect(parseProfile(profileText(PERSON))).toEqual(PERSON);
   });
 
-  it('lose only what is damaged: a game, a person, or everything in a text that is not theirs', () => {
-    const text = JSON.stringify({
-      version: 1,
-      profiles: [
-        { site: 'lichess', name: 'Erik', games: [{ at: 'today', side: 'black', moves: 'e2e4' }] },
-        { site: 'playchess', name: 'Anna', games: [] },
-        // A position missing for one of Black's two moves.
-        {
-          ...{ site: 'chess.com', name: 'Eve' },
-          games: [{ at: 1, side: 'black', moves: 'e2e4 e7e5 g1f3 b8c6', movedIn: 'abc' }],
-        },
-        'Ned',
-      ],
-    });
-    expect(parseProfiles(text)).toEqual([
-      newProfile({ site: 'lichess', name: 'Erik' }),
-      newProfile({ site: 'chess.com', name: 'Eve' }),
-    ]);
-    expect(parseProfiles('')).toEqual([]);
-    expect(parseProfiles('{"version":2,"profiles":[]}')).toEqual([]);
+  it('loses only what is damaged: a game, or everything in a text that is not theirs', () => {
+    const erik = { version: 1, site: 'lichess', name: 'Erik' };
+    const read = (saved: unknown) => parseProfile(JSON.stringify(saved));
+    const games = [
+      { at: 'today', side: 'black', moves: 'e2e4' },
+      // A position missing for one of Black's two moves.
+      { at: 1, side: 'black', moves: 'e2e4 e7e5 g1f3 b8c6', movedIn: 'abc' },
+    ];
+    expect(read({ ...erik, games })).toEqual(newProfile({ site: 'lichess', name: 'Erik' }));
+    expect(read({ ...erik, games, version: 2 })).toBeUndefined();
+    expect(read({ ...erik, games, site: 'playchess' })).toBeUndefined();
+    expect(parseProfile('')).toBeUndefined();
   });
 
-  it('are one person however the name is typed, and another on the other site', () => {
+  it('is one person however the name is typed, and another on the other site', () => {
     expect(profileKey({ site: 'lichess', name: 'ERIK' })).toBe(profileKey(PERSON));
     expect(profileKey({ site: 'chess.com', name: 'Erik' })).not.toBe(profileKey(PERSON));
   });

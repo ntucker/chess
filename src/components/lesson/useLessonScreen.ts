@@ -44,8 +44,7 @@ import { estimatedSetup, playedLesson } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
-import { useTheirMoves } from '@/components/opponent/useTheirMoves';
-import { useOpponent } from '@/opponent/useOpponent';
+import { theirMoves } from '@/components/opponent/words';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
@@ -213,8 +212,7 @@ export function useLessonScreen({
     () => (picked ? playedLesson(picked, saved, index) : shipped),
     [picked, saved, index, shipped],
   );
-  const { auto } = useSettings();
-  const { opponent } = useOpponent();
+  const { auto, opponent } = useSettings();
   // The opponent's band in the file's own counts.
   const band = opponentBand(shipped, opponent);
   const screen = useReducer(screenReducer, initialScreen);
@@ -247,6 +245,7 @@ export function useLessonScreen({
   const {
     game,
     profile,
+    replier,
     picking,
     place,
     view,
@@ -288,8 +287,7 @@ export function useLessonScreen({
   const learner = lesson.side;
   const rival = opposite(learner);
   const described = describeOpponent(opponent);
-  // Through a cue's payoff the line's moves are played, whoever else plays the rest.
-  const theirs = useTheirMoves(acts?.payoff === 'playing' ? undefined : profile, rival, game.moves);
+  const whose = replier ? theirMoves(replier, rival, game.moves) : "The guide's moves, then";
   const shown = opportunitiesShown(mode, !!walk);
   // A Practice run inside an open guide starts once its opening is picked (`pickingMoves`):
   // nobody replies before that.
@@ -442,7 +440,7 @@ export function useLessonScreen({
           ? { name: sideNames(learner, played.players)[rival], detail: colorName(rival) }
           : {
               name: profile?.name ?? colorName(rival),
-              detail: `${theirs ?? "The guide's moves, then"} ${described.lead.toLowerCase()}`,
+              detail: `${whose} ${described.lead.toLowerCase()}`,
             }),
         // A phone's bar has room for the strength alone: its control says how it plays.
         detailWideOnly: true,

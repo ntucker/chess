@@ -1,4 +1,4 @@
-import { useController, useSuspense } from '@data-client/react';
+import { useSuspense } from '@data-client/react';
 import { Pressable, Stack, Text, useTheme } from '@reactive/silk-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -9,14 +9,13 @@ import { SiteMark } from '@/components/sites/SiteMark';
 import { useSettled } from '@/components/useSettled';
 import { GAME_SITES, type GameSite, sidePlayed } from '@/game/origin';
 import { dayLabel, type ImportedGame } from '@/import/game';
-import { USERNAME } from '@/import/input';
+import { blankOrUsername, USERNAME } from '@/import/input';
 import { PROFILE_SPEEDS, type ProfileId } from '@/profile/profile';
 import { PLAYER_GAMES } from '@/resources/imported';
-import { addProfile } from '@/resources/profiles';
 
 interface Props {
-  /** Someone was picked, and is on the device now. */
-  readonly onFound: (id: ProfileId) => void;
+  /** Someone was picked: with their latest rating, when a game gives one. */
+  readonly onFound: (id: ProfileId, rating: number | undefined) => void;
 }
 
 /**
@@ -34,7 +33,7 @@ export function ProfileSearch({ onFound }: Props) {
           autoFocus
           value={typed}
           onChangeText={setTyped}
-          invalid={settled && name !== '' && !USERNAME.test(name)}
+          invalid={settled && !blankOrUsername(typed)}
           placeholder="Their lichess or chess.com name"
           accessibilityLabel="Player to practise against"
         />
@@ -61,24 +60,19 @@ function Found({
   typed,
   onFound,
 }: Props & { readonly site: GameSite; readonly typed: string }) {
-  const ctrl = useController();
   const { color } = useTheme().theme.semantic;
   const games = useSuspense(PLAYER_GAMES[site], typed);
   const [latest] = games;
   if (!latest) return <Reason text="No games yet." />;
   const side = sidePlayed(latest.players, typed);
   const name = (side && latest.players[side]) ?? typed;
-  const about = [
-    latestRating(games, typed),
-    latest.date && `last game: ${dayLabel(latest.date, new Date())}`,
-  ];
+  const rating = latestRating(games, typed);
+  const about = [rating, latest.date && `last game: ${dayLabel(latest.date, new Date())}`];
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Practise against ${name} from ${site}`}
-      onPress={() =>
-        void ctrl.fetch(addProfile, { site, name }).then(() => onFound({ site, name }))
-      }
+      onPress={() => onFound({ site, name }, rating)}
       style={({ hovered, pressed }) => [
         styles.found,
         (hovered || pressed) && { backgroundColor: color.tones.neutral.subtle },

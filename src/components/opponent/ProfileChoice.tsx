@@ -1,35 +1,37 @@
-import { useController, useDLE } from '@data-client/react';
+import { useController } from '@data-client/react';
 import { a11yState, Pressable, Spinner, Stack, Text, useTheme } from '@reactive/silk-native';
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
+import { focusIn } from '@/components/focusIn';
 import { HeaderButton } from '@/components/HeaderButton';
 import { LookupFailure } from '@/components/sites/SiteAnswer';
 import { SiteMark } from '@/components/sites/SiteMark';
 import { InfoMark, Tip } from '@/components/Tip';
 import {
   GAMES_STEP,
+  levelFor,
   MOST_GAMES,
+  PROFILE_SPEEDS,
   type ProfileGame,
   type ProfileId,
   profileKey,
   profileRating,
 } from '@/profile/profile';
 import {
-  getProfiles,
+  forgetProfile,
+  getProfile,
   type Profile,
-  removeProfile,
   useProfile,
   useProfileLoading,
   wantMoreGames,
 } from '@/resources/profiles';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
-import { plural } from '@/words';
+import { touchTarget } from '@/theme/touch';
+import { listed, plural } from '@/words';
 
 import { ProfileSearch } from './ProfileSearch';
-
-const WEB = process.env.EXPO_OS === 'web';
 
 interface Props {
   /** A name is about to be typed, so what holds this mustn't close by itself. */
@@ -43,24 +45,25 @@ interface Props {
  * what is known of the person chosen.
  */
 export function ProfileChoice({ onType, style }: Props) {
-  const { profile: chosen } = useSettings();
+  const { profile: chosen, people: known, opponent } = useSettings();
+  const ctrl = useController();
   const dispatch = useSettingsDispatch();
   // Whoever was chosen as this opened comes first, in view; a choice made here moves nobody.
-  const [first] = useState(chosen && profileKey(chosen));
+  const whose = chosen && profileKey(chosen);
+  const [first] = useState(whose);
   const isFirst = (person: ProfileId) => Number(profileKey(person) === first);
-  const profiles = [...(useDLE(getProfiles).data ?? [])].sort((a, b) => isFirst(b) - isFirst(a));
+  const people = [...known].sort((a, b) => isFirst(b) - isFirst(a));
   const profile = useProfile(chosen);
   const [searching, setSearching] = useState(false);
 
-  const people = useRef<ComponentRef<typeof View>>(null);
+  const chips = useRef<ComponentRef<typeof View>>(null);
   // Choosing took away what had the focus: a row found, or the button that removed them.
   const refocus = useRef(false);
-  const whose = profile && profileKey(profile);
   useEffect(() => {
     if (!refocus.current) return;
     refocus.current = false;
-    if (WEB) focusChosen(people.current);
-  }, [whose]);
+    focusIn(chips.current, '[aria-checked="true"]');
+  }, [whose, searching]);
 
   const choose = (id: ProfileId | undefined) => {
     setSearching(false);
@@ -74,6 +77,7 @@ export function ProfileChoice({ onType, style }: Props) {
           <HeaderButton
             icon={searching ? 'close' : 'search'}
             iconSize={18}
+            style={styles.button}
             accessibilityRole="button"
             accessibilityLabel={searching ? 'Stop adding a player' : 'Add a player'}
             onPress={() => {
@@ -85,15 +89,15 @@ export function ProfileChoice({ onType, style }: Props) {
       </View>
       <ScrollView nestedScrollEnabled style={styles.peopleBox}>
         <View
-          ref={people}
+          ref={chips}
           accessibilityRole="radiogroup"
           accessibilityLabel="Who you play"
           style={styles.people}
         >
-          <Chip chosen={!profile} onPress={() => choose(undefined)}>
+          <Chip chosen={!whose} onPress={() => choose(undefined)}>
             Anyone
           </Chip>
-          {profiles.map((person) => (
+          {people.map((person) => (
             <Chip
               key={profileKey(person)}
               chosen={profileKey(person) === whose}
@@ -107,9 +111,13 @@ export function ProfileChoice({ onType, style }: Props) {
       </ScrollView>
       {searching ? (
         <ProfileSearch
-          onFound={(id) => {
+          onFound={(id, rating) => {
             refocus.current = true;
-            choose(id);
+            setSearching(false);
+            const level = rating ? levelFor(id.site, rating) : opponent;
+            dispatch({ type: 'personAdded', person: { ...id, level } });
+            // This tab may still hold them from before another removed them.
+            void ctrl.fetch(getProfile, id);
           }}
         />
       ) : profile ? (
@@ -117,18 +125,16 @@ export function ProfileChoice({ onType, style }: Props) {
           key={profileKey(profile)}
           profile={profile}
           onRemove={() => {
+            const { site, name } = profile;
             refocus.current = true;
-            choose(undefined);
+            dispatch({ type: 'personRemoved', id: { site, name } });
+            void ctrl.fetch(forgetProfile, { site, name });
           }}
         />
       ) : null}
     </Stack>
   );
 }
-
-/** Focuses the chosen one of `people`, a page's element. */
-const focusChosen = (people: unknown) =>
-  (people as HTMLElement | null)?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 
 /** One of the people to choose from, as a pill, outlined in the accent while chosen. */
 function Chip({
@@ -176,7 +182,6 @@ function ProfileGamesLine({
   onRemove,
 }: {
   readonly profile: Profile;
-  /** They are being forgotten: nobody plays as them any more. */
   readonly onRemove: () => void;
 }) {
   const ctrl = useController();
@@ -190,7 +195,7 @@ function ProfileGamesLine({
         <Tip tip={gamesTip(games)} style={styles.count}>
           <Text role="label" tone="secondary" numberOfLines={1}>
             {complete && !games.length
-              ? 'No blitz, rapid or classical games'
+              ? `No ${listed(PROFILE_SPEEDS, 'or')} games`
               : [rating, plural(games.length, 'game')].filter(Boolean).join(' · ')}
           </Text>
           <InfoMark size={14} />
@@ -213,7 +218,7 @@ function ProfileGamesLine({
               accessibilityRole="button"
               accessibilityLabel="Load older games"
               disabled={full || loading}
-              hitSlop={TOUCH_SLOP}
+              style={styles.button}
               onPress={() => void ctrl.fetch(wantMoreGames, { site, name })}
             />
           </Tip>
@@ -223,11 +228,8 @@ function ProfileGamesLine({
               iconSize={18}
               accessibilityRole="button"
               accessibilityLabel={`Remove ${name}`}
-              hitSlop={TOUCH_SLOP}
-              onPress={() => {
-                onRemove();
-                void ctrl.fetch(removeProfile, { site, name });
-              }}
+              style={styles.button}
+              onPress={onRemove}
             />
           </Tip>
         </View>
@@ -240,12 +242,10 @@ function ProfileGamesLine({
 function gamesTip(games: readonly ProfileGame[]) {
   const rating = profileRating(games);
   const white = games.filter(({ side }) => side === 'white').length;
-  const counts = `${white} as White and ${games.length - white} as Black, blitz, rapid and classical.`;
+  const counts = `${white} as White and ${games.length - white} as Black, ${listed(PROFILE_SPEEDS)}.`;
   return rating ? `Rated ${rating} in their latest game. ${counts}` : counts;
 }
 
-/** Brings a phone's 28 px button to the 44 px a finger needs. */
-const TOUCH_SLOP = 8;
 /** A chip's height, and the space between two. */
 const CHIP = { height: 34, gap: 8 };
 
@@ -266,6 +266,6 @@ const styles = StyleSheet.create({
   },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
-  // Apart enough that a finger's reach of one stays off the other.
-  actions: { flexDirection: 'row', gap: 2 * TOUCH_SLOP, marginLeft: 'auto' },
+  actions: { flexDirection: 'row', marginLeft: 'auto' },
+  button: { minWidth: touchTarget, minHeight: touchTarget },
 });

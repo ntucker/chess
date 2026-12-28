@@ -26,14 +26,11 @@ const GAME_FAILURES: Failures = {
   unreachable: 'No lichess game with that link, or lichess could not be reached.',
 };
 
-/** The lichess player `name`'s newest `max` games as PGN, newest first. */
-export const lichessPlayerPgn = (name: string, max: number) =>
-  playerPgn(name, { max: String(max) });
-
 /** Which of a player's games to ask for, and in what order. */
-export interface GameSpan {
+interface GameSpan {
   readonly max: number;
-  readonly speeds: readonly Speed[];
+  /** Only games at these paces; any, left out. */
+  readonly speeds?: readonly Speed[];
   /** Games started at or after this second, oldest first. */
   readonly since?: number;
   /** Games started at or before this second, newest first; left out with `since`, the newest. */
@@ -41,26 +38,23 @@ export interface GameSpan {
 }
 
 /**
- * The lichess player `name`'s games in `span` as PGN, for loading many a page
- * at a time.
+ * The lichess player `name`'s games in `span` as PGN. One request at a time:
+ * lichess refuses a second while it sends the first.
  *
  * ```ts
- * const pgn = await lichessPlayerSpan('erik', { max: 100, speeds: ['blitz'], until: 1700000000 });
+ * const newest = await lichessPlayerPgn('erik', { max: 10 });
+ * const older = await lichessPlayerPgn('erik', { max: 100, until: 1700000000 });
  * ```
  */
-export const lichessPlayerSpan = (name: string, { max, speeds, since, until }: GameSpan) =>
-  playerPgn(name, {
-    max: String(max),
-    perfType: speeds.join(),
-    ...(since !== undefined && { since: String(since * 1000), sort: 'dateAsc' }),
-    // lichess counts in milliseconds, so to the end of that second.
-    ...(until !== undefined && { until: String(until * 1000 + 999) }),
-  });
-
-/** A player's games, one request at a time: lichess refuses a second while it sends the first. */
-const playerPgn = (name: string, params: Record<string, string>) =>
+export const lichessPlayerPgn = (name: string, { max, speeds, since, until }: GameSpan) =>
   inTurn('lichess-player-games', () =>
-    lichessPgn(`/api/games/user/${encodeURIComponent(name)}`, PLAYER_FAILURES, params),
+    lichessPgn(`/api/games/user/${encodeURIComponent(name)}`, PLAYER_FAILURES, {
+      max: String(max),
+      ...(speeds && { perfType: speeds.join() }),
+      ...(since !== undefined && { since: String(since * 1000), sort: 'dateAsc' }),
+      // lichess counts in milliseconds, so to the end of that second.
+      ...(until !== undefined && { until: String(until * 1000 + 999) }),
+    }),
   );
 
 const PLAYER_FAILURES: Failures = { missing: 'No lichess player by that name.' };

@@ -107,8 +107,10 @@ export function useLesson(
   });
 
   const acts = useMemo(() => cueActs(view, mode, picking), [view, mode, picking]);
-  // The person who plays; an opened guide that is practised plays its own moves instead.
+  // The person who plays; an opened guide that is practised plays its own moves instead,
+  // and so does a cue for as long as its payoff takes.
   const profile = useProfile(walking ? undefined : settings.profile);
+  const replier = acts?.payoff === 'playing' ? undefined : profile;
   const rival = useLessonOpponent({
     lesson,
     walk: playedWalk,
@@ -117,7 +119,7 @@ export function useLesson(
     picking,
     marks: played,
     acts,
-    profile,
+    replier,
     replies: !playedThrough,
   });
   const book = useMemo(() => bookMoves(lesson, moves), [lesson, moves]);
@@ -234,8 +236,10 @@ export function useLesson(
   return {
     game,
     opponent,
-    /** The person whose moves the opponent plays, if one does. */
+    /** The person the opponent plays as, if one does. */
     profile,
+    /** The same, while the replies are their own moves rather than the guide's. */
+    replier,
     /** The board's position is where the openings are picked. */
     picking,
     /** Where the board is in the opened guide (`guidePlace`). */

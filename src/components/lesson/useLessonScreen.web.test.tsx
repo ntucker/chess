@@ -100,6 +100,8 @@ jest.mock('@data-client/react', () => ({
   useDLE: (endpoint: { name: string }, args?: unknown) => {
     if (endpoint.name === 'getSavedSetups') return { data: { lessons: mockSaved } };
     if (endpoint.name === 'getLesson') return mockHome(args as LessonId | null);
+    // Nobody is chosen to play as.
+    if (endpoint.name === 'getProfile') return { data: undefined };
     return { data: mockSignedIn };
   },
 }));

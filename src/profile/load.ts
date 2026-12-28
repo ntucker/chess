@@ -9,8 +9,8 @@ import { type Game, parsePgn, type PgnNodeData } from 'chessops/pgn';
 import { chesscomArchives, chesscomMonthPgns } from '@/chesscom/games';
 import { sidePlayed } from '@/game/origin';
 import { type Color, playUnchecked, positionKey } from '@/game/replay';
-import { importedGame, paceOf, startedAt } from '@/import/game';
-import { lichessPlayerSpan } from '@/lichess/games';
+import { importedGame, paceOf, splitPgn, startedAt } from '@/import/game';
+import { lichessPlayerPgn } from '@/lichess/games';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { positionHash } from '@/progress/progress';
 import { answeredWithout } from '@/sites/answer';
@@ -95,12 +95,12 @@ export const askGames = (id: ProfileId, ask: Ask): Promise<Page> =>
 const LICHESS_PAGE = 100;
 
 async function askLichess(name: string, ask: Ask): Promise<Page> {
-  const pgn = await lichessPlayerSpan(name, {
+  const pgn = await lichessPlayerPgn(name, {
     max: LICHESS_PAGE,
     speeds: PROFILE_SPEEDS,
     ...('after' in ask ? { since: ask.after } : { until: ask.before }),
   });
-  const read = await readGames(pgn, name);
+  const read = await readGames(splitPgn(pgn), name);
   const times = read.map(({ at }) => at);
   return {
     games: read.flatMap(({ game }) => game ?? []),
@@ -127,7 +127,7 @@ async function askChesscom(name: string, ask: Ask): Promise<Page> {
     if (!answeredWithout(error)) throw error;
     return [];
   });
-  const read = await readGames(pgns.join('\n\n'), name);
+  const read = await readGames(pgns, name);
   return {
     games: read.flatMap(({ game }) => game ?? []),
     covers: { from: starts[index], to: starts[index + 1] ?? starts[index] },
@@ -142,18 +142,21 @@ function monthStart(month: string) {
 }
 
 /**
- * The games of `pgn` by when each started, with what practising against
+ * The games of `pgns`, one each, by when each started, with what practising against
  * `name` needs of it, unless it doesn't count: another pace, a variant, no
  * move of theirs, or neither player theirs. It reads a slice at a time
  * between frames, since replaying a page's games takes a phone a while.
  */
-async function readGames(pgn: string, name: string): Promise<{ at: number; game?: ProfileGame }[]> {
+async function readGames(
+  pgns: readonly string[],
+  name: string,
+): Promise<{ at: number; game?: ProfileGame }[]> {
   const read: { at: number; game?: ProfileGame }[] = [];
   let until = performance.now() + SLICE_MS;
-  for (const parsed of parsePgn(pgn)) {
-    const at = startedAt(parsed);
-    if (at === undefined) continue;
-    read.push({ at, game: readGame(parsed, at, name) });
+  for (const pgn of pgns) {
+    const [parsed] = parsePgn(pgn);
+    const at = parsed && startedAt(parsed);
+    if (at !== undefined) read.push({ at, game: readGame(parsed, at, name) });
     if (performance.now() < until) continue;
     await new Promise((resolve) => setTimeout(resolve));
     until = performance.now() + SLICE_MS;

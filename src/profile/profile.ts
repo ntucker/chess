@@ -1,12 +1,12 @@
 /**
  * A person: a player of lichess or chess.com whose games the device keeps,
- * for the app to play as they do. It is read
- * and saved through src/resources/profiles.ts, loaded a page at a time by
- * `src/profile/load.ts`, and plays through `src/profile/opponent.ts`.
+ * for the app to play as they do. It is read and saved through
+ * src/resources/profiles.ts, loaded a page at a time by `load.ts`, and plays
+ * through `opponent.ts`.
  */
-import { isObject, parseStoredObject } from '@/context/storage';
+import { isObject, oneOf, parseStoredObject } from '@/context/storage';
 import { GAME_SITES, type GameSite, type PgnResult, pgnResult } from '@/game/origin';
-import { type Color, COLORS } from '@/game/replay';
+import { type Color, COLORS, moverAt } from '@/game/replay';
 import type { Speed } from '@/import/game';
 import type { Uci } from '@/lesson/lesson';
 import { describeOpponent, type Opponent, opponentEngine, OPPONENTS } from '@/opponent/opponent';
@@ -53,8 +53,6 @@ export interface ProfileGames extends ProfileId {
   readonly wanted: number;
   /** When their site last had no newer game, in milliseconds since 1970; 0 before the first page. */
   readonly checked: number;
-  /** The strength the learner gave them where they have no game; undefined is near their rating. */
-  readonly level: Opponent | undefined;
 }
 
 export interface LoadedSpan {
@@ -64,7 +62,7 @@ export interface LoadedSpan {
 
 /** `side`'s own of a game's `moves`. */
 export const movesOf = (side: Color, moves: readonly Uci[]) =>
-  moves.filter((_, ply) => (ply % 2 === 0) === (side === 'white'));
+  moves.filter((_, ply) => moverAt(ply) === side);
 
 /** The paces whose games count: a bullet game's moves say less about a person's openings. */
 export const PROFILE_SPEEDS: readonly Speed[] = ['blitz', 'rapid', 'classical'];
@@ -90,14 +88,7 @@ export const newProfile = ({ site, name }: ProfileId): ProfileGames => ({
   complete: false,
   wanted: GAMES_STEP,
   checked: 0,
-  level: undefined,
 });
-
-/** Who plays as strong as they do, where they have no game; undefined while nothing says how strong. */
-export function profileLevel({ site, games, level }: ProfileGames): Opponent | undefined {
-  const rating = profileRating(games);
-  return level ?? (rating === undefined ? undefined : levelFor(site, rating));
-}
 
 /** Their rating in their latest rated game, if any has one. */
 export const profileRating = (games: readonly Pick<ProfileGame, 'rating'>[]) =>
@@ -122,38 +113,29 @@ const PEOPLES_LEVELS = OPPONENTS.filter((opponent) =>
   ['maia', 'patricia'].includes(opponentEngine(opponent).engine),
 );
 
-/** The shape `profilesText` writes; a save in another version reads as nobody. */
+/** The shape `profileText` writes; a save in another version reads as nothing, and loads again. */
 const VERSION = 1;
 
-/** `profiles` as the text the device keeps, each game's lists in one string, which takes a third less room. */
-export const profilesText = (profiles: readonly ProfileGames[]) =>
+/** `profile` as the text the device keeps, each game's lists in one string, which takes a third less room. */
+export const profileText = (profile: ProfileGames) =>
   JSON.stringify({
     version: VERSION,
-    profiles: profiles.map((profile) => ({
-      ...profile,
-      games: profile.games.map((game) => ({
-        ...game,
-        moves: game.moves.join(' '),
-        movedIn: game.movedIn.join(' '),
-      })),
+    ...profile,
+    games: profile.games.map((game) => ({
+      ...game,
+      moves: game.moves.join(' '),
+      movedIn: game.movedIn.join(' '),
     })),
   });
 
-/** The people saved as `text` (`profilesText`), leaving out one, or a game of theirs, that is damaged. */
-export function parseProfiles(text: string): ProfileGames[] {
-  const { version, profiles } = parseStoredObject(text);
-  if (version !== VERSION || !Array.isArray(profiles)) return [];
-  return profiles.flatMap((profile: unknown) => parseProfile(profile) ?? []);
-}
-
-function parseProfile(saved: unknown): ProfileGames | undefined {
-  if (!isObject(saved) || !Array.isArray(saved.games)) return undefined;
+/** The person saved as `text` (`profileText`), without any game that is damaged. */
+export function parseProfile(text: string): ProfileGames | undefined {
+  const { version, games, loaded, complete, wanted, checked, ...saved } = parseStoredObject(text);
   const id = parseProfileId(saved);
-  if (!id) return undefined;
-  const { loaded, complete, wanted, checked } = saved;
+  if (version !== VERSION || !id || !Array.isArray(games)) return undefined;
   return {
     ...id,
-    games: saved.games.flatMap((game: unknown) => parseGame(game) ?? []),
+    games: games.flatMap((game: unknown) => parseGame(game) ?? []),
     loaded:
       isObject(loaded) && typeof loaded.from === 'number' && typeof loaded.to === 'number'
         ? { from: loaded.from, to: loaded.to }
@@ -161,14 +143,13 @@ function parseProfile(saved: unknown): ProfileGames | undefined {
     complete: complete === true,
     wanted: typeof wanted === 'number' ? wanted : GAMES_STEP,
     checked: typeof checked === 'number' ? checked : 0,
-    level: OPPONENTS.find((opponent) => opponent === saved.level),
   };
 }
 
 /** A person as saved, in a setting or with their games. */
 export function parseProfileId(saved: unknown): ProfileId | undefined {
   if (!isObject(saved) || typeof saved.name !== 'string') return undefined;
-  const site = GAME_SITES.find((known) => known === saved.site);
+  const site = oneOf(GAME_SITES, saved.site);
   return site && { site, name: saved.name };
 }
 
@@ -181,7 +162,7 @@ function parseGame(saved: unknown): ProfileGame | undefined {
   ) {
     return undefined;
   }
-  const side = COLORS.find((color) => color === saved.side);
+  const side = oneOf(COLORS, saved.side);
   if (!side) return undefined;
   const moves = saved.moves.split(' ');
   const movedIn = saved.movedIn.split(' ');

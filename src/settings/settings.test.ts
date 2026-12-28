@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { OPPONENTS } from '@/opponent/opponent';
 
-import { DEFAULT_SETTINGS, parseSettings, settingsReducer } from './settings';
+import { DEFAULT_SETTINGS, parseSettings, settingsNow, settingsReducer } from './settings';
 
 describe('settings', () => {
   it('ranks the opponents from Maia 1100 through Patricia up to full Stockfish', () => {
@@ -34,6 +34,10 @@ describe('settings', () => {
     const rated = {
       opponent: 1900,
       profile: { site: 'chess.com', name: 'Erik' },
+      people: [
+        { site: 'lichess', name: 'Anna', level: 'patricia-2k' },
+        { site: 'chess.com', name: 'Erik', level: 1100 },
+      ],
       evaluationEngine: 'maia',
       auto: false,
       showMoves: false,
@@ -53,6 +57,35 @@ describe('settings', () => {
     });
     expect(parseSettings('{"opponent":"1900","theme":"sepia"}')).toEqual(DEFAULT_SETTINGS);
     expect(parseSettings('not json')).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('reads the people without the damaged ones, and nobody chosen who is not among them', () => {
+    const people = [{ site: 'lichess', name: 'Anna' }, 'Ned', { site: 'playchess', name: 'Eve' }];
+    const read = (name: string) =>
+      parseSettings(JSON.stringify({ people, profile: { site: 'lichess', name } }));
+    expect(read('anna')).toEqual({
+      ...DEFAULT_SETTINGS,
+      profile: { site: 'lichess', name: 'anna' },
+      people: [{ site: 'lichess', name: 'Anna', level: 1500 }],
+    });
+    expect(read('Eve').profile).toBeUndefined();
+  });
+
+  it('gives each person their own strength, beside the one for nobody in particular', () => {
+    const anna = { site: 'lichess', name: 'Anna' } as const;
+    const added = settingsReducer(DEFAULT_SETTINGS, {
+      type: 'personAdded',
+      person: { ...anna, level: 1800 },
+    });
+    expect(settingsNow(added)).toMatchObject({ profile: anna, opponent: 1800 });
+    const set = settingsReducer(added, { type: 'chosen', choice: { opponent: 1100 } });
+    expect(settingsNow(set).opponent).toBe(1100);
+    // Found again, they stay as set.
+    const again = settingsReducer(set, { type: 'personAdded', person: { ...anna, level: 1800 } });
+    expect(settingsNow(again).opponent).toBe(1100);
+    const nobody = settingsReducer(set, { type: 'chosen', choice: { profile: undefined } });
+    expect(settingsNow(nobody).opponent).toBe(DEFAULT_SETTINGS.opponent);
+    expect(settingsReducer(set, { type: 'personRemoved', id: anna })).toEqual(DEFAULT_SETTINGS);
   });
 
   it('reads a Patricia step saved under its old name as the same step, and an unknown one as the default', () => {

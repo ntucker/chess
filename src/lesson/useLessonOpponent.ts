@@ -3,7 +3,6 @@ import { useController } from '@data-client/react';
 import { useMemo, useState } from 'react';
 
 import type { GameOpponent, GameState } from '@/game/game';
-import { useOpponent } from '@/opponent/useOpponent';
 import { leastMet, profileOpponent } from '@/profile/opponent';
 import type { ProfileGames } from '@/profile/profile';
 import type { MarkedPositions } from '@/progress/progress';
@@ -23,7 +22,7 @@ import { type ModeState, opponentPlays } from './practice';
  * learner picks the reply (`opponentPlays`, `replies`). In a clean Practice
  * run it steers to lines not yet passed (`marks`), so runs with auto play on
  * can pass every row, not only its most played replies. Through a cue's
- * payoff (`acts`) it plays the line's moves. Against a person (`profile`)
+ * payoff (`acts`) it plays the line's moves. Where a person replies (`replier`)
  * their own moves come in the guide's place: in Practice each of them in turn
  * (`leastMet`).
  */
@@ -35,7 +34,7 @@ export function useLessonOpponent({
   picking,
   marks,
   acts,
-  profile,
+  replier,
   replies,
 }: {
   readonly lesson: Lesson;
@@ -46,14 +45,13 @@ export function useLessonOpponent({
   readonly picking: boolean;
   readonly marks: MarkedPositions;
   readonly acts: Acts | undefined;
-  /** The person who plays, unless the game follows an opened guide. */
-  readonly profile: ProfileGames | undefined;
+  /** The person who replies, where the guide's own moves aren't what the board is for. */
+  readonly replier: ProfileGames | undefined;
   /** Whether anybody may reply: not from the end of an imported game. */
   readonly replies: boolean;
 }): GameOpponent | undefined {
   const ctrl = useController();
-  const { auto } = useSettings();
-  const { opponent } = useOpponent();
+  const { auto, opponent } = useSettings();
   // Warm once a line picks the opening, so it's ready before the guide runs
   // out, even with auto play off for now. Not while the openings are picked,
   // where nobody replies: the start page doesn't download Maia's network
@@ -66,8 +64,8 @@ export function useLessonOpponent({
   const [pickLeastMet] = useState(leastMet);
   if (!replies || !opponentPlays(mode.mode, auto, game, picking)) return undefined;
   const engine = gameOpponent(ctrl, opponent);
-  if (profile && !payoff) {
-    return profileOpponent(profile, engine, mode.mode === 'practice' ? pickLeastMet : undefined);
+  if (replier) {
+    return profileOpponent(replier, engine, mode.mode === 'practice' ? pickLeastMet : undefined);
   }
   const traps = walk && (() => walkTraps(walk));
   return lessonOpponent(lesson, opponent, engine, steering(lesson, marks, mode, traps) ?? payoff);
