@@ -174,6 +174,18 @@ describe('modelRunner', () => {
     expect(await fromFile.ask(MODELS.explain, comments)).toEqual(both);
   });
 
+  it('stores no answer that breaks the schema, and asks the next writer', async () => {
+    const cacheFile = await answersFile();
+    const broken = FAKE_CODEX.replace('ideas: []', "ideas: [{ type: 'structure', side: 'white' }]");
+    process.env.CODEX_CLOUD_ENV = 'chess';
+    process.env.CODEX_BIN = script('broken-codex', broken);
+    const writers = [{ model: 'gpt-6.3-astra' }, { model: MODELS.retry, effort: 'low' }] as const;
+    const cli = modelRunner({ learner: 'black', cacheFile, log, writers });
+    const answers = await cli.ask(MODELS.explain, [comments[0]]);
+    expect(answers.get(comments[0].id)).toMatchObject({ ...writers[1], notes: [{ ideas: [] }] });
+    expect(lines(cacheFile)).toHaveLength(1);
+  });
+
   it('answers from the file alone without the model', async () => {
     const cacheFile = await answersFile([comments[0], comments[1]]);
     const bin = process.env.CLAUDE_BIN;

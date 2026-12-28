@@ -3,6 +3,7 @@ import type { AiModel, AiWriter } from '@/lesson/lesson';
 
 import { claudeJson } from './claude';
 import { codexJson } from './codex';
+import type { Schema } from './schema';
 
 /**
  * Who writes the ideas no guide gives, the first that answers: Codex, or Opus
@@ -24,11 +25,11 @@ interface Identified {
   readonly id: string;
 }
 
-interface Request<A> {
+interface Question<A> {
   /** The system prompt. */
   readonly system: string;
   /** The JSON Schema of the output. */
-  readonly schema: object;
+  readonly schema: Schema;
   /** The usable answers in an output. */
   readonly read: (output: unknown) => readonly A[];
 }
@@ -48,7 +49,7 @@ interface Written<A> {
 export async function askWriters<T extends Identified, A extends Identified>(
   writers: readonly AiWriter[],
   items: readonly T[],
-  { system, schema, read }: Request<A>,
+  { system, schema, read }: Question<A>,
   log: (message: string) => void,
 ): Promise<readonly Written<A>[]> {
   const written: Written<A>[] = [];

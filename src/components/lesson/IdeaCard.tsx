@@ -17,10 +17,10 @@ import {
   AI_MODELS,
   type AiWriter,
   clockTime,
+  creditedWriter,
   type Evaluation,
   type Lesson,
   momentUrl,
-  type Note,
   type VideoMoment,
 } from '@/lesson/lesson';
 import type { BoardIdea, BoardNote } from '@/lesson/mistakes';
@@ -355,17 +355,6 @@ export function NoteView({
     </Stack>
   );
 }
-
-/**
- * The AI the app credits `note` to: only a note it wrote from nothing, since a
- * rewritten study comment is the study's analysis, so its model stays in the
- * data only.
- */
-export const creditedWriter = ({
-  generated,
-  model,
-  effort,
-}: Note<unknown>): AiWriter | undefined => (generated && model ? { model, effort } : undefined);
 
 /** The AI that wrote a generated note, as a small mark whose tooltip names it, its effort where known, and the move or set-up (`subject`) no guide explains. */
 export function ModelMark({

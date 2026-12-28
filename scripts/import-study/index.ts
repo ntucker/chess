@@ -50,8 +50,8 @@
  * committed, in scripts/import-study/answers/: the comments' in <name>.jsonl
  * (all asked again after a prompt.ts edit: about 190 requests and an hour for
  * the Caro-Kann), the ideas' in <name>-explain.jsonl, the set-ups' in
- * <name>-setups.jsonl and the reworded claims in <name>-claims.jsonl. A run
- * drops the answers it had no use for, claims' aside. A move's idea stays when the
+ * <name>-setups.jsonl and the reworded claims in <name>-claims.jsonl. Each
+ * command drops the answers it had no use for, claims' aside. A move's idea stays when the
  * lesson changes around it as long as it still holds (`stillExplains`), an
  * edit of its prompt included: delete its file to have every one written
  * again.
@@ -539,7 +539,7 @@ async function buildWithEngines(
 
 /**
  * The chapters of `study`'s sources and what they say, their comments rewritten
- * by AI: with the answers the lesson's file holds, and where it lacks them and
+ * by AI: with the answers its answers file holds, and where that lacks them and
  * `callModel`, by asking.
  */
 async function convertedGuides(study: (typeof STUDIES)[string], callModel: boolean) {
@@ -567,13 +567,15 @@ async function convertedGuides(study: (typeof STUDIES)[string], callModel: boole
     cacheFile: answersPath(info.id),
     callModel,
   });
-  const { extracted, report: converted } = await convertChapters(
+  const conversion = await convertChapters(
     chapters.map((chapter) => extractChapter(chapter, info.side)),
     converter.ask,
   );
-  console.log(convertReport(converted));
+  console.log(convertReport(conversion.report));
+  if (!callModel && conversion.report.unconverted > 0)
+    console.log(`to have them converted, first run: yarn import-study --comments ${info.id}`);
   converter.saveUsed();
-  return { info, chapters, extracted };
+  return { info, chapters, extracted: conversion.extracted };
 }
 
 /** Writes the lesson `buildLesson` built, its reconsider page, registry entry and index line. */
