@@ -169,10 +169,10 @@ export function OpportunityList({
   density,
 }: Props) {
   // Worked out after the screen shows, and again after a change of lesson,
-  // band, the board's position or progress, since a big lesson's walk takes a moment.
+  // band, person, the board's position or progress, since a big lesson's walk takes a moment.
   const asked = useMemo(
-    () => ({ lesson, shipped, band, line, progress, unmet }),
-    [lesson, shipped, band, line, progress, unmet],
+    () => ({ lesson, shipped, band, line, progress, unmet, person, players }),
+    [lesson, shipped, band, line, progress, unmet, person, players],
   );
   const shown = useDeferredValue<typeof asked | undefined>(asked, undefined);
   const labelled = useLabelled();
@@ -234,7 +234,7 @@ export function OpportunityList({
     <PointingArea onLeave={onPreviewEnd} style={compact ? undefined : STATIC.fill}>
       <Stack style={compact ? STATIC.compact : [labelled, STATIC.fill]}>
         <View style={[STATIC.line, STATIC.headWrap]}>
-          <ListHeading players={players} person={doubt ? undefined : person} />
+          <ListHeading players={listed.players} person={doubt ? undefined : listed.person} />
           {doubt ? <DoubtMark tip={doubt} /> : null}
           {anyRow ? <ColumnHeads styles={styles} /> : null}
         </View>

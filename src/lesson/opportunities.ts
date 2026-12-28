@@ -200,11 +200,10 @@ const KEPT = 16;
  * a lesson, so reach rises as the line nears a set-up and one the opponent has
  * answered drops out; a set-up stays listed while the board is at it. In a
  * band, a set-up that traps nothing or pays no more than `LIMITS.minPayoff`
- * from the board makes no row
- * (as the plan's Definition says; one a person's games got to keeps its row, to
- * say how seldom they fall for it), and its marks are listed as mistakes
- * instead, so no marked trap leaves the list. Worked out once per lesson,
- * band and position.
+ * from the board makes no row (as the plan's Definition says), and its marks
+ * are listed as mistakes instead, so no marked trap leaves the list. One that a
+ * person's games got to keeps its row, to say how seldom they fall for it.
+ * Worked out once per lesson, band and position.
  */
 export function lessonOpportunities(
   lesson: Lesson,

@@ -12,7 +12,10 @@ import {
   PositionAnalysis,
 } from '@/resources/analysis';
 import { estimateKey, getMaiaShares } from '@/resources/maia';
+import { game, NED, profileOf } from '@/profile/profile.fixture';
+import { getProfile } from '@/resources/profiles';
 import { listing } from '@/review/review.fixture';
+import type { Settings } from '@/settings/settings';
 
 import { lineKeys } from '@/lesson/select';
 import * as explorer from '@/resources/explorer';
@@ -69,6 +72,11 @@ jest.mock('@/maia/engine', () => ({
   maiaShares: (rating: number, line: readonly string[]) => mockShares(rating, line),
   maiaMove: jest.fn(),
   maiaEvaluation: jest.fn(),
+}));
+// The people the learner practises against, whose games a run may read.
+let mockPeople: Settings['people'] = [];
+jest.mock('@/settings/SettingsProvider', () => ({
+  useSettings: () => ({ people: mockPeople }),
 }));
 const mockNeeds: boolean[] = [];
 const mockNeedsPatricia: boolean[] = [];
@@ -130,6 +138,7 @@ afterEach(async () => {
   mockNeedsPatricia.length = 0;
   runs.length = 0;
   mockShares.mockClear();
+  mockPeople = [];
   jest.restoreAllMocks();
 });
 
@@ -317,6 +326,49 @@ describe('useSetupFinder', () => {
     await analyse(STAFFORD, 'd2d3');
     expect(asks).not.toHaveBeenCalled();
     expect(mockShares).not.toHaveBeenCalledWith(1500, after);
+  });
+
+  // Ned's one game, from the Stafford on.
+  const theirs = game(
+    'black',
+    'e4',
+    'e5',
+    'Nf3',
+    'Nf6',
+    'Nxe5',
+    'Nc6',
+    'Nxc6',
+    'dxc6',
+    'd3',
+    'Bc5',
+  );
+  const ann = { site: 'lichess', name: 'Ann', level: 1500 } as const;
+  const ned = { site: NED.site, name: NED.name, level: 1500 } as const;
+
+  it.each([
+    // Asked for, a removed person would be kept on the device again.
+    ['Maia alone once they are removed', [ann], [], true],
+    [
+      'Maia alone, though another tab removed them and the store still has them',
+      [ann],
+      [theirs],
+      true,
+    ],
+    ['their games while they are kept, whoever is played now', [ann, ned], [theirs], false],
+  ])("reads, for a person's set-up, %s", async (_, people, stored, asksMaia) => {
+    const asks = jest.spyOn(getProfile, 'fetch');
+    mockPeople = people;
+    await render(undefined);
+    if (stored.length)
+      await act(async () => {
+        const { site, name } = NED;
+        controllers[0].setResponse(getProfile, { site, name }, profileOf(...stored));
+      });
+    await render({ ...ASK, source: NED });
+    await analyse(STAFFORD, 'd2d3');
+    expect(asks).not.toHaveBeenCalled();
+    const maia = expect(mockShares);
+    (asksMaia ? maia : maia.not).toHaveBeenCalledWith(1500, [...STAFFORD, 'd2d3']);
   });
 });
 

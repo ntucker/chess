@@ -37,7 +37,7 @@ import { useSpokenHint } from '@/components/SpokenHint';
 import { HeadingTip, InfoMark, MaybeTip, Tip, TIPPED_TEXT } from '@/components/Tip';
 import type { Mark } from '@/progress/progress';
 import { NARROW_CSS_LOADS, NARROW_PX, spokenOnly } from '@/theme/narrow';
-import type { Density } from '@/theme/Narrow';
+import { type Density, useFontScale } from '@/theme/Narrow';
 import { fonts, lineHeightOf, monoWidth } from '@/theme/theme';
 import { toneColors } from '@/theme/drawingTones';
 import { qualityLooks } from '@/theme/moveQuality';
@@ -165,15 +165,19 @@ export function CandidateList({
   // Every row keeps room for a share once one has one, so the columns line up.
   const shareSlot = rows.some(({ share }) => share !== undefined);
   const compact = density === 'compact';
-  // Counts are as wide as the longest there could be, so the bars line up too. Where larger
-  // text needs more than that, they shrink to it (`COUNT_TO_LINE`), as the moves need the room.
+  const fontScale = useFontScale();
+  // Counts are as wide as the longest there could be, so the bars line up too. A compact list
+  // has no bars: there larger text gets no more room than that, as the moves need it, and a
+  // count shrinks where its row has no more (`SHRINK_TO_LINE`).
   const countLength = Math.max(
     0,
     ...rows.map(({ count }) =>
       count ? countText({ games: count.of, of: count.of }, compact).length : 0,
     ),
   );
-  const countWidth = countLength ? monoWidth('caption', countLength) : undefined;
+  const countWidth = countLength
+    ? monoWidth('caption', countLength) * (compact ? 1 : fontScale)
+    : undefined;
   const shownMarks = new Set(
     rows.map(({ candidate }) => marks.get(candidate.move.uci)).filter((mark) => mark !== undefined),
   );
@@ -885,7 +889,7 @@ function ShareCell({
   readonly share?: number;
   readonly text?: string;
   readonly tip?: string;
-  /** The width a count takes at most. */
+  /** The least width of a count, so that they line up. */
   readonly countWidth?: number;
   /** The bar's color, the row's dot's. */
   readonly tone: string;
@@ -917,7 +921,7 @@ function ShareCell({
             countWidth !== undefined && { minWidth: countWidth },
             tip && TIPPED_TEXT,
           ]}
-          {...(countWidth !== undefined && COUNT_TO_LINE)}
+          {...(countWidth !== undefined && SHRINK_TO_LINE)}
         >
           <Span>{text}</Span>
         </Text>
@@ -1033,16 +1037,13 @@ const COMPACT_SCORE = monoWidth('caption', 4);
 const EVALUATION_WIDTH = 44;
 
 /**
- * A move on one line, whose text shrinks when its row has too little room
- * for it, rather than push its badge over the share. Off the web only: the
+ * A move or a person's count on one line, whose text shrinks when its row has
+ * too little room for it, rather than push a badge over the share or break. Off the web only: the
  * web's text doesn't scale with the system's, so its rows have room.
  */
 const SHRINK_TO_LINE = NARROW_CSS_LOADS
   ? {}
   : ({ numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.55 } as const);
-
-/** The same for a person's count, whose room holds it at the system's normal text size: down to that, from twice it. */
-const COUNT_TO_LINE = NARROW_CSS_LOADS ? {} : { ...SHRINK_TO_LINE, minimumFontScale: 0.45 };
 
 /** Space between a row's move and its badge. */
 const TITLE_GAP = 8;

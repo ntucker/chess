@@ -4,7 +4,8 @@ import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixtu
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { type GuideReply, opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
-import { personCount } from '@/lesson/share';
+import { setupTree } from '@/lesson/setupTree';
+import { bandShare, personCount } from '@/lesson/share';
 
 import { personLesson } from './lesson';
 import { game } from './profile.fixture';
@@ -75,9 +76,11 @@ describe('personLesson', () => {
     const { won } = personLesson(STAFFORD, [game('white', ...line, 'Qe5+')]).positions[
       keyAfter(...line, 'Qe5+')
     ].setup!;
-    // After 10.Kg1 Qd4+ he went back to h2, so only the lines after the band's other reply, 10.g3, can win.
-    [0.106, 0.1064, 0.065, 0, 0].forEach((most, band) =>
-      expect(won[band]).toBeLessThan(most + 1e-9),
+    // After 10.Kg1 Qd4+ he went back to h2, so only the lines after the band's other replies can win.
+    const kings = setupTree(STAFFORD, keyAfter(...line, 'Qe5+'))!;
+    const kg1 = kings.moves.find(({ uci }) => uci === 'h2g1')!;
+    won.forEach((share, band) =>
+      expect(share).toBeLessThanOrEqual(1 - bandShare(kings, band)(kg1)! + 1e-9),
     );
   });
 

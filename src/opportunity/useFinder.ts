@@ -22,6 +22,8 @@ import {
   storedReplies,
   useAskReplies,
 } from '@/resources/replies';
+import { isPerson } from '@/settings/settings';
+import { useSettings } from '@/settings/SettingsProvider';
 import { widerRanks } from '@/stockfish/engine';
 
 import { LIVE_SETUP_LIMITS, LIVE_SETUP_SKETCHES } from './limits';
@@ -36,6 +38,7 @@ import {
   type Answers,
   estimateSource,
   isRepliesRequest,
+  personReplies,
   type ReplySource,
   type Request,
   type Spot,
@@ -193,6 +196,9 @@ const nearestFirst = (requests: readonly Request[]) =>
  * garbage collection). Behind another screen it asks for nothing (what asks
  * and searches waits on `useInFront`), and keeps its walk of the store as it
  * was (`useHeldState`), still `running` while that walk has answers to ask for.
+ * A person the learner has removed since a set-up was saved against them is
+ * not asked for, which would keep them on the device again: they count as
+ * having no games, wherever their games may still be.
  * `walk` must keep its identity between renders.
  */
 function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
@@ -200,6 +206,9 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   walk: (input: SetupInput) => R,
 ): { readonly result?: R; readonly running: boolean; readonly retry?: () => void } {
   const ctrl = useController();
+  const { people } = useSettings();
+  const source = ask?.source;
+  const removed = source?.from === 'person' && !people.some(isPerson(source));
   // Worked out behind the screen's own renders: a walk takes 5 to 12 ms in Node
   // (more on a phone), and the store changes at every depth of every search.
   // Only with something to walk: a deferred store renders the screen again
@@ -214,7 +223,7 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
     const analysis = (search: WholeSearch, spot: Spot) =>
       ctrl.get(PositionAnalysis, analysisKey(search, spot.line), state);
     const answers: Answers = {
-      replies: (spot) => storedReplies(ctrl, source, spot, state),
+      replies: removed ? () => NO_GAMES : (spot) => storedReplies(ctrl, source, spot, state),
       estimate: (spot) => storedReplies(ctrl, estimateSource(source), spot, state),
       analysis: (spot, ranks) => analysis(searchOf('sketch', ranks), spot),
       patricia: (spot, ranks) => analysis(searchOf('patricia', ranks), spot),
@@ -236,7 +245,7 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
       failed: result.requests.filter(isFailed),
       result,
     };
-  }, [ask, ctrl, state, walk]);
+  }, [ask, ctrl, removed, state, walk]);
 
   const asking = worked?.asking ?? NO_REQUESTS;
   const stockfish = asking.find(({ kind }) => kind === 'sketch' || kind === 'full');
@@ -268,6 +277,7 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
 
 const NO_REQUESTS: readonly Request[] = [];
 const NO_ASKS: readonly RepliesAsk[] = [];
+const NO_GAMES = personReplies([]);
 
 /** The source a request for replies asks in a run from `source`: `estimateSource` for an estimate. */
 const sourceOf = (kind: 'replies' | 'estimate', source: ReplySource) =>
