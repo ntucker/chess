@@ -606,7 +606,7 @@ function chapterNamed(
 /** Raidmax21's Tennison Gambit, by Black's third move. */
 const RAIDMAX_TENNISON_CHAPTERS: Readonly<Record<string, string | undefined>> = {
   'The Opening': undefined,
-  '3...Nf6': 'Accepted: 3...Nf6',
+  '3...Nf6': 'Accepted: 3...Nf6: ICBM Gambit',
   '3...Bf5': 'Accepted: 3...Bf5',
   '3...Qd5 4. d3 Analysis': 'Accepted: 3...Qd5',
   '3...Qd5 4. d3 Nf6': 'Accepted: 3...Qd5',
@@ -615,13 +615,14 @@ const RAIDMAX_TENNISON_CHAPTERS: Readonly<Record<string, string | undefined>> = 
   '3...f5': 'Accepted: 3...f5',
 };
 
-/** PlsLetMeBe's Tennison Gambit, by Black's third move. */
+/** PlsLetMeBe's Tennison Gambit, by Black's third move; its ICBM Gambit is 4.d3. */
 const PLSLETMEBE_TENNISON_CHAPTERS: Readonly<Record<string, string | undefined>> = {
   Introduction: undefined,
   '3....Nf6': 'Accepted: 3...Nf6',
-  'ICBM Gambit (it wont work most of the times)-3....Nf6 alternative': 'Accepted: 3...Nf6',
-  'ICBM Gambit without 5...h6??': 'Accepted: 3...Nf6',
-  'ICBM Gambit without 4...exd4': 'Accepted: 3...Nf6',
+  'ICBM Gambit (it wont work most of the times)-3....Nf6 alternative':
+    'Accepted: 3...Nf6: ICBM Gambit',
+  'ICBM Gambit without 5...h6??': 'Accepted: 3...Nf6: ICBM Gambit',
+  'ICBM Gambit without 4...exd4': 'Accepted: 3...Nf6: ICBM Gambit',
   '3....Nc6': 'Accepted: 3...Nc6',
 };
 
@@ -2208,6 +2209,16 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
   'tennison-gambit': {
     from: [
       {
+        // First, so 3...Nf6 gets the sound 4.Bc4 before the study's trap, 4.d3.
+        ...committedPgn('tennison-4th-move.pgn', {
+          title: 'Tennison Gambit: the fourth move',
+          author: 'Opening Night',
+        }),
+        chapters: () => true,
+        chapterName: () => 'Accepted: 3...Nf6',
+        namedFrom: 6,
+      },
+      {
         study: '7pODei7u',
         credit: {
           title: 'Dirty Chess Tricks in Tennison Gambit',
@@ -2215,6 +2226,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           url: 'https://lichess.org/study/7pODei7u',
         },
         ...onlyChapters(RAIDMAX_TENNISON_CHAPTERS),
+        replays: true,
       },
       {
         study: 'dI0gYVDA',

@@ -7,3 +7,7 @@
 {"key":"r1b1kb1r/ppp1ppp1/2n4p/8/4P3/8/PPP2PPP/RNBK1B1R w kq - Be3,c3,Nd2","move":"Be3"}
 {"key":"rnb1kb1r/ppp2pp1/7p/4p3/4P3/8/PPP2PPP/RNBK1B1R w kq - a4,Bc4,Nd2","move":"Bc4"}
 {"key":"r1bQ1b1r/ppp1p1p1/2n2nkp/8/8/8/PPP2PPP/RNB1K2R w KQ - Qd3+,Qd1","move":"Qd3+"}
+{"key":"rnbqk2r/ppp2ppp/4pn2/2b3N1/2B1p3/2N5/PPPP1PPP/R1BQK2R w KQkq - Ngxe4,Ncxe4,O-O","move":"Ngxe4"}
+{"key":"rnbqk2r/ppp2ppp/4pn2/6N1/1bB1p3/2N5/PPPP1PPP/R1BQK2R w KQkq - Ncxe4,Ngxe4,Qe2","move":"Ncxe4"}
+{"key":"rnbq1rk1/ppp1bppp/4pn2/8/2B1N3/2N5/PPPP1PPP/R1BQK2R w KQ - Nxf6+,d3,O-O","move":"O-O"}
+{"key":"r1bqkb1r/ppp2pp1/2n1p2p/8/2B1N3/8/PPPP1PPP/R1BQK2R w KQkq - O-O,d3","move":"O-O"}
