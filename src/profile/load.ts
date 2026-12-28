@@ -133,7 +133,8 @@ async function askChesscom(name: string, ask: Ask): Promise<Page> {
   if (index < 0) return { games: [], covers: undefined, last: true };
   const pgns = await chesscomMonthPgns(months[index]).catch((error: unknown) => {
     // A month chess.com no longer has is passed over, or it would hold back all
-    // beyond it. Any other failure may pass, so the page is asked for again.
+    // beyond it. Any other failure may be over soon, so the page fails, to be
+    // asked for again.
     if (!(error instanceof SiteFailure && error.status === 404)) throw error;
     return [];
   });

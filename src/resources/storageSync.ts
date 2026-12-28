@@ -13,7 +13,7 @@ export class StorageSync implements Manager {
 
   constructor(
     private readonly key: string,
-    private readonly load: (controller: Controller, saved: string) => void,
+    private readonly load: (controller: Controller, changed: string) => void,
   ) {}
 
   middleware: Middleware = (controller) => {
@@ -23,8 +23,8 @@ export class StorageSync implements Manager {
 
   // What is saved now, not the event's value: this tab may have saved
   // something newer since the other tab's save queued the event.
-  private loadSaved = (saved: string) => {
-    if (this.controller) this.load(this.controller, saved);
+  private loadSaved = (changed: string) => {
+    if (this.controller) this.load(this.controller, changed);
   };
 
   init() {
