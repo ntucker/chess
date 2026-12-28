@@ -183,8 +183,10 @@ describe('candidates', () => {
     ]);
   });
 
-  it("keeps the file's order without a band where no two book moves are rated", () => {
-    expect(ucis(SAMPLE, key, undefined)).toEqual(['e4e5', 'e4d5', 'b1c3', 'b1d2']);
+  it("keeps the file's order without a band where a book move is unrated or there is no choice", () => {
+    const inFile = ['e4e5', 'e4d5', 'b1c3', 'b1d2'];
+    expect(ucis(SAMPLE, key, undefined)).toEqual(inFile);
+    expect(ucis(rated(['sharp', 'safe', undefined]), key, undefined)).toEqual(inFile);
   });
 
   it('names castling by its king move', () => {
