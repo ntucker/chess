@@ -1,6 +1,6 @@
 import { type Color, lineSans, numberedMove, opposite } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { lineLeft } from '@/lesson/select';
+import { lineKeys, lineLeft, personPlaysFrom } from '@/lesson/select';
 import { gameCountText } from '@/lesson/share';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
 import { pastTheirGames } from '@/profile/opponent';
@@ -45,6 +45,8 @@ export function noneCounted(
   line: readonly Uci[],
   players: string | undefined,
 ): string | undefined {
+  // Another order of moves can come back to their games.
+  if (personPlaysFrom(lesson, lineKeys(line).at(-1)!)) return undefined;
   const left = lineLeft(lesson, line);
   const past = person.games.length && pastTheirGames(person, opposite(lesson.side), line);
   if (!left && !past) return undefined;

@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { checkLesson } from '@/lesson/check';
 import { thousandths } from '@/lesson/finds';
+import { personCount } from '@/lesson/share';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
 import { lessonOpportunities } from '@/lesson/opportunities';
@@ -233,6 +234,13 @@ describe('estimatedSetup and withMeasure', () => {
     // Its best defence searched, its mistakes not yet judged: the seed's mistakes stay.
     const defence = at(`${OPENING} d3 Bc5 Be2`).line.at(-1)!;
     expect(withMeasure(seed, { walked: { lines: pending, defence }, whole: false })).toBe(seed);
+  });
+
+  it("keeps the count behind a person's share", () => {
+    const [mistake] = setup!.mistakes;
+    const once = { ...mistake, share: 1 / 1600, ofGames: 1600 };
+    const { lines } = estimatedSetup(from, { ...setup!, reach: 0.6, mistakes: [once] }, MAIA);
+    expect(personCount(lines[0])).toEqual({ games: 1, of: 1600 });
   });
 
   it("keeps which shares Maia estimated, in the estimate's mistakes and the measure's lines", () => {

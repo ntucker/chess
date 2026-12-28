@@ -32,4 +32,11 @@ describe('noneCounted', () => {
     // The learner's own move left them.
     expect(said('e4', 'e5', 'Nf3', 'd6')).toMatch(/^None of Ned's games gets here\. These count/);
   });
+
+  it('says nothing once another order of moves is back in their games', () => {
+    // Ned opens 1.e4, never 1.Nf3, and these are the same positions from White's second move on.
+    expect(said('Nf3', 'Nf6')).toMatch(/^Ned plays 1\.Nf3 in none of/);
+    expect(said('Nf3', 'e5', 'e4')).toBeUndefined();
+    expect(said('Nf3', 'e5', 'e4', 'Nf6')).toBeUndefined();
+  });
 });

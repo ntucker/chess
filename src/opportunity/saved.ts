@@ -162,7 +162,8 @@ const rounded = (setup: SavedSetup): SavedSetup => ({
 const roundedLines = (lines: GuideLines): GuideLines =>
   lines.map(({ share, cost, then, ...line }) => ({
     ...line,
-    ...(share !== undefined && { share: thousandths(share) }),
+    // One person's share keeps its count of games (`personCount`).
+    ...(share !== undefined && { share: line.ofGames ? share : thousandths(share) }),
     ...(cost !== undefined && { cost: thousandths(cost) }),
     ...(then && { then: roundedLines(then) }),
   }));

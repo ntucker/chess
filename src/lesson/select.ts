@@ -8,7 +8,15 @@ import type { SquareName } from 'chessops/types';
 
 import type { BookLabel, BookLabels } from '@/analysis/quality';
 import type { AnalysisLine } from '@/evaluation/evaluation';
-import { parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
+import {
+  keyTurn,
+  parsePositionKey,
+  playLine,
+  playMove,
+  playUnchecked,
+  positionKey,
+  readPositionKey,
+} from '@/game/replay';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { estimateSource, type ReplySource } from '@/opportunity/walk';
@@ -302,6 +310,17 @@ export function lineLeft(lesson: Lesson, line: readonly Uci[]): LineLeft | undef
     if (!move || !moveGames(move, 0)) return { ply, games: positionGames(entry, 0)! };
   }
   return undefined;
+}
+
+/**
+ * Whether the person whose counts `lesson` has (`personLesson`) has games from
+ * `key`: there, or on the learner's turn after one of the guide's moves.
+ */
+export function personPlaysFrom(lesson: Lesson, key: PositionKey): boolean {
+  if (keyTurn(key) !== lesson.side) return !!lesson.positions[key]?.byPerson;
+  return !!lesson.positions[key]?.moves.some(
+    ({ uci }) => lesson.positions[positionKey(playUnchecked(readPositionKey(key)!, uci))]?.byPerson,
+  );
 }
 
 /** The guide's book moves at `key`, each with its `bookLabel`. */
