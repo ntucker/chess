@@ -305,7 +305,8 @@ describe('playedGuides', () => {
     const repliesAt = (ply: number) => {
       const guides = playedGuides([{ lesson: italian, ply }], () => [], index, 'white');
       expect(guides.map(({ ply: from }) => from)).toEqual(ply === 0 ? [0] : [0, ply]);
-      const { lesson } = guides.at(-1)!;
+      const { lesson, shipped } = guides.at(-1)!;
+      expect(shipped).toBe(italian);
       return candidates(lesson, key, 0).map(({ move }) => move);
     };
     // In the lowest band 3...Nf6 is played most, though the file lists 3...Bc5 first.

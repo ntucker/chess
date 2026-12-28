@@ -1,4 +1,4 @@
-import { useSuspense } from '@data-client/react';
+import { useDLE, useSuspense } from '@data-client/react';
 import { Endpoint } from '@data-client/rest';
 import { createContext, useMemo } from 'react';
 
@@ -115,9 +115,21 @@ async function readFile(id: LessonId): Promise<Lesson> {
 export function useLoadedGuides(
   guides: readonly GuideStretch<LessonId>[],
 ): readonly LessonStretch[] {
-  const lessons = useSuspense(getLessons, guides.length ? guides.map(({ id }) => id) : null);
-  return useMemo(
-    () => guides.map(({ ply }, n) => ({ lesson: lessons![n], ply })),
-    [guides, lessons],
-  );
+  const lessons = useSuspense(getLessons, idsOf(guides));
+  return useMemo(() => stretchesOf(guides, lessons ?? []), [guides, lessons]);
 }
+
+/** `useLoadedGuides` without waiting: undefined until all of them have loaded. */
+export function useGuidesOnceLoaded(
+  guides: readonly GuideStretch<LessonId>[],
+): readonly LessonStretch[] | undefined {
+  const { data } = useDLE(getLessons, idsOf(guides));
+  return useMemo(() => data && stretchesOf(guides, data), [guides, data]);
+}
+
+/** What `getLessons` asks for; null, which asks nothing, without a guide. */
+const idsOf = (guides: readonly GuideStretch<LessonId>[]) =>
+  guides.length ? guides.map(({ id }) => id) : null;
+
+const stretchesOf = (guides: readonly GuideStretch<LessonId>[], lessons: readonly Lesson[]) =>
+  guides.map(({ ply }, n) => ({ lesson: lessons[n], ply }));

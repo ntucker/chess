@@ -15,12 +15,13 @@ jest.mock('@/files/newVersion', () => {
 
 describe('getLesson on the web', () => {
   // A lesson loaded is kept, so each test loads them afresh.
-  let { getLesson, getLessons, LESSONS } =
-    jest.requireActual<typeof import('./lesson')>('./lesson');
+  type Lessons = typeof import('./lesson');
+  let getLesson: Lessons['getLesson'];
+  let getLessons: Lessons['getLessons'];
+  let LESSONS: Lessons['LESSONS'];
   beforeEach(() => {
     jest.resetModules();
-    ({ getLesson, getLessons, LESSONS } =
-      jest.requireActual<typeof import('./lesson')>('./lesson'));
+    ({ getLesson, getLessons, LESSONS } = jest.requireActual<Lessons>('./lesson'));
     mockReplaced = false;
   });
 
@@ -30,6 +31,7 @@ describe('getLesson on the web', () => {
     jest.spyOn(LESSONS, 'caro-kann').mockRejectedValueOnce(missing);
     mockReplaced = true;
     await expect(getLesson('caro-kann')).rejects.toMatchObject({
+      // By name: loaded afresh, its class is another.
       name: 'NewVersionError',
       cause: missing,
     });

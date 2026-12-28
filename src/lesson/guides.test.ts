@@ -45,6 +45,15 @@ describe('withPast', () => {
     expect(view.variation).toEqual([expect.objectContaining({ id: 'italian' })]);
   });
 
+  it('keeps what the guide it goes on in says of an earlier position, which a game can get back to', () => {
+    const { positions } = withPast(guides, 1, line);
+    const { positions: own } = MEETING_LESSONS.italian;
+    const [afterE4, afterNf3] = [keyAfter('e4'), keyAfter('e4', 'e5', 'Nf3')];
+    expect(positions[afterE4]).toBe(own[afterE4]);
+    // 2...Nf6 is the other guide's alone, and it was played there.
+    expect(positions[afterNf3].moves.map(({ uci }) => uci)).toEqual(['b8c6', 'g8f6']);
+  });
+
   it('credits the guide left with the one it goes on in, but not the openings', () => {
     const [source] = SAMPLE.sources;
     const own = { ...source, url: 'https://example.com/italian' };

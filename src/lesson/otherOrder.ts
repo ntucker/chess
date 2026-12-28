@@ -15,6 +15,8 @@ import { type Lesson, type LessonMove, noteShows, type PositionKey, type Uci } f
 interface PlayedIn {
   readonly before: PositionKey;
   readonly move: LessonMove;
+  /** What the move leaves as it was (`untouched`): comparing it first spares playing the move. */
+  readonly kept: string;
 }
 
 /** Whether a note draws something, which holds whichever move came last. */
@@ -31,35 +33,39 @@ export function playedLastElsewhere(
   line: readonly Uci[],
   after: PositionKey,
 ): PlayedIn | undefined {
+  const moves = drawnMoves(lesson);
   // The same side's moves before the last.
   for (let ply = line.length - 2; ply > 0; ply -= 2) {
     const uci = line[ply - 1];
-    const found = drawnMoves(lesson)
-      .get(untouched(after, uci))
-      ?.find(({ before }) => leadsTo(before, uci, after));
+    const played = moves.get(uci);
+    if (!played) continue;
+    const kept = untouched(after, uci);
+    const found = played.find((each) => each.kept === kept && leadsTo(each.before, uci, after));
     if (found) return found;
   }
   return undefined;
 }
 
-/** The guide's moves with a drawn note, by what they leave as it was (`untouched`), so few need playing. */
-const drawnMoves = (lesson: Lesson): ReadonlyMap<string, readonly PlayedIn[]> =>
+/** The guide's moves with a drawn note, by the move: most of a game's are none of them. */
+const drawnMoves = (lesson: Lesson): ReadonlyMap<Uci, readonly PlayedIn[]> =>
   cached(drawn, lesson, '', () =>
     groupBy(
       Object.entries(lesson.positions).flatMap(([before, { moves }]) =>
-        moves.filter(({ notes }) => notes?.some(isDrawn)).map((move) => ({ before, move })),
+        moves
+          .filter(({ notes }) => notes?.some(isDrawn))
+          .map((move) => ({ before, move, kept: untouched(before, move.uci) })),
       ),
-      ({ before, move }) => untouched(before, move.uci),
+      ({ move }) => move.uci,
     ),
   );
-const drawn = new WeakMap<Lesson, Map<string, ReadonlyMap<string, readonly PlayedIn[]>>>();
+const drawn = new WeakMap<Lesson, Map<string, ReadonlyMap<Uci, readonly PlayedIn[]>>>();
 
-/** `uci` with the ranks of `key`'s board it neither leaves nor lands on, which it doesn't change. */
+/** The ranks of `key`'s board that `uci` neither leaves nor lands on, which it doesn't change. */
 function untouched(key: PositionKey, uci: Uci): string {
   const ranks = key.slice(0, key.indexOf(' ')).split('/');
   // A board is written from its eighth rank down.
   ranks[8 - Number(uci[1])] = ranks[8 - Number(uci[3])] = '';
-  return `${uci} ${ranks.join('/')}`;
+  return ranks.join('/');
 }
 
 /** Whether the guide move `uci` leads from `before` to `after`. */

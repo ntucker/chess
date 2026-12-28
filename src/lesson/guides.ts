@@ -20,8 +20,8 @@ export interface LessonStretch {
 }
 
 /**
- * The lesson of `guides[at]` with each position `line` passed before it as
- * the guide it was in there has it, so what the screen says of the moves
+ * The lesson of `guides[at]` with what the guides `line` was in before it say
+ * of the positions it passed there, so what the screen says of the moves
  * that led here (the note on the last one, a trap they fell into) goes on
  * past the change of guide, with that guide's credits. The lesson itself where
  * the game was in no guide before, and the same object as the last asked for
@@ -62,15 +62,25 @@ const sameGuides = (a: readonly LessonStretch[], b: readonly LessonStretch[]) =>
   a.length === b.length &&
   a.every(({ lesson, ply }, n) => lesson === b[n].lesson && ply === b[n].ply);
 
-/** `lesson`'s positions, with those `moves` pass before their last from the guides of `past`. */
+/**
+ * `lesson`'s positions, with what the guides of `past` say of those `moves`
+ * pass before their last: each it doesn't have, and in one it has, the move
+ * played there if it doesn't have that. Its own come first, since a game can
+ * get back to one of them (…Ng8 and Ng1).
+ */
 function withPositions(lesson: Lesson, past: readonly LessonStretch[], moves: readonly Uci[]) {
   const passed = lineKeys(moves).slice(0, moves.length);
   const positions = { ...lesson.positions };
   // A position this guide doesn't have is in none of its lines: the opening itself, as the start is.
   const opening = lesson.positions[passed[0]].variation;
   for (const [n, key] of passed.entries()) {
-    const entry = guideAt(past, n)?.lesson.positions[key];
-    if (entry) positions[key] = { ...entry, variation: positions[key]?.variation ?? opening };
+    const guide = guideAt(past, n)?.lesson;
+    if (!guide?.positions[key]) continue;
+    const own = positions[key];
+    const played = guideMove(guide, key, moves[n]);
+    if (!own) positions[key] = { ...guide.positions[key], variation: opening };
+    else if (played && !own.moves.some(({ uci }) => uci === played.uci))
+      positions[key] = { ...own, moves: [...own.moves, played] };
   }
   return positions;
 }

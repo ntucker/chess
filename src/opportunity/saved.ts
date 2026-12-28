@@ -533,14 +533,13 @@ export const playedGuides = (
   index: LessonIndex,
   side: Color,
 ): readonly PlayedStretch[] => {
+  const played = guides.map(({ lesson, ply }) => ({
+    // Only the guide it is in from the start is picked among openings.
+    lesson: playedLesson(lesson, savedIn(lesson.id), ply === 0 ? index : undefined),
+    shipped: lesson,
+    ply,
+  }));
+  if (guides[0]?.ply === 0) return played;
   const openings = openingsLesson(index, side);
-  return [
-    ...(guides[0]?.ply === 0 ? [] : [{ lesson: openings, shipped: openings, ply: 0 }]),
-    ...guides.map(({ lesson, ply }) => ({
-      // Only the guide it is in from the start is picked among openings.
-      lesson: playedLesson(lesson, savedIn(lesson.id), ply === 0 ? index : undefined),
-      shipped: lesson,
-      ply,
-    })),
-  ];
+  return [{ lesson: openings, shipped: openings, ply: 0 }, ...played];
 };

@@ -19,6 +19,7 @@ import { lineKeys } from '@/lesson/select';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import type { SavedSetup } from '@/opportunity/saved';
 import { AnalysisManager, movesSearch } from '@/resources/analysis';
+import { getLessons } from '@/resources/lesson';
 import { getProgress } from '@/resources/progress';
 import { saveSetup } from '@/resources/savedSetups';
 import { giveUp, storeAnalysis } from '@/resources/analysis.fixture';
@@ -595,6 +596,25 @@ describe('useReview', () => {
     await act(async () => reviews.at(-1)!.tryAgain());
     expect(reviews.at(-1)!.failure).toBeUndefined();
     expect(searched.at(-1)).toBe(line.join(' '));
+  });
+
+  it('judges a side line by the guide it goes on in, which the game never got to', async () => {
+    // After 3.Bc4, 3...Nc6 goes on in the Italian, whose 4.Ng5 is book.
+    const moves = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nxe4');
+    const ids = ['boden-kieseritzky', 'italian'] as const;
+    const lessons = ids.map(readShippedLesson);
+    await render(true, moves, {
+      lesson: lessons[0],
+      opensAt: 6,
+      practice: false,
+      learner: 'white',
+    });
+    await act(async () => void controllers.at(-1)!.setResponse(getLessons, ids, lessons));
+    await act(async () => reviews.at(-1)!.instead('b8c6'));
+    await act(async () => reviews.at(-1)!.drag.drop('f3', 'g5'));
+    const { candidates, played } = reviews.at(-1)!.guideList!.list;
+    expect(played).toBe('f3g5');
+    expect(candidates.find(({ move }) => move.uci === played)?.move.book).toBeTruthy();
   });
 
   it("lists the guide's moves where a side line's move was played, and searches what they need", async () => {

@@ -11,7 +11,7 @@ import { guideList } from '@/lesson/guideList';
 import type { LessonStretch } from '@/lesson/guides';
 import { shownRows, verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
-import { isPicking } from '@/lesson/openings';
+import { guidesOf, isPicking } from '@/lesson/openings';
 import { type Candidate, opponentBand } from '@/lesson/select';
 import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
@@ -28,15 +28,23 @@ import {
   storedAnalyses,
   useSearch,
 } from '@/resources/analysis';
-import { LessonIndexContext } from '@/resources/lesson';
+import { LessonIndexContext, useGuidesOnceLoaded } from '@/resources/lesson';
 import { useProfile } from '@/resources/profiles';
 import { getProgress } from '@/resources/progress';
 import { useSavedIn } from '@/resources/savedSetups';
 import { useSettings } from '@/settings/SettingsProvider';
 
-import type { JudgedLine, Searches } from './line';
+import { type JudgedLine, type Searches, sideLineOf } from './line';
 import { nextSearch, sideSearch } from './order';
-import { DWELL_MS, gameBack, reviewedGame, reviewReducer, sideAt, startReview } from './screen';
+import {
+  DWELL_MS,
+  gameBack,
+  offeredLine,
+  reviewedGame,
+  reviewReducer,
+  sideAt,
+  startReview,
+} from './screen';
 import { shownReview } from './shown';
 
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
@@ -123,6 +131,20 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     () => (guides.length ? playedGuides(guides, savedIn, index, guides[0].lesson.side) : []),
     [guides, savedIn, index],
   );
+  // The same for the side line offered, which can get to a guide the game never does: its lesson
+  // loads, the game's guides standing in meanwhile (`sideGuides`), and where it gets to none.
+  const offered = offeredLine(screen);
+  const side = guides[0]?.lesson.side ?? learner;
+  const sideGuides = useGuidesOnceLoaded(
+    useMemo(
+      () => (offered ? guidesOf(index, side, sideLineOf(moves, ply, offered).moves) : []),
+      [index, side, moves, ply, offered],
+    ),
+  );
+  const asTried = useMemo(
+    () => sideGuides && playedGuides(sideGuides, savedIn, index, side),
+    [sideGuides, savedIn, index, side],
+  );
   // Read from the device, as the lesson's list reads it.
   const progress = useSuspense(getProgress);
 
@@ -130,11 +152,12 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     analysis: (line) => storedAnalyses(ctrl, REVIEW_ENGINE, [line], state)[0],
     error: (line) => analysisError(ctrl, REVIEW_ENGINE, line, state),
   };
-  const { view, judged, stepped, guide, tryLines, hiding, boardMove } = shownReview({
+  const { view, judged, stepped, playedIn, tryLines, hiding, boardMove } = shownReview({
     moves,
     learner,
     practice,
     guides: asPlayed,
+    sideGuides: asTried,
     studied: ({ id }) => id === named || touched(progress[id]),
     screen,
     searches,
@@ -147,7 +170,6 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     () => (hiddenKeys ? new Set(hiddenKeys.split('\n')) : undefined),
     [hiddenKeys],
   );
-  const playedIn = asPlayed[guide];
   // None while hidden, so nothing is asked for its rows.
   const { shown: shownList, searches: listSearches } = useGuideList({
     moves: stepped.line.moves,

@@ -850,9 +850,16 @@ describe('useLessonScreen', () => {
       await play(nc6);
       expect(shown().header.place).toMatchObject({ name: 'italian' });
       expect(shown().opportunities!.opened?.guide.key).toBe(at);
+      const passes = () =>
+        mockFetch.mock.calls.filter(
+          ([endpoint, args]) =>
+            endpoint === addMark && (args as { mark: string }).mark === 'passed',
+        );
       expect(shown().headline.title).not.toBe('Line complete.');
+      expect(passes()).toEqual([]);
       await play(ng5);
       expect(shown().headline.title).toBe('Line complete.');
+      expect(passes()).not.toEqual([]);
     });
 
     it('keeps its guide where starting over leaves its lesson, and into another its line leads to', async () => {
