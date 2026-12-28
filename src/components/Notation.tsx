@@ -18,8 +18,9 @@ import { fonts } from '@/theme/theme';
  */
 export function Notation({ children }: { readonly children: string }) {
   const { notation } = useSettings();
-  if (notation === 'letters') return children;
-  return splitPieceLetters(children).map((part, n) =>
+  const text = breakable(children);
+  if (notation === 'letters') return text;
+  return splitPieceLetters(text).map((part, n) =>
     n % 2 ? (
       <Text key={n} style={styles.piece}>
         {part}
@@ -29,6 +30,13 @@ export function Notation({ children }: { readonly children: string }) {
     ),
   );
 }
+
+/**
+ * `text`, with room for a line to break before "...Ne4". Android never breaks one before a full
+ * stop, even after a space, so in a narrow box it split the word before it: "wit|h ...Ne4".
+ */
+const breakable = (text: string) =>
+  process.env.EXPO_OS === 'web' ? text : text.replaceAll(' ...', ' \u200b...');
 
 const styles = StyleSheet.create({
   piece: {
