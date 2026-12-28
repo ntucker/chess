@@ -72,9 +72,11 @@ export interface IndexEntry extends Pick<Lesson, 'title' | 'side' | 'sources'> {
   /** Where the opening list shows it, for a lesson that names one (`Lesson.branchOf`). */
   readonly branchOf?: BranchPlace;
   /**
-   * The `positionHash` of each position within `EARLY_PLIES` moves of the
-   * start that its guide has moves for, past those where the openings are
-   * picked: a game that gets to one by another order is in this guide too (`guidesOf`).
+   * The `positionHash` of each early position that its guide has moves for: one
+   * a guide of its side gets to within `EARLY_PLIES` moves of the start, or a
+   * move off the lines that pick a lesson. A game that gets to one by another
+   * order is in this guide too (`guidesOf`). Every lesson of the side that has
+   * moves for one lists it, so a game leaves no guide that goes on there.
    */
   readonly early: readonly string[];
   /**
@@ -150,10 +152,12 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
     lessons.map((lesson) => [lesson, variationLines(lesson, lines.get(lesson)!)]),
   );
   const early = new Map(
-    lessons.map((lesson) => {
-      const ofSide = lessons.filter(({ side }) => side === lesson.side);
-      const picks = ofSide.flatMap((other) => lines.get(other)!);
-      return [lesson, earlyPositions(lesson, picks)];
+    (['white', 'black'] as const).flatMap((side) => {
+      const ofSide = lessons.filter((lesson) => lesson.side === side);
+      return earlyPositions(
+        ofSide,
+        ofSide.flatMap((lesson) => lines.get(lesson)!),
+      );
     }),
   );
   return Object.fromEntries(
@@ -184,9 +188,24 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
   );
 }
 
-/** `IndexEntry.early` for `lesson`; `picks` are the lines that pick the lessons of its side. */
-function earlyPositions(lesson: Lesson, picks: readonly Uci[][]): string[] {
+/** `IndexEntry.early` for each of `lessons`, those of one side, which `picks` are the lines that pick. */
+function earlyPositions(
+  lessons: readonly Lesson[],
+  picks: readonly Uci[][],
+): (readonly [Lesson, readonly string[]])[] {
   const picking = new Set(picks.flatMap((line) => lineKeys(line).slice(0, -1)));
+  // A move off the lines that pick a lesson, however late: 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.d3, the Italian.
+  const early = new Set([...picking].flatMap(nextPositions));
+  for (const lesson of lessons) for (const key of firstPositions(lesson)) early.add(key);
+  const listed = [...early].filter((key) => !picking.has(key));
+  return lessons.map((lesson) => {
+    const covered = listed.filter((key) => entryWithMoves(lesson, key));
+    return [lesson, covered.map(positionHash).sort()];
+  });
+}
+
+/** The positions `lesson`'s guide has moves for within `EARLY_PLIES` moves of the start. */
+function firstPositions(lesson: Lesson): ReadonlySet<PositionKey> {
   const found = new Set<PositionKey>();
   let reached = new Set([positionKey(parsePosition(lesson.start)!)]);
   for (let ply = 0; ply <= EARLY_PLIES; ply++) {
@@ -201,14 +220,7 @@ function earlyPositions(lesson: Lesson, picks: readonly Uci[][]): string[] {
     }
     reached = next;
   }
-  // A move off the lines that pick a lesson, however late: 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.d3, the Italian.
-  for (const key of [...picking].flatMap(nextPositions)) {
-    if (entryWithMoves(lesson, key)) found.add(key);
-  }
-  return [...found]
-    .filter((key) => !picking.has(key))
-    .map(positionHash)
-    .sort();
+  return found;
 }
 
 /**

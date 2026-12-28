@@ -603,6 +603,16 @@ describe('guidesOf', () => {
     expect(guides(index, 'white', ...MEETING_LINE)).toEqual(['boden-kieseritzky 0', 'italian 7']);
   });
 
+  it('stays in a guide that gets late to a position another has early', () => {
+    // 2.Bd2 takes two moves more to 2.Bf4 Nf6.
+    const slow = ['d4', 'd5', 'Bd2', 'Nf6', 'Bg5', 'Ng8', 'Bf4', 'Nf6', 'Nf3'];
+    const index = lessonIndex([
+      guideLesson('fast', 'white', ['d4', 'd5', 'Bf4', 'Nf6', 'e3']),
+      guideLesson('slow', 'white', slow),
+    ]);
+    expect(guides(index, 'white', ...slow)).toEqual(['slow 0']);
+  });
+
   it('picks a lesson whose position the first moves reach by no line of it', () => {
     const french = guideLesson('french', 'black', ['e4', 'e6', 'd4', 'd5']);
     const index = lessonIndex([french, FIXTURE_LESSONS.slav, FIXTURE_LESSONS['anti-london']]);
