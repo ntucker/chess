@@ -13,12 +13,18 @@ export const inTurn = <T>(name: string, work: () => Promise<T>): Promise<T> =>
     ? (navigator.locks.request(name, work) as Promise<T>)
     : afterOthers(name, work);
 
-/** The last work given for each name, where there are no locks: a phone, whose app has no tabs. */
-const last = new Map<string, Promise<unknown>>();
+/** The end of the last work given for each name, where there are no locks: a phone, whose app has no tabs. */
+const last = new Map<string, Promise<void>>();
 
 function afterOthers<T>(name: string, work: () => Promise<T>): Promise<T> {
-  // Whether the one before it worked out is its own caller's to know.
-  const mine = (last.get(name) ?? Promise.resolve()).then(work, work);
-  last.set(name, mine);
+  const mine = (last.get(name) ?? Promise.resolve()).then(work);
+  // Only that it ended, so what it brought isn't kept for the next.
+  last.set(
+    name,
+    mine.then(
+      () => {},
+      () => {},
+    ),
+  );
   return mine;
 }

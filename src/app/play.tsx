@@ -46,7 +46,11 @@ export default function PlayScreen() {
   });
   const { moves, ply, current, thinking, goto } = game;
   const rivalColor = opposite(playerColor);
-  const plays = [profile && theirMoves(profile, rivalColor, moves), described.lead].filter(Boolean);
+  const person = profile && {
+    name: profile.name,
+    whose: theirMoves(profile, rivalColor, moves),
+  };
+  const plays = person ? `${person.whose} ${described.lead}` : described.lead;
   // Not `game`, which changes every move, so `newGame` and the header's restart don't either.
   const restart = game.newGame;
   const review = reviewHref(moves, playerColor);
@@ -65,8 +69,8 @@ export default function PlayScreen() {
           game={game}
           lastMover={game.lastMover}
           rival={{
-            name: profile?.name ?? described.name,
-            detail: `${colorName(rivalColor)} · ${plays.join(' ').toLowerCase()}`,
+            name: (person ?? described).name,
+            detail: `${colorName(rivalColor)} · ${plays.toLowerCase()}`,
             detailControl: <OpponentPicker />,
             download: opponentDownload,
           }}
@@ -98,6 +102,7 @@ export default function PlayScreen() {
             viewing={game.atLatest ? undefined : ply}
             total={moves.length}
             opponent={opponent}
+            person={person}
             lastMover={game.lastMover}
             thinking={thinking}
             error={game.error}

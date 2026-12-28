@@ -51,11 +51,25 @@ const savedUnder = (key: string) => parseProfile(readStorage(key) ?? '');
 
 const saved = (id: ProfileId) => savedUnder(keyOf(id));
 
-/** Keeps `profile` on the device, and answers with it. */
-const save = (profile: ProfileGames) => {
-  writeStorage(keyOf(profile), profileText(profile));
-  return profile;
-};
+/**
+ * Keeps on the device what `change` makes of `id`'s games there now, and
+ * answers with it: nobody, when they are not kept and it adds nobody. One
+ * change at a time in all tabs, so none writes over another's, or brings back
+ * a person another removes.
+ */
+const update = (
+  id: ProfileId,
+  change: (now: ProfileGames | undefined) => ProfileGames | undefined,
+) =>
+  changing(id, () => {
+    const now = saved(id);
+    const next = change(now);
+    if (next && next !== now) writeStorage(keyOf(id), profileText(next));
+    return next;
+  });
+
+const changing = <T>(id: ProfileId, work: () => T) =>
+  inTurn(`${keyOf(id)} change`, async () => work());
 
 /**
  * `id` with their games on the device: none at first, which starts keeping
@@ -65,16 +79,15 @@ const save = (profile: ProfileGames) => {
  * const profile = useDLE(getProfile, { site: 'lichess', name: 'erik' }).data;
  * ```
  */
-export const getProfile = new Endpoint(async (id: ProfileId) => saved(id) ?? save(newProfile(id)), {
-  schema: Profile,
-  name: 'getProfile',
-  dataExpiryLength: Infinity,
-});
+export const getProfile = new Endpoint(
+  async (id: ProfileId) => saved(id) ?? update(id, (now) => now ?? newProfile(id)),
+  { schema: Profile, name: 'getProfile', dataExpiryLength: Infinity },
+);
 
 /** Takes `id`'s games off the device. */
 export const forgetProfile = new Endpoint(
   async (id: ProfileId) => {
-    clearStorage(keyOf(id));
+    await changing(id, () => clearStorage(keyOf(id)));
     return id;
   },
   { schema: new Invalidate(Profile), sideEffect: true, name: 'forgetProfile' },
@@ -82,11 +95,14 @@ export const forgetProfile = new Endpoint(
 
 /** Asks for `GAMES_STEP` more of `id`'s older games, up to `MOST_GAMES`, which `useProfileLoading` then brings. */
 export const wantMoreGames = new Endpoint(
-  async (id: ProfileId) => {
-    const profile = saved(id) ?? newProfile(id);
-    return save({ ...profile, wanted: Math.min(profile.games.length + GAMES_STEP, MOST_GAMES) });
-  },
-  { schema: Profile, sideEffect: true, name: 'wantMoreGames' },
+  async (id: ProfileId) =>
+    listOf(
+      await update(
+        id,
+        (now) => now && { ...now, wanted: Math.min(now.games.length + GAMES_STEP, MOST_GAMES) },
+      ),
+    ),
+  { schema: [Profile], sideEffect: true, name: 'wantMoreGames' },
 );
 
 /**
@@ -120,9 +136,10 @@ const loadProfilePage = new Endpoint(
       const before = saved(id);
       if (!isNext(before, ask)) return listOf(before);
       const page = await askGames(id, ask);
-      // As kept now: they may have been forgotten meanwhile, or added again.
-      const now = saved(id);
-      return listOf(isNext(now, ask) ? save(withPage(now, ask, page, Date.now())) : now);
+      // They may have been forgotten meanwhile, or added again.
+      return listOf(
+        await update(id, (now) => (isNext(now, ask) ? withPage(now, ask, page, Date.now()) : now)),
+      );
     }),
   {
     // In a list, since for a lone Profile the store would answer with the one it

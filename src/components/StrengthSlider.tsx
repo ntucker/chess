@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { describeOpponent, type Opponent, OPPONENT_PRESETS, OPPONENTS } from '@/opponent/opponent';
+import { profileKey } from '@/profile/profile';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { fonts } from '@/theme/theme';
 
@@ -64,6 +65,8 @@ export function OpponentStrength() {
   const dispatch = useSettingsDispatch();
   return (
     <StrengthSlider
+      // Each person has a strength of theirs, whose stop it keeps (`kept`).
+      key={profile && profileKey(profile)}
       heading={profile ? BEYOND_THEIR_GAMES : 'Opponent strength'}
       value={opponent}
       onChoose={(choice) => dispatch({ type: 'chosen', choice: { opponent: choice } })}

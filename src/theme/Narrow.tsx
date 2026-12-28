@@ -220,6 +220,9 @@ function NativePanel({ part, style, children }: NarrowScrollProps) {
       contentContainerStyle={narrow && (fades ? FADED : FILLS)}
       scrollEnabled={narrow}
       nestedScrollEnabled
+      // Around a sheet opened in it too, though not on screen, it hears the
+      // sheet's taps: one with the keyboard up presses what it lands on.
+      keyboardShouldPersistTaps="handled"
       fadingEdgeLength={fades ? FADING_EDGE : 0}
       {...scrollProps}
       // A card appearing in the head above a pane in it pushes the pane down.

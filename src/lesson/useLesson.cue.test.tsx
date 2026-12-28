@@ -5,6 +5,8 @@ import { createRoot, type Root } from 'test-renderer';
 import { haptic } from '@/components/haptics';
 import { gameReducer, startGame } from '@/game/game';
 import { readPositionKey, sanToUci } from '@/game/replay';
+import { newProfile, type ProfileGames } from '@/profile/profile';
+import { positionHash } from '@/progress/progress';
 import { LessonIndexContext } from '@/resources/lesson';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
@@ -30,6 +32,9 @@ jest.mock('@/resources/opponent', () => ({
     reply: () => Promise.reject(new Error('No engine in tests')),
   }),
 }));
+// The person who plays the opponent, once a test chooses one.
+let mockProfile: ProfileGames | undefined;
+jest.mock('@/resources/profiles', () => ({ useProfile: () => mockProfile }));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
 jest.mock('@/components/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@data-client/react', () => mockStandIns().dataClient(() => ({ fetch: async () => {} })));
@@ -92,6 +97,7 @@ afterEach(async () => {
   root = undefined;
   renders.length = 0;
   jest.mocked(haptic).mockClear();
+  mockProfile = undefined;
 });
 
 describe('useLesson at a cue', () => {
@@ -111,6 +117,27 @@ describe('useLesson at a cue', () => {
     // trap, no longer the cue's own mistake, shows on its card.
     expect(lesson().guidance.acts).toMatchObject({ replied: false, payoff: 'ahead' });
     expect(lesson().guidance.trapIn).toBe('card');
+  });
+
+  it('plays the payoff before the moves of the person chosen, who then plays on', async () => {
+    // Ned answers 5...c6 with 6.a3, not the line's 6.Bc4, and 5...a6 with 6.h3.
+    const game = (reply: string, answer: string) => {
+      const moves = [...CUE, at(reply), answer];
+      const movedIn = lineKeys(moves).flatMap((key, ply) => (ply % 2 ? [] : [positionHash(key)]));
+      return { at: 0, side: 'white' as const, moves, movedIn };
+    };
+    mockProfile = {
+      ...newProfile({ site: 'lichess', name: 'Ned' }),
+      games: [game('c6', 'a2a3'), game('a6', 'h2h3')],
+    };
+    await atCue();
+    await play('c6');
+    await replyTime();
+    expect(lesson().game.moves.at(-1)).toBe(BERLIN_BC4);
+    await act(async () => lesson().game.goto(9));
+    await play('a6');
+    await replyTime();
+    expect(lesson().game.moves.at(-1)).toBe('h2h3');
   });
 
   it('holds nothing at a move off the line: the opponent answers, and the acts end', async () => {

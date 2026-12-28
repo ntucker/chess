@@ -36,11 +36,13 @@ type PickPlayed = (
 export const profileOpponent = (
   profile: ProfileGames,
   beyond: GameOpponent,
-  pick: PickPlayed = freshReply,
+  pick?: PickPlayed,
 ): GameOpponent => ({
-  // Another once their first games load, so a reply the engine is still making
-  // for want of them is asked for again; more games don't ask again.
-  id: `${profileKey(profile)}:${profile.games.length ? '' : 'no games:'}${beyond.id}`,
+  // Another once their first games load, or as Practice starts or ends, so a
+  // reply still on its way is asked for again; more games don't ask again.
+  id: [profileKey(profile), !profile.games.length && 'no games', pick && 'picked', beyond.id]
+    .filter(Boolean)
+    .join(':'),
   name: profile.name,
   reply: async (line) => {
     const keys = lineKeys(line);
@@ -49,7 +51,7 @@ export const profileOpponent = (
       ...played,
       next: positionKey(playUnchecked(readPositionKey(key)!, played.uci)),
     }));
-    return pick(replies, keys, line)?.uci ?? beyond.reply(line);
+    return (pick ?? freshReply)(replies, keys, line)?.uci ?? beyond.reply(line);
   },
 });
 
@@ -88,19 +90,21 @@ export function leastMet(): (person: ProfileId) => PickPlayed {
 
 /** `leastMet`'s pick for one person. */
 function leastMetOf(): PickPlayed {
-  const met = new Map<PositionKey, number>();
+  // By the position a move is played from: another order of moves can lead to the same one.
+  const met = new Map<string, number>();
   const answered = new WeakMap<readonly string[], PlayedReply>();
   return (replies, keys, line) => {
     const answer = answered.get(line);
     if (answer) return answer;
-    const timesMet = ({ next }: PlayedReply) => met.get(next) ?? 0;
+    const moveKey = ({ uci }: PlayedReply) => `${keys.at(-1)} ${uci}`;
+    const timesMet = (reply: PlayedReply) => met.get(moveKey(reply)) ?? 0;
     // A stable sort, so of two met as often the most played comes first.
     const pick = freshReply(
       [...replies].sort((a, b) => timesMet(a) - timesMet(b)),
       keys,
     );
     if (pick) {
-      met.set(pick.next, timesMet(pick) + 1);
+      met.set(moveKey(pick), timesMet(pick) + 1);
       answered.set(line, pick);
     }
     return pick;

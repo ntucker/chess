@@ -149,6 +149,19 @@ describe('ProfileChoice', () => {
     expect(settings().opponent).toBe(1500);
   });
 
+  it("offers a person's own strength again, whichever was open before", async () => {
+    pages = [() => answered(pgns(5).join(''))];
+    const thumb = () => popover()!.querySelector('[role="slider"]')!;
+    const key = (name: string) =>
+      act(async () =>
+        thumb().dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })),
+      );
+    await pickNed();
+    await key('ArrowRight');
+    await key('ArrowLeft');
+    expect(thumb().getAttribute('aria-valuetext')).toBe('1400');
+  });
+
   it('says why loading stopped, and goes on from there', async () => {
     pages = [
       () => answered(pgns(100).join('')),
@@ -183,6 +196,52 @@ describe('ProfileChoice', () => {
     const event = new StorageEvent('storage', { key: 'profile/lichess/ned' });
     await act(async () => window.dispatchEvent(event));
     expect(popover()!.textContent).toContain('10 games');
+  });
+
+  describe('beside another tab', () => {
+    const KEY = 'profile/lichess/ned';
+    /** Ends the turn each lock is held for, by its name. */
+    const ends = new Map<string, Promise<unknown>>();
+    const request = <T,>(name: string, work: () => Promise<T>) => {
+      const mine = (ends.get(name) ?? Promise.resolve()).then(work);
+      ends.set(name, mine);
+      return mine;
+    };
+    beforeEach(() => {
+      Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
+    });
+    afterEach(() => {
+      delete (navigator as { locks?: unknown }).locks;
+      ends.clear();
+    });
+
+    /** Brings Ned's first games as the other tab is in the middle of a change to them, made by `change`. */
+    async function whileChanging(change: () => void) {
+      let answer = (_: Response) => {};
+      pages = [() => new Promise((resolve) => (answer = resolve))];
+      await pickNed();
+      let done = () => {};
+      void request(`${KEY} change`, () => new Promise<void>((resolve) => (done = resolve)));
+      await act(async () => answer(answered(pgns(5).join(''))));
+      await pass(100);
+      expect(saved()!.games).toHaveLength(0);
+      change();
+      await act(async () => done());
+      await pass(100);
+    }
+
+    it('brings back no one the other removes', async () => {
+      await whileChanging(() => localStorage.removeItem(KEY));
+      expect(saved()).toBeUndefined();
+    });
+
+    it('keeps how many games the other asks for', async () => {
+      await whileChanging(() =>
+        localStorage.setItem(KEY, profileText({ ...saved()!, wanted: 1000 })),
+      );
+      expect(saved()).toMatchObject({ wanted: 1000 });
+      expect(saved()!.games).toHaveLength(5);
+    });
   });
 
   it('keeps the focus on the choice when what had it goes away', async () => {

@@ -397,7 +397,7 @@ export function useLessonScreen({
     title: lesson.title,
     names,
     rival: colorName(rival),
-    engine: described.name,
+    engine: replier?.name ?? described.name,
     replying: game.replying,
     viewing: !game.atLatest,
     auto,

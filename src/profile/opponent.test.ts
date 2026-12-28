@@ -100,6 +100,32 @@ describe('profileOpponent', () => {
     expect(await run(uciLine('d4'))).toBe('h2h3');
   });
 
+  it('meets each of their moves, also where two of them lead to one position', async () => {
+    const start = ['e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'Nf3'];
+    const games = profileOf(
+      ...Array.from({ length: 4 }, () => game('black', ...start, 'e6', 'Be2', 'c5')),
+      ...Array.from({ length: 2 }, () => game('black', ...start, 'c5', 'Be2', 'e6')),
+      game('black', ...start, 'c5', 'Be2', 'Nc6'),
+    );
+    const pick = leastMet()(games);
+    const run = (...sans: string[]) =>
+      profileOpponent(games, engine(), pick).reply(uciLine(...start, ...sans));
+    // Their two fourth moves in turn, with 5.Be2 after each: 4...e6 5.Be2 c5 comes
+    // to the position of 4...c5 5.Be2 e6, which is still to be met.
+    expect(await run()).toBe('e7e6');
+    expect(await run('e6', 'Be2')).toBe('c6c5');
+    expect(await run()).toBe('c6c5');
+    expect(await run('c5', 'Be2')).toBe('e7e6');
+    expect(await run('c5', 'Be2')).toBe('b8c6');
+  });
+
+  it('is asked again as Practice starts, which picks another way', () => {
+    const ned = profileOf(game('black', 'e4', 'e5'));
+    const id = (pick?: ReturnType<ReturnType<typeof leastMet>>) =>
+      profileOpponent(ned, engine(), pick).id;
+    expect(id(leastMet()(ned))).not.toBe(id());
+  });
+
   it('is asked again as their first games load, and not for more', () => {
     const id = (...games: ProfileGame[]) => profileOpponent(profileOf(...games), engine()).id;
     const e5 = game('black', 'e4', 'e5');

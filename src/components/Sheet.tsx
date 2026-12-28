@@ -1,5 +1,6 @@
 import { Dialog, Inline } from '@reactive/silk-native';
-import { type ReactNode, useEffect, useEffectEvent } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useSyncExternalStore } from 'react';
+import { Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
@@ -77,12 +78,27 @@ export function Sheet({ open, title, aside, onClose, children }: Props) {
 }
 
 /**
- * The bottom safe-area inset on native (Android's navigation bar), where the
- * app is edge-to-edge and the sheet runs to the screen's bottom edge under it,
- * so the sheet's padding (0 in STYLES) takes the inset instead. The web's sheet
- * ends above the browser's bars.
+ * What covers the sheet's foot on native: Android's navigation bar, and the
+ * keyboard over it. The app is edge-to-edge, so the sheet runs to the screen's
+ * bottom edge under both, and its padding (0 in STYLES) takes their height
+ * instead. The web's sheet ends above the browser's bars.
  */
-const useBottomInset = process.env.EXPO_OS === 'web' ? () => 0 : () => useSafeAreaInsets().bottom;
+const useBottomInset =
+  process.env.EXPO_OS === 'web' ? () => 0 : () => useSafeAreaInsets().bottom + useKeyboardHeight();
+
+/** How far the keyboard rises above the navigation bar, 0 while it is down. */
+const useKeyboardHeight = () => useSyncExternalStore(onKeyboard, keyboardHeight);
+
+const keyboardHeight = () => Keyboard.metrics()?.height ?? 0;
+
+function onKeyboard(changed: () => void) {
+  const shown = Keyboard.addListener('keyboardDidShow', changed);
+  const hidden = Keyboard.addListener('keyboardDidHide', changed);
+  return () => {
+    shown.remove();
+    hidden.remove();
+  };
+}
 
 /** Space inside the sheet: Silk's step 5. */
 const INSET = themes.dark.semantic.space[5];
