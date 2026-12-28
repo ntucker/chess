@@ -283,21 +283,22 @@ describe('estimatedSetup and withMeasure', () => {
   it("says whether its trap rests on one of a person's games, as its number does", () => {
     const [bg5] = setup!.mistakes;
     const played = (n: number) => ({ ...bg5, share: n / 3, ofGames: 3 });
-    /** A set-up's Trapped and the mark its guide and row have of it, also once the device kept it. */
+    /** A set-up's Trapped, its Gain and the mark its guide and row have, also once the device kept it. */
     const says = (saved: SavedSetup) => {
       const [read] = parseSavedSetups(savedSetupsText({ stafford: [saved] })).stafford;
       const all = [saved, read].map((each) => [
         each.trapped,
+        each.gain,
         savedOutline(each).once,
         savedGuide(each).once,
       ]);
       expect(all[1]).toEqual(all[0]);
-      expect(all[0][1]).toBe(all[0][2]);
-      return all[0].slice(0, 2);
+      expect(all[0][2]).toBe(all[0][3]);
+      return all[0].slice(0, 3);
     };
     const [once, twice] = [
-      { ...setup!, trapped: 0.333, trappedOnce: true as const, mistakes: [played(1)] },
-      { ...setup!, trapped: 0.667 },
+      { ...setup!, trapped: 0.333, trappedOnce: true as const, gain: 0.4, mistakes: [played(1)] },
+      { ...setup!, trapped: 0.667, gain: 0.5 },
     ];
     // The full searches find 6.h3 a mistake too: until they are done, Trapped is the estimate's.
     const reply = { ...bg5, weight: 0.5, then: { end: { kind: 'won', score: 0.9 } } } as const;
@@ -306,16 +307,21 @@ describe('estimatedSetup and withMeasure', () => {
     const walking = withMeasure(seed, { walked, whole: false });
     expect(walking.lines).toHaveLength(2);
     expect([seed, walking].map(says)).toEqual([
-      [0.333, true],
-      [0.333, true],
+      [0.333, 0.4, true],
+      [0.333, 0.4, true],
     ]);
     expect(says(withMeasure(walking, { setup: twice, walked, whole: true }))).toEqual([
       0.667,
+      0.5,
       undefined,
     ]);
     const other = estimatedSetup(from, twice, NED);
-    expect(says(other)).toEqual([0.667, undefined]);
-    expect(says(withMeasure(other, { setup: once, walked, whole: true }))).toEqual([0.333, true]);
+    expect(says(other)).toEqual([0.667, 0.5, undefined]);
+    expect(says(withMeasure(other, { setup: once, walked, whole: true }))).toEqual([
+      0.333,
+      0.4,
+      true,
+    ]);
   });
 
   it("keeps the count behind a person's share", () => {

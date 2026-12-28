@@ -266,19 +266,28 @@ describe('trapOdds', () => {
       expect([round(chance), rests]).toEqual([0.111, undefined]);
     }
     expect(after([reply(NC6, 'Bb5', 1), ...once]).once).toBe(true);
-    // As often but for rounding: the trap told is the one the move named leads to.
-    const a6 = [choice(afterBb5, 'a6'), { ...reply(afterA6, 'Bxc6', 1 / 103, 'A'), once: true }];
-    const nf6 = [
-      choice(afterBb5, 'Nf6'),
-      reply([...afterBb5, 'Nf6'], 'O-O', 1 / 309, 'C'),
-      reply([...afterBb5, 'Nf6'], 'd3', 2 / 309, 'C'),
+    // As often but for rounding: the trap told is the one the move named leads to, and the other
+    // way, without that game, still counts.
+    const a6 = (share: number) => [
+      choice(afterBb5, 'a6'),
+      { ...reply(afterA6, 'Bxc6', share, 'A'), once: true },
     ];
-    for (const choices of [
-      [...a6, ...nf6],
-      [...nf6, ...a6],
-    ]) {
-      const { next, traps, once: rests } = after([reply(NC6, 'Bb5', 1), ...choices]);
-      expect([next, traps.map(({ name }) => name), rests]).toEqual(['...Nf6', ['C'], undefined]);
+    const nf6 = (games: number) => [
+      choice(afterBb5, 'Nf6'),
+      reply([...afterBb5, 'Nf6'], 'O-O', 1 / games, 'C'),
+      reply([...afterBb5, 'Nf6'], 'd3', 2 / games, 'C'),
+    ];
+    for (const [one, other, told] of [
+      [a6(1 / 103), nf6(309), ['...Nf6', ['C']]],
+      [a6(1 / 123), nf6(369), ['...a6', ['A']]],
+    ] as const) {
+      for (const choices of [
+        [...one, ...other],
+        [...other, ...one],
+      ]) {
+        const { next, traps, once: rests } = after([reply(NC6, 'Bb5', 1), ...choices]);
+        expect([next, traps.map(({ name }) => name), rests]).toEqual([...told, undefined]);
+      }
     }
     // A reply nobody plays changes nothing.
     const none = [reply(NC6, 'd4', 0, 'A'), reply(afterA6, 'Bxc6', 0.5, 'A')];

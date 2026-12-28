@@ -386,10 +386,11 @@ export function outlineOf(
 }
 
 /**
- * Whether every line of `lines`, a lesson's, that traps goes through one
- * move a person played once; `undefined` where none that is played traps. A line traps where it ends in the learner's favor, as its Trapped
- * share counts them: not at a mistake whose line stays open. Example: they were
- * there twice and fell for it once, so only that game says they do.
+ * Whether every line of `lines`, a lesson's, that traps goes through one move
+ * a person played once; `undefined` where none that is played traps. A line
+ * traps where it ends in the learner's favor, as its Trapped share counts them:
+ * not at a mistake whose line stays open. Example: they were there twice and
+ * fell for it once, so only that game says they do.
  */
 export function trapOnce(lines: GuideLines): boolean | undefined {
   let found: boolean | undefined;

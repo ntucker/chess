@@ -40,8 +40,9 @@ export function join<K>(flows: Map<K, Flow>, key: K, flow: Flow) {
  * (`goalOf` a move that counts, none for any other), where the punishing side
  * plays its best move for one each time: the first listed of equals. Others
  * as good, but for rounding, only show that a single game isn't needed
- * (`Flow.once`), so they get there with a share of 0. `movesAt` gives a position's moves, and `worth` is
- * the chances' (`steeredChances`), which counts the same moves.
+ * (`Flow.once`), so they get there with a share of 0. `movesAt` gives a
+ * position's moves, and `worth` is the chances' (`steeredChances`), which counts
+ * the same moves.
  */
 export function flowsInto<M extends Move, Goal extends NonNullable<unknown>>(
   from: PositionKey,
