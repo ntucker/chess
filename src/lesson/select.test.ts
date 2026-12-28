@@ -90,26 +90,21 @@ describe('candidates', () => {
 
   /** The sample taught to White, whose move `key` is: only the learner has book moves. */
   const forWhite: Lesson = { ...SAMPLE, side: 'white' };
+  /** Its first moves as book moves with these risks, in the file's order. */
+  const rated = (risks: readonly (Risk | undefined)[]) =>
+    withMoves(forWhite, key, (moves) =>
+      moves.map((move, i) => ({ ...move, book: i < risks.length, risk: risks[i] })),
+    );
 
   it('goes by the games where the study leaves a book move unrated, and among equal risks', () => {
-    const rated = (risks: readonly (Risk | undefined)[]) =>
-      withMoves(forWhite, key, (moves) =>
-        moves.map((move, i) => ({ ...move, book: i < risks.length, risk: risks[i] })),
-      );
     expect(ucis(rated(['sharp', 'safe']), key, 2)[0]).toBe('e4d5');
     expect(ucis(rated(['safe', undefined]), key, 0)[0]).toBe('e4d5');
     expect(ucis(rated(['safe', 'safe']), key, 0)[0]).toBe('e4d5');
   });
 
   it('lists the safer of two rated book moves first without a band', () => {
-    const lesson = withMoves(forWhite, key, (moves) =>
-      moves.map((move, i) => ({
-        ...move,
-        book: i < 2,
-        risk: (['sharp', 'safe'] as const)[i],
-      })),
-    );
-    expect(ucis(lesson, key, undefined)).toEqual(['e4d5', 'e4e5', 'b1c3', 'b1d2']);
+    const byRisk = ['e4d5', 'e4e5', 'b1c3', 'b1d2'];
+    expect(ucis(rated(['sharp', 'safe']), key, undefined)).toEqual(byRisk);
   });
 
   it('goes by the games where fewer than two book moves are rated', () => {
