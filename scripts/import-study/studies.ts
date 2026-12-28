@@ -63,9 +63,9 @@ export interface StudySource {
    * where it starts (`Comment.trapStart`).
    */
   readonly trapStarts?: Readonly<Record<string, string>>;
-  /** Side lines the study plays that the lesson leaves out (`withoutLines`), by their moves in SAN from the start. */
+  /** Side lines the study plays that the lesson leaves out (`withoutLines`), by their moves in SAN from the start, without + or #. */
   readonly leave?: readonly string[];
-  /** Comments the lesson leaves out (`withoutComments`), each by the moves in SAN from the start to the one it is on. */
+  /** Comments the lesson leaves out (`withoutComments`), each by the moves to the one it is on, written as in `leave`. */
   readonly unsaid?: readonly string[];
 }
 
@@ -2368,6 +2368,16 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         },
         ...onlyChapters(RAIDMAX_TENNISON_CHAPTERS),
         replays: true,
+        unsaid: [
+          // Counts five replies, where the lesson answers eight.
+          'e4 d5 Nf3 dxe4 Ng5',
+          // Announces 5.Qe2, where the lesson plays 5.d3.
+          'e4 d5 Nf3 dxe4 Ng5 Bf5 Nc3 Nf6',
+          // Says Black can't guard both b7 and the bishop; 6...Qc8 does.
+          'e4 d5 Nf3 dxe4 Ng5 Bf5 Nc3 Nf6 d3 exd3 Qf3',
+          // "Only best move", which the model took for a capture.
+          'e4 d5 Nf3 dxe4 Ng5 Qd5 d3 exd3 Bxd3 Qe5 Be3 Qxb2 Nd2 Nc6 O-O Nf6 Nc4 Qc3',
+        ],
       },
       {
         study: 'dI0gYVDA',
@@ -2377,6 +2387,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           url: 'https://lichess.org/study/dI0gYVDA',
         },
         ...onlyChapters(PLSLETMEBE_TENNISON_CHAPTERS),
+        // Garbled: 3.Ne5 would be "harder to play with Ne7".
+        unsaid: ['e4 d5 Nf3 dxe4 Ng5'],
       },
       {
         study: 'G9DtqU7Z',
@@ -2404,6 +2416,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         chapters: () => true,
         // An aside on another opening.
         leave: ['e4 e6'],
+        // Only that the knight is on g5.
+        unsaid: ['e4 d5 Nf3 dxe4 Ng5'],
         ...NAMES_NO_LINE,
       },
       clubReplies('tennison-replies', 'Tennison Gambit'),
@@ -2508,6 +2522,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           url: 'https://lichess.org/study/aRy34SSg',
         },
         ...onlyChapters(SNANDOR_BLACKMAR_CHAPTERS),
+        // It names the wrong square for the fork: c2 instead of c7.
+        unsaid: ['d4 d5 e4 dxe4 Nc3 Nf6 f3 e5 dxe5 Qxd1 Kxd1 Nfd7 Nd5 Na6 Bxa6'],
       },
       {
         study: 'KqQ70LZw',
@@ -2528,7 +2544,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           url: 'https://lichess.org/study/3Jro9JCA',
         },
         ...onlyChapters(ANACAMPSEROTE_BLACKMAR_CHAPTERS),
-        // Only 2...d5 is answered there, which few games play, yet 1...Nc6 would pick the lesson.
+        // It answers only 2...d5 there, which few games play, yet the app would open this lesson at 1...Nc6.
         leave: ['e4 Nc6'],
       },
       {

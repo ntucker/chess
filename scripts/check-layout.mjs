@@ -349,9 +349,10 @@ function measureWide({ moveRow, fade }) {
   const box = (element) => element?.getBoundingClientRect();
   const part = (name) => document.querySelector(`[data-narrow='${name}']`);
   const scrolls = (element) => ['auto', 'scroll'].includes(getComputedStyle(element).overflowY);
-  const rows = [...document.querySelectorAll('[role=button][aria-label]')].filter((row) =>
-    new RegExp(moveRow).test(row.getAttribute('aria-label')),
-  );
+  // A row is the box around its move's button, since the line that opens its traps is outside that.
+  const rows = [...document.querySelectorAll('[role=button][aria-label]')]
+    .filter((button) => new RegExp(moveRow).test(button.getAttribute('aria-label')))
+    .map((button) => button.parentElement);
   let pane = rows[0]?.parentElement;
   while (pane && !scrolls(pane)) pane = pane.parentElement;
   const shown = pane && box(pane);

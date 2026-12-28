@@ -104,8 +104,21 @@ describe('lessonRows', () => {
   });
 
   it("previews a guided row as its guide's cause, with its idea, not as the likeliest mistake", () => {
-    const { setups } = lessonOpportunities(GUIDED, BAND, BOARD);
-    const rows = rowsOf(GUIDED).flatMap((row) => [row, ...row.nested]);
+    // The lesson counts another of a set-up's mistakes far more often than its stored lines do.
+    const key = BC5_KEY;
+    const entry = GUIDED.positions[key];
+    const { mistake: cause } = at(rowsOf(GUIDED), key).setup;
+    const likeliest = entry.moves.find(({ uci, mistake }) => mistake && uci !== cause)!.uci;
+    const moves = entry.moves.map((move) =>
+      move.uci === likeliest ? { ...move, games: move.games!.map(() => 1e6) } : move,
+    );
+    const recounted: Lesson = {
+      ...GUIDED,
+      positions: { ...GUIDED.positions, [key]: { ...entry, games: undefined, moves } },
+    };
+    const { setups } = lessonOpportunities(recounted, BAND, BOARD);
+    expect(setups.find((setup) => setup.key === key)!.cues[0].move.uci).toBe(likeliest);
+    const rows = rowsOf(recounted).flatMap((row) => [row, ...row.nested]);
     const guided = rows.filter(({ outline }) => outline?.cause);
     for (const { setup, outline } of guided)
       expect(setup).toMatchObject({
@@ -113,8 +126,7 @@ describe('lessonRows', () => {
         ...(outline!.idea?.ideas && { ideas: outline!.idea.ideas }),
       });
     expect(guided.some(({ setup }) => setup.ideas)).toBe(true);
-    const likeliest = new Map(setups.map(({ key, cues }) => [key, cues[0].move.uci]));
-    expect(guided.some(({ key, setup }) => setup.mistake !== likeliest.get(key))).toBe(true);
+    expect(guided.find((row) => row.key === key)!.setup.mistake).toBe(cause);
   });
 
   it('marks its set-ups and its mistakes', () => {
