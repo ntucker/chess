@@ -313,10 +313,12 @@ function readLine(
   depth: number,
 ): GuideLine | undefined {
   if (typeof uci !== 'string' || !playMove(pos, uci)) return undefined;
-  if (!isOptionalNumber(share) || !isOptionalNumber(cost) || !isOptionalNumber(ofGames))
-    return undefined;
+  if (!isOptionalNumber(share) || !isOptionalNumber(cost)) return undefined;
   if (best !== undefined && best !== true) return undefined;
   if (estimated !== undefined && estimated !== true) return undefined;
+  if (ofGames !== undefined && !isGames(ofGames)) return undefined;
+  // A person's count is a share of their games, never Maia's estimate.
+  if (ofGames !== undefined && (share === undefined || estimated)) return undefined;
   if (end !== undefined && end !== 'mate' && end !== 'won') return undefined;
   const reply: GuideLine = { uci, share, ofGames, estimated, cost, best, end };
   if (answer === undefined) return then === undefined ? reply : undefined;
@@ -379,6 +381,9 @@ const isNumber = (value: unknown): value is number =>
 
 const isOptionalNumber = (value: unknown): value is number | undefined =>
   value === undefined || isNumber(value);
+
+/** How many games a share is of: at least one. */
+const isGames = (value: unknown): value is number => Number.isInteger(value) && Number(value) > 0;
 
 const isMoves = (value: unknown): value is Uci[] =>
   Array.isArray(value) && value.every((uci) => typeof uci === 'string');

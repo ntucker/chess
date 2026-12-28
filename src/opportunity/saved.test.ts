@@ -157,6 +157,19 @@ describe('parseSavedSetups', () => {
     expect(joined.trapped).toBeCloseTo(0.15);
   });
 
+  it("drops a set-up counting a person's games as no count could, and keeps the rest", () => {
+    const [mistake] = OFF_GUIDE.lines;
+    const counted = (line: object) => ({ ...OFF_GUIDE, lines: [{ ...mistake, ...line }] });
+    const ofNone = counted({ ofGames: 0 });
+    const ofPart = counted({ ofGames: 2.5 });
+    const shareless = counted({ ofGames: 4, share: undefined });
+    const guessed = counted({ ofGames: 4, estimated: true });
+    const once = counted({ ofGames: 4, share: 0.25 });
+    expect(parseSavedSetups(text(2, ofNone, ofPart, shareless, guessed, once))).toEqual({
+      stafford: [once],
+    });
+  });
+
   it('reads another version, or damaged text, as none', () => {
     expect(parseSavedSetups(text(3, OFF_GUIDE))).toEqual({});
     expect(parseSavedSetups(JSON.stringify({ stafford: [OFF_GUIDE] }))).toEqual({});
