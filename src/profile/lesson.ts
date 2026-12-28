@@ -5,6 +5,7 @@
  */
 import type { Chess } from 'chessops/chess';
 
+import { ROUNDING } from '@/analysis/quality';
 import { keyTurn, playUnchecked, positionKey, readPositionKey } from '@/game/replay';
 import { cached } from '@/lesson/cache';
 import type {
@@ -192,8 +193,6 @@ function theirTrapped(lines: SetupNode, bandLines: SetupNode, band: number, won:
   // A list shows none only for exactly 0.
   return share > ROUNDING ? share : 0;
 }
-/** What a sum of shares can be off by, as numbers are stored. */
-const ROUNDING = 1e-9;
 
 /**
  * Turns a share of a set-up's stored lines into what the importer would have
