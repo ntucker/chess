@@ -28,8 +28,8 @@ import type { Uci } from '@/lesson/lesson';
 import { isWayToTrap, type TrapStep } from '@/lesson/opportunityGuide';
 import { rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate, neverPlayed } from '@/lesson/select';
-import { type GameCount, gameCountText } from '@/lesson/share';
-import type { TrapChance, TrapOdds, TrapOption, Trapped } from '@/lesson/trapOdds';
+import { type GameCount, gameCountText, playedOnce } from '@/lesson/share';
+import type { TrapChance, TrapOdds, TrapOption } from '@/lesson/trapOdds';
 import type { LiveShares } from '@/opportunity/walk';
 import { hovers, keyboardFocused } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
@@ -972,7 +972,7 @@ const NAMED = { alone: 5, beside: 2, replies: 3, options: 3 };
  * adds up from, best first. Where the best move depends on the opponent's
  * reply, they are grouped by it, each counted from there on. Of those that
  * rest on a move played once, only the outermost is marked: the row's own
- * mark, or a heading's, covers what it adds up from.
+ * mark, a reply's or a heading's covers all under it.
  */
 function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words: TrapWords }) {
   const { next, branches, more } = odds;
@@ -981,7 +981,7 @@ function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words:
       <View style={STATIC.opened}>
         <View>
           {next ? <OptionHead move={next} chance={odds.chance} words={words} /> : null}
-          <NamedTraps trapped={odds} most={NAMED.alone} />
+          <NamedTraps traps={odds.traps} most={NAMED.alone} covered={odds.once} />
         </View>
       </View>
     );
@@ -989,25 +989,32 @@ function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words:
   const shown = branches.slice(0, NAMED.replies);
   return (
     <View style={STATIC.opened}>
-      {shown.map(({ reply, options }) => (
-        <View key={reply?.move ?? ''} style={STATIC.branch}>
-          {reply ? (
-            <View style={STATIC.reply}>
-              <Text role="caption" tone="secondary" style={STATIC.shrinks}>
-                <Notation>{words.after(reply)}</Notation>
-              </Text>
-              {odds.once ? null : <OnceMark played={reply} />}
-            </View>
-          ) : null}
-          {options.slice(0, NAMED.options).map((option) => (
-            <View key={option.move ?? ''} style={reply && STATIC.trap}>
-              <OptionHead {...option} once={!odds.once && option.once} words={words} />
-              <NamedTraps trapped={option} most={NAMED.beside} />
-            </View>
-          ))}
-          <More count={options.length - NAMED.options} one="move" many="moves" />
-        </View>
-      ))}
+      {shown.map(({ reply, options }) => {
+        const covered = odds.once || (reply && playedOnce(reply));
+        return (
+          <View key={reply?.move ?? ''} style={STATIC.branch}>
+            {reply ? (
+              <View style={STATIC.reply}>
+                <Text role="caption" tone="secondary" style={STATIC.shrinks}>
+                  <Notation>{words.after(reply)}</Notation>
+                </Text>
+                {odds.once ? null : <OnceMark played={reply} />}
+              </View>
+            ) : null}
+            {options.slice(0, NAMED.options).map((option) => (
+              <View key={option.move ?? ''} style={reply && STATIC.trap}>
+                <OptionHead {...option} once={!covered && option.once} words={words} />
+                <NamedTraps
+                  traps={option.traps}
+                  most={NAMED.beside}
+                  covered={covered || option.once}
+                />
+              </View>
+            ))}
+            <More count={options.length - NAMED.options} one="move" many="moves" />
+          </View>
+        );
+      })}
       <More count={branches.length - shown.length + more} one="reply" many="replies" />
     </View>
   );
@@ -1049,10 +1056,18 @@ function OptionHead({
   );
 }
 
-/** The `most` likeliest of the traps `trapped` adds up from, a line each, and the rest in one. */
-function NamedTraps({ trapped, most }: { readonly trapped: Trapped; readonly most: number }) {
-  return namedTraps(trapped.traps, most).map(({ name, chance, once }) => (
-    <OptionLine key={name} label={name} chance={chance} once={!trapped.once && once} />
+/** The `most` likeliest of `traps`, a line each, and the rest in one: none marked where a mark above them has them `covered`. */
+function NamedTraps({
+  traps,
+  most,
+  covered,
+}: {
+  readonly traps: readonly TrapChance[];
+  readonly most: number;
+  readonly covered?: boolean;
+}) {
+  return namedTraps(traps, most).map(({ name, chance, once }) => (
+    <OptionLine key={name} label={name} chance={chance} once={!covered && once} />
   ));
 }
 

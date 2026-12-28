@@ -4,7 +4,13 @@ import type { ComponentProps } from 'react';
 import { shareText } from '@/analysis/quality';
 import { Icon } from '@/components/Icon';
 import { Tip } from '@/components/Tip';
-import { type CountedShare, type GameCount, gameCountText, personCount } from '@/lesson/share';
+import {
+  type CountedShare,
+  type GameCount,
+  gameCountText,
+  personCount,
+  playedOnce,
+} from '@/lesson/share';
 
 /** In how many of a person's games they played a move: "8 of 9", or "8/9" where there is little room. */
 export const countText = ({ games, of }: GameCount, compact = false) =>
@@ -23,9 +29,6 @@ export const PLAYED_ONCE = {
 
 /** `text`, read aloud with what a move played once means. */
 export const spokenOnce = (text: string) => `${text}, ${PLAYED_ONCE.text.toLowerCase()}`;
-
-/** Whether the person played against played a move in one game only. */
-export const playedOnce = (share: CountedShare) => personCount(share)?.games === 1;
 
 /** How often a move is played, for a row with little room: "36%" of a band's games, "3/9" of a person's. */
 export function playedText(played: CountedShare): string | undefined {

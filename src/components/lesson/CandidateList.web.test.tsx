@@ -986,7 +986,7 @@ describe('CandidateList', () => {
       expect(marks(odds(0.21, undefined, [A, B], [{ options: [single, H5] }]))).toBe(1);
       // A reply played once, whose options count from there on.
       const reply = { move: 'Be2', share: 1 / 3, ofGames: 3 };
-      const split = odds(0.1, undefined, [A, B], [{ reply, options: [BC5] }]);
+      const split = odds(0.1, undefined, [A, B], [{ reply, options: [single] }]);
       expect(marks(split)).toBe(1);
       expect(marks({ ...split, once: true })).toBe(0);
     });

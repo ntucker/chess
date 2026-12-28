@@ -28,7 +28,7 @@ import {
 } from '@/lesson/opportunityList';
 import { personAhead } from '@/lesson/opportunities';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
-import { personCount } from '@/lesson/share';
+import { personCount, playedOnce } from '@/lesson/share';
 import type { SetupPreview } from '@/lesson/view';
 import { type OwnSetup, type SavedSetup, sourceId, sourceShares } from '@/opportunity/saved';
 import { bandRatings } from '@/lichess/explorer';
@@ -43,7 +43,7 @@ import { plural } from '@/words';
 import { GuideCaption, spokenCause, STOPPED_SHORT } from './OpportunityGuide';
 import { COLUMNS, MATE_MARK, Meters, metersRow, spokenMeters } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
-import { DoubtMark, PLAYED_ONCE, playedOnce, spokenPlayed } from './PlayedCount';
+import { DoubtMark, PLAYED_ONCE, spokenPlayed } from './PlayedCount';
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';

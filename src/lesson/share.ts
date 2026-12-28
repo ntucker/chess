@@ -84,6 +84,9 @@ export const personCount = ({ share, ofGames }: CountedShare): GameCount | undef
     ? undefined
     : { games: Math.round(share * ofGames), of: ofGames };
 
+/** Whether a person played a move in one game only, which they may not repeat. */
+export const playedOnce = (share: CountedShare) => personCount(share)?.games === 1;
+
 /**
  * Each of `entry`'s moves' share in `band` (`moveShare`), by move: none
  * for a move without counts there, and for every move without a band.

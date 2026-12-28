@@ -11,7 +11,7 @@ import { groupBy } from '@/group';
 import { type Move, movesByPly, steeredChances } from '@/opportunity/walk';
 
 import type { PositionKey, Uci } from './lesson';
-import { type CountedShare, personCount } from './share';
+import { type CountedShare, playedOnce } from './share';
 
 /** A guide move a game may play, the learner's (`chosen`) or the opponent's. */
 export interface OddsMove extends Move, Pick<CountedShare, 'ofGames'> {
@@ -79,7 +79,7 @@ const ALL_GAMES: Flow = { share: 1, once: [] };
 /** The part of `flow` that plays `move`. */
 const through = (flow: Flow, move: OddsMove): Flow => ({
   share: flow.share * move.share,
-  once: personCount(move)?.games === 1 ? [...flow.once, move] : flow.once,
+  once: playedOnce(move) ? [...flow.once, move] : flow.once,
 });
 
 /** A turn where the learner picks their next move, and how often games get there. */
