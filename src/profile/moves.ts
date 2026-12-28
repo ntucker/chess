@@ -22,12 +22,20 @@ export interface PlayedMove {
  * ```
  */
 export const playedAt = (games: readonly ProfileGame[], key: PositionKey): readonly PlayedMove[] =>
-  indexOf(games).get(positionHash(key)) ?? NONE;
+  playedMoves(games).get(positionHash(key)) ?? NONE;
 
 const NONE: readonly PlayedMove[] = [];
 
-/** `games`' own moves by the `positionHash` they were played in, counted once: a lesson asks at thousands of positions. */
-const indexOf = (games: readonly ProfileGame[]) =>
+/** How many games `played` counts: those they have from the position. */
+export const gamesIn = (played: readonly PlayedMove[]) =>
+  played.reduce((sum, { games }) => sum + games, 0);
+
+/** In how many of `played`'s games the move is `uci`. */
+export const gamesOf = (played: readonly PlayedMove[], uci: Uci) =>
+  played.find((move) => move.uci === uci)?.games ?? 0;
+
+/** `playedAt` by each `positionHash` they moved in, counted once: a lesson asks at thousands of positions. */
+export const playedMoves = (games: readonly ProfileGame[]) =>
   cached(indexes, games, '', () => countMoves(games));
 const indexes = new WeakMap<readonly ProfileGame[], Map<string, PlayedIndex>>();
 type PlayedIndex = ReadonlyMap<string, readonly PlayedMove[]>;

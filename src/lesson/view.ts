@@ -15,7 +15,7 @@ import type { SquareName } from 'chessops/types';
 import type { Drag } from '@/board/pointer';
 import { dropMove, keyTurn, sanAt, shownMove } from '@/game/replay';
 import type { Opponent } from '@/opponent/opponent';
-import { playedAt } from '@/profile/moves';
+import { gamesIn, playedAt } from '@/profile/moves';
 import type { ProfileGames } from '@/profile/profile';
 
 import { type LinePlace, linePlace } from './cleanRun';
@@ -26,7 +26,6 @@ import { namedMoves, type Names, namesAny, nextMoves } from './named';
 import {
   type Candidate,
   candidates,
-  gamesIn,
   guideMove,
   lineKeys,
   lineVariation,

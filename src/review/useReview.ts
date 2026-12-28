@@ -362,10 +362,7 @@ function useGuideList({
     [lesson, ply, line, opponent, profile],
   );
   const picking = !!lesson && isPicking(index, lesson.side, line);
-  const counted = useMemo(
-    () => (shipped && profile ? personLesson(shipped, profile.games) : shipped),
-    [shipped, profile],
-  );
+  const counted = shipped && profile ? personLesson(shipped, profile.games) : shipped;
   const sources = useStepSources(counted, counted && opponentBand(counted, opponent), saved);
   const { steps, stepRows } = useListSteps({
     view,

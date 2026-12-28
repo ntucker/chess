@@ -16,6 +16,8 @@ import { BC5, START, withoutStoredLines } from '@/lesson/opportunityGuide.fixtur
 import { rowFamily } from '@/opportunity/families';
 import { estimatedSetup, type SavedSetup } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
+import { personLesson } from '@/profile/lesson';
+import { game } from '@/profile/profile.fixture';
 import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
@@ -154,6 +156,7 @@ function mount(props: Partial<Props>) {
               line={BOARD}
               progress={UNTOUCHED}
               players="Lichess players rated 1400–1599"
+              byPerson={false}
               onOpen={() => {}}
               onGuide={() => {}}
               onPreview={() => {}}
@@ -265,6 +268,27 @@ describe('OpportunityList', () => {
     expect(titles[0]).toMatch(/^5\.\.\.Bc5 #/);
     expect(titles[2]).not.toContain('#');
     expect(worth({ lesson: unmeasured(readShippedLesson('london')), line: [] })).toMatch(/\u2013$/);
+  });
+
+  it('dims what the person played against never plays into, and nothing without one', () => {
+    // Ned has only ever played 5.d3 there, so no other fifth move leads him to a trap.
+    const lesson = personLesson(STAFFORD, [game('white', ...BC5)]);
+    const names = (props: Partial<Props>) =>
+      render(props, (host) =>
+        rowsIn(host).map((row) => {
+          // A row starts with its name, a move's pieces nested in it.
+          const name = row.querySelector<HTMLElement>('[dir="auto"]')!;
+          const never = row.getAttribute('aria-label')!.includes('set up in 0% of games');
+          return { never, color: getComputedStyle(name).color };
+        }),
+      );
+    const his = names({ lesson, byPerson: true });
+    const colors = (rows: typeof his, never: boolean) =>
+      new Set(rows.filter((row) => row.never === never).map(({ color }) => color));
+    expect([colors(his, true).size, colors(his, false).size]).toEqual([1, 1]);
+    expect(colors(his, true)).not.toEqual(colors(his, false));
+    const anyones = names({ lesson });
+    expect(colors(anyones, true)).toEqual(colors(anyones, false));
   });
 
   it("opens a row's opportunity, its line, when it is pressed", () => {

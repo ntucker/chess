@@ -6,6 +6,7 @@
 import type { Chess } from 'chessops/chess';
 
 import { keyTurn, playUnchecked, positionKey, readPositionKey } from '@/game/replay';
+import { cached } from '@/lesson/cache';
 import type {
   Lesson,
   LessonMove,
@@ -15,16 +16,16 @@ import type {
   SetupMove,
   SetupNode,
 } from '@/lesson/lesson';
-import { gamesIn } from '@/lesson/select';
 import { setupTree } from '@/lesson/setupTree';
 import { bandShare } from '@/lesson/share';
+import { positionHash } from '@/progress/progress';
 
-import { playedAt } from './moves';
+import { gamesIn, gamesOf, type PlayedMove, playedMoves } from './moves';
 import type { ProfileGame } from './profile';
 
 /**
  * `lesson` with the counts of a person's `games` wherever the learner's
- * opponent moves and they have one (`LessonPosition.person`): in the guide,
+ * opponent moves and they have one (`LessonPosition.byPerson`): in the guide,
  * and in the set-ups' lines, whose trapped share they then change
  * (`trappedBy`). One game counts there. Everywhere else the band's counts
  * stay, so the numbers past their games are those of players like them.
@@ -37,21 +38,36 @@ import type { ProfileGame } from './profile';
  * ```
  */
 export function personLesson(lesson: Lesson, games: readonly ProfileGame[]): Lesson {
+  let byGames = kept.get(lesson);
+  if (!byGames) kept.set(lesson, (byGames = new WeakMap()));
+  let theirs = byGames.get(games);
+  if (!theirs) byGames.set(games, (theirs = countGames(lesson, games)));
+  return theirs;
+}
+// One lesson for every screen that asks, so what is worked out from it is kept too
+// (`cached`), and let go with the shipped one or the games.
+const kept = new WeakMap<Lesson, WeakMap<readonly ProfileGame[], Lesson>>();
+
+function countGames(lesson: Lesson, games: readonly ProfileGame[]): Lesson {
   const bands = lesson.popularity?.ratingBands;
   if (!bands || !games.length) return lesson;
-  const counted = <E extends LessonPosition | SetupNode>(entry: E, key: PositionKey) =>
-    countedBy(entry, games, key, bands.length);
+  const played = playedMoves(games);
+  const counted: Counted = (entry, position) =>
+    countedBy(entry, played.get(position), bands.length);
   const changed: Record<PositionKey, LessonPosition> = {};
+  let onLines = false;
   for (const [key, entry] of Object.entries(lesson.positions)) {
     if (keyTurn(key) === lesson.side) continue;
-    const lines =
-      entry.setup?.lines && countedLines(entry.setup.lines, readPositionKey(key)!, counted);
-    const own = counted(entry, key);
-    if (own === entry && lines === entry.setup?.lines) continue;
+    const stored = entry.setup?.lines;
+    const lines = stored && countedLines(stored, linePositions(stored, key), counted);
+    const own = counted(entry, positionHash(key));
+    if (own === entry && lines === stored) continue;
+    onLines ||= lines !== stored;
     changed[key] = { ...own, ...(lines && { setup: { ...entry.setup!, lines } }) };
   }
   if (!Object.keys(changed).length) return lesson;
   const theirs = { ...lesson, positions: { ...lesson.positions, ...changed } };
+  if (!onLines) return theirs;
   for (const [key, entry] of Object.entries(theirs.positions)) {
     if (!entry.setup) continue;
     const setup = trappedBy(theirs, lesson, key, entry.setup);
@@ -60,44 +76,61 @@ export function personLesson(lesson: Lesson, games: readonly ProfileGame[]): Les
   return theirs;
 }
 
-/** `entry`, the position `key`, counting `games` alone in each of `bands`; `entry` itself where none is from there. */
+/** An entry, at the position of a `positionHash`, counting the person's games alone; the entry itself where none is from there. */
+type Counted = <E extends LessonPosition | SetupNode>(entry: E, position: string) => E;
+
+/** `entry` counting the games of `played` alone, in each of `bands`. */
 function countedBy<E extends LessonPosition | SetupNode>(
   entry: E,
-  games: readonly ProfileGame[],
-  key: PositionKey,
+  played: readonly PlayedMove[] | undefined,
   bands: number,
 ): E {
-  const played = playedAt(games, key);
-  if (!played.length) return entry;
+  if (!played) return entry;
   const inEach = (count: number) => Array<number>(bands).fill(count);
   const moves = entry.moves.map((move: LessonMove | SetupMove) => ({
     ...move,
-    games: inEach(played.find(({ uci }) => uci === move.uci)?.games ?? 0),
+    games: inEach(gamesOf(played, move.uci)),
   }));
-  return { ...entry, moves, games: inEach(gamesIn(played)), person: true };
+  return { ...entry, moves, games: inEach(gamesIn(played)), byPerson: true };
 }
 
-/** `node`, the opponent's turn on a set-up's lines at `pos`, with each such turn below it as `counted` makes it. */
+/** `node`, the opponent's turn on a set-up's lines, with each such turn from it on as `counted` makes it at its place in `positions`. */
 function countedLines(
   node: SetupNode,
-  pos: Chess,
-  counted: (node: SetupNode, key: PositionKey) => SetupNode,
+  positions: ReadonlyMap<SetupNode, string>,
+  counted: Counted,
 ): SetupNode {
   let changed = false;
   const moves = node.moves.map((reply) => {
     const [answer] = reply.then?.moves ?? [];
     if (!answer?.then) return reply;
-    const then = countedLines(
-      answer.then,
-      playUnchecked(pos.clone(), reply.uci, answer.uci),
-      counted,
-    );
+    const then = countedLines(answer.then, positions, counted);
     if (then === answer.then) return reply;
     changed = true;
     return { ...reply, then: { ...reply.then, moves: [{ ...answer, then }] } };
   });
-  return counted(changed ? { ...node, moves } : node, positionKey(pos));
+  return counted(changed ? { ...node, moves } : node, positions.get(node)!);
 }
+
+/**
+ * The `positionHash` of each of the opponent's turns on a set-up's stored
+ * `lines`, from the set-up at `key`. Kept with the lines: playing them out is
+ * most of what `personLesson` costs, and a person's games load a page at a time.
+ */
+const linePositions = (lines: SetupNode, key: PositionKey): ReadonlyMap<SetupNode, string> =>
+  cached(positionsOf, lines, '', () => {
+    const positions = new Map<SetupNode, string>();
+    const walk = (node: SetupNode, pos: Chess) => {
+      positions.set(node, positionHash(positionKey(pos)));
+      for (const { uci, then } of node.moves) {
+        const [answer] = then?.moves ?? [];
+        if (answer?.then) walk(answer.then, playUnchecked(pos.clone(), uci, answer.uci));
+      }
+    };
+    walk(lines, readPositionKey(key)!);
+    return positions;
+  });
+const positionsOf = new WeakMap<SetupNode, Map<string, ReadonlyMap<SetupNode, string>>>();
 
 /**
  * `setup`, stored at `key`, with its trapped share (`SetupEnds.won`) moved to
@@ -116,8 +149,8 @@ function trappedBy(
   const lines = setupTree(theirs, key);
   if (!lines || !hasPerson(lines)) return setup;
   const bands = setup.won.map((_, band) => band);
-  const now = wonShares(lines, readPositionKey(key)!, bands);
-  const before = wonShares(setupTree(shipped, key)!, readPositionKey(key)!, bands);
+  const now = wonShares(lines, bands);
+  const before = wonShares(setupTree(shipped, key)!, bands);
   const paid = setup.score.filter((score) => score > 0);
   return {
     ...setup,
@@ -131,7 +164,7 @@ function trappedBy(
 
 /** Whether a person's games are counted anywhere on `node`'s lines. */
 const hasPerson = (node: SetupNode): boolean =>
-  !!node.person ||
+  !!node.byPerson ||
   node.moves.some(({ then }) =>
     then?.moves.some((answer) => answer.then && hasPerson(answer.then)),
   );
@@ -148,26 +181,23 @@ const movedShare = (share: number, before: number, now: number) =>
 
 /**
  * In each of `bands`, the share of the lines below `node`, the opponent's
- * turn at `pos`, that end in a concrete advantage or the game's end.
+ * turn, that end in a concrete advantage (`SetupNode.end`).
  */
-function wonShares(node: SetupNode, pos: Chess, bands: readonly number[]): number[] {
+function wonShares(node: SetupNode, bands: readonly number[]): number[] {
   const shares = bands.map((band) => bandShare(node, band));
   const won = bands.map(() => 0);
   for (const reply of node.moves) {
     const played = shares.map((share) => share(reply) ?? 0);
     if (!played.some((share) => share > 0)) continue;
-    const after = wonAfter(reply, pos.clone(), bands);
+    const after = wonAfter(reply, bands);
     played.forEach((share, band) => (won[band] += share * after[band]));
   }
   return won;
 }
 
-/** `wonShares` once `reply` is played at `pos`, and the learner's answer. Plays on `pos`. */
-function wonAfter({ uci, then }: SetupMove, pos: Chess, bands: readonly number[]): number[] {
-  const all = (share: number) => bands.map(() => share);
-  if (then?.end) return all(1);
+/** `wonShares` once a reply is played, and the learner's answer. */
+function wonAfter({ then }: SetupMove, bands: readonly number[]): readonly number[] {
+  if (then?.end) return bands.map(() => 1);
   const [answer] = then?.moves ?? [];
-  playUnchecked(pos, uci, ...(answer ? [answer.uci] : []));
-  if (answer?.then) return wonShares(answer.then, pos, bands);
-  return all(pos.isEnd() ? 1 : 0);
+  return answer?.then ? wonShares(answer.then, bands) : bands.map(() => 0);
 }

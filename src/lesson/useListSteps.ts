@@ -95,27 +95,28 @@ export function useListSteps({
 
 /**
  * Where the candidate list's steps come from besides an opened guide
- * (`opportunitySteps`): the lesson as `shipped`, in the opponent's `band`, and
+ * (`opportunitySteps`): `lesson`, as the person played against plays it if there is one
+ * (`personLesson`), in the opponent's `band`, and
  * the guides of the learner's `saved` set-ups and the set-up estimate's
  * (`found`), each once, as the opportunity list has them (`ownSetups`).
  * Undefined until after the screen shows, on its first render too, since a big
  * lesson's routes (`opportunityRoutes`) take a moment the first time.
  */
 export function useStepSources(
-  shipped: Lesson | undefined,
+  lesson: Lesson | undefined,
   band: number | undefined,
   saved: readonly SavedSetup[],
   found: readonly SavedSetup[] = NO_SETUPS,
 ): StepSources | undefined {
   const sources = useMemo(() => {
-    if (!shipped) return undefined;
+    if (!lesson) return undefined;
     const guides = [...ownSetups(saved, found).values()].map(({ setup }) => savedGuide(setup));
-    return { lesson: shipped, band, guides };
-  }, [shipped, band, saved, found]);
+    return { lesson, band, guides };
+  }, [lesson, band, saved, found]);
   // From null: React doesn't defer to an undefined start.
   const deferred = useDeferredValue(sources, null);
   // Never the last lesson's while the new one's are worked out.
-  return deferred && deferred.lesson === shipped ? deferred : undefined;
+  return deferred && deferred.lesson === lesson ? deferred : undefined;
 }
 
 /**

@@ -31,7 +31,6 @@ import {
   bandPlayers,
   candidates,
   explorerBand,
-  gamesIn,
   isGuideRow,
   opponentBand,
   pathNames,
@@ -54,7 +53,7 @@ import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { describePerson } from '@/components/opponent/words';
 import { personLesson } from '@/profile/lesson';
-import { playedAt } from '@/profile/moves';
+import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import type { ProfileGames, ProfileId } from '@/profile/profile';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
@@ -227,10 +226,7 @@ export function useLessonScreen({
   const { auto, opponent, profile: whom } = useSettings();
   // Whom the learner plays against: the opportunities' numbers count their games where they have some.
   const person = useProfile(whom);
-  const counted = useMemo(
-    () => (person ? personLesson(shipped, person.games) : shipped),
-    [shipped, person],
-  );
+  const counted = person ? personLesson(shipped, person.games) : shipped;
   // The opponent's band in the file's own counts.
   const band = opponentBand(shipped, opponent);
   const screen = useReducer(screenReducer, initialScreen);
@@ -544,6 +540,7 @@ export function useLessonScreen({
           line: shownLine,
           progress,
           players: countedPlayers(bandPlayers(shipped, opponent), person?.name),
+          byPerson: person !== undefined,
           // A history entry of its own, so Back returns to the game as left
           // (`useOpeningsGame`). A row's line replaces the game, an imported
           // one's players with it; a guide opens with the whole game where it is.
@@ -711,7 +708,7 @@ function useCueFacts(
         person && theirs.length
           ? {
               name: person.name,
-              games: theirs.find(({ uci }) => uci === mistake)?.games ?? 0,
+              games: gamesOf(theirs, mistake),
               of: gamesIn(theirs),
             }
           : undefined,

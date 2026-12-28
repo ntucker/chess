@@ -12,7 +12,7 @@ import { parsePositionKey, playLine, playMove, positionKey } from '@/game/replay
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { estimateSource, type ReplySource } from '@/opportunity/walk';
-import type { PlayedMove } from '@/profile/moves';
+import { gamesIn, type PlayedMove } from '@/profile/moves';
 import { listed } from '@/words';
 
 import {
@@ -157,10 +157,6 @@ function theirsFirst(
     .map((row) => ({ ...row, share: 0, sharedBy: undefined, theirGames: 0 }));
   return [...played, ...unplayed];
 }
-
-/** How many games `played` counts: those a person has from the position. */
-export const gamesIn = (played: readonly PlayedMove[]) =>
-  played.reduce((sum, { games }) => sum + games, 0);
 
 /** The guide's moves at `key`, its position `pos`, most played in `band` first (`candidates`). */
 function guideCandidates(

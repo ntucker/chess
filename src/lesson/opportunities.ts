@@ -18,7 +18,7 @@ import {
   readPositionKey,
   sanAt,
 } from '@/game/replay';
-import { findScore, rankBy } from '@/opportunity/finder';
+import { findScore, rankBy, setupsBestFirst } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import { setupPayoff, setupTrapped, setupWorth } from '@/opportunity/setups';
 import { append, type Move, type Node, reachOf, walkTo } from '@/opportunity/walk';
@@ -445,13 +445,7 @@ function setupMeasured(
   return { payoff: setupPayoff(ends, scores), trapped: setupTrapped(ends, scores) };
 }
 
-/** Set-ups best first, as the finder ranks (`rankBy`). */
-const setupsBestFirst = rankBy<SetupOpportunity>(
-  ({ line }) => line,
-  ({ payoff }) => payoff,
-);
-
-/** Mistakes likewise. */
+/** Mistakes best first, as the finder ranks its set-ups (`setupsBestFirst`). */
 const mistakesBestFirst = rankBy<MistakeOpportunity>(
   ({ line }) => line,
   ({ gain }) => gain,

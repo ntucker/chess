@@ -20,7 +20,7 @@ import { LikeliestFirst } from '@/lesson/likeliestFirst';
 import { reachable } from '@/lesson/reachable';
 import { moveShare, thinBy } from '@/lesson/share';
 import { maiaForBand, type MaiaRating } from '@/maia/ratings';
-import type { PlayedMove } from '@/profile/moves';
+import { gamesIn, type PlayedMove } from '@/profile/moves';
 import type { ProfileId } from '@/profile/profile';
 
 import type { Limits } from './limits';
@@ -566,7 +566,7 @@ export const maiaReplies = (shares: Readonly<Record<Uci, number>>): SourceReplie
  * game there, and only there, since one is enough to go by.
  */
 export function personReplies(played: readonly PlayedMove[]): SourceReplies {
-  const total = played.reduce((sum, { games }) => sum + games, 0);
+  const total = gamesIn(played);
   return {
     shares: Object.fromEntries(played.map(({ uci, games }) => [uci, games / total])),
     ofGames: total,

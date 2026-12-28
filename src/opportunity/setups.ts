@@ -18,7 +18,7 @@ import { type Analysis, bestScore } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { SetupEnds, Uci } from '@/lesson/lesson';
 
-import { rankBy } from './finder';
+import { setupsBestFirst } from './finder';
 import { type Limits, LIMITS } from './limits';
 import { linesFrom, type TheirTurn } from './lines';
 import { fullAnalysis } from './payoff';
@@ -154,7 +154,7 @@ export function findSetups(input: SetupInput): SetupResult {
   const entries = walkSetups(input, searches, mistakesAt);
   const measure = measuring(context, mistakesAt, board);
   const setups = entries.flatMap((entry) => measure(entry).setup ?? []);
-  return { setups: setups.sort(BEST_FIRST), board, ...searches.asked() };
+  return { setups: setups.sort(setupsBestFirst), board, ...searches.asked() };
 }
 
 /**
@@ -180,7 +180,7 @@ export function estimateSetups(input: SetupInput): SetupResult {
   const setups = entries.flatMap(
     (entry) => estimatedSetup(entry, mistakesAt(entry.to, entry.games), board, context) ?? [],
   );
-  return { setups: setups.sort(BEST_FIRST), board, ...searches.asked() };
+  return { setups: setups.sort(setupsBestFirst), board, ...searches.asked() };
 }
 
 /**
@@ -230,11 +230,6 @@ const searchesFor = ({ side, answers, limits }: SetupInput) =>
 /** The punishing side's best-play score by `analysis`, once there is one. */
 const scoreIn = (analysis: Analysis | undefined, { side }: SetupContext) =>
   analysis && bestScore(analysis, side);
-
-const BEST_FIRST = rankBy<Setup>(
-  ({ line }) => line,
-  ({ payoff }) => payoff,
-);
 
 /**
  * Measures one entered position after another, for one run, in this order:

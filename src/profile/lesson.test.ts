@@ -58,6 +58,12 @@ describe('personLesson', () => {
     );
   });
 
+  it('is one lesson for every screen that asks with the same games', () => {
+    const games = after('Bg5');
+    expect(personLesson(STAFFORD, games)).toBe(personLesson(STAFFORD, games));
+    expect(personLesson(STAFFORD, after('Be2'))).not.toBe(personLesson(STAFFORD, games));
+  });
+
   it("is the lesson itself for a person none of whose games are its opponent's", () => {
     expect(personLesson(STAFFORD, [])).toBe(STAFFORD);
     expect(personLesson(STAFFORD, [game('black', ...BC5)])).toBe(STAFFORD);

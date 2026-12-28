@@ -57,6 +57,8 @@ interface Props {
   readonly progress: MarkedPositions;
   /** Whose games the counts are (`bandPlayers`), for the heading's tooltip. */
   readonly players: string | undefined;
+  /** The counts are first those of the person played against (`personLesson`): rows they never play into are dimmed. */
+  readonly byPerson: boolean;
   /** The learner picks a row: the game opens it. */
   readonly onOpen: OpenOpportunity;
   /**
@@ -148,6 +150,7 @@ export function OpportunityList({
   line,
   progress,
   players,
+  byPerson,
   onOpen,
   onGuide,
   previewed,
@@ -168,6 +171,7 @@ export function OpportunityList({
   const actions: RowActions = {
     styles,
     density,
+    byPerson,
     previewed,
     onOpen,
     onGuide,
@@ -437,7 +441,7 @@ const OPENS_GUIDE = 'Opens its lines';
  */
 type RowActions = Pick<
   Props,
-  'density' | 'previewed' | 'onOpen' | 'onGuide' | 'onPreview' | 'onPreviewEnd'
+  'density' | 'byPerson' | 'previewed' | 'onOpen' | 'onGuide' | 'onPreview' | 'onPreviewEnd'
 > &
   Pick<SavedProps, 'onUnsave'> &
   Pick<FinderProps, 'onSave'> & {
@@ -461,6 +465,7 @@ function Row({
   actions: {
     styles,
     density,
+    byPerson,
     previewed,
     onOpen,
     onGuide,
@@ -537,7 +542,7 @@ function Row({
               <Text
                 role="body"
                 numberOfLines={2}
-                tone={meters.reach === 0 ? 'secondary' : undefined}
+                tone={byPerson && meters.reach === 0 ? 'secondary' : undefined}
                 style={STATIC.shrink}
               >
                 {name ?? <Notation>{move}</Notation>}

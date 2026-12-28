@@ -101,8 +101,8 @@ export function bandShares<M extends LessonMove | SetupMove>(
   if (band === undefined) return () => ({});
   const listed = entry.moves.reduce((sum, move) => sum + (moveGames(move, band) ?? 0), 0);
   const total = positionGames(entry, band);
-  const thin = !entry.person && thinBy(total);
-  const counted = entry.person && { ofGames: total };
+  const thin = !entry.byPerson && thinBy(total);
+  const counted = entry.byPerson && { ofGames: total };
   return (move) => {
     const estimate = thin ? move.estimate?.[band] : undefined;
     return estimate === undefined
