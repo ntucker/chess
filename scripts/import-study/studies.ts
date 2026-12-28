@@ -65,6 +65,8 @@ export interface StudySource {
   readonly trapStarts?: Readonly<Record<string, string>>;
   /** Side lines the study plays that the lesson leaves out (`withoutLines`), by their moves in SAN from the start. */
   readonly leave?: readonly string[];
+  /** Comments the lesson leaves out (`withoutComments`), each by the moves in SAN from the start to the one it is on. */
+  readonly unsaid?: readonly string[];
 }
 
 /**
@@ -2280,6 +2282,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           url: 'https://lichess.org/study/mc8ZnCNS',
         },
         ...onlyChapters(BOYWHOLIVED_LEONHARDT_CHAPTERS),
+        // A game chapter's opening words, and a plan with a wrong square ("Bf7 Nf5").
+        unsaid: ['e4', 'e4 d5 exd5 Qxd5 Nc3 Qa5 b4 Qxb4 Rb1 Qd6 d4 Qd8 Bc4 Nf6 Nf3'],
       },
       {
         study: 'O1bDoa0D',
@@ -2313,6 +2317,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         // For 2...Nf6 and 3...Qd6; against 3...Qa5 it plays 4.d4.
         chapters: (title: string) => title === 'Beat the Scandinavian Defense',
         leave: ['e4 d5 exd5 Qxd5 Nc3 Qa5 d4'],
+        unsaid: ['e4 d5 exd5 Qxd5 Nc3 Qa5'],
         ...NAMES_NO_LINE,
       },
       {
@@ -2335,6 +2340,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         // Black's view, reworded for White.
         writtenFor: 'black',
         ...onlyChapters(SHREKSIFY_SCANDINAVIAN_CHAPTERS),
+        // Its case for 3...Qd6, on the move before.
+        unsaid: ['e4 d5 exd5 Qxd5'],
       },
       {
         root: 'Chess_Opening_Theory/1._e4/1...d5/2._exd5/2...Nf6',
