@@ -75,25 +75,27 @@ describe('candidates', () => {
     expect(ucis(SAMPLE, key, 0)).toEqual(['e4d5', 'e4e5', 'b1c3', 'b1d2']);
   });
 
-  it("keeps a choice guide's order, with the real counts", () => {
+  it("lists the study's safe choice before its sharp one, with the real shares", () => {
     const tennison = readShippedLesson('tennison-gambit');
     const fourth = keyAfter('e4', 'd5', 'Nf3', 'dxe4', 'Ng5', 'Nf6');
     const rows = candidates(tennison, fourth, 3);
-    expect(rows.slice(0, 2).map(({ san, move }) => [san, move.risk])).toEqual([
+    expect(rows.map(({ san, move }) => [san, move.risk])).toEqual([
       ['Bc4', 'safe'],
       ['d3', 'sharp'],
+      ['Nc3', undefined],
     ]);
     expect(rows[0].share).toBeLessThan(rows[1].share!);
     expect(mainCandidate(rows)?.san).toBe('Bc4');
   });
 
-  it('goes by the games where the study leaves one of its moves unrated', () => {
+  it('goes by the games where the study leaves a book move unrated, and among equal risks', () => {
     const rated = (risks: readonly (Risk | undefined)[]) =>
       withMoves(SAMPLE, key, (moves) =>
         moves.map((move, i) => ({ ...move, book: i < risks.length, risk: risks[i] })),
       );
-    expect(ucis(rated(['safe', 'sharp']), key, 0)[0]).toBe('e4e5');
+    expect(ucis(rated(['sharp', 'safe']), key, 2)[0]).toBe('e4d5');
     expect(ucis(rated(['safe', undefined]), key, 0)[0]).toBe('e4d5');
+    expect(ucis(rated(['safe', 'safe']), key, 0)[0]).toBe('e4d5');
   });
 
   it("gives each move its share of the band's games, and what its row shows", () => {

@@ -21,6 +21,7 @@ import {
   type LessonPosition,
   type PositionKey,
   ratingBandIndex,
+  RISKS,
   type SetupMove,
   type SetupNode,
   type Uci,
@@ -119,11 +120,11 @@ export const mainCandidate = (candidates: readonly Candidate[]): Candidate | und
  * The guide's moves at `key`, most played in `band` first (an index into
  * `LessonMove.games`). Moves without counts follow those with counts; ties,
  * and moves without counts, keep the file's order, which puts the main line
- * first. A choice guide (`isChoiceGuide`) keeps the file's order whatever is
- * played: in the Tennison Gambit after 3...Nf6 the safe 4.Bc4 comes before the
- * sharp 4.d3, which club players choose three times as often. Empty unless
- * `key` is inside the guide. On the opponent's turn the rare ones are marked
- * and come last (`rareLast`).
+ * first. Where the study rates every book move's risk, the safest comes first
+ * whatever is played: in the Tennison Gambit after 3...Nf6, the safe 4.Bc4
+ * before the sharp 4.d3, which club players choose three times as often. Empty
+ * unless `key` is inside the guide. On the opponent's turn the rare ones are
+ * marked and come last (`rareLast`).
  *
  * Against a person, `theirs` are the moves they played at `key`, most played
  * first, on the opponent's turn: where there are any they come first, the
@@ -165,10 +166,14 @@ function theirsFirst(
 export const gamesIn = (played: readonly PlayedMove[]) =>
   played.reduce((sum, { games }) => sum + games, 0);
 
-/** Whether the study rates each of the book moves it offers at `entry`: the order is its advice. */
-function isChoiceGuide({ moves }: LessonPosition): boolean {
-  const book = moves.filter((move) => move.book);
-  return book.length > 1 && book.every(({ risk }) => risk);
+/**
+ * Each move's place by risk where the study rates every book move at `entry`,
+ * safest first and moves that aren't book ones last. With a book move unrated
+ * its silence says nothing about risk, so all share one place.
+ */
+function riskOrder({ moves }: LessonPosition): (move: LessonMove) => number {
+  if (!moves.every(({ book, risk }) => !book || risk)) return () => 0;
+  return ({ risk }) => (risk ? RISKS.indexOf(risk) : RISKS.length);
 }
 
 /** The guide's moves at `key`, its position `pos`, in the order `candidates` lists them. */
@@ -195,10 +200,10 @@ function guideCandidates(
       sharedBy: estimated && maia,
     };
   });
-  if (isChoiceGuide(entry)) return rows;
+  const byRisk = riskOrder(entry);
   // Shares at one position share a denominator, so this is by count. Array.sort is stable, so
   // equal counts keep the file's order.
-  return rows.sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
+  return rows.sort((a, b) => byRisk(a.move) - byRisk(b.move) || (b.share ?? -1) - (a.share ?? -1));
 }
 
 /**
