@@ -29,8 +29,9 @@ export const PLAYED_ONCE = {
 
 /** Why an opportunity is in doubt, as its mark says. */
 export const DOUBT_TIPS: Readonly<Record<Doubt, string>> = {
-  playedOnce:
+  restsOnce:
     'Rests on a move they played in only one of their games, so next time they may play something else',
+  playedOnce: PLAYED_ONCE.tip,
   passedOnce:
     'They played something else in their only game from there, so next time they may play into this',
 };

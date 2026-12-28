@@ -34,7 +34,7 @@ import {
 } from './lesson';
 import { cached, remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
-import { guideMove, type LineLeft, lineLeft } from './select';
+import { guideMove, type LineLeft, lineLeft, type LineStep } from './select';
 import { bandShares, type CountedShare, measuredIn, playedOnce } from './share';
 import { type OddsMove, type TrapOdds, trapOdds } from './trapOdds';
 
@@ -250,20 +250,20 @@ function rankOpportunities(
   const guided = reachOf(walk.start, walk.moves, walk.plies);
   // Every move the walk takes is on the guide, so reach counts those alone.
   // Without a band there are no counts to reach by.
-  const reached = (key: PositionKey, into: readonly Uci[]): Reached => {
+  const reached = (key: PositionKey, into: readonly LineStep[]): Reached => {
     if (band === undefined) return {};
     const reach = guided.reach(key, true);
     return {
       reach,
       ...(guided.once(key, true) && { reachOnce: true }),
-      ...(!reach && { left: lineLeft(lesson, [...line, ...into], line.length) }),
+      ...(!reach && { left: lineLeft(lesson, into) }),
     };
   };
   const ahead: TrapsAhead =
     band === undefined
       ? NONE.ahead
       : {
-          traps: new Set(walk.lines.keys()),
+          traps: new Set(walk.into.keys()),
           // A guess says nothing of how often: no game is counted past one.
           odds: trapOdds(
             walk.start,
@@ -281,7 +281,7 @@ function rankOpportunities(
   }
   const board = bestPlayFor(lesson.positions[from.key], lesson.side);
   const setups = [...atSetup].flatMap(([key, cues]) => {
-    const into = walk.lines.get(key);
+    const into = walk.into.get(key);
     if (!into) return [];
     // At the set-up itself, the board's last move entered it.
     const before =
@@ -290,7 +290,7 @@ function rankOpportunities(
     const row = setupOpportunity(
       lesson,
       band,
-      { key, before, line: [...line, ...into], cues, reached: reached(key, into) },
+      { key, before, line: [...line, ...movesOf(into)], cues, reached: reached(key, into) },
       board,
     );
     return row ? [row] : [];
@@ -299,7 +299,7 @@ function rankOpportunities(
   const setupRows = new Set(setups.map(({ key }) => key));
   const mistakes = marks.flatMap((mark): MistakeOpportunity[] => {
     const { key, move } = mark;
-    const into = walk.lines.get(key);
+    const into = walk.into.get(key);
     if (!into || setupRows.has(key)) return [];
     const cue = cueAt(lesson, band, mark);
     const gain = band === undefined ? undefined : move.mistake?.gain?.[band];
@@ -308,7 +308,7 @@ function rankOpportunities(
       {
         ...cue,
         key,
-        line: [...line, ...into, move.uci],
+        line: [...line, ...movesOf(into), move.uci],
         ...at,
         gain,
         score:
@@ -681,8 +681,8 @@ function weighGuide(
     start,
     moves,
     plies: DETOUR * levels.length,
-    lines: linesInto(reached, wanted),
-    /** Where the line into `key` (`lines`) last moved from: none at the walk's start. */
+    into: stepsInto(reached, wanted),
+    /** Where the line into `key` (`into`) last moved from: none at the walk's start. */
     before: (key: PositionKey) => reached.get(key)?.from,
   };
 }
@@ -723,16 +723,18 @@ interface WalkShare extends CountedShare {
 const CHOSEN: WalkShare = { share: 1, guessed: false };
 
 /** The line into each of `wanted` the walk reached, back along each position's last step. */
-function linesInto(
-  reached: ReadonlyMap<PositionKey, { readonly from?: PositionKey; readonly uci?: Uci }>,
+function stepsInto(
+  reached: ReadonlyMap<PositionKey, Partial<LineStep>>,
   wanted: ReadonlySet<PositionKey>,
-): Map<PositionKey, Uci[]> {
-  const lineTo = (key: PositionKey): Uci[] => {
+): Map<PositionKey, LineStep[]> {
+  const lineTo = (key: PositionKey): LineStep[] => {
     const { from, uci } = reached.get(key)!;
-    return from === undefined ? [] : [...lineTo(from), uci!];
+    return from === undefined ? [] : [...lineTo(from), { from, uci: uci! }];
   };
   return new Map([...wanted].filter((key) => reached.has(key)).map((key) => [key, lineTo(key)]));
 }
+
+const movesOf = (steps: readonly LineStep[]) => steps.map(({ uci }) => uci);
 
 /** Whether the punishment ends in checkmate: `line`, a mistake's (`mistakeLine`), played from `key`. */
 export function endsInMate(key: PositionKey, line: readonly Uci[]): boolean {

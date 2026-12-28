@@ -16,7 +16,7 @@ import {
 import type { ReplySource } from '@/opportunity/walk';
 import type { Mark, MarkedPositions } from '@/progress/progress';
 
-import { type Doubt, metersDoubt } from './doubt';
+import { type Doubt, type Grounds, metersDoubt } from './doubt';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import { opportunityMarks } from './marks';
 import {
@@ -160,14 +160,16 @@ export function lessonRows({
 const isLeft = ({ left, nested }: LessonRow) => !!left && nested.every((child) => child.left);
 
 /** What of a row a single game leaves in doubt: its meters (`metersDoubt`), or a count its caption shows. */
-const rowDoubt = (
-  setup: Parameters<typeof metersDoubt>[0],
+function rowDoubt(
+  grounds: Grounds,
   mistake: CountedShare | undefined,
   outline?: GuideOutline,
-): Doubt | undefined =>
-  [mistake, outline?.before].some((shown) => shown && playedOnce(shown))
-    ? 'playedOnce'
-    : metersDoubt(setup, outline, mistake);
+): Doubt | undefined {
+  const doubt = metersDoubt(grounds, outline, mistake);
+  if (doubt === 'restsOnce') return doubt;
+  const shown = [mistake, outline?.before];
+  return shown.some((played) => played && playedOnce(played)) ? 'playedOnce' : doubt;
+}
 
 /**
  * A measured set-up as a row: a press opens its guide where the lesson

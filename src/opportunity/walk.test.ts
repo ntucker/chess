@@ -433,6 +433,8 @@ describe('reachOf', () => {
     );
     // The learner takes the likelier way, which their games play often.
     expect(rests('X', ...choices, once('A', 'X'), reply('B', 'X', 0.9))).toBe(false);
+    // Two moves as good, one of them to a reply they play often.
+    expect(rests('X', ...choices, { ...once('A', 'X'), share: 1 }, reply('B', 'X', 1))).toBe(false);
     // Nobody gets there, and everybody is there.
     expect(rests('Y', once('S', 'A'))).toBe(false);
     expect(rests(['S', 'A'], once('S', 'A'))).toBe(false);

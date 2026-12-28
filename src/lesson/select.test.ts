@@ -568,12 +568,18 @@ describe('lineLeft', () => {
       stafford,
       ['Be2', 'Be2'].map((san) => game('white', ...BC5, san)),
     );
-    expect(lineLeft(his, uciLine(...BC5, 'Be2'), 0)).toBeUndefined();
-    expect(lineLeft(his, uciLine(...BC5, 'Bg5'), 0)).toEqual({ games: 2 });
-    // What is before the board doesn't count.
-    expect(lineLeft(his, uciLine(...BC5, 'Bg5'), BC5.length + 1)).toBeUndefined();
+    const left = (lesson: Lesson, ...sans: string[]) => {
+      const line = uciLine(...sans);
+      const keys = lineKeys(line);
+      return lineLeft(
+        lesson,
+        line.map((uci, ply) => ({ from: keys[ply], uci })),
+      );
+    };
+    expect(left(his, ...BC5, 'Be2')).toBeUndefined();
+    expect(left(his, ...BC5, 'Bg5')).toEqual({ games: 2 });
     // The learner's own move left them, or nobody's games are counted.
-    expect(lineLeft(his, uciLine('e4', 'c5', 'Nf3'), 0)).toBeUndefined();
-    expect(lineLeft(stafford, uciLine(...BC5, 'Bg5'), 0)).toBeUndefined();
+    expect(left(his, 'e4', 'c5', 'Nf3')).toBeUndefined();
+    expect(left(stafford, ...BC5, 'Bg5')).toBeUndefined();
   });
 });

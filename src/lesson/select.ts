@@ -314,17 +314,21 @@ export interface LineLeft {
   readonly games: number;
 }
 
+/** A move of a line, and the position it is played in. */
+export interface LineStep {
+  readonly from: PositionKey;
+  readonly uci: Uci;
+}
+
 /**
- * Where `line`, the lesson's moves after its first `from`, first leaves the
- * games of the person whose counts `lesson` has (`personLesson`), if it does.
+ * Where a line of `steps` first leaves the games of the person whose counts
+ * `lesson` has (`personLesson`), if it does.
  */
-export function lineLeft(lesson: Lesson, line: readonly Uci[], from: number): LineLeft | undefined {
-  const keys = lineKeys(line);
-  for (const [ply, uci] of line.entries()) {
-    if (ply < from) continue;
-    const entry = lesson.positions[keys[ply]];
+export function lineLeft(lesson: Lesson, steps: readonly LineStep[]): LineLeft | undefined {
+  for (const { from, uci } of steps) {
+    const entry = lesson.positions[from];
     if (!entry?.byPerson) continue;
-    const move = guideMove(lesson, keys[ply], uci);
+    const move = guideMove(lesson, from, uci);
     // Their games count alike in every band.
     if (!move || !moveGames(move, 0)) return { games: positionGames(entry, 0)! };
   }

@@ -166,7 +166,8 @@ function addedUp(trapped: ReadonlyMap<string, Flow>): Trapped {
     .filter(([, { share }]) => share > 0)
     .sort(([, a], [, b]) => b.share - a.share);
   return {
-    ...chanceOf(falling.map(([, flow]) => flow).reduce(meet)),
+    // With what the learner's equally good moves lead to, of no share.
+    ...chanceOf([...trapped.values()].reduce(meet)),
     traps: falling.map(([name, flow]) => ({ name, ...chanceOf(flow) })),
   };
 }

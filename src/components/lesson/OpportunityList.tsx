@@ -543,7 +543,7 @@ function Row({
           ...spokenMeters(meters),
           mistake?.ofGames !== undefined && `mistake played in ${spokenPlayed(mistake)}`,
           // A mistake played once says so with its count (`spokenPlayed`).
-          doubt && !(mistake && playedOnce(mistake)) && DOUBT_TIPS[doubt],
+          doubt && doubt !== 'playedOnce' && !(mistake && playedOnce(mistake)) && DOUBT_TIPS[doubt],
           mates && 'punished with mate',
           mark && SPOKEN_MARKS[mark],
         ]

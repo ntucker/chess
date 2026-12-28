@@ -37,9 +37,10 @@ export function join<K>(flows: Map<K, Flow>, key: K, flow: Flow) {
 /**
  * The games from `from`, `depth` moves in, by the goal they first get to
  * (`goalOf` a move that counts, none for any other), where the punishing side
- * plays its best move for one each time, the first listed of equals. `movesAt`
- * gives a position's moves, and `worth` is the chances' (`steeredChances`),
- * which counts the same moves.
+ * plays its best move for one each time: the first listed of equals, whose
+ * others only show that a single game isn't needed (`Flow.once`), so they get
+ * there with a share of 0. `movesAt` gives a position's moves, and `worth` is
+ * the chances' (`steeredChances`), which counts the same moves.
  */
 export function flowsInto<M extends Move, Goal extends NonNullable<unknown>>(
   from: PositionKey,
@@ -55,12 +56,13 @@ export function flowsInto<M extends Move, Goal extends NonNullable<unknown>>(
     for (const [at, flow] of games) {
       const here = movesAt(at);
       const best = Math.max(...here.map((move) => (move.chosen ? worth(move, ply) : 0)));
-      const chosen = here.find((move) => move.chosen && worth(move, ply) === best);
-      for (const move of chosen ? [chosen] : here) {
-        if (!move.share || !worth(move, ply)) continue;
+      const playable = here.filter((move) => move.share && worth(move, ply));
+      const choices = playable.filter((move) => move.chosen && worth(move, ply) === best);
+      for (const move of choices.length ? choices : playable) {
+        const played = choices.length && move !== choices[0] ? { ...flow, share: 0 } : flow;
         const goal = goalOf(move);
-        if (goal === undefined) join(next, move.to, through(move, flow));
-        else join(met, goal, through(move, flow));
+        if (goal === undefined) join(next, move.to, through(move, played));
+        else join(met, goal, through(move, played));
       }
     }
     games = next;

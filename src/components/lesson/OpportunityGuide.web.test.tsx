@@ -476,7 +476,7 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
       });
       return said;
     };
-    expect(header({ doubt: 'playedOnce' })).toContain(doubt);
+    expect(header({ doubt: 'restsOnce' })).toContain(doubt);
     expect(header({})).not.toContain(doubt);
   });
 

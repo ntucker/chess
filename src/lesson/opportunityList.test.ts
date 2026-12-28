@@ -87,18 +87,21 @@ describe('lessonRows', () => {
     const other = game('white', ...START, 'Nc3');
     for (const lesson of [GUIDED, UNGUIDED]) {
       // How often they get there, though they never moved from it.
-      expect(doubtAt(lesson, there)).toBe('playedOnce');
-      expect(doubtAt(lesson, there, other, other, other, other)).toBe('playedOnce');
+      expect(doubtAt(lesson, there)).toBe('restsOnce');
+      expect(doubtAt(lesson, there, other, other, other, other)).toBe('restsOnce');
       expect(doubtAt(lesson, there, there)).toBeUndefined();
-      // How often they fall for it.
-      expect(doubtAt(lesson, there, fell)).toBe('playedOnce');
       expect(doubtAt(lesson, fell, fell)).toBeUndefined();
       // They got there twice, and moved from it in one of those games, past every trap.
       expect(doubtAt(lesson, there, game('white', ...BC5, 'a3'))).toBe('passedOnce');
       // Their only game from the board went another way.
       expect(doubtAt(lesson, other)).toBe('passedOnce');
       expect(doubtAt(lesson, other, other)).toBeUndefined();
+      // Two mistakes, once each: its chance rests on both games, the count it shows on one.
+      expect(doubtAt(lesson, fell, game('white', ...BC5, 'Nc3'))).toBe('playedOnce');
     }
+    // How often they fall for it, which only its lines tell.
+    expect(doubtAt(GUIDED, there, fell)).toBe('restsOnce');
+    expect(doubtAt(UNGUIDED, there, fell)).toBe('playedOnce');
   });
 
   it('lists the set-ups, then the mistakes no set-up holds, in the order they rank', () => {
