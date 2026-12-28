@@ -1,9 +1,25 @@
 [Event "Scandinavian: Black's early choices"]
-[ChapterName "2...Qxd5"]
+[ChapterName "3...Qa5"]
 [Annotator "Notes: Opening Night, from Stockfish 19"]
 [Result "*"]
 
-1. e4 d5 2. exd5 Qxd5 3. Nc3 *
+1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5 4. d4 Nf6 5. Bc4 c6 { Your pawn takes d5 and b5 from White's pieces and gives your queen the way back to c7. Your bishop comes out to f5 next. } 6. Nf3 *
+
+
+[Event "Scandinavian: Black's early choices"]
+[ChapterName "3...Qd6"]
+[Annotator "Notes: Opening Night, from Stockfish 19"]
+[Result "*"]
+
+1. e4 d5 2. exd5 Qxd5 3. Nc3 Qd6 4. d4 *
+
+
+[Event "Scandinavian: Black's early choices"]
+[ChapterName "3...Qd8"]
+[Annotator "Notes: Opening Night, from Stockfish 19"]
+[Result "*"]
+
+1. e4 d5 2. exd5 Qxd5 3. Nc3 Qd8 4. d4 *
 
 
 [Event "Scandinavian: Black's early choices"]
@@ -44,3 +60,11 @@
 [Result "*"]
 
 1. e4 d5 2. exd5 Nf6 3. Nf3 Nxd5 { You have the pawn back, and White's pawn on d2 leaves you time to develop. } 4. d4 *
+
+
+[Event "Scandinavian: Black's early choices"]
+[ChapterName "3.Nc3 Nxd5"]
+[Annotator "Notes: Opening Night, from Stockfish 19"]
+[Result "*"]
+
+1. e4 d5 2. exd5 Nf6 3. Nc3 Nxd5 4. Bc4 Nb6 5. Bb3 Nc6 6. Nf3 Bf5 { Your light bishop comes out before ...e6. With 6...e5 instead, White gets chances against f7. } 7. d4 *

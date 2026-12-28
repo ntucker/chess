@@ -754,9 +754,8 @@ const ANACAMPSEROTE_BLACKMAR_CHAPTERS: Readonly<Record<string, string | undefine
   '3... Alternate Openings': undefined,
 };
 
-/** conorforchrist's Scandinavian for Black, as variation names. Not the quizzes, which replay the chapters. */
+/** conorforchrist's Scandinavian for Black, as variation names. Not its overview and quizzes, which repeat the chapters. */
 const CONOR_SCANDINAVIAN_CHAPTERS: Readonly<Record<string, string | undefined>> = {
-  'Start Here: Why the Scandinavian?': undefined,
   'Main Line: 3...Qa5': 'Main Line',
   'The Modern Retreat: 3...Qd6': 'Gubinsky-Melts Defence',
   'The Solid Retreat: 3...Qd8': 'Valencian Variation',
@@ -767,12 +766,15 @@ const CONOR_SCANDINAVIAN_CHAPTERS: Readonly<Record<string, string | undefined>> 
 
 /** Black's choices the Scandinavian teaches, in the order it lists them, as variation names. */
 const SCANDINAVIAN_CHOICES: Readonly<Record<string, string | undefined>> = {
-  '2...Qxd5': undefined,
+  '3...Qa5': 'Main Line',
+  '3...Qd6': 'Gubinsky-Melts Defence',
+  '3...Qd8': 'Valencian Variation',
   '3.d4 Nxd5': 'Modern Variation: Marshall Variation',
   '3.d4 Bg4': 'Modern Variation: Portuguese Gambit',
   '3.c4 c6': 'Modern Variation: 3.c4',
   '3.c4 e6': 'Modern Variation: 3.c4: Icelandic-Palme Gambit',
   '3.Nf3 Nxd5': 'Modern Variation',
+  '3.Nc3 Nxd5': 'Modern Variation',
 };
 
 /** Shreksify's Scandinavian for Black: the theory chapters, as variation names, not the example games. */
@@ -2537,7 +2539,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
     from: [
       {
         // First, so 2...Nf6 gets the sound third moves (3.d4 Nxd5, 3.c4 c6, 3.Nf3 Nxd5) beside the
-        // guides' gambits, 3.d4 Bg4 and 3.c4 e6.
+        // guides' gambits, 3.d4 Bg4 and 3.c4 e6. Also the safe answers to an early Bc4, where the
+        // guides show only the moves that walk into White's traps.
         ...committedPgn('scandinavian-choices.pgn', {
           title: "Scandinavian Defence: Black's early choices",
           author: 'Opening Night',
@@ -2605,6 +2608,7 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         },
         maxPages: 60,
       },
+      clubReplies('scandinavian-replies', 'Scandinavian Defence'),
     ],
     info: { id: 'scandinavian', title: 'Scandinavian Defence', side: 'black' },
   },
