@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
+import type { AiWriter } from '@/lesson/lesson';
+
 import { claudeJson } from './claude';
 import { codexJson } from './codex';
+import type { ModelOutput } from './command';
 import { askWriters, IDEA_WRITERS } from './writers';
 
 jest.mock('./claude');
@@ -9,6 +12,8 @@ jest.mock('./codex');
 const codex = jest.mocked(codexJson);
 const claude = jest.mocked(claudeJson);
 
+/** Copies made for each test, so none carries another's failures. */
+let writers: AiWriter[];
 const [first, backup] = IDEA_WRITERS;
 const [a, b] = [{ id: 'a' }, { id: 'b' }];
 /** A reply that answers `items`. */
@@ -16,18 +21,18 @@ const reply = (...items: { id: string }[]) => ({ output: items, cost: 0 });
 const request = { system: '', schema: {}, read: (output: unknown) => output as { id: string }[] };
 /** Who answered which items. */
 const ask = async () =>
-  (await askWriters(IDEA_WRITERS, [a, b], request, () => {})).map(({ writer, answers }) => [
+  (await askWriters(writers, [a, b], request, () => {})).map(({ writer, answers }) => [
     writer.model,
     ...answers.map(({ id }) => id),
   ]);
 
 describe('askWriters', () => {
-  beforeEach(async () => {
-    codex.mockResolvedValue(reply(a, b));
-    claude.mockImplementation(async (_model, _system, message) => reply(...JSON.parse(message)));
-    // An answer clears the failures an earlier test left.
-    await ask();
-    codex.mockClear();
+  beforeEach(() => {
+    writers = IDEA_WRITERS.map((writer) => ({ ...writer }));
+    codex.mockReset().mockResolvedValue(reply(a, b));
+    claude
+      .mockReset()
+      .mockImplementation(async (_model, _system, message) => reply(...JSON.parse(message)));
   });
 
   it('asks the next writer about what a reply leaves unanswered', async () => {
@@ -55,5 +60,24 @@ describe('askWriters', () => {
     codex.mockRejectedValue(new Error('limit'));
     for (let i = 0; i < 5; i++) expect(await ask()).toEqual([[backup.model, 'a', 'b']]);
     expect(codex).toHaveBeenCalledTimes(3);
+  });
+
+  it('counts the failures of requests that run side by side', async () => {
+    codex.mockRejectedValue(new Error('limit'));
+    await Promise.all([ask(), ask(), ask(), ask()]);
+    await ask();
+    expect(codex).toHaveBeenCalledTimes(4);
+  });
+
+  it('starts over from an answer that comes between failures side by side', async () => {
+    const replies = Array.from({ length: 4 }, () => Promise.withResolvers<ModelOutput>());
+    for (const { promise } of replies) codex.mockReturnValueOnce(promise);
+    const asks = replies.map(() => ask());
+    for (const [i, { resolve, reject }] of replies.entries()) {
+      if (i === 2) resolve(reply(a, b));
+      else reject(new Error('timeout'));
+      await asks[i];
+    }
+    expect(await ask()).toEqual([[first.model, 'a', 'b']]);
   });
 });

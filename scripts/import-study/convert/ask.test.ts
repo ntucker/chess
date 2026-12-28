@@ -186,6 +186,49 @@ describe('modelRunner', () => {
     expect(lines(cacheFile)).toHaveLength(1);
   });
 
+  it('counts what no writer answered, until a later answer; an answer without a note is one', async () => {
+    const cacheFile = await answersFile();
+    const cli = modelRunner({ learner: 'black', cacheFile, log, batch: 1 });
+    const bin = process.env.CLAUDE_BIN;
+    const failing = FAKE_CLAUDE.replace(
+      'notes: [{',
+      `notes: id === '${comments[0].id}' ? [] : [{`,
+    ).replace(
+      'JSON.parse(input)',
+      `JSON.parse(input).filter(({ id }) => id === '${comments[0].id}')`,
+    );
+    process.env.CLAUDE_BIN = script('failing-claude', failing);
+    try {
+      const answers = await cli.ask(MODELS.convert, comments);
+      expect([...answers.values()].map(({ notes }) => notes)).toEqual([[]]);
+      expect(cli.unanswered()).toBe(1);
+    } finally {
+      process.env.CLAUDE_BIN = bin;
+    }
+    await cli.ask(MODELS.convert, comments);
+    expect(cli.unanswered()).toBe(0);
+  });
+
+  it('asks Codex in its cloud environment, with the model and effort it credits', async () => {
+    process.env.CODEX_CLOUD_ENV = 'chess';
+    const argsFile = join(dir, 'args.json');
+    const saveArgs = `require('node:fs').writeFileSync('${argsFile}', JSON.stringify(process.argv.slice(2)));`;
+    process.env.CODEX_BIN = script('saving-codex', `${FAKE_CODEX}${saveArgs}`);
+    const writers = [{ model: 'gpt-6.3-astra', effort: 'medium' }] as const;
+    const options = { learner: 'black' as const, log, writers };
+    const cli = modelRunner({ ...options, cacheFile: await answersFile() });
+    const answers = await cli.ask(MODELS.explain, [comments[0]]);
+    expect(answers.get(comments[0].id)).toMatchObject(writers[0]);
+    const args: string[] = JSON.parse(readFileSync(argsFile, 'utf8'));
+    expect(args.join(' ')).toMatch(
+      /^exec --cloud --env chess --model gpt-6.3-astra --effort medium --output-last-message \S+ -$/,
+    );
+
+    process.env.CODEX_BIN = script('failed-codex', `${FAKE_CODEX}process.exitCode = 1;`);
+    const failed = modelRunner({ ...options, cacheFile: await answersFile() });
+    expect(ids(await failed.ask(MODELS.explain, [comments[0]]))).toEqual([]);
+  });
+
   it('answers from the file alone without the model', async () => {
     const cacheFile = await answersFile([comments[0], comments[1]]);
     const bin = process.env.CLAUDE_BIN;

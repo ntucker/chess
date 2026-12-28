@@ -84,7 +84,7 @@ export function setupCli(options: {
 }) {
   return modelRunner<SetupItem, SetupAnswer>({
     ...options,
-    answer: { schema: answerSchema(['name']), read: asSetupAnswer },
+    answer: { schema: answerSchema({ about: ['move'], named: ['name'] }), read: asSetupAnswer },
     prompt: SETUP_EXPLAIN,
     writers: IDEA_WRITERS,
     batch: BATCH,

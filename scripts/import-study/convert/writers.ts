@@ -1,5 +1,5 @@
 /** Who writes an AI step's answers, and asking one of them after another. */
-import type { AiModel, AiWriter } from '@/lesson/lesson';
+import type { AiWriter } from '@/lesson/lesson';
 
 import { claudeJson } from './claude';
 import { codexJson } from './codex';
@@ -7,8 +7,8 @@ import type { Schema } from './schema';
 
 /**
  * Who writes the ideas no guide gives, the first that answers: Codex, or Opus
- * where Codex isn't set up (./codex.ts) or past its plan's limit. Graded blind on 60
- * moves and set-ups, both did as well as Fable, at little or none of its cost.
+ * where Codex isn't set up (./codex.ts) or past its plan's limit. Graded blind on a
+ * sample of 60 moves and set-ups, neither did clearly worse than Fable, at little or none of its cost.
  */
 export const IDEA_WRITERS: readonly AiWriter[] = [
   { model: 'gpt-6.3-astra', effort: 'medium' },
@@ -17,8 +17,8 @@ export const IDEA_WRITERS: readonly AiWriter[] = [
 
 /** After this many failures in a row a writer is asked no more, while another is left to ask. */
 const GIVE_UP_AFTER = 3;
-/** Each model's failures since it last answered in this run. */
-const failures = new Map<AiModel, number>();
+/** Each writer's failures since it last answered in this run. */
+const failures = new WeakMap<AiWriter, number>();
 
 /** What is asked about, or answered. */
 interface Identified {
@@ -57,20 +57,20 @@ export async function askWriters<T extends Identified, A extends Identified>(
   for (const [i, writer] of writers.entries()) {
     const { model, effort } = writer;
     const next = writers.at(i + 1);
-    const failed = failures.get(model) ?? 0;
-    if (next && failed >= GIVE_UP_AFTER) continue;
+    if (next && (failures.get(writer) ?? 0) >= GIVE_UP_AFTER) continue;
     try {
       const askModel = model.startsWith('claude-') ? claudeJson : codexJson;
       const { output, cost } = await askModel(model, system, JSON.stringify(left), schema, effort);
       const asked = new Set(left.map(({ id }) => id));
       const answers = read(output).filter(({ id }) => asked.has(id));
       if (answers.length === 0) throw new Error('its reply answers nothing it was asked');
-      failures.delete(model);
+      failures.delete(writer);
       written.push({ writer, answers, cost });
       const answered = new Set(answers.map(({ id }) => id));
       left = left.filter(({ id }) => !answered.has(id));
     } catch (error) {
-      failures.set(model, failed + 1);
+      // Read now: requests run side by side, and others may have settled during this one.
+      failures.set(writer, (failures.get(writer) ?? 0) + 1);
       if (!next && written.length === 0) throw error;
       log(`${model} did not answer: ${String(error)}`);
     }

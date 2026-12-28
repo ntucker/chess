@@ -158,17 +158,20 @@ const idea: Schema = {
 };
 
 /**
- * The JSON Schema of the answer for one item: its id, notes and the string
- * fields `named` (a set-up's `name`, say).
+ * The JSON Schema of the answer for one item: its id, notes (`about` any of
+ * those) and the string fields `named` (a set-up's `name`, say).
  */
-export const answerSchema = (named: readonly string[] = []) =>
+export const answerSchema = ({
+  about = NOTE_ABOUT,
+  named = [],
+}: { readonly about?: readonly NoteAbout[]; readonly named?: readonly string[] } = {}) =>
   object({
     id: { type: 'string' },
     ...Object.fromEntries(named.map((field) => [field, { type: 'string' } as const])),
     notes: {
       type: 'array',
       items: object({
-        about: { enum: NOTE_ABOUT },
+        about: { enum: about },
         text: { type: 'string' },
         ideas: { type: 'array', items: idea },
       }),

@@ -248,6 +248,11 @@ async function main() {
         lichessExplorer({ asks: 'none' }),
         true,
       );
+      // Written without them, the lesson would lose notes it has.
+      if (written.unanswered > 0)
+        throw new Error(
+          `questions left without an answer: ${written.unanswered}. ${file} stays as it was: run this again to ask only those`,
+        );
       writeLesson(file, checked(written.lesson));
       written.saveUsed();
     } finally {
@@ -667,6 +672,8 @@ async function withIdeas(
   console.log(setupsReport(named.report));
   return {
     lesson: await withPlayClaims(named.lesson, explorer, claims),
+    /** Questions the model was asked and no writer answered. */
+    unanswered: claims.unanswered() + explainer.unanswered() + setupNamer.unanswered(),
     saveUsed: () => {
       explainer.saveUsed();
       setupNamer.saveUsed();

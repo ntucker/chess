@@ -29,6 +29,6 @@ describe('fits', () => {
       { type: 'hunch' },
     ])
       expect(fits(answerSchema(), withIdea(idea))).toBe(false);
-    expect(fits(answerSchema(['name']), { id: 'a', notes: [] })).toBe(false);
+    expect(fits(answerSchema({ named: ['name'] }), { id: 'a', notes: [] })).toBe(false);
   });
 });

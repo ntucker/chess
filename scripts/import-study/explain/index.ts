@@ -16,7 +16,7 @@ import type { Color } from 'chessops/types';
 
 import type { Lesson, LessonMove, Note, PositionKey, Uci } from '@/lesson/lesson';
 
-import type { Answer } from '../convert/answer';
+import { answerSchema, asAnswer, type Answer } from '../convert/answer';
 import { modelRunner, MODELS, type Ask } from '../convert/ask';
 import { IDEA_WRITERS } from '../convert/writers';
 import type { Evaluate } from '../engineCheck';
@@ -36,8 +36,9 @@ export function explainCli(options: {
   readonly cacheFile: string;
   readonly callModel: boolean;
 }) {
-  return modelRunner<BookMove>({
+  return modelRunner<BookMove, Answer>({
     ...options,
+    answer: { schema: answerSchema({ about: ['move'] }), read: asAnswer },
     prompt: EXPLAIN,
     keyOf: itemKey,
     writers: IDEA_WRITERS,

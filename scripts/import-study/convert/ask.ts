@@ -94,6 +94,8 @@ interface Options<T, A extends Answer = Answer> {
 
 export interface ModelRunner<T, A extends Answer = Answer> {
   readonly ask: Ask<T, A>;
+  /** How many of the questions asked of the model this run still have no answer: their requests failed, or the replies left them out. */
+  readonly unanswered: () => number;
   /**
    * Rewrites the answers file with only the answers this run used, so stale
    * ones don't pile up. Does nothing without the model (`callModel`), since
@@ -145,6 +147,8 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
     return comments.flatMap((each) => (fits(shape.schema, each) && shape.read(each)) || []);
   };
 
+  /** The keys the model was asked about. */
+  const questions = new Set<string>();
   const ask: Ask<T, A> = async (model, items, addendum = '') => {
     const system = prompt + addendum;
     const asked = writers ?? [{ model }];
@@ -176,6 +180,7 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
       );
       return answers;
     }
+    for (const key of asking.keys()) questions.add(key);
     const first = [...asking.values()].map(([item]) => item);
     const batches = chunks(first, batch);
     log(
@@ -201,15 +206,18 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
           `${step}: a request failed, its ${group.length} items stay unanswered: ${String(error)}`,
         );
       }
-      log(`${step}: ${++done}/${batches.length} requests, ${cost.toFixed(2)} USD at list price`);
+      log(
+        `${step}: ${++done}/${batches.length} requests, ${cost.toFixed(2)} USD of Claude at list price`,
+      );
     });
     return answers;
   };
 
+  const unanswered = () => [...questions].filter((key) => !cache.get(key)).length;
   const saveUsed = () => {
     if (callModel) cache.saveUsed();
   };
-  return { ask, saveUsed };
+  return { ask, unanswered, saveUsed };
 }
 
 export function chunks<T>(items: readonly T[], size: number): T[][] {
