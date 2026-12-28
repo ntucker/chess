@@ -141,7 +141,8 @@ const monthsKnown = new Map<string, readonly string[]>();
 /** `name`'s months, asked for again only where `ask` looks for new games: older months don't change. */
 async function monthsFor(name: string, ask: Ask) {
   const key = name.toLowerCase();
-  const known = 'before' in ask && ask.before !== undefined && monthsKnown.get(key);
+  const older = 'before' in ask && ask.before !== undefined;
+  const known = older ? monthsKnown.get(key) : undefined;
   if (known) return known;
   const months = await chesscomArchives(name);
   monthsKnown.set(key, months);

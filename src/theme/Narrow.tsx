@@ -325,7 +325,7 @@ export function usePanelContent() {
  * of it. `around` is the keeper of the scroll view it is drawn inside, which
  * a sheet over the page has none of.
  */
-export function useKeeper(fade: number, around?: RowShower) {
+export function useKeeper(fade: number, around: RowShower | undefined) {
   const keeper = useMemo(() => keeperOfRows(fade, around, NARROW_CSS_LOADS), [fade, around]);
   return {
     keeper,

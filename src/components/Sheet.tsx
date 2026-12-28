@@ -39,7 +39,7 @@ export function Sheet({ open, title, aside, onClose, children }: Props) {
   const close = useEffectEvent(onClose);
   const styles = useNarrowStyles(STYLES);
   const bottom = useBottomInset();
-  const { keeper, scrollProps } = useKeeper(0);
+  const { keeper, scrollProps } = useKeeper(0, undefined);
   useEffect(() => {
     if (open && !inFront) close();
   }, [open, inFront]);
