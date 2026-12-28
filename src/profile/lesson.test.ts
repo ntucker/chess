@@ -54,6 +54,14 @@ describe('personLesson', () => {
     ]);
   });
 
+  it('finds no trap past a reply whose lines never end in one', () => {
+    const line = [...START, 'Nc3', 'Bc5'];
+    const won = (lesson: typeof STAFFORD) => lesson.positions[keyAfter(...line)].setup!.won[BAND];
+    // The importer's walk found more wins than the stored lines have, after other replies.
+    expect(won(STAFFORD)).toBeGreaterThan(0.3);
+    expect(won(personLesson(STAFFORD, [game('white', ...line, 'Be2')]))).toBe(0);
+  });
+
   it('counts their games that join a trap further down, by another order of moves', () => {
     const london = readShippedLesson('london');
     const line = ['d4', 'c5', 'd5', 'Nf6', 'Nc3', 'e6', 'e4', 'exd5', 'e5', 'd4', 'exf6'];

@@ -136,10 +136,10 @@ const positionsOf = new WeakMap<SetupNode, Map<string, ReadonlyMap<SetupNode, st
  * `setup`, stored at `key`, with its trapped share (`SetupEnds.won`) changed to
  * what `theirs`, the lesson as they play it, makes of its lines; `setup`
  * itself where they have no game on them. Lines their games play to the end
- * count as they went. The band's stand in past their games, moved as far as
- * the stored share is from `shipped`'s lines (`movedShare`), since the walk
- * that measured it also weighed replies too rare to store. How well the trap
- * pays once it is fallen for stays as measured.
+ * count as they went. Past their games the band's share stands in: the stored
+ * one, measured by a walk that also weighed replies too rare to store, moved
+ * from `shipped`'s lines to those (`movedShare`). How well the trap pays once
+ * it is fallen for stays as measured.
  */
 function trappedBy(
   theirs: Lesson,
@@ -158,10 +158,10 @@ function trappedBy(
     won: setup.won.map((won, band) => {
       const own = theirEnds(lines, band);
       const past = 1 - own.known;
-      // Sums of shares: what is left of them past their games can be a rounding error.
+      // Both are sums of shares, so what is left past their games can be a rounding error.
       if (past < 1e-9) return own.won;
       const wonPast = Math.max(0, now[band] - own.won) / past;
-      return own.won + past * movedShare(wonPast, before[band], won);
+      return own.won + past * movedShare(won, before[band], wonPast);
     }),
     // A band that never falls for it has no score there: the others say what it pays.
     score: setup.score.map(
@@ -179,7 +179,7 @@ const hasPerson = (node: SetupNode): boolean =>
 
 /** What a person's games say of the lines below a position, in shares of all of those lines. */
 interface TheirEnds {
-  /** Those their games play to the end, a concrete advantage or not. */
+  /** Those their games play to the end, a concrete advantage or not, or leave by a reply the lines don't store. */
   readonly known: number;
   /** Those of `known` that end in one. */
   readonly won: number;
@@ -201,19 +201,21 @@ function theirEnds(node: SetupNode, band: number): TheirEnds {
     if (!next || reply.then?.end) continue;
     const below = theirEnds(next, band);
     won += played * below.won;
-    // The reply's own share of `known` gives way to what is known below it.
+    // A reply that goes on is known only as far as what is below it.
     known += played * (below.known - (node.byPerson ? 1 : 0));
   }
   return { known, won };
 }
 
 /**
- * `share`, moved as far toward 0 or 1 as `now` is from `before`: 0 or 1
- * where `now` is, and `share` where nothing changed. Example: 0.3
- * where `before` is 0.2 and `now` 0.6 is halfway up to 1, so 0.65.
+ * The stored `share`, measured where the lines gave `before`, for lines that
+ * give `now`: 0 where `now` is, and `share` where they give the same. It moves
+ * in step with them, `share` 0.3 for `before` 0.4 halving with `now` 0.2; but
+ * upward, where it was measured above the lines, as far toward 1 as they do:
+ * 0.3 for `before` 0.2 is 0.65 once `now` 0.6 is halfway up to 1.
  */
 const movedShare = (share: number, before: number, now: number) =>
-  now >= before
+  share >= before && now >= before
     ? share + (1 - share) * (before < 1 ? (now - before) / (1 - before) : 0)
     : (share * now) / before;
 
