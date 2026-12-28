@@ -11,7 +11,7 @@ import { guideList } from '@/lesson/guideList';
 import type { LessonStretch } from '@/lesson/guides';
 import { shownRows, verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
-import { guidesOf, guidesOfEither, type GuideStretch, isPicking } from '@/lesson/openings';
+import { type GuideStretch, isPicking } from '@/lesson/openings';
 import { type Candidate, opponentBand } from '@/lesson/select';
 import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
@@ -46,6 +46,7 @@ import {
   startReview,
 } from './screen';
 import { shownReview } from './shown';
+import { judgingGuides } from './theory';
 
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
 export const REVIEW_ENGINE = 'stockfish';
@@ -64,8 +65,8 @@ interface ReviewOf {
   readonly learner: Color;
   /**
    * The guides the game is compared with (`theory`), those it goes through
-   * (`guidesOf`), loaded: the same array while they stay.
-   * Their moves as the lesson screen plays them (`playedLesson`: with the
+   * (`judgingGuides`), loaded: the same array while they stay.
+   * Their moves as the lesson screen plays them (`playedGuides`: with the
    * learner's saved set-ups and the first moves of the other openings a
    * lesson was picked among) are book, never searched.
    */
@@ -75,7 +76,7 @@ interface ReviewOf {
    * another, which the game's moves alone say it was in, is a moment to retry
    * only once they've studied that lesson (have a mark in it, `touched`).
    */
-  readonly named?: string;
+  readonly named?: LessonId;
   /** The move the review opens at, as a shared link names it; the start without one. */
   readonly opensAt?: number;
   /**
@@ -134,17 +135,15 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     () => (guides.length ? playedGuides(guides, savedIn, index, guides[0].lesson.side) : []),
     [guides, savedIn, index],
   );
-  // The same for the side line offered, which can get to a guide the game never does. The game's
-  // guides stand in until its lessons load, if they can't, and where it gets to no guide.
+  // The same for the side line offered, which can get to a guide the game never does. While its
+  // lessons load, if they fail to, or if it gets to no guide, `shownReview` uses the game's.
   const offered = offeredLine(screen);
   const sideMoves = offered && sideLineOf(moves, ply, offered).moves;
-  const sideGuides = useGuidesOnceLoaded(
-    !sideMoves
-      ? NO_GUIDES
-      : named
-        ? guidesOf(index, guides[0].lesson.side, sideMoves)
-        : guidesOfEither(index, learner, sideMoves),
+  const judging = useMemo(
+    () => (sideMoves ? judgingGuides(index, learner, named, moves, sideMoves) : NO_GUIDES),
+    [index, learner, named, moves, sideMoves],
   );
+  const sideGuides = useGuidesOnceLoaded(judging);
   const asTried = useMemo(
     () => sideGuides && playedGuides(sideGuides, savedIn, index, sideGuides[0].lesson.side),
     [sideGuides, savedIn, index],
@@ -346,7 +345,7 @@ export type Review = ReturnType<typeof useReview>;
  * (`useListSteps`; the set-up finder runs only in the lesson, so its unsaved
  * finds are left out), and marked by the learner's `progress`, its rare rows
  * shown where it lists the position `rareAt`. None at the start, without a
- * `lesson` (as the lesson screen plays it: `playedLesson`), or where the
+ * `lesson` (as the lesson screen plays it: `playedGuides`), or where the
  * guide lists nothing. It says nothing yet of a move that leads to one of the
  * `withheld` positions (`useListSteps`).
  * With it, the `searches` its rows need first (`verdictSearch`).

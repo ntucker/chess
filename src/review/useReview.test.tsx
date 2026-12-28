@@ -19,7 +19,7 @@ import { lineKeys } from '@/lesson/select';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import type { SavedSetup } from '@/opportunity/saved';
 import { AnalysisManager, movesSearch } from '@/resources/analysis';
-import { getLessons } from '@/resources/lesson';
+import { getLessons, type LessonId } from '@/resources/lesson';
 import { getProgress } from '@/resources/progress';
 import { saveSetup } from '@/resources/savedSetups';
 import { giveUp, storeAnalysis } from '@/resources/analysis.fixture';
@@ -44,6 +44,9 @@ jest.mock('@/settings/SettingsProvider', () => {
   return { ...actual, useSettings: () => ({ ...actual.useSettings(), profile: mockProfile }) };
 });
 
+/** The sample as a lesson the index has, which an address can name. */
+const CARO_KANN = { ...SAMPLE, id: 'caro-kann' };
+
 const MOVES = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
 
 let root: Root | undefined;
@@ -66,7 +69,7 @@ function Reviewed({
 }) {
   controllers.push(useController());
   const guides = useMemo(() => throughout(lesson), [lesson]);
-  const named = guessed ? undefined : lesson?.id;
+  const named = guessed ? undefined : (lesson?.id as LessonId | undefined);
   reviews.push(useReview({ practice: true, learner: 'black', guides, named, ...props }));
   return null;
 }
@@ -212,7 +215,7 @@ describe('useReview', () => {
   it("shows the guide's moves where the game left the guide", async () => {
     // White's 4.h4 isn't among the guide's replies to 3...Bf5.
     const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
-    await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
+    await render(true, moves, { lesson: CARO_KANN, opensAt: 7 });
     const { theory, guideList } = reviews.at(-1)!;
     expect(theory?.departure).toEqual({ kind: 'left', ply: 6 });
     expect(theory?.step).toBe('left');
@@ -224,15 +227,17 @@ describe('useReview', () => {
   it('retries where the learner left a guide only once they chose or studied its lesson', async () => {
     // Black's 3...h6 isn't among the guide's moves after 3.e5.
     const moves = uciLine(...ADVANCE, 'h6');
-    await render(true, moves, { lesson: SAMPLE, opensAt: 0 });
+    await render(true, moves, { lesson: CARO_KANN, opensAt: 0 });
     expect(reviews.at(-1)!.moments).toContain(6);
     await act(async () => root?.unmount());
     root = undefined;
-    await render(true, moves, { lesson: SAMPLE, opensAt: 0, guessed: true });
+    await render(true, moves, { lesson: CARO_KANN, opensAt: 0, guessed: true });
     expect(reviews.at(-1)!.theory?.departure).toEqual({ kind: 'left', ply: 5 });
     expect(reviews.at(-1)!.moments).not.toContain(6);
     // The progress endpoint lists every lesson, untouched ones too: only a mark counts.
-    const progress = (seen: string[]) => ({ [SAMPLE.id]: { lesson: SAMPLE.id, seen, passed: [] } });
+    const progress = (seen: string[]) => ({
+      [CARO_KANN.id]: { lesson: CARO_KANN.id, seen, passed: [] },
+    });
     const study = (seen: string[]) =>
       act(async () => {
         void controllers.at(-1)!.setResponse(getProgress, progress(seen));
@@ -245,7 +250,7 @@ describe('useReview', () => {
 
   it("searches the guide's rows together once every move is judged, then one by one if that gave up", async () => {
     const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
-    await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
+    await render(true, moves, { lesson: CARO_KANN, opensAt: 7 });
     // Every position searched, each listing only the move the game played there.
     for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
     const before = moves.slice(0, 6);
@@ -261,7 +266,7 @@ describe('useReview', () => {
 
   it('searches where a row pointed at leads first, as the lesson does', async () => {
     const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
-    await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
+    await render(true, moves, { lesson: CARO_KANN, opensAt: 7 });
     for (const [n, uci] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [uci, 0.5]);
     const rows = reviews.at(-1)!.guideList!.list.candidates.map(({ move }) => move.uci);
     const [, second] = rows;
@@ -302,7 +307,7 @@ describe('useReview', () => {
     async (_, inLesson) => {
       // At 3.e5, which the position's search doesn't list: 0.2 worse where it leads, a blunder.
       const moves = uciLine(...ADVANCE);
-      await render(true, moves, { lesson: SAMPLE, opensAt: 5 });
+      await render(true, moves, { lesson: CARO_KANN, opensAt: 5 });
       for (const [n, uci] of moves.entries()) if (n !== 4) await finalOf(moves, n, [uci, 0.5]);
       const listed = () => reviews.at(-1)!.guideList!.list;
       const rows = listed().candidates.map(({ move }) => move.uci);
@@ -322,7 +327,7 @@ describe('useReview', () => {
 
   it("judges the guide's rows once the search before the move is final", async () => {
     const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
-    await render(true, moves, { lesson: SAMPLE, opensAt: 7 });
+    await render(true, moves, { lesson: CARO_KANN, opensAt: 7 });
     const listed = () => reviews.at(-1)!.guideList?.list;
     const [first, second] = listed()!.candidates.map(({ move }) => move.uci);
     expect(listed()?.verdicts?.size).toBe(0);
@@ -633,7 +638,7 @@ describe('useReview', () => {
     // White's 4.h4 isn't among the guide's replies to 3...Bf5.
     const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');
     const before = moves.slice(0, 6);
-    await render(true, moves, { lesson: SAMPLE, opensAt: 7, practice: false });
+    await render(true, moves, { lesson: CARO_KANN, opensAt: 7, practice: false });
     for (const [n, played] of [...moves, 'a2a3'].entries()) await finalOf(moves, n, [played, 0.5]);
     const { list } = reviews.at(-1)!.guideList!;
     const [first, second] = list.candidates.map(({ move }) => move.uci);

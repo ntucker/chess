@@ -45,7 +45,7 @@ import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import type { OpenedOpportunity } from './OpportunityGuide';
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
-import { playedLesson, type SavedSetup, type SavedSetups } from '@/opportunity/saved';
+import { playedGuides, type SavedSetup, type SavedSetups } from '@/opportunity/saved';
 import type { LineReply, OurTurn } from '@/opportunity/lines';
 import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
@@ -1397,7 +1397,7 @@ describe('useLessonScreen', () => {
     const line = uciLine('e4', 'c6', 'd4', 'd5');
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4', 'd5');
     const moves = shown().moves!;
-    const lesson = playedLesson(CARO_KANN, [], FIXTURE_INDEX);
+    const [{ lesson }] = playedGuides(throughout(CARO_KANN), () => [], FIXTURE_INDEX, 'black');
     const { opponent } = mockSettings;
     const {
       leadsTo,

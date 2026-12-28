@@ -9,8 +9,33 @@ import type { BookLabels } from '@/analysis/quality';
 import { type Color, keyTurn, moverAt } from '@/game/replay';
 import type { LessonStretch } from '@/lesson/guides';
 import { type Lesson, playsAsBook, type PositionKey, type Uci } from '@/lesson/lesson';
-import { guideAt } from '@/lesson/openings';
+import {
+  guideAt,
+  guidesOf,
+  guidesOfEither,
+  type GuideStretch,
+  type LessonIndex,
+} from '@/lesson/openings';
 import { entryWithMoves, guideMove } from '@/lesson/select';
+
+/**
+ * The guides that judge `line`, the `game` itself or one the learner tries
+ * beside it: those it goes through, as the side of the lesson the address
+ * `named`, else as the `learner`, else as the other side. A named lesson the
+ * game doesn't lead to judges them all.
+ */
+export function judgingGuides<Id extends string>(
+  index: LessonIndex<Id>,
+  learner: Color,
+  named: Id | undefined,
+  game: readonly Uci[],
+  line = game,
+): readonly GuideStretch<Id>[] {
+  if (named === undefined) return guidesOfEither(index, learner, line);
+  const { side } = index[named];
+  const leadsThere = guidesOf(index, side, game).some(({ id }) => id === named);
+  return leadsThere ? guidesOf(index, side, line) : [{ id: named, ply: 0 }];
+}
 
 /**
  * Where a move stands against the guide: one of the guide's moves, or on the
@@ -42,9 +67,11 @@ export interface Theory {
  * The game `moves`, played from the starting position, against the `guides`
  * it goes through, each move against the one it was played in, or undefined
  * where the first has no moves when the game gets to it, so there is nothing
- * to compare with. The moves before the first guide, and one that leads from
- * a guide into the next, leave none: 1.d4 e6 2.e4 is the French. `keys` are
- * the game's positions' keys (`lineKeys`).
+ * to compare with. The moves before the first guide leave none: 1.d4 e6 2.e4
+ * is the French. Nor does one that leads from a guide into the next, unless
+ * the guide it was played in recommends another: 3.Bc4 leaves the Vienna's
+ * 3.f4, whichever lesson has the position after it. `keys` are the game's
+ * positions' keys (`lineKeys`).
  */
 export function gameTheory(
   guides: readonly LessonStretch[],
@@ -56,9 +83,9 @@ export function gameTheory(
   const lessonAt = (n: number) => guideAt(guides, n)?.lesson;
   const recommends = moves.map((_, n) => recommended(lessonAt(n), keys[n]));
   if (from < moves.length && !entryWithMoves(guides[0].lesson, keys[from])) return undefined;
-  const onTheWay = (n: number) => n < from || guides.some(({ ply }) => ply === n + 1);
+  const leadsOn = (n: number) => !recommends[n] && guides.some(({ ply }) => ply === n + 1);
   const steps = moves.map((uci, n) =>
-    onTheWay(n) ? 'in' : guideStep(lessonAt(n), keys[n], uci, recommends[n]),
+    n < from || leadsOn(n) ? 'in' : guideStep(lessonAt(n), keys[n], uci, recommends[n]),
   );
   const first = steps.findIndex((step) => step !== 'in');
   const departure: Departure =

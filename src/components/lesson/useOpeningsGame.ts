@@ -273,8 +273,8 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   // swapped, or Back to `/`) shows at once.
   const deferred = useDeferredValue(game);
   const shownSide = useDeferredValue(side);
-  const shownGuiding = guidingOf(index, shownSide, deferred, at);
-  const pending = picked !== undefined && !sameLessons(shownGuiding, guiding);
+  const deferredGuiding = guidingOf(index, shownSide, deferred, at);
+  const pending = picked !== undefined && !sameLessons(deferredGuiding, guiding);
   // A pick is a move played on the position shown: the game's next move after
   // it. (Forward to a game one move on along the line the page shows names
   // that move too, the one that led there.)
@@ -289,7 +289,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   };
   const store: GameStore = pending ? [deferred, held] : [game, dispatch];
   const [shown] = store;
-  const guidingShown = pending ? shownGuiding : guiding;
+  const shownGuiding = pending ? deferredGuiding : guiding;
   return {
     store,
     /**
@@ -299,9 +299,9 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
      */
     played: playedHere(played, shown.moves),
     /** The guides the page's game goes through, with the lesson it shows. */
-    guiding: guidingShown,
+    guiding: shownGuiding,
     /** The lesson the page's game plays. */
-    lesson: lessonIn(guidingShown),
+    lesson: lessonIn(shownGuiding),
     /** The side the page's game is played from. */
     side: pending ? shownSide : side,
     /** The learner plays as `next` from now on: its start, unless that is the side already. */

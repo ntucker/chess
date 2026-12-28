@@ -3,15 +3,40 @@ import { describe, expect, it } from '@jest/globals';
 import type { BookLabels } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
 import { ADVANCE, SAMPLE, throughout, TRAP, uciLine, withMoves } from '@/lesson/lesson.fixture';
-import { meetingGuides, MEETING_LESSONS, MEETING_LINE } from '@/lesson/openings.fixture';
+import {
+  guideLesson,
+  MEETING_INDEX,
+  meetingGuides,
+  MEETING_LESSONS,
+  MEETING_LINE,
+} from '@/lesson/openings.fixture';
 import { lineKeys } from '@/lesson/select';
 
-import { gameTheory, learnerLeft } from './theory';
+import { gameTheory, judgingGuides, learnerLeft } from './theory';
 
 const theoryOf = (...sans: string[]) => {
   const moves = uciLine(...sans);
   return gameTheory(throughout(SAMPLE), moves, lineKeys(moves));
 };
+
+describe('judgingGuides', () => {
+  const line = uciLine(...MEETING_LINE);
+
+  it("goes through the named lesson's side's guides, a side line too where it never gets to that lesson", () => {
+    const guides = judgingGuides(MEETING_INDEX, 'black', 'italian', line);
+    expect(guides.map(({ id }) => id)).toEqual(['boden-kieseritzky', 'italian']);
+    const aside = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'd4');
+    const tried = judgingGuides(MEETING_INDEX, 'black', 'italian', line, aside);
+    expect(tried.map(({ id }) => id)).toEqual(['boden-kieseritzky']);
+  });
+
+  it("judges the game, and each side line, by a named lesson the game doesn't lead to", () => {
+    const other = uciLine('d4', 'd5');
+    const alone = [{ id: 'italian', ply: 0 }];
+    expect(judgingGuides(MEETING_INDEX, 'white', 'italian', other)).toEqual(alone);
+    expect(judgingGuides(MEETING_INDEX, 'white', 'italian', other, line)).toEqual(alone);
+  });
+});
 
 describe('gameTheory', () => {
   it('marks where a side leaves the guide, and the moves after it out', () => {
@@ -57,6 +82,20 @@ describe('gameTheory', () => {
       { lesson: MEETING_LESSONS.italian, ply: 6 },
     ];
     expect(gameTheory(guides, moves, keys)?.departure).toEqual({ kind: 'followed' });
+  });
+
+  it("counts the learner's move off the guide's own as leaving, though another lesson has the position", () => {
+    // 3.Bc4 enters the Bc4 System, but the Vienna recommends 3.f4.
+    const moves = uciLine('e4', 'e5', 'Nc3', 'Nf6', 'Bc4', 'Nc6');
+    const vienna = guideLesson('vienna', 'white', ['e4', 'e5', 'Nc3', 'Nf6', 'f4', 'd5']);
+    const system = guideLesson('bc4-system', 'white', ['e4', 'e5', 'Bc4', 'Nf6', 'Nc3', 'Nc6']);
+    const guides = [
+      { lesson: vienna, ply: 0 },
+      { lesson: system, ply: 5 },
+    ];
+    const theory = gameTheory(guides, moves, lineKeys(moves))!;
+    expect(theory.steps).toEqual(['in', 'in', 'in', 'in', 'left', 'in']);
+    expect(learnerLeft(theory, 'white', [], () => true)).toBe(4);
   });
 
   it('has nothing to compare with where the guide has no moves at the start', () => {

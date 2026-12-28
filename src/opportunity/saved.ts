@@ -13,7 +13,7 @@ import { INITIAL_FEN } from 'chessops/fen';
 
 import { isObject, parseStoredObject } from '@/context/storage';
 import { type Color, lastStep, playMove } from '@/game/replay';
-import { cached } from '@/lesson/cache';
+import { cached, latest } from '@/lesson/cache';
 import { findPlays, thousandths, writeFinds } from '@/lesson/finds';
 import type { LessonStretch } from '@/lesson/guides';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
@@ -486,46 +486,26 @@ export function sourceShares(source: ReplySource) {
 const sourceOrder = (source: ReplySource) =>
   source.from === 'lichess' ? source.band : 10_000 + source.rating;
 
-/**
- * `lesson` as its screen plays it: with the mistakes the learner's `saved`
- * set-ups measured (`withSavedSetups`) and the first moves of the openings
- * it is picked among (`withOpenings`), from `index`. Without one, for a game
- * that got to it past where openings are picked, its own counts say what is
- * played most. The lesson screen and the review list its moves alike. The same
- * object while `saved` and `index` stay, since what is worked out of a lesson
- * is kept by lesson.
- */
-export function playedLesson(
-  lesson: Lesson,
-  saved: readonly SavedSetup[],
-  index?: LessonIndex,
-): Lesson {
-  const last = lastPlayed.get(lesson);
-  if (last?.saved === saved && last.index === index) return last.played;
-  const marked = withSavedSetups(lesson, saved);
-  const played = index ? withOpenings(marked, index) : marked;
-  lastPlayed.set(lesson, { saved, index, played });
-  return played;
-}
-const lastPlayed = new WeakMap<
-  Lesson,
-  {
-    readonly saved: readonly SavedSetup[];
-    readonly index: LessonIndex | undefined;
-    readonly played: Lesson;
-  }
->();
+/** What `playedGuides` makes of each lesson: marked by the learner's set-ups, then with the openings it is picked among. */
+const marked = new WeakMap<Lesson, { input: readonly SavedSetup[]; value: Lesson }>();
+const picked = new WeakMap<Lesson, { input: LessonIndex; value: Lesson }>();
 
-/** A guide a game goes through, its `lesson` as its screen plays it (`playedLesson`). */
+/** A guide a game goes through, its `lesson` as its screen plays it (`playedGuides`). */
 export interface PlayedStretch extends LessonStretch {
   /** The lesson as its file has it, or the openings before one is picked. */
   readonly shipped: Lesson;
 }
 
 /**
- * The guides a game of `side`'s is in from its start: each of `guides` with
- * its lesson as its screen plays it (`playedLesson`), after the openings
- * (`openingsLesson`) where it is in none of them from the start.
+ * The guides a game of `side`'s is in from its start, each as its screen
+ * plays it: with the mistakes the learner's saved set-ups measured
+ * (`withSavedSetups`), and where the game is in it from the start, with the
+ * first moves of the openings it is picked among (`withOpenings`). One the
+ * game gets to later keeps its own counts there, which say what is played
+ * most. The openings (`openingsLesson`) come first where the game starts in
+ * none of `guides`. The lesson screen and the review list its moves alike. A
+ * lesson is the same object while what the learner saved in it and `index`
+ * stay, since what is worked out of a lesson is kept by lesson.
  */
 export const playedGuides = (
   guides: readonly LessonStretch[],
@@ -533,12 +513,12 @@ export const playedGuides = (
   index: LessonIndex,
   side: Color,
 ): readonly PlayedStretch[] => {
-  const played = guides.map(({ lesson, ply }) => ({
-    // Only the guide it is in from the start is picked among openings.
-    lesson: playedLesson(lesson, savedIn(lesson.id), ply === 0 ? index : undefined),
-    shipped: lesson,
-    ply,
-  }));
+  const played = guides.map(({ lesson: shipped, ply }) => {
+    const saved = savedIn(shipped.id);
+    const own = latest(marked, shipped, saved, () => withSavedSetups(shipped, saved));
+    const lesson = ply > 0 ? own : latest(picked, own, index, () => withOpenings(own, index));
+    return { lesson, shipped, ply };
+  });
   if (guides[0]?.ply === 0) return played;
   const openings = openingsLesson(index, side);
   return [{ lesson: openings, shipped: openings, ply: 0 }, ...played];

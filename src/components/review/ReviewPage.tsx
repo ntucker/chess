@@ -17,13 +17,7 @@ import { type Color, colorName, fenAfter, opposite } from '@/game/replay';
 import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
 import type { LessonMode } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
-import {
-  guidesOf,
-  guidesOfEither,
-  type GuideStretch,
-  type LessonIndex,
-  lessonHref,
-} from '@/lesson/openings';
+import { type GuideStretch, lessonHref } from '@/lesson/openings';
 import { isLessonId, LessonIndexContext, type LessonId, useLoadedGuides } from '@/resources/lesson';
 import {
   addressMoves,
@@ -33,6 +27,7 @@ import {
   type ReviewAddress,
   reviewHref,
 } from '@/review/address';
+import { judgingGuides } from '@/review/theory';
 import { REVIEW_ENGINE, useReview } from '@/review/useReview';
 import { useFontScale, useLayout } from '@/theme/Narrow';
 
@@ -83,7 +78,7 @@ function AddressedReview(address: ReviewAddress) {
   }
   const played = addressMoves(moves);
   if (!played.length) return <ReviewMissing message={NO_GAME} lesson={lesson} />;
-  const guides = guidesFor(index, side, lesson, played);
+  const guides = judgingGuides(index, side, lesson, played);
   const guide = guides.at(-1)?.id;
   return (
     <AsyncBoundary
@@ -108,24 +103,6 @@ function AddressedReview(address: ReviewAddress) {
 
 const NO_GAME = 'There is no game here to review.';
 
-/**
- * The guides a game is judged by, those it goes through: as the side of the
- * `lesson` the address names, else as the `learner`, else as the other side.
- * A named lesson the moves don't lead to judges them all.
- */
-function guidesFor(
-  index: LessonIndex<LessonId>,
-  learner: Color,
-  lesson: LessonId | undefined,
-  moves: readonly Uci[],
-): readonly GuideStretch<LessonId>[] {
-  if (lesson !== undefined) {
-    const guides = guidesOf(index, index[lesson].side, moves);
-    return guides.some(({ id }) => id === lesson) ? guides : [{ id: lesson, ply: 0 }];
-  }
-  return guidesOfEither(index, learner, moves);
-}
-
 function ReviewScreen({
   moves,
   learner,
@@ -140,7 +117,7 @@ function ReviewScreen({
   readonly moves: readonly Uci[];
   readonly learner: Color;
   readonly lesson?: LessonId;
-  /** The guides the review judges by (`guidesFor`). */
+  /** The guides the review judges by (`judgingGuides`). */
   readonly guides: readonly GuideStretch<LessonId>[];
   /** The move the review opens at (`?ply=`, a shared link's); the start without one. */
   readonly opensAt?: number;

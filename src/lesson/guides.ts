@@ -65,9 +65,9 @@ const sameGuides = (a: readonly LessonStretch[], b: readonly LessonStretch[]) =>
 /**
  * `lesson`'s positions, with what the guides of `past` say of those `moves`
  * pass before their last: each it doesn't have, and in one it has, the move
- * played there if it doesn't have that. Its own come first, and alone are book,
- * since a game can get back to one of them (3.Nf3 Ng8 4.Ng1 Nf6) and go on by
- * this guide.
+ * played there if it doesn't have that. A game can get back to one it has
+ * (3.Nf3 Ng8 4.Ng1 Nf6) and goes on by this guide there, so its own moves come
+ * first and a move added is not book.
  */
 function withPositions(lesson: Lesson, past: readonly LessonStretch[], moves: readonly Uci[]) {
   const passed = lineKeys(moves).slice(0, moves.length);
