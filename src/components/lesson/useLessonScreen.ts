@@ -239,7 +239,7 @@ export function useLessonScreen({
   const { mode } = modeState;
   const listing = listsOpportunities(mode);
   const shownLine = useShownLine(store);
-  const finder = useLessonFinder({ id, shipped, opponent, person: whom, shownLine, listing });
+  const finder = useLessonFinder({ id, shipped, opponent, whom, shownLine, listing });
   const savedSetups: SavedProps = {
     setups: saved,
     onUnsave: (key) => {
@@ -385,6 +385,7 @@ export function useLessonScreen({
     learner,
     opponent,
     view,
+    person: person?.name,
     marks,
   });
   // A pick's wait shows on its row, so the headline and the list stay put; a
@@ -635,10 +636,11 @@ function jumpTo([game, dispatch]: GameStore, guide: OpportunityGuide, path: read
 /**
  * The set-up estimate (`useSetupFinder`) for the opportunity list: run from the
  * position the board showed when the learner last asked, while `listing`.
- * The replies it reads are the games of the `person` played against, or
- * against nobody in particular lichess's games in the opponent's band when the
- * learner signed in with lichess, else Maia's at the
- * opponent's rating; against an engine, the band at its estimate, or Maia's top network. Another
+ * The replies it reads are `whom`'s own games where a person is played
+ * against, with Maia's where they have none; with nobody chosen, lichess's
+ * games in the opponent's band when the learner signed in with lichess, else
+ * Maia's. Maia plays at the opponent's rating: against an engine, its top
+ * network, and lichess's band is the one at the engine's estimate. Another
  * lesson, or side before one is picked, starts with none; back where the
  * learner asked, the run goes on.
  */
@@ -646,7 +648,7 @@ function useLessonFinder({
   id,
   shipped,
   opponent,
-  person,
+  whom,
   shownLine,
   listing,
 }: {
@@ -655,7 +657,7 @@ function useLessonFinder({
   readonly shipped: Lesson;
   readonly opponent: Opponent;
   /** The person played against, whose replies the run then reads. */
-  readonly person: ProfileId | undefined;
+  readonly whom: ProfileId | undefined;
   readonly shownLine: readonly Uci[];
   readonly listing: boolean;
 }): FinderProps {
@@ -666,9 +668,9 @@ function useLessonFinder({
   const signedIn = !!useDLE(getLichessSignedIn).data;
   const source = useMemo((): ReplySource => {
     const rating = isMaia(opponent) ? opponent : MAIA_RATINGS.at(-1)!;
-    if (person) return { from: 'person', site: person.site, name: person.name, rating };
+    if (whom) return { from: 'person', site: whom.site, name: whom.name, rating };
     return signedIn ? { from: 'lichess', band: explorerBand(opponent) } : { from: 'maia', rating };
-  }, [signedIn, opponent, person]);
+  }, [signedIn, opponent, whom]);
   const ask = useMemo(() => from && { ...from, side: from.lesson.side, source }, [from, source]);
   // The run keeps its deeper searches by `ask`, so `ask` stays while the learner is elsewhere.
   const run = useSetupFinder(asked && listing ? ask : undefined);

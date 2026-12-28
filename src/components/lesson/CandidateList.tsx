@@ -26,7 +26,7 @@ import type { Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
 import { rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate, neverPlayed } from '@/lesson/select';
-import type { GameCount } from '@/lesson/share';
+import { type GameCount, gameCountText } from '@/lesson/share';
 import type { LiveShares } from '@/opportunity/walk';
 import { hovers, keyboardFocused } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
@@ -51,7 +51,7 @@ import {
   type TrapWords,
   trapWords,
 } from './OpportunityMeters';
-import { countText, PLAYED_ONCE, spokenCount } from './PlayedCount';
+import { countText, PLAYED_ONCE } from './PlayedCount';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
@@ -616,7 +616,7 @@ function describeRow(facts: RowFacts) {
           shows: count ? countText(count, styles.compact) : shareText(share),
           tip: shareTip,
           spoken: count
-            ? `played in ${spokenCount(count)}`
+            ? `played in ${gameCountText(count)}`
             : `played in ${shareText(share)} of games`,
         };
   const parts: readonly RowPart[] = [

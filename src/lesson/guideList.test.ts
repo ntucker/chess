@@ -40,6 +40,7 @@ const guideListAt = (
     switches: SWITCHES,
     progress,
     verdicts: new Map(),
+    person: undefined,
     ...rest,
   });
 /** The list where it has moves to list. */
@@ -201,6 +202,7 @@ describe('listProps', () => {
       },
       words,
       stepsHeading,
+      person: undefined,
       lesson: SAMPLE,
       learner: SAMPLE.side,
       opponent: 1500,

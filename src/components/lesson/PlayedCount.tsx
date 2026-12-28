@@ -3,15 +3,11 @@ import { useTheme } from '@reactive/silk-native';
 import { shareText } from '@/analysis/quality';
 import { Icon } from '@/components/Icon';
 import { Tip } from '@/components/Tip';
-import { type CountedShare, type GameCount, personCount, theirGamesText } from '@/lesson/share';
+import { type CountedShare, type GameCount, gameCountText, personCount } from '@/lesson/share';
 
 /** In how many of a person's games they played a move: "8 of 9", or "8/9" where there is little room. */
 export const countText = ({ games, of }: GameCount, compact = false) =>
   compact ? `${games}/${of}` : `${games} of ${of}`;
-
-/** `countText` as a screen reader says it: "8 of their 9 games". */
-export const spokenCount = ({ games, of }: GameCount) =>
-  games === 1 && of === 1 ? theirGamesText(of) : `${games || 'none'} of ${theirGamesText(of)}`;
 
 /** Said of a move a person played once: it may not be their habit. */
 export const PLAYED_ONCE = {
@@ -34,7 +30,7 @@ export function playedText(played: CountedShare): string | undefined {
 export function spokenPlayed(played: CountedShare): string | undefined {
   const count = personCount(played);
   if (!count) return played.share === undefined ? undefined : `${shareText(played.share)} of games`;
-  const text = spokenCount(count);
+  const text = gameCountText(count);
   return playedOnce(played) ? `${text}, ${PLAYED_ONCE.text.toLowerCase()}` : text;
 }
 

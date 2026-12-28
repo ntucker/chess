@@ -502,9 +502,8 @@ export function sourceShares(source: ReplySource) {
 
 /** A person's games, then lichess's, then Maia's estimates, each by rating. */
 const sourceOrder = (source: ReplySource) =>
-  source.from === 'lichess'
-    ? 10_000 + source.band
-    : (source.from === 'maia' ? 20_000 : 0) + source.rating;
+  SOURCES.indexOf(source.from) * 10_000 + (source.from === 'lichess' ? source.band : source.rating);
+const SOURCES: readonly ReplySource['from'][] = ['person', 'lichess', 'maia'];
 
 /**
  * `lesson` as its screen plays it: with the mistakes the learner's `saved`

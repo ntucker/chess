@@ -3,7 +3,7 @@ import type { HeadlineProps, News } from '@/components/StatusHeadline';
 import { endingHeadline, resultVerdict, type Verdict } from '@/game/ending';
 import type { Color, GameResult } from '@/game/replay';
 import type { Acts } from '@/lesson/cue';
-import type { GameCount } from '@/lesson/share';
+import { type GameCount, gameCountText, theirGamesText } from '@/lesson/share';
 import type { LessonView } from '@/lesson/view';
 import { qualityLooks } from '@/theme/moveQuality';
 
@@ -225,11 +225,9 @@ const YOUR_MOVE = {
 
 /** How often the person played against made a cue's mistake, and that once may not be a habit. */
 function personCue({ name, games, of }: NonNullable<CueStatus['person']>) {
-  const from = of === 1 ? 'their one game' : `their ${of} games`;
-  if (!games) return `${name} never made this mistake in ${from} from here.`;
-  if (of > 1 && games > 1) return `${name} made this mistake in ${games} of ${from} from here.`;
-  const once = of === 1 ? `in ${from}` : `in 1 of ${from}`;
-  return `${name} made this mistake ${once} from here, so next time they may play something else.`;
+  if (!games) return `${name} never made this mistake in ${theirGamesText(of)} from here.`;
+  const made = `${name} made this mistake in ${gameCountText({ games, of })} from here`;
+  return games > 1 ? `${made}.` : `${made}, so next time they may play something else.`;
 }
 
 /**

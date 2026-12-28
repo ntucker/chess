@@ -1287,6 +1287,7 @@ describe('useLessonScreen', () => {
       verdicts: new Map(),
       steps: moves.steps,
       stepRows: moves.stepRows,
+      person: undefined,
     })!;
     expect(list.candidates.length).toBeGreaterThan(1);
     expect(moves).toMatchObject(list);

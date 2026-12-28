@@ -399,6 +399,7 @@ function useGuideList({
             played: moves[at],
             steps,
             stepRows,
+            person: profile?.name,
           })
         : undefined,
     [
@@ -416,6 +417,7 @@ function useGuideList({
       at,
       steps,
       stepRows,
+      profile,
     ],
   );
   const rareShown = list !== undefined && list.position === rareAt;

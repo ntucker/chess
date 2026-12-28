@@ -130,8 +130,6 @@ export interface LessonView {
   readonly candidates: readonly Candidate[];
   /** Whose games the candidates' shares count, on the opponent's turn where the person played against has any. */
   readonly theirs?: TheirGames;
-  /** The name of the person played against, whose own games the traps' chances count where they have some (`personLesson`). */
-  readonly person?: string;
   /** The idea card's notes: the move that led here, then the position. */
   readonly notes: readonly ShownNote[];
   /**
@@ -180,7 +178,6 @@ export function lessonView({ lesson, line, ply, opponent, profile }: LessonViewI
     lineEnd: lineEnd === -1 ? undefined : lineEnd,
     variation: lineVariation(lesson, keys.slice(0, ply + 1)),
     candidates: candidates(lesson, key, opponentBand(lesson, opponent), played),
-    person: profile?.name,
     theirs: profile && played.length ? { name: profile.name, games: gamesIn(played) } : undefined,
     notes,
     playedFrom,

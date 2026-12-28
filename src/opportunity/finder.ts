@@ -364,7 +364,7 @@ export const findScore = (reach: number, share: number, gain: number) => reach *
  * reached, then the more it `pays` once reached, which orders the many a
  * person never played towards, then by the moves `through` the mistake, so the
  * order is stable.
- * The finder and the lesson's list rank alike.
+ * The finder and the lesson's list both rank by it.
  */
 export const rankBy =
   <T extends { readonly score?: number; readonly reach?: number }>(

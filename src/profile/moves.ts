@@ -1,4 +1,5 @@
 /** What a person played in each position of their games, counted. */
+import { cached } from '@/lesson/cache';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { positionHash } from '@/progress/progress';
 
@@ -26,14 +27,12 @@ export const playedAt = (games: readonly ProfileGame[], key: PositionKey): reado
 const NONE: readonly PlayedMove[] = [];
 
 /** `games`' own moves by the `positionHash` they were played in, counted once: a lesson asks at thousands of positions. */
-function indexOf(games: readonly ProfileGame[]): ReadonlyMap<string, readonly PlayedMove[]> {
-  let index = indexes.get(games);
-  if (!index) indexes.set(games, (index = countMoves(games)));
-  return index;
-}
-const indexes = new WeakMap<readonly ProfileGame[], ReadonlyMap<string, readonly PlayedMove[]>>();
+const indexOf = (games: readonly ProfileGame[]) =>
+  cached(indexes, games, '', () => countMoves(games));
+const indexes = new WeakMap<readonly ProfileGame[], Map<string, PlayedIndex>>();
+type PlayedIndex = ReadonlyMap<string, readonly PlayedMove[]>;
 
-function countMoves(games: readonly ProfileGame[]) {
+function countMoves(games: readonly ProfileGame[]): PlayedIndex {
   const counts = new Map<string, Map<Uci, number>>();
   for (const { side, moves, movedIn } of games) {
     const theirs = movesOf(side, moves);

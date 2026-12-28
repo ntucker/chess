@@ -137,8 +137,8 @@ const hasPerson = (node: SetupNode): boolean =>
   );
 
 /**
- * `share`, moved as far toward 0 or 1 as `now` is from `before`: 0 where
- * `now` is, 1 where `now` is, and `share` where nothing changed. Example: 0.3
+ * `share`, moved as far toward 0 or 1 as `now` is from `before`: 0 or 1
+ * where `now` is, and `share` where nothing changed. Example: 0.3
  * where `before` is 0.2 and `now` 0.6 is halfway up to 1, so 0.65.
  */
 const movedShare = (share: number, before: number, now: number) =>

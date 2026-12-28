@@ -481,13 +481,15 @@ describe('useReview', () => {
     const lesson = readShippedLesson('stafford');
     const moves = uciLine(...BC5, 'Be2');
     mockProfile = profileOf(game('white', ...BC5, 'Be2'));
-    const owner = async (learner: 'white' | 'black') => {
+    const listed = async (learner: 'white' | 'black') => {
       await render(true, moves, { lesson, opensAt: moves.length, learner, practice: false });
-      return reviews.at(-1)!.guideList?.list.owner;
+      const { owner, person } = reviews.at(-1)!.guideList!.list;
+      return { owner, person };
     };
-    expect(await owner('black')).toBe('Ned');
+    // `person`: whose games the traps' chances count.
+    expect(await listed('black')).toEqual({ owner: 'Ned', person: 'Ned' });
     // Judged by Black's lesson, White's moves are the learner's own.
-    expect(await owner('white')).toBe('White');
+    expect(await listed('white')).toEqual({ owner: 'White', person: undefined });
   });
 
   it("tries a move other than the game's at the position before a moment still hidden", async () => {

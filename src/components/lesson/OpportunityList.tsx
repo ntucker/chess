@@ -453,7 +453,8 @@ type RowActions = Pick<
  * lifts; a hold plays nothing. A set-up that changes while previewed is
  * previewed anew. A saved or found set-up's bookmark, beside it, forgets or
  * saves it; every row keeps the bookmark's room, so the meters line up down
- * the list.
+ * the list. An opportunity the person played against never plays into is dimmed,
+ * like a move they never play in the candidate list.
  */
 function Row({
   row,
@@ -533,7 +534,12 @@ function Row({
             {/* The mark beside the name, never cut off with it. */}
             <View style={STATIC.title}>
               {/* A name of a few words wraps rather than cut off beside the meters. */}
-              <Text role="body" numberOfLines={2} style={STATIC.shrink}>
+              <Text
+                role="body"
+                numberOfLines={2}
+                tone={meters.reach === 0 ? 'secondary' : undefined}
+                style={STATIC.shrink}
+              >
                 {name ?? <Notation>{move}</Notation>}
               </Text>
               {/* A guided row's caption marks its mate. */}

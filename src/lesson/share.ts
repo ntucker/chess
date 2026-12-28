@@ -74,6 +74,12 @@ export interface GameCount {
 export const theirGamesText = (count: number) =>
   count === 1 ? 'their one game' : `their ${count} games`;
 
+/** A count of a person's games, in words: "8 of their 9 games", "their one game". */
+export function gameCountText({ games, of }: GameCount) {
+  if (of > 1) return `${games || 'none'} of ${theirGamesText(of)}`;
+  return games ? theirGamesText(of) : 'none of their games';
+}
+
 /** The count behind a share of one person's games; none for any other share. */
 export const personCount = ({ share, ofGames }: CountedShare): GameCount | undefined =>
   share === undefined || ofGames === undefined
@@ -96,11 +102,11 @@ export function bandShares<M extends LessonMove | SetupMove>(
   const listed = entry.moves.reduce((sum, move) => sum + (moveGames(move, band) ?? 0), 0);
   const total = positionGames(entry, band);
   const thin = !entry.person && thinBy(total);
-  const person = entry.person && { ofGames: total };
+  const counted = entry.person && { ofGames: total };
   return (move) => {
     const estimate = thin ? move.estimate?.[band] : undefined;
     return estimate === undefined
-      ? { share: moveShare(moveGames(move, band), listed, total), ...person }
+      ? { share: moveShare(moveGames(move, band), listed, total), ...counted }
       : { share: estimate, estimated: true };
   };
 }
