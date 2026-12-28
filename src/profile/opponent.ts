@@ -57,15 +57,9 @@ export const profileOpponent = (
 
 /**
  * Whether `profile`, playing `side`, has no game from the position they last
- * replied in, or reply in next, after `line`: the engine plays there. Not
- * while none of their games have loaded.
+ * replied in, or reply in next, after `line`: the engine plays there.
  */
-export function pastTheirGames(
-  { games, complete }: ProfileGames,
-  side: Color,
-  line: readonly string[],
-) {
-  if (!games.length && !complete) return false;
+export function pastTheirGames({ games }: ProfileGames, side: Color, line: readonly string[]) {
   const key = lineKeys(line).findLast((at) => keyTurn(at) === side);
   return key !== undefined && !playedAt(games, key).length;
 }

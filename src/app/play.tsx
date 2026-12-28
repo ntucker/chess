@@ -7,7 +7,7 @@ import { useLabelled } from '@/components/Eyebrow';
 import { GameStatus } from '@/components/GameStatus';
 import { LessonLink } from '@/components/LessonLink';
 import { OpponentChoice } from '@/components/OpponentChoice';
-import { theirMoves } from '@/components/opponent/words';
+import { describePerson } from '@/components/opponent/words';
 import { OpponentPicker, useOpponentDownload } from '@/components/OpponentPicker';
 import { ScoresheetReview } from '@/components/ReviewLinks';
 import { Scoresheet, ScoresheetTitle } from '@/components/Scoresheet';
@@ -33,7 +33,6 @@ export default function PlayScreen() {
   const ctrl = useController();
   const { opponent, profile: chosen, evaluationEngine } = useSettings();
   const profile = useProfile(chosen);
-  const described = describeOpponent(opponent);
   const opponentDownload = useOpponentDownload();
   const labelled = useLabelled();
   const { store, side: playerColor, setSide: setPlayerColor } = usePlayAddress();
@@ -46,11 +45,8 @@ export default function PlayScreen() {
   });
   const { moves, ply, current, thinking, goto } = game;
   const rivalColor = opposite(playerColor);
-  const person = profile && {
-    name: profile.name,
-    whose: theirMoves(profile, rivalColor, moves),
-  };
-  const plays = person ? `${person.whose} ${described.lead}` : described.lead;
+  const person = profile && describePerson(profile, rivalColor, moves, opponent);
+  const { name, lead } = person ?? describeOpponent(opponent);
   // Not `game`, which changes every move, so `newGame` and the header's restart don't either.
   const restart = game.newGame;
   const review = reviewHref(moves, playerColor);
@@ -69,8 +65,8 @@ export default function PlayScreen() {
           game={game}
           lastMover={game.lastMover}
           rival={{
-            name: (person ?? described).name,
-            detail: `${colorName(rivalColor)} · ${plays.toLowerCase()}`,
+            name,
+            detail: `${colorName(rivalColor)} · ${lead.toLowerCase()}`,
             detailControl: <OpponentPicker />,
             download: opponentDownload,
           }}

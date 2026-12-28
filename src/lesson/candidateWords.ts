@@ -2,13 +2,14 @@
  * The words of the guide's candidate list at the board's position: its
  * heading, and where each row leads. The lesson screen and the review list
  * the guide's moves alike. Example: after 1.e4 c6 in the Caro-Kann the list
- * is "White's likely replies", and 2.Nc3's row leads to "Two Knights".
+ * is "White's likely replies", and 2.Nc3's row leads to "Two Knights". Against
+ * a person with games from there it is theirs: "ned_example's likely replies".
  */
 import { type Color, colorName, opposite } from '@/game/replay';
 
 import type { Lesson, Uci, VariationId } from './lesson';
 import { type LessonIndex, lessonsAfter } from './openings';
-import { type Candidate, captionName, rowVariation } from './select';
+import { type Candidate, captionName, isGuideRow, rowVariation } from './select';
 import type { LessonView } from './view';
 
 export interface CandidateWords<Id extends string = string> {
@@ -16,9 +17,9 @@ export interface CandidateWords<Id extends string = string> {
   readonly heading: { readonly heading: string; readonly owner: string | undefined };
   /** Where the openings are picked, the lessons a move leads to. */
   readonly openings: (uci: Uci) => Id[];
-  /** Where the guide's rows lead: another lesson, another line, or out of the guide. */
+  /** Where the rows of a list with the guide's moves lead: another lesson, another line, or out of the guide. */
   readonly inGuide: Leads;
-  /** Where the rows of a list past the guide's moves lead: back into it. */
+  /** Where the rows of a list without them lead: back into the guide. */
   readonly offGuide: Leads;
 }
 
@@ -28,10 +29,10 @@ export interface Leads {
   readonly leadsTo: (candidate: Candidate) => string | undefined;
   /**
    * Whether a compact list says so too, whose rows otherwise leave it to the
-   * idea card: where the openings are picked, and past the guide, whose moves
-   * no idea card names.
+   * idea card: where the openings are picked, and for a move no idea card
+   * names, past the guide or one only the person played against plays.
    */
-  readonly leadsAlways: boolean;
+  readonly leadsAlways: (candidate: Candidate) => boolean;
 }
 
 /**
@@ -76,12 +77,15 @@ export function candidateWords<Id extends string>({
   };
   return {
     heading: !view.learnerToMove
-      ? { heading: rivalMoves, owner: colorName(opposite(lesson.side)) }
+      ? { heading: rivalMoves, owner: view.theirs?.name ?? colorName(opposite(lesson.side)) }
       : learner === lesson.side
         ? { heading: 'Your candidates', owner: undefined }
         : { heading: 'candidates', owner: colorName(lesson.side) },
     openings,
-    inGuide: { leadsTo, leadsAlways: picking },
-    offGuide: { leadsTo: rejoins, leadsAlways: true },
+    inGuide: {
+      leadsTo,
+      leadsAlways: (row) => picking || (!!row.theirGames && !isGuideRow(row)),
+    },
+    offGuide: { leadsTo: rejoins, leadsAlways: () => true },
   };
 }

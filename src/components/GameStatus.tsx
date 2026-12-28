@@ -15,8 +15,8 @@ interface Props {
   readonly total: number;
   /** The engine that plays on, and may not answer. */
   readonly opponent: Opponent;
-  /** The person who plays their own moves before it does, and whose moves come next (`theirMoves`). */
-  readonly person?: { readonly name: string; readonly whose: string };
+  /** The person who plays their own moves before it does (`describePerson`). */
+  readonly person?: { readonly name: string; readonly style: string };
   /** Who played the latest move, as the headline credits it, though another opponent may play on since. */
   readonly lastMover: string;
   readonly thinking: boolean;
@@ -60,8 +60,7 @@ function describeLatest({
   thinking,
 }: Omit<Game, 'viewing' | 'total'>) {
   const { result } = latest;
-  const engine = describeOpponent(opponent);
-  const { name } = person ?? engine;
+  const { name, style } = person ?? describeOpponent(opponent);
   if (result) return endingHeadline(resultVerdict(result, playerColor), lastMover);
   if (latest.turn === playerColor)
     return {
@@ -72,6 +71,6 @@ function describeLatest({
     };
   return {
     title: thinking ? `${name} is thinking…` : `${name}'s move.`,
-    detail: person ? `${person.whose} ${engine.style}` : engine.style,
+    detail: style,
   };
 }

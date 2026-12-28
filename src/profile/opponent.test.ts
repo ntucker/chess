@@ -1,26 +1,12 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
 import type { GameOpponent } from '@/game/game';
-import { type Color, playLine } from '@/game/replay';
 import { keyAfter, uciLine } from '@/lesson/lesson.fixture';
-import { positionHash } from '@/progress/progress';
 
 import { playedAt } from './moves';
 import { leastMet, pastTheirGames, profileOpponent } from './opponent';
-import { newProfile, type ProfileGame } from './profile';
-
-/** A game of theirs as `side`, from its moves in SAN. */
-function game(side: Color, ...sans: string[]): ProfileGame {
-  const moves = uciLine(...sans);
-  const movedIn = Array.from(playLine(moves), ({ pos, key }) => (pos.turn === side ? key : ''))
-    .slice(0, moves.length)
-    .flatMap((key) => (key ? [positionHash(key)] : []));
-  return { at: 0, side, moves, movedIn };
-}
-const profileOf = (...games: ProfileGame[]) => ({
-  ...newProfile({ site: 'lichess', name: 'Ned' }),
-  games,
-});
+import type { ProfileGame } from './profile';
+import { game, profileOf } from './profile.fixture';
 
 function engine(uci = 'h2h3') {
   const reply = jest.fn(async (_line: readonly string[]) => uci);
@@ -157,9 +143,7 @@ describe('pastTheirGames', () => {
     expect(past('d4', 'd5')).toBe(true);
   });
 
-  it('is so everywhere with no game that counts, but not while none has loaded yet', () => {
-    const nobody = profileOf();
-    expect(pastTheirGames(nobody, 'black', E4)).toBe(false);
-    expect(pastTheirGames({ ...nobody, complete: true }, 'black', E4)).toBe(true);
+  it('is so everywhere with no game that counts', () => {
+    expect(pastTheirGames(profileOf(), 'black', E4)).toBe(true);
   });
 });

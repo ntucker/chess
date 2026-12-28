@@ -54,8 +54,8 @@ describe('GameStatus', () => {
     expect(said(['e2e4'])).toContain('Maia is thinking…');
   });
 
-  it('names the person chosen while they reply, and Maia for where they have no game', () => {
-    const text = said(['e2e4'], 'Ned', { name: 'Ned', whose: 'Their moves, then' });
+  it('names the person chosen while they reply', () => {
+    const text = said(['e2e4'], 'Ned', { name: 'Ned', style: 'Their moves, then Maia plays on.' });
     expect(text).toContain('Ned is thinking…');
     expect(text).toContain('Their moves, then Maia plays');
   });

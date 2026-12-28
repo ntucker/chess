@@ -5,8 +5,8 @@ import { createRoot, type Root } from 'test-renderer';
 import { haptic } from '@/components/haptics';
 import { gameReducer, startGame } from '@/game/game';
 import { readPositionKey, sanToUci } from '@/game/replay';
-import { newProfile, type ProfileGames } from '@/profile/profile';
-import { positionHash } from '@/progress/progress';
+import type { ProfileGames } from '@/profile/profile';
+import { game, profileOf } from '@/profile/profile.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
@@ -43,7 +43,8 @@ jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider((
 // Black's Berlin: White's 5.Nxe5? is marked, punished by 5...c6 6.Bc4 Qa5+;
 // 6.Bc4? is marked too, punished by 6...Qa5+ 7.Nc3 Qxe5.
 const BERLIN = readShippedLesson('berlin');
-const CUE = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'd3', 'Ne7', 'Nxe5');
+const CUE_SANS = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'd3', 'Ne7', 'Nxe5'];
+const CUE = uciLine(...CUE_SANS);
 const CUE_KEY = lineKeys(CUE).at(-1)!;
 const at = (san: string) => sanToUci(readPositionKey(CUE_KEY)!, san)!;
 
@@ -121,19 +122,18 @@ describe('useLesson at a cue', () => {
 
   it('plays the payoff before the moves of the person chosen, who then plays on', async () => {
     // Ned answers 5...c6 with 6.a3, not the line's 6.Bc4, and 5...a6 with 6.h3.
-    const game = (reply: string, answer: string) => {
-      const moves = [...CUE, at(reply), answer];
-      const movedIn = lineKeys(moves).flatMap((key, ply) => (ply % 2 ? [] : [positionHash(key)]));
-      return { at: 0, side: 'white' as const, moves, movedIn };
-    };
-    mockProfile = {
-      ...newProfile({ site: 'lichess', name: 'Ned' }),
-      games: [game('c6', 'a2a3'), game('a6', 'h2h3')],
-    };
+    mockProfile = profileOf(
+      game('white', ...CUE_SANS, 'c6', 'a3'),
+      game('white', ...CUE_SANS, 'a6', 'h3'),
+    );
     await atCue();
     await play('c6');
     await replyTime();
     expect(lesson().game.moves.at(-1)).toBe(BERLIN_BC4);
+    // Nor are they listed there: the guide's are what is played.
+    await act(async () => lesson().game.goto(10));
+    expect(lesson().view.theirs).toBeUndefined();
+    expect(lesson().guidance.drawnCandidates.map(({ move }) => move.uci)).toContain(BERLIN_BC4);
     await act(async () => lesson().game.goto(9));
     await play('a6');
     await replyTime();
