@@ -2229,12 +2229,14 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         },
         ...onlyChapters(RAIDMAX_TENNISON_CHAPTERS),
         replays: true,
-        // A count of replies this guide exceeds, a queen move it doesn't book, a bishop and pawn
-        // 6...Qc8 does save, and a retreat read as a capture.
         unsaid: [
+          // Counts five replies, where the lesson answers eight.
           'e4 d5 Nf3 dxe4 Ng5',
+          // Announces 5.Qe2, where the lesson plays 5.d3.
           'e4 d5 Nf3 dxe4 Ng5 Bf5 Nc3 Nf6',
+          // Says Black can't guard both b7 and the bishop; 6...Qc8 does.
           'e4 d5 Nf3 dxe4 Ng5 Bf5 Nc3 Nf6 d3 exd3 Qf3',
+          // "Only best move", which the model took for a capture.
           'e4 d5 Nf3 dxe4 Ng5 Qd5 d3 exd3 Bxd3 Qe5 Be3 Qxb2 Nd2 Nc6 O-O Nf6 Nc4 Qc3',
         ],
       },

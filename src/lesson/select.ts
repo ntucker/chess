@@ -176,7 +176,7 @@ function riskOrder({ moves }: LessonPosition): (move: LessonMove) => number {
   return ({ risk }) => (risk ? RISKS.indexOf(risk) : RISKS.length);
 }
 
-/** The guide's moves at `key`, its position `pos`, in the order `candidates` lists them. */
+/** The guide's moves at `key`, its position `pos`, by risk and then most played in `band` first (`candidates`). */
 function guideCandidates(
   lesson: Lesson,
   key: PositionKey,
