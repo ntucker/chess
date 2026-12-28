@@ -37,6 +37,7 @@ export const LESSONS = {
   'tennison-gambit': () => import('@/assets/lessons/tennison-gambit.lesson'),
   'leonhardt-gambit': () => import('@/assets/lessons/leonhardt-gambit.lesson'),
   'blackmar-diemer': () => import('@/assets/lessons/blackmar-diemer.lesson'),
+  scandinavian: () => import('@/assets/lessons/scandinavian.lesson'),
 };
 
 export type LessonId = keyof typeof LESSONS;
