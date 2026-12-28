@@ -72,8 +72,16 @@ export type SettingsAction =
   | { readonly type: 'loaded'; readonly settings: Settings }
   /** The learner chose new values for some settings. */
   | { readonly type: 'chosen'; readonly choice: Partial<Omit<Settings, 'people'>> }
-  /** The learner found a person to play, who plays from now on; one they have already stays as set. */
-  | { readonly type: 'personAdded'; readonly person: Person }
+  /**
+   * The learner found a person to play, who plays from now on: at `level`, or
+   * the learner's own opponent where nothing says how strong they are. One
+   * they have already stays as set.
+   */
+  | {
+      readonly type: 'personAdded';
+      readonly id: ProfileId;
+      readonly level: Opponent | undefined;
+    }
   | { readonly type: 'personRemoved'; readonly id: ProfileId };
 
 export function settingsReducer(settings: Settings, action: SettingsAction): Settings {
@@ -83,12 +91,12 @@ export function settingsReducer(settings: Settings, action: SettingsAction): Set
     case 'chosen':
       return choose(settings, action.choice);
     case 'personAdded': {
-      const { site, name } = action.person;
-      const known = settings.people.some(isPerson(action.person));
+      const { id, level = settings.opponent } = action;
+      const known = settings.people.some(isPerson(id));
       return {
         ...settings,
-        people: known ? settings.people : [action.person, ...settings.people],
-        profile: { site, name },
+        people: known ? settings.people : [{ ...id, level }, ...settings.people],
+        profile: id,
       };
     }
     case 'personRemoved': {

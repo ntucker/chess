@@ -34,8 +34,8 @@ import { listed, plural } from '@/words';
 import { ProfileSearch } from './ProfileSearch';
 
 interface Props {
-  /** A name is about to be typed, so what holds this mustn't close by itself. */
-  readonly onType?: () => void;
+  /** The search opens, where a name takes typing, or closes: what holds this mustn't close by itself. */
+  readonly onSearch?: () => void;
   readonly style?: StyleProp<ViewStyle>;
 }
 
@@ -44,8 +44,8 @@ interface Props {
  * whose games the device keeps, and a search to add one. Under the choice,
  * what is known of the person chosen.
  */
-export function ProfileChoice({ onType, style }: Props) {
-  const { profile: chosen, people: known, opponent } = useSettings();
+export function ProfileChoice({ onSearch, style }: Props) {
+  const { profile: chosen, people: known } = useSettings();
   const ctrl = useController();
   const dispatch = useSettingsDispatch();
   // Whoever was chosen as this opened comes first, in view; a choice made here moves nobody.
@@ -81,7 +81,7 @@ export function ProfileChoice({ onType, style }: Props) {
             accessibilityRole="button"
             accessibilityLabel={searching ? 'Stop adding a player' : 'Add a player'}
             onPress={() => {
-              onType?.();
+              onSearch?.();
               setSearching(!searching);
             }}
           />
@@ -114,8 +114,8 @@ export function ProfileChoice({ onType, style }: Props) {
           onFound={(id, rating) => {
             refocus.current = true;
             setSearching(false);
-            const level = rating ? levelFor(id.site, rating) : opponent;
-            dispatch({ type: 'personAdded', person: { ...id, level } });
+            const level = rating ? levelFor(id.site, rating) : undefined;
+            dispatch({ type: 'personAdded', id, level });
             // This tab may still hold them from before another removed them.
             void ctrl.fetch(getProfile, id);
           }}

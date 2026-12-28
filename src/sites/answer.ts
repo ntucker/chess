@@ -64,6 +64,9 @@ export async function siteAnswer(
   return response.text().catch(throwUnreachable);
 }
 
+/** How long a site that answers 429 asks to wait. */
+export const RETRY_AFTER_MS = 60_000;
+
 /** Why `site` answered `status`. */
 function refusal(site: GameSite, status: number, missing: string) {
   if (status === 404) return missing;

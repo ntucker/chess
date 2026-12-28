@@ -15,6 +15,7 @@ import {
   profileKey,
   profileText,
 } from '@/profile/profile';
+import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
 /** Where a person's games are kept (`profileText`): a page of one's leaves the others' alone. */
@@ -81,9 +82,6 @@ export const wantMoreGames = new Endpoint(
   { schema: Profile, sideEffect: true, name: 'wantMoreGames' },
 );
 
-/** How long after a page fails it is asked for again, as long as a site that refuses one asks to wait. */
-export const RETRY_MS = 60 * 1000;
-
 /** A page of a person's games to ask their site for. */
 interface ProfilePage extends ProfileId {
   readonly ask: Ask;
@@ -97,18 +95,12 @@ interface ProfilePage extends ProfileId {
 const loadProfilePage = new Endpoint(
   ({ ask, ...id }: ProfilePage) =>
     inTurn(keyOf(id), async () => {
-      // As kept now, unless they were forgotten, or this page came meanwhile.
-      const missingIt = () => {
-        const profile = saved(id);
-        const next = profile && nextAsk(profile, OPENED);
-        return next && askKey(next) === askKey(ask) ? profile : undefined;
-      };
-      if (missingIt()) {
-        const page = await askGames(id, ask);
-        const profile = missingIt();
-        if (profile) return [save(withPage(profile, ask, page, Date.now()))];
-      }
-      return [saved(id)].filter((profile) => profile !== undefined);
+      const before = saved(id);
+      if (!isNext(before, ask)) return listOf(before);
+      const page = await askGames(id, ask);
+      // As kept now: they may have been forgotten meanwhile, or added again.
+      const now = saved(id);
+      return listOf(isNext(now, ask) ? save(withPage(now, ask, page, Date.now())) : now);
     }),
   {
     // In a list, since for a lone Profile the store would answer with the one it
@@ -120,9 +112,17 @@ const loadProfilePage = new Endpoint(
     // was forgotten and added again) is asked of the site.
     dataExpiryLength: 1000,
     // Showing the person again asks nothing sooner than the retry.
-    errorExpiryLength: RETRY_MS,
+    errorExpiryLength: RETRY_AFTER_MS,
   },
 );
+
+/** Whether `ask` is still for the page `profile` is missing next. */
+function isNext(profile: ProfileGames | undefined, ask: Ask): profile is ProfileGames {
+  const next = profile && nextAsk(profile, OPENED);
+  return !!next && askKey(next) === askKey(ask);
+}
+
+const listOf = (profile: ProfileGames | undefined) => (profile ? [profile] : []);
 
 /** `id` with their games on the device; undefined until the device answers. */
 export const useProfile = (id: ProfileId | undefined): Profile | undefined =>

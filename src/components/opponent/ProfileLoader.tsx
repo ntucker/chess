@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent } from 'react';
 
-import { RETRY_MS, useProfile, useProfileLoading } from '@/resources/profiles';
+import { useProfile, useProfileLoading } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
+import { RETRY_AFTER_MS } from '@/sites/answer';
 
 /**
  * Loads the games of the person the opponent plays as, wherever in the app
@@ -14,7 +15,7 @@ export function ProfileLoader() {
   const retryNow = useEffectEvent(() => void retry());
   useEffect(() => {
     if (!error) return;
-    const timer = setTimeout(retryNow, RETRY_MS);
+    const timer = setTimeout(retryNow, RETRY_AFTER_MS);
     return () => clearTimeout(timer);
   }, [error]);
   return null;

@@ -35,7 +35,7 @@ interface Base extends Pick<
 > {
   /** Whether it is on, for a switch. */
   readonly checked?: boolean;
-  /** Where it stands: a least size a finger can hit, for one outside the header. */
+  /** Over its own size: one outside the header grows to what a finger can hit (`touchTarget`). */
   readonly style?: StyleProp<ViewStyle>;
   readonly ref?: Ref<ComponentRef<typeof View>>;
 }

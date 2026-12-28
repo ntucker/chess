@@ -75,14 +75,19 @@ describe('settings', () => {
     const anna = { site: 'lichess', name: 'Anna' } as const;
     const added = settingsReducer(DEFAULT_SETTINGS, {
       type: 'personAdded',
-      person: { ...anna, level: 1800 },
+      id: anna,
+      level: 1800,
     });
     expect(settingsNow(added)).toMatchObject({ profile: anna, opponent: 1800 });
     const set = settingsReducer(added, { type: 'chosen', choice: { opponent: 1100 } });
     expect(settingsNow(set).opponent).toBe(1100);
     // Found again, they stay as set.
-    const again = settingsReducer(set, { type: 'personAdded', person: { ...anna, level: 1800 } });
+    const again = settingsReducer(set, { type: 'personAdded', id: anna, level: 1800 });
     expect(settingsNow(again).opponent).toBe(1100);
+    // With no rating, a person starts at the learner's own strength, not the last person's.
+    const ned = { site: 'lichess', name: 'Ned' } as const;
+    const unrated = settingsReducer(set, { type: 'personAdded', id: ned, level: undefined });
+    expect(settingsNow(unrated).opponent).toBe(DEFAULT_SETTINGS.opponent);
     const nobody = settingsReducer(set, { type: 'chosen', choice: { profile: undefined } });
     expect(settingsNow(nobody).opponent).toBe(DEFAULT_SETTINGS.opponent);
     expect(settingsReducer(set, { type: 'personRemoved', id: anna })).toEqual(DEFAULT_SETTINGS);

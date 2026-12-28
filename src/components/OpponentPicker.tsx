@@ -190,7 +190,7 @@ export function OpponentPicker() {
           onPointerDown={holdWhilePressed}
           style={styles.popover}
         >
-          <ProfileChoice onType={() => open('pressed')} style={styles.who} />
+          <ProfileChoice onSearch={() => open('pressed')} style={styles.who} />
           <OpponentStrength />
         </Popover.Content>
       </Popover.Root>
