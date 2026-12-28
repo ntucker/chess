@@ -345,30 +345,36 @@ describe('useSetupFinder', () => {
   const ann = { site: 'lichess', name: 'Ann', level: 1500 } as const;
   const ned = { site: NED.site, name: NED.name, level: 1500 } as const;
 
-  it.each([
-    // Asked for, a removed person would be kept on the device again.
-    ['Maia alone once they are removed', [ann], [], true],
-    [
-      'Maia alone, though another tab removed them and the store still has them',
-      [ann],
-      [theirs],
-      true,
-    ],
-    ['their games while they are kept, whoever is played now', [ann, ned], [theirs], false],
-  ])("reads, for a person's set-up, %s", async (_, people, stored, asksMaia) => {
-    const asks = jest.spyOn(getProfile, 'fetch');
-    mockPeople = people;
+  const store = () =>
+    act(async () => {
+      const { site, name } = NED;
+      controllers[0].setResponse(getProfile, { site, name }, profileOf(theirs));
+    });
+  const ofNed: FinderAsk = { ...ASK, source: NED };
+  /** Whether Maia was asked for the replies to 5.d3, which Ned met once. */
+  const maiaAsked = () => mockShares.mock.calls.some(([, line]) => line.at(-1) === 'd2d3');
+
+  it("reads a person's games until they are removed, whoever is played now, and then Maia alone", async () => {
+    mockPeople = [ann, ned];
     await render(undefined);
-    if (stored.length)
-      await act(async () => {
-        const { site, name } = NED;
-        controllers[0].setResponse(getProfile, { site, name }, profileOf(...stored));
-      });
-    await render({ ...ASK, source: NED });
+    await store();
+    await render(ofNed);
     await analyse(STAFFORD, 'd2d3');
+    expect(maiaAsked()).toBe(false);
+
+    // Their games are still in the store, as where another tab removed them.
+    mockPeople = [ann];
+    await render(ofNed);
+    expect(maiaAsked()).toBe(true);
+  });
+
+  it("asks for no removed person's games, which would keep them on the device again", async () => {
+    const asks = jest.spyOn(getProfile, 'fetch');
+    mockPeople = [ann];
+    await render(ofNed);
+    await analyse(STAFFORD, 'd2d3');
+    expect(maiaAsked()).toBe(true);
     expect(asks).not.toHaveBeenCalled();
-    const maia = expect(mockShares);
-    (asksMaia ? maia : maia.not).toHaveBeenCalledWith(1500, [...STAFFORD, 'd2d3']);
   });
 });
 

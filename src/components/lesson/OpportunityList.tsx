@@ -389,7 +389,7 @@ const SEARCHING_TIP =
   'Searching on this device: the likeliest set-ups show within seconds, and the numbers sharpen as Stockfish looks deeper.';
 
 const FINDER_TIP =
-  "Looks for set-ups from the board's position, on this device: moves of yours after which players at this level often go wrong. Each is estimated from Stockfish's quick look at the replies players are likely to make, nearest first.";
+  "Looks for set-ups from the board's position, on this device: moves of yours after which the other side often goes wrong. Each is estimated from Stockfish's quick look at the replies players are likely to make, nearest first.";
 
 /** Names the source of a run's numbers, explained in its tooltip (`sourceChip`). */
 function SourceChip({ source }: { readonly source: ReplySource }) {

@@ -497,7 +497,7 @@ export function sourceShares(source: ReplySource) {
     return `Counted: how often lichess players rated ${bandRatings(source.band)} play each move, from lichess's opening explorer with your account.`;
   }
   if (source.from === 'person')
-    return `Counted: how often ${source.name} played each move, in their own games.`;
+    return `Counted: how often ${source.name} played each move, in their own games on ${source.site}.`;
   return `Estimates: how often players rated about ${source.rating} play each move is Maia ${source.rating}'s guess, not counted games.`;
 }
 
