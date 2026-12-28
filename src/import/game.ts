@@ -47,16 +47,22 @@ export function gameFromPgn(pgn: string): ImportedGame | undefined {
 export const gamesFromPgn = (pgn: string): ImportedGame[] =>
   parsePgn(pgn).flatMap((game) => importedGame(game) ?? []);
 
-/** One game a PGN holds, unless it is standard chess with no moves. */
-function importedGame(game: Game<PgnNodeData>): ImportedGame | undefined {
-  const tag = (name: string) => {
-    const value = game.headers.get(name)?.trim();
-    return value && value !== '?' && value !== '-' ? value : undefined;
-  };
+/** Each game of a site's export as its own PGN, for reading many a few at a time. */
+export const splitPgn = (pgn: string): string[] => pgn.split(/\n\s*\n(?=\[Event )/);
+
+/**
+ * One game a PGN holds, unless it is standard chess with no moves. `plies`
+ * stops its moves after that many, for a reader of many games' openings.
+ */
+export function importedGame(
+  game: Game<PgnNodeData>,
+  plies: number = Infinity,
+): ImportedGame | undefined {
+  const tag = (name: string) => tagOf(game, name);
   const variant = tag('Variant');
   const fen = tag('FEN');
   const standard = (!fen || isStartFen(fen)) && (!variant || /^(standard|chess)$/i.test(variant));
-  const moves = standard ? mainLine(game.moves.mainline()) : [];
+  const moves = standard ? mainLine(game.moves.mainline(), plies) : [];
   if (standard && !moves.length) return undefined;
   return {
     moves,
@@ -64,12 +70,28 @@ function importedGame(game: Game<PgnNodeData>): ImportedGame | undefined {
     ratings: { white: ratingOf(tag('WhiteElo')), black: ratingOf(tag('BlackElo')) },
     result: pgnResult(tag('Result')),
     opening: tag('Opening') ?? openingFromUrl(tag('ECOUrl')),
-    speed: speedOf(tag('TimeControl')),
+    speed: paceOf(game),
     date: dateOf(tag('UTCDate') ?? tag('Date')),
     from: (gameLink(tag('Link')) ?? gameLink(tag('Site')))?.url,
     standard,
   };
 }
+
+/** A game's tag, when it says something. */
+function tagOf(game: Game<PgnNodeData>, name: string) {
+  const value = game.headers.get(name)?.trim();
+  return value && value !== '?' && value !== '-' ? value : undefined;
+}
+
+/** When a game started, in seconds since 1970, as both sites write it (`UTCDate`, `UTCTime`). */
+export function startedAt(game: Game<PgnNodeData>): number | undefined {
+  const day = dateOf(tagOf(game, 'UTCDate'));
+  const at = day && Date.parse(`${day}T${tagOf(game, 'UTCTime') ?? '00:00:00'}Z`) / 1000;
+  return at || undefined;
+}
+
+/** The pace a game's tags give it (`speedOf`), which needs none of its moves. */
+export const paceOf = (game: Game<PgnNodeData>) => speedOf(tagOf(game, 'TimeControl'));
 
 /** The start position's key (`positionKey`), which some boards write as a FEN tag on an ordinary game. */
 const START_KEY = positionKey(Chess.default());
@@ -80,11 +102,12 @@ function isStartFen(fen: string) {
   return !!pos && positionKey(pos) === START_KEY;
 }
 
-/** The main line's moves as UCI, up to the first that isn't legal. */
-function mainLine(nodes: Iterable<{ readonly san: string }>): Uci[] {
+/** The main line's first `plies` moves as UCI, up to the first that isn't legal. */
+function mainLine(nodes: Iterable<{ readonly san: string }>, plies: number): Uci[] {
   const pos = Chess.default();
   const moves: Uci[] = [];
   for (const { san } of nodes) {
+    if (moves.length >= plies) break;
     const uci = sanToUci(pos, san);
     if (!uci) break;
     playMove(pos, uci);

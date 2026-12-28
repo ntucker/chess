@@ -2,7 +2,7 @@
 // (package.json) lets @reactive through Babel for it.
 import { describe, expect, it } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
-import { act } from 'react';
+import { act, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { analyze, replay } from '@/game/replay';
@@ -15,7 +15,11 @@ import { GameStatus } from './GameStatus';
 
 describe('GameStatus', () => {
   /** The headline's text for a game of `moves` against Maia, whose last move `lastMover` played. */
-  const said = (moves: readonly string[], lastMover = 'Maia') => {
+  const said = (
+    moves: readonly string[],
+    lastMover = 'Maia',
+    person?: ComponentProps<typeof GameStatus>['person'],
+  ) => {
     const host = document.createElement('div');
     const root = createRoot(host);
     act(() =>
@@ -27,6 +31,7 @@ describe('GameStatus', () => {
               latest={analyze(replay(moves).at(-1)!)}
               total={moves.length}
               opponent={1500}
+              person={person}
               lastMover={lastMover}
               thinking
               onRetry={() => {}}
@@ -47,5 +52,11 @@ describe('GameStatus', () => {
 
   it('names Maia while it thinks', () => {
     expect(said(['e2e4'])).toContain('Maia is thinking…');
+  });
+
+  it('names the person chosen while they reply', () => {
+    const text = said(['e2e4'], 'Ned', { name: 'Ned', style: 'Their moves, then Maia plays on.' });
+    expect(text).toContain('Ned is thinking…');
+    expect(text).toContain('Their moves, then Maia plays');
   });
 });

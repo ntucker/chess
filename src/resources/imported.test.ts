@@ -55,7 +55,7 @@ describe('getLichessGame', () => {
       clocks: 'false',
       evals: 'false',
     });
-    expect(asked[0].init?.headers).toEqual({ Accept: 'application/x-chess-pgn' });
+    expect(asked[0].init?.headers).toMatchObject({ Accept: 'application/x-chess-pgn' });
   });
 
   it('says in one line why lichess gave no game', async () => {

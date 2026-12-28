@@ -115,12 +115,47 @@ describe('rowShares', () => {
       rareShown: false,
       steps: undefined,
       shareTip: 'guide',
+      theirs: undefined,
       ...list,
     });
     expect(rows.map(({ share, shareTip }) => [share, shareTip])).toEqual(
       shows.map(([share, tip]) => [share, tip]),
     );
     expect(headingTip).toBe(heading);
+  });
+});
+
+describe('a person’s games', () => {
+  const theirs = { name: 'Ned', games: 9 };
+  const listOf = (...candidates: Candidate[]) =>
+    rowShares({
+      candidates,
+      engineBest: e5,
+      stepRows: [],
+      rare: [],
+      rareShown: false,
+      live: lichess,
+      steps: D5_REPLY,
+      shareTip: 'guide',
+      theirs,
+    });
+
+  it('counts every row in them, whoever else counts its move', () => {
+    const { rows, headingTip } = listOf(
+      { ...nf6, theirGames: 8, share: 8 / 9 },
+      { ...d5, theirGames: 1, share: 1 / 9 },
+    );
+    expect(rows.map(({ share, count }) => [share, count])).toEqual([
+      [8 / 9, { games: 8, of: 9 }],
+      [1 / 9, { games: 1, of: 9 }],
+      [0, { games: 0, of: 9 }],
+    ]);
+    expect(headingTip).toBe('How often Ned played each move, in their 9 games from here.');
+    expect(rows.map(({ shareTip }) => shareTip)).toEqual([headingTip, undefined, undefined]);
+  });
+
+  it('asks lichess for nothing', () => {
+    expect(asksShares([{ ...nf6, theirGames: 8 }, e5], { theirs })).toBe(false);
   });
 });
 
@@ -134,9 +169,14 @@ describe('asksShares', () => {
     const lone = { candidates: [counted(nf6, 0.6)], engineBest: d5, stepRows: [], rare: [] };
     const rows = [...lone.candidates, d5];
     const shares = (live?: LiveShares) =>
-      rowShares({ ...lone, rareShown: false, live, steps: undefined, shareTip: 'guide' }).rows.map(
-        ({ share }) => share,
-      );
+      rowShares({
+        ...lone,
+        rareShown: false,
+        live,
+        steps: undefined,
+        shareTip: 'guide',
+        theirs: undefined,
+      }).rows.map(({ share }) => share);
     expect(asksShares(rows)).toBe(true);
     expect(shares()).toEqual([undefined, undefined]);
     expect(shares(lichess)).toEqual([0.6, 0]);
@@ -149,7 +189,9 @@ describe('asksShares', () => {
 
   it("asks nothing for a trap's reply, which shows the share its guide counts", () => {
     const rows = [counted(nf6, 0.6), d5];
-    expect(asksShares(rows, D5_REPLY)).toBe(false);
-    expect(asksShares(rows, new Map([['d7d5', { ...reply, share: undefined }]]))).toBe(true);
+    expect(asksShares(rows, { steps: D5_REPLY })).toBe(false);
+    expect(asksShares(rows, { steps: new Map([['d7d5', { ...reply, share: undefined }]]) })).toBe(
+      true,
+    );
   });
 });

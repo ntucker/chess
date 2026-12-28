@@ -1,0 +1,8 @@
+/**
+ * Focuses the first element inside `container` (a view's ref) that `selector`
+ * finds, on the web; elsewhere nothing moves focus into a view.
+ */
+export function focusIn(container: unknown, selector: string) {
+  if (process.env.EXPO_OS !== 'web') return;
+  (container as HTMLElement | null)?.querySelector<HTMLElement>(selector)?.focus();
+}

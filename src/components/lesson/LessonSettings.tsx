@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { useSections } from '@/components/Eyebrow';
 import { FootnoteLink } from '@/components/FootnoteLink';
 import { LichessAccount } from '@/components/LichessAccount';
+import { ProfileChoice } from '@/components/opponent/ProfileChoice';
 import { Sheet } from '@/components/Sheet';
 import { SourceFootnote } from '@/components/SourceLink';
 import { OpponentStrength } from '@/components/StrengthSlider';
@@ -30,7 +31,7 @@ interface Props extends ComponentProps<typeof LessonControls> {
 /**
  * The lesson's settings, in a sheet: on a phone the lichess account and the
  * theme beside its title, then the side the learner plays, the lesson's switches,
- * the opponent's strength, the sources, and links to the source code and the
+ * who the opponent plays as and its strength, the sources, and links to the source code and the
  * licenses. A phone's header opens it; a wide page's gear beside the mode,
  * which the player's bar holds there (`modeInBar`).
  */
@@ -55,6 +56,7 @@ export function LessonSettings({ open, onClose, learner, onPlayAs, sources, ...c
         {/* A phone's name-bar discs are dots too small to find; this swaps sides from the sheet, in a lesson too. */}
         <SideChoice side={learner} onChange={onPlayAs} />
         <LessonControls {...controls} />
+        <ProfileChoice />
         <OpponentStrength />
         <SourceCredits sources={sources} />
         <SourceFootnote />

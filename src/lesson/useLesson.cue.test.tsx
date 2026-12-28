@@ -5,6 +5,8 @@ import { createRoot, type Root } from 'test-renderer';
 import { haptic } from '@/components/haptics';
 import { gameReducer, startGame } from '@/game/game';
 import { readPositionKey, sanToUci } from '@/game/replay';
+import type { ProfileGames } from '@/profile/profile';
+import { game, profileOf } from '@/profile/profile.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
@@ -30,6 +32,9 @@ jest.mock('@/resources/opponent', () => ({
     reply: () => Promise.reject(new Error('No engine in tests')),
   }),
 }));
+// The person who plays the opponent, once a test chooses one.
+let mockProfile: ProfileGames | undefined;
+jest.mock('@/resources/profiles', () => ({ useProfile: () => mockProfile }));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
 jest.mock('@/components/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@data-client/react', () => mockStandIns().dataClient(() => ({ fetch: async () => {} })));
@@ -38,7 +43,8 @@ jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider((
 // Black's Berlin: White's 5.Nxe5? is marked, punished by 5...c6 6.Bc4 Qa5+;
 // 6.Bc4? is marked too, punished by 6...Qa5+ 7.Nc3 Qxe5.
 const BERLIN = readShippedLesson('berlin');
-const CUE = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'd3', 'Ne7', 'Nxe5');
+const CUE_SANS = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'Nf6', 'd3', 'Ne7', 'Nxe5'];
+const CUE = uciLine(...CUE_SANS);
 const CUE_KEY = lineKeys(CUE).at(-1)!;
 const at = (san: string) => sanToUci(readPositionKey(CUE_KEY)!, san)!;
 
@@ -92,6 +98,7 @@ afterEach(async () => {
   root = undefined;
   renders.length = 0;
   jest.mocked(haptic).mockClear();
+  mockProfile = undefined;
 });
 
 describe('useLesson at a cue', () => {
@@ -111,6 +118,26 @@ describe('useLesson at a cue', () => {
     // trap, no longer the cue's own mistake, shows on its card.
     expect(lesson().guidance.acts).toMatchObject({ replied: false, payoff: 'ahead' });
     expect(lesson().guidance.trapIn).toBe('card');
+  });
+
+  it('plays the payoff before the moves of the person chosen, who then plays on', async () => {
+    // Ned answers 5...c6 with 6.a3, not the line's 6.Bc4, and 5...a6 with 6.h3.
+    mockProfile = profileOf(
+      game('white', ...CUE_SANS, 'c6', 'a3'),
+      game('white', ...CUE_SANS, 'a6', 'h3'),
+    );
+    await atCue();
+    await play('c6');
+    await replyTime();
+    expect(lesson().game.moves.at(-1)).toBe(BERLIN_BC4);
+    // Nor are they listed there: the guide's are what is played.
+    await act(async () => lesson().game.goto(10));
+    expect(lesson().view.theirs).toBeUndefined();
+    expect(lesson().guidance.drawnCandidates.map(({ move }) => move.uci)).toContain(BERLIN_BC4);
+    await act(async () => lesson().game.goto(9));
+    await play('a6');
+    await replyTime();
+    expect(lesson().game.moves.at(-1)).toBe('h2h3');
   });
 
   it('holds nothing at a move off the line: the opponent answers, and the acts end', async () => {

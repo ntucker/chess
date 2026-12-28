@@ -13,8 +13,10 @@
 import type { SquareName } from 'chessops/types';
 
 import type { Drag } from '@/board/pointer';
-import { dropMove, keyTurn, parsePositionKey, sanAt, shownMove } from '@/game/replay';
+import { dropMove, keyTurn, sanAt, shownMove } from '@/game/replay';
 import type { Opponent } from '@/opponent/opponent';
+import { playedAt } from '@/profile/moves';
+import type { ProfileGames } from '@/profile/profile';
 
 import { type LinePlace, linePlace } from './cleanRun';
 import { lineCue, type ReachedCue } from './cue';
@@ -24,6 +26,7 @@ import { namedMoves, type Names, namesAny, nextMoves } from './named';
 import {
   type Candidate,
   candidates,
+  gamesIn,
   guideMove,
   lineKeys,
   lineVariation,
@@ -101,6 +104,14 @@ export interface LessonViewInput {
   readonly ply: number;
   /** Who plays the opponent: picks the popularity band. */
   readonly opponent: Opponent;
+  /** The person played against, whose own moves the opponent's candidates count. */
+  readonly profile?: ProfileGames;
+}
+
+/** A person's games from a position: whose, and how many. */
+export interface TheirGames {
+  readonly name: string;
+  readonly games: number;
 }
 
 export interface LessonView {
@@ -115,8 +126,10 @@ export interface LessonView {
   readonly lineEnd?: number;
   /** The variation the board is in, the opening itself first (see `lineVariation`). */
   readonly variation: readonly VariationOf[];
-  /** The guide's moves, rare ones last (`Candidate.rare`); the list is `Guidance.candidates`. */
+  /** The guide's moves, rare ones last (`Candidate.rare`), after those `theirs` count; the list is `Guidance.candidates`. */
   readonly candidates: readonly Candidate[];
+  /** Whose games the candidates' shares count, on the opponent's turn where the person played against has any. */
+  readonly theirs?: TheirGames;
   /** The idea card's notes: the move that led here, then the position. */
   readonly notes: readonly ShownNote[];
   /**
@@ -146,7 +159,7 @@ export interface LessonView {
   readonly keys: readonly PositionKey[];
 }
 
-export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): LessonView {
+export function lessonView({ lesson, line, ply, opponent, profile }: LessonViewInput): LessonView {
   const keys = lineKeys(line);
   const key = keys[ply];
   const guideMoves = line.map((uci, n) => guideMove(lesson, keys[n], uci));
@@ -155,14 +168,17 @@ export function lessonView({ lesson, line, ply, opponent }: LessonViewInput): Le
   const cue = lineCue(lesson, line, keys, guideMoves, ply);
   const notes = arrivalNotes(lesson, keys, guideMoves, ply);
   const playedFrom = ply === 0 ? [] : arrivalNotes(lesson, keys, guideMoves, ply - 1);
+  const learnerToMove = keyTurn(key) === lesson.side;
+  const played = profile && !learnerToMove ? playedAt(profile.games, key) : [];
   return {
     key,
     ply,
-    learnerToMove: parsePositionKey(key)!.turn === lesson.side,
+    learnerToMove,
     place: places[ply],
     lineEnd: lineEnd === -1 ? undefined : lineEnd,
     variation: lineVariation(lesson, keys.slice(0, ply + 1)),
-    candidates: candidates(lesson, key, opponentBand(lesson, opponent)),
+    candidates: candidates(lesson, key, opponentBand(lesson, opponent), played),
+    theirs: profile && played.length ? { name: profile.name, games: gamesIn(played) } : undefined,
     notes,
     playedFrom,
     card: practiceCard(lesson, key, notes, playedFrom),
