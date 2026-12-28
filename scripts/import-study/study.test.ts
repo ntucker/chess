@@ -12,6 +12,7 @@ import {
   withoutLeadComments,
   trapPosition,
   videoMoment,
+  withoutComments,
   withoutLines,
   withReplies,
   withTrapStarts,
@@ -311,6 +312,42 @@ describe('withoutLines', () => {
         ['e4'],
       ),
     ).toThrow('No chapter plays e4');
+  });
+});
+
+describe('withoutComments', () => {
+  const pgn = [
+    chapter('Opening', '1. d4 { The first move. } d5 { Solid. } *'),
+    chapter('Game', '1. d4 { A famous game. } d5 2. c4 { Space. } *'),
+  ].join('\n');
+
+  it('drops the comment wherever a chapter has one there, keeping the moves and the rest', () => {
+    const chapters = withoutComments(
+      parseStudy(pgn, () => true),
+      ['d4'],
+    );
+    expect(
+      chapters.map((kept) => [...chapterMoves(kept)].map(({ san, comment }) => [san, comment])),
+    ).toEqual([
+      [
+        ['d4', ''],
+        ['d5', 'Solid.'],
+      ],
+      [
+        ['d4', ''],
+        ['d5', ''],
+        ['c4', 'Space.'],
+      ],
+    ]);
+  });
+
+  it('refuses a line no chapter comments on', () => {
+    expect(() =>
+      withoutComments(
+        parseStudy(pgn, () => true),
+        ['d4 d5 c4 c6'],
+      ),
+    ).toThrow('No chapter comments on d4 d5 c4 c6');
   });
 });
 

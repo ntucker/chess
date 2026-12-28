@@ -21,6 +21,7 @@ import { AnalysisManager, movesSearch } from '@/resources/analysis';
 import { getProgress } from '@/resources/progress';
 import { saveSetup } from '@/resources/savedSetups';
 import { giveUp, storeAnalysis } from '@/resources/analysis.fixture';
+import { game, profileOf } from '@/profile/profile.fixture';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { searched, searchedAs } from '@/stockfish/engine.fixture';
 
@@ -31,6 +32,15 @@ import { type Review, useReview } from './useReview';
 jest.mock('@/stockfish/engine', () => jest.requireActual('@/stockfish/engine.fixture'));
 jest.mock('@/maia/engine', () => ({ maiaEvaluation: jest.fn() }));
 jest.mock('@/engine/demand', () => ({ useNeedsStockfish: () => {} }));
+/** The person chosen in the settings, with their games. */
+let mockProfile: ReturnType<typeof profileOf> | undefined;
+jest.mock('@/resources/profiles', () => ({ useProfile: (id?: object) => id && mockProfile }));
+jest.mock('@/settings/SettingsProvider', () => {
+  const actual = jest.requireActual<typeof import('@/settings/SettingsProvider')>(
+    '@/settings/SettingsProvider',
+  );
+  return { ...actual, useSettings: () => ({ ...actual.useSettings(), profile: mockProfile }) };
+});
 
 const MOVES = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
 
@@ -95,6 +105,7 @@ afterEach(async () => {
   searched.length = 0;
   controllers.length = 0;
   reviews.length = 0;
+  mockProfile = undefined;
   jest.useRealTimers();
 });
 
@@ -464,6 +475,19 @@ describe('useReview', () => {
     const learner = 'white';
     await render(true, moves, { lesson, opensAt: moves.length, learner, practice: false });
     expect(reviews.at(-1)!.guideList?.list).toMatchObject({ trapsBy: 'black', owner: 'White' });
+  });
+
+  it("counts the chosen person's games for the replies to the learner's lesson, not to the other side's", async () => {
+    const lesson = readShippedLesson('stafford');
+    const moves = uciLine(...BC5, 'Be2');
+    mockProfile = profileOf(game('white', ...BC5, 'Be2'));
+    const owner = async (learner: 'white' | 'black') => {
+      await render(true, moves, { lesson, opensAt: moves.length, learner, practice: false });
+      return reviews.at(-1)!.guideList?.list.owner;
+    };
+    expect(await owner('black')).toBe('Ned');
+    // Judged by Black's lesson, White's moves are the learner's own.
+    expect(await owner('white')).toBe('White');
   });
 
   it("tries a move other than the game's at the position before a moment still hidden", async () => {

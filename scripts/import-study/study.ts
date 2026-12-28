@@ -300,6 +300,24 @@ export function withoutLines(chapters: readonly Chapter[], lines: readonly strin
 }
 
 /**
+ * `chapters` without the comments on the last moves of `lines` (moves in SAN
+ * from the start), in every chapter that comments there: a game chapter's
+ * "This is a game of 2 grandmasters" on 1.e4, which would be the lesson's first
+ * note. A side line's introduction is on the move `parseStudy` puts it on, not
+ * where the PGN has it. Throws for a line no chapter comments on.
+ */
+export function withoutComments(chapters: readonly Chapter[], lines: readonly string[]): Chapter[] {
+  const edits = new Map<StudyMove, Edit>(
+    lines.flatMap((line) => {
+      const commented = lineEnds(chapters, line).filter((move) => move.comment);
+      if (commented.length === 0) throw new Error(`No chapter comments on ${line}`);
+      return commented.map((move): [StudyMove, Edit] => [move, { comment: '' }]);
+    }),
+  );
+  return chapters.map((chapter) => ({ ...chapter, moves: rebuilt(chapter.moves, edits) }));
+}
+
+/**
  * `chapters`, each named from the ply `namedFrom` and cut out of the longer
  * line there (`Chapter.cut`), unless its own `NamedFrom` header names it
  * from further on: a video's Greco Attack chapter starts at 7.Nc3, not at

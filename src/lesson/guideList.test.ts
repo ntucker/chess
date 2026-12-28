@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { ADVANCE, MAIN, SAMPLE, uci, uciLine, WITH_RARE } from '@/lesson/lesson.fixture';
 import { lessonIndex } from '@/lesson/openings';
+import { game, profileOf } from '@/profile/profile.fixture';
 import { positionHash } from '@/progress/progress';
 
 import { candidateWords } from './candidateWords';
@@ -17,8 +18,8 @@ const SWITCHES = { auto: false, showMoves: true, showTraps: true } as const;
 const index = lessonIndex([SAMPLE]);
 /** After 3.e5, where the learner picks Black's move. */
 const ADVANCE_LINE = uciLine(...ADVANCE);
-const viewAt = (line: string[], lesson = SAMPLE) =>
-  lessonView({ lesson, line, ply: line.length, opponent: 1500 });
+const viewAt = (line: string[], lesson = SAMPLE, profile?: ReturnType<typeof profileOf>) =>
+  lessonView({ lesson, line, ply: line.length, opponent: 1500, profile });
 const guideListAt = (
   line: string[],
   {
@@ -75,6 +76,26 @@ describe('guideList', () => {
     });
   });
 
+  it("names a person's replies as theirs, saying which leave the guide in any list", () => {
+    const line = uciLine(...MAIN);
+    const ned = profileOf(...['e5', 'f3'].map((san) => game('white', ...MAIN, san)));
+    const list = listAt(line, { view: viewAt(line, SAMPLE, ned) });
+    expect(list).toMatchObject({ owner: 'Ned', theirs: { name: 'Ned', games: 2 } });
+    const [e5, f3, unplayed] = list.candidates;
+    expect([e5, f3].map(({ san }) => san)).toEqual(['e5', 'f3']);
+    expect(list.main).toBe(e5);
+    expect(list.leadsTo(f3)).toBe('Leaves the guide');
+    expect([e5, f3, unplayed].map(list.leadsAlways)).toEqual([false, true, false]);
+  });
+
+  it("lists a person's moves past the guide, none said to leave it", () => {
+    const line = [...ADVANCE_LINE, H6];
+    const ned = profileOf(game('white', ...ADVANCE, 'h6', 'f4'));
+    const list = listAt(line, { view: viewAt(line, SAMPLE, ned) });
+    expect(list).toMatchObject({ heading: 'likely replies', owner: 'Ned' });
+    expect(list.leadsTo(list.candidates[0])).toBeUndefined();
+  });
+
   it("names the lesson side's candidates by colour for a learner of the other side", () => {
     expect(listAt(ADVANCE_LINE, { learner: 'white' })).toMatchObject({
       heading: 'candidates',
@@ -121,7 +142,7 @@ describe('guideList', () => {
     expect(list.stepRows).toEqual(rows);
     // Not "Leaves the guide", which it already has.
     expect(list.leadsTo(rows[0])).toBeUndefined();
-    expect(list.leadsAlways).toBe(true);
+    expect(list.leadsAlways(rows[0])).toBe(true);
     // Not "Black's likely replies": only the traps' moves.
     expect(list).toMatchObject({ heading: "Moves in the lesson's traps" });
     expect(list.owner).toBeUndefined();
@@ -183,7 +204,7 @@ describe('listProps', () => {
       lesson: SAMPLE,
       learner: SAMPLE.side,
       opponent: 1500,
-      position: view.key,
+      view,
       marks: new Map(),
     });
   };
@@ -198,7 +219,8 @@ describe('listProps', () => {
 
   it("past the guide's moves lists Stockfish's alone, its best the main one", () => {
     const list = propsAt(OFF, [NF3, uci(...ADVANCE, 'h6', 'Bd3')])!;
-    expect(list).toMatchObject({ heading: 'top moves', owner: 'Stockfish', leadsAlways: true });
+    expect(list).toMatchObject({ heading: 'top moves', owner: 'Stockfish' });
+    expect(list.leadsAlways(list.candidates[0])).toBe(true);
     expect(list.candidates.map(({ san }) => san)).toEqual(['Nf3', 'Bd3']);
     expect(list.main).toBe(list.candidates[0]);
     expect(list.engineBest).toBeUndefined();
