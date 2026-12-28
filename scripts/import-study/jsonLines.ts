@@ -85,10 +85,10 @@ export function answersFile<Row>(
       return row;
     },
     add(row) {
+      appendJsonLine(file, row);
       const key = keyOf(row);
       rows.set(key, row);
       used.add(key);
-      appendJsonLine(file, row);
     },
     saveUsed() {
       writeLines(

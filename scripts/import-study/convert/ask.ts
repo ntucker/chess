@@ -189,22 +189,21 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
     let done = 0;
     let cost = 0;
     await pool(batches, PARALLEL, async (group) => {
-      try {
-        const written = await askWriters(asked, group, { system, schema, read }, (message) =>
-          log(`${step}: ${message}`),
-        );
-        for (const { writer, answers: given, cost: spent } of written) {
-          cost += spent;
-          for (const answer of given) {
-            const key = keys.get(answer.id)!;
-            cache.add({ key, answer: writers ? { ...answer, ...writer } : answer });
-            for (const item of asking.get(key)!) answerFromFile(item);
-          }
-        }
-      } catch (error) {
+      const written = await askWriters(asked, group, { system, schema, read }, (message) =>
+        log(`${step}: ${message}`),
+      ).catch((error: unknown) => {
         log(
           `${step}: a request failed, its ${group.length} items stay unanswered: ${String(error)}`,
         );
+        return [];
+      });
+      for (const { writer, answers: given, cost: spent } of written) {
+        cost += spent;
+        for (const answer of given) {
+          const key = keys.get(answer.id)!;
+          cache.add({ key, answer: writers ? { ...answer, ...writer } : answer });
+          for (const item of asking.get(key)!) answerFromFile(item);
+        }
       }
       log(
         `${step}: ${++done}/${batches.length} requests, ${cost.toFixed(2)} USD of Claude at list price`,

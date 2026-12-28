@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -207,6 +207,15 @@ describe('modelRunner', () => {
     }
     await cli.ask(MODELS.convert, comments);
     expect(cli.unanswered()).toBe(0);
+  });
+
+  it('throws when it cannot store an answer, which stays unanswered', async () => {
+    const cacheFile = await answersFile();
+    const cli = modelRunner({ learner: 'black', cacheFile, log });
+    // A folder where the file should be: nothing can be appended to it.
+    mkdirSync(cacheFile);
+    await expect(cli.ask(MODELS.convert, [comments[0]])).rejects.toThrow('EISDIR');
+    expect(cli.unanswered()).toBe(1);
   });
 
   it('asks Codex in its cloud environment, with the model and effort it credits', async () => {

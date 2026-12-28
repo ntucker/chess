@@ -248,11 +248,6 @@ async function main() {
         lichessExplorer({ asks: 'none' }),
         true,
       );
-      // Written without them, the lesson would lose notes it has.
-      if (written.unanswered > 0)
-        throw new Error(
-          `questions left without an answer: ${written.unanswered}. ${file} stays as it was: run this again to ask only those`,
-        );
       writeLesson(file, checked(written.lesson));
       written.saveUsed();
     } finally {
@@ -650,7 +645,9 @@ const answersPath = (lessonId: string, step: '' | '-explain' | '-setups' | '-cla
  * set-up, and the notes whose claims about how often a move is played
  * `explorer` contradicts reworded. The guides' notes are reworded first, so
  * the ideas are asked beside the notes the lesson file shows, and `--ideas`
- * asks what an import does. `saveUsed` drops the answers for ideas the lesson
+ * asks what an import does. Throws after a step that leaves questions
+ * unanswered: written without them, the lesson would lose notes it has, and
+ * the next step would ask beside notes a later run changes. `saveUsed` drops the answers for ideas the lesson
  * no longer has; not those for claims, since a note reworded before doesn't
  * ask for its answer again.
  */
@@ -665,20 +662,32 @@ async function withIdeas(
   const explainer = explainCli({ ...options, cacheFile: answersPath(lesson.id, '-explain') });
   const setupNamer = setupCli({ ...options, cacheFile: answersPath(lesson.id, '-setups') });
   const guides = await withPlayClaims(lesson, explorer, claims);
+  refuseUnanswered(claims);
   const explained = await explainBookMoves(guides, explainer.ask, evaluate);
   console.log(explainReport(explained.report));
+  refuseUnanswered(explainer);
   // After the book moves' notes, so a set-up's idea is asked with the note its entering move shows.
   const named = await explainSetups(explained.lesson, setupNamer.ask);
   console.log(setupsReport(named.report));
+  refuseUnanswered(setupNamer);
+  const written = await withPlayClaims(named.lesson, explorer, claims);
+  refuseUnanswered(claims);
   return {
-    lesson: await withPlayClaims(named.lesson, explorer, claims),
-    /** Questions the model was asked and no writer answered. */
-    unanswered: claims.unanswered() + explainer.unanswered() + setupNamer.unanswered(),
+    lesson: written,
     saveUsed: () => {
       explainer.saveUsed();
       setupNamer.saveUsed();
     },
   };
+}
+
+/** Throws if questions `runner` asked have no answer; those it got are stored. */
+function refuseUnanswered(runner: { unanswered(): number }) {
+  const left = runner.unanswered();
+  if (left > 0)
+    throw new Error(
+      `questions left without an answer: ${left}. The lesson file stays as it was: run this again to go on from there`,
+    );
 }
 
 /** The model runner that rewords `lesson`'s notes over a wrong play claim. */
