@@ -5,9 +5,10 @@ import type { IconAction } from '@/components/IconActions';
 import { keyTurn } from '@/game/replay';
 import { guideWalk, sourceWalk, treeOf } from '@/lesson/guideWalk';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { lessonsAfter, openingsId, openingsLesson } from '@/lesson/openings';
+import { guidesOf, lessonsAfter, openingsId, openingsLesson } from '@/lesson/openings';
 import { type MeterValues, setupMeters } from '@/lesson/opportunities';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
+import { lineKeys } from '@/lesson/select';
 import { type SavedSetup, savedGuide, savedKey, sourceId, withMeasure } from '@/opportunity/saved';
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
@@ -73,7 +74,7 @@ export function useOpenedSetup({
 }: Input): OpenedSetup | undefined {
   const ctrl = useController();
   const at = opened === undefined ? undefined : readOpportunity(opened);
-  const seed = useLearnersSetup({ id, shipped, at, found });
+  const seed = useLearnersSetup({ id, shipped, at, board, found });
   const { home, loading } = useHome(shipped, seed && at);
   const measuring = !!seed && !seed.measured;
   const { setup, walked, whole, running, retry } = useSetupMeasure(
@@ -174,16 +175,17 @@ function useHome(shipped: Lesson, at: OpportunityName | undefined) {
 /**
  * The learner's own set-up that the opportunity `at` names, saved or
  * found, while the game is where its line leads: in the lesson it names, in
- * another its line picks or still leads to, or at the start, which leads to
- * every lesson of its side. In a lesson its line doesn't lead to, it could be
- * saved as that lesson's.
+ * another its line picks, goes through (`guidesOf`) or still leads to, or at
+ * the start, which leads to every lesson of its side. In a lesson its line
+ * doesn't lead to, it could be saved as that lesson's.
  */
 function useLearnersSetup({
   id,
   shipped,
   at,
+  board,
   found,
-}: Pick<Input, 'id' | 'shipped' | 'found'> & {
+}: Pick<Input, 'id' | 'shipped' | 'board' | 'found'> & {
   readonly at: OpportunityName | undefined;
 }): SavedSetup | undefined {
   const index = use(LessonIndexContext);
@@ -200,8 +202,14 @@ function useLearnersSetup({
       ? save
       : ((inIts ? found.find((each) => savedKey(each) === at.key) : undefined) ?? before?.setup);
   if (!setup) return undefined;
+  // Past the set-up, by whichever order, the game's own moves say which lessons it got to:
+  // 1.d4 c6, then 2.e4.
+  const line = lineKeys(board).includes(at.key) ? board : setup.line;
   const leadsHere =
-    inIts || id === undefined || lessonsAfter(index, shipped.side, setup.line).includes(id);
+    inIts ||
+    id === undefined ||
+    lessonsAfter(index, shipped.side, setup.line).includes(id) ||
+    guidesOf(index, shipped.side, line).some((guide) => guide.id === id);
   if (!leadsHere) return undefined;
   if (setup !== before?.setup) setLast({ opened, setup });
   return setup;

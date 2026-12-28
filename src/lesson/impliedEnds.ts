@@ -35,6 +35,25 @@ interface Walk {
  */
 const walks = new WeakMap<Lesson, Walk>();
 
+/**
+ * Gives `lesson`, which is `like` but for positions a game passed before it
+ * (`withPast` in ./guides.ts), the line ends of `like`: those positions lead
+ * elsewhere, so a walk from the start would miss lines, and one walk does for both.
+ */
+export function shareImpliedEnds(lesson: Lesson, like: Lesson) {
+  walks.set(lesson, walkOf(like));
+}
+
+/** `lesson`'s walk, begun or not. */
+function walkOf(lesson: Lesson): Walk {
+  let walk = walks.get(lesson);
+  if (!walk) {
+    const ends = new Map<PositionKey, VariationId[]>();
+    walks.set(lesson, (walk = { ends, rest: walkGuide(lesson, ends) }));
+  }
+  return walk;
+}
+
 /** Every line end `lesson`'s file keeps no entry for, replaying what is left of the walk now. */
 export function impliedEnds(lesson: Lesson): ImpliedEnds {
   walkImpliedEnds(lesson, () => true);
@@ -53,11 +72,7 @@ export const guideKnows = (lesson: Lesson, key: PositionKey) =>
  * a later read finds them done. Says whether any are left.
  */
 export function walkImpliedEnds(lesson: Lesson, more: () => boolean): boolean {
-  let walk = walks.get(lesson);
-  if (!walk) {
-    const ends = new Map<PositionKey, VariationId[]>();
-    walks.set(lesson, (walk = { ends, rest: walkGuide(lesson, ends) }));
-  }
+  const walk = walkOf(lesson);
   while (walk.rest && more()) {
     // Done, the walk lets go of what it held.
     if (walk.rest.next().done) walk.rest = undefined;

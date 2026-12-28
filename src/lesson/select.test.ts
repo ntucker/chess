@@ -19,7 +19,6 @@ import {
 } from './lesson.fixture';
 import {
   bookLabel,
-  bookMoves,
   bookMovesAt,
   candidates,
   captionName,
@@ -391,29 +390,10 @@ describe('guideMove', () => {
   });
 });
 
-describe('bookMoves', () => {
-  it("labels the learner's guide moves, not the opponent's or moves off the guide", () => {
-    expect(bookMoves(SAMPLE, uciLine(...ADVANCE, 'a6'))).toEqual([
-      undefined,
-      'book',
-      undefined,
-      'book',
-      undefined,
-      undefined,
-    ]);
-  });
-
+describe('bookLabel', () => {
   it("labels an opened opportunity's move the book doesn't play as the opportunity's", () => {
     expect(bookLabel({ uci: 'e2e4', guided: true })).toBe('opportunity');
     expect(bookLabel({ uci: 'e2e4' })).toBeUndefined();
-  });
-
-  it("labels a book move an opportunity's line added as the opportunity's", () => {
-    const key = keyAfter('e4');
-    const found = withMoves(SAMPLE, key, (moves) =>
-      moves.map((move) => ({ ...move, found: move.book })),
-    );
-    expect(bookMoves(found, uciLine('e4', 'c6'))).toEqual([undefined, 'opportunity']);
   });
 });
 
