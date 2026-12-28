@@ -76,7 +76,10 @@ export const shareText = floored(percent, '1%');
 
 /** A chance of getting somewhere as `shareText` shows it, but short of certain never "100%". */
 export const chanceText = (chance: number) =>
-  shareText(chance < 1 ? Math.min(chance, 0.99) : chance);
+  shareText(chance < 1 - ROUNDING ? Math.min(chance, 0.99) : chance);
+
+/** How far shares that make up every game can add up to less than 1: 1/6 + 4/6 + 1/6 does. */
+const ROUNDING = 1e-9;
 
 /** A share as `percent` shows it, but to a tenth under 10% ("3.5%"), so small shares that differ read apart. */
 export function finePercent(share: number): string {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { chanceText } from '@/analysis/quality';
 import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixture';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { type GuideReply, opportunityGuide } from '@/lesson/opportunityGuide';
@@ -50,6 +51,21 @@ describe('personLesson', () => {
     const half = oddsOf(personLesson(STAFFORD, after('Bg5', 'Be2')));
     // After the trap sprung at once, the reply that leads on, counted in their games.
     expect(half.branches[1].reply).toEqual({ move: 'Be2', share: 0.5, ofGames: 2 });
+  });
+
+  it('calls a trap certain where they fell into it in every game, one mistake or another', () => {
+    const line = [...BC5, 'Be2', 'h5'];
+    const chance = (...sans: string[]) => {
+      const lesson = personLesson(
+        STAFFORD,
+        sans.map((san) => game('white', ...line, san)),
+      );
+      const { ahead } = lessonOpportunities(lesson, BAND, uciLine(...line.slice(0, -1)));
+      return chanceText(ahead.odds.get(uci(...line))!.chance);
+    };
+    // Six games whose shares, added up in the lesson's order, come to just under 1.
+    expect(chance('O-O', 'Bg5', 'Bg5', 'Bg5', 'Bg5', 'Nc3')).toBe('100%');
+    expect(chance('O-O', 'Bg5', 'Bg5', 'Bg5', 'Bg5', 'c3')).not.toBe('100%');
   });
 
   it('counts the lines they play to the end as they went, whatever a band makes of the trap', () => {
