@@ -2248,6 +2248,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           url: 'https://lichess.org/study/dI0gYVDA',
         },
         ...onlyChapters(PLSLETMEBE_TENNISON_CHAPTERS),
+        // Garbled: 3.Ne5 would be "harder to play with Ne7".
+        unsaid: ['e4 d5 Nf3 dxe4 Ng5'],
       },
       {
         study: 'G9DtqU7Z',
@@ -2275,6 +2277,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         chapters: () => true,
         // An aside on another opening.
         leave: ['e4 e6'],
+        // Only that the knight is on g5.
+        unsaid: ['e4 d5 Nf3 dxe4 Ng5'],
         ...NAMES_NO_LINE,
       },
       clubReplies('tennison-replies', 'Tennison Gambit'),
