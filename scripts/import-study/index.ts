@@ -28,8 +28,9 @@
  * or any mark's cost and gains (gains are per rating band).
  *
  * The AI steps run the Claude Code CLI (`claude`, signed in, or
- * CLAUDE_CODE_OAUTH_TOKEN set), and for the explain step and the set-ups the
- * Codex CLI (`codex`, signed in) where there is one (`IDEA_WRITERS` in
+ * CLAUDE_CODE_OAUTH_TOKEN set), and for the explain step and the set-ups
+ * Codex's cloud where it is set up (`codex`, signed in, and CODEX_CLOUD_ENV,
+ * the cloud environment's id), else Claude (`IDEA_WRITERS` in
  * ./convert/writers.ts). The converter keeps each answer in
  * scripts/import-study/answers/<name>.jsonl, which is committed: a run asks
  * only about comments that changed (all of them after a prompt.ts edit: about

@@ -32,15 +32,15 @@ process.stdin.on('end', () => {
 });
 `;
 
-/** A stand-in for the `codex` CLI, which writes its answer to a file, with a curly apostrophe and a null for what it leaves out. */
+/** A stand-in for the `codex` CLI, which finds the comments at its prompt's end and writes its answer to a file, with a curly apostrophe and words around it. */
 const FAKE_CODEX = `#!/usr/bin/env node
 const after = (flag) => process.argv[process.argv.indexOf(flag) + 1];
 let input = '';
 process.stdin.on('data', (data) => (input += data));
 process.stdin.on('end', () => {
-  const notes = [{ about: 'move', text: 'It\u2019s his.', ideas: [], goals: null }];
-  const comments = JSON.parse(input).map(({ id }) => ({ id, notes }));
-  require('node:fs').writeFileSync(after('--output-last-message'), JSON.stringify({ comments }));
+  const notes = [{ about: 'move', text: 'It\u2019s his.', ideas: [] }];
+  const comments = JSON.parse(input.split('\\n').at(-1)).map(({ id }) => ({ id, notes }));
+  require('node:fs').writeFileSync(after('--output-last-message'), 'Here: ' + JSON.stringify({ comments }));
 });
 `;
 
@@ -48,7 +48,8 @@ describe('modelRunner', () => {
   const dir = mkdtempSync(join(tmpdir(), 'claude-cli-'));
   const log = () => {};
   const ids = (answers: Map<string, unknown>) => [...answers.keys()];
-  const { CLAUDE_BIN, CODEX_BIN } = process.env;
+  const settings = ['CLAUDE_BIN', 'CODEX_BIN', 'CODEX_CLOUD_ENV'];
+  const before = settings.map((name) => process.env[name]);
   /** An executable file `name` that runs `source`. */
   const script = (name: string, source: string) => {
     const file = join(dir, name);
@@ -70,9 +71,10 @@ describe('modelRunner', () => {
     process.env.CLAUDE_BIN = script('claude', FAKE_CLAUDE);
   });
   afterAll(() => {
-    for (const [name, value] of Object.entries({ CLAUDE_BIN, CODEX_BIN }))
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
+    settings.forEach((name, i) => {
+      if (before[i] === undefined) delete process.env[name];
+      else process.env[name] = before[i];
+    });
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -157,11 +159,12 @@ describe('modelRunner', () => {
     const writersOf = (answers: Map<string, Answer>) =>
       [...answers.values()].map(({ model }) => model);
 
-    process.env.CODEX_BIN = join(dir, 'missing');
+    delete process.env.CODEX_CLOUD_ENV;
     const [one, other] = comments;
     const backup = await modelRunner({ ...options, writers }).ask(MODELS.explain, [one]);
     expect(writersOf(backup)).toEqual([MODELS.retry]);
 
+    process.env.CODEX_CLOUD_ENV = 'chess';
     process.env.CODEX_BIN = script('codex', FAKE_CODEX);
     const both = await modelRunner({ ...options, writers }).ask(MODELS.explain, [one, other]);
     expect(writersOf(both)).toEqual([MODELS.retry, 'gpt-6.3-astra']);

@@ -1,9 +1,10 @@
 /**
- * Asks an OpenAI model through the Codex CLI (`codex exec`), on the ChatGPT
- * plan it is signed in to, so its requests count against that plan's limits
- * and cost nothing more.
+ * Asks an OpenAI model in Codex's cloud through the Codex CLI (`codex exec
+ * --cloud`), on the ChatGPT plan it is signed in to: its requests count
+ * against that plan's limits and cost nothing more, and this machine only
+ * waits for them. CODEX_CLOUD_ENV holds the id of the cloud environment.
  */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -12,9 +13,9 @@ import type { AiModel } from '@/lesson/lesson';
 import { runCommand, type Effort, type ModelOutput } from './command';
 
 /**
- * One `codex exec` run that reads and changes no files: `system` in place of
- * Codex's own instructions and `message` as the message. Resolves to the
- * answer that `schema` (a JSON schema) shapes.
+ * One `codex exec --cloud` run, whose prompt is `system` and then `message`.
+ * Resolves to the answer that `schema` (a JSON schema) shapes, as far as the
+ * model keeps to it: the cloud takes no schema to hold it to.
  */
 export async function codexJson(
   model: AiModel,
@@ -23,76 +24,55 @@ export async function codexJson(
   schema: object,
   effort?: Effort,
 ): Promise<ModelOutput> {
-  // Codex reads the instructions and the schema from files, and works in a folder: an empty one here.
+  const environment = process.env.CODEX_CLOUD_ENV;
+  if (!environment) throw new Error('CODEX_CLOUD_ENV names no Codex cloud environment');
   const dir = mkdtempSync(join(tmpdir(), 'codex-'));
-  const [instructions, shape, answer] = ['system.md', 'schema.json', 'answer.json'].map((name) =>
-    join(dir, name),
-  );
+  const answer = join(dir, 'answer.json');
   try {
-    writeFileSync(instructions, system);
-    writeFileSync(shape, JSON.stringify(strictSchema(schema)));
     const args = [
       'exec',
+      '--cloud',
+      '--env',
+      environment,
       '--model',
       model,
       ...(effort ? ['--effort', effort] : []),
-      '--sandbox',
-      'read-only',
-      '--skip-git-repo-check',
-      '--ephemeral',
-      '--ignore-user-config',
-      '--ignore-rules',
-      '--no-subagents',
-      '--cd',
-      dir,
-      '--config',
-      `model_instructions_file=${JSON.stringify(instructions)}`,
-      '--output-schema',
-      shape,
       '--output-last-message',
       answer,
       '-',
     ];
-    const { code, out, err } = await runCommand(process.env.CODEX_BIN ?? 'codex', args, message);
+    const { code, out, err } = await runCommand(
+      process.env.CODEX_BIN ?? 'codex',
+      args,
+      cloudPrompt(system, message, schema),
+    );
     if (code !== 0) throw new Error(`codex exited ${code}: ${(err || out).slice(-600)}`);
-    // It writes some apostrophes curly, where every other note has straight ones.
-    const written = readFileSync(answer, 'utf8').replaceAll('’', "'");
-    return { output: withoutNulls(written), cost: 0 };
+    return { output: answerIn(readFileSync(answer, 'utf8')), cost: 0 };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
-type Schema = Record<string, unknown>;
+/** The cloud gives its agent a computer and instructions of its own, so the prompt says that it needs neither. */
+const cloudPrompt = (system: string, message: string, schema: object) => `${system}
 
-/**
- * `schema` as OpenAI's strict mode takes it: every property required, an
- * optional one allowing null instead (`withoutNulls` takes those out again),
- * no `const`, and a type beside each enum, whose values are all strings here.
- */
-export function strictSchema(schema: unknown): unknown {
-  if (Array.isArray(schema)) return schema.map(strictSchema);
-  if (typeof schema !== 'object' || schema === null) return schema;
-  const node = schema as Schema;
-  if ('const' in node) return { type: 'string', enum: [node.const] };
-  if ('enum' in node) return { type: 'string', enum: node.enum };
-  if (node.type !== 'object')
-    return Object.fromEntries(
-      Object.entries(node).map(([key, value]) => [key, strictSchema(value)]),
-    );
-  const required = node.required as readonly string[];
-  return {
-    ...node,
-    required: Object.keys(node.properties as Schema),
-    properties: Object.fromEntries(
-      Object.entries(node.properties as Schema).map(([name, value]) => {
-        const strict = strictSchema(value);
-        return [name, required.includes(name) ? strict : { anyOf: [strict, { type: 'null' }] }];
-      }),
-    ),
-  };
+# How to answer
+
+This is a writing task. Everything you need is in this message: run no command, open no file and use no skill. Reply once, with nothing but a JSON object that matches this JSON Schema:
+
+${JSON.stringify(schema)}
+
+# The user message
+
+${message}`;
+
+/** The JSON object in `reply`, whatever the model wrote around it. */
+function answerIn(reply: string): unknown {
+  // It writes some apostrophes curly, where every other note has straight ones.
+  const json = reply.slice(reply.indexOf('{'), reply.lastIndexOf('}') + 1).replaceAll('’', "'");
+  try {
+    return JSON.parse(json);
+  } catch {
+    throw new Error(`codex answered with no JSON: ${reply.slice(0, 300)}`);
+  }
 }
-
-/** What `json` holds, leaving out each property that is null. */
-const withoutNulls = (json: string): unknown =>
-  JSON.parse(json, (_, value: unknown) => (value === null ? undefined : value));

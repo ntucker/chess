@@ -13,7 +13,7 @@ export interface Writer {
 
 /**
  * Who writes the ideas no guide gives, the first that answers: Codex, or Opus
- * where Codex isn't signed in or past its plan's limit. Graded blind on 60
+ * where Codex isn't set up (./codex.ts) or past its plan's limit. Graded blind on 60
  * moves and set-ups, both did as well as Fable, at little or none of its cost.
  */
 export const IDEA_WRITERS: readonly Writer[] = [

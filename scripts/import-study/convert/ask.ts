@@ -24,8 +24,7 @@ import { askWriters, type Writer } from './writers';
  * The models the AI steps ask: Sonnet converts, and Opus retries what the
  * checker refused. The ideas no guide gives (../explain) are asked of
  * `explain`, Fable, which wrote the first lessons' and whose name their
- * answers are stored by; `IDEA_WRITERS`
- * (./writers.ts) write them now.
+ * answers are stored by; `IDEA_WRITERS` (./writers.ts) write them now.
  */
 export const MODELS = {
   convert: 'claude-sonnet-5-5',
