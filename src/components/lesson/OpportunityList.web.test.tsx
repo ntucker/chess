@@ -304,14 +304,14 @@ describe('OpportunityList', () => {
     for (const label of twice) expect(label).not.toContain(doubt);
   });
 
-  it('keeps a trap they fell for once in doubt, also where they got there by another order of moves', () => {
-    // Ned answers 1.e4 e5 with 2.Nc3, and once got to the trap by 1.Nf3 e5 2.e4.
+  it('keeps in doubt a trap they got to once by another order of moves, and dims it', () => {
+    // Ned answers 1.e4 e5 with 2.Nc3, and got to the trap only by 1.Nf3 e5 2.e4.
     const other = game('white', 'e4', 'e5', 'Nc3');
-    const byNf3 = game('white', 'Nf3', 'e5', 'e4', ...BC5.slice(3), 'Bg5');
-    const row = (fell: number) =>
+    const there = (reply: string) => game('white', 'Nf3', 'e5', 'e4', ...BC5.slice(3), reply);
+    const row = (...games: ReturnType<typeof game>[]) =>
       render(
         {
-          lesson: personLesson(STAFFORD, [other, other, ...Array(fell).fill(byNf3)]),
+          lesson: personLesson(STAFFORD, [other, other, ...games]),
           line: uciLine('e4', 'e5'),
           person: 'Ned',
         },
@@ -327,13 +327,22 @@ describe('OpportunityList', () => {
           };
         },
       );
-    const [once, twice] = [row(1), row(2)];
-    for (const { said } of [once, twice]) expect(said).toContain('set up in 0% of games');
+    const fell = 'in only one of their games';
+    const passed = 'only game from there';
+    const once = row(there('Bg5'));
+    expect(once.said).toContain('set up in 0% of games');
     expect(once.said).toContain('may not repeat it');
-    expect(once.shown).toContain('in only one of their games');
-    expect(twice.shown).not.toContain('in only one of their games');
-    // It is still a trap their games never go towards.
-    expect(once.color).toBe(twice.color);
+    expect(once.shown).toContain(fell);
+    expect(row(there('Bg5'), there('Bg5')).shown).not.toContain(fell);
+    expect(row(there('Be2')).shown).toContain(passed);
+    expect(row(there('Be2'), there('Be2')).shown).not.toContain(passed);
+    // It is still a trap their games never go towards, unlike with no games of theirs.
+    const [everyone] = render({ line: uciLine('e4', 'e5') }, (host) =>
+      rowsIn(host).map(
+        (each) => getComputedStyle(each.querySelector<HTMLElement>('[dir="auto"]')!).color,
+      ),
+    );
+    expect(once.color).not.toBe(everyone);
   });
 
   it("names the person's games in its tip, or says why none counts from the board on", () => {
