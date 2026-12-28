@@ -285,7 +285,7 @@ function rankOpportunities(
     if (!into) return [];
     // At the set-up itself, the board's last move entered it.
     const before =
-      walk.before(key) ?? (line.length ? walkTo(lesson.start, line.slice(0, -1))!.key : undefined);
+      into.at(-1)?.from ?? (line.length ? walkTo(lesson.start, line.slice(0, -1))!.key : undefined);
     if (before === undefined) return [];
     const row = setupOpportunity(
       lesson,
@@ -682,8 +682,6 @@ function weighGuide(
     moves,
     plies: DETOUR * levels.length,
     into: stepsInto(reached, wanted),
-    /** Where the line into `key` (`into`) last moved from: none at the walk's start. */
-    before: (key: PositionKey) => reached.get(key)?.from,
   };
 }
 

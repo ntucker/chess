@@ -255,6 +255,17 @@ describe('trapOdds', () => {
       reply([...afterBb5, 'Nf6'], 'O-O', 0.25, 'C'),
     ]);
     expect(onceOf(later)).toEqual([true, true, true]);
+    // Two moves of the learner's trap as often, one of them without that game, in either order.
+    const once = [choice(afterBb5, 'a6'), theirs([...afterBb5, 'a6'], 'Bxc6', 1, 'A')];
+    const often = [choice(afterBb5, 'Nf6'), reply([...afterBb5, 'Nf6'], 'O-O', 1 / 9, 'C')];
+    for (const choices of [
+      [...once, ...often],
+      [...often, ...once],
+    ]) {
+      const { chance, once: rests } = after([reply(NC6, 'Bb5', 1), ...choices]);
+      expect([round(chance), rests]).toEqual([0.111, undefined]);
+    }
+    expect(after([reply(NC6, 'Bb5', 1), ...once]).once).toBe(true);
     // A reply nobody plays changes nothing.
     const none = [reply(NC6, 'd4', 0, 'A'), reply(afterA6, 'Bxc6', 0.5, 'A')];
     expect(onceOf(after([...way, ...none]))).toEqual([true, true]);

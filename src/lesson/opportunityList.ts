@@ -159,6 +159,10 @@ export function lessonRows({
 /** Whether a row, with all set in under it, is off the games of the person played against. */
 const isLeft = ({ left, nested }: LessonRow) => !!left && nested.every((child) => child.left);
 
+/** Whether a row's caption counts a move they played once: its `mistake`, or the move before its set-up. */
+export const countsOnce = (mistake: CountedShare | undefined, outline?: GuideOutline) =>
+  [mistake, outline?.before].some((played) => played && playedOnce(played));
+
 /** What of a row a single game leaves in doubt: its meters (`metersDoubt`), or a count its caption shows. */
 function rowDoubt(
   grounds: Grounds,
@@ -166,9 +170,7 @@ function rowDoubt(
   outline?: GuideOutline,
 ): Doubt | undefined {
   const doubt = metersDoubt(grounds, outline, mistake);
-  if (doubt === 'restsOnce') return doubt;
-  const shown = [mistake, outline?.before];
-  return shown.some((played) => played && playedOnce(played)) ? 'playedOnce' : doubt;
+  return doubt !== 'restsOnce' && countsOnce(mistake, outline) ? 'playedOnce' : doubt;
 }
 
 /**

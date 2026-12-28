@@ -304,6 +304,18 @@ describe('OpportunityList', () => {
     for (const label of twice) expect(label).not.toContain(doubt);
   });
 
+  it("says the count of a move their only game played before the board's set-up", () => {
+    const said = (...games: ReturnType<typeof game>[]) =>
+      labels({
+        lesson: personLesson(SHIPPED, games),
+        line: uciLine(...BC5.slice(0, -1)),
+        person: 'Ned',
+      }).find((label) => label!.includes('5...Bc5, '));
+    const there = game('white', ...BC5);
+    expect(said(there)).toContain('after 5.d3, played in their one game, may not repeat it');
+    expect(said(there, there)).not.toContain('may not repeat it');
+  });
+
   it('keeps in doubt a trap they got to once by another order of moves, and dims it', () => {
     // Ned answers 1.e4 e5 with 2.Nc3, and got to the trap only by 1.Nf3 e5 2.e4.
     const other = game('white', 'e4', 'e5', 'Nc3');

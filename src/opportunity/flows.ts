@@ -3,6 +3,7 @@
  * there: how many, and whether they all go through a move one person played
  * in a single game (`Move.once`), who may not repeat it.
  */
+import { ROUNDING } from '@/analysis/quality';
 import type { PositionKey } from '@/lesson/lesson';
 
 import type { Move, SteeredChances } from './walk';
@@ -55,9 +56,9 @@ export function flowsInto<M extends Move, Goal extends NonNullable<unknown>>(
     const next = new Map<PositionKey, Flow>();
     for (const [at, flow] of games) {
       const here = movesAt(at);
-      const best = Math.max(...here.map((move) => (move.chosen ? worth(move, ply) : 0)));
       const playable = here.filter((move) => move.share && worth(move, ply));
-      const choices = playable.filter((move) => move.chosen && worth(move, ply) === best);
+      const best = Math.max(...playable.map((move) => worth(move, ply)));
+      const choices = playable.filter((move) => move.chosen && worth(move, ply) > best - ROUNDING);
       for (const move of choices.length ? choices : playable) {
         const played = choices.length && move !== choices[0] ? { ...flow, share: 0 } : flow;
         const goal = goalOf(move);

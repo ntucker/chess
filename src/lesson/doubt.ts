@@ -8,9 +8,9 @@ import type { GuideOutline } from './opportunityGuide';
 import { type CountedShare, personCount } from './share';
 
 export type Doubt =
-  /** A number of it rests on a move they played in one game. */
+  /** Its meters rest on a move they played in one game. */
   | 'restsOnce'
-  /** It shows a move they played in one game, which no number rests on alone. */
+  /** It shows a move they played in one game. */
   | 'playedOnce'
   /** Their only game from there went past it. */
   | 'passedOnce';

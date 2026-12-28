@@ -21,6 +21,7 @@ import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { markId } from '@/lesson/mistakes';
 import { personAhead } from '@/lesson/opportunities';
 import {
+  countsOnce,
   type LessonRow,
   lessonRows,
   type OpportunityRow,
@@ -28,7 +29,6 @@ import {
   type OpportunityRows,
 } from '@/lesson/opportunityList';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
-import { playedOnce } from '@/lesson/share';
 import type { SetupPreview } from '@/lesson/view';
 import { type OwnSetup, type SavedSetup, sourceId, sourceShares } from '@/opportunity/saved';
 import { bandRatings } from '@/lichess/explorer';
@@ -542,8 +542,8 @@ function Row({
           outline ? spokenCause(outline) : leadIn,
           ...spokenMeters(meters),
           mistake?.ofGames !== undefined && `mistake played in ${spokenPlayed(mistake)}`,
-          // A mistake played once says so with its count (`spokenPlayed`).
-          doubt && doubt !== 'playedOnce' && !(mistake && playedOnce(mistake)) && DOUBT_TIPS[doubt],
+          // A move played once says so with its count (`spokenPlayed`).
+          doubt && !countsOnce(mistake, outline) && DOUBT_TIPS[doubt],
           mates && 'punished with mate',
           mark && SPOKEN_MARKS[mark],
         ]

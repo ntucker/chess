@@ -27,7 +27,7 @@ import {
   guideRows,
 } from '@/lesson/opportunityGuide';
 import { sameOpportunity } from '@/lesson/peek';
-import type { CountedShare } from '@/lesson/share';
+import { type CountedShare, playedOnce } from '@/lesson/share';
 import { mistakeTip } from '@/lesson/trapMarks';
 import type { GuideRowPreview } from '@/lesson/view';
 import { nextBoard, type RowFamily, trapChipName } from '@/opportunity/families';
@@ -858,9 +858,14 @@ export function GuideCaption({
   );
 }
 
-/** The likeliest mistake of `guide`'s set-up, said aloud. */
-export const spokenCause = ({ cause }: GuideOutline) =>
-  cause && `likeliest mistake ${movePhrase(cause.reply.move)}`;
+/** What a screen reader is told of `GuideCaption`: the likeliest mistake, after the move before the set-up where they played that once. */
+export const spokenCause = ({ before, cause }: GuideOutline) =>
+  [
+    before && playedOnce(before) && `after ${movePhrase(before)}, ${playedPhrase(before)}`,
+    cause && `likeliest mistake ${movePhrase(cause.reply.move)}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
 const ROW_PAD = 7;
 
