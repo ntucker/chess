@@ -56,9 +56,9 @@ export interface TrapOption extends Trapped {
 }
 
 /**
- * The least chance that tells a reply or an option of the learner's apart,
- * as fewer read "<1%": a reply's of all games after the board's move, an
- * option's of those that get to its turn.
+ * The least chance that lists a reply or an option of the learner's on its
+ * own: a reply's of all games after the board's move, an option's of those
+ * that get to its turn.
  */
 const LEAST_SHARE = 0.01;
 
@@ -134,7 +134,7 @@ export function trapOdds(
     const [next, ...others] = new Set(turns.map((turn) => named(turn.at, choicesAt(turn)[0].uci)));
     const oneNext = !now.length && !others.length;
     const often = turns.filter((turn) => trapping(turn) >= LEAST_SHARE);
-    // Where no reply traps often, all are told, unless a trap sprung now says enough.
+    // Where no reply traps often, all are told, or none beside a trap sprung now: one list says it all.
     const told = often.length || now.length ? often : turns;
     const later = told.map((turn) => ({
       reply: turn.reply && { move: named(to, turn.reply.uci), share: turn.share },

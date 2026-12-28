@@ -217,6 +217,11 @@ describe('trapOdds', () => {
       traps: { A: 0.3, B: 0.15, C: 0.1 },
       branches: [{ options: [{ chance: 0.1, traps: { C: 0.1 } }] }, ...byReply],
     });
+    // Beside a trap sprung now, replies that trap next to none split nothing: one list holds them all.
+    expect(oddsAfter(NF3, 'Nc6', [...scarcely(0.004), reply(NC6, 'd4', 0.1, 'C')])).toEqual({
+      chance: 0.109,
+      traps: { A: 0.005, C: 0.104 },
+    });
   });
 
   it("leaves a choice further on than the learner's next move to best play", () => {
