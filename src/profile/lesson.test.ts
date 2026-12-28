@@ -65,7 +65,7 @@ describe('personLesson', () => {
     };
     // Six games whose shares, added up in the lesson's order, come to just under 1.
     expect(chance('O-O', 'Bg5', 'Bg5', 'Bg5', 'Bg5', 'Nc3')).toBe('100%');
-    expect(chance('O-O', 'Bg5', 'Bg5', 'Bg5', 'Bg5', 'c3')).not.toBe('100%');
+    expect(chance('O-O', 'Bg5', 'Bg5', 'Bg5', 'Bg5', 'c3')).toBe('83%');
   });
 
   it('counts the lines they play to the end as they went, whatever a band makes of the trap', () => {

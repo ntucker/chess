@@ -1699,6 +1699,7 @@ describe('withoutAnswersAt', () => {
       to: SET_UP,
       odds: {
         chance: 0.2,
+        once: true,
         traps: [{ name: 'Trap A', chance: 0.2 }],
         next,
         branches: [{ options: [{ move: next, chance: 0.2, traps: [] }] }],
@@ -1721,9 +1722,9 @@ describe('withoutAnswersAt', () => {
       const told = withoutAnswersAt(key, steps, new Set([withheld]));
       expect(told.has(bf5)).toBe(withheld === 'elsewhere');
       for (const uci of [h6, a6]) {
-        // The chance and the traps stay.
+        // The chance stays, with its mark, and the traps.
         expect(told.get(uci)).toMatchObject({
-          odds: { chance: 0.2, traps: [{ name: 'Trap A' }], branches: [], more: 0 },
+          odds: { chance: 0.2, once: true, traps: [{ name: 'Trap A' }], branches: [], more: 0 },
         });
         expect(told.get(uci)).not.toHaveProperty('odds.next');
       }
