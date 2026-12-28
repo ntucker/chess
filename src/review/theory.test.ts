@@ -2,13 +2,9 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { BookLabels } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
-
 import { ADVANCE, SAMPLE, throughout, TRAP, uciLine, withMoves } from '@/lesson/lesson.fixture';
-import type { Lesson } from '@/lesson/lesson';
-import { guidesOf } from '@/lesson/openings';
-import { MEETING_INDEX, MEETING_LESSONS, MEETING_LINE } from '@/lesson/openings.fixture';
+import { meetingGuides, MEETING_LESSONS, MEETING_LINE } from '@/lesson/openings.fixture';
 import { lineKeys } from '@/lesson/select';
-import type { LessonId } from '@/resources/lesson';
 
 import { gameTheory, learnerLeft } from './theory';
 
@@ -39,11 +35,7 @@ describe('gameTheory', () => {
   it('follows a game from one guide into another its moves lead to', () => {
     const theoryAlong = (...sans: string[]) => {
       const moves = uciLine(...sans);
-      const guides = guidesOf(MEETING_INDEX, 'white', moves).map(({ id, ply }) => ({
-        lesson: (MEETING_LESSONS as Partial<Record<LessonId, Lesson>>)[id]!,
-        ply,
-      }));
-      return gameTheory(guides, moves, lineKeys(moves));
+      return gameTheory(meetingGuides(moves), moves, lineKeys(moves));
     };
     expect(theoryAlong(...MEETING_LINE)?.departure).toEqual({ kind: 'followed' });
     expect(theoryAlong(...MEETING_LINE, 'a3')?.departure).toEqual({ kind: 'left', ply: 8 });
@@ -78,7 +70,12 @@ describe('gameTheory', () => {
 describe('learnerLeft', () => {
   const left = (sans: string[], learner: Color = 'black', book: BookLabels = []) => {
     const moves = uciLine(...sans);
-    return learnerLeft(gameTheory(throughout(SAMPLE), moves, lineKeys(moves))!, learner, book);
+    return learnerLeft(
+      gameTheory(throughout(SAMPLE), moves, lineKeys(moves))!,
+      learner,
+      book,
+      () => true,
+    );
   };
 
   it("finds the learner's first move off the guide where the guide recommends one", () => {

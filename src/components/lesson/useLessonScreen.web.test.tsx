@@ -22,6 +22,7 @@ import {
   FIXTURE_LESSONS,
   guideLesson,
   MEETING_INDEX,
+  meetingGuides,
   MEETING_LESSONS,
   MEETING_LINE,
 } from '@/lesson/openings.fixture';
@@ -463,10 +464,7 @@ describe('useLessonScreen', () => {
   it('marks a position in the lesson the game was in there, whichever the page shows', async () => {
     const line = uciLine(...MEETING_LINE);
     mockFetch.mockClear();
-    const guides = guidesOf(MEETING_INDEX, 'white', line).map(({ id, ply }) => ({
-      lesson: (MEETING_LESSONS as Partial<Record<LessonId, Lesson>>)[id]!,
-      ply,
-    }));
+    const guides = meetingGuides(line);
     function Kept() {
       const store = useReducer(gameReducer, startGame(line, 5));
       const asks = { side: 'white' as const, onPlayAs, pending: false, loading: false };

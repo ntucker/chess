@@ -3,11 +3,11 @@ import { describe, expect, it } from '@jest/globals';
 import { checkLesson } from '@/lesson/check';
 import { thousandths } from '@/lesson/finds';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
-import { lessonIndex } from '@/lesson/openings';
-import { candidates } from '@/lesson/select';
 import { mistakeLine } from '@/lesson/mistakes';
+import { lessonIndex } from '@/lesson/openings';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { guideRows } from '@/lesson/opportunityGuide';
+import { candidates } from '@/lesson/select';
 
 import { at, START } from './opportunity.fixture';
 import {

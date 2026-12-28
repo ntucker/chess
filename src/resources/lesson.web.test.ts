@@ -1,9 +1,6 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import { NewVersionError } from '@/files/newVersion';
 import { SAMPLE } from '@/lesson/lesson.fixture';
-
-import { getLesson, getLessons, LESSONS } from './lesson';
 
 // Whether the site serves a newer build, without fetching its HTML.
 let mockReplaced = false;
@@ -17,12 +14,25 @@ jest.mock('@/files/newVersion', () => {
 });
 
 describe('getLesson on the web', () => {
+  // A lesson loaded is kept, so each test loads them afresh.
+  let { getLesson, getLessons, LESSONS } =
+    jest.requireActual<typeof import('./lesson')>('./lesson');
+  beforeEach(() => {
+    jest.resetModules();
+    ({ getLesson, getLessons, LESSONS } =
+      jest.requireActual<typeof import('./lesson')>('./lesson'));
+    mockReplaced = false;
+  });
+
   const missing = new Error('Loading module caro-kann-old.js failed.');
 
   it('fails with a NewVersionError when a newer build removed the lesson’s file', async () => {
     jest.spyOn(LESSONS, 'caro-kann').mockRejectedValueOnce(missing);
     mockReplaced = true;
-    await expect(getLesson('caro-kann')).rejects.toBeInstanceOf(NewVersionError);
+    await expect(getLesson('caro-kann')).rejects.toMatchObject({
+      name: 'NewVersionError',
+      cause: missing,
+    });
   });
 
   it('answers with the data the lesson’s script holds', async () => {
@@ -42,9 +52,16 @@ describe('getLesson on the web', () => {
   });
 
   it('keeps any other failure', async () => {
-    // A lesson no test has loaded, since one loaded is kept.
     jest.spyOn(LESSONS, 'slav').mockRejectedValueOnce(missing);
-    mockReplaced = false;
     await expect(getLesson('slav')).rejects.toBe(missing);
+  });
+
+  it('loads only the failed one of several again', async () => {
+    const italian = jest.spyOn(LESSONS, 'italian').mockResolvedValue({ default: SAMPLE });
+    const french = jest.spyOn(LESSONS, 'french').mockRejectedValueOnce(missing);
+    await expect(getLessons(['italian', 'french'])).rejects.toBe(missing);
+    french.mockResolvedValueOnce({ default: SAMPLE });
+    expect(await getLessons(['italian', 'french'])).toEqual([SAMPLE, SAMPLE]);
+    expect(italian).toHaveBeenCalledTimes(1);
   });
 });

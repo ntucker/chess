@@ -1,11 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type { Lesson } from '@/lesson/lesson';
 import { uciLine } from '@/lesson/lesson.fixture';
-import { guidesOf } from '@/lesson/openings';
-import { MEETING_INDEX, MEETING_LESSONS } from '@/lesson/openings.fixture';
+import { MEETING_INDEX, meetingGuides } from '@/lesson/openings.fixture';
 import { playedGuides } from '@/opportunity/saved';
-import type { LessonId } from '@/resources/lesson';
 
 import { listing } from './review.fixture';
 import { startReview } from './screen';
@@ -14,15 +11,11 @@ import { shownReview } from './shown';
 /** The review of White's game of `sans` against the guides it goes through, White having studied `studied`. */
 const reviewOf = (sans: string[], studied: readonly string[] = []) => {
   const moves = uciLine(...sans);
-  const guides = guidesOf(MEETING_INDEX, 'white', moves).map(({ id, ply }) => ({
-    lesson: (MEETING_LESSONS as Partial<Record<LessonId, Lesson>>)[id]!,
-    ply,
-  }));
   return shownReview({
     moves,
     learner: 'white',
     practice: false,
-    guides: playedGuides(guides, () => [], MEETING_INDEX, 'white'),
+    guides: playedGuides(meetingGuides(moves), () => [], MEETING_INDEX, 'white'),
     studied: ({ id }) => studied.includes(id),
     screen: startReview('', 0),
     searches: { analysis: () => undefined, error: () => undefined },

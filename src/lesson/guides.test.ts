@@ -1,10 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { bookMoves, placesIn, withPast } from './guides';
+import { bookMoves, endedInto, placesIn, withPast } from './guides';
 import { ADVANCE, keyAfter, readShippedLesson, SAMPLE, uciLine, withMoves } from './lesson.fixture';
 import { walkImpliedEnds } from './impliedEnds';
-import { guidesOf, openingsLesson } from './openings';
-import { MEETING_INDEX, MEETING_LESSONS, MEETING_LINE } from './openings.fixture';
+import { openingsLesson } from './openings';
+import { MEETING_INDEX, meetingGuides, MEETING_LESSONS, MEETING_LINE } from './openings.fixture';
 import { lineKeys } from './select';
 import { lessonView } from './view';
 
@@ -16,10 +16,21 @@ const kieseritzky = withMoves(
   keyAfter('e4', 'e5', 'Nf3', 'Nf6', 'Bc4'),
   (moves) => moves.map((move) => (move.uci === 'b8c6' ? { ...move, notes: [note] } : move)),
 );
-const guides = guidesOf(MEETING_INDEX, 'white', line).map(({ id, ply }) => ({
-  lesson: id === 'italian' ? MEETING_LESSONS.italian : kieseritzky,
-  ply,
-}));
+const guides = meetingGuides(line, { ...MEETING_LESSONS, 'boden-kieseritzky': kieseritzky });
+
+describe('endedInto', () => {
+  it('is the lesson whose line led into the next, but not the openings', () => {
+    const keys = lineKeys(line);
+    expect(endedInto(guides, 1, line, keys)).toBe(kieseritzky);
+    // 4.d3 is no move of either guide.
+    const left = [guides[0], { ...guides[1], ply: 7 }];
+    const other = [...line.slice(0, 6), 'd2d3'];
+    expect(endedInto(left, 1, other, lineKeys(other))).toBeUndefined();
+    const openings = { lesson: openingsLesson(MEETING_INDEX, 'white'), ply: 0 };
+    const picked = [openings, { ...guides[1], ply: 1 }];
+    expect(endedInto(picked, 1, line, keys)).toBeUndefined();
+  });
+});
 
 describe('withPast', () => {
   it('keeps what the guide left says of the moves that led to the next one', () => {

@@ -516,6 +516,12 @@ const lastPlayed = new WeakMap<
   }
 >();
 
+/** A guide a game goes through, its `lesson` as its screen plays it (`playedLesson`). */
+export interface PlayedStretch extends LessonStretch {
+  /** The lesson as its file has it, or the openings before one is picked. */
+  readonly shipped: Lesson;
+}
+
 /**
  * The guides a game of `side`'s is in from its start: each of `guides` with
  * its lesson as its screen plays it (`playedLesson`), after the openings
@@ -526,10 +532,15 @@ export const playedGuides = (
   savedIn: (id: string) => readonly SavedSetup[],
   index: LessonIndex,
   side: Color,
-): readonly LessonStretch[] => [
-  ...(guides[0]?.ply === 0 ? [] : [{ lesson: openingsLesson(index, side), ply: 0 }]),
-  ...guides.map(({ lesson, ply }) => ({
-    lesson: playedLesson(lesson, savedIn(lesson.id), ply === 0 ? index : undefined),
-    ply,
-  })),
-];
+): readonly PlayedStretch[] => {
+  const openings = openingsLesson(index, side);
+  return [
+    ...(guides[0]?.ply === 0 ? [] : [{ lesson: openings, shipped: openings, ply: 0 }]),
+    ...guides.map(({ lesson, ply }) => ({
+      // Only the guide it is in from the start is picked among openings.
+      lesson: playedLesson(lesson, savedIn(lesson.id), ply === 0 ? index : undefined),
+      shipped: lesson,
+      ply,
+    })),
+  ];
+};

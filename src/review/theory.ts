@@ -97,7 +97,7 @@ export function learnerLeft(
   { steps, recommends }: Theory,
   learner: Color,
   book: BookLabels,
-  studied: (ply: number) => boolean = () => true,
+  studied: (ply: number) => boolean,
 ): number | undefined {
   const ply = steps.findIndex(
     (step, n) =>

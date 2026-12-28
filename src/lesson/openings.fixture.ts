@@ -4,9 +4,10 @@
 import type { Color } from '@/game/replay';
 import type { LessonId } from '@/resources/lesson';
 
-import type { Lesson, LessonMove, VariationId } from './lesson';
+import type { LessonStretch } from './guides';
+import type { Lesson, LessonMove, Uci, VariationId } from './lesson';
 import { keyAfter, SAMPLE, uciLine } from './lesson.fixture';
-import { type LessonIndex, lessonIndex } from './openings';
+import { guidesOf, type LessonIndex, lessonIndex } from './openings';
 import { lineKeys } from './select';
 
 /** A lesson of `side` whose guide plays each of `lines` (in SAN) and nothing else, its learner's moves all book. */
@@ -158,6 +159,13 @@ export const MEETING_LESSONS = {
 
 /** The index of `MEETING_LESSONS`. */
 export const MEETING_INDEX = lessonIndex(Object.values(MEETING_LESSONS)) as LessonIndex<LessonId>;
+
+/** The guides White's game of `moves` goes through, among `lessons`. */
+export const meetingGuides = (
+  moves: readonly Uci[],
+  lessons: Partial<Record<LessonId, Lesson>> = MEETING_LESSONS,
+): LessonStretch[] =>
+  guidesOf(MEETING_INDEX, 'white', moves).map(({ id, ply }) => ({ lesson: lessons[id]!, ply }));
 
 /** A game from the first of `MEETING_LESSONS` into the other, after its sixth move. */
 export const MEETING_LINE = ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'Ng5', 'd5'];

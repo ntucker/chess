@@ -148,8 +148,6 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     [hiddenKeys],
   );
   const playedIn = asPlayed[guide];
-  // The lesson's file, or the openings themselves.
-  const shipped = guides[guide + guides.length - asPlayed.length]?.lesson ?? playedIn?.lesson;
   // None while hidden, so nothing is asked for its rows.
   const { shown: shownList, searches: listSearches } = useGuideList({
     moves: stepped.line.moves,
@@ -158,8 +156,8 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     before: stepped.line.final[stepped.ply - 1],
     lesson: view.hidden ? undefined : playedIn?.lesson,
     from: playedIn?.ply,
-    shipped,
-    saved: savedIn(shipped?.id),
+    shipped: playedIn?.shipped,
+    saved: savedIn(playedIn?.shipped.id),
     learner,
     withheld,
     progress,
