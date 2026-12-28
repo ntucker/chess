@@ -167,7 +167,7 @@ function trappedBy(
  */
 function theirTrapped(lines: SetupNode, bandLines: SetupNode, band: number, won: number): number {
   const calibrated = calibration(wonShare(bandLines, band), won);
-  // How much their games below a turn change the share. `lines` are `bandLines`, recounted, so their moves pair up.
+  // How much their games from a turn on change the share. Both trees are the same moves, counted apart, so move `n` of one is move `n` of the other.
   const changeAt = (node: SetupNode, bandNode: SetupNode): number => {
     if (node.byPerson) {
       const sure = theirEnds(node, band);
@@ -187,7 +187,9 @@ function theirTrapped(lines: SetupNode, bandLines: SetupNode, band: number, won:
   // Never less than the lines their games win for sure, nor more than those they don't lose for sure.
   const sure = theirEnds(lines, band);
   const most = Math.min(1, sure.won + Math.max(0, 1 - sure.known));
-  return Math.min(most, Math.max(sure.won, won + changeAt(lines, bandLines)));
+  const share = Math.min(most, Math.max(sure.won, won + changeAt(lines, bandLines)));
+  // A list shows none only for exactly 0.
+  return share > ROUNDING ? share : 0;
 }
 /** What a sum of shares can be off by, as numbers are stored. */
 const ROUNDING = 1e-9;
@@ -195,7 +197,8 @@ const ROUNDING = 1e-9;
 /**
  * Turns a share of a set-up's stored lines into what the importer would have
  * measured, whose walk also weighed replies too rare to store. `stored` becomes
- * `measured`, 0 and 1 stay as they are, and the rest falls evenly between. Example: with 0.4
+ * `measured` (a `stored` of 0 too), 0 and 1 stay as they are, and the rest falls
+ * evenly between. Example: with 0.4
  * of the lines measured as 0.3, 0.2 of them is 0.15, and 0.7 is 0.65. Counts
  * are stored rounded, so a `sum` of shares can be just over 1.
  */

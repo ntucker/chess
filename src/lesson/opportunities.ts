@@ -244,7 +244,7 @@ const NONE: LessonOpportunities = {
  */
 export function personAhead(lesson: Lesson, shipped: Lesson, line: readonly Uci[]): boolean {
   if (lesson === shipped) return false;
-  // A set-up's measure changes with a person's games on its lines, and only then.
+  // `personLesson` replaces a set-up's measure where they have games on its lines, and keeps the shipped object elsewhere.
   const onLines = (key: PositionKey) =>
     lesson.positions[key]?.setup !== shipped.positions[key]?.setup;
   const board = walkTo(lesson.start, line)!;

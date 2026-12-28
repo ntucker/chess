@@ -57,10 +57,10 @@ describe('personLesson', () => {
   it('finds no trap past a reply whose lines never end in one', () => {
     const vienna = readShippedLesson('vienna-gambit');
     const line = ['e4', 'e5', 'Nc3', 'Nc6', 'f4', 'exf4', 'Nf3', 'g5', 'Bc4'];
-    const won = (lesson: typeof vienna) => lesson.positions[keyAfter(...line)].setup!.won[BAND];
+    const won = (lesson: typeof vienna) => lesson.positions[keyAfter(...line)].setup!.won;
     // The importer's walk found twice the wins the stored lines have (0.15), after other replies.
-    expect(won(vienna)).toBeGreaterThan(0.28);
-    expect(won(personLesson(vienna, [game('black', ...line, 'd6')]))).toBe(0);
+    expect(won(vienna)[BAND]).toBeGreaterThan(0.28);
+    expect(won(personLesson(vienna, [game('black', ...line, 'd6')]))).toEqual([0, 0, 0, 0, 0]);
   });
 
   it('makes a mistake they always play nearly certain to trap them, however rarely the band falls for it', () => {

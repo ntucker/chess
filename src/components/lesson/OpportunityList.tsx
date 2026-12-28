@@ -200,7 +200,7 @@ export function OpportunityList({
   );
   // Until the list is worked out, the board alone says whether the person's games count.
   const listed = shown ?? asked;
-  const noneAhead = useMemo(
+  const doubt = useMemo(
     () =>
       shown?.unmet && personAhead(shown.lesson, shown.shipped, shown.line)
         ? undefined
@@ -234,8 +234,8 @@ export function OpportunityList({
     <PointingArea onLeave={onPreviewEnd} style={compact ? undefined : STATIC.fill}>
       <Stack style={compact ? STATIC.compact : [labelled, STATIC.fill]}>
         <View style={[STATIC.line, STATIC.headWrap]}>
-          <ListHeading players={players} person={noneAhead ? undefined : person} />
-          {noneAhead ? <DoubtMark tip={noneAhead} /> : null}
+          <ListHeading players={players} person={doubt ? undefined : person} />
+          {doubt ? <DoubtMark tip={doubt} /> : null}
           {anyRow ? <ColumnHeads styles={styles} /> : null}
         </View>
         {compact ? (

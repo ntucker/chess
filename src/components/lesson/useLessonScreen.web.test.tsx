@@ -41,6 +41,7 @@ import type { LineReply, OurTurn } from '@/opportunity/lines';
 import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
+import { NED } from '@/profile/profile.fixture';
 import { newProfile, type ProfileGames } from '@/profile/profile';
 import { addMark } from '@/resources/progress';
 import { keepMeasure, saveSetup, unsaveSetup } from '@/resources/savedSetups';
@@ -705,10 +706,9 @@ describe('useLessonScreen', () => {
         await open({ ...SEED, source, measured: true });
         return shown().opportunities!.opened!.person;
       };
-      const ned = { from: 'person', site: 'lichess', name: 'Ned', rating: 1500 } as const;
-      expect(await named(ned)).toBe('Ned');
+      expect(await named(NED)).toBe('Ned');
       mockPerson = newProfile({ site: 'lichess', name: 'Ann' });
-      expect(await named(ned)).toBe('Ned');
+      expect(await named(NED)).toBe('Ned');
       expect(await named({ from: 'maia', rating: 1500 })).toBeUndefined();
       expect(await named({ from: 'lichess', band: 1400 })).toBeUndefined();
       // A lesson's own counts the games of who is played now.
