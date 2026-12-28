@@ -302,7 +302,7 @@ describe('guidance', () => {
       expect(shown(beyond, 'explore', {}, { engine: {} }).best).toBeUndefined();
     });
 
-    it("lists them after a line's end that keeps only marked mistakes", () => {
+    it("has them for the list after a line's end that keeps only marked mistakes", () => {
       const line = [...ADVANCE, 'a6', 'h4'];
       const g5 = { uci: 'g7g5', mistake: { cost: 0.2, line: [] } };
       const lesson = {

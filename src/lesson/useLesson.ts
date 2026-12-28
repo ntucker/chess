@@ -31,7 +31,7 @@ import { usePracticeRun } from './usePracticeRun';
 import { useProgressMarks } from './useProgressMarks';
 import { useRowVerdicts } from './useRowVerdicts';
 import { useVerdictSearch } from './useVerdictSearch';
-import { lessonView } from './view';
+import { againstPerson, lessonView } from './view';
 
 /** How long one slice of working out where the lesson's lines end runs before a frame can draw. */
 const LINE_END_SLICE_MS = 8;
@@ -110,11 +110,8 @@ export function useLesson(
   const profile = useProfile(walking ? undefined : settings.profile);
   const replier = acts?.payoff === 'playing' ? undefined : profile;
   const view = useMemo(
-    () =>
-      replier
-        ? lessonView({ lesson, line: moves, ply: shownPly, opponent, profile: replier })
-        : guideView,
-    [lesson, moves, shownPly, opponent, replier, guideView],
+    () => (replier ? againstPerson(guideView, { lesson, opponent }, replier) : guideView),
+    [lesson, opponent, replier, guideView],
   );
   const { progress, walkProgress, played, marks } = useProgressMarks({
     lesson,

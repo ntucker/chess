@@ -166,7 +166,9 @@ export function CandidateList({
   const shareSlot = rows.some(({ share }) => share !== undefined);
   const compact = density === 'compact';
   // Counts are as wide as the longest there could be, so the bars line up too.
-  const countRoom = theirs && countText({ games: theirs.games, of: theirs.games }, compact).length;
+  const countWidth =
+    theirs &&
+    monoWidth('caption', countText({ games: theirs.games, of: theirs.games }, compact).length);
   const shownMarks = new Set(
     rows.map(({ candidate }) => marks.get(candidate.move.uci)).filter((mark) => mark !== undefined),
   );
@@ -204,7 +206,7 @@ export function CandidateList({
             share={share}
             count={count}
             shareSlot={shareSlot}
-            countRoom={countRoom}
+            countWidth={countWidth}
             shareTip={rowTip(tip)}
             playable={playable}
             onPlay={onPlay}
@@ -349,8 +351,8 @@ interface RowProps extends RowFacts {
   readonly markSlot: boolean;
   /** Some row of the list shows a share, so this one keeps room for one. */
   readonly shareSlot: boolean;
-  /** The characters each row keeps room for where the list shows counts (`countText`). */
-  readonly countRoom?: number;
+  /** The width each row keeps for its count where the list shows counts (`countText`). */
+  readonly countWidth?: number;
   readonly onPlay: (candidate: Candidate) => void;
   /** As the list's `onPoint`. */
   readonly onPoint: (uci: Uci, time?: number) => void;
@@ -378,7 +380,7 @@ function Row({
   share,
   count,
   shareSlot,
-  countRoom,
+  countWidth,
   shareTip,
   playable,
   onPlay,
@@ -527,7 +529,13 @@ function Row({
             {styles.compact ? null : caption}
           </View>
           {judged || shareSlot ? (
-            <View style={styles.numbers}>
+            <View
+              style={[
+                styles.numbers,
+                styles.compact &&
+                  countWidth !== undefined && { minWidth: Math.max(COMPACT_SCORE, countWidth) },
+              ]}
+            >
               {judged ? (
                 <Text role="caption" tone="secondary" style={styles.evaluation}>
                   {verdict?.change.label ?? ''}
@@ -537,7 +545,7 @@ function Row({
                 <ShareCell
                   share={share}
                   text={shareCell?.shows}
-                  countRoom={countRoom}
+                  countWidth={countWidth}
                   tip={shareTip}
                   tone={tone}
                   styles={styles}
@@ -864,7 +872,7 @@ function Explanations({ parts }: { readonly parts: readonly ExplainedPart[] }) {
 function ShareCell({
   share,
   text = '',
-  countRoom,
+  countWidth,
   tip,
   tone,
   styles,
@@ -872,8 +880,8 @@ function ShareCell({
   readonly share?: number;
   readonly text?: string;
   readonly tip?: string;
-  /** The characters a count takes at most. */
-  readonly countRoom?: number;
+  /** The width a count takes at most. */
+  readonly countWidth?: number;
   /** The bar's color, the row's dot's. */
   readonly tone: string;
   readonly styles: Styles;
@@ -901,7 +909,7 @@ function ShareCell({
           tone="secondary"
           style={[
             styles.percent,
-            countRoom !== undefined && { minWidth: monoWidth('caption', countRoom) },
+            countWidth !== undefined && { minWidth: countWidth },
             tip && TIPPED_TEXT,
           ]}
         >
@@ -1062,7 +1070,7 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     // With the caption under them, a compact row's numbers sit side by side as
     // columns; where the move needs their room, they give it first (`flexShrink`),
     // the share going over the score (`wrap-reverse`), but never narrower than
-    // the wider of them, a score.
+    // the wider of them, a score or a person's count.
     numbers: compact
       ? {
           flexDirection: 'row',

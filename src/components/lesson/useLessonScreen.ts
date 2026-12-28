@@ -464,7 +464,7 @@ export function useLessonScreen({
           : {
               name: profile?.name ?? colorName(rival),
               detail: replier
-                ? describePerson(replier, rival, game.moves, opponent).lead
+                ? describePerson(replier, rival, shownLine, opponent).lead
                 : `The guide's moves, then ${described.lead.toLowerCase()}`,
             }),
         // A phone's bar has room for the strength alone: its control says how it plays.
