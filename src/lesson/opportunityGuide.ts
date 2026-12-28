@@ -67,17 +67,16 @@ export interface GuideMove {
  */
 type GuideEnd = 'mate' | 'won' | 'over';
 
-/** One of the opponent's replies in the guide, the learner's answer, and the replies after it. */
-export interface GuideReply {
+/**
+ * One of the opponent's replies in the guide, with its share of the games where
+ * it is played, where counted, the learner's answer, and the replies after it.
+ */
+export interface GuideReply extends CountedShare {
   /** The moves from the set-up through this reply, which tell it from every other row of the tree. */
   readonly id: string;
   /** The moves from the set-up through this reply and the learner's answer, if any. */
   readonly path: readonly Uci[];
   readonly move: GuideMove;
-  /** Its share of the band's games where it is played, where counted. */
-  readonly share?: number;
-  /** How many games `share` is of, where they are one person's (`CountedShare`). */
-  readonly ofGames?: number;
   /** Whose replies `share` counts or estimates, where not the lesson's games (`ShareSources`). */
   readonly sharedBy?: ReplySource;
   /** What it gives away, where it is a mistake. */
@@ -149,13 +148,12 @@ export interface GuideCause {
  */
 export type GuideLines = readonly GuideLine[];
 
-/** One of the opponent's replies on a set-up's lines, and the learner's answer to it. */
-export interface GuideLine {
+/**
+ * One of the opponent's replies on a set-up's lines, with its share of the
+ * games where it is played, where counted, and the learner's answer to it.
+ */
+export interface GuideLine extends CountedShare {
   readonly uci: Uci;
-  /** Its share of the games where it is played, where counted. */
-  readonly share?: number;
-  /** How many games `share` is of, where they are one person's (`CountedShare`). */
-  readonly ofGames?: number;
   /** `share` is an estimate, standing in where too few games reach the position to count it. */
   readonly estimated?: true;
   /** What it gives away, where it is a mistake. */

@@ -52,6 +52,8 @@ interface Frame {
   readonly bookmark?: IconAction;
   /** Its measure on this device, while it runs or once it stopped short; none once its lines are whole. */
   readonly measure?: Pick<SetupMeasureRun, 'running' | 'retry'>;
+  /** The person whose replies it lists, where they have games; none where it was measured against players at a level. */
+  readonly person?: string;
 }
 
 /** The whole guide, in Explore. */
@@ -101,8 +103,6 @@ export type OpenedOpportunity = Frame & (Whole | Branches);
 type Props = OpenedOpportunity & {
   /** The opponent's color, whose replies the guide lists. */
   readonly opponent: Color;
-  /** The person played against, whose replies they are where they have games. */
-  readonly person?: string;
   readonly density: Density;
 };
 

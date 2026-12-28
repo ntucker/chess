@@ -41,6 +41,19 @@ describe('personLesson', () => {
     expect(half.trapped).toBeLessThan(falls.trapped!);
   });
 
+  it('counts the lines they play to the end as they went, whatever a band makes of the trap', () => {
+    const london = readShippedLesson('london');
+    const line = ['d4', 'c5', 'd5', 'Nf6', 'Nc3', 'e6', 'e4', 'exd5', 'e5', 'd4', 'exf6'];
+    const key = keyAfter(...line);
+    // One takes on f6 and loses a piece, the other gets away.
+    const games = [game('black', ...line, 'gxf6'), game('black', ...line, 'Qxf6', 'Qe2+', 'Kd8')];
+    // The importer's walk found no trap here for these players.
+    expect(london.positions[key].setup!.won[2]).toBe(0);
+    expect(personLesson(london, games).positions[key].setup!.won).toEqual([
+      0.5, 0.5, 0.5, 0.5, 0.5,
+    ]);
+  });
+
   it('keeps a trap that does not pay against them, ranked by what it costs', () => {
     // From the start, the gambit's own cost outweighs what is left to fall for after 6.Be2.
     const { trapped, score } = setupIn(personLesson(STAFFORD, after('Be2', 'Be2')), [])!;

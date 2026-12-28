@@ -35,7 +35,7 @@ import {
 import { cached, remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove } from './select';
-import { bandShare, bandShares, measuredIn } from './share';
+import { bandShare, bandShares, type CountedShare, measuredIn } from './share';
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
 export interface LessonOpportunities {
@@ -119,17 +119,17 @@ export const setupMeters = (
   gain: setup?.gain,
 });
 
-/** An opponent's marked mistake, shown in a set-up's row or in a row of its own (`MistakeOpportunity`). */
-export interface MistakeCue {
+/**
+ * An opponent's marked mistake, shown in a set-up's row or in a row of its own
+ * (`MistakeOpportunity`), with its share of the games at the position it is
+ * played in, where counted.
+ */
+export interface MistakeCue extends CountedShare {
   /** The marked mistake: its name, cost and gains. */
   readonly move: LessonMove;
   readonly san: string;
   /** The cue: the position the mistake leads to. */
   readonly next: PositionKey;
-  /** The mistake's share of the band's games at the position it is played in, where counted. */
-  readonly share?: number;
-  /** How many games `share` is of, where they are one person's (`CountedShare`). */
-  readonly ofGames?: number;
   /** The learner's reply that punishes the mistake (`mistakeLine`), where the line has one. */
   readonly reply?: Uci;
   /** The punishment ends in mate. */

@@ -135,10 +135,11 @@ const positionsOf = new WeakMap<SetupNode, Map<string, ReadonlyMap<SetupNode, st
 /**
  * `setup`, stored at `key`, with its trapped share (`SetupEnds.won`) moved to
  * what `theirs`, the lesson as they play it, makes of its lines; `setup`
- * itself where they have no game on them. The stored share was measured by a
- * walk that also weighed replies too rare to store, so it moves by as much as
- * the lines' own share does from `shipped`'s (`movedShare`). How well the trap
- * pays once it is fallen for stays as measured.
+ * itself where they have no game on them. Lines their games play to the end
+ * count as they went. Past their games the band's share stands in: the stored
+ * one, measured by a walk that also weighed replies too rare to store, moved
+ * by as much as the lines' own share there is from `shipped`'s (`movedShare`).
+ * How well the trap pays once it is fallen for stays as measured.
  */
 function trappedBy(
   theirs: Lesson,
@@ -149,12 +150,14 @@ function trappedBy(
   const lines = setupTree(theirs, key);
   if (!lines || !hasPerson(lines)) return setup;
   const bands = setup.won.map((_, band) => band);
-  const now = wonShares(lines, bands);
+  const { won: own, past, wonPast } = theirEnds(lines, bands);
   const before = wonShares(setupTree(shipped, key)!, bands);
   const paid = setup.score.filter((score) => score > 0);
   return {
     ...setup,
-    won: setup.won.map((won, band) => movedShare(won, before[band], now[band])),
+    won: setup.won.map(
+      (won, band) => own + (past && past * movedShare(won, before[band], wonPast[band] / past)),
+    ),
     // A band that never falls for it has no score there: the others say what it pays.
     score: setup.score.map(
       (score) => score || paid.reduce((sum, other) => sum + other, 0) / (paid.length || 1),
@@ -168,6 +171,41 @@ const hasPerson = (node: SetupNode): boolean =>
   node.moves.some(({ then }) =>
     then?.moves.some((answer) => answer.then && hasPerson(answer.then)),
   );
+
+/** How the lines below a position end for a person: in shares of all their games there. */
+interface TheirEnds {
+  /** Those their games play to a concrete advantage. */
+  readonly won: number;
+  /** Those that go on past their games. */
+  readonly past: number;
+  /** In each band, those of `past` that then end in one (`wonShares`). */
+  readonly wonPast: readonly number[];
+}
+
+/** How the lines below `node`, the opponent's turn, end for the person whose games it counts. */
+function theirEnds(node: SetupNode, bands: readonly number[]): TheirEnds {
+  if (!node.byPerson) return { won: 0, past: 1, wonPast: wonShares(node, bands) };
+  // Their games count alike in every band.
+  const share = bandShare(node, 0);
+  let [won, past] = [0, 0];
+  const wonPast = bands.map(() => 0);
+  for (const reply of node.moves) {
+    const played = share(reply);
+    if (!played) continue;
+    const { then } = reply;
+    if (then?.end) {
+      won += played;
+      continue;
+    }
+    const next = then?.moves[0]?.then;
+    if (!next) continue;
+    const ends = theirEnds(next, bands);
+    won += played * ends.won;
+    past += played * ends.past;
+    ends.wonPast.forEach((share, band) => (wonPast[band] += played * share));
+  }
+  return { won, past, wonPast };
+}
 
 /**
  * `share`, moved as far toward 0 or 1 as `now` is from `before`: 0 or 1

@@ -122,25 +122,34 @@ function listing<Row extends OpportunityRow>(row: Row, own: OwnSetup | undefined
  * `band`: its measured set-ups, best first, each with those further down its
  * guide set in under it, then its marked mistakes no set-up holds, best
  * first. The two parts rank apart, and what a person's games never get to goes
- * last. Each row replays its line, so a big lesson's take a moment.
+ * last. Their marks are of `shipped`, the lesson as its file has it, whose
+ * lines Practice plays whoever is played against. Each row replays its line,
+ * so a big lesson's take a moment.
  */
 export function lessonRows(
   lesson: Lesson,
   band: number | undefined,
   line: readonly Uci[],
   progress: MarkedPositions,
+  shipped: Lesson,
 ): readonly LessonRow[] {
   const ranked = lessonOpportunities(lesson, band, line);
-  const marks = opportunityMarks(lesson, progress, ranked);
+  const marks = opportunityMarks(shipped, progress, ranked);
   const setups = ranked.setups.map((setup, i) =>
     withLeft(
       lesson,
       setup.line,
+      line.length,
       measuredRow(setup, marks.setups[i], guideOutline(lesson, setup.key, band)),
     ),
   );
   const mistakes = ranked.mistakes.map((mistake, i) => ({
-    ...withLeft(lesson, mistake.line.slice(0, -1), mistakeRow(mistake, marks.mistakes[i])),
+    ...withLeft(
+      lesson,
+      mistake.line.slice(0, -1),
+      line.length,
+      mistakeRow(mistake, marks.mistakes[i]),
+    ),
     nested: [],
     further: 0,
   }));
@@ -151,9 +160,14 @@ export function lessonRows(
 /** Whether a row, with all set in under it, is off the games of the person played against. */
 const isLeft = ({ left, nested }: LessonRow) => !!left && nested.every((child) => child.left);
 
-/** `row`, with where its `line` leaves the person's games if none gets there. */
-const withLeft = (lesson: Lesson, line: readonly Uci[], row: OpportunityRow): OpportunityRow =>
-  row.meters.reach === 0 ? { ...row, left: lineLeft(lesson, line) } : row;
+/** `row`, with where its `line` leaves the person's games past the board, `from` moves in, if none of them gets there. */
+const withLeft = (
+  lesson: Lesson,
+  line: readonly Uci[],
+  from: number,
+  row: OpportunityRow,
+): OpportunityRow =>
+  row.meters.reach === 0 ? { ...row, left: lineLeft(lesson, line, from) } : row;
 
 /**
  * A measured set-up as a row: a press opens its guide where the lesson

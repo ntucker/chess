@@ -44,9 +44,12 @@ function countMoves(games: readonly ProfileGame[]): PlayedIndex {
   const counts = new Map<string, Map<Uci, number>>();
   for (const { side, moves, movedIn } of games) {
     const theirs = movesOf(side, moves);
-    // A game that comes back to a position counts there once.
-    for (const position of new Set(movedIn)) {
-      const uci = theirs[movedIn.indexOf(position)];
+    const met = new Set<string>();
+    for (const [turn, position] of movedIn.entries()) {
+      // A game that comes back to a position counts there once, with its first move.
+      if (met.has(position)) continue;
+      met.add(position);
+      const uci = theirs[turn];
       const played = counts.get(position) ?? new Map<Uci, number>();
       played.set(uci, (played.get(uci) ?? 0) + 1);
       counts.set(position, played);

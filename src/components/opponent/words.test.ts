@@ -34,13 +34,17 @@ describe('noneCounted', () => {
   });
 
   it('says nothing of a move they play that the lesson leaves out', () => {
-    const played = [...games, game('white', 'e4', 'e5', 'Bc4', 'Nf6')];
+    const bishop = ['e4', 'e5', 'Bc4', 'Nf6'];
+    const played = [...games, ...['Nc3', 'Qe2'].map((san) => game('white', ...bishop, san))];
     const stafford = personLesson(readShippedLesson('stafford'), played);
-    const line = uciLine('e4', 'e5', 'Bc4');
-    expect(noneCounted({ ...ned, games: played }, stafford, line, undefined)).toBeUndefined();
+    const after = (...sans: string[]) =>
+      noneCounted({ ...ned, games: played }, stafford, uciLine(...sans), undefined);
+    expect(after('e4', 'e5', 'Bc4')).toBeUndefined();
+    // A later move they never play still leaves them.
+    expect(after(...bishop, 'd3')).toBe('Ned plays 3.d3 in none of their 2 games.');
   });
 
-  it('says nothing once another order of moves is back in their games', () => {
+  it('says nothing more once another order of moves is back in their games', () => {
     // Ned opens 1.e4, never 1.Nf3, and these are the same positions from White's second move on.
     expect(said('Nf3', 'Nf6')).toMatch(/^Ned plays 1\.Nf3 in none of/);
     expect(said('Nf3', 'e5', 'e4')).toBeUndefined();

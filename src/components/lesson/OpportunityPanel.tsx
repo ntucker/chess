@@ -21,7 +21,6 @@ export function OpportunityPanel({
       key={opened.guide.key}
       {...opened}
       opponent={opposite(list.lesson.side)}
-      person={list.person}
       density={list.density}
     />
   ) : (

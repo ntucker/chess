@@ -537,6 +537,7 @@ export function useLessonScreen({
     opportunities: shown
       ? {
           lesson: counted,
+          shipped,
           band,
           line: shownLine,
           progress,
@@ -552,6 +553,7 @@ export function useLessonScreen({
             place && {
               bookmark: openedSetup.bookmark,
               measure: openedSetup.measure,
+              person: guidePerson(person?.name, openedSetup.source),
               onBack: closeOpportunity,
               ...(shown === 'all'
                 ? {
@@ -680,6 +682,14 @@ function useLessonFinder({
     onSave: id ? (setup) => void ctrl.fetch(saveSetup, { lesson: id, setup }) : undefined,
   };
 }
+
+/**
+ * Whose replies an opened guide lists: the person it was measured against,
+ * for one saved or found, whoever is played against now; `chosen`, the one
+ * played against, for a lesson's own, which `personLesson` counts by them.
+ */
+const guidePerson = (chosen: string | undefined, source: ReplySource | undefined) =>
+  !source ? chosen : source.from === 'person' ? source.name : undefined;
 
 /**
  * What a cue's headline names that stays while the board is at it: the

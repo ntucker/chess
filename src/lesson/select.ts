@@ -299,10 +299,14 @@ export interface LineLeft {
   readonly games: number;
 }
 
-/** Where `line` first leaves the games of the person whose counts `lesson` has (`personLesson`), if it does. */
-export function lineLeft(lesson: Lesson, line: readonly Uci[]): LineLeft | undefined {
+/**
+ * Where `line`, the lesson's moves after its first `from`, first leaves the
+ * games of the person whose counts `lesson` has (`personLesson`), if it does.
+ */
+export function lineLeft(lesson: Lesson, line: readonly Uci[], from: number): LineLeft | undefined {
   const keys = lineKeys(line);
   for (const [ply, uci] of line.entries()) {
+    if (ply < from) continue;
     const entry = lesson.positions[keys[ply]];
     if (!entry?.byPerson) continue;
     const move = guideMove(lesson, keys[ply], uci);

@@ -152,6 +152,7 @@ function mount(props: Partial<Props>) {
           <SettingsProvider>
             <OpportunityPanel
               lesson={STAFFORD}
+              shipped={STAFFORD}
               band={BAND}
               line={BOARD}
               progress={UNTOUCHED}

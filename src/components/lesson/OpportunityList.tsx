@@ -50,6 +50,8 @@ import { Icon } from '@/components/Icon';
 
 interface Props {
   readonly lesson: Lesson;
+  /** The lesson as its file has it, whose lines Practice plays: the rows' marks are of them. */
+  readonly shipped: Lesson;
   /** The opponent's rating band (`opponentBand`), which ranks the rows. */
   readonly band: number | undefined;
   /** The board's moves from the lesson's start: the rows are the mistakes still ahead, reached from there. */
@@ -149,6 +151,7 @@ export interface FinderProps {
  */
 export function OpportunityList({
   lesson,
+  shipped,
   band,
   line,
   progress,
@@ -166,7 +169,10 @@ export function OpportunityList({
 }: Props) {
   // Worked out after the screen shows, and again after a change of lesson,
   // band, the board's position or progress, since a big lesson's walk takes a moment.
-  const asked = useMemo(() => ({ lesson, band, line, progress }), [lesson, band, line, progress]);
+  const asked = useMemo(
+    () => ({ lesson, shipped, band, line, progress }),
+    [lesson, shipped, band, line, progress],
+  );
   const shown = useDeferredValue<typeof asked | undefined>(asked, undefined);
   const labelled = useLabelled();
   const compact = density === 'compact';
@@ -185,7 +191,10 @@ export function OpportunityList({
   };
   // Each row reads its line: once per list, not per preview.
   const ofLesson = useMemo(
-    () => (shown ? lessonRows(shown.lesson, shown.band, shown.line, shown.progress) : NONE),
+    () =>
+      shown
+        ? lessonRows(shown.lesson, shown.band, shown.line, shown.progress, shown.shipped)
+        : NONE,
     [shown],
   );
   // Once per run's answer and change of the saved set-ups, not per render.

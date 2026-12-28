@@ -40,6 +40,8 @@ import { playedLesson, type SavedSetup, type SavedSetups } from '@/opportunity/s
 import type { LineReply, OurTurn } from '@/opportunity/lines';
 import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
+import type { ReplySource } from '@/opportunity/walk';
+import { newProfile, type ProfileGames } from '@/profile/profile';
 import { addMark } from '@/resources/progress';
 import { keepMeasure, saveSetup, unsaveSetup } from '@/resources/savedSetups';
 
@@ -92,6 +94,8 @@ const mockFetch = jest.fn(async (..._args: unknown[]) => {});
 // Whether lichess is signed in (`getLichessSignedIn`), and the saved set-ups: neither unless a test signs in or saves.
 let mockSignedIn = false;
 let mockSaved: SavedSetups | undefined;
+// The person played against (`getProfile`): nobody unless a test picks one.
+let mockPerson: ProfileGames | undefined;
 // The learner's marks (`getProgress`), which `addMark` adds to in the test that plays for them.
 let mockProgress: SavedProgress = {};
 jest.mock('@data-client/react', () => ({
@@ -100,8 +104,7 @@ jest.mock('@data-client/react', () => ({
   useDLE: (endpoint: { name: string }, args?: unknown) => {
     if (endpoint.name === 'getSavedSetups') return { data: { lessons: mockSaved } };
     if (endpoint.name === 'getLesson') return mockHome(args as LessonId | null);
-    // Nobody is chosen to play as.
-    if (endpoint.name === 'getProfile') return { data: undefined };
+    if (endpoint.name === 'getProfile') return { data: mockPerson };
     return { data: mockSignedIn };
   },
 }));
@@ -244,6 +247,7 @@ afterEach(async () => {
   mockUseFinder.mockClear();
   mockPush.mockClear();
   mockSignedIn = false;
+  mockPerson = undefined;
   mockProgress = {};
   mockFetch.mockImplementation(async () => {});
   mockLichessShares.mockReset();
@@ -694,6 +698,24 @@ describe('useLessonScreen', () => {
         expect(mockRename.mock.calls).toEqual(renamed);
       }
       mockUseFinder.mockReturnValue({ line: [], setups: [], running: false });
+    });
+
+    it('names whose replies its guide lists: who it was saved against, not who is played now', async () => {
+      const named = async (source: ReplySource) => {
+        await open({ ...SEED, source, measured: true });
+        return shown().opportunities!.opened!.person;
+      };
+      const ned = { from: 'person', site: 'lichess', name: 'Ned', rating: 1500 } as const;
+      expect(await named(ned)).toBe('Ned');
+      mockPerson = newProfile({ site: 'lichess', name: 'Ann' });
+      expect(await named(ned)).toBe('Ned');
+      expect(await named({ from: 'maia', rating: 1500 })).toBeUndefined();
+      expect(await named({ from: 'lichess', band: 1400 })).toBeUndefined();
+      // A lesson's own counts the games of who is played now.
+      await mount(
+        <Screen picked={GUIDED} start={uciLine(...BC5)} opportunity={keyAfter(...BC5)} />,
+      );
+      expect(shown().opportunities!.opened!.person).toBe('Ann');
     });
 
     it('asks no measure once measured', async () => {

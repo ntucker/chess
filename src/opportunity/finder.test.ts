@@ -3,7 +3,14 @@ import { describe, expect, it } from '@jest/globals';
 import { type Analysis, type FinalAnalysis, SKETCH_DEPTH } from '@/evaluation/evaluation';
 import type { Uci } from '@/lesson/lesson';
 
-import { acceptedReplies, byScore, type Find, findOpportunities, rankBy } from './finder';
+import {
+  acceptedReplies,
+  byScore,
+  type Find,
+  findOpportunities,
+  rankBy,
+  setupsBestFirst,
+} from './finder';
 import { gainIfKnown } from './gain';
 import { LIMITS } from './limits';
 import {
@@ -535,11 +542,7 @@ describe('byScore', () => {
   it('ranks those never reached by what they pay', () => {
     const at = (line: string, payoff: number) => ({ line: [line], score: 0, reach: 0, payoff });
     const rows = [at('a', 0.1), at('b', 0.3), at('c', 0.2)];
-    const best = rankBy<(typeof rows)[number]>(
-      ({ line }) => line,
-      ({ payoff }) => payoff,
-    );
-    expect(rows.sort(best).map(({ line }) => line[0])).toEqual(['b', 'c', 'a']);
+    expect(rows.sort(setupsBestFirst).map(({ line }) => line[0])).toEqual(['b', 'c', 'a']);
   });
 });
 

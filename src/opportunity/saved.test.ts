@@ -241,6 +241,14 @@ describe('estimatedSetup and withMeasure', () => {
     const once = { ...mistake, share: 1 / 1600, ofGames: 1600 };
     const { lines } = estimatedSetup(from, { ...setup!, reach: 0.6, mistakes: [once] }, MAIA);
     expect(personCount(lines[0])).toEqual({ games: 1, of: 1600 });
+    const lineOnce = { ...once, weight: 1, then: { end: { kind: 'won', score: 0.9 } } } as const;
+    const walked = { lines: { replies: [lineOnce] } };
+    const seed = estimatedSetup(from, setup!, MAIA);
+    for (const whole of [false, true])
+      expect(personCount(withMeasure(seed, { walked, whole }).lines[0])).toEqual({
+        games: 1,
+        of: 1600,
+      });
   });
 
   it("keeps which shares Maia estimated, in the estimate's mistakes and the measure's lines", () => {

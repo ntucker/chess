@@ -6,6 +6,7 @@ import { personLesson } from '@/profile/lesson';
 import { game } from '@/profile/profile.fixture';
 import { positionHash, UNTOUCHED } from '@/progress/progress';
 
+import { cleanLineEnds } from './cleanRun';
 import type { Lesson } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { lessonOpportunities } from './opportunities';
@@ -25,7 +26,8 @@ const BAND = 2;
 const BOARD = uciLine(...START);
 const BC5_KEY = keyAfter(...BC5);
 
-const rowsOf = (lesson = UNGUIDED, line = BOARD) => lessonRows(lesson, BAND, line, UNTOUCHED);
+const rowsOf = (lesson = UNGUIDED, line = BOARD) =>
+  lessonRows(lesson, BAND, line, UNTOUCHED, lesson);
 
 const MAIA = { from: 'maia', rating: 1500 } as const;
 const LICHESS = { from: 'lichess', band: 1400 } as const;
@@ -126,12 +128,23 @@ describe('lessonRows', () => {
     expect(guided.some(({ key, setup }) => setup.mistake !== likeliest.get(key))).toBe(true);
   });
 
+  it("marks what is left to practice of the lesson, whoever's games count", () => {
+    // Ned plays one of the replies, and Practice plays the others too.
+    const his = personLesson(GUIDED, [game('white', ...BC5, 'Bg5')]);
+    const passed = cleanLineEnds(his, BC5_KEY).map(positionHash);
+    const progress = { ...UNTOUCHED, passed };
+    const marked = (lesson: Lesson, shipped: Lesson) =>
+      at(lessonRows(lesson, BAND, BOARD, progress, shipped), BC5_KEY).mark;
+    expect(marked(his, his)).toBe('passed');
+    expect(marked(his, GUIDED)).toBeUndefined();
+  });
+
   it('marks its set-ups and its mistakes', () => {
     const board = uciLine('e4', 'e5');
     const { setups, mistakes } = lessonOpportunities(UNGUIDED, BAND, board);
     const [[setup], [mistake]] = [setups, mistakes];
     const seen = [setup.key, mistake.next].map(positionHash);
-    const rows = lessonRows(UNGUIDED, BAND, board, { ...UNTOUCHED, seen });
+    const rows = lessonRows(UNGUIDED, BAND, board, { ...UNTOUCHED, seen }, UNGUIDED);
     expect([at(rows, setup.key), at(rows, mistake.next)].map(({ mark }) => mark)).toEqual([
       'seen',
       'seen',

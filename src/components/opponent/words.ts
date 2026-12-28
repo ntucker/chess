@@ -1,9 +1,9 @@
-import { type Color, lineSans, numberedMove, opposite } from '@/game/replay';
+import { type Color, keyTurn, lineSans, numberedMove, opposite } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { lineKeys, lineLeft, personPlaysFrom } from '@/lesson/select';
+import { lineKeys, personPlaysFrom } from '@/lesson/select';
 import { gameCountText } from '@/lesson/share';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
-import { gamesOf, playedAt } from '@/profile/moves';
+import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import { pastTheirGames } from '@/profile/opponent';
 import type { ProfileGames } from '@/profile/profile';
 
@@ -49,16 +49,16 @@ export function noneCounted(
   // Another order of moves can come back to their games.
   const keys = lineKeys(line);
   if (personPlaysFrom(lesson, keys.at(-1)!)) return undefined;
-  const unlisted = lineLeft(lesson, line);
-  // A move the lesson doesn't list counts for none there, though they may play it.
-  const left =
-    unlisted && !gamesOf(playedAt(person.games, keys[unlisted.ply]), line[unlisted.ply])
-      ? unlisted
-      : undefined;
-  const past = person.games.length && pastTheirGames(person, opposite(lesson.side), line);
-  if (!left && !past) return undefined;
-  const why = left
-    ? `${person.name} plays ${numberedMove(lineSans(line)[left.ply], left.ply + 1)} in ${gameCountText({ games: 0, of: left.games })}.`
+  const side = opposite(lesson.side);
+  // From their games, not the lesson's counts, which leave out a move it doesn't list.
+  const left = line.findIndex((uci, ply) => {
+    const played = keyTurn(keys[ply]) === side ? playedAt(person.games, keys[ply]) : [];
+    return played.length > 0 && !gamesOf(played, uci);
+  });
+  const leaves = left !== -1;
+  if (!leaves && !(person.games.length && pastTheirGames(person, side, line))) return undefined;
+  const why = leaves
+    ? `${person.name} plays ${numberedMove(lineSans(line)[left], left + 1)} in ${gameCountText({ games: 0, of: gamesIn(playedAt(person.games, keys[left])) })}.`
     : `None of ${person.name}'s games gets here.`;
   return players ? `${why} These count ${players}.` : why;
 }
