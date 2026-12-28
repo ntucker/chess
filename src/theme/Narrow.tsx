@@ -274,7 +274,7 @@ export function FadingScroll({
 }
 
 /** The keeper of the scroll view around a row (`useKeepInView`). */
-const RowKeeper = createContext<RowShower | undefined>(undefined);
+export const RowKeeper = createContext<RowShower | undefined>(undefined);
 
 /**
  * A row's ref, and a press's way to keep that row in view of the scroll
@@ -321,9 +321,10 @@ export function usePanelContent() {
 
 /**
  * The keeper of a scroll view whose foot fades by `fade`, within the one
- * around it, and the props that wire it to its scroll view.
+ * around it, and the props that wire it to its scroll view. What the scroll
+ * view holds goes in a `RowKeeper` of it.
  */
-function useKeeper(fade: number) {
+export function useKeeper(fade: number) {
   const around = use(RowKeeper);
   const keeper = useMemo(() => keeperOfRows(fade, around, NARROW_CSS_LOADS), [fade, around]);
   return {

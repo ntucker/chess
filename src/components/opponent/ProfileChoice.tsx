@@ -87,7 +87,7 @@ export function ProfileChoice({ onSearch, style }: Props) {
           />
         </Tip>
       </View>
-      <ScrollView nestedScrollEnabled style={styles.peopleBox}>
+      <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={styles.peopleBox}>
         <View
           ref={chips}
           accessibilityRole="radiogroup"

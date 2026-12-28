@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
 import { useInFront } from '@/context/inFront';
 import { narrowStyles } from '@/theme/narrow';
-import { useNarrowStyles } from '@/theme/Narrow';
+import { RowKeeper, useKeeper, useNarrowStyles } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
 
 interface Props {
@@ -26,7 +26,8 @@ interface Props {
 /**
  * A sheet that rises from the bottom of the screen over a veiled page, for
  * what a small screen has no room to keep in view, such as settings. Its
- * content scrolls once taller than the screen allows. Silk's bottom Dialog
+ * content scrolls once taller than the screen allows, and keeps a row in view
+ * that asks to be (`useAppearInView`). Silk's bottom Dialog
  * from its `/gesture` entry, so it traps focus on the web, works the same on
  * Android, and drags down to close. On Android a pull-down at the content's
  * top moves the sheet; on the web a drag in the content is the browser's
@@ -38,6 +39,7 @@ export function Sheet({ open, title, aside, onClose, children }: Props) {
   const close = useEffectEvent(onClose);
   const styles = useNarrowStyles(STYLES);
   const bottom = useBottomInset();
+  const { keeper, scrollProps } = useKeeper(0);
   useEffect(() => {
     if (open && !inFront) close();
   }, [open, inFront]);
@@ -61,7 +63,14 @@ export function Sheet({ open, title, aside, onClose, children }: Props) {
             onPress={onClose}
           />
         </Inline>
-        <Dialog.ScrollView contentContainerStyle={styles.content}>{children}</Dialog.ScrollView>
+        <Dialog.ScrollView
+          contentContainerStyle={styles.content}
+          // A tap with the keyboard up presses what it lands on, as in Page.
+          keyboardShouldPersistTaps="handled"
+          {...scrollProps}
+        >
+          <RowKeeper value={keeper}>{children}</RowKeeper>
+        </Dialog.ScrollView>
       </Dialog.Content>
     </Dialog.Root>
   );

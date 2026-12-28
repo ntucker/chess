@@ -115,7 +115,7 @@ async function askLichess(name: string, ask: Ask): Promise<Page> {
  * month to read next: the latest, which may still get games.
  */
 async function askChesscom(name: string, ask: Ask): Promise<Page> {
-  const months = await chesscomArchives(name);
+  const months = await monthsFor(name, ask);
   const starts = months.map(monthStart);
   const index =
     'after' in ask
@@ -133,6 +133,19 @@ async function askChesscom(name: string, ask: Ask): Promise<Page> {
     covers: { from: starts[index], to: starts[index + 1] ?? starts[index] },
     last: 'after' in ask ? index === months.length - 1 : index === 0,
   };
+}
+
+/** Each player's months as last asked for, by their name in lower case. */
+const monthsKnown = new Map<string, readonly string[]>();
+
+/** `name`'s months, asked for again only where `ask` looks for new games: older months don't change. */
+async function monthsFor(name: string, ask: Ask) {
+  const key = name.toLowerCase();
+  const known = 'before' in ask && ask.before !== undefined && monthsKnown.get(key);
+  if (known) return known;
+  const months = await chesscomArchives(name);
+  monthsKnown.set(key, months);
+  return months;
 }
 
 /** When a month of chess.com's archive (`…/games/2024/03`) starts, in seconds since 1970. */

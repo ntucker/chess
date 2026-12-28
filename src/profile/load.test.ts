@@ -180,6 +180,8 @@ describe('loading from chess.com', () => {
     const asked = chesscom(['2025-11-03', '2026-03-05', '2026-03-09']);
     const { profile } = await load(HIM);
     expect(months(asked)).toEqual(['2026/03', '2025/11']);
+    // The list of months only once.
+    expect(asked).toHaveLength(3);
     expect(profile.games.map(({ at }) => at)).toEqual(
       ['2026-03-09', '2026-03-05', '2025-11-03'].map(day),
     );

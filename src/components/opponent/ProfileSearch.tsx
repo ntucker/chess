@@ -12,6 +12,7 @@ import { dayLabel, type ImportedGame } from '@/import/game';
 import { blankOrUsername, USERNAME } from '@/import/input';
 import { PROFILE_SPEEDS, type ProfileId } from '@/profile/profile';
 import { PLAYER_GAMES } from '@/resources/imported';
+import { useAppearInView } from '@/theme/Narrow';
 
 interface Props {
   /** Someone was picked: with their latest rating, when a game gives one. */
@@ -38,18 +39,28 @@ export function ProfileSearch({ onFound }: Props) {
           accessibilityLabel="Player to practise against"
         />
       </View>
-      {settled && USERNAME.test(name)
-        ? GAME_SITES.map((site) => (
-            <View key={`${site} ${name.toLowerCase()}`} style={styles.site}>
-              <SiteMark site={site} />
-              <View style={styles.answer}>
-                <SiteAnswer site={site} ask={PLAYER_GAMES[site]} arg={name}>
-                  <Found site={site} typed={name} onFound={onFound} />
-                </SiteAnswer>
-              </View>
-            </View>
-          ))
-        : null}
+      {settled && USERNAME.test(name) ? (
+        <Answers key={name.toLowerCase()} name={name} onFound={onFound} />
+      ) : null}
+    </Stack>
+  );
+}
+
+/** Each site's answer for `name`, all scrolled into view: a phone's keyboard leaves little room under the box. */
+function Answers({ name, onFound }: Props & { readonly name: string }) {
+  const [rows, onLayout] = useAppearInView();
+  return (
+    <Stack ref={rows} onLayout={onLayout} gap="1">
+      {GAME_SITES.map((site) => (
+        <View key={site} style={styles.site}>
+          <SiteMark site={site} />
+          <View style={styles.answer}>
+            <SiteAnswer site={site} ask={PLAYER_GAMES[site]} arg={name}>
+              <Found site={site} typed={name} onFound={onFound} />
+            </SiteAnswer>
+          </View>
+        </View>
+      ))}
     </Stack>
   );
 }

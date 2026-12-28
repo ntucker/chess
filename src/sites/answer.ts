@@ -39,6 +39,14 @@ export const answeredWithout = (error: unknown) =>
 const ANSWER_LIMIT = 30 * 1000;
 
 /**
+ * Names the app to a site where the system would name only its HTTP library:
+ * lichess answers 404 to any request for a player's games from Android's
+ * (okhttp). A browser names itself.
+ */
+const APP: Record<string, string> =
+  process.env.EXPO_OS === 'web' ? {} : { 'User-Agent': 'OpeningNight' };
+
+/**
  * The answer `site` gives at `url`, as text, or a `SiteFailure` saying in one
  * line why there is none.
  *
@@ -50,14 +58,15 @@ export async function siteAnswer(
   site: GameSite,
   url: string,
   { missing, unreachable = `${site} could not be reached.` }: Failures,
-  headers?: HeadersInit,
+  headers?: Record<string, string>,
 ) {
   const throwUnreachable = () => {
     throw new SiteFailure(unreachable);
   };
-  const response = await fetch(url, { headers, signal: AbortSignal.timeout(ANSWER_LIMIT) }).catch(
-    throwUnreachable,
-  );
+  const response = await fetch(url, {
+    headers: { ...APP, ...headers },
+    signal: AbortSignal.timeout(ANSWER_LIMIT),
+  }).catch(throwUnreachable);
   if (!response.ok) {
     throw new SiteFailure(refusal(site, response.status, missing), response.status);
   }
