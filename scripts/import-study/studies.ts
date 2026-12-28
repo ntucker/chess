@@ -2387,6 +2387,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           url: 'https://lichess.org/study/KqQ70LZw',
         },
         ...onlyChapters(CHERANARUL_BLACKMAR_CHAPTERS),
+        // "This is where the Euwe defence starts", which its name already says.
+        unsaid: ['d4 d5 e4 dxe4 Nc3 Nf6 f3 exf3 Nxf3 e6'],
       },
       {
         study: '3Jro9JCA',
@@ -2396,6 +2398,8 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
           url: 'https://lichess.org/study/3Jro9JCA',
         },
         ...onlyChapters(ANACAMPSEROTE_BLACKMAR_CHAPTERS),
+        // Only 2...d5 is answered there, which few games play, yet 1...Nc6 would pick the lesson.
+        leave: ['e4 Nc6'],
       },
       {
         study: '9g2fOCCj',
@@ -2406,6 +2410,11 @@ export const STUDIES: Readonly<Record<string, LessonRecipe>> = {
         },
         chapters: () => true,
         ...NAMES_NO_LINE,
+        // A game's opening words, and "materially equal" where Black is a pawn up.
+        unsaid: [
+          'd4',
+          'd4 Nf6 Nc3 d5 e4 dxe4 f3 exf3 Nxf3 Bg4 h3 Bh5 g4 Bg6 Ne5 Nbd7 Qf3 c6 h4 Nxe5 dxe5 Nd5 h5 Bxc2 e6 f6 Qxd5 Qxd5 Nxd5 cxd5 Bb5 Kd8 Bd7 Be4 Bf4 d4 Rh3 Bc6 Rd1 Bxd7 Rxd4 Ke8 Rxd7 Rd8 Rhd3 Rxd7 Rxd7',
+        ],
       },
       { root: 'Chess_Opening_Theory/1._d4/1...d5/2._e4/2...dxe4', maxPages: 30 },
       clubReplies('blackmar-diemer-replies', 'Blackmar-Diemer Gambit'),
