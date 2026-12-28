@@ -86,6 +86,25 @@ export function elementScroller(
 }
 
 /**
+ * `element` where the page lays it out, as a row to keep is measured on the
+ * web: a list that rearranges glides its rows there (Silk's `MotionList`), and
+ * until they land their boxes show each on its way.
+ */
+export function laidOut(element: HTMLElement): Measured {
+  return {
+    getBoundingClientRect: () => {
+      const { top, height, left, width } = element.getBoundingClientRect();
+      let glided = 0;
+      for (let up: Element | null = element; up; up = up.parentElement) {
+        // "none", "12px" (across alone) or "0px -40px"
+        glided += parseFloat(getComputedStyle(up).translate?.split(' ')[1]) || 0;
+      }
+      return { top: top - glided, height, left, width };
+    },
+  };
+}
+
+/**
  * Keeps a row in view of one scroll view, whose foot fades by `fade`, and of
  * the scroll views around it (`around`): `show` scrolls each as little as
  * shows the row whole, and it stays kept as they resize, until the learner
