@@ -30,8 +30,9 @@ import type { ProfileGame } from './profile';
  * (`trappedBy`). One game counts there. Everywhere else the band's counts
  * stay, so the numbers past their games are those of players like them.
  * It is `lesson` itself where they never got to any of it. Example: they
- * played 6.Bg5 in both their games from the Stafford's 5…Bc5, so that trap is
- * fallen for every time, where 15% of all players do.
+ * played 6.Bg5 in both their games from the Stafford's 5…Bc5, so they play into
+ * that trap every time, where 15% of all players do; it still pays only as
+ * often as the lines after 6.Bg5 win.
  *
  * ```ts
  * lessonOpportunities(personLesson(lesson, profile.games), band, line);

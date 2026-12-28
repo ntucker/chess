@@ -75,8 +75,10 @@ describe('personLesson', () => {
     const { won } = personLesson(STAFFORD, [game('white', ...line, 'Qe5+')]).positions[
       keyAfter(...line, 'Qe5+')
     ].setup!;
-    // After 11.Kg1 Qd4+ he went back to h2, which 82% to 89% of the band's games get to: no trap there.
-    expect(Math.max(...won.slice(0, 3))).toBeLessThan(0.2);
+    // After 10.Kg1 Qd4+ he went back to h2, so only the lines after the band's other reply, 10.g3, can win.
+    [0.106, 0.1064, 0.065, 0, 0].forEach((most, band) =>
+      expect(won[band]).toBeLessThan(most + 1e-9),
+    );
   });
 
   it('never makes a trap more than certain, where rounded counts sum to more than all games', () => {

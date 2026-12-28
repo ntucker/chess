@@ -74,11 +74,9 @@ export interface GameCount {
 export const theirGamesText = (count: number) =>
   count === 1 ? 'their one game' : `their ${count} games`;
 
-/** A count of a person's games, in words: "8 of their 9 games", "their one game". */
-export function gameCountText({ games, of }: GameCount) {
-  if (of > 1) return `${games || 'none'} of ${theirGamesText(of)}`;
-  return games ? theirGamesText(of) : 'none of their games';
-}
+/** A count of a person's games, in words: "8 of their 9 games", "their one game", "none of their one game". */
+export const gameCountText = ({ games, of }: GameCount) =>
+  games === 1 && of === 1 ? theirGamesText(of) : `${games || 'none'} of ${theirGamesText(of)}`;
 
 /** The count behind a share of one person's games; none for any other share. */
 export const personCount = ({ share, ofGames }: CountedShare): GameCount | undefined =>

@@ -52,7 +52,7 @@ describe('gameCountText', () => {
       '8 of their 9 games',
       'none of their 9 games',
       'their one game',
-      'none of their games',
+      'none of their one game',
     ]);
   });
 });
