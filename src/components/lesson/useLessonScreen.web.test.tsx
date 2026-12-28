@@ -50,7 +50,7 @@ import type { LineReply, OurTurn } from '@/opportunity/lines';
 import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
-import { NED } from '@/profile/profile.fixture';
+import { game, NED, profileOf } from '@/profile/profile.fixture';
 import { newProfile, type ProfileGames } from '@/profile/profile';
 import { addMark } from '@/resources/progress';
 import { keepMeasure, saveSetup, unsaveSetup } from '@/resources/savedSetups';
@@ -443,6 +443,25 @@ describe('useLessonScreen', () => {
     expect(shown().header.place).toMatchObject({ name: 'boden-kieseritzky' });
     // A link names the lesson the whole game leads to, whose address keeps its moves.
     expect(shown().share.href).toEqual(positionHref(line, 5, 'white', 'italian'));
+  });
+
+  it("goes on counting a person's games in the guide the game goes on in", async () => {
+    mockPerson = profileOf(game('black', ...MEETING_LINE));
+    const line = uciLine(...MEETING_LINE);
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={MEETING_INDEX}>
+          <Following start={line.slice(0, 7)} side="white" lessons={MEETING_LESSONS} />
+        </LessonIndexContext>,
+      );
+    });
+    const first = () => shown().moves!.candidates[0];
+    expect(shown().header.place).toMatchObject({ name: 'italian' });
+    expect(first()).toMatchObject({ move: { uci: line[7] }, theirGames: 1 });
+    await act(async () => followed.at(-1)![1]({ type: 'goto', ply: 5 }));
+    expect(shown().header.place).toMatchObject({ name: 'boden-kieseritzky' });
+    expect(first()).toMatchObject({ move: { uci: line[5] }, theirGames: 1 });
   });
 
   it('tells a clean run its line is complete where the game goes on in another lesson', async () => {

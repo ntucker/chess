@@ -470,9 +470,11 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
     const header = (props: Partial<Props>) => {
       let said = '';
       render({ meters: METERS, ...props }, (host) => {
-        said = host.querySelector('[role="heading"]')!.getAttribute('aria-label')!;
-        // The mark's tip, which the page holds.
+        const heading = host.querySelector('[role="heading"]')!;
+        said = heading.getAttribute('aria-label')!;
+        // The mark's tip, which the page holds: beside the heading, whose label hides what is in it.
         expect(host.textContent!.includes(doubt)).toBe(said.includes(doubt));
+        expect(heading.textContent).not.toContain(doubt);
       });
       return said;
     };

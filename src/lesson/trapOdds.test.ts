@@ -266,8 +266,8 @@ describe('trapOdds', () => {
       expect([round(chance), rests]).toEqual([0.111, undefined]);
     }
     expect(after([reply(NC6, 'Bb5', 1), ...once]).once).toBe(true);
-    // As often but for rounding: the trap told is the one the move named leads to, and the other
-    // way, without that game, still counts.
+    // As often but for rounding, which favors ...Nf6 at 1/103 and ...a6 at 1/123: the trap told is
+    // the one the move named leads to, and nothing rests on one game, as ...Nf6 traps without it.
     const a6 = (share: number) => [
       choice(afterBb5, 'a6'),
       { ...reply(afterA6, 'Bxc6', share, 'A'), once: true },

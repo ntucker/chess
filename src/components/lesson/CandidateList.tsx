@@ -1163,7 +1163,10 @@ function ShareCell({
   readonly share?: number;
   readonly text?: string;
   readonly tip?: string;
-  /** The width a count is given, so that they line up: a compact row's grows where there is room. */
+  /**
+   * The width a count is given, so that they line up. A compact row's grows where there is room,
+   * and so does the web's, whose text doesn't shrink.
+   */
   readonly countWidth?: number;
   /** The bar's color, the row's dot's. */
   readonly tone: string;

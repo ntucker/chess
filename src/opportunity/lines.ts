@@ -282,7 +282,7 @@ export function punishingReply(answers: Answers, cue: Node): Uci | undefined {
 interface Outcome {
   readonly concrete: number;
   readonly concreteShare: number;
-  /** Every line in `concreteShare` goes through one move a person played in one game, and may not repeat. */
+  /** Every line in `concreteShare` goes through one move that a person played in one of their games. */
   readonly once?: true;
   readonly open: number;
   readonly cost: number;
