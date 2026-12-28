@@ -182,7 +182,7 @@ export function CandidateList({
   const fontScale = useFontScale();
   // Counts are as wide as the longest there could be, so the bars line up too. A compact list
   // has no bars: there larger text gets no more room than that, as the moves need it, and a
-  // count shrinks where its row has no more (`SHRINK_TO_LINE`).
+  // count shrinks where its row has no more (`COUNT_TO_LINE`).
   const countLength = Math.max(
     0,
     ...rows.map(({ ofGames }) =>
@@ -1195,7 +1195,7 @@ function ShareCell({
             countWidth !== undefined && { minWidth: countWidth },
             tip && TIPPED_TEXT,
           ]}
-          {...(countWidth !== undefined && SHRINK_TO_LINE)}
+          {...(countWidth !== undefined && COUNT_TO_LINE)}
         >
           <Span>{text}</Span>
         </Text>
@@ -1307,13 +1307,19 @@ const COMPACT_SCORE = monoWidth('caption', 4);
 const EVALUATION_WIDTH = 44;
 
 /**
- * A move or a person's count on one line, whose text shrinks when its row has
- * too little room for it, rather than push a badge over the share or break. Off the web only: the
+ * A move on one line, whose text shrinks when its row has too little room for
+ * it, rather than push a badge over the share or break. Off the web only: the
  * web's text doesn't scale with the system's, so its rows have room.
  */
 const SHRINK_TO_LINE = NARROW_CSS_LOADS
   ? {}
   : ({ numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.55 } as const);
+
+/**
+ * A person's count, the same, down to its size at normal text from the
+ * largest, twice that: a compact row keeps it no more room than it takes there.
+ */
+const COUNT_TO_LINE = NARROW_CSS_LOADS ? {} : { ...SHRINK_TO_LINE, minimumFontScale: 0.45 };
 
 /** Space between a row's move and its badge. */
 const TITLE_GAP = 8;
