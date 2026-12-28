@@ -18,6 +18,7 @@ import {
   afterMove,
   type Color,
   legalMoves,
+  opposite,
   parsePosition,
   parsePositionKey,
   playMove,
@@ -523,6 +524,16 @@ export function guidesOf<Id extends string>(
   let ofIndex = guidesFound.get(index);
   if (!ofIndex) guidesFound.set(index, (ofIndex = new WeakMap()));
   return cached(ofIndex, line, side, () => findGuides(index, side, line)) as GuideStretch<Id>[];
+}
+
+/** `guidesOf` as `side`, or where that is none, as the other side. */
+export function guidesOfEither<Id extends string>(
+  index: LessonIndex<Id>,
+  side: Color,
+  line: readonly Uci[],
+): readonly GuideStretch<Id>[] {
+  const own = guidesOf(index, side, line);
+  return own.length ? own : guidesOf(index, opposite(side), line);
 }
 
 /** `guidesOf`'s answers by the game's moves, which a page asks for several times at each render. */

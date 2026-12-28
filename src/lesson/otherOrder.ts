@@ -46,7 +46,7 @@ export function playedLastElsewhere(
   return undefined;
 }
 
-/** The guide's moves with a drawn note, by the move: most of a game's are none of them. */
+/** The guide's moves with a drawn note, by the move: looked up first, since most moves of a game are no such move. */
 const drawnMoves = (lesson: Lesson): ReadonlyMap<Uci, readonly PlayedIn[]> =>
   cached(drawn, lesson, '', () =>
     groupBy(

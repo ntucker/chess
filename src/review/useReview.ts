@@ -11,7 +11,7 @@ import { guideList } from '@/lesson/guideList';
 import type { LessonStretch } from '@/lesson/guides';
 import { shownRows, verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
-import { guidesOf, isPicking } from '@/lesson/openings';
+import { guidesOf, guidesOfEither, type GuideStretch, isPicking } from '@/lesson/openings';
 import { type Candidate, opponentBand } from '@/lesson/select';
 import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
@@ -28,7 +28,7 @@ import {
   storedAnalyses,
   useSearch,
 } from '@/resources/analysis';
-import { LessonIndexContext, useGuidesOnceLoaded } from '@/resources/lesson';
+import { type LessonId, LessonIndexContext, useGuidesOnceLoaded } from '@/resources/lesson';
 import { useProfile } from '@/resources/profiles';
 import { getProgress } from '@/resources/progress';
 import { useSavedIn } from '@/resources/savedSetups';
@@ -49,6 +49,9 @@ import { shownReview } from './shown';
 
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
 export const REVIEW_ENGINE = 'stockfish';
+
+/** No guides, the same each render. */
+const NO_GUIDES: readonly GuideStretch<LessonId>[] = [];
 
 /** No rows to judge, the same each render. */
 const NO_ROWS: readonly Candidate[] = [];
@@ -131,19 +134,20 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     () => (guides.length ? playedGuides(guides, savedIn, index, guides[0].lesson.side) : []),
     [guides, savedIn, index],
   );
-  // The same for the side line offered, which can get to a guide the game never does: its lesson
-  // loads, the game's guides standing in meanwhile (`sideGuides`), and where it gets to none.
+  // The same for the side line offered, which can get to a guide the game never does. The game's
+  // guides stand in until its lessons load, if they can't, and where it gets to no guide.
   const offered = offeredLine(screen);
-  const side = guides[0]?.lesson.side ?? learner;
+  const sideMoves = offered && sideLineOf(moves, ply, offered).moves;
   const sideGuides = useGuidesOnceLoaded(
-    useMemo(
-      () => (offered ? guidesOf(index, side, sideLineOf(moves, ply, offered).moves) : []),
-      [index, side, moves, ply, offered],
-    ),
+    !sideMoves
+      ? NO_GUIDES
+      : named
+        ? guidesOf(index, guides[0].lesson.side, sideMoves)
+        : guidesOfEither(index, learner, sideMoves),
   );
   const asTried = useMemo(
-    () => sideGuides && playedGuides(sideGuides, savedIn, index, side),
-    [sideGuides, savedIn, index, side],
+    () => sideGuides && playedGuides(sideGuides, savedIn, index, sideGuides[0].lesson.side),
+    [sideGuides, savedIn, index],
   );
   // Read from the device, as the lesson's list reads it.
   const progress = useSuspense(getProgress);

@@ -52,6 +52,18 @@ describe('withPast', () => {
     expect(positions[afterE4]).toBe(own[afterE4]);
     // 2...Nf6 is the other guide's alone, and it was played there.
     expect(positions[afterNf3].moves.map(({ uci }) => uci)).toEqual(['b8c6', 'g8f6']);
+    // Nor is the other's book move one of this guide's, whose game it would be played in now.
+    const afterE5 = keyAfter('e4', 'e5');
+    const danish = withMoves(kieseritzky, afterE5, () => [{ uci: 'd2d4', book: true }]);
+    const other = [
+      { lesson: danish, ply: 0 },
+      { ...guides[1], ply: 3 },
+    ];
+    const joined = withPast(other, 1, uciLine('e4', 'e5', 'd4'));
+    expect(joined.positions[afterE5].moves).toEqual([
+      ...own[afterE5].moves,
+      expect.objectContaining({ uci: 'd2d4', book: undefined }),
+    ]);
   });
 
   it('credits the guide left with the one it goes on in, but not the openings', () => {

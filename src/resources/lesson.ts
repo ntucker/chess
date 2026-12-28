@@ -119,7 +119,7 @@ export function useLoadedGuides(
   return useMemo(() => stretchesOf(guides, lessons ?? []), [guides, lessons]);
 }
 
-/** `useLoadedGuides` without waiting: undefined until all of them have loaded. */
+/** `useLoadedGuides` without waiting: undefined until all of them have loaded, and where one can't or there are none. */
 export function useGuidesOnceLoaded(
   guides: readonly GuideStretch<LessonId>[],
 ): readonly LessonStretch[] | undefined {

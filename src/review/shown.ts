@@ -35,7 +35,7 @@ export interface ShownReviewOf<Guide extends LessonStretch = LessonStretch> {
   readonly practice: boolean;
   /** The guides the game is compared with, those it goes through and the openings before them, as the lesson's screen plays them (`playedGuides`): their moves are book. */
   readonly guides?: readonly Guide[];
-  /** The guides the side line offered goes through, once loaded; until then, those the game was in where it left. */
+  /** The guides the side line offered goes through; without them, those the game was in where it left. */
   readonly sideGuides?: readonly Guide[];
   /** The game's book moves where no `guides` say them. */
   readonly book?: BookLabels;

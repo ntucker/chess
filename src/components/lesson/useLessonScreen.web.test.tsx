@@ -859,7 +859,9 @@ describe('useLessonScreen', () => {
       expect(passes()).toEqual([]);
       await play(ng5);
       expect(shown().headline.title).toBe('Line complete.');
-      expect(passes()).not.toEqual([]);
+      // Earned in the lesson the game is in, where the line ended.
+      const key = keyAfter(...MEETING_LINE.slice(0, 7));
+      expect(passes()).toContainEqual([addMark, { lesson: 'italian', key, mark: 'passed' }]);
     });
 
     it('keeps its guide where starting over leaves its lesson, and into another its line leads to', async () => {

@@ -617,6 +617,18 @@ describe('useReview', () => {
     expect(candidates.find(({ move }) => move.uci === played)?.move.book).toBeTruthy();
   });
 
+  it("judges a side line by the learner's lessons first, though the game went through the other side's", async () => {
+    // Black has no lesson for 2...Nc6 3.Bb5, but 2...Nf6 is the Stafford's book move.
+    const moves = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bb5');
+    const lesson = readShippedLesson('ruy-lopez');
+    await render(true, moves, { lesson, opensAt: 4, practice: false, guessed: true });
+    const stafford = [readShippedLesson('stafford')];
+    await act(async () => void controllers.at(-1)!.setResponse(getLessons, ['stafford'], stafford));
+    await act(async () => reviews.at(-1)!.instead('g8f6'));
+    const { candidates } = reviews.at(-1)!.guideList!.list;
+    expect(candidates.find(({ move }) => move.uci === 'g8f6')?.move.book).toBeTruthy();
+  });
+
   it("lists the guide's moves where a side line's move was played, and searches what they need", async () => {
     // White's 4.h4 isn't among the guide's replies to 3...Bf5.
     const moves = uciLine(...ADVANCE, 'Bf5', 'h4', 'h5');

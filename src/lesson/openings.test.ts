@@ -26,6 +26,7 @@ import {
 } from './openings.fixture';
 import {
   guidesOf,
+  guidesOfEither,
   type IndexEntry,
   isPicking,
   type LessonIndex,
@@ -562,6 +563,15 @@ describe('lessonOf', () => {
     expect(lessonOf(INDEX, 'black', uciLine('c4'))).toBeUndefined();
     expect(lessonOf(INDEX, 'black', [])).toBeUndefined();
     expect(lessonOf(INDEX, 'white', uciLine('d4', 'd5', 'c4'))).toBe('london');
+  });
+});
+
+describe('guidesOfEither', () => {
+  it("goes through the side's own guides, or the other side's where it has none", () => {
+    const line = uciLine(...MEETING_LINE);
+    const white = guidesOf(MEETING_INDEX, 'white', line);
+    expect(guidesOfEither(MEETING_INDEX, 'white', line)).toBe(white);
+    expect(guidesOfEither(MEETING_INDEX, 'black', line)).toBe(white);
   });
 });
 

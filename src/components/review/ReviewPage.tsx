@@ -17,7 +17,13 @@ import { type Color, colorName, fenAfter, opposite } from '@/game/replay';
 import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
 import type { LessonMode } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
-import { guidesOf, type GuideStretch, type LessonIndex, lessonHref } from '@/lesson/openings';
+import {
+  guidesOf,
+  guidesOfEither,
+  type GuideStretch,
+  type LessonIndex,
+  lessonHref,
+} from '@/lesson/openings';
 import { isLessonId, LessonIndexContext, type LessonId, useLoadedGuides } from '@/resources/lesson';
 import {
   addressMoves,
@@ -117,8 +123,7 @@ function guidesFor(
     const guides = guidesOf(index, index[lesson].side, moves);
     return guides.some(({ id }) => id === lesson) ? guides : [{ id: lesson, ply: 0 }];
   }
-  const own = guidesOf(index, learner, moves);
-  return own.length ? own : guidesOf(index, opposite(learner), moves);
+  return guidesOfEither(index, learner, moves);
 }
 
 function ReviewScreen({
