@@ -420,6 +420,20 @@ describe('useOpeningsGame', () => {
     expect(renders.slice(rendered).some(({ pending }) => pending)).toBe(false);
     expect(latest().lesson).toBe('boden-kieseritzky');
     expect(moves()).toEqual(uciLine(...MEETING_LINE.slice(0, 6)));
+    // The address stays the game's, so a step changes no history.
+    await showIn('italian');
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+    expect([latest().lesson, latest().store[0].ply]).toEqual(['boden-kieseritzky', 5]);
+  });
+
+  it('keeps the moves of a link to the lesson its game started in', async () => {
+    const link = { moves: uciLine(...MEETING_LINE).join(' '), ply: '7' };
+    await render('boden-kieseritzky', undefined, '0.0', link, MEETING_INDEX);
+    expect(latest().lesson).toBe('italian');
+    expect(mockRouter.replace).toHaveBeenLastCalledWith(
+      { pathname: '/lesson/italian', params: link },
+      AT_ONCE,
+    );
   });
 
   it("keeps the lesson of its own opened opportunity for as long as the game goes through it, not a set-up's", async () => {

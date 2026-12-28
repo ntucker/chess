@@ -17,11 +17,6 @@ interface PlayedIn {
   readonly move: LessonMove;
 }
 
-/** A guide move into the line's position which the line played earlier: its move `ply`. */
-interface EarlierMove extends PlayedIn {
-  readonly ply: number;
-}
-
 /** Whether a note draws something, which holds whichever move came last. */
 export const isDrawn = (note: { readonly ideas?: readonly { readonly type: string }[] }) =>
   noteShows(note.ideas) === 'drawn';
@@ -35,14 +30,14 @@ export function playedLastElsewhere(
   lesson: Lesson,
   line: readonly Uci[],
   after: PositionKey,
-): EarlierMove | undefined {
+): PlayedIn | undefined {
   // The same side's moves before the last.
   for (let ply = line.length - 2; ply > 0; ply -= 2) {
     const uci = line[ply - 1];
     const found = drawnMoves(lesson)
       .get(untouched(after, uci))
       ?.find(({ before }) => leadsTo(before, uci, after));
-    if (found) return { ...found, ply };
+    if (found) return found;
   }
   return undefined;
 }

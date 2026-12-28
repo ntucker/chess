@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import type { BookLabels } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
 
-import { ADVANCE, SAMPLE, throughout, TRAP, uciLine } from '@/lesson/lesson.fixture';
+import { ADVANCE, SAMPLE, throughout, TRAP, uciLine, withMoves } from '@/lesson/lesson.fixture';
 import type { Lesson } from '@/lesson/lesson';
 import { guidesOf } from '@/lesson/openings';
 import { MEETING_INDEX, MEETING_LESSONS, MEETING_LINE } from '@/lesson/openings.fixture';
@@ -47,6 +47,24 @@ describe('gameTheory', () => {
     };
     expect(theoryAlong(...MEETING_LINE)?.departure).toEqual({ kind: 'followed' });
     expect(theoryAlong(...MEETING_LINE, 'a3')?.departure).toEqual({ kind: 'left', ply: 8 });
+    // 2.Bc4 is on neither guide's line, 3.Nf3 on none before the Italian's, which it gets to.
+    const detour = theoryAlong('e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Nf6', 'Ng5', 'a6');
+    expect(detour?.departure).toEqual({ kind: 'left', ply: 7 });
+    expect(detour?.steps.slice(0, 7)).toEqual(Array(7).fill('in'));
+  });
+
+  it("doesn't count a move off the guide that leads into another as leaving", () => {
+    const moves = uciLine(...MEETING_LINE);
+    const keys = lineKeys(moves);
+    // The Boden-Kieseritzky without 3...Nc6, which enters the Italian.
+    const first = withMoves(MEETING_LESSONS['boden-kieseritzky'], keys[5], (replies) =>
+      replies.filter(({ uci }) => uci !== moves[5]),
+    );
+    const guides = [
+      { lesson: first, ply: 0 },
+      { lesson: MEETING_LESSONS.italian, ply: 6 },
+    ];
+    expect(gameTheory(guides, moves, keys)?.departure).toEqual({ kind: 'followed' });
   });
 
   it('has nothing to compare with where the guide has no moves at the start', () => {

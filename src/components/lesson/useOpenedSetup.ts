@@ -174,9 +174,9 @@ function useHome(shipped: Lesson, at: OpportunityName | undefined) {
 /**
  * The learner's own set-up that the opportunity `at` names, saved or
  * found, while the game is where its line leads: in the lesson it names, in
- * another its line picks, goes through (`guidesOf`) or still leads to, or at the start, which leads to
- * every lesson of its side. In a lesson its line doesn't lead to, it could be
- * saved as that lesson's.
+ * another its line picks, goes through (`guidesOf`) or still leads to, or at
+ * the start, which leads to every lesson of its side. In a lesson its line
+ * doesn't lead to, it could be saved as that lesson's.
  */
 function useLearnersSetup({
   id,
@@ -201,7 +201,7 @@ function useLearnersSetup({
       ? save
       : ((inIts ? found.find((each) => savedKey(each) === at.key) : undefined) ?? before?.setup);
   if (!setup) return undefined;
-  // Past its position the game leads on.
+  // Past the set-up, the game's own next moves say which lessons it got to: 1.d4 c6, then 2.e4.
   const line = startsWith(board, setup.line) ? board : setup.line;
   const leadsHere =
     inIts ||

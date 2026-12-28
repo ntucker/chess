@@ -66,7 +66,8 @@ export function useLesson(
     walkAnywhere = false,
     opened,
     stepSources,
-    guiding,
+    through,
+    from: joined,
   }: {
     readonly pending: boolean;
     readonly playedThrough?: boolean;
@@ -77,11 +78,12 @@ export function useLesson(
     /** Where the other opportunities' steps come from. */
     readonly stepSources?: StepSources;
     /**
-     * The guides the game goes through and the place among them of
-     * `explored`'s (`withPast`): each labels the moves played in it. Without
-     * them `explored` labels them all.
+     * The guides the game goes through, `explored`'s among them, each
+     * labelling the moves played in it. Without them `explored` labels them all.
      */
-    readonly guiding?: { readonly guides: readonly LessonStretch[]; readonly at: number };
+    readonly through?: readonly LessonStretch[];
+    /** The ply the game comes into `explored`'s guide at (`LessonStretch.ply`), the start unless given. */
+    readonly from?: number;
   },
 ) {
   const [{ mode: run, peek, rareKey }, dispatch] = screen;
@@ -98,10 +100,9 @@ export function useLesson(
   const [{ moves, ply: shownPly }] = store;
   const line = useShownLine(store);
   // A walk's lines are its own, whichever guides the game goes through.
-  const through = walking ? undefined : guiding;
-  const allGuides = through?.guides;
-  const guides = useMemo(() => allGuides ?? [{ lesson, ply: 0 }], [allGuides, lesson]);
-  const from = through && guides[through.at].ply;
+  const from = walking ? undefined : joined;
+  const own = useMemo(() => [{ lesson, ply: 0 }], [lesson]);
+  const guides = (!walking && through) || own;
   // The guide alone says whether the board is at a cue, which decides who replies there.
   const guideView = useMemo(
     () => lessonView({ lesson, from, line: moves, ply: shownPly, opponent }),

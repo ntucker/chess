@@ -47,11 +47,11 @@ export interface NotePlace {
   /** Where the move this note is on was played from; none on a note about its position. */
   readonly before?: PositionKey;
   /**
-   * The move it is on, numbered, where that isn't the one just played, which
-   * leads its words: "4.Bxc6". On an earlier card's note (`GiveawayNote`; none
-   * at the start), or one of a move the line played earlier (`playedLastElsewhere`).
+   * What leads its words where the move it is on isn't the one just played: on
+   * an earlier card's note (`GiveawayNote`; none at the start), "On 4.Bxc6";
+   * on one written for another order (`playedLastElsewhere`), "If 2…d5 came last".
    */
-  readonly onMove?: string;
+  readonly lead?: string;
 }
 
 /** A note to show, and what it gives away. */
@@ -401,11 +401,12 @@ const cardPlaces = (
 function otherOrderPlaces(lesson: Lesson, line: readonly Uci[], after: PositionKey): NotePlace[] {
   const earlier = playedLastElsewhere(lesson, line, after);
   if (!earlier) return [];
-  const { move, before, ply } = earlier;
-  const onMove = shownMove(sanAt(before, move.uci), ply);
+  const { move, before } = earlier;
+  // Its words are true of the order they were written for: in this one, "White recaptures" may not be.
+  const lead = `If ${shownMove(sanAt(before, move.uci), line.length)} came last`;
   return movePlaces(lesson, move, before, after)
     .filter(({ note }) => isDrawn(note))
-    .map((place) => ({ ...place, onMove }));
+    .map((place) => ({ ...place, lead }));
 }
 
 const movePlaces = (
@@ -490,7 +491,7 @@ function giveawayNotes(
         ...shown,
         ply: at,
         ...(at > 0 && {
-          onMove: shown.onMove ?? shownMove(sanAt(keys[at - 1], line[at - 1]), at),
+          lead: shown.lead ?? `On ${shownMove(sanAt(keys[at - 1], line[at - 1]), at)}`,
         }),
         holds: nexts.slice(at).map((later) => namesAny(shown.names, later)),
       })),

@@ -119,10 +119,10 @@ export interface IndexVariation extends VariationOf {
 
 /**
  * How many moves from the start `IndexEntry.early` goes: far enough for the
- * usual orders of an opening's first moves (1.Nf3 d5 2.d4, 1.Nf3 Nf6 2.c4 g6
- * 3.d4); a sixth would add 5 KB to what the start page downloads.
+ * usual orders of an opening's first moves (1.Nf3 d5 2.d4, 1.d4 d5 2.Nf3 Nf6
+ * 3.c4 c6); a seventh would add 6 KB to what the start page downloads.
  */
-const EARLY_PLIES = 5;
+const EARLY_PLIES = 6;
 
 /**
  * Every lesson's `IndexEntry`, by lesson id. Each lesson has a line
@@ -200,6 +200,10 @@ function earlyPositions(lesson: Lesson, picks: readonly Uci[][]): string[] {
       }
     }
     reached = next;
+  }
+  // A move off the lines that pick a lesson, however late: 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.d3, the Italian.
+  for (const key of [...picking].flatMap(nextPositions)) {
+    if (entryWithMoves(lesson, key)) found.add(key);
   }
   return [...found]
     .filter((key) => !picking.has(key))
@@ -525,7 +529,8 @@ function findGuides<Id extends string>(
   const guides: GuideStretch<Id>[] = byLine ? [{ id: byLine.id, ply: 0 }] : [];
   const pos = Chess.default();
   for (let ply = 0; ply <= line.length; ply++) {
-    // A list of imported games asks this of each, so it skips what `playLine` checks and names.
+    // The page plays only legal moves, so `playLine`'s check and SAN are skipped: a list of
+    // imported games asks this of every whole game as it draws.
     if (ply > 0) playUnchecked(pos, line[ply - 1]);
     // The line that picks a lesson picks it whichever others have its positions.
     if (!byLine || ply > byLine.line.moves.length) {
@@ -559,22 +564,25 @@ const earlyLessons = <Id extends string>(index: LessonIndex<Id>, side: Color) =>
   );
 const earlyFound = new WeakMap<LessonIndex, Map<string, ReadonlyMap<string, string[]>>>();
 
-/** The one of `guides` a game is in after `ply` moves; none where it goes through none. */
+/** The place among `guides` of the one a game is in after `ply` moves; -1 before the first. */
+export const guideIndexAt = (guides: readonly { readonly ply: number }[], ply: number): number =>
+  guides.findLastIndex((guide) => guide.ply <= ply);
+
+/** The one of `guides` a game is in after `ply` moves; none before the first. */
 export const guideAt = <Guide extends { readonly ply: number }>(
   guides: readonly Guide[],
   ply: number,
-): Guide | undefined => guides.findLast((guide) => guide.ply <= ply);
+): Guide | undefined => guides[guideIndexAt(guides, ply)];
 
 /**
- * The lesson of `side` that `line` plays after its first `ply` moves, by
- * default all of them (`guidesOf`); none before one is picked.
+ * The lesson of `side` that `line` has got to (`guidesOf`); none before one
+ * is picked.
  */
 export const lessonOf = <Id extends string>(
   index: LessonIndex<Id>,
   side: Color,
   line: readonly Uci[],
-  ply = line.length,
-): Id | undefined => guideAt(guidesOf(index, side, line), ply)?.id;
+): Id | undefined => guidesOf(index, side, line).at(-1)?.id;
 
 /**
  * Whether `line` is among the moves `side`'s lessons share before a line

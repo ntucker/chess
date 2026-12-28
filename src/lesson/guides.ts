@@ -7,8 +7,9 @@
 import type { BookLabels } from '@/analysis/quality';
 
 import { type LinePlace, linePlace } from './cleanRun';
+import { shareImpliedEnds } from './impliedEnds';
 import type { Lesson, PositionKey, Uci } from './lesson';
-import { guideAt, sameLine } from './openings';
+import { guideAt, guideIndexAt, sameLine } from './openings';
 import { bookLabel, guideMove, lineKeys } from './select';
 
 /** A guide a game goes through (`GuideStretch`), loaded: the lesson, from the position after its first `ply` moves on. */
@@ -37,6 +38,7 @@ export function withPast(
   const last = lastWithPast.get(lesson);
   if (last && sameLine(last.moves, moves) && sameGuides(last.past, past)) return last.lesson;
   const joined = { ...lesson, positions: withPositions(lesson, past, moves) };
+  shareImpliedEnds(joined, lesson);
   lastWithPast.set(lesson, { past, moves, lesson: joined });
   return joined;
 }
@@ -98,14 +100,27 @@ export function placesIn(
   line: readonly Uci[],
   { ply, keys }: { readonly ply: number; readonly keys: readonly PositionKey[] },
 ): PlaceIn[] {
-  const at = guides.findLastIndex((guide) => guide.ply <= ply);
+  const at = guideIndexAt(guides, ply);
   if (at === -1) return [];
   const { lesson, ply: from } = guides[at];
-  const before = from === ply ? guides[at - 1]?.lesson : undefined;
+  const ended = from === ply ? endedInto(guides, at, line, keys) : undefined;
   return [
     { lesson: lesson.id, place: linePlace(lesson, keys[ply]) },
-    ...(before && guideMove(before, keys[ply - 1], line[ply - 1])
-      ? [{ lesson: before.id, place: 'end' as const }]
-      : []),
+    ...(ended ? [{ lesson: ended.id, place: 'end' as const }] : []),
   ];
+}
+
+/**
+ * The lesson before `guides[at]`'s, where the game played its line to the end
+ * and goes on in that one: its own move led there. None where the game left it.
+ */
+export function endedInto(
+  guides: readonly LessonStretch[],
+  at: number,
+  line: readonly Uci[],
+  keys: readonly PositionKey[],
+): Lesson | undefined {
+  const before = guides[at - 1]?.lesson;
+  const { ply } = guides[at];
+  return before && guideMove(before, keys[ply - 1], line[ply - 1]) ? before : undefined;
 }

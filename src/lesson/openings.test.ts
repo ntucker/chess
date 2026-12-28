@@ -609,13 +609,8 @@ describe('guidesOf', () => {
     const line = ['d4', 'e6', 'e4', 'd5'];
     expect(guides(index, 'black', ...line)).toEqual(['french 3']);
     expect(lessonOf(index, 'black', uciLine(...line))).toBe('french');
-    expect(lessonOf(index, 'black', uciLine(...line), 2)).toBeUndefined();
+    expect(lessonOf(index, 'black', uciLine(...line.slice(0, 2)))).toBeUndefined();
     expect(pickingMoves(index, 'black', uciLine(...line))).toBe(3);
-  });
-
-  it("names a position's lesson by its place in the line", () => {
-    const at = (ply: number) => lessonOf(MEETING_INDEX, 'white', uciLine(...MEETING_LINE), ply);
-    expect([5, 6, 8].map(at)).toEqual(['boden-kieseritzky', 'italian', 'italian']);
   });
 
   it('joins every order of the shipped Italian, and keeps each shipped line in its own lesson', () => {
@@ -627,6 +622,10 @@ describe('guidesOf', () => {
     expect(guides(shipped, 'white', 'e4', 'e5', 'Bc4', 'Nf6', 'Nf3', 'Nc6').at(-1)).toMatch(
       /^italian /,
     );
+    // 4.d3 is a move off the line that picks it, 3...Bc5 4.c3.
+    expect(guides(shipped, 'white', 'e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3')).toEqual([
+      'italian 7',
+    ]);
     for (const [id, { side, lines, variations }] of Object.entries(shipped)) {
       for (const { moves } of [...lines, ...variations]) {
         expect([id, guidesOf(shipped, side, moves).map((guide) => guide.id)]).toEqual([id, [id]]);

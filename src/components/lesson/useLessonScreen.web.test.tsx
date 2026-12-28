@@ -10,6 +10,7 @@ import { keyAfter, readShippedLesson, throughout, uci, uciLine } from '@/lesson/
 import type { TrapStep } from '@/lesson/opportunityGuide';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
 import {
+  guideIndexAt,
   guidesOf,
   type LessonIndex,
   lessonIndex,
@@ -198,7 +199,7 @@ function Following({
   renders.push(
     useLessonScreen({
       guides,
-      at: stretches.findLastIndex((guide) => guide.ply <= ply),
+      at: guideIndexAt(stretches, ply),
       side,
       onPlayAs,
       store,

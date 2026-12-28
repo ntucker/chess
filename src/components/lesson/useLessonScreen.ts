@@ -15,6 +15,7 @@ import { type Color, colorName, opposite, sanAt } from '@/game/replay';
 import { type GameStore, useShownLine } from '@/game/useGame';
 import {
   listsOpportunities,
+  newsShown,
   showsStockfish,
   opportunitiesShown,
   shownRows,
@@ -22,7 +23,7 @@ import {
 import { candidateWords } from '@/lesson/candidateWords';
 import type { ReachedCue } from '@/lesson/cue';
 import { listProps } from '@/lesson/guideList';
-import { type LessonStretch, withPast } from '@/lesson/guides';
+import { endedInto, type LessonStretch, withPast } from '@/lesson/guides';
 import { countedBranches } from '@/lesson/guideWalk';
 import { type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
@@ -296,7 +297,8 @@ export function useLessonScreen({
     walkAnywhere: !!openedSetup?.source,
     opened: openedSetup?.guide,
     stepSources,
-    guiding: { guides, at: guide },
+    through: guides,
+    from: guides[guide].ply,
   });
   const { acts, opportunity } = guidance;
   // The screen's last hook: what follows is worked out from these, and the
@@ -414,6 +416,11 @@ export function useLessonScreen({
       }
     : null;
 
+  const { ply: cameAt } = guides[guide];
+  const wentOn =
+    cameAt <= view.ply && newsShown(view, cameAt)
+      ? endedInto(guides, guide, view.line, view.keys)
+      : undefined;
   const { pastGuide, news, ...headline } = describeStatus(view, {
     picking,
     loading: loading && loadingMove === undefined,
@@ -426,6 +433,7 @@ export function useLessonScreen({
     auto,
     canPlay,
     lineEnded: guidance.lineEnded,
+    wentOnFrom: wentOn?.title,
     startsRun,
     practice:
       modeState.mode === 'practice' ? { clean: modeState.clean, verdict: game.quality } : undefined,

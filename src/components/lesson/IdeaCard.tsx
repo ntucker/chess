@@ -39,7 +39,7 @@ interface Props {
   /** Where the move previewed leads, which a compact card's lead names after `title`. */
   readonly leadsTo?: string;
   /**
-   * A note on an earlier move names it (`onMove`), which leads its words:
+   * A note on another move than the last names it (`NotePlace.lead`), which leads its words:
    * Practice shows a note that named the learner's next move once it's
    * played (`GiveawayNote`), and a drawn note shows where its move was
    * played in another order (`playedLastElsewhere`).
@@ -124,7 +124,7 @@ export function IdeaCard({
                 // A compact card's title, then the move notes from an earlier card were on, once.
                 <>
                   {index === 0 ? lead : null}
-                  {shown.onMove !== notes[index - 1]?.onMove ? noteLead(shown.onMove) : null}
+                  {shown.lead !== notes[index - 1]?.lead ? noteLead(shown.lead) : null}
                 </>
               }
               density={density}
@@ -142,7 +142,7 @@ export function IdeaCard({
 }
 
 /** "On 4.Bxc6:", leading the words of a note from an earlier card, the move it was on. */
-const noteLead = (move: string | undefined) => (move ? <Lead>{`On ${move}: `}</Lead> : undefined);
+const noteLead = (words: string | undefined) => (words ? <Lead>{`${words}: `}</Lead> : undefined);
 
 /** A compact card's title, leading a note's words: the accent's italic, a little larger than them. */
 function Lead({ children }: { readonly children: string }) {

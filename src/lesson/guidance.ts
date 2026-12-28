@@ -1089,7 +1089,7 @@ const beforeMove = (shown: ShownNote, showTraps: boolean) =>
  * right after it, so an opponent's reply with auto play on doesn't take it
  * away before the learner reads it.
  */
-function newsShown(view: LessonView, ply: number): boolean {
+export function newsShown(view: LessonView, ply: number): boolean {
   const movesAfter = view.ply - ply;
   return movesAfter <= 0 || (movesAfter === 1 && view.learnerToMove);
 }

@@ -34,6 +34,15 @@ describe('withPast', () => {
     expect(view.variation).toEqual([expect.objectContaining({ id: 'italian' })]);
   });
 
+  it("ends the guide's lines where it does by its own order", () => {
+    // The Italian's line ends with 5.exd5, which its file has no entry for.
+    const whole = [...line.slice(0, 6), ...uciLine(...MEETING_LINE, 'exd5').slice(6)];
+    const joined = withPast(guides, 1, whole);
+    const ply = whole.length;
+    const view = lessonView({ lesson: joined, from: 6, line: whole, ply, opponent: 1500 });
+    expect(view).toMatchObject({ place: 'end', lineEnd: ply });
+  });
+
   it('asks nothing of the guide about the positions before it, which would replay all of it', () => {
     // 1.d4 c6 is in neither guide.
     const other = uciLine('d4', 'c6', 'e4');

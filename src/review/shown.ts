@@ -11,7 +11,7 @@ import { captures } from '@/game/material';
 import { analyze, type Color, placeDests, replay } from '@/game/replay';
 import { bookMoves, type LessonStretch } from '@/lesson/guides';
 import type { Uci } from '@/lesson/lesson';
-import { guideAt } from '@/lesson/openings';
+import { guideAt, guideIndexAt } from '@/lesson/openings';
 import { bookMovesAt } from '@/lesson/select';
 
 import { gameAccuracy } from './accuracy';
@@ -244,7 +244,7 @@ export function shownReview({
     /** The line and the ply the move stepper is at. */
     stepped,
     /** The place among `guides` of the one that move was played in; -1 where it was in none. */
-    guide: guidesIn(stepped.line).findLastIndex(({ ply: from }) => from < Math.max(stepped.ply, 1)),
+    guide: guideIndexAt(guidesIn(stepped.line), Math.max(stepped.ply - 1, 0)),
     /** The moves to the position after each of the moment's tries. */
     tryLines,
     /** The answers still hidden (`hiddenAnswers`). */

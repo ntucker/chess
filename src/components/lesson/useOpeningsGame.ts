@@ -6,6 +6,7 @@ import { type GameAction, gameReducer, type GameState, startGame } from '@/game/
 import type { GameStore } from '@/game/useGame';
 import type { PositionKey } from '@/lesson/lesson';
 import {
+  guideIndexAt,
   guidesOf,
   type GuideStretch,
   lessonHref,
@@ -60,10 +61,16 @@ function opensAt(index: LessonIndex<LessonId>, { address, variation, moves }: Ad
 const sideOf = (index: LessonIndex<LessonId>, at: Address) =>
   at.address === undefined ? addressSide(at) : index[at.address].side;
 
-/** The guides a game goes through, and the place among them of the one the page shows; none, at the start, is -1. */
 interface Guiding {
+  /** The guides the game goes through (`guidesOf`). */
   readonly guides: readonly GuideStretch<LessonId>[];
+  /** The place among them of the one the page shows; -1 before the first. */
   readonly at: number;
+  /**
+   * The lesson the address names: the last of them, whichever the move shown
+   * is in, so stepping through the game leaves the address as it is.
+   */
+  readonly picked?: LessonId;
 }
 
 /**
@@ -83,13 +90,15 @@ function guidingOf(
   const guides = guidesOf(index, side, moves);
   const keeps = at.opportunity !== undefined && !readOpportunity(at.opportunity).from;
   const kept = keeps ? guides.findLastIndex(({ id }) => id === at.address) : -1;
-  return { guides, at: kept >= 0 ? kept : guides.findLastIndex((guide) => guide.ply <= ply) };
+  return kept >= 0
+    ? { guides, at: kept, picked: at.address }
+    : { guides, at: guideIndexAt(guides, ply), picked: guides.at(-1)?.id };
 }
 
 /** The lesson the page shows of `guiding`, none at the start. */
 const lessonIn = ({ guides, at }: Guiding): LessonId | undefined => guides[at]?.id;
 
-/** Whether two games go through the same lessons: showing another of them waits for nothing. */
+/** Whether two games go through the same lessons, so what shows one has loaded all the other needs. */
 const sameLessons = (a: Guiding, b: Guiding) =>
   a.guides.length === b.guides.length && a.guides.every(({ id }, n) => id === b.guides[n].id);
 
@@ -183,8 +192,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   const restart = ({ moves: started, ply }: GameState) =>
     dispatch({ type: 'newGame', moves: started, ply });
   const guiding = guidingOf(index, side, game, at);
-  /** The lesson the page is to show. */
-  const picked = lessonIn(guiding);
+  const { picked } = guiding;
   // Checked during render, so the page never shows the old game at the new address.
   const [synced, setSynced] = useState<Synced>({ entry, at, sent: [] });
   // Each history entry the page left, while the game was still at its address.
@@ -208,8 +216,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
       // The game is at `id`'s address: it plays that lesson from its side
       // (lessons of both sides share moves), or at `/`, none from the page's.
       const isAt = (id?: LessonId) =>
-        lessonIn(guidingOf(index, id === undefined ? side : index[id].side, game, synced.at)) ===
-        id;
+        guidingOf(index, id === undefined ? side : index[id].side, game, synced.at).picked === id;
       if (isAt(synced.at.address)) {
         setLeft({ ...left, [synced.entry]: { at: synced.at, game, side, played } });
       }
@@ -250,7 +257,13 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
       if (how === 'set') {
         const cleared = opportunity === undefined ? CLEARED_PARAMS : CLEARED_START;
         router.setParams({ ...cleared, ...shown });
-      } else router.replace(opportunity === undefined ? pathname : { pathname, params }, AT_ONCE);
+      } else
+        router.replace(
+          Object.values(params).some((param) => param !== undefined)
+            ? { pathname, params }
+            : pathname,
+          AT_ONCE,
+        );
     }
   }, [sending, router]);
   // Only a change of lesson waits: within one, the page shows each move in
@@ -356,10 +369,18 @@ function nextSend(
   }
   const opens = opensAt(index, bound);
   if (picked !== bound.address) {
+    // A link to a game under the lesson its first moves pick, which goes on in another: its moves stay.
+    if (
+      picked !== undefined &&
+      bound.address !== undefined &&
+      bound.moves &&
+      opens &&
+      sameLine(game.moves, opens)
+    )
+      return { ...bound, variation: undefined, address: picked, how: 'replace' };
     // Back from a pick returns to the start, unless the start's own moves
     // pick it: there Back would only pick it again, so the lesson takes its place.
-    const startPicks =
-      opens !== undefined && lessonOf(index, side, opens, addressPly(bound.ply)) === picked;
+    const startPicks = opens !== undefined && lessonOf(index, side, opens) === picked;
     return bound.address === undefined && picked !== undefined && !startPicks
       ? { address: picked, how: 'push' }
       : { address: picked, how: 'replace' };

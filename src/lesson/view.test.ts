@@ -135,23 +135,25 @@ describe('lessonView', () => {
       );
     };
     const words = (notes: readonly ShownNote[]) =>
-      notes.map(({ onMove, note: { text } }) => [onMove, text]);
+      notes.map(({ lead, note: { text } }) => [lead, text]);
     const after = (of: Lesson, ...sans: string[]) =>
       words(
         lessonView({ lesson: of, line: uciLine(...sans), ply: sans.length, opponent: 1500 }).notes,
       );
 
-    it('shows what that draws, naming its move, after the words of the move played', () => {
+    it('shows what that draws, led by the move it was written for, after the words of the move played', () => {
       const own = { text: 'You develop.' };
       expect(after(lesson(own), 'd4', 'd5', 'Bf4', 'Nf6')).toEqual([
         [undefined, own.text],
-        ['1…d5', drawn.text],
+        ['If 2…d5 came last', drawn.text],
       ]);
       // Also in the preview of the move.
       const line = uciLine('d4', 'd5', 'Bf4');
       const before = lessonView({ lesson: lesson(), line, ply: 3, opponent: 1500 });
       const shown = preview(lesson(), before, { at: 'row', uci: 'g8f6' });
-      expect(shown?.kind === 'candidate' && words(shown.notes)).toEqual([['1…d5', drawn.text]]);
+      expect(shown?.kind === 'candidate' && words(shown.notes)).toEqual([
+        ['If 2…d5 came last', drawn.text],
+      ]);
       // In its own order it is the move's.
       expect(after(lesson(), 'd4', 'Nf6', 'Bf4', 'd5')).toEqual([
         [undefined, 'Your main move.'],
@@ -194,7 +196,7 @@ describe('lessonView', () => {
     expect(view(ADVANCE).gaveAway).toEqual([
       expect.objectContaining({
         ply: 2,
-        onMove: '1…c6',
+        lead: 'On 1…c6',
         holds: [true, true, true, false],
         note: expect.objectContaining({ text: expect.stringMatching(/You prepare d5/) }),
       }),
