@@ -342,7 +342,7 @@ describe('useSetupFinder', () => {
     'd3',
     'Bc5',
   );
-  const ann = { site: 'lichess', name: 'Ann', level: 1500 } as const;
+  const ann = { site: 'lichess', name: 'Ann', level: 1900 } as const;
   const ned = { site: NED.site, name: NED.name, level: 1500 } as const;
 
   const store = () =>
@@ -351,8 +351,8 @@ describe('useSetupFinder', () => {
       controllers[0].setResponse(getProfile, { site, name }, profileOf(theirs));
     });
   const ofNed: FinderAsk = { ...ASK, source: NED };
-  /** Whether Maia was asked for the replies to 5.d3, which Ned met once. */
-  const maiaAsked = () => mockShares.mock.calls.some(([, line]) => line.at(-1) === 'd2d3');
+  /** What Maia is asked for where Ned's game doesn't answer: the replies to 5.d3, at his level. */
+  const atD3 = [NED.rating, [...STAFFORD, 'd2d3']] as const;
 
   it("reads a person's games until they are removed, whoever is played now, and then Maia alone", async () => {
     mockPeople = [ann, ned];
@@ -360,12 +360,12 @@ describe('useSetupFinder', () => {
     await store();
     await render(ofNed);
     await analyse(STAFFORD, 'd2d3');
-    expect(maiaAsked()).toBe(false);
+    expect(mockShares).not.toHaveBeenCalledWith(...atD3);
 
     // Their games are still in the store, as where another tab removed them.
     mockPeople = [ann];
     await render(ofNed);
-    expect(maiaAsked()).toBe(true);
+    expect(mockShares).toHaveBeenCalledWith(...atD3);
   });
 
   it("asks for no removed person's games, which would keep them on the device again", async () => {
@@ -373,7 +373,7 @@ describe('useSetupFinder', () => {
     mockPeople = [ann];
     await render(ofNed);
     await analyse(STAFFORD, 'd2d3');
-    expect(maiaAsked()).toBe(true);
+    expect(mockShares).toHaveBeenCalledWith(...atD3);
     expect(asks).not.toHaveBeenCalled();
   });
 });
