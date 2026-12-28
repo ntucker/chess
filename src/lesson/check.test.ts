@@ -586,6 +586,16 @@ describe('checkLesson', () => {
     expect(at([500, 500], [0.4, 0.5])).toEqual([
       [path, "is only where too few of some band's games reach the position"],
     ]);
+    // The learner's own book move needs it too.
+    const e4 = positionKey(afterE4);
+    expect(
+      checkLesson(withPosition(e4, { ...lesson.positions[e4], games: [500, 50] })).map((p) => [
+        p.path,
+        p.message,
+      ]),
+    ).toEqual([
+      [`positions["${e4}"].moves[0].estimate`, 'needs one share from 0 to 1 per rating band'],
+    ]);
   });
 
   it("refuses a learner's position inside the book without a book move", () => {
