@@ -16,25 +16,30 @@ import { usePlayAddress } from '@/components/usePlayAddress';
 import { type Color, colorName, opposite } from '@/game/replay';
 import { useGame } from '@/game/useGame';
 import { describeOpponent } from '@/opponent/opponent';
+import { profileOpponent } from '@/profile/opponent';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
+import { useProfile } from '@/resources/profiles';
 import { reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 import { Icon } from '@/components/Icon';
 
 /**
  * A free game against the opponent of the settings, from its address
- * (`usePlayAddress`): at the start, or the review's "Play on from here".
+ * (`usePlayAddress`): at the start, or the review's "Play on from here". A
+ * person chosen there plays their own moves first (`profileOpponent`).
  */
 export default function PlayScreen() {
   const ctrl = useController();
-  const { opponent, evaluationEngine } = useSettings();
+  const { opponent, profile: chosen, evaluationEngine } = useSettings();
+  const profile = useProfile(chosen);
   const described = describeOpponent(opponent);
   const opponentDownload = useOpponentDownload();
   const labelled = useLabelled();
   const { store, side: playerColor, setSide: setPlayerColor } = usePlayAddress();
   const back = useBackToReview();
   useWarmOpponent(opponent);
-  const game = useGame(store, gameOpponent(ctrl, opponent), {
+  const engine = gameOpponent(ctrl, opponent);
+  const game = useGame(store, profile ? profileOpponent(profile, engine) : engine, {
     side: playerColor,
     judge: evaluationEngine,
   });
@@ -57,8 +62,8 @@ export default function PlayScreen() {
           game={game}
           lastMover={game.lastMover}
           rival={{
-            name: described.name,
-            detail: `${colorName(opposite(playerColor))} · ${described.lead.toLowerCase()}`,
+            name: profile?.name ?? described.name,
+            detail: `${colorName(opposite(playerColor))} · ${profile ? 'their moves, then ' : ''}${described.lead.toLowerCase()}`,
             detailControl: <OpponentPicker />,
             download: opponentDownload,
           }}

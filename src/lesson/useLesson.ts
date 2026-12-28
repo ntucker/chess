@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { haptic } from '@/components/haptics';
 import { useNeedsStockfish } from '@/engine/demand';
 import { type GameStore, useGame, useShownLine } from '@/game/useGame';
+import { useProfile } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { cueActs, guidance } from './guidance';
@@ -106,6 +107,8 @@ export function useLesson(
   });
 
   const acts = useMemo(() => cueActs(view, mode, picking), [view, mode, picking]);
+  // The person who plays; an opened guide that is practised plays its own moves instead.
+  const profile = useProfile(walking ? undefined : settings.profile);
   const rival = useLessonOpponent({
     lesson,
     walk: playedWalk,
@@ -114,6 +117,7 @@ export function useLesson(
     picking,
     marks: played,
     acts,
+    profile,
     replies: !playedThrough,
   });
   const book = useMemo(() => bookMoves(lesson, moves), [lesson, moves]);
@@ -230,6 +234,8 @@ export function useLesson(
   return {
     game,
     opponent,
+    /** The person whose moves the opponent plays, if one does. */
+    profile,
     /** The board's position is where the openings are picked. */
     picking,
     /** Where the board is in the opened guide (`guidePlace`). */

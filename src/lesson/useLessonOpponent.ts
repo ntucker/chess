@@ -1,8 +1,10 @@
 /** Who replies to the learner in a lesson. */
 import { useController } from '@data-client/react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { GameOpponent, GameState } from '@/game/game';
+import { leastMet, profileOpponent } from '@/profile/opponent';
+import type { ProfileGames } from '@/profile/profile';
 import type { MarkedPositions } from '@/progress/progress';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { useSettings } from '@/settings/SettingsProvider';
@@ -20,7 +22,9 @@ import { type ModeState, opponentPlays } from './practice';
  * learner picks the reply (`opponentPlays`, `replies`). In a clean Practice
  * run it steers to lines not yet passed (`marks`), so runs with auto play on
  * can pass every row, not only its most played replies. Through a cue's
- * payoff (`acts`) it plays the line's moves.
+ * payoff (`acts`) it plays the line's moves. Against a person (`profile`)
+ * their own moves come in the guide's place: in Practice each of them in turn
+ * (`leastMet`).
  */
 export function useLessonOpponent({
   lesson,
@@ -30,6 +34,7 @@ export function useLessonOpponent({
   picking,
   marks,
   acts,
+  profile,
   replies,
 }: {
   readonly lesson: Lesson;
@@ -40,6 +45,8 @@ export function useLessonOpponent({
   readonly picking: boolean;
   readonly marks: MarkedPositions;
   readonly acts: Acts | undefined;
+  /** The person who plays, unless the game follows an opened guide. */
+  readonly profile: ProfileGames | undefined;
   /** Whether anybody may reply: not from the end of an imported game. */
   readonly replies: boolean;
 }): GameOpponent | undefined {
@@ -53,12 +60,13 @@ export function useLessonOpponent({
   useWarmOpponent(picking ? undefined : opponent);
   const payoffCue = acts?.payoff === 'playing' ? acts.cue : undefined;
   const payoff = useMemo(() => payoffCue && payoffReplies(payoffCue), [payoffCue]);
+  // For as long as the lesson is open, so its runs meet more of their moves.
+  const [pickLeastMet] = useState(leastMet);
   if (!replies || !opponentPlays(mode.mode, auto, game, picking)) return undefined;
+  const engine = gameOpponent(ctrl, opponent);
+  if (profile && !payoff) {
+    return profileOpponent(profile, engine, mode.mode === 'practice' ? pickLeastMet : undefined);
+  }
   const traps = walk && (() => walkTraps(walk));
-  return lessonOpponent(
-    lesson,
-    opponent,
-    gameOpponent(ctrl, opponent),
-    steering(lesson, marks, mode, traps) ?? payoff,
-  );
+  return lessonOpponent(lesson, opponent, engine, steering(lesson, marks, mode, traps) ?? payoff);
 }

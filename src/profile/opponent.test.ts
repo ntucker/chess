@@ -1,0 +1,102 @@
+import { describe, expect, it, jest } from '@jest/globals';
+
+import type { GameOpponent } from '@/game/game';
+import { type Color, playLine } from '@/game/replay';
+import { keyAfter, uciLine } from '@/lesson/lesson.fixture';
+import { positionHash } from '@/progress/progress';
+
+import { playedAt } from './moves';
+import { leastMet, profileOpponent } from './opponent';
+import { newProfile, type ProfileGame } from './profile';
+
+/** A game of theirs as `side`, from its moves in SAN. */
+function game(side: Color, ...sans: string[]): ProfileGame {
+  const moves = uciLine(...sans);
+  const movedIn = Array.from(playLine(moves), ({ pos, key }) => (pos.turn === side ? key : ''))
+    .slice(0, moves.length)
+    .flatMap((key) => (key ? [positionHash(key)] : []));
+  return { at: 0, side, moves, movedIn };
+}
+const profileOf = (...games: ProfileGame[]) => ({
+  ...newProfile({ site: 'lichess', name: 'Ned' }),
+  games,
+});
+
+function engine(uci = 'h2h3') {
+  const reply = jest.fn(async (_line: readonly string[]) => uci);
+  return { id: 'engine', name: 'Engine', reply } satisfies GameOpponent;
+}
+
+const E4 = uciLine('e4');
+
+describe('playedAt', () => {
+  it('counts their own moves, most played first, a tie by the latest game', () => {
+    const games = [
+      game('black', 'e4', 'd5'),
+      game('black', 'e4', 'c5', 'Nf3', 'd6'),
+      game('black', 'e4', 'c5'),
+      game('black', 'e4', 'e5'),
+      // Theirs as White: 1.e4 is their move, the answer isn't.
+      game('white', 'e4', 'g6'),
+    ];
+    expect(playedAt(games, keyAfter('e4'))).toEqual([
+      { uci: 'c7c5', games: 2 },
+      { uci: 'd7d5', games: 1 },
+      { uci: 'e7e5', games: 1 },
+    ]);
+    expect(playedAt(games, keyAfter())).toEqual([{ uci: 'e2e4', games: 1 }]);
+    expect(playedAt(games, keyAfter('d4'))).toEqual([]);
+  });
+
+  it('knows a position reached by another order of moves', () => {
+    const games = [game('black', 'Nf3', 'd5', 'd4', 'c6')];
+    expect(playedAt(games, keyAfter('d4', 'd5', 'Nf3'))).toEqual([{ uci: 'c7c6', games: 1 }]);
+  });
+
+  it('counts a game once where it comes back to a position, by its first move there', () => {
+    const games = [game('white', 'Nf3', 'Nf6', 'Ng1', 'Ng8', 'e4')];
+    expect(playedAt(games, keyAfter())).toEqual([{ uci: 'g1f3', games: 1 }]);
+  });
+});
+
+describe('profileOpponent', () => {
+  it('plays their most played move, even one played once, then the engine past their games', async () => {
+    const beyond = engine();
+    const ned = profileOpponent(
+      profileOf(game('black', 'e4', 'c5', 'Nf3', 'e6'), game('black', 'e4', 'c5')),
+      beyond,
+    );
+    expect(ned.name).toBe('Ned');
+    expect(await ned.reply(E4)).toBe('c7c5');
+    expect(await ned.reply(uciLine('e4', 'c5', 'Nf3'))).toBe('e7e6');
+    expect(beyond.reply).not.toHaveBeenCalled();
+    expect(await ned.reply(uciLine('d4'))).toBe('h2h3');
+  });
+
+  it('passes over a move that repeats the position while they played another', async () => {
+    const shuffle = ['Nf3', 'Nf6', 'Ng1'];
+    const back = game('black', ...shuffle, 'Ng8');
+    const line = uciLine(...shuffle);
+    const reply = (...games: ProfileGame[]) =>
+      profileOpponent(profileOf(...games), engine()).reply(line);
+    expect(await reply(back, back, game('black', ...shuffle, 'd5'))).toBe('d7d5');
+    expect(await reply(back)).toBe('f6g8');
+  });
+
+  it('meets each of their moves in turn in practice, the most played first', async () => {
+    const games = profileOf(
+      game('black', 'e4', 'e5'),
+      game('black', 'e4', 'c5'),
+      game('black', 'e4', 'c5'),
+    );
+    const pick = leastMet();
+    // A new opponent each render, as a screen makes one, with the pick it keeps.
+    const run = (line: readonly string[]) => profileOpponent(games, engine(), pick).reply(line);
+    const first = [...E4];
+    expect(await run(first)).toBe('c7c5');
+    expect(await run(first)).toBe('c7c5');
+    expect(await run([...E4])).toBe('e7e5');
+    expect(await run([...E4])).toBe('c7c5');
+    expect(await run(uciLine('d4'))).toBe('h2h3');
+  });
+});

@@ -33,6 +33,7 @@ describe('settings', () => {
     expect(chosen).toEqual({ ...DEFAULT_SETTINGS, opponent: 'stockfish' });
     const rated = {
       opponent: 1900,
+      profile: { site: 'chess.com', name: 'Erik' },
       evaluationEngine: 'maia',
       auto: false,
       showMoves: false,

@@ -1,41 +1,18 @@
-import {
-  AsyncBoundary,
-  type EndpointInterface,
-  useController,
-  useDLE,
-  useLoading,
-  useSuspense,
-} from '@data-client/react';
-import { oklch } from '@reactive/silk-core/color';
-import {
-  Input,
-  type InputProps,
-  Pressable,
-  Spinner,
-  Stack,
-  Text,
-  Textarea,
-  useTheme,
-} from '@reactive/silk-native';
+import { useController, useDLE, useSuspense } from '@data-client/react';
+import { Pressable, Stack, Text, Textarea, useTheme } from '@reactive/silk-native';
 import { Link } from 'expo-router';
-import {
-  type ReactNode,
-  use,
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useState,
-} from 'react';
+import { type ReactNode, use, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BrowserOnly } from '@/components/BrowserOnly';
 import { HeaderButton } from '@/components/HeaderButton';
-import { IconActions } from '@/components/IconActions';
 import { usePushUnlessNavigating } from '@/components/navigation';
 import { Page } from '@/components/Page';
 import { textColumn } from '@/components/PageIntro';
 import { PieceGlyph } from '@/components/PieceGlyph';
+import { NameInput, SETTLE_MS } from '@/components/sites/NameInput';
+import { Reason, SiteAnswer } from '@/components/sites/SiteAnswer';
+import { SiteMark } from '@/components/sites/SiteMark';
 import { InfoMark, Tip } from '@/components/Tip';
 import { useSettled } from '@/components/useSettled';
 import { type Color, colorName, opposite } from '@/game/replay';
@@ -48,9 +25,8 @@ import { getAccounts, rememberChesscomName, saveChesscomName } from '@/resources
 import {
   type ChesscomLookup,
   getChesscomGame,
-  getChesscomGames,
   getLichessGame,
-  getLichessGames,
+  PLAYER_GAMES,
 } from '@/resources/imported';
 import { LessonIndexContext } from '@/resources/lesson';
 import { reviewHref } from '@/review/address';
@@ -144,9 +120,6 @@ export function Importer({ initial }: { readonly initial: string }) {
   );
 }
 
-/** How long a lookup stays the same before a site is asked for it. */
-const SETTLE_MS = 800;
-
 /**
  * What `input` asks a site, if anything: the same for a name in any case, or
  * a link with another side, so the answer shown stays, and a new one starts
@@ -160,46 +133,6 @@ function lookupOf(input: ImportInput | undefined, owner: string) {
     return `${input.type}/${input.id}@${owner.toLowerCase()}`;
   }
   return undefined;
-}
-
-/**
- * `site`'s answer to `ask` about `arg`, which `children` read: a spinner
- * while it comes, and why not when it can't, with a press to ask again.
- */
-function SiteAnswer<A>({
-  site,
-  ask,
-  arg,
-  children,
-}: {
-  readonly site: GameSite;
-  readonly ask: EndpointInterface<(arg: A) => Promise<unknown>>;
-  readonly arg: A;
-  readonly children: ReactNode;
-}) {
-  const ctrl = useController();
-  // Asks again before showing the answer: the store keeps a failure a moment
-  // (`errorExpiryLength`), which a remount alone would show again.
-  const Failure = useCallback(
-    ({ error, resetErrorBoundary }: { error: Error; resetErrorBoundary: () => void }) => (
-      <LookupFailure
-        site={site}
-        error={error}
-        retry={() =>
-          ctrl
-            .fetch(ask, arg)
-            .catch(() => {})
-            .finally(resetErrorBoundary)
-        }
-      />
-    ),
-    [ctrl, site, ask, arg],
-  );
-  return (
-    <AsyncBoundary fallback={<Waiting site={site} />} errorComponent={Failure}>
-      {children}
-    </AsyncBoundary>
-  );
 }
 
 /** A lichess game, as the side its link names, else the signed-in player's. */
@@ -330,24 +263,6 @@ const keepable = (typed: string) => {
   return !name || USERNAME.test(name);
 };
 
-/** A box for a player's name, typed as is: no capitals, corrections or spell check. */
-function NameInput(
-  props: Pick<
-    InputProps,
-    'value' | 'onChangeText' | 'onBlur' | 'invalid' | 'placeholder' | 'accessibilityLabel'
-  >,
-) {
-  return (
-    <Input
-      {...props}
-      autoCapitalize="none"
-      autoCorrect={false}
-      spellCheck={false}
-      style={styles.nameField}
-    />
-  );
-}
-
 /** A player's games on each site, each list under its site's mark, side by side where they fit. */
 function PlayerLists({ name }: { readonly name: string }) {
   return (
@@ -358,9 +273,6 @@ function PlayerLists({ name }: { readonly name: string }) {
     </View>
   );
 }
-
-/** Each site's list of a player's games. */
-const PLAYER_GAMES = { lichess: getLichessGames, 'chess.com': getChesscomGames } as const;
 
 /**
  * A player's games on `site`, under its mark and `head`, by default the
@@ -410,60 +322,6 @@ function GameList({
         <GameRow key={game.from ?? index} game={game} side={sideOf(game.players, name)} />
       ))}
     </Stack>
-  );
-}
-
-/** A site's mark: lichess's knight on a light disc, chess.com's pawn on green. */
-function SiteMark({ site }: { readonly site: GameSite }) {
-  const { style, piece } = SITE_MARKS[site];
-  return (
-    <View role="img" aria-label={site} style={[styles.mark, style]}>
-      <PieceGlyph role={piece.role} color={piece.color} size={14} />
-    </View>
-  );
-}
-
-function Waiting({ site }: { readonly site: GameSite }) {
-  return (
-    <View style={styles.waiting}>
-      <Spinner tone="accent" label={`Asking ${site}`} />
-    </View>
-  );
-}
-
-/**
- * Why `site` gave nothing, with a press to `retry`, and a spinner while it
- * asks again, since a site that doesn't answer takes `siteAnswer`'s whole limit.
- */
-function LookupFailure({
-  site,
-  error,
-  retry,
-}: {
-  readonly site: GameSite;
-  readonly error: Error;
-  readonly retry: () => Promise<void>;
-}) {
-  const [askAgain, asking] = useLoading(retry);
-  if (asking) return <Waiting site={site} />;
-  return (
-    <Reason text={error.message}>
-      <IconActions
-        actions={[{ icon: 'refresh', tip: 'Try again', onPress: () => void askAgain() }]}
-      />
-    </Reason>
-  );
-}
-
-/** A line in place of games, saying why there are none. */
-function Reason({ text, children }: { readonly text: string; readonly children?: ReactNode }) {
-  return (
-    <View style={styles.reason}>
-      <Text role="body" tone="secondary" style={styles.reasonText}>
-        {text}
-      </Text>
-      {children}
-    </View>
   );
 }
 
@@ -665,27 +523,6 @@ const COLUMN_MAX = 640;
 /** How narrow a site's list gets before the lists stack. */
 const LIST_MIN = 480;
 
-/** chess.com's green, behind its pawn. */
-const CHESSCOM_GREEN = oklch(0.62, 0.13, 140);
-
-/** How each site's mark looks: its disc, and its piece. */
-const SITE_MARKS: Record<
-  GameSite,
-  {
-    style: { borderRadius: number; backgroundColor: string };
-    piece: { role: 'knight' | 'pawn'; color: Color };
-  }
-> = {
-  lichess: {
-    style: { borderRadius: 9, backgroundColor: pieceColors.white },
-    piece: { role: 'knight', color: 'black' },
-  },
-  'chess.com': {
-    style: { borderRadius: 5, backgroundColor: CHESSCOM_GREEN },
-    piece: { role: 'pawn', color: 'white' },
-  },
-};
-
 /** The row's corners: its face and its focus ring share them. */
 const ROW_RADIUS = 12;
 
@@ -693,7 +530,6 @@ const styles = StyleSheet.create({
   content: { ...textColumn, maxWidth: IMPORT_MAX },
   column: { width: '100%', maxWidth: COLUMN_MAX, gap: 16 },
   owner: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  nameField: { flex: 1, minWidth: 0 },
   lists: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 48, rowGap: 24 },
   // No wider than the import box, when one list fills the page.
   list: { flexGrow: 1, flexShrink: 1, flexBasis: LIST_MIN, minWidth: 0, maxWidth: COLUMN_MAX },
@@ -737,8 +573,4 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 12,
   },
-  mark: { width: 18, height: 18, alignItems: 'center', justifyContent: 'center' },
-  waiting: { alignItems: 'center', paddingVertical: 16 },
-  reason: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, paddingLeft: 12 },
-  reasonText: { flex: 1 },
 });

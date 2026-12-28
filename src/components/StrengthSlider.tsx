@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { describeOpponent, type Opponent, OPPONENT_PRESETS, OPPONENTS } from '@/opponent/opponent';
+import { useProfile } from '@/resources/profiles';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { fonts } from '@/theme/theme';
 
@@ -59,10 +60,13 @@ function aboutOf(opponent: Opponent) {
 
 /** The opponent setting on the strength slider: the bar's picker and a phone's settings sheet. */
 export function OpponentStrength() {
-  const { opponent } = useSettings();
+  const { opponent, profile } = useSettings();
   const dispatch = useSettingsDispatch();
+  // A person plays their own moves first: the strength is only for what comes after them.
+  const beyond = useProfile(profile) !== undefined;
   return (
     <StrengthSlider
+      heading={beyond ? 'Where they have no game' : 'Opponent strength'}
       value={opponent}
       onChoose={(choice) => dispatch({ type: 'chosen', choice: { opponent: choice } })}
     />
@@ -70,6 +74,8 @@ export function OpponentStrength() {
 }
 
 interface StrengthProps {
+  /** What the strength is for, over its name and rating. */
+  readonly heading: string;
   readonly value: Opponent;
   readonly onChoose: (opponent: Opponent) => void;
 }
@@ -85,7 +91,7 @@ interface StrengthProps {
  * resting mouse, the keyboard's focus, or a tap on the heading shows it); on
  * native only the heading is, since a tap on the slider moves its thumb.
  */
-function StrengthSlider({ value, onChoose }: StrengthProps) {
+function StrengthSlider({ heading: title, value, onChoose }: StrengthProps) {
   // The step it opened on, from its mount: the popover and the sheet unmount it as they close.
   const [kept] = useState(value);
   const steps = stepsFor(value, kept);
@@ -98,7 +104,7 @@ function StrengthSlider({ value, onChoose }: StrengthProps) {
   const [hinted, hintText] = useSpokenHint(tip);
   const heading = (
     <View style={styles.heading}>
-      <Eyebrow>Opponent strength</Eyebrow>
+      <Eyebrow>{title}</Eyebrow>
       <View style={styles.readout}>
         <Text role="heading" numberOfLines={1}>
           {preset ?? level}

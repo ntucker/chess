@@ -14,6 +14,7 @@ import { type DownloadFailure, useFullStockfishDownload } from '@/resources/down
 import { useSettings } from '@/settings/SettingsProvider';
 import { OUTDATED_NEEDS } from '@/stockfish/fullFiles';
 
+import { ProfileChoice } from './opponent/ProfileChoice';
 import type { DiscDownload } from './PlayerBar';
 import { OpponentStrength } from './StrengthSlider';
 import { TIPPED_TEXT } from './Tip';
@@ -27,12 +28,17 @@ const WEB = process.env.EXPO_OS === 'web';
  */
 const HOVER_GRACE_MS = 200;
 
-/** How the popover was opened: by pointing at the trigger, or by pressing it (or a key). */
-type Opened = 'hover' | 'pressed';
+/**
+ * How the popover was opened: by pointing at the trigger, or by pressing it
+ * (or a key). One opened by pointing is `held` once a name is typed in it,
+ * so it stays while the pointer is away.
+ */
+type Opened = 'hover' | 'held' | 'pressed';
 
 /**
  * The opponent's step on the difficulty ladder ("1500", "Stockfish") as a
- * control in running text, opening a rating slider with a stop for each step.
+ * control in running text, opening who the opponent plays as (`ProfileChoice`)
+ * and a rating slider with a stop for each step.
  * With a mouse the slider opens as the pointer comes onto the trigger and
  * closes once it has left both; a press or tap keeps it open until a press
  * lands elsewhere. Choosing a stop leaves it open, to try the next one. From
@@ -46,6 +52,7 @@ export function OpponentPicker() {
   // A press (or key) moves focus onto the slider; pointing leaves it on the trigger.
   const focusesSlider = opened === 'pressed';
   const trigger = useRef<ComponentRef<typeof View>>(null);
+  const content = useRef<ComponentRef<typeof View>>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Whether the pointer is over the trigger, and over the popover.
   const over = useRef({ trigger: false, popover: false });
@@ -159,28 +166,39 @@ export function OpponentPicker() {
       >
         <Popover.Content
           // Opens anew when a press takes over from pointing, so focus moves in as on any open.
-          key={opened}
+          key={opened === 'pressed' ? 'pressed' : 'pointed'}
           nativeID={popoverId}
           role="dialog"
-          aria-label="Opponent strength"
+          aria-label="Opponent"
           side="bottom"
           align="start"
           sideOffset={6}
-          // Silk's Popover focuses the slider's thumb as it opens; opened by pointing, it mustn't.
+          ref={content}
+          // Silk's Popover focuses its first control as it opens: the slider's thumb is what the
+          // arrows that opened it go on to move. Opened by pointing, it takes no focus.
           onOpenAutoFocus={(event) => {
-            if (!focusesSlider) event.preventDefault();
+            event.preventDefault();
+            if (focusesSlider) focusSlider(content.current);
           }}
           onPointerEnter={(event) => hoverPopover(event, true)}
           onPointerLeave={(event) => hoverPopover(event, false)}
           onPointerDown={holdWhilePressed}
           style={styles.popover}
         >
+          <ProfileChoice
+            onType={() => setOpened((was) => (was === 'hover' ? 'held' : was))}
+            style={styles.who}
+          />
           <OpponentStrength />
         </Popover.Content>
       </Popover.Root>
     </>
   );
 }
+
+/** Focuses the slider's thumb inside `popover`, a page's element: only the web moves focus into it. */
+const focusSlider = (popover: unknown) =>
+  (popover as HTMLElement | null)?.querySelector<HTMLElement>('[role="slider"]')?.focus();
 
 /**
  * Full Stockfish's download while it runs and is the opponent, for the
@@ -245,4 +263,6 @@ const styles = StyleSheet.create({
   underlined: { textDecorationLine: 'underline' },
   // Room for five ratings to sit apart, and as wide as a 360 px phone allows (Silk keeps 8 px from each edge).
   popover: { width: 344, padding: 6 },
+  // Level with the slider's heading under it.
+  who: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 10 },
 });

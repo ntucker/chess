@@ -2,6 +2,7 @@ import { parseStoredObject, storageKey } from '@/context/storage';
 import { EVALUATION_ENGINES, type EvaluationEngine } from '@/evaluation/evaluation';
 import { type Color, COLORS } from '@/game/replay';
 import { type Opponent, OPPONENTS, RENAMED_OPPONENTS } from '@/opponent/opponent';
+import { parseProfileId, type ProfileId } from '@/profile/profile';
 
 /** The key the settings are saved under. */
 export const SETTINGS_KEY = storageKey('settings');
@@ -16,6 +17,11 @@ export type NotationStyle = (typeof NOTATION_STYLES)[number];
 export interface Settings {
   /** Who plays the other side: a step on the ladder of `Opponent`. */
   readonly opponent: Opponent;
+  /**
+   * The person the opponent plays as, while their games are on the device:
+   * their own moves, then `opponent`'s where they have no game. Undefined is anyone.
+   */
+  readonly profile: ProfileId | undefined;
   /** Who judges positions for the evaluation bar. */
   readonly evaluationEngine: EvaluationEngine;
   /** In a lesson, the opponent replies by itself (auto play); off, the learner picks its move. */
@@ -40,6 +46,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   // Maia at club level.
   opponent: 1500,
+  profile: undefined,
   evaluationEngine: 'stockfish',
   auto: true,
   showMoves: true,
@@ -82,6 +89,7 @@ const BOOLEANS = [true, false] as const;
 export function settingsFrom(stored: StoredSettings): Settings {
   return {
     opponent: oneOf(OPPONENTS, currentOpponentId(stored.opponent)) ?? DEFAULT_SETTINGS.opponent,
+    profile: parseProfileId(stored.profile),
     evaluationEngine:
       oneOf(EVALUATION_ENGINES, stored.evaluationEngine) ?? DEFAULT_SETTINGS.evaluationEngine,
     auto: oneOf(BOOLEANS, stored.auto) ?? DEFAULT_SETTINGS.auto,

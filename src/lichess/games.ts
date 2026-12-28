@@ -3,6 +3,7 @@
  * serves them to anyone, with no token. A failure says why in one line.
  */
 
+import type { Speed } from '@/import/game';
 import { type Failures, siteAnswer } from '@/sites/answer';
 
 import { LICHESS } from './oauth';
@@ -28,6 +29,33 @@ const GAME_FAILURES: Failures = {
 export const lichessPlayerPgn = (name: string, max: number) =>
   lichessPgn(`/api/games/user/${encodeURIComponent(name)}`, PLAYER_FAILURES, {
     max: String(max),
+  });
+
+/** Which of a player's games to ask for, and in what order. */
+export interface GameSpan {
+  readonly max: number;
+  readonly speeds: readonly Speed[];
+  /** Games started at or after this second, oldest first. */
+  readonly since?: number;
+  /** Games started at or before this second, newest first; left out with `since`, the newest. */
+  readonly until?: number;
+}
+
+/**
+ * The lichess player `name`'s games in `span` as PGN, for loading many a page
+ * at a time.
+ *
+ * ```ts
+ * const pgn = await lichessPlayerSpan('erik', { max: 100, speeds: ['blitz'], until: 1700000000 });
+ * ```
+ */
+export const lichessPlayerSpan = (name: string, { max, speeds, since, until }: GameSpan) =>
+  lichessPgn(`/api/games/user/${encodeURIComponent(name)}`, PLAYER_FAILURES, {
+    max: String(max),
+    perfType: speeds.join(),
+    ...(since !== undefined && { since: String(since * 1000), sort: 'dateAsc' }),
+    // lichess counts in milliseconds, so to the end of that second.
+    ...(until !== undefined && { until: String(until * 1000 + 999) }),
   });
 
 const PLAYER_FAILURES: Failures = { missing: 'No lichess player by that name.' };

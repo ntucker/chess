@@ -3,8 +3,9 @@
 // code that touches it: the settings (SettingsProvider), lesson progress
 // (src/resources/progress.ts), the learner's lichess sign-in
 // (src/resources/accounts.ts), a web sign-in waiting for lichess's answer
-// (src/lichess/oauth.ts) and saved set-ups (src/resources/savedSetups.ts) are
-// kept here.
+// (src/lichess/oauth.ts), saved set-ups (src/resources/savedSetups.ts) and the
+// people the learner practises against, with their games
+// (src/resources/profiles.ts), are kept here.
 
 // Pull request previews share the live site's origin, so their builds set a
 // prefix (.github/workflows/web.yml) to keep their own saves.

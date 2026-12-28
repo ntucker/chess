@@ -243,6 +243,7 @@ export function useLessonScreen({
   const stepSources = useStepSources(shipped, band, saved, finder.found);
   const {
     game,
+    profile,
     picking,
     place,
     view,
@@ -435,8 +436,8 @@ export function useLessonScreen({
         ...(played
           ? { name: sideNames(learner, played.players)[rival], detail: colorName(rival) }
           : {
-              name: colorName(rival),
-              detail: `The guide's moves, then ${described.lead.toLowerCase()}`,
+              name: profile?.name ?? colorName(rival),
+              detail: `${profile ? 'Their' : "The guide's"} moves, then ${described.lead.toLowerCase()}`,
             }),
         // A phone's bar has room for the strength alone: its control says how it plays.
         detailWideOnly: true,

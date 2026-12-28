@@ -80,6 +80,9 @@ export const getChesscomGames = new Endpoint(
   },
 );
 
+/** Each site's list of a player's games. */
+export const PLAYER_GAMES = { lichess: getLichessGames, 'chess.com': getChesscomGames } as const;
+
 /** A chess.com game's link (`game`), and a player of it, whose archive holds it. */
 export interface ChesscomLookup {
   readonly game: ChesscomGameId;
