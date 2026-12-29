@@ -21,7 +21,7 @@ import {
 import { findScore, rankBy, setupsBestFirst } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import { setupPayoff, setupTrapped, setupWorth } from '@/opportunity/setups';
-import { append, gamesFrom, type Node, reachIn, walkTo } from '@/opportunity/walk';
+import { append, gamesFrom, likeliestWay, type Node, reachIn, walkTo } from '@/opportunity/walk';
 import { atOnce, type Steps } from '@/slices';
 
 import {
@@ -262,6 +262,12 @@ export function* rankOpportunities(
       ...(!reach && { left: lineLeft(lesson, into) }),
     };
   };
+  const wayInto = (key: PositionKey): readonly LineStep[] | undefined => {
+    const into = walk.into.get(key);
+    // A person's games can get there by a longer way alone, which is then the one to show.
+    if (!into || !counted || walk.played(key) || !counted.reached(key).reach) return into;
+    return counted.wayInto(key);
+  };
   const ahead: TrapsAhead = counted
     ? { traps: new Set(walk.into.keys()), odds: counted.odds }
     : NONE.ahead;
@@ -277,7 +283,7 @@ export function* rankOpportunities(
   const setups: SetupOpportunity[] = [];
   for (const [key, cues] of atSetup) {
     yield;
-    const into = walk.into.get(key);
+    const into = wayInto(key);
     if (!into) continue;
     // At the set-up itself, the board's last move entered it.
     const before =
@@ -297,7 +303,7 @@ export function* rankOpportunities(
   for (const mark of marks) {
     yield;
     const { key, move } = mark;
-    const into = walk.into.get(key);
+    const into = wayInto(key);
     if (!into || setupRows.has(key)) continue;
     const cue = cueAt(lesson, band, mark);
     const gain = band === undefined ? undefined : move.mistake?.gain?.[band];
@@ -634,13 +640,16 @@ interface Walk {
   readonly start: PositionKey;
   readonly moves: readonly (OddsMove & WalkShare)[];
   readonly plies: number;
+  /** The line into each position wanted: of those with fewest moves, the one games play most often. */
   readonly into: ReturnType<typeof stepsInto>;
+  /** Whether any game plays the line into a position reached. */
+  readonly played: (key: PositionKey) => boolean;
 }
 
 /**
  * The guide's levels (`levelsTo`) weighed in `band`: the moves games play
  * (`gamesFrom`), each with the opponent's share, and the line into each of
- * `wanted`: of the lines with fewest moves, the one games play most often. A step for each level.
+ * `wanted`. A step for each level.
  */
 function* weighGuide(
   lesson: Lesson,
@@ -683,6 +692,7 @@ function* weighGuide(
     moves,
     plies: DETOUR * depth,
     into: stepsInto(reached, wanted),
+    played: (key) => !!reached.get(key)?.odds,
   };
 }
 
@@ -706,7 +716,8 @@ function* countGames({ start, moves, plies }: Walk) {
   yield;
   const reached = reachIn(games);
   yield;
-  return { reached, odds: trapOdds(unguessed) };
+  const wayInto = (key: PositionKey) => likeliestWay(games, key);
+  return { reached, wayInto, odds: trapOdds(unguessed) };
 }
 
 /** What a list calls the trap `move`, a marked mistake at `key`, falls into: its set-up's name, its own, or else the move ("Bg5?"). */

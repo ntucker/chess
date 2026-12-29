@@ -5,7 +5,7 @@
 import type { Chess } from 'chessops/chess';
 import { parseUci } from 'chessops/util';
 
-import { type MoveLoss, moveLoss } from '@/analysis/quality';
+import { type MoveLoss, moveLoss, ROUNDING } from '@/analysis/quality';
 import { type Analysis, type FinalAnalysis, isFinal } from '@/evaluation/evaluation';
 import {
   afterMove,
@@ -705,6 +705,38 @@ export function steeredChances<M extends Move>(
     if (chance) chances.set(places[i], chance);
   }
   return { chanceAt, worth };
+}
+
+/**
+ * The moves games play most often from the start of `places` (`gamesFrom`) to
+ * `target`, the punishing side's counting as always played; of ways as often
+ * played, a shortest. None where no game gets there. Read from the last place
+ * back, as `steeredChances` is.
+ */
+export function likeliestWay<M extends Move>(
+  places: readonly Place<M>[],
+  target: PositionKey,
+): readonly M[] | undefined {
+  const ways = new Map<Place<M>, { odds: number; length: number; step: Step<M> }>();
+  for (let i = places.length - 1; i >= 0; i--) {
+    for (const step of places[i].steps) {
+      const { move, to } = step;
+      const rest = move.to === target ? { odds: 1, length: 0 } : ways.get(to);
+      if (!rest || !move.share) continue;
+      const odds = move.share * rest.odds;
+      const length = rest.length + 1;
+      const best = ways.get(places[i]);
+      const more = odds - (best?.odds ?? 0);
+      if (!best || more > ROUNDING || (more > -ROUNDING && length < best.length))
+        ways.set(places[i], { odds, length, step });
+    }
+  }
+  const moves: M[] = [];
+  for (let way = ways.get(places[0]); way; way = ways.get(way.step.to)) {
+    moves.push(way.step.move);
+    if (way.step.move.to === target) return moves;
+  }
+  return undefined;
 }
 
 /**
