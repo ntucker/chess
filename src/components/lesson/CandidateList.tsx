@@ -234,7 +234,7 @@ export function CandidateList({
             ofGames={ofGames}
             level={level}
             shareSlot={shareSlot}
-            compared={rated !== undefined}
+            compared={theirs !== undefined}
             countWidth={countWidth}
             shareTip={rowTip(tip)}
             playable={playable}
@@ -339,7 +339,7 @@ const tabOut = (onTabOut?: () => void) => (event: unknown) => {
 /** What a row says of its move (`describeRow`), with the move's share of the games, when worth showing. */
 interface RowFacts extends CountedShare {
   readonly candidate: Candidate;
-  /** The list compares a person's shares with their level's (`level`), so every bar is drawn, and every row spoken, for that. */
+  /** The list compares a person's shares with their level's (`level`), so every bar is drawn, and every row spoken, for that: also before the level's arrive, so a tick moves nothing. */
   readonly compared: boolean;
   /** One of Stockfish's moves listed after the guide's: marked as its top move. */
   readonly topEngine: boolean;

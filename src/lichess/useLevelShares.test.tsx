@@ -99,16 +99,25 @@ describe('useLevelShares', () => {
     expect(mockShares).not.toHaveBeenCalled();
   });
 
-  it("shows none of one position's shares at the next, whichever answers last", async () => {
-    signIn(undefined);
-    const answer: ((shares: typeof MAIA) => void)[] = [];
-    mockShares.mockImplementation(() => new Promise((resolve) => answer.push(resolve)));
-    await render();
-    await render({ line: LINE.slice(0, -1) });
-    expect(shown()).toBeUndefined();
-    const next = { f2f4: 0.2, g1f3: 0.8 };
-    await act(async () => answer[1](next));
-    await act(async () => answer[0](MAIA));
-    expect(shown()).toEqual({ ...FROM_MAIA, shares: next });
-  });
+  const NEXT = { f2f4: 0.2, g1f3: 0.8 };
+  const FROM_NEXT = { ...FROM_MAIA, shares: NEXT };
+
+  it.each([
+    ['first', [0, 1], [undefined, FROM_NEXT]],
+    ['last', [1, 0], [FROM_NEXT, FROM_NEXT]],
+  ])(
+    "shows none of one position's shares at the next when it answers %s",
+    async (_case, order, expected) => {
+      signIn(undefined);
+      const answer: ((shares: typeof MAIA) => void)[] = [];
+      mockShares.mockImplementation(() => new Promise((resolve) => answer.push(resolve)));
+      await render();
+      await render({ line: LINE.slice(0, -1) });
+      expect(shown()).toBeUndefined();
+      for (const [step, position] of order.entries()) {
+        await act(async () => answer[position]([MAIA, NEXT][position]));
+        expect(shown()).toEqual(expected[step]);
+      }
+    },
+  );
 });

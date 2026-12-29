@@ -169,7 +169,11 @@ describe('a person’s games', () => {
       [0, 9],
     ]);
     expect(headingTip).toBe('How often Ned played each move, in their 9 games from here.');
-    expect(rows.map(({ shareTip }) => shareTip)).toEqual([headingTip, undefined, undefined]);
+    expect(rows.map(({ shareTip }) => shareTip)).toEqual([
+      'Played in 8 of their 9 games',
+      'Played in 1 of their 9 games',
+      'Played in none of their 9 games',
+    ]);
   });
 
   describe('beside what players at their level do', () => {

@@ -20,7 +20,7 @@ interface SharedRow extends CountedShare {
   readonly candidate: Candidate;
   /**
    * Whose games it counts, on the first row of each source: on every row it would repeat to
-   * screen readers. In a list that compares (`rated`), every row's own numbers instead.
+   * screen readers. Against a person (`theirs`), every row's own numbers instead.
    */
   readonly shareTip: string | undefined;
   /** Beside a person's games, how often players at their level play it, from 0 to 1. */
@@ -85,7 +85,6 @@ function theirShares(
   rows: readonly Candidate[],
   { name, games: ofGames, rated, level }: TheirGames,
 ) {
-  const tip = `How often ${name} played each move, in ${theirGamesText(ofGames)} from here.`;
   const shown = rows.map((candidate) => {
     // A row they are counted in holds their share, so its level's is only `atLevel`.
     const [share, atLevel] =
@@ -101,11 +100,10 @@ function theirShares(
       shareTip: comparedText(played, atLevel, rated),
     };
   });
+  const tip = `How often ${name} played each move, in ${theirGamesText(ofGames)} from here.`;
   const compares = shown.some((row) => row.level !== undefined);
   return {
-    rows: compares
-      ? shown
-      : shown.map((row, n) => ({ ...row, shareTip: n === 0 ? tip : undefined })),
+    rows: shown,
     headingTip: compares ? `${tip} The ticks: how often players at their level do.` : tip,
     /** Whose games the ticks count, for the list's key. */
     rated: compares ? rated : undefined,
