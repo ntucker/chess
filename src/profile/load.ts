@@ -168,8 +168,8 @@ function monthStart(month: string) {
 /**
  * The games of `pgns`, one each, by when each started, with what practising against
  * `player` needs of it, unless it doesn't count: another pace, a variant, no
- * move of theirs, or neither player theirs. For `inSlices`,
- * since replaying a page's games takes a phone a while.
+ * move of theirs, or neither player theirs. A step for each, since replaying
+ * a page's games takes a phone a while.
  */
 function* readGames(
   pgns: readonly string[],

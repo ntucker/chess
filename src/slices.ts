@@ -13,7 +13,7 @@ export function atOnce<Result>(work: Steps<Result>): Result {
   }
 }
 
-/** What `work` comes to, its steps done a slice at a time between frames. */
+/** What `work` comes to, its steps done a slice at a time between frames; a step longer than a slice isn't cut. */
 export async function inSlices<Result>(work: Steps<Result>): Promise<Result> {
   let until = performance.now() + SLICE_MS;
   for (;;) {

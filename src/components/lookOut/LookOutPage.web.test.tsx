@@ -695,6 +695,29 @@ describe('traps opponents could set', () => {
     await act(async () => jest.advanceTimersByTimeAsync(1000));
     expect(host.textContent).toContain('Pin that backfires');
   });
+
+  it('shows what lessons that had failed bring only once all have answered', async () => {
+    const SCANDINAVIAN = readShippedLesson('scandinavian');
+    const offline = new Error('offline');
+    jest
+      .spyOn(LESSONS, 'stafford')
+      .mockResolvedValue({ default: STAFFORD })
+      .mockRejectedValueOnce(offline);
+    let loaded!: (lesson: { default: typeof SCANDINAVIAN }) => void;
+    jest
+      .spyOn(LESSONS, 'scandinavian')
+      .mockReturnValue(new Promise((resolve) => (loaded = resolve)))
+      .mockRejectedValueOnce(offline);
+    await open({}, times(2, TRAPPED), lessonIndex([STAFFORD, SCANDINAVIAN]));
+    await act(async () => button(/Try again/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).toContain('1 opening left to look through');
+    expect(host.textContent).not.toContain('Pin that backfires');
+    await act(async () => loaded({ default: SCANDINAVIAN }));
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).not.toContain('left to look through');
+    expect(host.textContent).toContain('Pin that backfires');
+  });
 });
 
 it('takes their games off the device', async () => {

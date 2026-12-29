@@ -20,13 +20,16 @@ interface OwnTrapsAsk {
 
 /**
  * The traps of a lesson that could be set for a learner (`ownTraps`). It
- * reads the lesson past the store, which would keep it: a dozen of them, each
- * some megabytes, is more than a phone has room for.
+ * reads the lesson past the store, which would keep it: a page asks a dozen,
+ * each some megabytes, which is more than a phone has room for.
  */
 const getOwnTraps = new Endpoint(
   async ({ lesson, profile: { site, games } }: OwnTrapsAsk) => {
     const level = levelFor(site, profileRating(games)) ?? DEFAULT_SETTINGS.opponent;
-    return inSlices(ownTraps(await readLessonFile(lesson), games, level));
+    // A copy, since what is worked out from a lesson is kept as long as its object, and a browser
+    // keeps the file's for good.
+    const read = { ...(await readLessonFile(lesson)) };
+    return inSlices(ownTraps(read, games, level));
   },
   {
     name: 'getOwnTraps',
@@ -48,32 +51,30 @@ export function useOwnTraps(profile: Profile) {
   const state = useHeldState();
   const index = use(LessonIndexContext);
   // Kept by hand: each depth of a search on the page renders this again.
-  const against = useMemo(
-    () => ({ profile, lessons: lessonsAgainst(index, profile.games) }),
-    [index, profile],
-  );
-  const lookThrough = ({ profile, lessons }: typeof against) => {
-    const traps: OwnTrap[] = [];
-    const waiting: OwnTrapsAsk[] = [];
-    const failed: Failure[] = [];
-    for (const lesson of lessons) {
-      const ask = { lesson, profile };
-      const found = ctrl.getResponse(getOwnTraps, ask, state).data;
-      const error = found ? undefined : ctrl.getError(getOwnTraps, ask, state);
-      if (found) traps.push(...found);
-      else if (error) failed.push({ error, retry: () => ctrl.invalidate(getOwnTraps, ask) });
-      else waiting.push(ask);
-    }
-    return { traps, waiting, failed };
-  };
-  const { waiting, failed } = lookThrough(against);
+  const lessons = useMemo(() => lessonsAgainst(index, profile.games), [index, profile]);
+  const traps: OwnTrap[] = [];
+  const waiting: OwnTrapsAsk[] = [];
+  const failed: Failure[] = [];
+  for (const lesson of lessons) {
+    const ask = { lesson, profile };
+    const found = ctrl.getResponse(getOwnTraps, ask, state).data;
+    const error = found ? undefined : ctrl.getError(getOwnTraps, ask, state);
+    if (found) traps.push(...found);
+    else if (error) failed.push({ error, retry: () => ctrl.invalidate(getOwnTraps, ask) });
+    else waiting.push(ask);
+  }
   useDLE(getOwnTraps, waiting[0] ?? null);
 
-  // The last games every lesson was looked through for.
-  const [whole, setWhole] = useState<typeof against>();
-  if (!waiting.length && whole !== against) setWhole(against);
+  // What the last look through every lesson found; one that had failed may answer when asked again.
+  const [whole, setWhole] = useState<{
+    readonly profile: Profile;
+    readonly failed: number;
+    readonly traps: readonly OwnTrap[];
+  }>();
+  if (!waiting.length && (whole?.profile !== profile || whole.failed !== failed.length))
+    setWhole({ profile, failed: failed.length, traps: worstTraps(traps) });
   return {
-    traps: worstTraps(whole ? lookThrough(whole).traps : []),
+    traps: whole?.traps ?? [],
     /** How many openings are still to be looked through. */
     left: waiting.length,
     /** Why some could not be, if any. */

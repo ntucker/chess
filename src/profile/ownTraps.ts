@@ -7,7 +7,7 @@
 import { type Color, moverAt, opposite } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { type LessonIndex, startsWith } from '@/lesson/openings';
-import { type MistakeCue, rankOpportunities } from '@/lesson/opportunities';
+import { rankOpportunities } from '@/lesson/opportunities';
 import { lineKeys, opponentBand } from '@/lesson/select';
 import type { Opponent } from '@/opponent/opponent';
 import type { Steps } from '@/slices';
@@ -18,8 +18,7 @@ import type { ProfileGame } from './profile';
 
 /** A trap opponents could set for the learner. */
 export interface OwnTrap {
-  /** The lesson that teaches it, and the trap's name in it. */
-  readonly lesson: string;
+  /** Its name in the lesson that teaches it. */
   readonly name: string | undefined;
   /** The learner's side. */
   readonly side: Color;
@@ -48,22 +47,15 @@ const MET_OFTEN = 0.2;
 /** The least a trap costs a game to be worth looking out for. */
 const LEAST_COST = 0.004;
 
-/** The lessons whose opening an opponent can get against them, by their `games`, the easiest first. */
+/** The lessons whose opening an opponent can get against them, by their `games`. */
 export function lessonsAgainst<Id extends string>(
   index: LessonIndex<Id>,
   games: readonly ProfileGame[],
 ): readonly Id[] {
-  return (Object.keys(index) as Id[])
-    .map((id) => {
-      const { side, lines } = index[id];
-      return {
-        id,
-        chance: Math.max(0, ...lines.map(({ moves }) => chanceOf(games, opposite(side), moves))),
-      };
-    })
-    .filter(({ chance }) => chance >= MET_OFTEN)
-    .sort((a, b) => b.chance - a.chance)
-    .map(({ id }) => id);
+  return (Object.keys(index) as Id[]).filter((id) => {
+    const { side, lines } = index[id];
+    return lines.some(({ moves }) => chanceOf(games, opposite(side), moves) >= MET_OFTEN);
+  });
 }
 
 /** How often they play their own moves of `line` as `side`, by `games`; 0 where they were never asked. */
@@ -96,14 +88,13 @@ export function* ownTraps(
     if (!score || !reach || !trapped || score < LEAST_COST) return [];
     const here = playedAt(games, key);
     const own = playedAlong(games, side, line);
-    const mistake = cues.reduce((a, b) => (shownShare(b) > shownShare(a) ? b : a)).move.uci;
     return [
       {
-        lesson: lesson.id,
         name: lesson.positions[key].setup?.name,
         side,
         line,
-        mistake,
+        // The likeliest comes first.
+        mistake: cues[0].move.uci,
         reach,
         trapped,
         met: gamesIn(here),
@@ -115,8 +106,6 @@ export function* ownTraps(
     ];
   });
 }
-
-const shownShare = ({ share = 0 }: MistakeCue) => share;
 
 /** How many traps the page names. */
 const MOST_TRAPS = 6;

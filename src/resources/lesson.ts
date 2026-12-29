@@ -101,7 +101,11 @@ export const getLessons = new Endpoint(
 /** Each lesson's file, read once, so both endpoints answer with one object. */
 const loadLesson = loadOnce(readLessonFile);
 
-/** `id`'s lesson, read anew and kept nowhere, for a page that asks many: `getLesson` keeps what it reads. */
+/**
+ * `id`'s lesson, for a page that asks many: `getLesson` keeps what it reads.
+ * Android reads the file anew each time. On the web it is a module, so the
+ * browser keeps it and gives the same object again.
+ */
 export async function readLessonFile(id: LessonId): Promise<Lesson> {
   return readLesson(await fileData(LESSONS[id]));
 }

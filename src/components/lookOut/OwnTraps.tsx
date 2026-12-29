@@ -32,7 +32,7 @@ export function OwnTraps({ profile }: { readonly profile: Profile }) {
       none="None: your moves rarely lead to a trap the app's lessons teach."
     >
       {traps.map((trap) => (
-        <OwnTrapCard key={`${trap.lesson} ${trap.line.join(' ')}`} trap={trap} />
+        <OwnTrapCard key={trap.line.join(' ')} trap={trap} />
       ))}
     </FoundList>
   );
@@ -40,7 +40,6 @@ export function OwnTraps({ profile }: { readonly profile: Profile }) {
 
 function OwnTrapCard({ trap }: { readonly trap: OwnTrap }) {
   const { line, side, mistake, name, reach, trapped, met, fell, knownPlies, oncePly } = trap;
-  const rival = colorName(opposite(side));
   return (
     <LookOutCard
       line={line}
@@ -76,6 +75,7 @@ function OwnTrapCard({ trap }: { readonly trap: OwnTrap }) {
 
   /** What the reach counts, and how far it is the learner's own games. */
   function reachTip() {
+    const rival = colorName(opposite(side));
     const counts = `How often your moves lead here while ${rival} plays for the trap.`;
     return knownPlies === line.length
       ? counts
