@@ -14,7 +14,7 @@ import { stopTraining, trainOn, type TrainingRun, useTrainingRun } from '@/resou
 import { negated, touchPadding, touchTarget } from '@/theme/touch';
 import { plural } from '@/words';
 
-import { ACTION_ICON, PersonAction } from './PersonAction';
+import { ACTION_ICON, ACTION_WIDTH, PersonAction } from './PersonAction';
 
 /**
  * Trains the guesses at a person's moves on their games, at a press: how far
@@ -159,9 +159,6 @@ function whyWait({ name, accounts, games }: PersonProfile, other: string | undef
     return `Takes at least ${FEWEST_GAMES} games to learn from. ${name} has ${games.length}.`;
   return undefined;
 }
-
-/** With a mouse; a finger's is `touchTarget`. */
-const ACTION_WIDTH = 36;
 
 const styles = StyleSheet.create({
   lines: { gap: 8 },

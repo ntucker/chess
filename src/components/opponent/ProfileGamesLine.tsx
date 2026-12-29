@@ -39,7 +39,7 @@ import { useFontScale } from '@/theme/Narrow';
 import { TOUCH_TARGET, touchOverlap } from '@/theme/touch';
 import { listed, plural } from '@/words';
 
-import { ACTION_ICON, PersonAction } from './PersonAction';
+import { ACTION_ICON, ACTION_WIDTH, PersonAction } from './PersonAction';
 import { SpeedChoice } from './SpeedChoice';
 
 /**
@@ -254,8 +254,6 @@ function gamesTip({
 const ACCOUNT_WIDTH = 160;
 /** The line's least height. */
 const LINE = 36;
-/** The least width of each button beside the accounts: a finger's target takes more where there is some. */
-const ACTION_WIDTH = 36;
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, minHeight: LINE },
