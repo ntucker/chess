@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { accountNames, ownNames } from '@/accounts/accounts';
 import { BrowserOnly } from '@/components/BrowserOnly';
 import { Eyebrow } from '@/components/Eyebrow';
-import { HeaderButton } from '@/components/HeaderButton';
+import { buttonOverlap, HeaderButton } from '@/components/HeaderButton';
 import { PersonChip, PersonChips } from '@/components/opponent/PersonChips';
 import { ProfileGamesLine } from '@/components/opponent/ProfileGamesLine';
 import { ProfileSearch } from '@/components/opponent/ProfileSearch';
@@ -131,7 +131,7 @@ export function LookOut({ name }: { readonly name?: string }) {
             <Tip tip="Look at the games of another of your names, on lichess or chess.com.">
               <HeaderButton
                 icon={searching ? 'close' : 'search'}
-                iconSize={18}
+                iconSize={SEARCH_ICON}
                 style={styles.button}
                 accessibilityRole="button"
                 accessibilityLabel={searching ? 'Stop looking for a name' : 'Look for another name'}
@@ -226,14 +226,24 @@ function List({ heading, children }: { readonly heading: string; readonly childr
 const PAGE_MAX = 1120;
 /** How narrow a list gets before the two stack. */
 const LIST_MIN = 440;
+const SEARCH_ICON = 18;
 
 const styles = StyleSheet.create({
   content: { ...textColumn, maxWidth: PAGE_MAX, gap: 28 },
   whose: { width: '100%', maxWidth: 520 },
-  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  heading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   // Reversed: side by side, the moves that cost them are on the left.
   lists: { flexDirection: 'row-reverse', flexWrap: 'wrap', columnGap: 48, rowGap: 32 },
   list: { flexGrow: 1, flexShrink: 1, flexBasis: LIST_MIN, minWidth: 0 },
   names: { flex: 1, minWidth: 0 },
-  button: { minWidth: touchTarget, minHeight: touchTarget },
+  button: {
+    minWidth: touchTarget,
+    minHeight: touchTarget,
+    marginRight: buttonOverlap(SEARCH_ICON),
+  },
 });
