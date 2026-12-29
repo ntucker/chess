@@ -77,14 +77,17 @@ describe('shipped lessons', () => {
     expect(checkLesson(lesson)).toEqual([]);
   });
 
-  it.each(shippedIds)('%s counts or estimates every reply of the opponent, in each band', (id) => {
-    // A position with neither says nothing of how often a trap further on comes up.
-    const { positions, side } = readShippedLesson(id);
-    const uncounted = Object.entries(positions)
-      .filter(([key, { moves }]) => moves.length && parsePosition(key)?.turn !== side)
-      .filter(([, entry]) => !RATING_BANDS.every((_, band) => measuredIn(entry, band)));
-    expect(uncounted.map(([key]) => key)).toEqual([]);
-  });
+  it.each(shippedIds)(
+    '%s counts or estimates the replies at every position where the opponent moves, in each band',
+    (id) => {
+      // A position with neither says nothing of how often a trap further on comes up.
+      const { positions, side } = readShippedLesson(id);
+      const uncounted = Object.entries(positions)
+        .filter(([key, { moves }]) => moves.length && parsePosition(key)?.turn !== side)
+        .filter(([, entry]) => !RATING_BANDS.every((_, band) => measuredIn(entry, band)));
+      expect(uncounted.map(([key]) => key)).toEqual([]);
+    },
+  );
 
   it.each(shippedIds)('%s measures every trap: its cost, and its set-up or its gain', (id) => {
     // The importer measures every mark, a study's trap or a find: its set-up in each band (piece M),
