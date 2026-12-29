@@ -815,8 +815,9 @@ const openingFrom = <Id extends string>(path: GuidePath<Id>, ply: number): Id | 
 
 /** The first ply from `ply` on where no opening is picked any more; none where `path` ends before. */
 export function pickedFrom({ steps }: GuidePath, ply: number): number | undefined {
-  const picked = steps.findIndex(({ picking }, n) => n >= ply && !picking);
-  return picked === -1 ? undefined : picked;
+  let picked = ply;
+  while (steps[picked]?.picking) picked++;
+  return picked < steps.length ? picked : undefined;
 }
 
 /**

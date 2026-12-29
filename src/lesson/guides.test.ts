@@ -604,10 +604,11 @@ describe('the shipped guides', () => {
   // The orders are the ones a game left a guide's positions by, to end another's line or play a
   // move none has, and came back at a position the table of guides doesn't list.
   it.each<[Color, string, string, string]>([
-    ['black', 'french', 'e4 e6 d4 c5 e5 d5 Nf3', 'Nc6'],
+    ['black', 'french', 'e4 e6 d4 c5 e5 d5 Nf3', 'cxd4'],
     ['black', 'french', 'e4 e6 d4 c5 Nc3 d5 Bd3 Nf6', 'exd5'],
     ['black', 'caro-kann', 'e4 c6 d3 d5 Nf3 c5 e5 e6 d4 Bd6 dxc5 Bxc5 Bd3', 'Ne7'],
     ['black', 'french', 'e4 e6 d4 d5 e5 c5 Nf3 Bd6 dxc5 Bxc5 Qd3 Bf8 Qd4', 'Nc6'],
+    ['white', 'italian', 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 Nb8 Ng1 exd4 Nf3 Nc6', 'cxd4'],
     ['white', 'london', 'd4 d5 c4 Nf6 Nf3 Nc6 Nc3 Bf5 Bf4 dxc4 e4 Bg6', 'd5'],
     ['white', 'london', 'd4 d5 Nc3 Nf6 Bf4 c5 e3', 'cxd4'],
   ])("list %s's moves of the %s again after %s, with %s", (side, id, sans, next) => {
@@ -615,9 +616,13 @@ describe('the shipped guides', () => {
     const through = shippedGuides(side, line);
     const { candidates, learnerToMove, place } = viewOf(through, line);
     expect(place).toBe('inside');
-    expect(candidates.map(({ san }) => san)).toContain(next);
+    const row = candidates.find(({ san }) => san === next);
+    expect(row).toBeDefined();
     expect(shownLesson(through, line.length)!.id).toBe(id);
-    expect(bookMovesAt(through, line.length).size > 0).toBe(learnerToMove);
+    // Only the learner's moves are recommended.
+    expect(bookMovesAt(through, line.length).get(row!.move.uci)).toBe(
+      learnerToMove ? 'book' : undefined,
+    );
   });
 
   it('name the guide a game is in through the moves none of them has', () => {
@@ -626,6 +631,26 @@ describe('the shipped guides', () => {
     expect([5, 6, 7, 8].map((ply) => shownLesson(through, ply)!.id)).toEqual(
       Array<string>(4).fill('london'),
     );
+  });
+
+  it('show and credit what a guide says of the move that ends its line as the opening is picked', () => {
+    // The Albin's line ends with 2...Nf6, where the Anti-London goes on.
+    const shown = (...sans: string[]) => {
+      const line = uciLine(...sans);
+      const through = shippedGuides('black', line);
+      const noted = viewOf(through, line).notes.map(({ lesson }) => lesson.id);
+      const credits = creditsAt(through, line.length);
+      const [own] = LESSONS.albin.sources;
+      return {
+        noted: noted.includes('albin'),
+        credited: credits.some(({ url }) => url === own.url),
+        opening: shownLesson(through, line.length)!.id,
+      };
+    };
+    const opening = 'anti-london';
+    expect(shown('d4', 'd5', 'Nf3', 'Nf6')).toEqual({ noted: true, credited: true, opening });
+    // The Albin has no 1...Nf6 to say anything of.
+    expect(shown('d4', 'Nf6', 'Nf3', 'd5')).toEqual({ noted: false, credited: false, opening });
   });
 
   it('end no line of a guide that lacks the move to its end, wherever the game goes on', () => {

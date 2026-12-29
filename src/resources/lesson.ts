@@ -111,9 +111,9 @@ export const SHARED: Record<Color, FileImport> = {
 };
 
 /**
- * What `side`'s guides say of the positions several of them have, or where
- * the opening is picked (src/lesson/shared.ts): there, every guide's moves
- * without loading their lessons. Ships and loads as a lesson does.
+ * What `side`'s guides say of the positions several of them have moves for
+ * (src/lesson/shared.ts): there, every guide's moves without loading their
+ * lessons. Ships and loads as a lesson does.
  *
  * ```ts
  * const shared = useSuspense(getShared, 'white');

@@ -505,12 +505,14 @@ describe('playedGuides', () => {
     const ids = ['boden-kieseritzky', 'italian'];
     const { played } = throughWith(saved, ids, shared);
     expect(guidesAt(played, shared.length).map(({ id }) => id)).toEqual(ids.toReversed());
-    // Its line ends with the set-up's answer now, not where its guide did.
+    // 3...Nc6 no longer ends its line, as the set-up goes on there: 4.Ng5 does, and so does the
+    // set-up's answer.
     const { played: before, ended } = throughWith(saved, ids, shared.slice(0, 6));
     expect(ended).toEqual([]);
     const { key } = played.path.steps[6];
     expect(goesOnIn(gameGuides(LESSON_INDEX, before.path), 5, key, ids[0])).toBe('Italian Game');
     expect(goesOnIn(before, 5, key, ids[0])).toBeUndefined();
+    expect(throughWith(saved, ids, shared).ended).toEqual(['boden-kieseritzky']);
     expect(throughWith(saved, ids, [...shared, 'h6', 'Nxf7']).ended).toEqual(['boden-kieseritzky']);
   });
 
