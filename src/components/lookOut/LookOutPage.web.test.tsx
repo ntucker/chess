@@ -28,11 +28,10 @@ import {
   LessonIndexContext,
   SHARED,
 } from '@/resources/lesson';
-import { ProfilesSync } from '@/resources/profiles';
+import { Profile, ProfilesSync } from '@/resources/profiles';
 import { AnalysisManager } from '@/resources/analysis';
 import { signOutLichess } from '@/resources/accounts';
 import { keepJudgements } from '@/resources/judgements';
-import { Profile } from '@/resources/profiles';
 import { reviewHref } from '@/review/address';
 import { ProfileLoader } from '@/components/opponent/ProfileLoader';
 import { SETTINGS_KEY } from '@/settings/settings';
