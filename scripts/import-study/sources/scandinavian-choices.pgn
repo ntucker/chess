@@ -43,7 +43,7 @@
 [Annotator "Notes: Opening Night, from Stockfish 19"]
 [Result "*"]
 
-1. e4 d5 2. exd5 Nf6 3. c4 c6 { Choice guide: choose this for the sound game. If White takes on c6, your knight takes back and Black's quick development is worth more than the pawn. Otherwise you take on d5 and are level in material. Risk level: low. } 4. dxc6 *
+1. e4 d5 2. exd5 Nf6 3. c4 c6 { Choice guide: choose this for the sound game. If White takes on c6, your knight takes back and Black's quick development is worth more than the pawn. After 4.Nc3 you take on d5, and after 4.d6 you take on d6: both leave material level. Risk level: low. } 4. dxc6 *
 
 
 [Event "Scandinavian: Black's early choices"]

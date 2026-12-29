@@ -155,6 +155,28 @@ describe('convertChapters', () => {
     });
   });
 
+  it('credits an answer to the writer it names over the model asked', async () => {
+    const { ask } = fakeAsk({
+      [MODELS.convert]: {
+        Be2: [{ about: 'move', text: 'White gets ready to castle.', ideas: [] }],
+      },
+    });
+    const corrected: Ask<Comment> = async (...question) =>
+      new Map(
+        [...(await ask(...question))].map(([id, answer]) => [
+          id,
+          { ...answer, model: 'gpt-6.3-astra' },
+        ]),
+      );
+    const {
+      extracted: [chapter],
+    } = await convertChapters(extracted, corrected);
+    expect(notesOn(chapter, 'Be2')[0]).toMatchObject({
+      text: 'White gets ready to castle.',
+      model: 'gpt-6.3-astra',
+    });
+  });
+
   describe('a note written in notation', () => {
     const notation: AnswerNote[] = [
       { about: 'move', text: 'You follow up with e6 Nf3 c5 Be2 next.', ideas: [] },

@@ -226,7 +226,7 @@ const KITSUNE_EVANS = {
   },
 } as const;
 
-/** Bosburp's Scandinavian traps, for both sides: the Leonhardt Gambit lesson reads White's, the Scandinavian all. */
+/** Bosburp's Scandinavian traps: the Leonhardt Gambit lesson reads White's in that gambit, the Scandinavian some of Black's (`BOSBURP_BLACK_TRAPS`). */
 const BOSBURP_SCANDINAVIAN = {
   study: 'g29gizvW',
   credit: {
