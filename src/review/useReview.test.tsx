@@ -405,7 +405,9 @@ describe('useReview', () => {
       await controllers[0].fetch(saveSetup, { lesson: 'stafford', setup });
     });
     const { list } = reviews.at(-1)!.guideList!;
-    expect(list.steps?.get(moves[6])).toMatchObject({ share: 0.05, sharedBy: setup.source });
+    expect(list.steps?.get(moves[6])).toMatchObject({
+      among: [{ share: 0.05, sharedBy: setup.source }],
+    });
     expect([...list.opportunities]).toEqual([moves[6]]);
   });
 
