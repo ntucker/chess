@@ -4,15 +4,18 @@ import { parseUci } from 'chessops/util';
 
 import { readAsset } from '@/files/readAsset';
 import { NAMED_MOVE } from '@/game/notation';
-import { COLORS, parsePosition, positionKey } from '@/game/replay';
+import { COLORS, keyPast, keyTurn, parsePosition, positionKey } from '@/game/replay';
 import { checkLesson } from '@/lesson/check';
+import { cleanEndHashes, inCleanRun } from '@/lesson/cleanRun';
 import type { Lesson } from '@/lesson/lesson';
 import { readShippedLesson, readShippedShared, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
 import { markedMoves, markId } from '@/lesson/mistakes';
-import { lessonIndex, meets } from '@/lesson/openings';
+import { lessonIndex, meets, pickingPositions } from '@/lesson/openings';
+import { lineKeys } from '@/lesson/select';
 import { measuredIn } from '@/lesson/share';
 import { sharedGuides } from '@/lesson/shared';
 import { RATING_BANDS } from '@/lichess/explorer';
+import { positionHash } from '@/progress/progress';
 
 import { getLesson, getShared, LESSON_INDEX, type LessonId, LESSONS, SHARED } from './lesson';
 
@@ -114,6 +117,37 @@ describe('shipped lessons', () => {
   it.each(COLORS)("shares %s's positions as their files say", (side) => {
     expect(readShippedShared(side)).toEqual(sharedGuides(lessons, LESSON_INDEX, side));
   });
+
+  it.each(COLORS)(
+    "indexes the line ends %s's shared file leaves out where the opening is picked",
+    (side) => {
+      const ofSide = lessons.filter((lesson) => lesson.side === side);
+      const linesOf = (id: string) => LESSON_INDEX[id as LessonId].lines;
+      const picking = pickingPositions(
+        ofSide.flatMap(({ id }) => linesOf(id).map(({ moves }) => moves)),
+      );
+      const pickingHashes = new Set([...picking].map(positionHash));
+      const lost = ofSide.flatMap((lesson) => {
+        const { ends } = LESSON_INDEX[lesson.id as LessonId].guide;
+        const lines = linesOf(lesson.id).map((line) => ({ ...line, keys: lineKeys(line.moves) }));
+        return [...picking].flatMap((key) =>
+          (lesson.positions[key]?.moves ?? [])
+            .filter((move) => inCleanRun(move, keyTurn(key) === side))
+            .flatMap(({ uci }) => {
+              const indexed = lines
+                .filter(({ moves, keys }) => moves.some((at, i) => at === uci && keys[i] === key))
+                .flatMap(({ lineEnds }) => lineEnds);
+              // Else the line ends before one is picked, like the Albin's at 1.d4 d5 2.Nf3 Nf6.
+              return cleanEndHashes(lesson, keyPast(key, uci))
+                .filter((end) => !indexed.includes(end))
+                .filter((end) => !(pickingHashes.has(end) && ends.includes(end)))
+                .map((end) => `${lesson.id} ${key} ${uci}: ${end}`);
+            }),
+        );
+      });
+      expect(lost).toEqual([]);
+    },
+  );
 
   it.each(shippedIds)('%s branches from the lesson its file names, if any', (id) => {
     // lessonIndex leaves out a host it doesn't index, so a misspelled one would go unnoticed.
