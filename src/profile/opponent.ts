@@ -7,7 +7,7 @@ import { lineKeys } from '@/lesson/select';
 
 import type { Guess } from './habits';
 import { playedAt } from './moves';
-import { choiceKey, type PersonChoice, type PersonGames } from './person';
+import { choiceKey, type PersonChoice, type PersonGames, type PlayedPerson } from './person';
 import { profileKey } from './profile';
 
 /** A move of theirs, with the position it leads to. */
@@ -41,14 +41,15 @@ type GuessMoves = (line: readonly string[]) => Promise<readonly Pick<Guess, 'uci
  * ```
  */
 export const profileOpponent = (
-  profile: PersonGames,
+  profile: PlayedPerson,
   guess: GuessMoves,
   beyond: GameOpponent,
   pick?: PickReply,
 ): GameOpponent => ({
   // Another at another pace, once their first games load, or as Practice starts or ends, so a
-  // reply still on its way is asked for again; more games don't ask again.
-  id: [choiceKey(profile), !profile.games.length && 'no games', pick && 'picked', beyond.id]
+  // reply still on its way is asked for again; more games don't ask again. Any of their games, as
+  // guesses learn from those at every pace.
+  id: [choiceKey(profile), !profile.whole.games.length && 'no games', pick && 'picked', beyond.id]
     .filter(Boolean)
     .join(':'),
   name: profile.name,
