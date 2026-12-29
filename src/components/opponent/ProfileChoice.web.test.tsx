@@ -21,6 +21,11 @@ jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 jest.mock('@/maia/engine', () => ({
   maiaExpects: async () => ({ shares: { e2e4: 1 }, fingerprint: new Float32Array(64).fill(1) }),
 }));
+// The search offers signing in to lichess, whose request needs the browser's crypto (Followed.web.test.tsx).
+jest.mock('expo-auth-session', () => ({
+  ResponseType: { Code: 'code' },
+  useAuthRequest: () => [null, null, async () => ({ type: 'dismiss' })],
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

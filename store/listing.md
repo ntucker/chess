@@ -67,15 +67,17 @@ every image in `screenshots/`, in name order.
 - **Data safety**: the app collects no user data and shares none. Answer "No" to "Does your app
   collect or share any of the required user data types?" The developer receives nothing. Four kinds
   of network request leave the device: Full Stockfish's one-time download from GitHub Pages, which
-  sends nothing about the user; importing a game from lichess or chess.com, which sends the site
-  the game id or player name the user typed, with no account or token, and saves nothing it gets
-  back (it stays in memory while the app runs); practising against a lichess or chess.com player,
-  which sends the site the player name the user typed, with no account or token, and keeps that
-  player's public games, and what the app works out from them there, on the device until the user removes them; and, only for a user who signs in with lichess, the
-  sign-in itself, then the opening explorer's counts for the positions the finder and the
-  guide's move lists ask about, sent with the token the sign-in gave. The username and token stay on the
-  device, and go only to lichess, the service the user chose to sign in to, which Play's form treats
-  as a user-initiated transfer rather than sharing. The opportunities a user saves (their moves and
-  the numbers the finder measured) and the chess.com name a user keeps on Import stay on the device,
-  like settings and progress, and are sent only as the player name of an import.
+  sends nothing about the user; importing a game from lichess or chess.com, which sends the site the
+  game id or player name the user typed, with no account or token, and saves nothing it gets back
+  (it stays in memory while the app runs); practising against a lichess or chess.com player, which
+  sends the site the name of the player the user typed or picked, with no account or token, and
+  keeps that player's public games, and what the app works out from them there, on the device until
+  the user removes them; and, only for a user who signs in with lichess, the sign-in itself, then
+  the opening explorer's counts for the positions the finder and the guide's move lists ask about,
+  and who the user follows when they look for a player to practise against (kept only in memory),
+  both sent with the token the sign-in gave. The username and token stay on the device, and go only
+  to lichess, the service the user chose to sign in to, which Play's form treats as a user-initiated
+  transfer rather than sharing. The opportunities a user saves (their moves and the numbers the
+  finder measured) and the chess.com name a user keeps on Import stay on the device, like settings
+  and progress, and are sent only as the player name of an import.
 - **Government apps**, **Financial features**, **Health**, **News**: not applicable (No).
