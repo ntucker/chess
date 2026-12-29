@@ -152,7 +152,7 @@ jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider((
 /** Picks `person`, whose games the device has, as who the learner plays against. */
 const playAgainst = (person: NonNullable<typeof mockPerson>) => {
   mockPerson = person;
-  mockSettings.profile = { site: person.site, name: person.name };
+  mockSettings.profile = { site: person.site, name: person.name, speed: person.speed };
 };
 
 const CARO_KANN = FIXTURE_LESSONS['caro-kann'] as Lesson;
@@ -902,6 +902,10 @@ describe('useLessonScreen', () => {
       expect(await named(NED)).toBe('Ned');
       // The same person too, by the games it was measured with.
       playAgainst({ ...newProfile(NED), speed: 'blitz' });
+      await mount(
+        <Screen picked={GUIDED} start={uciLine(...BC5)} opportunity={keyAfter(...BC5)} />,
+      );
+      expect(shown().opportunities!.opened!.person).toMatchObject({ name: 'Ned', speed: 'blitz' });
       await named({ ...NED, speed: 'rapid' });
       expect(shown().opportunities!.opened!.person).toMatchObject({ name: 'Ned', speed: 'rapid' });
       playAgainst(newProfile({ site: 'lichess', name: 'Ann' }));

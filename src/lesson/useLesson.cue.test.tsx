@@ -38,8 +38,9 @@ let mockProfile: PlayedPerson | undefined;
 jest.mock('@/resources/profiles', () => ({ usePlayedPerson: () => mockProfile }));
 // What the person would likely play past their games, by the line, where a test says.
 const mockGuesses = new Map<string, string>();
-/** Whose games the guesses learned from last. */
+/** Whose games the opponent's guesses learned from last, and the list's where it wanted some. */
 let mockLearnedFrom: PersonGames | undefined;
+let mockListedFrom: PersonGames | undefined;
 jest.mock('@/resources/habits', () => ({
   habitGuesses: (_ctrl: unknown, person: PersonGames) => {
     mockLearnedFrom = person;
@@ -50,7 +51,7 @@ jest.mock('@/resources/habits', () => ({
   },
   useGuesses: (person: PersonGames | undefined, line: readonly string[], wanted: boolean) => {
     mockGuessed.push(wanted);
-    mockLearnedFrom = person;
+    if (wanted) mockListedFrom = person;
     const uci = mockGuesses.get(line.join(' '));
     return wanted && uci
       ? { rating: 1500, guesses: [{ uci, share: 1, level: 0.5, played: 0, expected: 0 }] }
@@ -204,7 +205,7 @@ describe('useLesson at a cue', () => {
     mockGuesses.set(line.join(' '), 'g1f3');
     await atCue(line);
     expect(mockGuessed.at(-1)).toBe(true);
-    expect(mockLearnedFrom).toBe(ned);
+    expect(mockListedFrom).toBe(ned);
     expect(mockWanted.at(-1)).toBe(false);
     expect(lesson().view.candidates[0]).toMatchObject({ move: { uci: 'g1f3' }, guessed: true });
   });
