@@ -49,7 +49,7 @@ import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import type { OpenedOpportunity } from './OpportunityGuide';
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
-import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
+import { MEASURE_REVISION, type SavedSetup, type SavedSetups } from '@/opportunity/saved';
 import type { LineReply, OurTurn } from '@/opportunity/lines';
 import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
@@ -699,7 +699,7 @@ describe('useLessonScreen', () => {
     };
     afterEach(() => {
       mockSaved = undefined;
-      mockUseMeasure.mockClear();
+      mockUseMeasure.mockReset().mockImplementation(() => mockUnmeasured);
       mockFetch.mockClear();
     });
 
@@ -900,9 +900,37 @@ describe('useLessonScreen', () => {
     });
 
     it('asks no measure once measured', async () => {
-      await open({ ...SEED, measured: true });
+      await open({ ...SEED, measured: true, revision: MEASURE_REVISION });
       expect(mockUseMeasure).toHaveBeenLastCalledWith(undefined);
       expect(shown().opportunities!.opened!.guide.key).toBe(key);
+    });
+
+    it.each([
+      ['a trap', 0.05, false],
+      ['no trap', 0, true],
+    ])(
+      "shows and practices an outdated save's old measure, of %s, where no new one comes",
+      async (_, trapped, noTrap) => {
+        // The person it was saved against was removed.
+        await open({ ...SEED, source: NED, trapped, gain: 0, measured: true });
+        expect(mockUseMeasure).toHaveBeenLastCalledWith(expect.objectContaining({ source: NED }));
+        expect(openedAs('all').meters).toMatchObject({ share: trapped });
+        expect(!openedAs('all').guide.cause).toBe(noTrap);
+        await act(async () => shown().settings.onMode('practice'));
+        expect(practiced().map(({ san }) => san)).toEqual(['Nxf7']);
+        expect(mockFetch).not.toHaveBeenCalledWith(keepMeasure, expect.anything());
+      },
+    );
+
+    it("goes on with an outdated save's old measure where its lesson fails to load", async () => {
+      mockHome = () => ({ loading: false });
+      mockUseMeasure.mockImplementation((ask) => (ask ? measureOf(MEASURED) : mockUnmeasured));
+      mockSaved = { slav: [{ ...SEED, trapped: 0.05, gain: 0, measured: true }] };
+      await mount(<Following start={[]} opportunity={savedIn('slav', key)} />);
+      expect(openedAs('all')).toMatchObject({ meters: { share: 0.05 }, measure: undefined });
+      await act(async () => shown().settings.onMode('practice'));
+      expect(practiced().map(({ san }) => san)).toEqual(['Nxf7']);
+      expect(mockFetch).not.toHaveBeenCalledWith(keepMeasure, expect.anything());
     });
 
     it('practices inside its guide once measured: the replies its source plays 10% or more', async () => {
@@ -979,6 +1007,58 @@ describe('useLessonScreen', () => {
       const key = keyAfter(...MEETING_LINE.slice(0, 7));
       expect(passes()).toContainEqual([addMark, { lesson: 'italian', key, mark: 'passed' }]);
     });
+
+    it.each(['here once back in Explore', 'in another tab, mid-run'])(
+      "keeps a run clean on an outdated save's old lines, its new measure done %s",
+      async (where) => {
+        const line = uciLine(...MEETING_LINE.slice(0, 5));
+        const [nc6, ng5] = uciLine(...MEETING_LINE).slice(5);
+        const lines = [{ uci: nc6, share: 1, cost: 0.3, answer: ng5 }];
+        const save = { ...SEED, line, lines, measured: true };
+        mockSaved = { 'boden-kieseritzky': [save] };
+        const name = savedIn('boden-kieseritzky', keyAfter(...MEETING_LINE.slice(0, 5)));
+        mockHome = () => ({ data: MEETING_LESSONS['boden-kieseritzky'], loading: false });
+        await mount(
+          <Following
+            start={line.slice(0, 4)}
+            side="white"
+            lessons={MEETING_LESSONS}
+            opportunity={name}
+          />,
+          MEETING_INDEX,
+        );
+        expect(mockUseMeasure).toHaveBeenLastCalledWith(expect.objectContaining({ line }));
+        await act(async () => shown().settings.onMode('practice'));
+        const play = (uci: string) => act(async () => followed.at(-1)![1]({ type: 'move', uci }));
+        await play(line[4]);
+        // The new measure's share of 3...Nc6 isn't the old one's.
+        const here = where !== 'in another tab, mid-run';
+        if (here) {
+          // Whole as soon as it is asked for, so asking for it mid-run would show.
+          const then = { end: { kind: 'won', score: 0.9 }, uci: ng5 } as const;
+          const replies = [{ uci: nc6, share: 0.5, weight: 1, cost: 0.3, then }];
+          const setup = { ...MEASURED, line: line.slice(4), lines: { replies } };
+          mockUseMeasure.mockImplementation((ask) => (ask ? measureOf(setup) : mockUnmeasured));
+        } else {
+          const { trapped, gain } = MEASURED;
+          const again = { trapped, gain, lines: [{ ...lines[0], share: 0.5 }] };
+          mockSaved = {
+            'boden-kieseritzky': [{ ...save, ...again, revision: MEASURE_REVISION }],
+          };
+        }
+        await play(nc6);
+        await play(ng5);
+        const key = keyAfter(...MEETING_LINE.slice(0, 7));
+        expect(mockFetch).toHaveBeenCalledWith(addMark, { lesson: 'italian', key, mark: 'passed' });
+        const keeps = () => mockFetch.mock.calls.filter(([endpoint]) => endpoint === keepMeasure);
+        expect(keeps()).toEqual([]);
+        await act(async () => shown().settings.onMode('explore'));
+        expect(openedAs('all').meters).toMatchObject({ share: MEASURED.trapped });
+        const measured = expect.objectContaining({ revision: MEASURE_REVISION });
+        const kept = [keepMeasure, { lesson: 'boden-kieseritzky', measured }];
+        expect(keeps()).toEqual(here ? [kept] : []);
+      },
+    );
 
     it('keeps its guide where starting over leaves its lesson, and into another its line leads to', async () => {
       // Its set-up, 1.d4 d5, is before any lesson's own moves; it is saved under the Slav.
@@ -1296,9 +1376,33 @@ describe('useLessonScreen', () => {
         shown().opportunities!.opened!.bookmark!.onPress!();
         expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'slav', key: at });
         // Forgotten, it closes: the other save doesn't take its place.
-        mockSaved = { 'anti-london': saves['anti-london'] };
+        const others = { 'anti-london': saves['anti-london'] };
+        const lines = [{ uci: bf4, share: 1, cost: 0.3 }];
+        for (const again of [true, false]) {
+          mockSaved = others;
+          await show(savedIn('slav', at));
+          expect(shown().opportunities).toBeNull();
+          // Another tab saves it again: the new save opens, not the one forgotten.
+          mockSaved = { ...others, slav: [{ ...saves.slav[0], lines, measured: again }] };
+          mockUseMeasure.mockClear();
+          await show(savedIn('slav', at));
+          if (again) expect(practicedUcis()).toEqual([bf4]);
+          else expect(mockUseMeasure).toHaveBeenLastCalledWith(expect.objectContaining({ line }));
+        }
+        // Nor where another tab does while the game is in a lesson it doesn't lead to.
+        mockSaved = { ...others, slav: [{ ...saves.slav[0], lines }] };
         await show(savedIn('slav', at));
+        expect(practicedUcis()).toEqual([bf4]);
+        const replay = (...moves: typeof line) =>
+          act(async () => {
+            followed.at(-1)![1]({ type: 'goto', ply: 0 });
+            for (const move of moves) followed.at(-1)![1]({ type: 'move', uci: move });
+          });
+        await replay(...uciLine('e4', 'c6', 'd4', 'd5'));
         expect(shown().opportunities).toBeNull();
+        mockSaved = { ...others, slav: [saves.slav[0]] };
+        await replay(...line);
+        expect(practicedUcis()).toEqual([c4]);
       },
     );
 

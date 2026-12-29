@@ -491,6 +491,79 @@ describe('measureSetup', () => {
     expect(settle(walk).setups[0]?.ends).toEqual({ won: 0.3, score: 1, cost: 0 });
   });
 
+  it('ends a line that comes back to a position it went through, so a repeated one traps once', () => {
+    // 6.Be3 Bb6 7.Bc1 Bc5 is the set-up again, where 30% would walk into mate again.
+    const { games, lines, answers } = answering(stafford);
+    const setUp = `${OPENING} d3 Bc5`;
+    games(setUp, { Be3: 700, Bg5: 300 });
+    lines(setUp, [['Be3', 0.55]]);
+    lines(`${setUp} Be3`, [['Bb6', 0.55]]);
+    games(`${setUp} Be3 Bb6`, { Bc1: 1000 });
+    lines(`${setUp} Be3 Bb6`, [['Bc1', 0.55]]);
+    lines(`${setUp} Be3 Bb6 Bc1`, [['Bc5', 0.55]]);
+    const { line } = at(setUp);
+    const { setup } = measureSetup({ start: START, line, side: 'black', answers });
+    expect(setup?.ends).toEqual({ won: 0.3, score: 1, cost: 0 });
+    expect(setup?.lines).toHaveProperty('replies.0.then.then.replies.0.then', {
+      uci: 'b6c5',
+      cost: 0,
+      then: { end: { kind: 'open' } },
+    });
+  });
+
+  it("leaves the guide's move for one that traps more, where the guide's only repeats", () => {
+    // After 6.Be3 the guide's 6...Bb6 traps 8%, then 7.Bd2 Bd4 8.Be3 Bb6 is back; 6...Bd6 traps
+    // 40%. Counted again each time round, the 8% would add up to within `GUIDE_MARGIN` of that.
+    const { games, lines, answers } = answering(stafford);
+    const setUp = `${OPENING} d3 Bc5`;
+    games(setUp, { Be3: 920, Bg5: 80 });
+    lines(setUp, [['Be3', 0.5]]);
+    lines(`${setUp} Be3`, [
+      ['Bd6', 0.5],
+      ['Bb6', 0.5],
+    ]);
+    games(`${setUp} Be3 Bb6`, { Bd2: 920, Bg5: 80 });
+    lines(`${setUp} Be3 Bb6`, [['Bd2', 0.5]]);
+    lines(`${setUp} Be3 Bb6 Bg5`, [['Nxe4', '#-3']]);
+    lines(`${setUp} Be3 Bb6 Bd2`, [['Bd4', 0.5]]);
+    games(`${setUp} Be3 Bb6 Bd2 Bd4`, { Be3: 1000 });
+    lines(`${setUp} Be3 Bb6 Bd2 Bd4`, [['Be3', 0.5]]);
+    lines(`${setUp} Be3 Bb6 Bd2 Bd4 Be3`, [['Bb6', 0.5]]);
+    games(`${setUp} Be3 Bd6`, { Be2: 600, Bg5: 400 });
+    lines(`${setUp} Be3 Bd6`, [['Be2', 0.5]]);
+    lines(`${setUp} Be3 Bd6 Bg5`, [['Nxe4', '#-3']]);
+    const { line } = at(setUp);
+    const fork = at(`${setUp} Be3`).key;
+    const guideMoves = ({ key }: Spot) => (key === fork ? ['c5b6'] : []);
+    const guided = { ...answers, guideMoves };
+    const { setup } = measureSetup({ start: START, line, side: 'black', answers: guided });
+    expect(setup?.lines).toHaveProperty('replies.0.then.uci', 'c5d6');
+    expect(setup?.ends?.won).toBeCloseTo(0.08 + 0.92 * 0.4);
+  });
+
+  it('counts what follows a position by the line that reached it, where only one line went through it before', () => {
+    // From 6.Be3 Bb6 7.Bd2 and 6.Bf4 Bb6 7.Bd2 alike, 7...Bc5 8.Be3 follows: back for the first
+    // line, new for the second, which goes on to a last 30% of 9.Bg5.
+    const { games, lines, answers } = answering(stafford);
+    const setUp = `${OPENING} d3 Bc5`;
+    games(setUp, { Be3: 350, Bf4: 350, Bg5: 300 });
+    lines(setUp, [['Be3', 0.55]]);
+    for (const bishop of ['Be3', 'Bf4']) {
+      lines(`${setUp} ${bishop}`, [['Bb6', 0.55]]);
+      games(`${setUp} ${bishop} Bb6`, { Bd2: 700, Bg5: 300 });
+      lines(`${setUp} ${bishop} Bb6`, [['Bd2', 0.55]]);
+    }
+    lines(`${setUp} Be3 Bb6 Bg5`, [['Nxe4', '#-3']]);
+    lines(`${setUp} Be3 Bb6 Bd2`, [['Bc5', 0.55]]);
+    games(`${setUp} Be3 Bb6 Bd2 Bc5`, { Be3: 700, Bg5: 300 });
+    lines(`${setUp} Be3 Bb6 Bd2 Bc5`, [['Be3', 0.55]]);
+    const { line } = at(setUp);
+    const { setup } = measureSetup({ start: START, line, side: 'black', answers });
+    const back = 0.3 + 0.7 * 0.3;
+    const on = 0.3 + 0.7 * (0.3 + 0.7 * 0.3);
+    expect(setup?.ends?.won).toBeCloseTo(0.3 + 0.35 * back + 0.35 * on);
+  });
+
   it('hands back its lines as far as the answers go, then the measured lines', () => {
     const line = at(`${OPENING} d3 Bc5`).line;
     // Searches only at the set-up and one reply past it: the lines stop after the learner's answers.

@@ -26,9 +26,14 @@ import { fits, type Schema } from './schema';
 
 export interface Answer {
   readonly id: string;
-  /** Who wrote it, where the asking step has its own writers (`Step.writers` in ./ask.ts); else the model asked. */
+  /**
+   * Who wrote it, where that isn't the model asked: the asking step has its own
+   * writers (`Step.writers` in ./ask.ts), or a review corrected the stored answer.
+   */
   readonly model?: AiModel;
   readonly effort?: AiEffort;
+  /** A review corrected the stored answer and which model did isn't recorded, so its notes name none. */
+  readonly writerUnknown?: true;
   readonly notes: readonly AnswerNote[];
 }
 

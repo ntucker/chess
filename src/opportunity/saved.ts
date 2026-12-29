@@ -61,7 +61,30 @@ export interface SavedSetup {
   readonly lines: GuideLines;
   /** Whether a measure walked `lines` (`withMeasure`). */
   readonly measured: boolean;
+  /** The `MEASURE_REVISION` that measured it: none before there were any. */
+  readonly revision?: number;
 }
+
+/**
+ * Raised when a measure starts to answer differently, so that older ones are
+ * done again (`needsMeasure`). 1: a line ends where it comes back to a
+ * position it went through, so a repeated check counts once.
+ */
+export const MEASURE_REVISION = 1;
+
+/**
+ * Whether `setup` is to be measured when opened: it never was, or its measure
+ * is outdated, of an older revision. One with no mistake on its lines has
+ * nothing to trap with by any revision. An outdated measure stays in use until
+ * a new one is whole: a set-up saved against a person removed since can't be
+ * measured any more.
+ */
+export const needsMeasure = ({
+  measured,
+  revision = 0,
+  lines,
+}: Pick<SavedSetup, 'measured' | 'revision' | 'lines'>) =>
+  !measured || (revision < MEASURE_REVISION && holdsMistake(lines));
 
 /** Every lesson's saved set-ups, by lesson id. */
 export type SavedSetups = Readonly<Record<string, readonly SavedSetup[]>>;
@@ -148,11 +171,20 @@ export function withMeasure(
     whole,
   }: { readonly setup?: Setup; readonly walked?: WalkedLines; readonly whole: boolean },
 ): SavedSetup {
-  if (seed.measured) return seed;
+  // An outdated one keeps its old lines until the new ones are whole.
+  if (!needsMeasure(seed) || (seed.measured && !whole)) return seed;
   const lines = walked ? walkedLines(walked.lines, walked.defence) : [];
   if (whole) {
     const { trapped, trappedOnce, gain } = setup ?? { trapped: 0, trappedOnce: undefined, gain: 0 };
-    return rounded({ ...seed, trapped, trappedOnce, gain, lines, measured: true });
+    return rounded({
+      ...seed,
+      trapped,
+      trappedOnce,
+      gain,
+      lines,
+      measured: true,
+      revision: MEASURE_REVISION,
+    });
   }
   // Lines with no mistake yet (only the best defence searched) keep the seed's, so the guide
   // keeps its cause and a save keeps the mistake `parseSavedSetups` asks of it.
@@ -187,8 +219,9 @@ export const withoutSaved = (saved: SavedSetups, lesson: string, key: PositionKe
 
 /**
  * `saved` with `measured` in place of the lesson `lesson`'s set-up of the
- * same key and source while that one is still unmeasured: a measure never
- * brings back a set-up forgotten meanwhile, nor replaces another source's.
+ * same key and source while that one still needs it (`needsMeasure`): a
+ * measure never brings back a set-up forgotten meanwhile, nor replaces
+ * another source's.
  */
 export function withMeasured(
   saved: SavedSetups,
@@ -198,7 +231,7 @@ export function withMeasured(
   const key = savedKey(measured);
   const replaces = (setup: SavedSetup) =>
     savedKey(setup) === key &&
-    !setup.measured &&
+    needsMeasure(setup) &&
     sourceId(setup.source) === sourceId(measured.source);
   if (!saved[lesson]?.some(replaces)) return saved;
   return withLesson(saved, lesson, (setups) =>
@@ -220,7 +253,12 @@ function withLesson(
 const without = (setups: readonly SavedSetup[], key: PositionKey) =>
   setups.filter((setup) => savedKey(setup) !== key);
 
-/** The shape `savedSetupsText` writes; version 1 held single mistakes (`readVersion1`). */
+/**
+ * What `savedSetupsText` writes; version 1 held single mistakes
+ * (`readVersion1`). Raise it only where an older version can't read the text:
+ * a tab still on that one takes it for no saves, and its next save replaces
+ * them all.
+ */
 const VERSION = 2;
 
 /** `saved` as the text the device keeps. */
@@ -282,7 +320,8 @@ function onePerSetup(setups: readonly SavedSetup[]): SavedSetup[] {
 /** `value` as a saved set-up, in a list for `flatMap`: empty where it isn't one. */
 function readSetup(value: unknown): SavedSetup[] {
   if (!isObject(value)) return [];
-  const { line, source, reach, reachOnce, trapped, trappedOnce, gain, lines, measured } = value;
+  const { line, source, reach, reachOnce, trapped, trappedOnce, gain, lines, measured, revision } =
+    value;
   if (
     !isMoves(line) ||
     !line.length ||
@@ -292,7 +331,8 @@ function readSetup(value: unknown): SavedSetup[] {
     !isNumber(trapped) ||
     !isMark(trappedOnce) ||
     !isNumber(gain) ||
-    typeof measured !== 'boolean'
+    typeof measured !== 'boolean' ||
+    !isOptionalNumber(revision)
   )
     return [];
   const pos = START.clone();
@@ -313,6 +353,7 @@ function readSetup(value: unknown): SavedSetup[] {
       gain,
       lines: read,
       measured,
+      revision,
     },
   ];
 }
