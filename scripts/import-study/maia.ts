@@ -31,7 +31,7 @@ export function nodeMaiaShares(rating: MaiaRating): (line: readonly Uci[]) => Re
 /** Maia `rating`'s replies after a line from the start (`nodeMaiaShares`), as the finder's. */
 export function maiaRepliesAt(rating: MaiaRating): (line: readonly Uci[]) => SourceReplies {
   const shares = nodeMaiaShares(rating);
-  return (line) => maiaReplies(shares(line));
+  return (line) => maiaReplies(shares(line), rating);
 }
 
 /** Each rating's network, read the first time a position asks for it. */

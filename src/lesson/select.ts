@@ -10,7 +10,7 @@ import type { BookLabel } from '@/analysis/quality';
 import type { AnalysisLine } from '@/evaluation/evaluation';
 import { keyPast, keyTurn, parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
-import type { MaiaRating } from '@/maia/ratings';
+import { type MaiaRating, mistakesMade } from '@/maia/ratings';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { estimateSource, type LiveShares, type ReplySource } from '@/opportunity/walk';
 import { type Guess, type GuessedMoves, likely, likelyAtLevel } from '@/profile/habits';
@@ -390,9 +390,21 @@ export const isLessonCount = (share: Pick<Candidate, 'sharedBy'> | undefined) =>
 export const ownShare = ({ share, sharedBy }: Candidate): LevelShare | undefined =>
   share === undefined ? undefined : { share, sharedBy };
 
-/** How often `uci` is played by `live`, the shares asked for at a position: a move missing wasn't played, 0. */
-export const liveShare = (uci: Uci, live: LiveShares | undefined): LevelShare | undefined =>
-  live && { share: live.shares[uci] ?? 0, sharedBy: live.source };
+/**
+ * How often `uci` is played by `live`, the shares asked for at a position: a
+ * move missing wasn't played, 0. A known `mistake` counts at the part of
+ * Maia's share its players make, as the trap's guide counts it.
+ */
+export function liveShare(
+  uci: Uci,
+  live: LiveShares | undefined,
+  mistake = false,
+): LevelShare | undefined {
+  if (!live) return undefined;
+  const { shares, source } = live;
+  const made = mistake && source.from === 'maia' ? mistakesMade(source.rating) : 1;
+  return { share: (shares[uci] ?? 0) * made, sharedBy: source };
+}
 
 /**
  * Each move's place by risk where a position offers a choice of book moves

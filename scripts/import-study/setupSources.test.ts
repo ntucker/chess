@@ -105,11 +105,17 @@ describe('setupSources, the exits', () => {
     expect(await exitsOf(exitLesson(), hosts(), [before])).toEqual([]);
     // Maia plays it every time, and past it, where the games along the way are too few too, 5.d3 60% of the time.
     const estimates: Record<string, Replies> = {
-      [reached(OPENING.split(' ').slice(0, -2).join(' ')).key]: maiaReplies({ [PICK.at(-2)!]: 1 }),
-      [reached(OPENING).key]: maiaReplies({
-        [uciOf(`${OPENING} d3`)]: 0.6,
-        [uciOf(`${OPENING} Nc3`)]: 0.4,
-      }),
+      [reached(OPENING.split(' ').slice(0, -2).join(' ')).key]: maiaReplies(
+        { [PICK.at(-2)!]: 1 },
+        1500,
+      ),
+      [reached(OPENING).key]: maiaReplies(
+        {
+          [uciOf(`${OPENING} d3`)]: 0.6,
+          [uciOf(`${OPENING} Nc3`)]: 0.4,
+        },
+        1500,
+      ),
     };
     const maia: Answers = {
       ...known,
@@ -126,7 +132,7 @@ describe('setupSources, the exits', () => {
       ...known,
       estimate: (spot) =>
         spot.key === reached(OPENING.split(' ').slice(0, -2).join(' ')).key
-          ? maiaReplies({ [PICK.at(-2)!]: 0.01, [uciOf('e4 e5 Nf3 Nf6 Nxe5 Nc6 d4')]: 0.99 })
+          ? maiaReplies({ [PICK.at(-2)!]: 0.01, [uciOf('e4 e5 Nf3 Nf6 Nxe5 Nc6 d4')]: 0.99 }, 1500)
           : known.estimate(spot),
     };
     expect(await exitsOf(exitLesson(), hosts([], few), [PICK.slice(0, -2)])).toEqual([
@@ -167,6 +173,7 @@ describe('setupSources, the exits', () => {
           key === nf6.key
             ? { [uciOf('Nf3 d5 d4 Nf6 e3')]: 0.5, [uciOf('Nf3 d5 d4 Nf6 c4')]: 0.5 }
             : {},
+          1500,
         ),
     };
     const picks = [reached('Nf3').line, reached('d4').line];
@@ -385,7 +392,10 @@ describe('setupSources', () => {
     const uncounted: Answers = {
       ...counted({ Nf3: { d5: 500, Nf6: 500 } }),
       estimate: ({ key }) =>
-        maiaReplies(key === reached('Nf3 d5 g3').key ? { [uciOf('Nf3 d5 g3 Nf6')]: 0.3 } : {}),
+        maiaReplies(
+          key === reached('Nf3 d5 g3').key ? { [uciOf('Nf3 d5 g3 Nf6')]: 0.3 } : {},
+          1500,
+        ),
     };
     expect(await ordered(guide(), [fakeHost(uncounted)])).toContainEqual([
       'book',

@@ -71,9 +71,10 @@ export interface SavedSetup {
 /**
  * Raised when a measure starts to answer differently, so that older ones are
  * done again (`needsMeasure`). 1: a line ends where it comes back to a
- * position it went through, so a repeated check counts once.
+ * position it went through, so a repeated check counts once. 2: a mistake
+ * counts at the part of Maia's share its players make (`mistakesMade`).
  */
-export const MEASURE_REVISION = 1;
+export const MEASURE_REVISION = 2;
 
 /**
  * Whether `setup` is to be measured when opened: it never was, or its measure

@@ -72,7 +72,7 @@ describe('openingAt', () => {
 describe('repliesAt', () => {
   const start = walkTo(INITIAL_FEN, [])!;
   const counted = (total: number) => repliesOf(start.key, { e2e4: total });
-  const maia = maiaReplies({ d2d4: 1 });
+  const maia = maiaReplies({ d2d4: 1 }, 1500);
   /** `repliesAt` at the start with `bound`, answering with `answers`; what it returns and asks. */
   const read = (bound: number | undefined, answers: Omit<Answers, 'analysis'>) => {
     const asked: string[] = [];
@@ -188,6 +188,7 @@ describe('Walk', () => {
             key === NF6
               ? { [sanToUci(pos, 'e3')!]: e3, [sanToUci(pos, 'c4')!]: 1 - e3 }
               : (more.maia?.get(key) ?? {}),
+            1500,
           ),
         analysis: () => undefined,
       },

@@ -14,7 +14,11 @@ import { fullAnalysis } from './payoff';
 import type { SetupContext } from './setupSearches';
 import { legalChild, type Node, punishingLoss, repliesAt, resultAt } from './walk';
 
-/** A likely mistake at a set-up: the erring side's reply, its share of the band's games, or a person's (`ofGames`), and what it gives away. */
+/**
+ * A likely mistake at a set-up: the erring side's reply, its share of the
+ * band's games, or a person's (`ofGames`), or the part of Maia's estimate that
+ * counts for a mistake (`Replies.mistakesMade`), and what it gives away.
+ */
 export interface SetupMistake extends CountedShare {
   readonly uci: Uci;
   readonly share: number;
@@ -98,7 +102,7 @@ function likelyMistakes(
     const replies = repliesAt(node, games, context);
     const before = context.sketch(node);
     if (!replies || !before) return undefined;
-    const { ofGames, estimated } = replies;
+    const { ofGames, estimated, mistakesMade = 1 } = replies;
     const found: SetupMistake[] = [];
     let pending = false;
     for (const [uci, share] of Object.entries(replies.shares)) {
@@ -108,7 +112,13 @@ function likelyMistakes(
       const cost = lossOf({ node, uci, next, before, mover: node.pos.turn });
       if (cost === 'pending') pending = true;
       else if (cost !== undefined && cost >= MISTAKE_LOSS)
-        found.push({ uci, share, ofGames, ...(estimated && { estimated }), cost });
+        found.push({
+          uci,
+          share: share * mistakesMade,
+          ofGames,
+          ...(estimated && { estimated }),
+          cost,
+        });
     }
     return pending ? undefined : found.sort((a, b) => b.share - a.share);
   };

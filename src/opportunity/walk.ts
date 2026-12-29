@@ -23,7 +23,7 @@ import type { PositionKey, Uci } from '@/lesson/lesson';
 import { LikeliestFirst } from '@/lesson/likeliestFirst';
 import { reachable } from '@/lesson/reachable';
 import { moveShare, playedOnce, thinBy } from '@/lesson/share';
-import { maiaForBand, type MaiaRating } from '@/maia/ratings';
+import { maiaForBand, type MaiaRating, mistakesMade } from '@/maia/ratings';
 import { gamesIn, type PlayedMove } from '@/profile/moves';
 import type { PersonChoice } from '@/profile/person';
 
@@ -49,6 +49,8 @@ export interface Replies {
   readonly ofGames?: number;
   /** `shares` are the estimate standing in for counts of too few games (`repliesAt`), not the run's source's. */
   readonly estimated?: true;
+  /** The part of a mistake's share to count, where `shares` are Maia's, which don't know the mistakes (`mistakesMade` in src/maia/ratings.ts). */
+  readonly mistakesMade?: number;
 }
 
 /**
@@ -593,11 +595,15 @@ export function repliesFrom(
 
 /**
  * Maia's shares at a position (`moveShares` in src/maia/maia.ts) as replies:
- * an estimate of how people of its rating play, which is never thin, so a
+ * an estimate of how people of `rating` play, which is never thin, so a
  * Maia run's walk ends only at the reach floor and the ply cap.
  */
-export const maiaReplies = (shares: Readonly<Record<Uci, number>>): SourceReplies => ({
+export const maiaReplies = (
+  shares: Readonly<Record<Uci, number>>,
+  rating: MaiaRating,
+): SourceReplies => ({
   shares,
+  mistakesMade: mistakesMade(rating),
   thin: false,
 });
 

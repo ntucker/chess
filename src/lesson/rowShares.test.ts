@@ -195,6 +195,32 @@ describe('rowShares', () => {
   });
 });
 
+describe('live shares beside an opened trap', () => {
+  const live: LiveShares = { ...maia, shares: { g8f6: 0.6, d7d5: 0.2 } };
+  const sharesOf = (shown: LiveShares, cost?: number) =>
+    rowShares({
+      candidates: [nf6, d5],
+      stepRows: [],
+      rare: [],
+      rareShown: false,
+      live: shown,
+      steps: new Map<string, TrapStep>([
+        ['d7d5', { kind: 'reply', among: [], cost, mates: false, best: false }],
+      ]),
+      shareTip: 'guide',
+      theirs: undefined,
+    }).rows.map(({ share }) => share);
+
+  it("shows the part of Maia's share its players make, on the trap's mistake alone", () => {
+    expect(sharesOf(live, 0.3)).toEqual([0.6, 0.2 * 0.75]);
+    expect(sharesOf(live)).toEqual([0.6, 0.2]);
+  });
+
+  it("leaves lichess's counts as they are", () => {
+    expect(sharesOf({ ...live, source: lichess.source }, 0.3)).toEqual([0.6, 0.2]);
+  });
+});
+
 describe('a person’s games', () => {
   const theirs = { name: 'Ned', games: 9, rated: '1800–1999' };
   const listOf = (...candidates: Candidate[]) =>

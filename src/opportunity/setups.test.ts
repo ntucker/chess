@@ -383,6 +383,30 @@ describe('measureSetup', () => {
     expect(measure(`${OPENING} d3 h6`)).toEqual({ setup: undefined, whole: true, requests: [] });
   });
 
+  it("counts the part of Maia's share of a mistake its players make, and the rest as the best defence", () => {
+    const line = at(`${OPENING} d3 Bc5`).line;
+    const last = (sans: string) => at(sans).line.at(-1)!;
+    const shares = ({ key }: Spot) =>
+      key === at(`${OPENING} d3 Bc5`).key
+        ? { [last(`${OPENING} d3 Bc5 Be2`)]: 0.7, [last(`${OPENING} d3 Bc5 Bg5`)]: 0.3 }
+        : ({} as Record<string, number>);
+    const answers: Answers = { ...known, replies: (spot) => maiaReplies(shares(spot), 1500) };
+    const input = { start: START, side: 'black', answers } as const;
+    const { setup } = measureSetup({ ...input, line });
+    // 1500-rated players make three quarters of the mistakes Maia expects of them.
+    expect(setup?.mistakes.map(({ share }) => share)).toEqual([0.3 * 0.75]);
+    expect(setup?.trapped).toBeCloseTo(0.225, 10);
+    const { lines } = setup!;
+    expect(
+      'replies' in lines! && lines.replies.map(({ share, weight }) => [share, weight]),
+    ).toEqual([
+      [0.7, expect.closeTo(0.775, 10)],
+      [0.3 * 0.75, expect.closeTo(0.225, 10)],
+    ]);
+    const { setups } = estimateSetups({ ...input, line: line.slice(0, -1) });
+    expect(setups[0].trapped).toBeCloseTo(0.225, 10);
+  });
+
   describe("with one person's games", () => {
     const BC5 = `${OPENING} d3 Bc5`;
     const { lines, answers } = answering(stafford);
@@ -407,7 +431,7 @@ describe('measureSetup', () => {
         Object.entries(guess).map(([sans, shares]) => {
           const { pos, key } = at(sans);
           const entries = Object.entries(shares).map(([san, n]) => [sanToUci(pos, san)!, n]);
-          return [key, maiaReplies(Object.fromEntries(entries))];
+          return [key, maiaReplies(Object.fromEntries(entries), 1500)];
         }),
       );
       const person: Answers = {
@@ -446,7 +470,8 @@ describe('measureSetup', () => {
       };
       expect(trapped(theirs)).toEqual([0.04, true]);
       const castles = { [`${BC5} Be2 h5`]: { 'O-O': 0.5, c3: 0.5 } };
-      expect(trapped(theirs, castles)).toEqual([0.08, undefined]);
+      // Maia's half castling counts at three quarters (`mistakesMade`).
+      expect(trapped(theirs, castles)).toEqual([0.07, undefined]);
     });
   });
 

@@ -14,7 +14,7 @@ import { plural } from '@/words';
 
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
-import type { SharedReply } from './opportunityGuide';
+import { isCountedMistake, type SharedReply } from './opportunityGuide';
 import { type Candidate, isLessonCount, type LevelShare, liveShare, ownShare } from './select';
 import { type CountedShare, gameCountText, theirGamesText } from './share';
 import type { TheirGames, TheirGuesses } from './view';
@@ -71,7 +71,7 @@ export function rowShares({
   // The list's candidates, whose shares are of the games at the position.
   const guided = list.candidates.length + (list.rareShown ? list.rare.length : 0);
   const shares: Shares = live
-    ? rows.map(({ move }) => liveShare(move.uci, live))
+    ? rows.map(({ move }) => liveShare(move.uci, live, isCountedMistake(steps?.get(move.uci))))
     : guideShares(rows, steps, guided);
   const first = shares.findIndex((shown) => shown !== undefined);
   const source = shares[first]?.sharedBy;

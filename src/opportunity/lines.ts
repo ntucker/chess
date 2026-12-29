@@ -155,23 +155,26 @@ export function linesFrom(
     const { node, chance, games } = line;
     const over = ended(line, side);
     if (over) return over;
-    const erring = erringMoves(node, games, context);
+    // Judged as a set-up's mistakes are, so the payoff waits on their full searches too.
+    const mistakes = mistakesAt(node, games);
+    const mistakeBy = new Map(mistakes?.map((mistake) => [mistake.uci, mistake]));
+    const shareOf = (uci: Uci, replied: Replies) =>
+      mistakeBy.get(uci)?.share ?? replied.shares[uci] ?? 0;
+    const erring = erringMoves(node, games, shareOf, context);
     if (!erring) return PENDING;
     const { moves, replies } = erring;
     if (!moves.length) return OPEN;
-    // Judged as a set-up's mistakes are, so the payoff waits on their full searches too.
-    const mistakes = mistakesAt(node, games);
     // Every reply is walked even before its mistakes are judged, so a round asks for all it can.
     const repliesWalked = moves.map(([uci, weight, bound]) => {
       const after = ours(playOn(line, uci, { chance: chance * weight, games: bound }));
-      const cost = mistakes?.find((mistake) => mistake.uci === uci)?.cost;
+      const mistake = mistakeBy.get(uci);
       const reply: LineReply = {
         uci,
-        share: replies.shares[uci] ?? 0,
+        share: shareOf(uci, replies),
         ...(replies.ofGames && { ofGames: replies.ofGames }),
         ...(replies.estimated && { estimated: true }),
         weight,
-        ...(cost !== undefined && { cost }),
+        ...(mistake && { cost: mistake.cost }),
         then: after.turn,
       };
       return { reply, outcome: after.outcome && afterReply(after.outcome, reply) };
@@ -203,13 +206,15 @@ export function linesFrom(
 
 /**
  * The erring side's moves at `node` and their weights, each with a bound on
- * the games after it: each over the share floor, the rest of the games on
- * its best move. The replies are the counts, or Maia's estimate where too
- * few games reach `node` (`repliesAt`, which `games` bounds).
+ * the games after it: each over the share floor at the share `shareOf` counts
+ * it, the rest of the games on its best move. The replies are the counts, or
+ * Maia's estimate where too few games reach `node` (`repliesAt`, which
+ * `games` bounds).
  */
 function erringMoves(
   node: Node,
   games: number | undefined,
+  shareOf: (uci: Uci, replies: Replies) => number,
   context: SetupContext,
 ):
   | {
@@ -221,9 +226,9 @@ function erringMoves(
   const analysis = context.sketch(node);
   if (!replies || !analysis) return undefined;
   const best = analysis.lines[0]?.uci;
-  const kept = Object.entries(replies.shares).filter(
-    ([, share]) => share >= context.limits.shareFloor,
-  );
+  const kept = Object.entries(replies.shares)
+    .filter(([, share]) => share >= context.limits.shareFloor)
+    .map(([uci]) => [uci, shareOf(uci, replies)] as const);
   const after = (share: number) => replies.games && replies.games * share;
   const rest = 1 - kept.reduce((total, [, share]) => total + share, 0);
   const weighted: [Uci, number, number | undefined][] = kept.map(([uci, share]) => [

@@ -189,7 +189,7 @@ describe('withGames', () => {
     const bxd8 = uciOf('Bg5 Nxe4 Bxd8');
     const counted = counting(
       asking('replies', answers),
-      asking('estimate', () => maiaReplies({ [bxd8]: 0.4 })),
+      asking('estimate', () => maiaReplies({ [bxd8]: 0.4 }, 1500)),
     );
     const round = () => {
       const result = withGames(lines, setup, 2, counted);
@@ -270,7 +270,7 @@ describe('withGames', () => {
       key === setup.key
         ? answers(key, band)
         : repliesFrom(key, { counts: { [bxd8]: 12 }, total: 30 });
-    const maia = (share: number) => counting(thin, () => maiaReplies({ [bxd8]: share }));
+    const maia = (share: number) => counting(thin, () => maiaReplies({ [bxd8]: share }, 1500));
     // 7.Bxd8 is 12 games of 30, too few to judge: Maia's 30% keeps it, and its 1% drops it.
     expect(withGames(lines, setup, 2, maia(0.3))?.moves[1].then?.moves[0].then).toEqual({
       games: [30, 0],

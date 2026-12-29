@@ -439,6 +439,7 @@ describe('findOpportunities', () => {
       estimate: (spot) =>
         maiaReplies(
           spot.key === at(CUE).key ? { [last(`${CUE} Nxe4`)]: 0.6, [last(`${CUE} h6`)]: 0.4 } : {},
+          1500,
         ),
     }).finds;
     expect(bg5.found).toBe(0.6);
