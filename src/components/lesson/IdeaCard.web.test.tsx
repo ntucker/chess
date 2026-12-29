@@ -140,7 +140,7 @@ describe('NoteView', () => {
     });
     // Every piece of the position after 3.Nc3 stands on the board.
     const tip = document.querySelector('[role="tooltip"]')!;
-    expect(tip.querySelectorAll('svg')).toHaveLength(32);
+    expect(tip.querySelectorAll('use')).toHaveLength(32);
     // A tap on the board, which React bubbles from the tooltip's layer to the note, doesn't point at it either.
     const onBoard = new Event('pointerup', { bubbles: true });
     Object.assign(onBoard, { pointerType: 'touch' });

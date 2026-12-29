@@ -8,6 +8,9 @@ export const pieceColors = {
   black: oklch(0.192, 0.029, 303),
 } as const;
 
+/** A piece's outline off the big board: the other side's disc color, so it shows on any surface. */
+export const pieceOutlines = { white: pieceColors.black, black: pieceColors.white } as const;
+
 /**
  * The pieces' paint (src/board/pieceArt.ts): each side's body shades from
  * `lit`, where the light falls, to `shade`. The board outlines both sides in
