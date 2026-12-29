@@ -727,15 +727,24 @@ describe('guidePath', () => {
     expect(openingsAlong(index, 'white', ...slow).slice(0, 2)).toEqual(['slow 3', 'fast 7']);
   });
 
-  it('stays in the guide the game was in after a move none has, also past a position where one is picked', () => {
-    // 3.Nf3 comes back from the 2.Bc4 guide to a position the openings list; no guide has 3...a6.
-    const shipped = INDEX_FILE as LessonIndex<string>;
-    const { steps } = guidePath(shipped, 'white', uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'a6'));
-    expect(steps[5]).toMatchObject({ picking: true, guides: [] });
-    expect(steps[6]).toMatchObject({ guides: ['bc4-system'], opening: 'bc4-system' });
-    expect(steps[6].ends).toBeUndefined();
+  it('stays in the guide the game was in after a move none has, until it is back to pick again', () => {
+    // No guide has 3.a3 there.
+    const off = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'a3');
+    const { steps } = guidePath(MEETING_INDEX, 'white', off);
+    expect(steps[5]).toMatchObject({
+      guides: ['boden-kieseritzky'],
+      opening: 'boden-kieseritzky',
+    });
+    expect(steps[5].ends).toBeUndefined();
+    const home = guidePath(
+      MEETING_INDEX,
+      'white',
+      uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Ng1', 'Ng8', 'a3'),
+    );
+    expect(home.steps[6]).toMatchObject({ picking: true, guides: [] });
+    expect(home.steps[7].opening).toBeUndefined();
     // Before any guide there is none to stay in.
-    expect(guidePath(shipped, 'white', uciLine('a3')).steps[1].opening).toBeUndefined();
+    expect(guidePath(MEETING_INDEX, 'white', uciLine('a3')).steps[1].opening).toBeUndefined();
   });
 
   it('gets to a lesson whose position the first moves reach by no line of it', () => {
@@ -766,21 +775,28 @@ describe('guidePath', () => {
     expect(picking(MEETING_INDEX, 'white', 'e4', 'e5', 'Nf3', 'Nc6', 'Ng1', 'Nb8')).toBe(true);
   });
 
-  it('goes on in the opening picked where its own moves come to a position to pick from', () => {
+  it('goes on once an opening is picked, past a position others pick one from', () => {
     const shipped = INDEX_FILE as LessonIndex<string>;
-    const stepsOf = (...sans: string[]) => guidePath(shipped, 'black', uciLine(...sans)).steps;
-    const steps = stepsOf('e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6', 'd3');
+    const last = (side: Color, ...sans: string[]) =>
+      guidePath(shipped, side, uciLine(...sans)).steps.at(-1)!;
     // 4.d3 is where the Lucchini Gambit parts from the Open Game.
-    for (const ply of [6, 7])
-      expect(steps[ply]).toMatchObject({
+    const openGame = ['e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6', 'd3'];
+    for (const sans of [openGame.slice(0, 6), openGame])
+      expect(last('black', ...sans)).toMatchObject({
         picking: false,
         opening: 'open-game',
         guides: ['open-game', 'lucchini'],
         shared: true,
       });
-    // The same positions by the openings' own first moves.
-    const first = stepsOf('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3');
-    expect(first.map(({ picking }) => picking)).not.toContain(false);
+    // The Bc4 lesson's line ends where the Italian goes on.
+    expect(last('white', 'e4', 'e5', 'Bc4', 'Nc6', 'Nf3')).toMatchObject({
+      picking: false,
+      opening: 'italian',
+      ends: ['bc4-system'],
+    });
+    // By the moves that pick those openings, the same positions still pick.
+    expect(last('black', 'e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3').picking).toBe(true);
+    expect(last('white', 'e4', 'e5', 'Nf3', 'Nc6', 'Bc4').picking).toBe(true);
   });
 
   it('keeps the lesson of each address, whichever others have its positions', () => {

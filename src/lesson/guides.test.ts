@@ -30,7 +30,7 @@ import {
   withMoves,
 } from './lesson.fixture';
 import { listMarks, sideMarks } from './marks';
-import { guidePath, type LessonIndex, lessonIndex, namedPath } from './openings';
+import { guidePath, type LessonIndex, lessonIndex, namedPath, pickingPositions } from './openings';
 import {
   guideLesson,
   guidesThrough,
@@ -327,15 +327,16 @@ const recommended = (side: Color, key: PositionKey) =>
     ),
   );
 
+/** Whether a game of `line` gets to a guide before its last move. */
+const pickedBefore = (side: Color, line: readonly Uci[]) =>
+  guidePath(INDEX, side, line)
+    .steps.slice(0, -1)
+    .some(({ opening }) => opening !== undefined);
+
 describe('the shipped guides', () => {
   // Every line to a position several share, or where the opening is picked, by the guides' moves, and
   // each after moves no guide has: the knights go out and back first.
   const AROUND = uciLine('Nf3', 'Nf6', 'Ng1', 'Ng8');
-  // The Open Game, picked by 2.Bc4, comes to 3...Nc6 by its own moves and goes on.
-  const GOES_ON = [
-    ['e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6'],
-    ['e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6', 'd3'],
-  ];
   it.each(COLORS)(
     "say the same of each of %s's shared positions, by every order that gets there",
     (side) => {
@@ -348,16 +349,10 @@ describe('the shipped guides', () => {
         { seen: [], passed: lines[0].lineEnds },
       ]);
       const progress = sideMarks(Object.fromEntries(saved), INDEX, side);
-      const goesOn = side === 'black' ? GOES_ON.map((sans) => uciLine(...sans).join(' ')) : [];
-      expect(
-        [...orders.values()].flatMap((lines) => {
-          const picks = (to: readonly Uci[]) => guidePath(INDEX, side, to).steps.at(-1)!.picking;
-          return lines.some(picks) ? lines.filter((to) => !picks(to)) : [];
-        }),
-      ).toEqual(goesOn.map((to) => to.split(' ')));
       for (const [key, lines] of orders) {
-        const says = lines
-          .filter((to) => !goesOn.includes(to.join(' ')))
+        // A game that has picked an opening goes on in it: the test after this one.
+        const picking = lines.filter((to) => !pickedBefore(side, to));
+        const says = (picking.length ? picking : lines)
           .flatMap((to) => [to, [...AROUND, ...to]])
           .map((played) => {
             const through = shippedGuides(side, played);
@@ -383,13 +378,32 @@ describe('the shipped guides', () => {
     },
   );
 
-  it('recommend the same where a picked guide goes on past the openings to pick from', () => {
-    for (const sans of GOES_ON) {
-      const played = uciLine(...sans);
-      const book = [...bookMovesAt(shippedGuides('black', played), played.length).keys()];
-      expect(new Set(book)).toEqual(recommended('black', keyAfter(...sans)));
-    }
-  });
+  it.each(COLORS)(
+    "go on in %s's opening where their moves lead to a position to pick from",
+    (side) => {
+      const picking = pickingPositions(
+        Object.values(INDEX).flatMap((entry) =>
+          entry.side === side ? entry.lines.map(({ moves }) => moves) : [],
+        ),
+      );
+      const picked = [...everyLineTo(side, picking)].flatMap(([key, lines]) =>
+        lines.filter((to) => pickedBefore(side, to)).map((to) => [key, to] as const),
+      );
+      // 1.e4 e5 2.Bc4 Bc5 3.Nf3 Nc6, for both sides.
+      expect(picked.map(([key]) => key)).toContain(
+        keyAfter('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5'),
+      );
+      for (const [key, to] of picked) {
+        const through = shippedGuides(side, to);
+        expect(through.path.steps[to.length]).toMatchObject({
+          picking: false,
+          opening: expect.any(String),
+        });
+        const book = new Set(bookMovesAt(through, to.length).keys());
+        expect([key, book]).toEqual([key, recommended(side, key)]);
+      }
+    },
+  );
 
   it('label a move back in a guide after the pieces went home', () => {
     const sans = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng1', 'Nb8', 'Bf1', 'Nc6', 'Nf3', 'Ng8'];

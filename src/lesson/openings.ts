@@ -8,8 +8,9 @@
  * plays both sides. Pure functions over the lesson index
  * (assets/lessons/index.json), like the rest of src/lesson/.
  *
- * Which guides a game is in, and whether it is still picking one, is a fact of
- * each position it gets to, whatever the order of its moves (`guidePath`).
+ * Which guides a game is in is a fact of each position it gets to, whatever the
+ * order of its moves, and so is whether it is still picking one, until it has
+ * (`guidePath`).
  */
 import { Chess } from 'chessops/chess';
 import { INITIAL_FEN } from 'chessops/fen';
@@ -574,7 +575,7 @@ export interface PathStep<Id extends string = string> {
   readonly key: PositionKey;
   /**
    * The opening is picked here (`pickingPositions`): the board lists the openings,
-   * whichever moves led here, unless they are the picked opening's own.
+   * whichever moves led here, unless the guides' own moves picked one before.
    */
   readonly picking: boolean;
   /**
@@ -635,23 +636,22 @@ function findPath<Id extends string>(
   const rows = openingRows(index, side);
   const { moves, ends, picked } = guideTable(index, side);
   const steps: PathStep<Id>[] = [];
-  /** The last step in a guide, which a game stays in also past a position where one is picked. */
-  let last: PathStep<Id> | undefined;
-  const stepAt = (key: PositionKey, before: PathStep<Id> | undefined): PathStep<Id> => {
+  const stepAt = (key: PositionKey): PathStep<Id> => {
+    const from = steps.at(-1);
     const hash = positionHash(key);
     const having = moves.get(hash);
-    // A picked guide's own line may come to where openings are picked: after 1.e4 e5 2.Bc4 Bc5 3.Nf3
-    // Nc6 the Open Game goes on, and its opponent replies. A game that left its guide (`ends` unknown)
-    // and came back picks again.
-    const goesOn = !!before?.ends && having?.some((id) => id === before.opening);
-    if (rows.has(key) && !goesOn) return { key, picking: true, guides: [], shared: false };
     const ending = ends.get(hash);
+    // Once picked, a game goes on where the guides' moves lead to a position to pick from: 1.e4 e5
+    // 2.Bc4 Bc5 3.Nf3 Nc6 stays in the Open Game, whose opponent replies. After a position the table
+    // doesn't list, as when the pieces go home, it picks again.
+    const goesOn = from?.ends !== undefined;
+    if (rows.has(key) && !goesOn) return { key, picking: true, guides: [], shared: false };
     const guides = having ?? ending;
     if (!guides) {
-      const { guides = [], opening } = last ?? {};
+      const { guides = [], opening } = from ?? {};
       return { key, picking: false, guides, shared: false, opening };
     }
-    const through = guides.find((id) => id === last?.opening);
+    const through = guides.find((id) => id === from?.opening);
     return {
       key,
       picking: false,
@@ -666,9 +666,7 @@ function findPath<Id extends string>(
     // The page plays only legal moves, so `playLine`'s check and SAN are skipped: a list of
     // imported games asks this of every whole game as it draws.
     if (ply > 0) playUnchecked(pos, line[ply - 1]);
-    const step = stepAt(positionKey(pos), steps.at(-1));
-    steps.push(step);
-    if (step.opening !== undefined) last = step;
+    steps.push(stepAt(positionKey(pos)));
   }
   return { side, steps };
 }
