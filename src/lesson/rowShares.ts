@@ -13,7 +13,7 @@ import { plural } from '@/words';
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
 import type { SharedReply } from './opportunityGuide';
-import { type Candidate, type LevelShare, liveShare } from './select';
+import { type Candidate, type LevelShare, liveShare, ownShare } from './select';
 import { type CountedShare, gameCountText, theirGamesText } from './share';
 import type { TheirGames, TheirGuesses } from './view';
 
@@ -88,14 +88,13 @@ export function rowShares({
  * guide's Ne7 is 13% and the trap's 5%, both of them Maia's estimates.
  */
 function guideShares(rows: readonly Candidate[], steps: ListProps['steps'], guided = 0): Shares {
-  const own = rows.map(ownShare);
+  const own: Shares = rows.map(ownShare);
   const shown = offersChoice(countOf(own), guided) ? own : rows.map(() => undefined);
-  const traps = new Set(
-    [...(steps?.values() ?? [])].flatMap((step) => (step.kind === 'reply' ? [step.among] : [])),
-  );
-  return [...traps]
-    .map((replies) => rows.map((row) => replyShare(row, replies)))
-    .reduce((most, shares) => (coversMore(shares, most) ? shares : most), shown);
+  return [...(steps?.values() ?? [])]
+    .flatMap((step) =>
+      step.kind === 'reply' ? [rows.map((row) => replyShare(row, step.among))] : [],
+    )
+    .reduce<Shares>((most, shares) => (coversMore(shares, most) ? shares : most), shown);
 }
 
 /** Whether `shares` give more rows one than `most`, or as many that make up more of the games. */
@@ -207,10 +206,6 @@ const offersChoice = (shared: number, guided = 0) => shared > 1 || (guided > 1 &
 type SourcedShare = CountedShare & Pick<Candidate, 'sharedBy'>;
 /** Each listed row's share, where it has one. */
 type Shares = readonly (SourcedShare | undefined)[];
-
-/** The share the guide gives `row`'s move at the position. */
-const ownShare = ({ share, sharedBy }: Candidate): SourcedShare | undefined =>
-  share === undefined ? undefined : { share, sharedBy };
 
 /** The share `row`'s move has among a trap's `replies`. */
 function replyShare({ move }: Candidate, replies: readonly SharedReply[]) {

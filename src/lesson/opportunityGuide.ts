@@ -621,8 +621,7 @@ export function likeliestLine(reply: GuideReply): GuideReply[] {
  * the candidate list: either side's move on the way to a set-up leads there
  * (`RouteStep`) and the learner's entering move sets it up, each with how
  * often the opponent then falls into a trap (`withOdds`); each of the
- * opponent's replies has all its guide lists there with their shares
- * (`among`), its cost where it is a mistake, mates where the
+ * opponent's replies has its cost where it is a mistake, mates where the
  * learner's answer does, is the best defence, or none, and the learner's
  * answer after it; the learner's answer after a reply punishes it where it
  * was a mistake, and mates where it does.

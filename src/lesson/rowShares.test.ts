@@ -106,7 +106,7 @@ describe('rowShares', () => {
       },
     ],
     [
-      "no share on a trap's reply, where its guide has no more rows' than the lesson's",
+      "no share on a trap's reply its guide has less of the games for than the lesson's",
       {
         candidates: [counted(nf6, 0.6), counted(e5, 0.4)],
         stepRows: [d5],
