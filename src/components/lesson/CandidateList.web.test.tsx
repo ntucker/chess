@@ -90,6 +90,7 @@ const DEFAULTS: Parameters<typeof CandidateList>[0] = {
   onPoint: () => {},
   onTabOut: () => {},
   leadsAlways: () => false,
+  guideTitle: (id) => `The ${id} Guide`,
   density: 'comfortable',
 };
 
@@ -394,6 +395,68 @@ describe('CandidateList', () => {
       return { opacity: getComputedStyle(text).opacity, position: getComputedStyle(text).position };
     });
     expect(heading).toEqual({ opacity: '0', position: 'absolute' });
+  });
+
+  describe('at a position of several guides', () => {
+    const under = (row: Candidate, guide: string) => ({ ...row, under: guide });
+    const [NF3, E4, D4] = [COMMON, candidate('e2e4', 'e4'), candidate('d2d4', 'd4')];
+    /** What the list shows from top to bottom: each guide's name, and each row's move. */
+    const order = (props: Props, density: Density) =>
+      render({ rare: [], density, ...props }, (host) =>
+        [...host.querySelectorAll('[role="heading"], [role="button"]')].map((part) =>
+          part.getAttribute('role') === 'heading'
+            ? part.textContent
+            : part.getAttribute('aria-label')!.split(',')[0],
+        ),
+      );
+
+    it('puts each guide over its own moves, at either density', () => {
+      for (const density of ['comfortable', 'compact'] as const) {
+        const candidates = [under(NF3, 'evans'), under(E4, 'italian'), under(D4, 'italian')];
+        expect(order({ candidates }, density)).toEqual([
+          'The evans Guide',
+          'Nf3',
+          'The italian Guide',
+          'e4',
+          'd4',
+        ]);
+        // A move all of them play comes before any of their names, and one no guide has after its
+        // own rule.
+        const mixed = {
+          candidates: [NF3, under(E4, 'evans')],
+          stepRows: [D4],
+        };
+        expect(order(mixed, density)).toEqual(['Nf3', 'The evans Guide', 'e4', 'd4']);
+      }
+    });
+
+    it('names the guides of a move, beside it where one fits and else under it', () => {
+      const candidates = [
+        { ...NF3, named: ['vienna'] },
+        { ...E4, named: ['evans', 'italian'] },
+        D4,
+      ];
+      const lines = (density: Density) =>
+        render({ candidates, rare: [], density }, (host) =>
+          [...host.querySelectorAll('[role="button"]')].map((row) => {
+            // The line its move is on: past its dot, in a column with what is under it.
+            const beside = row.firstElementChild!.children[1]!.firstElementChild!;
+            return [beside.textContent, row.getAttribute('aria-label')];
+          }),
+        );
+      const both = 'The evans Guide, The italian Guide';
+      const labels = ['Nf3, The vienna Guide', `e4, ${both}`, 'd4'];
+      expect(lines('compact')).toEqual([
+        ['Nf3', labels[0]],
+        ['e4', labels[1]],
+        ['d4', labels[2]],
+      ]);
+      expect(lines('comfortable').map(([beside]) => beside)).toEqual([
+        'Nf3The vienna Guide',
+        'e4',
+        'd4',
+      ]);
+    });
   });
 
   it('leaves where each row leads to the idea card in a compact list', () => {

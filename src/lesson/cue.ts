@@ -4,22 +4,30 @@
  * mistake, and the payoff after it. All of it is derived from the lesson and
  * the game's moves; what each mode shows of it is `guidance.ts`'s.
  */
-import { playLine, readPositionKey } from '@/game/replay';
+import { type Color, keyTurn, playLine, readPositionKey } from '@/game/replay';
 
-import { type Lesson, type LessonMove, playsAsBook, type PositionKey, type Uci } from './lesson';
+import { type GuidePages, playsAsBook, type PositionKey, type Uci } from './lesson';
 import { followedMoves, mistakeLine } from './mistakes';
 import type { ReplyChoice } from './opponent';
+import { type GuideMoveOf, guideMoveAt } from './select';
 
-/** A game's line, with the lesson that speaks for each of its positions (`lessonsAlong` in ./guides.ts). */
+/** A game's line, with the guides at each of its positions (`guidesAlong` in ./guides.ts). */
 export interface GuidedLine {
+  /** The learner's side. */
+  readonly side: Color;
   readonly line: readonly Uci[];
   /** Its positions' keys (`lineKeys`). */
   readonly keys: readonly PositionKey[];
-  /** `lessons[n]` speaks for `keys[n]` and the move played there. */
-  readonly lessons: readonly Lesson[];
-  /** Each move as its lesson has it, undefined where it doesn't. */
-  readonly guideMoves: readonly (LessonMove | undefined)[];
+  /** `guides[n]` speak for `keys[n]` and the move played there. */
+  readonly guides: readonly (readonly GuidePages[])[];
 }
+
+/** Move `n` of `guided`'s line as a guide there has it (`guideMoveAt`), undefined where none does. */
+export const guidedMove = (
+  { line, keys, guides }: GuidedLine,
+  n: number,
+): GuideMoveOf | undefined =>
+  n < line.length ? guideMoveAt(guides[n], keys[n], line[n]) : undefined;
 
 /**
  * A cue the line reached: the other side played a marked mistake, and the
@@ -27,8 +35,8 @@ export interface GuidedLine {
  * 6.Bg5, the cue is the position before Black's 6...Nxe4.
  */
 export interface ReachedCue {
-  /** The lesson whose guide marks the mistake. */
-  readonly lesson: Lesson;
+  /** The guides at the position the mistake was played in. */
+  readonly guides: readonly GuidePages[];
   /** How many moves of the line lead to the cue: the mistake is the line's move `ply - 1`. */
   readonly ply: number;
   /** The position the mistake was played in. */
@@ -67,35 +75,35 @@ export interface ReachedCue {
  * reply. A mistake of the learner's own side is a trap (`LandedTrap` in
  * src/lesson/view.ts), not a cue.
  */
-export function lineCue(
-  { lessons, line, keys, guideMoves }: GuidedLine,
-  shownMoves: number,
-): ReachedCue | undefined {
+export function lineCue(guided: GuidedLine, shownMoves: number): ReachedCue | undefined {
+  const { side, line, keys, guides } = guided;
+  const books = (n: number) => {
+    const played = guidedMove(guided, n);
+    return !!played && playsAsBook(played.move);
+  };
   for (let n = shownMoves - 1; n >= 0; n--) {
-    const lesson = lessons[n];
-    const move = guideMoves[n];
-    if (!move?.mistake || readPositionKey(keys[n])!.turn === lesson.side) continue;
-    const moves = mistakeLine(lesson, keys[n], move);
+    if (keyTurn(keys[n]) === side) continue;
+    const played = guidedMove(guided, n);
+    if (!played?.move.mistake) continue;
+    const moves = mistakeLine(played.guide, keys[n], played.move);
     // A mark the guide gives no punishing reply has nothing to find.
     if (moves.length < 2) continue;
     const tried = line.at(n + 1);
-    const answer = guideMoves[n + 1];
     const followed = followedMoves(moves, line, n);
     // From the mistake on, the line's odd moves are the learner's: the answer, then the payoff's.
     // A payoff is missed when, past the answer, the learner played a move of their own in its
     // place (the game goes on there) that the guide doesn't book as just as good.
     const payoffTurn = followed >= 3 && followed % 2 === 1 && followed < moves.length;
-    const played = guideMoves[n + followed];
-    const missed = payoffTurn && n + followed < line.length && !(played && playsAsBook(played));
+    const missed = payoffTurn && n + followed < line.length && !books(n + followed);
     return {
-      lesson,
+      guides: guides[n],
       ply: n + 1,
       before: keys[n],
       key: keys[n + 1],
       line: moves,
       followed,
       tried,
-      found: tried !== undefined && (tried === moves[1] || (!!answer && playsAsBook(answer))),
+      found: tried !== undefined && (tried === moves[1] || books(n + 1)),
       ...(missed && { missedPayoff: followed }),
     };
   }

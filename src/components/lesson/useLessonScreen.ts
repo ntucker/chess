@@ -27,6 +27,7 @@ import {
   creditsAt,
   type GameGuides,
   homeLesson,
+  leftGuidesAt,
   neededGuides,
   shownLesson,
   wentOnFrom,
@@ -48,6 +49,7 @@ import {
   bandPlayers,
   candidates,
   explorerBand,
+  guidesBand,
   isGuideRow,
   opponentBand,
   pathNames,
@@ -74,7 +76,13 @@ import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import type { ProfileGames, ProfileId } from '@/profile/profile';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
-import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/resources/lesson';
+import {
+  getLessons,
+  getShared,
+  LessonIndexContext,
+  type LessonId,
+  useGuidesBeside,
+} from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
 import { useProfile } from '@/resources/profiles';
 import { saveSetup, unsaveSetup, useSavedIn } from '@/resources/savedSetups';
@@ -214,7 +222,7 @@ export interface LessonScreenModel {
  * everything the screen shows.
  */
 export function useLessonScreen({
-  guides: shippedGuides,
+  guides: loadedGuides,
   side,
   onPlayAs,
   store,
@@ -229,13 +237,18 @@ export function useLessonScreen({
   const closeOpportunity = useCloseOpportunity();
   const renameOpportunity = useRenameOpportunity();
   const index = use(LessonIndexContext);
-  const { path: guidesPath } = shippedGuides;
+  const { path: guidesPath } = loadedGuides;
   const [{ ply: shownPly }] = store;
+  const savedIn = useSavedIn();
+  const shippedGuides = useGuidesBeside(
+    loadedGuides,
+    shownPly,
+    (lessonId) => savedIn(lessonId).length > 0,
+  );
   // The lesson whose opportunities the page lists, also stepped back to where it is picked.
   const picked = homeLesson(shippedGuides, shownPly);
   // `getLessons` loads by `LessonId`.
   const id = picked?.id as LessonId | undefined;
-  const savedIn = useSavedIn();
   const saved = savedIn(id);
   // The lesson the whole game leads to, whichever the move shown is in: what a link to it names.
   const led = latestOpening(guidesPath) as LessonId | undefined;
@@ -282,7 +295,15 @@ export function useLessonScreen({
   // The screen waits for each lesson its guides name (`useLoadedGuides`).
   const lesson =
     (walk && mode === 'practice' && homeLesson(guides, shownPly)) || shownLesson(guides, shownPly)!;
-  const stepSources = useStepSources(counted, band, saved, finder.found);
+  const stepSources = useStepSources({
+    shipped,
+    guides: shippedGuides,
+    ply: shownPly,
+    person,
+    opponent,
+    savedIn,
+    found: finder.found,
+  });
   const {
     game,
     profile,
@@ -448,6 +469,12 @@ export function useLessonScreen({
   // walk ends its own lines.
   const cameFrom = walk ? undefined : wentOnFrom(guides, view.line, view.ply);
   const wentOn = cameFrom && newsShown(view, cameFrom.ply) ? cameFrom.lesson : undefined;
+  // The learner's last move, which the headline still tells of past the opponent's reply.
+  const learnerPly = view.learnerToMove ? view.ply - 1 : view.ply;
+  const left =
+    !walk && learnerPly > 0 && newsShown(view, learnerPly)
+      ? leftGuidesAt(guides, view.line, learnerPly)
+      : undefined;
   const { pastGuide, news, ...headline } = describeStatus(view, {
     picking,
     loading: loading && loadingMove === undefined,
@@ -462,6 +489,7 @@ export function useLessonScreen({
     lineEnded: guidance.lineEnded,
     lineCompleted,
     wentOnFrom: wentOn?.title,
+    left,
     startsRun,
     practice:
       modeState.mode === 'practice' ? { clean: modeState.clean, verdict: game.quality } : undefined,
@@ -743,7 +771,7 @@ function useCueFacts(
     return {
       mistake: sanAt(cue.before, mistake),
       reply: sanAt(cue.key, reply),
-      share: candidates(cue.lesson, cue.before, opponentBand(cue.lesson, opponent)).find(
+      share: candidates(cue.guides, cue.before, guidesBand(cue.guides, opponent)).find(
         ({ move }) => move.uci === mistake,
       )?.share,
       person:

@@ -21,7 +21,7 @@ const index = lessonIndex([SAMPLE]);
 const ADVANCE_LINE = uciLine(...ADVANCE);
 const viewAt = (line: string[], lesson = SAMPLE, profile?: ProfileGames) => {
   const at = { lesson, line, ply: line.length, opponent: 1500 } as const;
-  return profile ? againstPerson(lessonView(at), at, profile) : lessonView(at);
+  return profile ? againstPerson(lessonView(at), at.opponent, profile) : lessonView(at);
 };
 const guideListAt = (
   line: string[],
@@ -121,7 +121,7 @@ describe('guideList', () => {
     const view = viewAt(ADVANCE_LINE);
     const seen = { seen: view.candidates.map(({ next }) => positionHash(next)), passed: [] };
     const { marks } = listAt(ADVANCE_LINE, { progress: seen });
-    expect(marks).toEqual(rowMarks(SAMPLE, seen, view));
+    expect(marks).toEqual(rowMarks(SAMPLE.side, seen, view));
     expect(marks.size).toBeGreaterThan(0);
   });
 

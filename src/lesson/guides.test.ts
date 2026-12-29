@@ -3,6 +3,8 @@ import { describe, expect, it } from '@jest/globals';
 import INDEX_FILE from '@/assets/lessons/index.json';
 import { type Color, COLORS, keyPast } from '@/game/replay';
 
+import type { MarkedPositions } from '@/progress/progress';
+
 import { candidateWords } from './candidateWords';
 import {
   bookMoves,
@@ -11,13 +13,14 @@ import {
   endedAt,
   type GameGuides,
   guideAlone,
+  guidesAlong,
   homeLesson,
-  lessonsAlong,
+  leftGuidesAt,
   neededGuides,
   shownLesson,
   wentOnFrom,
 } from './guides';
-import type { PositionKey, Uci } from './lesson';
+import type { Lesson, PositionKey, Uci } from './lesson';
 import {
   ADVANCE,
   keyAfter,
@@ -29,12 +32,13 @@ import {
   uciLine,
   withMoves,
 } from './lesson.fixture';
-import { listMarks, sideMarks } from './marks';
+import { listMarks, sideMarks, steering } from './marks';
 import {
   firstGuidePly,
   guidePath,
   lessonIndex,
   type LessonIndex,
+  lessonsHaving,
   namedPath,
   pickingPositions,
 } from './openings';
@@ -45,8 +49,11 @@ import {
   MEETING_LESSONS,
   MEETING_LINE,
 } from './openings.fixture';
+import { mistakeLine } from './mistakes';
+import { isDrawn } from './otherOrder';
+import type { Candidate } from './select';
 import { sharedGuides } from './shared';
-import { lessonView } from './view';
+import { lessonView, type LessonView } from './view';
 
 const line = uciLine(...MEETING_LINE);
 const note = { text: 'Both eye f7.' };
@@ -89,29 +96,31 @@ describe('neededGuides', () => {
   });
 });
 
-describe('lessonsAlong', () => {
+describe('guidesAlong', () => {
   it('keeps what the guide left says of the moves that led to the next one', () => {
     const lesson = shownLesson(guides, 6)!;
     expect(lesson).toBe(MEETING_LESSONS.italian);
-    const lessons = lessonsAlong(guides, lesson, line, 6);
-    const view = lessonView({ lesson, lessons, line, ply: 6, opponent: 1500 });
+    const view = lessonView({ lesson, through: guides, line, ply: 6, opponent: 1500 });
     expect(view.place).toBe('inside');
     expect(view.candidates.map(({ move }) => move.uci)).toEqual(line.slice(6, 7));
     expect(view.notes.map(({ note: { text } }) => text)).toEqual([note.text]);
     expect(view.variation).toEqual([expect.objectContaining({ id: 'italian' })]);
   });
 
-  it('asks the guide shown first of a move both have', () => {
-    const lessons = lessonsAlong(guides, MEETING_LESSONS.italian, line, 6);
-    // 2...Nf6 and 3.Bc4 after it are the other guide's alone; 1.e4 is in both.
-    expect(lessons[0]).toBe(MEETING_LESSONS.italian);
-    expect(lessons.slice(3, 6)).toEqual([kieseritzky, kieseritzky, kieseritzky]);
+  it('asks the guides at each position of the move played there', () => {
+    const { italian } = MEETING_LESSONS;
+    // Those the game got to speak for the moves that picked them, unless the board is there.
+    expect(guidesAlong(guides, 6)).toEqual([
+      ...Array<Lesson[]>(6).fill([kieseritzky]),
+      ...Array<Lesson[]>(3).fill([italian]),
+    ]);
+    expect(guidesAlong(guides, 0)[0]).toEqual([guides.openings]);
   });
 
   it('keeps what an earlier guide says of its moves under a lesson named after it', () => {
     const named: GameGuides = { ...guides, path: namedPath(guides.path, 'italian', 6) };
     const italian = shownLesson(named, 6)!;
-    expect(lessonsAlong(named, italian, line, 6)).toEqual(lessonsAlong(guides, italian, line, 6));
+    expect(guidesAlong(named, 6)).toEqual(guidesAlong(guides, 6));
     // Stepped back, the page lists that guide's moves, though the opened one stays its home.
     expect(shownLesson(named, 4)).toBe(kieseritzky);
     expect(homeLesson(named, 4)).toBe(italian);
@@ -123,8 +132,7 @@ describe('lessonsAlong', () => {
     const through = meetingGuides(whole);
     const ply = whole.length;
     const lesson = shownLesson(through, ply)!;
-    const lessons = lessonsAlong(through, lesson, whole, ply);
-    const view = lessonView({ lesson, lessons, line: whole, ply, opponent: 1500 });
+    const view = lessonView({ lesson, through, line: whole, ply, opponent: 1500 });
     expect(view).toMatchObject({ place: 'end', lineEnd: ply });
   });
 });
@@ -296,6 +304,46 @@ function shippedGuides(side: Color, played: readonly Uci[]): GameGuides {
     shared ? SHARED[side] : undefined,
   );
 }
+
+/** `guides` with the lesson of each guide at the position after `ply` moves loaded. */
+const withLessons = (guides: GameGuides, ply: number): GameGuides => ({
+  ...guides,
+  lessons: {
+    ...guides.lessons,
+    ...Object.fromEntries(guides.path.steps[ply].guides.map((id) => [id, LESSONS[id]])),
+  },
+});
+
+/** The board after all of `line`, whose guides are `through`. */
+const viewOf = (through: GameGuides, line: readonly Uci[]) =>
+  lessonView({
+    lesson: shownLesson(through, line.length)!,
+    through,
+    line,
+    ply: line.length,
+    opponent: 1500,
+  });
+
+/** What the screen says at `view`'s position, past picking, whichever moves led there: its rows with their marks, its notes, and the reply a clean run steers to. */
+const saidAt = (view: LessonView, side: Color, progress: MarkedPositions) => ({
+  rows: view.candidates.map((row) => {
+    const { mistake } = row.move;
+    const guide = view.guides.find(({ id }) => id === row.guide)!;
+    // The shared file stores the line, which a lesson's guide goes on to tell.
+    return {
+      ...row,
+      move: { ...row.move, mistake: mistake && mistakeLine(guide, view.key, row.move) },
+    };
+  }),
+  notes: view.notes.flatMap(({ note, before, lesson: { id } }) =>
+    before === undefined ? [[id, note.text]] : [],
+  ),
+  marks: listMarks({ side, index: INDEX, progress, view, picking: false }),
+  reply: steering(side, progress, CLEAN)!(view.candidates, view.keys, view.guides)?.san,
+});
+
+/** Practice in a clean run. */
+const CLEAN = { mode: 'practice', clean: true, line: [] } as const;
 const SHARED = { white: readShippedShared('white'), black: readShippedShared('black') };
 
 const shippedBook = (side: Color, ...sans: string[]) => {
@@ -344,6 +392,7 @@ const pickedFrom = (side: Color) =>
     Object.values(INDEX).flatMap((entry) =>
       entry.side === side ? entry.lines.map(({ moves }) => moves) : [],
     ),
+    lessonsHaving(sideGuides(side)),
   );
 
 describe('the shipped guides', () => {
@@ -363,11 +412,12 @@ describe('the shipped guides', () => {
       ]);
       const progress = sideMarks(Object.fromEntries(saved), INDEX, side);
       const from = pickedFrom(side);
+      const drawnBy = new Map<string, readonly string[]>();
       for (const [key, lines] of orders) {
         const books = recommended(side, key);
         const says = lines
           .flatMap((to) => [to, [...AROUND, ...to]].map((played) => ({ to, played })))
-          .flatMap(({ to, played }) => {
+          .flatMap(({ to, played }): object | object[] => {
             const through = shippedGuides(side, played);
             const ply = played.length;
             const { picking, opening } = through.path.steps[ply];
@@ -382,23 +432,113 @@ describe('the shipped guides', () => {
               });
               if (from.has(key)) return [];
             }
-            if (!picking) return { picking, book };
+            // Before the other guides' lessons load, and once they have.
+            if (!picking)
+              return [through, withLessons(through, ply)].map((guides) => {
+                const view = viewOf(guides, played);
+                // A drawn note shows by any order of the moves it was written for that ends as this
+                // one does.
+                const drawn = view.notes.flatMap(({ note, before }) =>
+                  before !== undefined && isDrawn(note) ? [note.text] : [],
+                );
+                const moves = `${key} ${played.at(-1)} ${[...to].sort()}`;
+                if (!drawnBy.has(moves)) drawnBy.set(moves, drawn);
+                expect([played, drawn]).toEqual([played, drawnBy.get(moves)]);
+                return { book, ...saidAt(view, side, progress) };
+              });
             const lesson = shownLesson(through, ply)!;
-            const lessons = lessonsAlong(through, lesson, played, ply);
-            const view = lessonView({ lesson, lessons, line: played, ply, opponent: 1500 });
+            const view = viewOf(through, played);
             const words = candidateWords({ lesson, index: INDEX, view, learner: side, picking });
             return {
-              picking,
               book,
               rows: view.candidates,
               words: view.candidates.map(({ move }) => words.openings(move.uci)),
-              marks: listMarks({ lesson, index: INDEX, progress, view, picking }),
+              marks: listMarks({ side, index: INDEX, progress, view, picking }),
             };
           });
         for (const said of says) expect([key, said]).toEqual([key, says[0]]);
       }
     },
   );
+
+  /** White's game of `sans` through the shipped guides, and what the board shows after it. */
+  const played = (...sans: string[]) => {
+    const line = uciLine(...sans);
+    const through = shippedGuides('white', line);
+    return { line, through, view: viewOf(through, line) };
+  };
+
+  it('list the moves of each guide at a position under its name, the fewest first', () => {
+    const { view } = played('Nf3', 'Nc6', 'e4', 'e5', 'Bc4', 'Bc5');
+    const groups = Object.entries(Object.groupBy(view.candidates, ({ under }) => under ?? '')).map(
+      ([id, rows]) => [id, rows!.map(({ san }) => san)],
+    );
+    expect(groups).toEqual([
+      ['evans-gambit', ['b4']],
+      ['italian', expect.arrayContaining(['c3', 'd3', 'O-O'])],
+    ]);
+  });
+
+  it("list the opponent's replies once, naming the guides of one that some lack", () => {
+    const { view } = played('e4', 'e5', 'Bc4', 'Nc6', 'Nc3');
+    const named = view.candidates.map(({ san, named }) => [san, named]);
+    expect(named.slice(0, 3)).toEqual([
+      ['Nf6', undefined],
+      ['Bc5', ['vienna-gambit']],
+      ['d6', ['vienna-gambit']],
+    ]);
+  });
+
+  it("tell a move no guide there recommends, though another opening's guide goes on", () => {
+    const left = (...sans: string[]) => {
+      const { line, through } = played(...sans);
+      return leftGuidesAt(through, line, line.length);
+    };
+    expect(left('e4', 'e5', 'Nc3', 'Nf6', 'Bc4')).toEqual({
+      recommended: [{ title: 'Vienna Gambit', moves: ['3.f4'] }],
+      goesOnIn: "Bishop's System (Bowdler)",
+    });
+    // The guide's own move; one that leads out of every guide; and the opponent's.
+    expect(left('e4', 'e5', 'Nc3', 'Nf6', 'f4')).toBeUndefined();
+    expect(left('e4', 'e5', 'Nc3', 'Nf6', 'a3')).toBeUndefined();
+    expect(left('e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6')).toBeUndefined();
+  });
+
+  it('say of a move that ends or leaves one guide which other it goes on in', () => {
+    const leads = (sans: string[], ...next: string[]) => {
+      const { through, view } = played(...sans);
+      const lesson = shownLesson(through, view.ply)!;
+      const words = candidateWords({
+        lesson,
+        index: INDEX,
+        view,
+        learner: 'white',
+        picking: false,
+      });
+      return next.map((san) => {
+        // As a row of Stockfish's, which no guide at the position need have.
+        const move = { uci: uci(...sans, san) };
+        const row = { move, san, next: keyAfter(...sans, san) } as Candidate;
+        return words.inGuide.leadsTo(row);
+      });
+    };
+    expect(leads(['e4', 'e5', 'Bc4', 'Nf6', 'Nf3'], 'Nc6', 'Nxe4', 'a5')).toEqual([
+      'Goes on in Italian Game',
+      'Goes on in Boden-Kieseritzky Gambit',
+      'Leaves the guide',
+    ]);
+    expect(leads(['e4', 'e5', 'Bc4', 'Nc6', 'Nc3'], 'Bc5')).toEqual(['Goes on in Vienna Gambit']);
+  });
+
+  it('end a line only for the guides that have the move to its end', () => {
+    const ended = (side: Color, ...sans: string[]) => {
+      const line = uciLine(...sans);
+      return endedAt(shippedGuides(side, line), line, line.length);
+    };
+    expect(ended('black', 'd4', 'd5', 'Nf3', 'Nf6')).toContain('albin');
+    // A line of the Bishop's System ends there, which has no 3.Bc4 to play after 2.Nf3 Nc6.
+    expect(ended('white', 'e4', 'e5', 'Nf3', 'Nc6', 'Bc4')).not.toContain('bc4-system');
+  });
 
   it("label an opportunity's move so by either order, where two guides have it", () => {
     const orders = [

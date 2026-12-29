@@ -4,17 +4,29 @@ import type { SharedGuides } from '@/lesson/shared';
 /** `lesson` as JSON with one position per line, so a rerun's diff shows only the positions that changed. */
 export function lessonJson(lesson: Lesson): string {
   const { positions: _, ...rest } = lesson;
-  // The fields before `positions`, without the closing brace.
-  const head = JSON.stringify(rest).slice(0, -1);
-  return `${head},"positions":${entryLines(mapMoves(lesson, countsLast))}}\n`;
+  return `${withLines(rest, { positions: mapMoves(lesson, countsLast) })}\n`;
 }
 
 /** A side's shared file as JSON, with one position per line as in `lessonJson`. */
 export const sharedJson = (shared: SharedGuides): string =>
-  `${entryLines(shared, (guide) => entryLines(guide, (part) => entryLines(part)))}\n`;
+  `${entryLines(shared, ({ positions, lineEnds, ...rest }) => withLines(rest, { positions, lineEnds }))}\n`;
+
+/** `fields` as a JSON object on one line, followed by each of `records` with an entry per line. */
+function withLines(
+  fields: object,
+  records: Readonly<Record<string, Readonly<Record<string, object>>>>,
+): string {
+  // The fields without the closing brace.
+  const head = JSON.stringify(fields).slice(0, -1);
+  const parts = Object.entries(records).map(([name, record]) => `"${name}":${entryLines(record)}`);
+  return `${[head, ...parts].join(',')}}`;
+}
 
 /** `record` as a JSON object with an entry per line, each value written by `json`. */
-function entryLines(record: object, json: (value: object) => string = JSON.stringify): string {
+function entryLines<Value>(
+  record: Readonly<Record<string, Value>>,
+  json: (value: Value) => string = JSON.stringify,
+): string {
   const lines = Object.entries(record).map(
     ([key, value]) => `${JSON.stringify(key)}:${json(value)}`,
   );

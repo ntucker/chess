@@ -16,9 +16,11 @@ import { gamesIn, type PlayedMove } from '@/profile/moves';
 import { listed } from '@/words';
 
 import {
+  type GuidePages,
   type Lesson,
   type LessonMove,
   type LessonPosition,
+  playsAsBook,
   type PositionKey,
   ratingBandIndex,
   RISKS,
@@ -37,7 +39,7 @@ import { bandShare, bandShares, moveGames, positionGames } from './share';
  * position, so where a line ends comes from the guide's moves that lead
  * there (`linePlace`), not from this.
  */
-export function entryWithMoves(lesson: Lesson, key: PositionKey): LessonPosition | undefined {
+export function entryWithMoves(lesson: GuidePages, key: PositionKey): LessonPosition | undefined {
   const entry = lesson.positions[key] as LessonPosition | undefined;
   return entry?.moves.length ? entry : undefined;
 }
@@ -53,11 +55,20 @@ export interface Candidate {
   /** The position the move leads to. */
   readonly next: PositionKey;
   /**
-   * The variation a guide move leads into: `next`'s, or where `next` has no
-   * entry (the move ends its line), the variation it is played in. Any other
-   * row has none here: `rowVariation` looks it up.
+   * The variation of `guide` a guide move leads into: `next`'s, or where `next`
+   * has no entry (the move ends its line), the variation it is played in. Any
+   * other row has none here: `rowVariation` looks it up.
    */
   readonly variation?: VariationId;
+  /** The guide, by its lesson's id, that `move` and `variation` are from (`guideMoveAt`). None on a row that is no guide's. */
+  readonly guide?: string;
+  /** Where the list groups the moves of several guides, the one whose name this row goes under (`byGuide`). */
+  readonly under?: string;
+  /**
+   * The guides a row names beside its move, by their lessons' ids: on the learner's turn those that
+   * all recommend it, on the opponent's those that list it where another guide there doesn't.
+   */
+  readonly named?: readonly string[];
   /**
    * The move's share of the candidates' games in the band, from 0 to 1;
    * undefined when the band has no games for this move or for any of them.
@@ -86,7 +97,7 @@ export interface Candidate {
 /** How often players in the opponent's band play a move, and whose replies estimate that where it isn't a count of their games. */
 export type LevelShare = Required<Pick<Candidate, 'share'>> & Pick<Candidate, 'sharedBy'>;
 
-/** Whether `row` is the guide's move, which alone has a variation (`Candidate.variation`), not one only a person's games add. */
+/** Whether `row` is a guide's move, which alone has a variation (`Candidate.variation`), not one only a person's games add. */
 export const isGuideRow = ({ variation }: Candidate) => variation !== undefined;
 
 /** Whether `row` is a move the person played against has never played from here, though they have games. */
@@ -122,14 +133,18 @@ export const mainCandidate = (candidates: readonly Candidate[]): Candidate | und
   candidates.find(({ move, theirGames }) => theirGames || move.book) ?? candidates[0];
 
 /**
- * The guide's moves at `key`, most played in `band` first (an index into
+ * The moves of `guides` at `key`, most played in `band` first (an index into
  * `LessonMove.games`). Moves without counts follow those with counts; ties,
  * and moves without counts, keep the file's order, which puts the main line
  * first. Where the guide offers several book moves and rates the risk of each,
  * the safest comes first whatever is played: in the Tennison Gambit after
  * 3...Nf6, the safe 4.Bc4 before the sharp 4.d3, which club players choose
- * three times as often. Empty unless `key` is inside the guide. On the
+ * three times as often. Empty unless `key` is inside a guide. On the
  * opponent's turn the rare ones are marked and come last (`rareLast`).
+ *
+ * Where several guides have moves, each move is one row, and the learner's are
+ * grouped by the guide that recommends them (`byGuide`). A share is that of the guide that
+ * counts the most games there, of those that have the move.
  *
  * Against a person, `theirs` are the moves they played at `key`, most played
  * first, on the opponent's turn: where there are any they come first, the
@@ -141,18 +156,102 @@ export const mainCandidate = (candidates: readonly Candidate[]): Candidate | und
  * too.
  */
 export function candidates(
-  lesson: Lesson,
+  guides: readonly GuidePages[],
   key: PositionKey,
   band: number | undefined,
   theirs: readonly PlayedMove[] = [],
   level?: LiveShares,
 ): Candidate[] {
   const pos = parsePositionKey(key);
-  if (!pos) return [];
-  const rows = guideCandidates(lesson, key, pos, band);
-  if (pos.turn === lesson.side) return rows;
-  return rareLast(theirs.length ? theirsFirst(pos, theirs, rows, level) : rows);
+  if (!pos || !guides.length) return [];
+  const having = guides.filter((guide) => entryWithMoves(guide, key));
+  const lists = having.map((guide) => guideCandidates(guide, key, pos, band));
+  const rows = lists.length > 1 ? mergedRows(having, lists, key, band) : lists.flat();
+  if (pos.turn === guides[0].side) return lists.length > 1 ? byGuide(having, rows, key) : rows;
+  const replies = lists.length > 1 ? namedWhereSome(having, mostPlayed(rows), key) : rows;
+  return rareLast(theirs.length ? theirsFirst(pos, theirs, replies, level) : replies);
 }
+
+/**
+ * The rows of `lists`, those of each of the guides `having` moves at `key`, with
+ * each move once: as the guide that speaks for it has it (`guideMoveAt`), with the share of the
+ * one that counts the most games there.
+ */
+function mergedRows(
+  having: readonly GuidePages[],
+  lists: readonly (readonly Candidate[])[],
+  key: PositionKey,
+  band: number | undefined,
+): Candidate[] {
+  const played = having.map(({ positions }) =>
+    band === undefined ? 0 : listedGames(positions[key], band),
+  );
+  const mostFirst = having.map((_, n) => n).sort((a, b) => played[b] - played[a]);
+  const rowOf = (n: number, uci: Uci) => lists[n].find(({ move }) => move.uci === uci);
+  const ucis = new Set(lists.flatMap((rows) => rows.map(({ move }) => move.uci)));
+  return [...ucis].map((uci) => {
+    const { guide } = guideMoveAt(having, key, uci)!;
+    const { share, sharedBy } = mostFirst.flatMap((n) => rowOf(n, uci) ?? [])[0];
+    return { ...rowOf(having.indexOf(guide), uci)!, share, sharedBy };
+  });
+}
+
+/** The games `entry` counts in `band`: those that reached it, or where that isn't measured those of its moves. */
+const listedGames = (entry: LessonPosition, band: number) =>
+  positionGames(entry, band) ??
+  entry.moves.reduce((sum, move) => sum + (moveGames(move, band) ?? 0), 0);
+
+/** `rows` with the most played first. Array.sort is stable, so equal shares keep their order. */
+const mostPlayed = (rows: readonly Candidate[]) =>
+  [...rows].sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
+
+/**
+ * The learner's `rows` at `key`, where the guides `having` moves are several, each move once: those
+ * several guides recommend first, naming them (`Candidate.named`), then the rest by guide
+ * (`Candidate.under`), each under the one that recommends it, or that nobody recommends under the
+ * first that lists it. Guides that recommend a move of their own come first, the one with the
+ * fewest rows leading, so its move isn't pushed out of sight. Example: after 1.e4 e5 2.Nf3 Nc6
+ * 3.Bc4 Bc5, the Evans Gambit's 4.b4, then the Italian's 4.c3 and the moves it only lists.
+ */
+function byGuide(
+  having: readonly GuidePages[],
+  rows: readonly Candidate[],
+  key: PositionKey,
+): Candidate[] {
+  const recommending = (uci: Uci) =>
+    having.flatMap((guide) => {
+      const move = guideMove(guide, key, uci);
+      return move && playsAsBook(move) ? [guide.id] : [];
+    });
+  const shared: Candidate[] = [];
+  const groups = having.map(({ id }) => ({ id, own: false, rows: [] as Candidate[] }));
+  for (const row of rows) {
+    const named = recommending(row.move.uci);
+    if (named.length > 1) {
+      shared.push({ ...row, named });
+      continue;
+    }
+    const group = groups.find(({ id }) => id === row.guide)!;
+    group.rows.push({ ...row, under: group.id });
+    group.own ||= named.length > 0;
+  }
+  // Array.sort is stable, so ties stay in the guides' order.
+  groups.sort((a, b) =>
+    a.own && b.own ? a.rows.length - b.rows.length : Number(b.own) - Number(a.own),
+  );
+  return [...shared, ...groups.flatMap((group) => group.rows)];
+}
+
+/** The opponent's `rows` at `key`, each naming the guides that list it where not all of those `having` moves do. */
+const namedWhereSome = (
+  having: readonly GuidePages[],
+  rows: readonly Candidate[],
+  key: PositionKey,
+): Candidate[] =>
+  rows.map((row) => {
+    const listing = having.filter((guide) => guideMove(guide, key, row.move.uci));
+    return listing.length < having.length ? { ...row, named: listing.map(({ id }) => id) } : row;
+  });
 
 /** A move players at the person's level choose at least this often is listed, whoever else plays it. */
 const COMMON_SHARE = 0.1;
@@ -217,7 +316,7 @@ function riskOrder({ moves }: LessonPosition): (move: LessonMove) => number {
 
 /** The guide's moves at `key`, its position `pos`, by `riskOrder`, then most played in `band` first. */
 function guideCandidates(
-  lesson: Lesson,
+  lesson: GuidePages,
   key: PositionKey,
   pos: Chess,
   band: number | undefined,
@@ -234,6 +333,7 @@ function guideCandidates(
     const { share, estimated } = shareOf(move);
     return {
       ...row,
+      guide: lesson.id,
       variation: guideMoveVariation(lesson, entry, row.next),
       share,
       sharedBy: estimated && maia,
@@ -277,7 +377,7 @@ export function moveCandidates(key: PositionKey, ucis: readonly Uci[]): Candidat
  * variation it is played in. Exact without `impliedEnds`, which a guide move
  * never needs: the end's variations always hold `entry`'s.
  */
-export const guideMoveVariation = (lesson: Lesson, entry: LessonPosition, next: PositionKey) =>
+export const guideMoveVariation = (lesson: GuidePages, entry: LessonPosition, next: PositionKey) =>
   lesson.positions[next]?.variation ?? entry.variation;
 
 /** `move` played at `pos`: the row's move, squares and where it leads, or undefined if illegal. */
@@ -311,8 +411,34 @@ function rareLast(rows: readonly Candidate[]): Candidate[] {
 }
 
 /** `uci` as the guide stores it at `key`, or undefined if it isn't a guide move there. */
-export const guideMove = (lesson: Lesson, key: PositionKey, uci: Uci): LessonMove | undefined =>
+export const guideMove = (lesson: GuidePages, key: PositionKey, uci: Uci): LessonMove | undefined =>
   lesson.positions[key]?.moves.find((move) => move.uci === uci);
+
+/** A guide's move, with that guide. */
+export interface GuideMoveOf {
+  readonly guide: GuidePages;
+  readonly move: LessonMove;
+}
+
+/**
+ * `uci` at `key` as one of `guides` has it: the first that recommends it, else the first
+ * that marks it a mistake, else the first that lists it. Undefined where none does.
+ */
+export function guideMoveAt(
+  guides: readonly GuidePages[],
+  key: PositionKey,
+  uci: Uci,
+): GuideMoveOf | undefined {
+  const listing = guides.flatMap((guide) => {
+    const move = guideMove(guide, key, uci);
+    return move ? [{ guide, move }] : [];
+  });
+  return (
+    listing.find(({ move }) => playsAsBook(move)) ??
+    listing.find(({ move }) => move.mistake) ??
+    listing[0]
+  );
+}
 
 /** The index of the first of `moves` from `pos` that isn't a guide move where it is played, if any. */
 export function offGuide(lesson: Lesson, pos: Chess, moves: readonly Uci[]): number | undefined {
@@ -380,10 +506,17 @@ export const explorerBand = (opponent: Opponent) =>
  * at or below its rating (1500 reads 1400; an engine reads by its estimate).
  * Undefined when the lesson has no counts.
  */
-export function opponentBand(lesson: Lesson, opponent: Opponent): number | undefined {
+export function opponentBand(
+  lesson: Pick<Lesson, 'popularity'>,
+  opponent: Opponent,
+): number | undefined {
   if (!lesson.popularity) return undefined;
   return ratingBandIndex(lesson.popularity.ratingBands, describeOpponent(opponent).rating);
 }
+
+/** `opponentBand` of `guides`, those of one position: every lesson counts the same bands. */
+export const guidesBand = (guides: readonly GuidePages[], opponent: Opponent) =>
+  guides.length ? opponentBand(guides[0], opponent) : undefined;
 
 /**
  * Whose estimate stands in where too few of `band`'s games reach a position
@@ -432,7 +565,7 @@ export interface VariationOf extends Variation {
 }
 
 /** The variation `id` and its ancestors, the opening itself first. */
-export function variationPath(lesson: Lesson, id: VariationId): VariationOf[] {
+export function variationPath(lesson: Pick<Lesson, 'variations'>, id: VariationId): VariationOf[] {
   const path: VariationOf[] = [];
   for (let at: VariationId | undefined = id; at !== undefined; at = lesson.variations[at]?.parent) {
     path.unshift({ id: at, ...lesson.variations[at] });

@@ -124,9 +124,14 @@ jest.mock('@data-client/react', () => ({
       const { isPerson } = jest.requireActual<typeof SettingsModule>('@/settings/settings');
       return { data: asked && mockPerson && isPerson(asked)(mockPerson) ? mockPerson : undefined };
     }
+    if (endpoint.name === 'getLessons')
+      return { data: args ? mockBeside(args as LessonId[]) : undefined };
     return { data: mockSignedIn };
   },
 }));
+// The other guides' lessons at the board's position (`getLessons`): never loaded, unless a test
+// says.
+const mockBeside = jest.fn((_ids: readonly LessonId[]): readonly Lesson[] | undefined => undefined);
 // The lesson an opened set-up was saved or found in (`getLesson`): a sample's, loaded, unless a test says.
 type Home = { readonly data?: Lesson; readonly loading: boolean };
 let mockHome: (id: LessonId | null) => Home;
@@ -450,7 +455,7 @@ describe('useLessonScreen', () => {
     // Picking the lesson doesn't start its measure again.
     expect(mockUseMeasure).toHaveBeenLastCalledWith(measured);
     // Another lesson of the side would save it as its own.
-    await show(GUIDED, name, 'black');
+    await show(FIXTURE_LESSONS.slav, name, 'black');
     expect(shown().opportunities!.opened).toBeUndefined();
     // It is Black's: White has none to open or measure.
     await show(undefined, name, 'white');
@@ -1675,6 +1680,7 @@ describe('useLessonScreen', () => {
     const {
       leadsTo,
       leadsAlways: _always,
+      guideTitle: _title,
       played: _,
       ...list
     } = guideList({

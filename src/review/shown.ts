@@ -9,8 +9,8 @@ import type { BookLabel, BookLabels } from '@/analysis/quality';
 import { finalOnly } from '@/evaluation/evaluation';
 import { captures } from '@/game/material';
 import { analyze, type Color, placeDests, replay } from '@/game/replay';
-import { bookMoves, bookMovesAt, type GameGuides, homeLesson } from '@/lesson/guides';
-import type { Lesson, Uci } from '@/lesson/lesson';
+import { bookMoves, bookMovesAt, type GameGuides, type GuideSource } from '@/lesson/guides';
+import type { Uci } from '@/lesson/lesson';
 
 import { gameAccuracy } from './accuracy';
 import { compareMove } from './comparison';
@@ -37,8 +37,8 @@ export interface ShownReviewOf {
   readonly sideGuides?: GameGuides;
   /** The game's book moves where no `guides` say them. */
   readonly book?: BookLabels;
-  /** Whether leaving the guide of `lesson` is a moment to retry (`learnerLeft`): the learner chose or studied it. */
-  readonly studied?: (lesson: Lesson) => boolean;
+  /** Whether leaving `guide` is a moment to retry (`learnerLeft`): the learner chose or studied its lesson. */
+  readonly studied?: (guide: GuideSource) => boolean;
   readonly screen: ReviewScreen;
   /** What Stockfish has found of the game, its side lines and the learner's tries. */
   readonly searches: Searches;
@@ -68,8 +68,9 @@ export function shownReview({
   const stepped = side && at !== undefined ? { line: side, ply: ply + at } : { line: game, ply };
   const guidesIn = (line: JudgedLine) => (line === side ? sideGuides : guides);
   const theory = guides && gameTheory(guides, game.moves);
-  const leftAt =
-    theory && learnerLeft(theory, learner, game.book, (n) => studied(homeLesson(guides, n)!));
+  const leftAt = theory && learnerLeft(theory, learner, game.book, studied);
+  // The guide the learner left there: of those that recommended a move, the first they studied.
+  const left = leftAt === undefined ? undefined : theory?.recommending[leftAt].find(studied);
   // The board's ply after each moment's move.
   const shownMoments = moments(game.judged, learner, leftAt).map((move) => move + 1);
 
@@ -92,9 +93,8 @@ export function shownReview({
       book: bookBefore(game, view.ply),
       // The guide's move is the answer only where the learner left it.
       guide:
-        guides && leftAt !== undefined && view.ply - 1 === leftAt
-          ? // The learner left the guide the game was in there.
-            guideAnswer(homeLesson(guides, leftAt)!, game.lines[leftAt])
+        left && leftAt !== undefined && view.ply - 1 === leftAt
+          ? guideAnswer(left, game.lines[leftAt])
           : undefined,
       screen: view,
       answered: shown,

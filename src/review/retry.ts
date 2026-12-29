@@ -11,7 +11,7 @@
 import { type BookLabel, engineVerdict, type ReviewQuality } from '@/analysis/quality';
 import type { FinalAnalysis, MoveChange } from '@/evaluation/evaluation';
 import { type Color, lastStep, parsePosition, playMove } from '@/game/replay';
-import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
+import type { GuidePages, PositionKey, Uci } from '@/lesson/lesson';
 import { variationHref } from '@/lesson/openings';
 import { bookLabel, guideMoveVariation, lineKeys } from '@/lesson/select';
 
@@ -60,7 +60,7 @@ export interface GuideAnswer {
 }
 
 /** The guide's first book move in the position after `line`, as the answer where the learner left the guide there. */
-export function guideAnswer(lesson: Lesson, line: readonly Uci[]): GuideAnswer | undefined {
+export function guideAnswer(lesson: GuidePages, line: readonly Uci[]): GuideAnswer | undefined {
   const key = lineKeys(line).at(-1)!;
   const position = lesson.positions[key];
   const first = position?.moves.find(bookLabel);

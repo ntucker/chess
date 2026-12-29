@@ -1,5 +1,5 @@
 import { a11yState, Badge, Button, Pressable, Stack, Text, useTheme } from '@reactive/silk-native';
-import { type ComponentProps, type ReactNode, useState } from 'react';
+import { Fragment, type ComponentProps, type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Tone } from '@/board/drawing';
@@ -29,6 +29,7 @@ import { toneColors } from '@/theme/drawingTones';
 import { type Density, useAppearInView } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 
+import { GuideName } from './GuideName';
 import { NoteText } from './NoteText';
 import { Icon } from '@/components/Icon';
 
@@ -72,7 +73,8 @@ interface Props {
  * What the guide says about the position, or about the move being previewed:
  * each note's kind, its sentence, the study's own words behind "More", the
  * study's verdict, a play-through for a plan, a line or a trap, and a mark
- * naming the AI model that wrote it where no guide explains the move. A note
+ * naming the AI model that wrote it where no guide explains the move, each
+ * under its guide's title where several speak. A note
  * whose idea is on the board, pointed at or playing back, lights its rule in
  * that idea's color.
  */
@@ -96,6 +98,7 @@ export function IdeaCard({
   const lead = compact ? <Lead>{`${title}${leadsTo ? ` (${leadsTo})` : ''}: `}</Lead> : undefined;
   // With no notes the card names the move itself ("No notes on g6"), so leads only to say where it goes.
   const emptyLead = leadsTo ? lead : undefined;
+  const oneGuide = notes.every(({ lesson }) => lesson.id === notes[0].lesson.id);
   return (
     <Stack
       style={compact ? undefined : labelled}
@@ -107,24 +110,30 @@ export function IdeaCard({
       {notes.length ? (
         <View>
           {notes.map((shown, index) => (
-            <NoteView
-              key={shownNoteKey(shown)}
-              shown={shown}
-              learner={learner}
-              playback={playback}
-              pointable={pointable.includes(shown.note)}
-              pointed={shown.note === pointed}
-              onPoint={onPoint}
-              onLeave={onLeave}
-              lead={
-                // A compact card's title, then the move notes from an earlier card were on, once.
-                <>
-                  {index === 0 ? lead : null}
-                  {shown.lead !== notes[index - 1]?.lead ? noteLead(shown.lead) : null}
-                </>
-              }
-              density={density}
-            />
+            <Fragment key={shownNoteKey(shown)}>
+              {oneGuide || shown.lesson.id === notes[index - 1]?.lesson.id ? null : (
+                <GuideName style={[index > 0 && styles.nextGuide, compact && styles.compactGuide]}>
+                  {shown.lesson.title}
+                </GuideName>
+              )}
+              <NoteView
+                shown={shown}
+                learner={learner}
+                playback={playback}
+                pointable={pointable.includes(shown.note)}
+                pointed={shown.note === pointed}
+                onPoint={onPoint}
+                onLeave={onLeave}
+                lead={
+                  // A compact card's title, then the move notes from an earlier card were on, once.
+                  <>
+                    {index === 0 ? lead : null}
+                    {shown.lead !== notes[index - 1]?.lead ? noteLead(shown.lead) : null}
+                  </>
+                }
+                density={density}
+              />
+            </Fragment>
           ))}
         </View>
       ) : (
@@ -495,6 +504,9 @@ const styles = StyleSheet.create({
   },
   // Its rule's room stays, so a lit note doesn't shift its words.
   compactNote: { paddingLeft: 8, paddingRight: 4, paddingVertical: 4 },
+  nextGuide: { paddingTop: 12 },
+  // Lines up with a compact note's words, past its rule.
+  compactGuide: { paddingLeft: 10 },
   lead: { fontFamily: fonts.displayItalic, fontSize: 16 },
   // The study's own words, in the serif, as the lead.
   original: { fontFamily: fonts.display, fontSize: 16, lineHeight: 23 },

@@ -847,7 +847,7 @@ export function opportunitySteps(
  * `steps`, what each move at the board does in a trap (`opportunitySteps`),
  * with how often the opponent falls into any of the lesson's traps after each
  * that leads to or sets one, and by which moves (`trapOdds`). A way the lesson's guide doesn't walk (to a saved or
- * found set-up off it) gets none.
+ * found set-up off it) gets none, and one told its odds in another lesson before keeps them.
  */
 export function withOdds(
   steps: ReadonlyMap<Uci, TrapStep>,
@@ -856,7 +856,7 @@ export function withOdds(
   if (!odds.size) return steps;
   const told = new Map(steps);
   for (const [uci, step] of steps) {
-    const after = isWayToTrap(step) && traps.has(step.to) && odds.get(uci);
+    const after = isWayToTrap(step) && !step.odds && traps.has(step.to) && odds.get(uci);
     if (after) told.set(uci, { ...step, odds: after });
   }
   return told;

@@ -62,69 +62,53 @@ describe('sharedGuides', () => {
   const past = keyAfter(...MET, 'Nf6');
   const end = (...sans: string[]) => positionHash(keyAfter(...MET, ...sans));
 
-  it("holds each guide's entry where several have moves or the opening is picked, as in its lesson", () => {
+  it("holds each guide's entry where several have moves, as in its lesson", () => {
     expect(Object.keys(shared)).toEqual(['italian', 'bishop']);
-    const picking = [keyAfter(), keyAfter('e4'), keyAfter('e4', 'e5')];
     for (const { id, positions, variations, popularity } of [italian, bishop]) {
       expect(shared[id]).toMatchObject({ variations, popularity });
-      expect(shared[id].positions).toEqual(
-        Object.fromEntries([...picking, met, past].map((key) => [key, positions[key]])),
-      );
+      for (const key of [keyAfter(), keyAfter('e4'), keyAfter('e4', 'e5'), met, past])
+        expect(shared[id].positions[key]).toEqual(positions[key]);
     }
   });
 
-  it('holds the entry where the opening is picked and only one guide has moves', () => {
-    // 2...d6 or, past where the first's line ends after 2...Nc6, 3.Bc4 picks one.
-    const first = guideLesson(
-      'first',
-      'white',
-      ['e4', 'e5', 'Nf3', 'Nc6'],
-      ['e4', 'e5', 'Nf3', 'd6', 'Bc4'],
-    );
-    const second = guideLesson('second', 'white', ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']);
-    const index = lessonIndex([first, second]);
-    const picking = keyAfter('e4', 'e5', 'Nf3', 'Nc6');
-    const { first: ending, second: going } = sharedGuides([first, second], index, 'white');
-    expect(going.positions[picking]).toEqual(second.positions[picking]);
-    expect(ending.positions).not.toHaveProperty([picking]);
-    expect(index.first.guide.ends).toContain(positionHash(picking));
+  it('holds what a row reads of the position after its move, and nothing past that', () => {
+    const bc5 = keyAfter(...MET, 'Bc5');
+    expect(shared.italian.positions[bc5]).toEqual({
+      variation: 'italian',
+      moves: [{ uci: uci(...MET, 'Bc5', 'c3'), book: true }],
+    });
+    expect(shared.italian.positions).not.toHaveProperty([keyAfter(...MET, 'Bc5', 'c3')]);
   });
 
-  it('says what is past each move there: its variation and the line ends a clean run reaches', () => {
+  it('says which line ends a clean run reaches past each move', () => {
     // In order of hash, so the file changes only where one does.
     const ends = [end('Bc5', 'c3', 'Nf6', 'd3'), end('Bc5', 'c3', 'd6', 'd4')].sort();
-    expect(shared.italian.past[met]).toEqual({
-      [uci(...MET, 'Bc5')]: { variation: 'italian', lineEnds: ends },
-      [uci(...MET, 'Nf6')]: { variation: 'two-knights', lineEnds: [end('Nf6', 'd3')] },
+    expect(shared.italian.lineEnds[met]).toEqual({
+      [uci(...MET, 'Bc5')]: ends,
+      [uci(...MET, 'Nf6')]: [end('Nf6', 'd3')],
     });
   });
 
   it('leaves out the line ends past a move no clean run plays', () => {
-    expect(shared.italian.past[past]).toEqual({
-      [uci(...MET, 'Nf6', 'd3')]: { variation: 'two-knights', lineEnds: [end('Nf6', 'd3')] },
+    expect(shared.italian.lineEnds[past]).toEqual({
+      [uci(...MET, 'Nf6', 'd3')]: [end('Nf6', 'd3')],
     });
-    expect(shared.bishop.past[past]).toEqual({
-      [uci(...MET, 'Nf6', 'O-O')]: { variation: 'bishop' },
-    });
+    expect(shared.bishop.lineEnds[past]).toEqual({});
   });
 
   it('has an empty list of line ends past a clean-run move that no book move follows', () => {
     // The opponent may play the Bishop's 3...Nf6, but its 4.O-O is no book move.
-    expect(shared.bishop.past[met]).toEqual({
-      [uci(...MET, 'Nf6')]: { variation: 'bishop', lineEnds: [] },
-    });
+    expect(shared.bishop.lineEnds[met]).toEqual({ [uci(...MET, 'Nf6')]: [] });
   });
 
   it('leaves out the line ends where the opening is picked, which the index has', () => {
-    expect(shared.italian.past[keyAfter('e4', 'e5')]).toEqual({
-      [uci('e4', 'e5', 'Nf3')]: { variation: 'italian' },
-    });
+    expect(shared.italian.lineEnds).not.toHaveProperty([keyAfter('e4', 'e5')]);
   });
 
   it('keeps the moves with a drawn note into one of them from a position only that guide has', () => {
     const before = keyAfter('e4', 'e5', 'Bc4', 'Nc6');
-    expect(shared.bishop.leadIns).toEqual({ [before]: bishop.positions[before].moves });
-    // Its 3.Bc4 gets there too, with a note that draws nothing.
-    expect(shared.italian.leadIns).toEqual({});
+    expect(shared.bishop.positions[before].moves).toEqual(bishop.positions[before].moves);
+    // The Italian's 2...Nc6 gets there too, with a note on 3.Bc4 that draws nothing.
+    expect(shared.italian.positions).not.toHaveProperty([keyAfter('e4', 'e5', 'Nf3', 'Nc6')]);
   });
 });

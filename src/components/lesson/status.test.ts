@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
+import type { LeftGuides } from '@/lesson/guides';
 import type { LessonView } from '@/lesson/view';
 
 import { type CueStatus, describeStatus, headlineNews, shownEnding } from './status';
@@ -60,6 +61,27 @@ describe('describeStatus', () => {
       detail: 'A clean run of Boden-Kieseritzky Gambit. The game goes on in Italian Game.',
     });
     expect(headline(false)).toMatchObject({ title: 'Your move.' });
+  });
+
+  it('tells Practice what the guides play where the learner left them for another opening', () => {
+    const vienna = { title: 'Vienna Gambit', moves: ['3.f4'] };
+    const headline = (recommended: LeftGuides['recommended'], learnerToMove: boolean) =>
+      describeStatus(
+        { ...view('inside'), learnerToMove },
+        {
+          ...INPUT,
+          left: { recommended, goesOnIn: "Bishop's System" },
+          practice: { clean: false },
+        },
+      ).detail;
+    const said = "The Vienna Gambit plays 3.f4. This goes on in Bishop's System.";
+    expect(headline([vienna], false)).toBe(said);
+    // Still at the learner's turn after the reply.
+    expect(headline([vienna], true)).toBe(said);
+    const italian = { title: 'Italian Game', moves: ['3.Bc4', '3.d4'] };
+    expect(headline([vienna, italian], false)).toMatch(
+      /^The Vienna Gambit plays 3\.f4 and the Italian Game 3\.Bc4 or 3\.d4\. /,
+    );
   });
 
   it("names a cue until the line's reply is played, then the payoff", () => {

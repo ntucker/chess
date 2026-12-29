@@ -20,14 +20,15 @@ import {
 } from '@/progress/progress';
 
 import { countedReplies, inCleanRun, walkClean } from './cleanRun';
-import type { BoardEnds, WalkTraps } from './guideWalk';
+import { type GuideSource, isLesson } from './guides';
+import { type BoardEnds, walkTraps, type WalkTraps } from './guideWalk';
 import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type LessonIndex, linesThrough, sideLessons } from './openings';
 import { freshReply, type ReplyChoice } from './opponent';
 import type { LessonOpportunities } from './opportunities';
 import { guideRows, type OpportunityGuide } from './opportunityGuide';
 import type { ModeState } from './practice';
-import type { Candidate } from './select';
+import { type Candidate, entryWithMoves, guideMove } from './select';
 import type { LessonView } from './view';
 
 /**
@@ -55,14 +56,44 @@ export function earnedMarks(
   return mode.clean ? ended.map((lesson) => ({ lesson, mark: 'passed' })) : [];
 }
 
-/** Each candidate row's mark, by its move; a row with neither is absent. Passed outranks seen. */
+/**
+ * Each candidate row's mark, by its move; a row with neither is absent. Passed outranks
+ * seen: a row is passed once every line end below it is, in each guide at the position whose
+ * clean runs play the move.
+ */
 export function rowMarks(
-  lesson: Lesson,
+  side: Color,
   progress: MarkedPositions,
-  view: Pick<LessonView, 'candidates' | 'learnerToMove'>,
+  { key, guides, learnerToMove, candidates }: Pick<LessonView, ListedView>,
 ): ReadonlyMap<Uci, Mark> {
-  const sets = markSets(progress, lesson.side);
-  return marksBy(view, ({ move, next }) => moveMark(lesson, sets, move, next, view.learnerToMove));
+  const { seen, passed } = markSets(progress, side);
+  return marksBy({ candidates }, ({ move: { uci }, next }) => {
+    const listing = guides.filter((guide) => guideMove(guide, key, uci));
+    // A row that is no guide's, as one only a person played against plays, has the marks of where
+    // it leads.
+    const playing = listing.length
+      ? listing.filter((guide) => inCleanRun(guideMove(guide, key, uci)!, learnerToMove))
+      : guides.filter(isLesson);
+    const ends = playing.map((guide) => endsPast(guide, passed, { key, uci, next }));
+    return ends.includes('passed') && (!listing.length || !ends.includes('open'))
+      ? 'passed'
+      : seenMark(seen, next);
+  });
+}
+
+/** What the marks of a position's rows are read from. */
+type ListedView = 'key' | 'guides' | 'candidates' | 'learnerToMove';
+
+/** Where the clean runs of `guide` past its move `uci` at `key`, to `next`, stand (`cleanEnds`): of its lesson, or the shared file's. */
+function endsPast(
+  guide: GuideSource,
+  passed: ReadonlySet<string>,
+  { key, uci, next }: { readonly key: PositionKey; readonly uci: Uci; readonly next: PositionKey },
+): Ends {
+  if (isLesson(guide)) return cleanEnds(guide, passed, next);
+  const ends = guide.lineEnds[key]?.[uci] ?? [];
+  if (!ends.length) return 'none';
+  return ends.every((hash) => passed.has(hash)) ? 'passed' : 'open';
 }
 
 /**
@@ -170,47 +201,55 @@ const seenMark = (seen: ReadonlySet<string>, next: PositionKey) =>
   seen.has(positionHash(next)) ? 'seen' : undefined;
 
 /**
- * How the opponent picks its reply during a clean Practice run (undefined
- * otherwise, so it plays its most played): the first of the replies that
- * count (most played first, `countedReplies`) below which the run can still
- * reach a line end not passed, else the first that counts that doesn't come
- * back to a position the game has been in (`freshReply`). A line end counts
- * as reachable only without coming back to such a position, so the run never
- * repeats moves toward one.
- * Example: in the Evans Gambit's guide from 12.Nb5 d5 13.exd5, after
- * 13...Bxa1 14.Ba3 Qe4 15.Rxa1 Qe5 16.Bb2 Qe7 17.Ba3 it plays 17...Qd7, not
- * 17...Qe5, which comes back to the position after 15...Qe5. The opponent's
- * own replies never spoil a run, so steering may pick any that counts,
- * marked mistakes included. Where none counts (only marked
- * mistakes without counts are left, so the line ends) it picks none, and the
- * opponent plays on past the guide. Inside a guide, once a run has met one
- * board of a trap (`walkTraps`: passed a line through it), it steers first to
- * the trap's boards not yet met, so the learner meets one trap on board after
- * board; once each is met, it steers as before. Where several traps have
- * boards left, the one whose board was met last goes first. Example: in the
- * Stafford's 5.d3 Bc5 guide, once a run passes 6.Be2 Ng4 ... 10.Qxg4? Bxg4,
- * the next goes 6.Be3 for 14.Qxg4? Bxg4, before 6.Be2's other lines. `traps`
- * is asked only when the opponent picks, since working them out takes a while.
+ * How the opponent picks its reply during a clean Practice run (undefined otherwise, so it plays
+ * its most played): the first of the replies that count in a guide at the position (most played
+ * first, `countedReplies`) below which the run can still reach a line end not passed, else the
+ * first that counts that doesn't come back to a position the game has been in (`freshReply`). A
+ * line end counts as reachable only without coming back to such a position, so the run never
+ * repeats moves toward one. Example: in the Evans Gambit's guide from 12.Nb5 d5 13.exd5, after
+ * 13...Bxa1 14.Ba3 Qe4 15.Rxa1 Qe5 16.Bb2 Qe7 17.Ba3 it plays 17...Qd7, not 17...Qe5, which comes
+ * back to the position after 15...Qe5. The opponent's own replies never spoil a run, so steering
+ * may pick any that counts, marked mistakes included. Where none counts (only marked mistakes
+ * without counts are left, so the line ends) it picks none, and the opponent plays on past the
+ * guide. Inside an opened guide, once a run has met one board of a trap (`walkTraps`: passed a line
+ * through it), it steers first to the trap's boards not yet met, so the learner meets one trap on
+ * board after board; once each is met, it steers as before. Where several traps have boards left,
+ * the one whose board was met last goes first. Example: in the Stafford's 5.d3 Bc5 guide, once a
+ * run passes 6.Be2 Ng4 ... 10.Qxg4? Bxg4, the next goes 6.Be3 for 14.Qxg4? Bxg4, before 6.Be2's
+ * other lines. The traps of `walk`, the opened guide's where a run plays it, are worked out only
+ * when the opponent picks, since that takes a while.
  */
 export function steering(
-  lesson: Lesson,
+  side: Color,
   progress: MarkedPositions,
   mode: ModeState,
-  traps?: () => WalkTraps,
+  walk?: Lesson,
 ): ReplyChoice | undefined {
   if (mode.mode !== 'practice' || !mode.clean) return undefined;
-  const { passed } = markSets(progress, lesson.side);
-  return (replies, keys) => {
+  const { passed } = markSets(progress, side);
+  return (replies, keys, guides) => {
+    const key = keys.at(-1)!;
     // A rare reply's lines don't count toward passing, so nothing steers there.
-    const entry = lesson.positions[keys.at(-1)!];
-    const counted = new Set(entry && countedReplies(entry));
-    const steerable = replies.filter(({ move }) => counted.has(move));
-    // Coming back to a position can only take ends away, so only an open answer walks again.
-    const open = ({ next }: Candidate) =>
-      cleanEnds(lesson, passed, next) === 'open' &&
-      !walkClean(lesson, next, (end) => passed.has(positionHash(end)), { behind: keys });
+    const counting = guides.map((guide) => {
+      const entry = entryWithMoves(guide, key);
+      return { guide, counted: new Set(entry && countedReplies(entry).map(({ uci }) => uci)) };
+    });
+    const steerable = replies.filter(({ move }) =>
+      counting.some(({ counted }) => counted.has(move.uci)),
+    );
+    const open = ({ move: { uci }, next }: Candidate) =>
+      counting.some(
+        ({ guide, counted }) =>
+          counted.has(uci) &&
+          endsPast(guide, passed, { key, uci, next }) === 'open' &&
+          // Coming back to a position can only take ends away, so only an open answer walks again.
+          !(
+            isLesson(guide) &&
+            walkClean(guide, next, (end) => passed.has(positionHash(end)), { behind: keys })
+          ),
+      );
     return (
-      towardTrap(lesson, steerable, traps ? unmetEnds(traps(), passed) : [], keys) ??
+      (walk && towardTrap(walk, steerable, unmetEnds(walkTraps(walk), passed), keys)) ??
       steerable.find(open) ??
       freshReply(steerable, keys)
     );
@@ -357,20 +396,20 @@ function walkCleanEnds(lesson: Lesson, passed: ReadonlySet<string>, start: Posit
  * The marks of the candidate list at `view`'s position:
  * from the side's `progress` (`sideMarks`), by the line ends the index lists
  * where the openings are picked (`picking`, `openingMarks`), so no lesson loads
- * for it, and elsewhere by those of `lesson` (`rowMarks`). The lesson's list
+ * for it, and elsewhere by those of the guides there (`rowMarks`). The lesson's list
  * and the review's mark their rows with it.
  */
 export const listMarks = ({
-  lesson,
+  side,
   index,
   progress,
   view,
   picking,
 }: {
-  readonly lesson: Lesson;
+  readonly side: Color;
   readonly index: LessonIndex;
   readonly progress: MarkedPositions;
-  readonly view: Pick<LessonView, 'key' | 'candidates' | 'learnerToMove'>;
+  readonly view: Pick<LessonView, ListedView>;
   readonly picking: boolean;
 }): ReadonlyMap<Uci, Mark> =>
-  picking ? openingMarks(index, lesson.side, progress, view) : rowMarks(lesson, progress, view);
+  picking ? openingMarks(index, side, progress, view) : rowMarks(side, progress, view);

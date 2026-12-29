@@ -3,6 +3,7 @@ import type { HeadlineProps, News } from '@/components/StatusHeadline';
 import { endingHeadline, resultVerdict, type Verdict } from '@/game/ending';
 import type { Color, GameResult } from '@/game/replay';
 import type { Acts } from '@/lesson/cue';
+import type { LeftGuides } from '@/lesson/guides';
 import { type GameCount, gameCountText, theirGamesText } from '@/lesson/share';
 import type { LessonView } from '@/lesson/view';
 import { qualityLooks } from '@/theme/moveQuality';
@@ -44,6 +45,8 @@ interface StatusInput {
   readonly lineCompleted: boolean;
   /** The title of another lesson whose line the game has just played to its end, going on in this one (`endedAt`). */
   readonly wentOnFrom?: string;
+  /** What the guides recommend where the learner has just left them for another opening. */
+  readonly left?: LeftGuides;
   /**
    * No move of the learner's comes before the board's position: the learner
    * has yet to move, and a move there starts a Practice run, so it's no
@@ -104,6 +107,7 @@ export function describeStatus(
     lineEnded,
     lineCompleted,
     wentOnFrom,
+    left,
     startsRun,
     practice,
     ending,
@@ -154,6 +158,7 @@ export function describeStatus(
       detail: `This position isn't in the lesson. Step back to return to the guide, or ${playOn}.`,
       pastGuide: OFF_GUIDE,
     };
+  const leftDetail = practice && left && leftText(left);
   if (view.learnerToMove)
     return {
       eyebrow,
@@ -161,9 +166,10 @@ export function describeStatus(
       // Only Explore's detail at the latest move is how-to; the others say what a move here does.
       news: !startsRun && !practice && !viewing ? 'none' : 'detail',
       detail:
-        practice && startsRun && viewing
+        leftDetail ??
+        (practice && startsRun && viewing
           ? YOUR_MOVE.practice.restart
-          : YOUR_MOVE[practice ? 'practice' : 'explore'][viewing ? 'viewing' : 'latest'],
+          : YOUR_MOVE[practice ? 'practice' : 'explore'][viewing ? 'viewing' : 'latest']),
     };
   const reply = canPlay
     ? `Choose ${rival}'s reply.`
@@ -174,7 +180,7 @@ export function describeStatus(
     return {
       eyebrow,
       title: practice.verdict ? `${qualityLooks[practice.verdict].name}.` : 'Checking your move…',
-      detail: reply,
+      detail: leftDetail ?? reply,
     };
   return {
     eyebrow,
@@ -184,6 +190,18 @@ export function describeStatus(
       ? 'Point at a reply to see what it aims for, then play it.'
       : 'Point at a reply to see what it aims for.',
   };
+}
+
+/**
+ * What Practice says of a move that left the guides for another opening.
+ * Example: "The Vienna Gambit plays 3.f4. This goes on in Bishop's System."
+ */
+function leftText({ recommended, goesOnIn }: LeftGuides): string {
+  const [first, ...others] = recommended.map(
+    ({ title, moves }, n) => `${title}${n === 0 ? ' plays' : ''} ${moves.join(' or ')}`,
+  );
+  const plays = [`The ${first}`, ...others.map((other) => `the ${other}`)].join(' and ');
+  return `${plays}. This goes on in ${goesOnIn}.`;
 }
 
 /**

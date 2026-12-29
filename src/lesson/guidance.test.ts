@@ -123,7 +123,7 @@ function shown(
     mode,
     switches: { ...ALL_ON, ...switches },
     picking,
-    preview: pointer && preview(SAMPLE, view, pointer, listed),
+    preview: pointer && preview(view, pointer, listed),
     lifted,
     engine: { ...stockfish, top: listed },
     refutation,
@@ -380,8 +380,7 @@ describe('guidance', () => {
       const level = { shares: { g1f3: 0.5 }, source: { from: 'lichess', band: 1400 } } as const;
       const engine = engineView(past, { top: ['g1f3'], best: 'g1f3', final: true });
       const shownWith = (shares?: LiveShares) => {
-        const lesson = { lesson: SAMPLE, opponent: 1500 } as const;
-        const view = againstPerson(sampleView(past), lesson, played, shares);
+        const view = againstPerson(sampleView(past), 1500, played, shares);
         const top = listedEngineMoves(view, 'explore', false, engine.top, true);
         const list = { view, mode: 'explore', switches: ALL_ON, picking: false } as const;
         const board = guidance({ ...list, engine: { ...engine, top } });
@@ -704,7 +703,7 @@ describe('guidance', () => {
       // In the arrows' place, the idea of the move just played (3.e5).
       const [move] = resting.notes;
       expect(resting.drawn.map(({ idea }) => idea)).toEqual(move.note.ideas);
-      const previewing = preview(SAMPLE, sampleView(ADVANCE), { at: 'row', uci: 'c8f5' });
+      const previewing = preview(sampleView(ADVANCE), { at: 'row', uci: 'c8f5' });
       expect(types(explore(ADVANCE, { switches: off, preview: previewing }).drawn)).toEqual([
         'plan',
       ]);
@@ -755,7 +754,7 @@ describe('guidance', () => {
 
     it("hides Stockfish's best move while a move is previewed", () => {
       expect(explore(ADVANCE).best).toBe('g8f6');
-      const previewing = preview(SAMPLE, sampleView(ADVANCE), { at: 'row', uci: 'c8f5' });
+      const previewing = preview(sampleView(ADVANCE), { at: 'row', uci: 'c8f5' });
       expect(explore(ADVANCE, { preview: previewing }).best).toBeUndefined();
     });
 
@@ -784,7 +783,7 @@ describe('guidance', () => {
 
     it("draws a sliding preview's ideas in place of the candidates", () => {
       const view = sampleView(ADVANCE);
-      const previewing = preview(SAMPLE, view, { at: 'row', uci: 'c8f5' });
+      const previewing = preview(view, { at: 'row', uci: 'c8f5' });
       const shownPreview = explore(ADVANCE, { preview: previewing });
       expect(shownPreview.drawnCandidates).toEqual([]);
       expect(types(shownPreview.drawn)).toEqual(['plan']);
@@ -807,7 +806,7 @@ describe('guidance', () => {
         lifted: 'h2',
       });
       expect(sans(pickedUp.drawnCandidates)).toEqual(['h3']);
-      const onH3 = preview(WITH_RARE, view, { at: 'drag', from: 'h2', to: 'h3' });
+      const onH3 = preview(view, { at: 'drag', from: 'h2', to: 'h3' });
       const over = guidance({
         picking: false,
         view,
@@ -1099,7 +1098,7 @@ describe("in Practice, a note naming the learner's next move", () => {
 
   it('waits on a reply previewed with auto play off too', () => {
     const view = viewAfter(BERLIN, BB5);
-    const previewed = preview(BERLIN, view, { at: 'row', uci: uci(...BB5, 'Bxc6') }, []);
+    const previewed = preview(view, { at: 'row', uci: uci(...BB5, 'Bxc6') }, []);
     const shown = (mode: LessonMode) =>
       texts(
         guidance({
@@ -1255,7 +1254,7 @@ describe('a cue', () => {
       const line = uciLine(...upTo(8));
       const view = lessonView({ lesson: BERLIN, line, ply: line.length, opponent: 1500 });
       const pointer = { at: 'row', uci: uci(...upTo(9)) } as const;
-      const previewed = preview(BERLIN, view, pointer, []);
+      const previewed = preview(view, pointer, []);
       const shown = (mode: LessonMode) =>
         guidance({
           view,
@@ -1325,7 +1324,7 @@ describe('a cue', () => {
         ply: 10,
         opponent: 1500,
       });
-      const previewed = preview(BERLIN, view, { at: 'row', uci: uci(...upTo(11)) }, []);
+      const previewed = preview(view, { at: 'row', uci: uci(...upTo(11)) }, []);
       expect(previewed).toBeDefined();
       const switches = { ...ALL_ON, auto: false };
       expect(
@@ -1525,7 +1524,7 @@ describe('verdictSearch', () => {
       view,
       mode: 'explore',
       switches: ALL_ON,
-      preview: preview(WITH_RARE, view, { at: 'drag', from: 'h2', to: 'h3' }),
+      preview: preview(view, { at: 'drag', from: 'h2', to: 'h3' }),
       lifted: 'h2',
       engine: { verdicts: new Map() },
     });
@@ -1643,7 +1642,7 @@ describe('markedTrap', () => {
         view,
         mode: 'explore',
         switches: ALL_ON,
-        preview: preview(SAMPLE, view, { at: 'row', uci: 'c8f5' }),
+        preview: preview(view, { at: 'row', uci: 'c8f5' }),
         engine: { verdicts: new Map([['c8f5', { ...MISTAKE, refutation: 'b2b3' }]]) },
         pointed,
       });
@@ -1679,7 +1678,7 @@ describe('markedTrap', () => {
         view,
         mode: 'explore',
         switches: ALL_ON,
-        preview: preview(SAMPLE, view, { at: 'opportunity', preview: row }),
+        preview: preview(view, { at: 'opportunity', preview: row }),
         refutation: 'f3e5',
         ...input,
       });

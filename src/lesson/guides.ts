@@ -5,23 +5,30 @@
  * Boden-Kieseritzky, whose book move it is, and 4.Ng5 in the Italian.
  */
 import type { BookLabel, BookLabels } from '@/analysis/quality';
-import { keyTurn } from '@/game/replay';
+import { keyPast, keyTurn, numberedLine, sanAt } from '@/game/replay';
 
 import { inCleanRun, linePlace } from './cleanRun';
 import { uniqueSources } from './credits';
-import type { Lesson, LessonMove, LessonSource, PositionKey, Uci } from './lesson';
+import { type Lesson, type LessonSource, playsAsBook, type PositionKey, type Uci } from './lesson';
 import {
   type GuidePath,
   homeAt,
   type LessonIndex,
   namedSince,
   openingAt,
-  openingFrom,
   openingsLesson,
+  type PathStep,
   pathAlone,
+  stepAfter,
 } from './openings';
 import { bookLabel, guideMove } from './select';
-import type { SharedGuides } from './shared';
+import type { SharedGuide, SharedGuides } from './shared';
+
+/** What one guide says of the positions a game gets to: its lesson, or its part of the shared file. */
+export type GuideSource = Lesson | SharedGuide;
+
+/** Whether `guide` is a whole lesson, whose lines can be followed past the position. */
+export const isLesson = (guide: GuideSource): guide is Lesson => !('lineEnds' in guide);
 
 /**
  * The guides a game goes through, with what is loaded of them. Its lessons are
@@ -36,6 +43,8 @@ export interface GameGuides {
   readonly lessons: Readonly<Partial<Record<string, Lesson>>>;
   /** The side's shared file, where `neededGuides` asks for it. */
   readonly shared?: SharedGuides;
+  /** The index `path` was found in, which says where a move off it leads. None where the game stays in one guide (`guideAlone`). */
+  readonly index?: LessonIndex;
 }
 
 /** The guides `path` goes through, with the `lessons` and the `shared` file loaded of them. */
@@ -49,6 +58,7 @@ export const gameGuides = (
   openings: openingsLesson(index, path.side),
   lessons: Object.fromEntries(lessons.map((lesson) => [lesson.id, lesson])),
   shared,
+  index,
 });
 
 /**
@@ -56,7 +66,8 @@ export const gameGuides = (
  * is `named`, and at each position that of the opening the game is in. Where
  * several guides have moves, the side's shared file says what the others do;
  * where one has, its lesson loads too, though the game is in another that ends
- * there. A guide that only ends there loads nothing of its own. Where the
+ * there. A guide that only ends there loads nothing of its own: the shared file says whether
+ * its line got there. Where the
  * opening is picked needs nothing, and a position the table of guides doesn't
  * list only the lesson the game is in.
  */
@@ -77,7 +88,9 @@ export function neededGuides<Id extends string>({
   );
   if (named !== undefined) lessons.add(named);
   // The shared file is asked for the guides whose lessons aren't.
-  const asked = steps.some((step) => step.shared && step.guides.some((id) => !lessons.has(id)));
+  const asked = steps.some(({ shared, guides, ends = [] }) =>
+    [...(shared ? guides : []), ...ends].some((id) => !lessons.has(id)),
+  );
   return { lessons: [...lessons], shared: asked };
 }
 
@@ -112,43 +125,68 @@ export function shownLesson({ path, openings, lessons }: GameGuides, ply: number
 }
 
 /**
- * The lesson that speaks for each position of `line`, and for the move played
- * there, with `shown` on the board after `ply` moves: `shown` itself where its
- * guide has that move, else the one the game was in. So what the page says of the
- * moves that led here (the note on the last one, a trap they fell into) goes on
- * past a change of guide.
+ * What each guide at the position after `ply` moves says there and of the moves from it, the first
+ * guide's first: the one lookup of what the guides say. The openings' alone where one is picked,
+ * or before the game gets to a guide.
  */
-export const lessonsAlong = (
-  guides: GameGuides,
-  shown: Lesson,
-  line: readonly Uci[],
-  ply: number,
-): readonly Lesson[] =>
-  guides.path.steps
-    .slice(0, line.length + 1)
-    .map(({ key }, n) =>
-      n === ply || guideMove(shown, key, line[n])
-        ? shown
-        : (lessonOfId(guides, openingFrom(guides.path, n)) ?? guides.openings),
-    );
+export const guidesAt = (guides: GameGuides, ply: number): readonly GuideSource[] =>
+  guidesIn(guides, guides.path.steps[ply]);
 
-/**
- * The moves the guides at the position after `ply` moves list there, the first
- * guide's first (`movesOf`). The openings' alone where one is picked, whose
- * book moves are every guide's.
- */
-function movesAt({ path, openings, lessons, shared }: GameGuides, ply: number) {
-  const { key, picking, guides } = path.steps[ply];
-  if (picking) return openings.positions[key].moves;
-  return guides.flatMap((id) => movesOf({ lessons, shared }, id, key));
+function guidesIn(guides: GameGuides, step: PathStep): readonly GuideSource[] {
+  if (step.picking || !step.guides.length) return [guides.openings];
+  return step.guides.flatMap((id) => sourceOf(guides, id) ?? []);
 }
 
-/** What guide `id` lists at `key`: from its lesson where that is loaded, else from the shared file. */
-const movesOf = (
-  { lessons, shared }: Pick<GameGuides, 'lessons' | 'shared'>,
-  id: string,
+/** What guide `id` says: its lesson where that is loaded, else what the shared file has of it. */
+const sourceOf = ({ lessons, shared }: GameGuides, id: string): GuideSource | undefined =>
+  lessons[id] ?? shared?.[id];
+
+/**
+ * `guidesAt` for each position of the game with the board after `ply` moves. Where an opening was
+ * picked on the way there, the guides the game then got to, which have the moves that led to them.
+ */
+export function guidesAlong(guides: GameGuides, ply: number): readonly (readonly GuideSource[])[] {
+  const { steps } = guides.path;
+  if (steps[ply].picking) return steps.map((step) => guidesIn(guides, step));
+  return steps.map((step, n) => {
+    const past = step.picking ? steps.slice(n).find(({ picking }) => !picking) : undefined;
+    return guidesIn(guides, past ?? step);
+  });
+}
+
+/** `guidesAt` for `key`, reached by a move from the position after `ply` moves, whether the game plays it or not. */
+export const guidesAfter = (
+  guides: GameGuides,
+  ply: number,
   key: PositionKey,
-): readonly LessonMove[] => (lessons[id] ?? shared?.[id])?.positions[key]?.moves ?? [];
+): readonly GuideSource[] => {
+  const { index, path } = guides;
+  // While one is picked, the openings speak for each move too.
+  return !index || path.steps[ply].picking
+    ? guidesAt(guides, ply)
+    : guidesIn(guides, stepAfter(index, path, ply, key));
+};
+
+/**
+ * The opening, by title, that the game would be in after a move to `key` from the position after
+ * `ply` moves, and `from`, the guide of the move if it is one's, isn't what it goes on in. None
+ * where the move is that guide's own or leads out of every guide. Example: 3...Nc6 in the
+ * Boden-Kieseritzky, whose line it ends, goes on in the Italian Game.
+ */
+export function goesOnIn(
+  { index, path }: GameGuides,
+  ply: number,
+  key: PositionKey,
+  from?: string,
+): string | undefined {
+  if (!index) return undefined;
+  const { picking, guides, ends, opening } = stepAfter(index, path, ply, key);
+  // At a position the table doesn't list, a move from here stays in the same guide or leaves them
+  // all.
+  if (picking || !ends || opening === undefined) return undefined;
+  if (from !== undefined && (guides.includes(from) || !ends.includes(from))) return undefined;
+  return index[opening].title;
+}
 
 /**
  * The moves a guide recommends at the position after `ply` moves, each with its
@@ -156,7 +194,8 @@ const movesOf = (
  */
 export function bookMovesAt(guides: GameGuides, ply: number): ReadonlyMap<Uci, BookLabel> {
   const book = new Map<Uci, BookLabel>();
-  for (const move of movesAt(guides, ply)) {
+  const { key } = guides.path.steps[ply];
+  for (const move of guidesAt(guides, ply).flatMap((guide) => guide.positions[key]?.moves ?? [])) {
     const label = bookLabel(move);
     if (label && book.get(move.uci) !== 'book') book.set(move.uci, label);
   }
@@ -167,6 +206,15 @@ export function bookMovesAt(guides: GameGuides, ply: number): ReadonlyMap<Uci, B
 export const bookMoves = (guides: GameGuides, line: readonly Uci[]): BookLabels =>
   line.map((uci, n) => bookMovesAt(guides, n).get(uci));
 
+/** The lessons loaded of the guides at the position after `ply` moves but for `home`, the one whose opportunities the page lists; the same array while there are none. */
+export function lessonsBeside(guides: GameGuides, ply: number, home: string): readonly Lesson[] {
+  const { picking, guides: here } = guides.path.steps[ply];
+  if (picking) return NO_LESSONS;
+  const beside = here.flatMap((id) => (id === home ? [] : (guides.lessons[id] ?? [])));
+  return beside.length ? beside : NO_LESSONS;
+}
+const NO_LESSONS: readonly Lesson[] = [];
+
 /**
  * The guides, by id, whose line the last of the first `ply` moves of `line` played
  * to its end: a clean Practice run of each plays that move (`inCleanRun`), and
@@ -175,21 +223,53 @@ export const bookMoves = (guides: GameGuides, line: readonly Uci[]): BookLabels 
  */
 export function endedAt(guides: GameGuides, line: readonly Uci[], ply: number): readonly string[] {
   if (ply === 0) return [];
-  const { steps } = guides.path;
-  const { key, ends, guides: here } = steps[ply];
-  const lesson = shownLesson(guides, ply);
-  const shownEnds = lesson !== undefined && linePlace(lesson, key) === 'end';
-  // The lesson shown says so itself, as a set-up of the learner's own may end it there or carry it
-  // on. The table says it of the others; at a position it doesn't list, they end where that one does.
-  const others = (ends ?? (shownEnds ? here : [])).filter((id) => id !== lesson?.id);
-  const ending = shownEnds ? [lesson.id, ...others] : others;
+  const { steps, side } = guides.path;
+  const { key, ends = [], guides: here } = steps[ply];
   const from = steps[ply - 1].key;
-  const learner = keyTurn(from) === guides.path.side;
-  return ending.filter((id) =>
-    movesOf(guides, id, from).some(
-      (move) => move.uci === line[ply - 1] && inCleanRun(move, learner),
-    ),
-  );
+  const learner = keyTurn(from) === side;
+  return [...new Set([...here, ...ends])].filter((id) => {
+    const source = sourceOf(guides, id);
+    const move = source && guideMove(source, from, line[ply - 1]);
+    if (!move || !inCleanRun(move, learner)) return false;
+    // A lesson says so itself, as a set-up of the learner's own may end its line there or carry it
+    // on.
+    const lesson = guides.lessons[id];
+    return lesson ? linePlace(lesson, key) === 'end' : ends.includes(id);
+  });
+}
+
+/** What the guides recommend where the learner played another move, and the opening the game goes on in. */
+export interface LeftGuides {
+  /** Each guide's title, with its moves that it recommends there, numbered: "3.f4". */
+  readonly recommended: readonly { readonly title: string; readonly moves: readonly string[] }[];
+  /** The title of the opening the move led to. */
+  readonly goesOnIn: string;
+}
+
+/**
+ * Where the last of the first `ply` moves of `line`, the learner's, is none the guides there
+ * recommend yet goes on in another opening; undefined for any other move. Example: after 1.e4 e5
+ * 2.Nc3 Nf6, where the Vienna Gambit plays 3.f4, 3.Bc4 goes on in the Bishop's System.
+ */
+export function leftGuidesAt(
+  guides: GameGuides,
+  line: readonly Uci[],
+  ply: number,
+): LeftGuides | undefined {
+  const { steps, side } = guides.path;
+  const from = steps[ply - 1];
+  if (!from || from.picking || keyTurn(from.key) !== side) return undefined;
+  const { opening } = steps[ply];
+  const title = opening !== undefined && guides.index?.[opening]?.title;
+  if (!title || !steps[ply].ends || from.opening === opening) return undefined;
+  if (bookMovesAt(guides, ply - 1).has(line[ply - 1])) return undefined;
+  const recommended = guidesAt(guides, ply - 1).flatMap(({ title, positions }) => {
+    const moves = (positions[from.key]?.moves ?? [])
+      .filter(playsAsBook)
+      .map(({ uci }) => numberedLine([sanAt(from.key, uci)], ply));
+    return moves.length ? [{ title, moves }] : [];
+  });
+  return recommended.length ? { recommended, goesOnIn: title } : undefined;
 }
 
 /**
@@ -212,13 +292,23 @@ export function wentOnFrom(
 }
 
 /**
- * Every source the page credits after `ply` moves: those of the lesson shown, of
- * the one whose opportunities it lists, and of the openings the game came through.
+ * Every source the page credits after `ply` moves: those of each guide whose rows and notes
+ * it shows, of the one whose opportunities it lists, and of the openings the game came through.
  */
 export function creditsAt(guides: GameGuides, ply: number): readonly LessonSource[] {
-  const through = guides.path.steps
-    .slice(0, ply)
-    .flatMap(({ opening }) => (opening && guides.lessons[opening]?.sources) || []);
-  const shown = [shownLesson(guides, ply), homeLesson(guides, ply)];
-  return uniqueSources([...shown.flatMap((lesson) => lesson?.sources ?? []), ...through]);
+  const { openings, lessons, index, path } = guides;
+  const { key, picking, guides: here } = path.steps[ply];
+  const from = path.steps[ply - 1];
+  // Those with a note on the last move, though their own line ends here.
+  const noting = (from?.picking ? [] : (from?.guides ?? [])).filter((id) =>
+    sourceOf(guides, id)?.positions[from.key]?.moves.some(
+      ({ uci, notes }) => notes?.length && keyPast(from.key, uci) === key,
+    ),
+  );
+  const through = path.steps.slice(0, ply).flatMap(({ opening }) => opening ?? []);
+  const ids = [openingAt(path, ply), ...here, homeAt(path, ply), ...noting, ...through];
+  return uniqueSources([
+    ...(picking || !here.length ? openings.sources : []),
+    ...ids.flatMap((id) => (id && (lessons[id] ?? index?.[id])?.sources) || []),
+  ]);
 }

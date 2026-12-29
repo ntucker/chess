@@ -126,7 +126,7 @@ describe('lessonView', () => {
         shares: { [uci(...MAIN, 'e5')]: 0.9, [uci(...MAIN, 'f3')]: 0.05 },
         source: { from: 'maia', rating: 1500 },
       };
-      const filled = againstPerson(alone, { lesson: SAMPLE, opponent: 1500 }, NED, maia);
+      const filled = againstPerson(alone, 1500, NED, maia);
       expect(levels(filled)).toEqual(
         levels(guided).map(([san, games, share]) => [san, games, share ?? 0.05]),
       );
@@ -142,7 +142,7 @@ describe('lessonView', () => {
         },
         source: { from: 'lichess', band: 1400 },
       };
-      const seen = againstPerson(view(line), { lesson: SAMPLE, opponent: 1500 }, past, level);
+      const seen = againstPerson(view(line), 1500, past, level);
       expect(levels(seen)).toEqual([
         ['f4', 1, 0.07],
         ['Nf3', 0, 0.5],
@@ -204,7 +204,7 @@ describe('lessonView', () => {
       // Also in the preview of the move.
       const line = uciLine('d4', 'd5', 'Bf4');
       const before = lessonView({ lesson: lesson(), line, ply: 3, opponent: 1500 });
-      const shown = preview(lesson(), before, { at: 'row', uci: 'g8f6' });
+      const shown = preview(before, { at: 'row', uci: 'g8f6' });
       expect(shown?.kind === 'candidate' && words(shown.notes)).toEqual([
         ['If 2…d5 came last', drawn.text],
       ]);
@@ -279,22 +279,7 @@ describe('lessonView', () => {
     expect(shown.key).toBe(keyAfter('e4', 'c6'));
     expect(shown.candidates.map(({ san }) => san)).toEqual(['d4']);
     expect(shown.variation.map(({ name }) => name)).toEqual(['Caro-Kann Defence']);
-    expect(shown.guideMoves.map((move) => move?.uci)).toEqual([
-      'e2e4',
-      'c7c6',
-      'd2d4',
-      'd7d5',
-      'e4e5',
-      undefined,
-    ]);
-    expect(shown.guideMoves.map((move) => move?.book ?? false)).toEqual([
-      false,
-      true,
-      false,
-      true,
-      false,
-      false,
-    ]);
+    expect(shown.guides).toEqual([SAMPLE]);
   });
 
   describe('trap', () => {
@@ -352,7 +337,7 @@ describe('preview', () => {
     from: from as never,
     to: to as never,
   });
-  const previewing = (sans: string[], pointer: Pointer) => preview(SAMPLE, view(sans), pointer);
+  const previewing = (sans: string[], pointer: Pointer) => preview(view(sans), pointer);
 
   it("previews a row's move, sliding it, with the move's notes and its position's", () => {
     const shown = previewing(MAIN, { at: 'row', uci: 'e4e5' });
@@ -391,8 +376,8 @@ describe('preview', () => {
     ]);
     const line = uciLine(...MAIN);
     const shown = lessonView({ lesson, line, ply: line.length, opponent: 1500 });
-    expect(preview(lesson, shown, drag('c1', 'd2'))).toMatchObject({ candidate: { san: 'Bd2' } });
-    expect(preview(lesson, shown, drag('b1', 'd2'))).toMatchObject({ candidate: { san: 'Nd2' } });
+    expect(preview(shown, drag('c1', 'd2'))).toMatchObject({ candidate: { san: 'Bd2' } });
+    expect(preview(shown, drag('b1', 'd2'))).toMatchObject({ candidate: { san: 'Nd2' } });
   });
 
   it("previews a castle with the king dropped on its square or on the rook's", () => {
@@ -407,11 +392,11 @@ describe('preview', () => {
     const rareView = view(MAIN, { lesson: WITH_RARE });
 
     it('previews when its piece is dragged there, and from its row', () => {
-      expect(preview(WITH_RARE, rareView, drag('h2', 'h3'))).toMatchObject({
+      expect(preview(rareView, drag('h2', 'h3'))).toMatchObject({
         candidate: { san: 'h3', rare: true },
         slide: false,
       });
-      expect(preview(WITH_RARE, rareView, { at: 'row', uci: 'h2h3' })).toMatchObject({
+      expect(preview(rareView, { at: 'row', uci: 'h2h3' })).toMatchObject({
         candidate: { san: 'h3' },
         slide: true,
       });

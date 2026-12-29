@@ -11,7 +11,7 @@ import type { GuidePath, LessonIndex } from '@/lesson/openings';
 import type { SharedGuides } from '@/lesson/shared';
 import { loadOnce } from '@/maia/loadOnce';
 
-import { lessonData } from './lessonData';
+import { lessonData, LESSONS_DOWNLOAD } from './lessonData';
 
 /**
  * Every lesson the app ships, by id: one static file each, loaded only when
@@ -173,6 +173,34 @@ export function useGuidesOnceLoaded(
     const own = gameGuides(index, path, lessons, shared ?? loaded.shared);
     return { ...own, lessons: { ...loaded.lessons, ...own.lessons } };
   }, [index, path, lessons, shared, loaded]);
+}
+
+/**
+ * `guides` with the lessons of the others at the position after `ply` moves too, once they have
+ * loaded: their rows then say what only a lesson tells, like how often the opponent falls into a
+ * trap past them. Nothing waits for them. Loading one holds up an app that has them on the device
+ * (`LESSONS_DOWNLOAD`), which loads only those the learner `saved` a set-up in.
+ *
+ * ```ts
+ * const beside = useGuidesBeside(guides, ply, (id) => savedIn(id).length > 0);
+ * ```
+ */
+export function useGuidesBeside(
+  guides: GameGuides,
+  ply: number,
+  saved: (id: string) => boolean,
+): GameGuides {
+  const step = guides.path.steps[ply];
+  const others = step.picking
+    ? []
+    : step.guides.filter((id) => !guides.lessons[id] && (LESSONS_DOWNLOAD || saved(id)));
+  // The ids of the index, which `GameGuides` holds as text.
+  const { data } = useDLE(getLessons, others.length ? (others as LessonId[]) : null);
+  return useMemo(() => {
+    if (!data) return guides;
+    const loaded = Object.fromEntries(data.map((lesson) => [lesson.id, lesson]));
+    return { ...guides, lessons: { ...guides.lessons, ...loaded } };
+  }, [guides, data]);
 }
 
 /** What `getLessons` and `getShared` ask for of `path`; null asks nothing. */

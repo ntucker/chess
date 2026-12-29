@@ -3,13 +3,16 @@ import { NED } from '@/profile/profile.fixture';
 
 import { checkLesson } from '@/lesson/check';
 import { thousandths } from '@/lesson/finds';
-import { guideAlone } from '@/lesson/guides';
+import { endedAt, gameGuides, guideAlone } from '@/lesson/guides';
 import { personCount } from '@/lesson/share';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
 import { lessonOpportunities } from '@/lesson/opportunities';
+import { guidePath } from '@/lesson/openings';
 import { guidePlace, guideRows } from '@/lesson/opportunityGuide';
 import { lineKeys } from '@/lesson/select';
+
+import { LESSON_INDEX } from '@/resources/lesson';
 
 import { at, START } from './opportunity.fixture';
 import {
@@ -465,6 +468,46 @@ describe('playedGuides', () => {
     // Another move of the game leaves what is worked out of the lesson as it was.
     expect(played([...line, 'g8f6']).lessons[vienna.id]).toBe(lessons[vienna.id]);
     expect(playedGuides(guideAlone(vienna, line), () => []).lessons[vienna.id]).toBe(vienna);
+  });
+
+  /** The guides White's game of `sans` goes through, with every lesson of `ids` loaded and `saved` in the first. */
+  const throughWith = (saved: SavedSetup, ids: readonly string[], sans: readonly string[]) => {
+    const line = uciLine(...sans);
+    const guides = gameGuides(
+      LESSON_INDEX,
+      guidePath(LESSON_INDEX, 'white', line),
+      ids.map(readShippedLesson),
+    );
+    const played = playedGuides(guides, (id) => (id === ids[0] ? [saved] : []));
+    return { played, ended: endedAt(played, line, line.length) };
+  };
+
+  it('goes through a guide past its lines where a set-up saved in it goes on', () => {
+    // The Boden-Kieseritzky ends with 3...Nc6, where the Italian goes on.
+    const shared = ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'Ng5'];
+    const saved = {
+      ...OFF_GUIDE,
+      line: uciLine(...shared),
+      lines: [{ uci: 'h7h6', share: 0.05, cost: 0.3, answer: 'g5f7' }],
+    };
+    const ids = ['boden-kieseritzky', 'italian'];
+    const { played } = throughWith(saved, ids, shared);
+    expect(played.path.steps.at(-1)!.guides).toEqual(['italian', 'boden-kieseritzky']);
+    // Its line ends with the set-up's answer now, not where its guide did.
+    expect(throughWith(saved, ids, shared.slice(0, 6)).ended).toEqual([]);
+    expect(throughWith(saved, ids, [...shared, 'h6', 'Nxf7']).ended).toEqual(['boden-kieseritzky']);
+  });
+
+  it('leaves each guide its line end where a set-up saved past it holds only a mistake', () => {
+    const sans = ['d4', 'd5', 'c4', 'dxc4', 'Nf3', 'Nf6', 'e3', 'c5', 'Bxc4', 'cxd4', 'exd4'];
+    const end = [...sans, 'Bg4', 'Bxf7+'];
+    const saved = {
+      ...OFF_GUIDE,
+      line: uciLine(...end),
+      lines: [{ uci: 'e8d7', share: 0.05, cost: 0.3, answer: 'f7e6' }],
+    };
+    const ids = ['queens-gambit', 'blackmar-diemer'];
+    expect(throughWith(saved, ids, end).ended).toEqual(ids);
   });
 });
 

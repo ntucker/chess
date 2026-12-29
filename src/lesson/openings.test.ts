@@ -77,7 +77,7 @@ const INDEX = {
     side: 'black',
     sources: [study('Matkun')],
     variations: [],
-    guide: { moves: [at('d4', 'd5', 'c4')], ends: [] },
+    guide: { moves: [at('d4'), at('d4', 'd5'), at('d4', 'd5', 'c4')], ends: [] },
     lines: [line(['d4', 'd5', 'c4'], ['a'])],
   },
   'anti-london': {
@@ -85,7 +85,10 @@ const INDEX = {
     side: 'black',
     sources: [study('Cold')],
     variations: [],
-    guide: { moves: [at('d4', 'd5', 'Bf4'), at('d4', 'd5', 'Nf3')], ends: [] },
+    guide: {
+      moves: [at('d4'), at('d4', 'd5'), at('d4', 'd5', 'Bf4'), at('d4', 'd5', 'Nf3')],
+      ends: [],
+    },
     lines: [line(['d4', 'd5', 'Bf4'], ['b']), line(['d4', 'd5', 'Nf3'])],
   },
   london: {
@@ -99,7 +102,7 @@ const INDEX = {
 } as const;
 
 const startMoves = (lesson: Lesson) =>
-  candidates(lesson, keyAfter(), undefined).map(({ move }) => move.uci);
+  candidates([lesson], keyAfter(), undefined).map(({ move }) => move.uci);
 
 /** A shipped lesson's index entry on its own, built once: building it searches every variation. */
 const shippedIndexes = new Map<string, IndexEntry>();
@@ -653,7 +656,7 @@ describe('lessonIndex', () => {
     for (const { moves, lineEnds } of shippedIndex(id).lines) {
       // Every listed end passed passes the row; with one missing, it doesn't.
       const passedWith = (passed: readonly string[]) =>
-        rowMarks(lesson, { seen: [], passed }, start).get(moves[0]);
+        rowMarks(lesson.side, { seen: [], passed }, start).get(moves[0]);
       expect(passedWith(lineEnds)).toBe(lineEnds.length > 0 ? 'passed' : undefined);
       expect(passedWith(lineEnds.slice(1))).toBeUndefined();
     }
@@ -799,13 +802,27 @@ describe('guidePath', () => {
       picking: false,
       opening: 'open-game',
     });
-    // Openings whose guides don't have the position: the Tennison Gambit, picked by 1.Nf3, and the
-    // King's Indian, by 1...Nf6.
+    // The Tennison Gambit, picked by 1.Nf3, doesn't have the position.
     expect(last('white', 'Nf3', 'Nc6', 'e4', 'e5').picking).toBe(true);
-    expect(last('black', 'd4', 'Nf6', 'Nf3', 'd5').picking).toBe(true);
-    // By the moves that pick those openings, the same positions still pick.
+    // By the moves that pick those openings, the same position still picks.
     expect(last('black', 'e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3').picking).toBe(true);
-    expect(last('white', 'e4', 'e5', 'Nf3', 'Nc6', 'Bc4').picking).toBe(true);
+  });
+
+  it('has picked an opening once only it and those that branch from it go on', () => {
+    const shipped = INDEX_FILE as LessonIndex<string>;
+    const last = (side: Color, ...sans: string[]) =>
+      guidePath(shipped, side, uciLine(...sans)).steps.at(-1)!;
+    // The Evans Gambit, picked by 4.b4, branches from the Italian.
+    const italian = { picking: false, opening: 'italian', guides: ['italian', 'evans-gambit'] };
+    const bc4 = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'];
+    expect(last('white', ...bc4.slice(0, 4)).picking).toBe(true);
+    expect(last('white', ...bc4)).toMatchObject(italian);
+    expect(last('white', ...bc4, 'Bc5')).toMatchObject(italian);
+    // The Albin's line ends where the London Mirror goes on.
+    const mirror = { picking: false, opening: 'anti-london', ends: ['albin'] };
+    expect(last('black', 'd4', 'd5', 'Nf3').picking).toBe(true);
+    expect(last('black', 'd4', 'd5', 'Nf3', 'Nf6')).toMatchObject(mirror);
+    expect(last('black', 'd4', 'Nf6', 'Nf3', 'd5')).toMatchObject(mirror);
   });
 
   it('keeps the lesson of each address, whichever others have its positions', () => {
@@ -825,8 +842,7 @@ describe('guidePath', () => {
     const named = (...sans: string[]) => openingsAlong(shipped, 'white', ...sans).at(-1);
     expect(named('e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6')).toBe('italian 6');
     expect(named('e4', 'e5', 'Bc4', 'Nf6', 'Nf3', 'Nc6')).toMatch(/^italian /);
-    // 4.d3 is a move off the line that picks it, 3...Bc5 4.c3.
-    expect(named('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3')).toBe('italian 7');
+    expect(named('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3')).toBe('italian 5');
   });
 });
 

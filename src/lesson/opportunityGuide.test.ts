@@ -759,6 +759,13 @@ describe('withOdds', () => {
     });
   });
 
+  it('leaves a step the odds that a lesson before told of it', () => {
+    const told = withOdds(stepsAt(nc6), aheadAt(nc6));
+    const { traps, odds } = aheadAt(nc6);
+    const other = new Map([[nxc6, { ...odds.get(nxc6)!, chance: 0.99 }]]);
+    expect(withOdds(told, { traps, odds: other })).toEqual(told);
+  });
+
   it("gives none without a band's counts, or on the way to a set-up off the lesson's guide", () => {
     const steps = stepsAt(nc6);
     expect(withOdds(steps, { traps: new Set(), odds: new Map() })).toBe(steps);

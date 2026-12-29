@@ -6,6 +6,7 @@ import { act, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { SAMPLE, uciLine } from '@/lesson/lesson.fixture';
+import type { GuidePages } from '@/lesson/lesson';
 import type { BoardNote } from '@/lesson/mistakes';
 import { lineKeys } from '@/lesson/select';
 import type { Playback } from '@/lesson/usePlayback';
@@ -159,9 +160,10 @@ describe('IdeaCard', () => {
     note: BoardNote | readonly BoardNote[] | undefined,
     leads = true,
     movedOn?: string,
+    guides: readonly GuidePages[] = [],
   ) => {
-    const shown = (note === undefined ? [] : [note].flat()).map((one) => ({
-      lesson: SAMPLE,
+    const shown = (note === undefined ? [] : [note].flat()).map((one, n) => ({
+      lesson: guides[n] ?? SAMPLE,
       note: one,
       after: 'after',
       lead: movedOn && `On ${movedOn}`,
@@ -203,6 +205,19 @@ describe('IdeaCard', () => {
     expect(renderCard('comfortable', { text: 'Your knight eyes e4.' }).text).toMatch(
       /^If Nf6Your knight eyes e4\./,
     );
+  });
+
+  it('puts each note under its guide where several speak', () => {
+    const [italian, evans] = ['Italian Game', 'Evans Gambit'].map((title) => ({
+      ...SAMPLE,
+      id: title,
+      title,
+    }));
+    const notes = [{ text: 'One.' }, { text: 'Two.' }, { text: 'Three.' }];
+    const text = (guides: readonly GuidePages[]) =>
+      renderCard('comfortable', notes, false, undefined, guides).text;
+    expect(text([italian, italian, evans])).toBe('If Nf6Italian GameOne.Two.Evans GambitThree.');
+    expect(text([italian, italian, italian])).toBe('If Nf6One.Two.Three.');
   });
 
   it("leads a compact card's words with its title and where the move leads", () => {

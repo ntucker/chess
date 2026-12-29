@@ -10,14 +10,14 @@ import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { type Acts, payoffReplies } from './cue';
-import { walkTraps } from './guideWalk';
+import type { GameGuides } from './guides';
 import type { Lesson } from './lesson';
 import { steering } from './marks';
 import { lessonOpponent } from './opponent';
 import { type ModeState, opponentPlays } from './practice';
 
 /**
- * Who replies on the board of `lesson` at `game`'s position: the guide first,
+ * Who replies at `game`'s position, which goes through `guides`: those first,
  * then the engine the learner chose (`lessonOpponent`); nobody where the
  * learner picks the reply (`opponentPlays`, `replies`). In a clean Practice
  * run it steers to lines not yet passed (`marks`), so runs with auto play on
@@ -27,7 +27,7 @@ import { type ModeState, opponentPlays } from './practice';
  * (`leastMet`).
  */
 export function useLessonOpponent({
-  lesson,
+  guides,
   walk,
   game,
   mode,
@@ -37,7 +37,8 @@ export function useLessonOpponent({
   replier,
   replies,
 }: {
-  readonly lesson: Lesson;
+  /** The guides the game goes through. */
+  readonly guides: GameGuides;
   /** The opened guide's walk where the game plays it, whose traps a run takes board after board. */
   readonly walk: Lesson | undefined;
   readonly game: GameState;
@@ -68,6 +69,6 @@ export function useLessonOpponent({
     const pick = mode.mode === 'practice' ? pickFor(replier) : undefined;
     return profileOpponent(replier, engine, pick);
   }
-  const traps = walk && (() => walkTraps(walk));
-  return lessonOpponent(lesson, opponent, engine, steering(lesson, marks, mode, traps) ?? payoff);
+  const steered = steering(guides.path.side, marks, mode, walk);
+  return lessonOpponent(guides, opponent, engine, steered ?? payoff);
 }

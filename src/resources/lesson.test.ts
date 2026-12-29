@@ -10,7 +10,7 @@ import { cleanEndHashes, inCleanRun } from '@/lesson/cleanRun';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { readShippedLesson, readShippedShared, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
 import { markedMoves, markId } from '@/lesson/mistakes';
-import { lessonIndex, pickingPositions, startsWith } from '@/lesson/openings';
+import { lessonIndex, lessonsHaving, pickingPositions, startsWith } from '@/lesson/openings';
 import { lineKeys } from '@/lesson/select';
 import { measuredIn } from '@/lesson/share';
 import { sharedGuides } from '@/lesson/shared';
@@ -44,8 +44,15 @@ function playedBefore(lesson: Lesson): Map<string, Set<string>> {
   return played;
 }
 
-/** The line ends a clean run of `lesson` reaches past a move at one of `picking` that its index entry lacks. */
-function unindexedEnds(lesson: Lesson, picking: ReadonlySet<PositionKey>): string[] {
+/**
+ * The line ends a clean run of `lesson` reaches past a move at one of `picking` that the index
+ * lacks: its entry, and `before`, the positions on the lines that pick an opening.
+ */
+function unindexedEnds(
+  lesson: Lesson,
+  picking: ReadonlySet<PositionKey>,
+  before: ReadonlySet<PositionKey>,
+): string[] {
   const { lines, guide } = LESSON_INDEX[lesson.id as LessonId];
   const pickingLines = lines.map((line) => ({ ...line, keys: lineKeys(line.moves) }));
   const pastLines = (key: PositionKey, uci: Uci) =>
@@ -53,7 +60,7 @@ function unindexedEnds(lesson: Lesson, picking: ReadonlySet<PositionKey>): strin
       .filter(({ moves, keys }) => moves.some((move, i) => move === uci && keys[i] === key))
       .flatMap(({ lineEnds }) => lineEnds);
   // A line can end before it picks a lesson, like the Albin's at 1.d4 d5 2.Nf3 Nf6.
-  const pickingEnds = [...picking].map(positionHash).filter((hash) => guide.ends.includes(hash));
+  const pickingEnds = [...before].map(positionHash).filter((hash) => guide.ends.includes(hash));
   return [...picking].flatMap((key) => {
     const learner = keyTurn(key) === lesson.side;
     const moves = lesson.positions[key]?.moves.filter((move) => inCleanRun(move, learner)) ?? [];
@@ -147,10 +154,12 @@ describe('shipped lessons', () => {
     "indexes the line ends %s's shared file leaves out where the opening is picked",
     (side) => {
       const ofSide = lessons.filter((lesson) => lesson.side === side);
-      const picking = pickingPositions(
-        ofSide.flatMap(({ id }) => LESSON_INDEX[id as LessonId].lines.map(({ moves }) => moves)),
+      const picks = ofSide.flatMap(({ id }) =>
+        LESSON_INDEX[id as LessonId].lines.map(({ moves }) => moves),
       );
-      expect(ofSide.flatMap((lesson) => unindexedEnds(lesson, picking))).toEqual([]);
+      const picking = pickingPositions(picks, lessonsHaving(ofSide));
+      const before = new Set(picks.flatMap((moves) => lineKeys(moves).slice(0, -1)));
+      expect(ofSide.flatMap((lesson) => unindexedEnds(lesson, picking, before))).toEqual([]);
     },
   );
 
