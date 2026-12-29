@@ -7,6 +7,7 @@ import { uciLine } from '@/lesson/lesson.fixture';
 import { lineKeys } from '@/lesson/select';
 import { boardColors } from '@/theme/boardColors';
 import { toneColors } from '@/theme/drawingTones';
+import { pieceColors } from '@/theme/pieceColors';
 
 import { MiniBoard } from './MiniBoard';
 
@@ -44,6 +45,10 @@ function squares(orientation: 'white' | 'black', position: string | undefined) {
     const at = use.parentElement!.getAttribute('transform')!.match(/\d+/g)!.join();
     const kind = host.querySelector(use.getAttribute('href')!)!;
     expect(kind.querySelectorAll('path').length).toBeGreaterThan(2);
+    // Outlined in the other side's color.
+    expect(kind.getAttribute('stroke')).toBe(
+      pieceColors[kind.id.includes('white') ? 'black' : 'white'],
+    );
     return [at, kind.id.split('-').slice(-2).join(' ')];
   });
   const lit = [...host.querySelectorAll(`path[fill="${boardColors.lastMove}"]`)];
@@ -83,7 +88,7 @@ describe('MiniBoard', () => {
     expect(pieces).toEqual({});
     const dark = host.querySelector(`path[fill="${boardColors.dark}"]`)!.getAttribute('d')!;
     expect(dark.match(/M/g)).toHaveLength(32);
-    expect(dark).toMatch(/^M1 0h/); // b8, as g1 from the other side
+    expect(dark).toContain('M1 0h'); // b8, as g1 from the other side
   });
 
   // Inline SVG shares the page's ids, even with a screen hidden underneath, whose shapes draw nothing.
@@ -97,6 +102,8 @@ describe('MiniBoard', () => {
         {board}
       </>,
     );
+    // Not the whole drawing a second time, as an attribute.
+    expect(host.querySelector('svg')!.hasAttribute('xml')).toBe(false);
     const ids = [...host.querySelectorAll('[id]')].map(({ id }) => id);
     // Two boards of twelve kinds of piece, each with its gradient.
     expect(ids).toHaveLength(2 * 12 * 2);

@@ -3,7 +3,7 @@ import { COLORS, ROLES } from 'chessops/types';
 
 import { pieceColors, pieceTones } from '@/theme/pieceColors';
 
-import { pieceSvg } from './pieceArt';
+import { pieceSvg, pieceTemplate } from './pieceArt';
 
 describe('pieceSvg', () => {
   it("fills each piece with its own side's gradient", () => {
@@ -21,5 +21,19 @@ describe('pieceSvg', () => {
     expect(pieceSvg('king', 'black', { ink: pieceColors.white, gradientId: 'g1' })).toContain(
       `stroke="${pieceColors.white}"`,
     );
+  });
+});
+
+describe('pieceTemplate', () => {
+  it('fits the art, with its room around it, in a square one unit wide', () => {
+    const numbers = (text: string) => text.match(/-?[\d.]+/g)!.map(Number);
+    const [, box] = pieceSvg('king', 'white', { gradientId: 'g1' }).match(/viewBox="([^"]+)"/)!;
+    const [left, top, width] = numbers(box);
+    const drawn = pieceTemplate('k', 'king', 'white', pieceColors.black);
+    const [, scaled, moved] = drawn.match(/transform="scale\(([^)]+)\) translate\(([^)]+)\)"/)!;
+    const [scale] = numbers(scaled);
+    const [x, y] = numbers(moved);
+    expect([left + x, top + y]).toEqual([0, 0]);
+    expect(scale * width).toBeCloseTo(1);
   });
 });

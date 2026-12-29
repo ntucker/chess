@@ -51,29 +51,46 @@ interface PieceSvgOptions {
 
 /** `role` in `color`'s tones as an SVG document. */
 export const pieceSvg = (role: Role, color: Color, options: PieceSvgOptions): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEW_BOX}">${pieceArt(role, color, options)}</svg>`;
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEW_BOX}"><defs>${bodyGradient(role, color, options.gradientId)}</defs>` +
+  `<g${inInk(options.ink)}>${piecePaths(role, options.gradientId)}</g></svg>`;
 
-/** The same for a drawing of a whole board, one unit to a square: it stands in the top left square. */
-export const pieceInSquare = (role: Role, color: Color, options: PieceSvgOptions): string =>
-  `<g transform="scale(${1 / SQUARE}) translate(${MARGIN} ${MARGIN})">${pieceArt(role, color, options)}</g>`;
-
-function pieceArt(
-  role: Role,
-  color: Color,
-  { ink = pieceColors.black, gradientId: id }: PieceSvgOptions,
-): string {
-  const { shape, gradient, lines, shading } = PIECE_ART[role];
-  const { lit, shade } = pieceTones[color];
-  const path = (d: string) => `<path d="${d}"/>`;
+/**
+ * The same for the `<defs>` of a drawing of a whole board, one unit to a
+ * square: a `<use>` of `id` draws it in the top left square.
+ */
+export function pieceTemplate(id: string, role: Role, color: Color, ink: string): string {
+  const gradientId = `${id}-body`;
+  const inSquare = `scale(${1 / SQUARE}) translate(${MARGIN} ${MARGIN})`;
   return (
-    `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${gradient.x1}" y1="${gradient.y1}" x2="${gradient.x2}" y2="${gradient.y2}" gradientTransform="${gradient.transform}">` +
-    `<stop offset="0" stop-color="${lit}"/><stop offset="1" stop-color="${shade}"/></linearGradient></defs>` +
-    `<g fill="none" fill-rule="evenodd" stroke="${ink}" stroke-width="${lineWidth}" stroke-linecap="round" stroke-linejoin="round">` +
+    bodyGradient(role, color, gradientId) +
+    `<g id="${id}" transform="${inSquare}"${inInk(ink)}>${piecePaths(role, gradientId)}</g>`
+  );
+}
+
+function bodyGradient(role: Role, color: Color, id: string): string {
+  const { gradient } = PIECE_ART[role];
+  const { lit, shade } = pieceTones[color];
+  return (
+    `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${gradient.x1}" y1="${gradient.y1}" x2="${gradient.x2}" y2="${gradient.y2}" gradientTransform="${gradient.transform}">` +
+    `<stop offset="0" stop-color="${lit}"/><stop offset="1" stop-color="${shade}"/></linearGradient>`
+  );
+}
+
+/** How the group around `piecePaths` draws their lines. */
+const inInk = (ink: string = pieceColors.black) =>
+  ` fill="none" fill-rule="evenodd" stroke="${ink}" stroke-width="${lineWidth}" stroke-linecap="round" stroke-linejoin="round"`;
+
+/**
+ * Its lines, and its shading, are one path each: on Android every element is a
+ * view, and a group with an opacity takes a bitmap as large as the whole drawing.
+ */
+function piecePaths(role: Role, gradientId: string): string {
+  const { shape, lines, shading } = PIECE_ART[role];
+  return (
     // The outline twice: wide under the body, so it shows outside it, and narrow on its edge.
     `<path d="${shape}" stroke-width="${outlineWidth}"/>` +
-    `<path d="${shape}" fill="url(#${id})"/>` +
-    lines.map(path).join('') +
-    `<g opacity="${shadingOpacity}">${shading.map(path).join('')}</g>` +
-    `</g>`
+    `<path d="${shape}" fill="url(#${gradientId})"/>` +
+    (lines.length ? `<path d="${lines.join('')}"/>` : '') +
+    `<path d="${shading.join('')}" opacity="${shadingOpacity}"/>`
   );
 }

@@ -1,10 +1,11 @@
+import { SquareSet } from 'chessops/squareSet';
 import type { Color, Piece, SquareName } from 'chessops/types';
 import { makeSquare } from 'chessops/util';
 import { StyleSheet, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { type Arrow, squareOffset } from '@/board/drawing';
-import { pieceInSquare } from '@/board/pieceArt';
+import { pieceTemplate } from '@/board/pieceArt';
 import { opposite, readPositionKey } from '@/game/replay';
 import type { PositionKey } from '@/lesson/lesson';
 import { boardColors } from '@/theme/boardColors';
@@ -32,8 +33,8 @@ interface Props {
  * A still board drawn in React Native, in the big board's colors and pieces:
  * no web view, nothing to move. Small beside text, or filling the big board's
  * frame while that board loads. One drawing for the whole board, with each
- * kind of piece in it once: a page of them scrolls slowly on Android with a
- * view for each square and a drawing for each piece.
+ * kind of piece in it once: every element is a view on Android, where a page of
+ * these boards scrolls slowly with one for each square and each piece's lines.
  */
 export function MiniBoard({
   position,
@@ -52,7 +53,7 @@ export function MiniBoard({
   const xml =
     // In squares: one unit is a square's width.
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8">` +
-    `<defs>${[...kinds].map(([kind, piece]) => template(kind, piece)).join('')}</defs>` +
+    `<defs>${[...kinds].map(([kind, { role, color }]) => pieceTemplate(kind, role, color, pieceColors[opposite(color)])).join('')}</defs>` +
     `<path d="${DARK}" fill="${boardColors.dark}"/>` +
     lit
       .map(at)
@@ -87,19 +88,12 @@ const FULL_SIZE = { width: '100%', height: '100%' };
 const squareAt = (x: number, y: number) => `M${x} ${y}h1v1h-1z`;
 
 /** The dark squares, the same from both sides. */
-const DARK = [0, 1, 2, 3, 4, 5, 6, 7]
-  .flatMap((y) => [0, 2, 4, 6].map((x) => squareAt(x + (y % 2 ? 0 : 1), y)))
+const DARK = [...SquareSet.darkSquares()]
+  .map((square) => squareAt(...squareOffset(makeSquare(square), 'white')))
   .join('');
 
 /** The id of `piece`'s kind in the drawing `id`. */
 const kindId = (id: string, { role, color }: Piece) => `${id}-${color}-${role}`;
-
-/** `piece`'s kind, for each of its squares to draw. */
-const template = (id: string, { role, color }: Piece) =>
-  `<g id="${id}">${pieceInSquare(role, color, {
-    ink: pieceColors[opposite(color)],
-    gradientId: `${id}-body`,
-  })}</g>`;
 
 /** An arrow's shaft's width, and its head's length and width, in squares. */
 const ARROW = { shaft: 0.16, head: 0.42, wide: 0.52 };
