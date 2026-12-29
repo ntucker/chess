@@ -18,7 +18,7 @@ import {
 } from './analysis';
 import { newController, waitForSearch } from './testing';
 
-// Maia runs on a worklet runtime, which Jest doesn't have, so it's scripted.
+// Maia runs in Android's web view, which Jest doesn't have, so it's scripted.
 jest.mock('@/maia/engine', () => ({ maiaEvaluation: jest.fn() }));
 
 /** A store with the app's analysis manager, and a scripted Stockfish whose commands are recorded. */

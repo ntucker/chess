@@ -1,7 +1,8 @@
 import { Endpoint, Entity } from '@data-client/rest';
 
 import type { Uci } from '@/lesson/lesson';
-import { type Expectation, maiaExpects, maiaMove } from '@/maia/engine';
+import { maiaExpects, maiaMove } from '@/maia/engine';
+import type { Expectation } from '@/maia/maia';
 import { MAIA_RATINGS, type MaiaRating } from '@/maia/ratings';
 
 // Maia (https://www.maiachess.com) is a neural network trained to play like

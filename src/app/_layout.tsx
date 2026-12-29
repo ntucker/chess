@@ -15,6 +15,7 @@ import { ScreenFailure } from '@/components/NewVersion';
 import { ProfileLoader } from '@/components/opponent/ProfileLoader';
 import { ScreenStack } from '@/components/ScreenStack';
 import { EnginesWhileNeeded } from '@/engine/demand';
+import { NetworkHost } from '@/maia/NetworkHost';
 import { TunerHost } from '@/maia/tuning/TunerHost';
 import { PatriciaHost } from '@/patricia/PatriciaHost';
 import { AccountsSync } from '@/resources/accounts';
@@ -69,6 +70,7 @@ export default function RootLayout() {
           <ScreenStack />
           <CutTextReveal />
           <ProfileLoader />
+          <NetworkHost />
           <TunerHost />
         </EnginesWhileNeeded>
       </Providers>

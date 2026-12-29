@@ -253,7 +253,7 @@ describe('candidates', () => {
       const narrow = guide('narrow', [counted('e5', 6, book), counted('exd5', 4, book)]);
       const listing = guide('listing', [counted('Nc3', 1), counted('f3', 1)]);
       expect(listed('white', listing, wide, narrow)).toEqual([
-        ['e5', 50, 'wide', 'narrow'],
+        ['e5', 50, 'Shared', 'wide', 'narrow'],
         // The guide with the fewest moves leads, of those that play one of their own.
         ['exd5', 15, 'narrow'],
         ['Nc3', 30, 'wide'],
@@ -283,13 +283,21 @@ describe('candidates', () => {
       expect(mainCandidate(rows)).toMatchObject({ san: 'exd5', under: 'game' });
     });
 
-    it("lists the opponent's once, the most played first, naming the guides of one that some lack", () => {
+    it("lists the opponent's once, the most played first, each with its guide or as shared", () => {
       const more = guide('more', [counted('e5', 60), counted('Nc3', 40)]);
       const fewer = guide('fewer', [counted('Nc3', 8), counted('exd5', 2)]);
       expect(listed('black', fewer, more)).toEqual([
         ['e5', 60, 'more'],
-        ['Nc3', 40],
+        ['Nc3', 40, 'Shared'],
         ['exd5', 20, 'fewer'],
+      ]);
+      const other = guide('other', [counted('Nd2', 1)]);
+      expect(listed('black', fewer, more, other)).toContainEqual([
+        'Nc3',
+        40,
+        'Shared',
+        'fewer',
+        'more',
       ]);
     });
 

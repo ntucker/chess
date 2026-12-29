@@ -8,19 +8,20 @@ import { makeUci } from 'chessops/util';
 import { legalMoves } from '@/game/replay';
 
 import { bestMove, evaluation, JUDGE_RATING, moveShares, prepareInput } from './maia';
-import { forward, type MaiaNetwork, parseNetwork } from './network';
+import { type RunNetwork, startNetwork } from './network';
 import { POLICY_SLOTS, policySlot } from './policy';
 import REFERENCE from './reference-moves.json';
 
-const load = (rating: number) =>
-  parseNetwork(readFileSync(join(__dirname, `../../assets/maia/maia-${rating}.bin`)));
+const asset = (name: string) => readFileSync(join(__dirname, '../../assets/maia', name));
+const compiled = new WebAssembly.Module(readFileSync(join(__dirname, 'network.wasm')));
+const load = (rating: number) => startNetwork(compiled, asset(`maia-${rating}.bin`));
 const networks = new Map([1100, 1900].map((rating) => [rating, load(rating)]));
 const maia1100 = networks.get(1100)!;
 
 const prepare = (line: string) => prepareInput(line ? line.split(' ') : []);
-const think = (network: MaiaNetwork, line: string) => {
+const think = (run: RunNetwork, line: string) => {
   const prepared = prepare(line);
-  return { ...prepared, ...forward(network, prepared.planes) };
+  return { ...prepared, ...run(prepared.planes) };
 };
 const play = (line: string) => {
   const { pos, policy } = think(maia1100, line);

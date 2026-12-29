@@ -4,6 +4,7 @@ import { describe, expect, it } from '@jest/globals';
 import INDEX_FILE from '@/assets/lessons/index.json';
 import { type Color, COLORS, keyPast } from '@/game/replay';
 
+import { game, profileOf } from '@/profile/profile.fixture';
 import type { MarkedPositions } from '@/progress/progress';
 
 import { candidateWords } from './candidateWords';
@@ -45,11 +46,12 @@ import {
   MEETING_LESSONS,
   MEETING_LINE,
 } from './openings.fixture';
+import { shownRows } from './guidance';
 import { mistakeLine } from './mistakes';
 import { isDrawn } from './otherOrder';
-import type { Candidate } from './select';
+import { type Candidate, mainCandidate, underHeadings } from './select';
 import { sharedGuides } from './shared';
-import { lessonView, type LessonView } from './view';
+import { againstPerson, lessonView, type LessonView } from './view';
 
 const line = uciLine(...MEETING_LINE);
 const note = { text: 'Both eye f7.' };
@@ -547,24 +549,97 @@ describe('the shipped guides', () => {
     return { line, through, view: viewOf(through, line) };
   };
 
-  it('list the moves of each guide at a position under its name, the fewest first', () => {
-    const { view } = played('Nf3', 'Nc6', 'e4', 'e5', 'Bc4', 'Bc5');
-    const groups = Object.entries(Object.groupBy(view.candidates, ({ under }) => under ?? '')).map(
-      ([title, rows]) => [title, rows!.map(({ san }) => san)],
-    );
-    expect(groups).toEqual([
-      ['Evans Gambit', ['b4']],
-      ['Italian Game', expect.arrayContaining(['c3', 'd3', 'O-O'])],
+  /** Each heading of the list after White's game of `sans`, with the moves under it. */
+  const groupsAfter = (...sans: string[]) => {
+    const { through, view } = played(...sans);
+    return listGroups(view.candidates, shownLesson(through, view.ply)!.title);
+  };
+  /** Each heading of a list of `rows`, rare ones shown, on the page of the guide titled `home`, with its moves. */
+  const listGroups = (rows: readonly Candidate[], home: string) => {
+    const [rare, candidates] = [true, false].map((is) => rows.filter((row) => !!row.rare === is));
+    const groups: [string | undefined, string[]][] = [];
+    for (const row of shownRows({ candidates, stepRows: [], rare, rareShown: true, home })) {
+      if (!groups.length || groups.at(-1)![0] !== row.under) groups.push([row.under, []]);
+      groups.at(-1)![1].push(row.san);
+    }
+    return groups;
+  };
+
+  it('list the moves of each guide at a position under its name, those of the one the page is on first', () => {
+    const evans = ['Evans Gambit', ['b4']];
+    const italian = ['Italian Game', expect.arrayContaining(['c3', 'd3', 'O-O'])];
+    expect(groupsAfter('Nf3', 'Nc6', 'e4', 'e5', 'Bc4', 'Bc5')).toEqual([italian, evans]);
+  });
+
+  it("list the opponent's replies that several guides have first, then the page's guide's", () => {
+    expect(groupsAfter('e4', 'e5', 'Bc4', 'Nc6', 'Nc3')).toEqual([
+      ['Shared', ['Nf6']],
+      ['Vienna Gambit', expect.arrayContaining(['Bc5', 'd6'])],
+    ]);
+    // Though the Boden-Kieseritzky's are played more.
+    expect(groupsAfter('e4', 'e5', 'Bc4', 'Nf6', 'Nf3').map(([heading]) => heading)).toEqual([
+      "Bishop's System (Bowdler)",
+      'Boden-Kieseritzky Gambit',
     ]);
   });
 
-  it("list the opponent's replies once, naming the guides of one that some lack", () => {
-    const { view } = played('e4', 'e5', 'Bc4', 'Nc6', 'Nc3');
-    const named = view.candidates.map(({ san, named }) => [san, named]);
-    expect(named.slice(0, 3)).toEqual([
-      ['Nf6', undefined],
-      ['Bc5', ['Vienna Gambit']],
-      ['d6', ['Vienna Gambit']],
+  /** The rows after White's game of `sans` against a person who played each reply of `games` so often, the newest first. */
+  const against = (sans: readonly string[], games: Readonly<Record<string, number>>) => {
+    const theirs = Object.entries(games).flatMap(([san, times]) =>
+      Array.from({ length: times }, () => game('black', ...sans, san)),
+    );
+    return againstPerson(played(...sans).view, 1500, profileOf(...theirs)).candidates;
+  };
+
+  it('leave the main reply to how often each is played, whichever leads the list', () => {
+    const sans = ['e4', 'e5', 'Bc4', 'Nf6', 'Nf3'];
+    expect(mainCandidate(played(...sans).view.candidates)?.san).toBe('Nc6');
+    // Of two they played as often, the newer, though d6 is the page's guide's.
+    for (const games of [
+      { Nc6: 1, d6: 1 },
+      { d6: 1, Nc6: 1 },
+    ]) {
+      const rows = against(sans, games);
+      expect(mainCandidate(rows)?.san).toBe(Object.keys(games)[0]);
+      expect(listGroups(rows, "Bishop's System (Bowdler)")[0][1]).toEqual(['d6']);
+    }
+  });
+
+  it("lead with a person's move that no guide has only where they play it more than the guides'", () => {
+    const sans = ['e4', 'e5', 'Bc4', 'Nc6', 'Nc3'];
+    const listed = (games: Readonly<Record<string, number>>) =>
+      listGroups(against(sans, games), "Bishop's System (Bowdler)");
+    const often = listed({ h6: 12, a6: 5, Nf6: 3, Bc5: 2 });
+    expect(often.map(([heading]) => heading)).toEqual([undefined, 'Shared', 'Vienna Gambit']);
+    expect(often[0][1]).toEqual(['h6', 'a6']);
+    const seldom = listed({ Nf6: 12, h6: 3 });
+    expect(seldom.map(([heading]) => heading)).toEqual(['Shared', 'Vienna Gambit', undefined]);
+    expect(seldom[2][1]).toEqual(['h6']);
+  });
+
+  it("lead with a move no guide has only where it is the person's own", () => {
+    const [h6, d6, a6] = ['h6', 'd6', 'a6'].map((san, n) => ({
+      ...played('e4', 'e5', 'Bc4', 'Nc6', 'Nc3').view.candidates[n],
+      san,
+      under: undefined,
+    }));
+    const guides = { ...d6, under: 'Vienna Gambit' };
+    const order = (...rows: Candidate[]) => underHeadings(rows).map(({ san }) => san);
+    expect(order({ ...h6, guessed: true }, guides)).toEqual(['h6', 'd6']);
+    // Common at their level, but they never play it.
+    expect(order({ ...h6, theirGames: 0 }, guides)).toEqual(['d6', 'h6']);
+    // Where they play none of the guides' moves, Stockfish's best is still last.
+    expect(order({ ...h6, theirGames: 4 }, a6, guides)).toEqual(['h6', 'd6', 'a6']);
+  });
+
+  it("keep the page's guide before the others where all its replies are rare", () => {
+    const sans = ['e4', 'e5', 'Bc4', 'Nf6', 'd3', 'Nc6', 'Nf3', 'Bc5', 'c3'];
+    const games = { d6: 20, 'O-O': 15, h6: 10, d5: 8, Bb6: 5, b5: 1, Be7: 1, a5: 1 };
+    const rows = against(sans, games);
+    expect(rows.find(({ san }) => san === 'a6')?.rare).toBe(true);
+    expect(listGroups(rows, "Bishop's System (Bowdler)").slice(0, 2)).toEqual([
+      ["Bishop's System (Bowdler)", ['a6']],
+      ['Italian Game', expect.arrayContaining(['d6'])],
     ]);
   });
 
