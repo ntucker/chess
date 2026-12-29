@@ -11,6 +11,7 @@ import {
   useTheme,
 } from '@reactive/silk-native';
 import {
+  type ComponentProps,
   type ComponentRef,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -26,7 +27,7 @@ import type { ListProps } from '@/lesson/guideList';
 import { shownRows } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
 import { isWayToTrap, type TrapStep } from '@/lesson/opportunityGuide';
-import { rowShares } from '@/lesson/rowShares';
+import { type GuessBasis, rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate, neverPlayed } from '@/lesson/select';
 import { type CountedShare, playedOnce } from '@/lesson/share';
 import type { TrapChance, TrapOdds, TrapOption } from '@/lesson/trapOdds';
@@ -56,8 +57,12 @@ import {
 } from './OpportunityMeters';
 import {
   countText,
+  DOUBT_ICON,
   DoubtIcon,
   DoubtMark,
+  GUESSED_HABIT,
+  HABIT_ICON,
+  guessText,
   OnceMark,
   PLAYED_ONCE,
   playedText,
@@ -132,7 +137,8 @@ interface Props extends ListProps {
  * Against a person with games from here (`theirs`), every row says in how
  * many of them they played its move, beside a tick at how often players at
  * their level do (`ShareBar`), and one they played once says that it is no
- * habit yet. A row's progress mark ends it, and a comfortable list's key beside
+ * habit yet. Where they have none and their moves are guessed, the bars are
+ * striped, and a move they play more than their level says what tells so. A row's progress mark ends it, and a comfortable list's key beside
  * the heading names the marks it shows (a compact one's rows still say
  * theirs to screen readers).
  */
@@ -181,15 +187,21 @@ export function CandidateList({
     theirs,
   });
   // Every row keeps room for a share once one has one, so the columns line up.
-  const shareSlot = rows.some(({ share }) => share !== undefined);
+  const shareSlot = !!theirs || rows.some(({ share }) => share !== undefined);
+  const guesses = !!theirs && 'guesses' in theirs;
   const compact = density === 'compact';
   // Counts are as wide as the longest there could be, so the bars line up too. Larger text gets
   // them no more room than that, as the moves need it: they shrink to it (`COUNT_TO_LINE`).
   const countLength = Math.max(
     0,
-    ...rows.map(({ ofGames }) =>
-      ofGames ? countText({ games: ofGames, of: ofGames }, compact).length : 0,
-    ),
+    ...rows.map(({ ofGames, guessed, share }) => {
+      const longest = ofGames
+        ? countText({ games: ofGames, of: ofGames }, compact)
+        : guessed && playedText({ guessed, share });
+      return longest?.length ?? 0;
+    }),
+    // Room for the guesses before they are in, too, so they move nothing.
+    guesses ? guessText(0.5).length : 0,
   );
   const countWidth = countLength ? monoWidth('caption', countLength) : undefined;
   const shownMarks = new Set(
@@ -209,43 +221,47 @@ export function CandidateList({
   // (a deeper search re-ranking Stockfish's) still glide.
   const list = (
     <MotionList key={position} layoutDependency={`${rareShown} ${openedHere}`}>
-      {rows.map(({ candidate, share, ofGames, level, shareTip: tip }, index) => (
-        <MotionView key={candidate.move.uci} id={candidate.move.uci}>
-          <Row
-            candidate={candidate}
-            main={candidate === main}
-            topEngine={candidate === engineBest}
-            added={stepRows.includes(candidate)}
-            book={book.get(candidate.move.uci) ?? bookLabel(candidate.move)}
-            judged={verdicts !== undefined}
-            verdict={verdicts?.get(candidate.move.uci)}
-            opportunity={opportunities.has(candidate.move.uci)}
-            step={steps?.get(candidate.move.uci)}
-            words={words}
-            opened={candidate.move.uci === openedHere}
-            onOpen={(open) => setOpened(open ? { position, uci: candidate.move.uci } : undefined)}
-            pointed={candidate.move.uci === pointed}
-            loading={candidate.move.uci === loadingMove}
-            playedTip={candidate.move.uci === played ? playedTip : undefined}
-            mark={marks.get(candidate.move.uci)}
-            // Every row keeps room for a mark once one has one, so their shares line up.
-            markSlot={shownMarks.size > 0}
-            leadsTo={compact && !leadsAlways(candidate) ? undefined : leadsTo(candidate)}
-            styles={styles}
-            share={share}
-            ofGames={ofGames}
-            level={level}
-            shareSlot={shareSlot}
-            compared={theirs !== undefined}
-            countWidth={countWidth}
-            shareTip={rowTip(tip)}
-            playable={playable}
-            onPlay={onPlay}
-            onPoint={onPoint}
-            onTabOut={!rare.length && index === rows.length - 1 ? onTabOut : undefined}
-          />
-        </MotionView>
-      ))}
+      {rows.map(
+        ({ candidate, share, ofGames, level, guessed, guessedFrom, shareTip: tip }, index) => (
+          <MotionView key={candidate.move.uci} id={candidate.move.uci}>
+            <Row
+              candidate={candidate}
+              main={candidate === main}
+              topEngine={candidate === engineBest}
+              added={stepRows.includes(candidate)}
+              book={book.get(candidate.move.uci) ?? bookLabel(candidate.move)}
+              judged={verdicts !== undefined}
+              verdict={verdicts?.get(candidate.move.uci)}
+              opportunity={opportunities.has(candidate.move.uci)}
+              step={steps?.get(candidate.move.uci)}
+              words={words}
+              opened={candidate.move.uci === openedHere}
+              onOpen={(open) => setOpened(open ? { position, uci: candidate.move.uci } : undefined)}
+              pointed={candidate.move.uci === pointed}
+              loading={candidate.move.uci === loadingMove}
+              playedTip={candidate.move.uci === played ? playedTip : undefined}
+              mark={marks.get(candidate.move.uci)}
+              // Every row keeps room for a mark once one has one, so their shares line up.
+              markSlot={shownMarks.size > 0}
+              leadsTo={compact && !leadsAlways(candidate) ? undefined : leadsTo(candidate)}
+              styles={styles}
+              share={share}
+              ofGames={ofGames}
+              level={level}
+              guessed={guessed}
+              guessedFrom={guessedFrom}
+              shareSlot={shareSlot}
+              compared={theirs !== undefined}
+              countWidth={countWidth}
+              shareTip={rowTip(tip)}
+              playable={playable}
+              onPlay={onPlay}
+              onPoint={onPoint}
+              onTabOut={!rare.length && index === rows.length - 1 ? onTabOut : undefined}
+            />
+          </MotionView>
+        ),
+      )}
       {rare.length ? (
         <MotionView id={RARE_TOGGLE}>
           <RareToggle
@@ -279,7 +295,7 @@ export function CandidateList({
         ) : (
           <Eyebrow>{title}</Eyebrow>
         )}
-        {theirs ? <ShareKey name={theirs.name} rated={theirs.rated} /> : null}
+        {theirs ? <ShareKey name={theirs.name} guessed={guesses} rated={theirs.rated} /> : null}
         <MarkLegend marks={shownMarks} />
       </View>
       <Surface elevation="sunken" border="subtle" radius="md" style={styles.list}>
@@ -365,6 +381,10 @@ interface RowFacts extends CountedShare {
   readonly mark?: Mark;
   /** Whose games the share counts, in a tooltip on it. */
   readonly shareTip?: string;
+  /** The share guesses how likely a person is to play the move. */
+  readonly guessed?: true;
+  /** What such a guess rests on, where the person plays the move more than others (`rowShares`). */
+  readonly guessedFrom?: GuessBasis;
   /** Where the move leads, where the list says so at its density. */
   readonly leadsTo?: string;
   readonly playable: boolean;
@@ -388,7 +408,7 @@ interface RowProps extends RowFacts {
   readonly shareSlot: boolean;
   /** Beside a person's games, how often players at their level play its move. */
   readonly level?: number;
-  /** The width each row keeps for its count where the list shows counts (`countText`). */
+  /** The width each row keeps for its count or guess where the list shows either (`playedText`). */
   readonly countWidth?: number;
   readonly onPlay: (candidate: Candidate) => void;
   /** As the list's `onPoint`. */
@@ -420,6 +440,8 @@ function Row({
   share,
   ofGames,
   level,
+  guessed,
+  guessedFrom,
   shareSlot,
   compared,
   countWidth,
@@ -464,6 +486,8 @@ function Row({
     mark,
     share,
     ofGames,
+    guessed,
+    guessedFrom,
     compared,
     shareTip,
     leadsTo,
@@ -491,6 +515,7 @@ function Row({
   const bar = (
     <ShareBar
       share={share}
+      guessed={guessed}
       compared={compared}
       level={level}
       tone={tone}
@@ -515,7 +540,7 @@ function Row({
   ) : null;
   const habitNote = habit ? (
     <MaybeTip tip={habit.tip} style={STATIC.tipped}>
-      <HabitNote shows={habit.shows} tipped={!!habit.tip} size={styles.badgeSize - 2} />
+      <HabitNote icon={habit.icon} shows={habit.shows} size={styles.badgeSize - 2} />
     </MaybeTip>
   ) : null;
   // Where the move leads, or the trap's step, under it, then whether it is a person's habit;
@@ -768,31 +793,36 @@ const oddsOf = (step: TrapStep | undefined) => (step && isWayToTrap(step) ? step
 
 /**
  * What a row says of a move that is no habit of the person's: one they played
- * once, which they may not repeat, or never. A compact row leaves never to its count.
- * A row of Stockfish's says neither.
+ * once, which they may not repeat, or never; or, of a guessed one, that it is.
+ * A compact row leaves never to its count. A row of Stockfish's says neither.
  */
-function habitPart({ candidate, styles, ...played }: RowFacts) {
+function habitPart({ candidate, guessedFrom, styles, ...played }: RowFacts) {
+  if (guessedFrom) {
+    const { text, short } = GUESSED_HABIT[guessedFrom.from];
+    const shows = styles.compact ? short : text;
+    return { key: 'habit', icon: HABIT_ICON, shows, spoken: text, tip: guessedFrom.tip };
+  }
   if (playedOnce(played)) {
     const { text, tip } = PLAYED_ONCE;
-    return { key: 'habit', shows: text, spoken: text, tip };
+    return { key: 'habit', icon: DOUBT_ICON, shows: text, spoken: text, tip };
   }
   if (!neverPlayed(candidate) || styles.compact) return undefined;
   // Its count says it to a screen reader.
   return { key: 'habit', shows: 'Never played it', spoken: undefined, tip: undefined };
 }
 
-/** A row's `habitPart`: the move played once stands out, with a mark. */
+/** A row's `habitPart`: what its `icon` marks stands out. */
 function HabitNote({
   shows,
-  tipped,
+  icon,
   size,
 }: {
   readonly shows: string;
-  readonly tipped: boolean;
+  readonly icon?: ComponentProps<typeof Icon>['name'];
   readonly size: number;
 }) {
   const { color } = useTheme().theme.semantic;
-  if (!tipped) {
+  if (!icon) {
     return (
       <Text role="caption" tone="secondary" numberOfLines={1}>
         {shows}
@@ -801,7 +831,7 @@ function HabitNote({
   }
   return (
     <>
-      <DoubtIcon size={size} />
+      <Icon name={icon} size={size} color={color.tones.accent.text} />
       <Text
         role="caption"
         numberOfLines={1}

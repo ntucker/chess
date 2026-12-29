@@ -15,7 +15,7 @@ import type { LearnedGame, Tuning } from '@/maia/tuning/tune';
 import { isMaiaRating, type MaiaRating } from '@/maia/ratings';
 import { shuffled } from '@/shuffled';
 
-import type { Guess } from './habits';
+import type { LikelyMove } from './habits';
 import { gamesOfAll } from './person';
 import {
   parseProfileId,
@@ -139,7 +139,7 @@ export function planTraining(
 const asLearned = ({ side, moves }: ProfileGame): LearnedGame => ({ side, moves });
 
 /** How likely they are to play each move, the likeliest first, from the `shares` their network gives. */
-export const trainedGuesses = (shares: Expectation['shares']): readonly Guess[] =>
+export const trainedGuesses = (shares: Expectation['shares']): readonly LikelyMove[] =>
   Object.entries(shares)
     .map(([uci, share]) => ({ uci, share }))
     .sort((a, b) => b.share - a.share);

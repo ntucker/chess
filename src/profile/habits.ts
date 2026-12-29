@@ -35,6 +35,9 @@ import { lichessRating, parseProfileId, type ProfileGame, type ProfileId } from 
  */
 const HABIT_GAMES = process.env.EXPO_OS === 'web' ? 200 : 100;
 
+/** Those of a person's `games` that are read for their habits. */
+export const habitGames = (games: readonly ProfileGame[]) => games.slice(0, HABIT_GAMES);
+
 /** How many moves into a game, both sides', a guess is worth its wait: past them hardly any position is like one of theirs. */
 export const GUESSED_PLIES = 32;
 
@@ -44,14 +47,20 @@ const ALIKE = 0.85;
 /** How fast a position counts for less than the closest one: at this much less alike, about a third as much. */
 const FALLOFF = 0.03;
 
+/** How many of a person's positions, from 0 to 1, are read before anything is guessed: the first ones, their newest games', tell too little. */
+const ENOUGH_READ = 0.5;
+
 /** Added to the games counted and expected, so that a move of one game doesn't outweigh the level. */
 const PRIOR = 0.5;
 
 /** How much of what they do everywhere counts, beside what they do in positions like this. */
 const EVERYWHERE = 0.25;
 
-/** The smallest share of a move worth playing for them, besides the likeliest. */
+/** The smallest share of a move that is likely, for them or for players at their level. */
 const LIKELY = 0.1;
+
+/** How many times as likely for them as for their level a move is that their own games make likely. */
+const THEIR_OWN = 2;
 
 /** What Maia made of the positions a person moved in. */
 export interface Habits {
@@ -88,16 +97,51 @@ const mergedReadings = new WeakMap<
   { readonly input: Habits['readings']; readonly value: Habits['readings'] }
 >();
 
-/** A move they would likely play. */
-export interface Guess {
+/** How likely they are to play a move where none of their games is. */
+export interface LikelyMove {
   readonly uci: Uci;
   /** How likely, from 0 to 1. */
   readonly share: number;
 }
 
+/** A `LikelyMove` to compare with players at their level. */
+export interface Guess extends LikelyMove {
+  /** How likely for players at their level, as Maia estimates it. */
+  readonly level: number;
+  /** What it rests on, where it comes from their habits; a network trained on them (training.ts) can't tell. */
+  readonly similar?: SimilarPlay;
+}
+
+/** What tells of their habit of a move. */
+export interface SimilarPlay {
+  /** How often they played it in positions like this one, each counted as much as it is like it: not a whole number. */
+  readonly played: number;
+  /** How often players at their level would have, in the same positions. */
+  readonly expected: number;
+}
+
+/** How likely they are to play each move in a position, the likeliest first (none until Maia has answered), and the level they are compared with. */
+export interface GuessedMoves {
+  readonly guesses: readonly Guess[];
+  readonly rating: MaiaRating;
+  /** How many of their games the network that guesses learned from; undefined where their habits tell. */
+  readonly trainedOn?: number;
+}
+
 /** The guesses worth playing for them, or listing: those of a tenth or more, or else the likeliest. */
-export const likely = (guessed: readonly Guess[]): readonly Guess[] =>
+export const likely = <Move extends LikelyMove>(guessed: readonly Move[]): readonly Move[] =>
   guessed.filter(({ share }, i) => i === 0 || share >= LIKELY);
+
+/** Whether players at their level likely play the move of a guess, whatever they do themselves. */
+export const likelyAtLevel = ({ level }: Guess) => level >= LIKELY;
+
+/**
+ * Whether a guess is of a habit of theirs: likely, much likelier than for their
+ * level, and played more in positions like this one, where those tell. A move
+ * played less there can still come out likelier, as one they play everywhere.
+ */
+export const isTheirOwn = ({ share, level, similar }: Guess) =>
+  share >= LIKELY && share >= THEIR_OWN * level && !(similar && similar.played <= similar.expected);
 
 /** Someone whose rating nobody knows plays as the middle of Maia's levels. */
 const UNRATED = 1500;
@@ -109,9 +153,9 @@ const UNRATED = 1500;
  * of it, since another level starts all of the reading over.
  */
 export function habitRating({ games }: PersonGames, readAt?: MaiaRating): MaiaRating {
-  const ratings = games
-    .slice(0, HABIT_GAMES)
-    .flatMap(({ site, rating }) => (rating ? lichessRating(site, rating) : []));
+  const ratings = habitGames(games).flatMap(({ site, rating }) =>
+    rating ? lichessRating(site, rating) : [],
+  );
   const rating = ratings.sort((a, b) => a - b).at(ratings.length >> 1);
   const now = nearestMaia(rating ?? UNRATED);
   return readAt !== undefined && Math.abs(readAt - now) <= 100 ? readAt : now;
@@ -128,11 +172,24 @@ export interface MovedIn {
   readonly line: readonly Uci[];
 }
 
+/**
+ * The level whose reading of a position after `plies` moves tells what is
+ * like it; undefined where nothing is guessed: before enough of their
+ * positions are read (`ENOUGH_READ`), late in a game, and while their games
+ * are gone, which may leave what was read of them.
+ */
+export const guessRating = (
+  habits: Habits,
+  person: PersonGames,
+  plies: number,
+): MaiaRating | undefined =>
+  plies < GUESSED_PLIES && partRead(person, habits) >= ENOUGH_READ ? habits.rating : undefined;
+
 /** Every position they moved in, in the games that are read, the newest game's first. */
 const positionsIn = (games: readonly ProfileGame[]): ReadonlyMap<string, MovedIn> =>
   cached(positions, games, '', () => {
     const found = new Map<string, MovedIn>();
-    for (const { side, moves, movedIn } of games.slice(0, HABIT_GAMES)) {
+    for (const { side, moves, movedIn } of habitGames(games)) {
       for (const [turn, position] of movedIn.entries()) {
         const line = moves.slice(0, 2 * turn + COLORS.indexOf(side));
         if (!found.has(position)) found.set(position, { position, side, line });
@@ -155,6 +212,20 @@ export const unread = (
   const readings = readingsAt(habits, rating);
   return [...positionsIn(games).values()].filter(({ position }) => !readings[position]);
 };
+
+/** How many of `person`'s positions, from 0 to 1, `habits` have at their level: what a guess can go by. */
+export function partRead(person: PersonGames, habits: Habits): number {
+  const { rating, readings } = habits;
+  if (rating === undefined) return 0;
+  return latest(partsRead, readings, person.games, () => {
+    const all = positionsIn(person.games).size;
+    return all && 1 - unread(person, habits, rating).length / all;
+  });
+}
+const partsRead = new WeakMap<
+  Habits['readings'],
+  { readonly input: readonly ProfileGame[]; readonly value: number }
+>();
 
 /** An account's `habits` at the level `rating` with `read` too, less what isn't, or is no longer, in its `games`. */
 export function withReadings(
@@ -187,6 +258,8 @@ interface ReadPosition {
 /** How much a position they moved in counts toward a guess in another. */
 interface Alike {
   readonly position: ReadPosition;
+  /** Whether it is alike enough to be called similar (`ALIKE`): however different, every position counts a little. */
+  readonly similar: boolean;
   readonly weight: number;
 }
 
@@ -208,6 +281,7 @@ export function positionsLike(
   if (closest < ALIKE) return [];
   return compared.map(({ position, alike }) => ({
     position,
+    similar: alike >= ALIKE,
     weight: Math.exp((alike - closest) / FALLOFF),
   }));
 }
@@ -232,8 +306,13 @@ function unit(vector: Float32Array): Float32Array {
 }
 
 /** The ratings whose estimates together make the level a guess starts from: `rating`'s and a step either side. */
-export const levelRatings = (rating: MaiaRating): readonly MaiaRating[] =>
-  [rating - 100, rating, rating + 100].map(nearestMaia);
+export const levelRatings = (
+  rating: MaiaRating,
+): readonly [below: MaiaRating, at: MaiaRating, above: MaiaRating] => [
+  nearestMaia(rating - 100),
+  rating,
+  nearestMaia(rating + 100),
+];
 
 /**
  * How likely they are to play each move in a position like `alike`'s, the
@@ -245,23 +324,34 @@ export function guesses(
   alike: readonly Alike[],
   estimates: readonly Readonly<Record<Uci, number>>[],
 ): readonly Guess[] {
-  const here = timesOverLevel(alike);
-  const everywhere = timesOverLevel(alike.map(({ position }) => ({ position, weight: 1 })));
+  const here = countsIn(alike);
+  const everywhere = countsIn(alike.map((each) => ({ ...each, weight: 1 })));
+  const similar = countsIn(alike.filter((each) => each.similar));
   // Shares multiply by adding their logarithms. The level is the geometric mean of the estimates.
-  const logOfLevel = (uci: Uci) =>
-    estimates.reduce((sum, shares) => sum + Math.log(shares[uci]), 0) / estimates.length;
   const moves = Object.keys(estimates[0]);
+  const logOfLevel = moves.map(
+    (uci) => estimates.reduce((sum, shares) => sum + Math.log(shares[uci]), 0) / estimates.length,
+  );
+  const level = softmax(Float32Array.from(logOfLevel));
   const shares = softmax(
     Float32Array.from(
       moves,
-      (uci) => logOfLevel(uci) + Math.log(here(uci)) + EVERYWHERE * Math.log(everywhere(uci)),
+      (uci, i) =>
+        logOfLevel[i] +
+        Math.log(timesOverLevel(here(uci))) +
+        EVERYWHERE * Math.log(timesOverLevel(everywhere(uci))),
     ),
   );
-  return moves.map((uci, i) => ({ uci, share: shares[i] })).sort((a, b) => b.share - a.share);
+  return moves
+    .map((uci, i) => ({ uci, share: shares[i], level: level[i], similar: similar(uci) }))
+    .sort((a, b) => b.share - a.share);
 }
 
-/** How many times as often as their level they played a move, in positions as much as each counts. */
-function timesOverLevel(alike: readonly Alike[]): (uci: Uci) => number {
+/** How many times as often as their level they played a move. */
+const timesOverLevel = ({ played, expected }: SimilarPlay) => (played + PRIOR) / (expected + PRIOR);
+
+/** How often they played each move, and their level would have, in positions as much as each counts. */
+function countsIn(alike: readonly Alike[]): (uci: Uci) => SimilarPlay {
   const played = new Map<Uci, number>();
   const expected = new Map<Uci, number>();
   const add = (to: Map<Uci, number>, uci: Uci, times: number) =>
@@ -271,7 +361,7 @@ function timesOverLevel(alike: readonly Alike[]): (uci: Uci) => number {
     for (const move of position.played) add(played, move.uci, weight * move.games);
     for (const [uci, share] of position.shares) add(expected, uci, games * share);
   }
-  return (uci) => ((played.get(uci) ?? 0) + PRIOR) / ((expected.get(uci) ?? 0) + PRIOR);
+  return (uci) => ({ played: played.get(uci) ?? 0, expected: expected.get(uci) ?? 0 });
 }
 
 /**

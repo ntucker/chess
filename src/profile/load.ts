@@ -16,6 +16,7 @@ import { positionHash } from '@/progress/progress';
 import { SiteFailure } from '@/sites/answer';
 
 import {
+  gameKey,
   hasWanted,
   type LoadedSpan,
   MOST_GAMES,
@@ -92,8 +93,6 @@ function joined(kept: readonly ProfileGame[], added: readonly ProfileGame[]): Pr
     (a, b) => b.at - a.at,
   );
 }
-
-const gameKey = ({ at, from }: ProfileGame) => `${at} ${from}`;
 
 /** Asks `id`'s site for a page of their games. */
 export const askGames = (id: ProfileId, ask: Ask): Promise<Page> =>

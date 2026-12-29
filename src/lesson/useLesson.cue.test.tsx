@@ -42,7 +42,14 @@ jest.mock('@/resources/guesses', () => ({
     const uci = mockGuesses.get(line.join(' '));
     return uci ? [{ uci }] : [];
   },
+  useGuesses: (_profile: unknown, line: readonly string[], wanted: boolean) => {
+    mockGuessed.push(wanted);
+    const uci = mockGuesses.get(line.join(' '));
+    return wanted && uci ? { rating: 1500, guesses: [{ uci, share: 1, level: 0.5 }] } : undefined;
+  },
 }));
+/** Whether the list wanted guesses on each render; the latest last. */
+const mockGuessed: boolean[] = [];
 jest.mock('@/engine/demand', () => mockStandIns().demand);
 /** Whether the level's shares were wanted on each render; the latest last. */
 const mockWanted: boolean[] = [];
@@ -171,9 +178,21 @@ describe('useLesson at a cue', () => {
     expect(lesson().picking).toBe(true);
     expect(lesson().view.theirs).toMatchObject({ games: 1 });
     expect(mockWanted.at(-1)).toBe(true);
-    // Nobody played against here.
+    expect(mockGuessed.at(-1)).toBe(false);
+    // On the learner's turn nothing of the person's is listed.
     await act(async () => lesson().game.play('g1h3'));
     expect(mockWanted.at(-1)).toBe(false);
+    expect(mockGuessed.at(-1)).toBe(false);
+  });
+
+  it("lists a person's likely moves where they have no game, not their level's", async () => {
+    mockProfile = profileOf(game('white', 'c4', 'e5'));
+    const line = uciLine('e4', 'e5');
+    mockGuesses.set(line.join(' '), 'g1f3');
+    await atCue(line);
+    expect(mockGuessed.at(-1)).toBe(true);
+    expect(mockWanted.at(-1)).toBe(false);
+    expect(lesson().view.candidates[0]).toMatchObject({ move: { uci: 'g1f3' }, guessed: true });
   });
 
   it('holds nothing at a move off the line: the opponent answers, and the acts end', async () => {

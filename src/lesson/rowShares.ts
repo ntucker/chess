@@ -4,16 +4,24 @@
  * (`asksShares`). A row can have a share of its own, the guide's count or one
  * asked for live, and an opened guide's reply the one its guide counts.
  */
-import { shareText } from '@/analysis/quality';
+import { chanceText, shareText } from '@/analysis/quality';
 import { sourceShares } from '@/opportunity/saved';
 import type { LiveShares } from '@/opportunity/walk';
+import { type Guess, isTheirOwn, type SimilarPlay } from '@/profile/habits';
+import { plural } from '@/words';
 
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
 import type { TrapStep } from './opportunityGuide';
 import { type Candidate, type LevelShare, liveShare } from './select';
 import { type CountedShare, gameCountText, theirGamesText } from './share';
-import type { TheirGames } from './view';
+import type { TheirGames, TheirGuesses } from './view';
+
+/** What a guess of a person's habit rests on: positions like the one on the board, or a network trained on their games. */
+export interface GuessBasis {
+  readonly from: 'similar' | 'training';
+  readonly tip: string;
+}
 
 /** A row as the list shows it, with its share: none where the row has none, or its own has no other to compare it with. */
 interface SharedRow extends CountedShare {
@@ -23,8 +31,12 @@ interface SharedRow extends CountedShare {
    * screen readers. Against a person (`theirs`), every row's own numbers instead.
    */
   readonly shareTip: string | undefined;
-  /** Beside a person's games, how often players at their level play it, from 0 to 1. */
+  /** Beside a person's games, or a guess of their move, how often players at their level play it, from 0 to 1. */
   readonly level?: number;
+  /** `share` is a guess of how likely the person is to play it. */
+  readonly guessed?: true;
+  /** Where the guess is much likelier than for their level, what tells so. */
+  readonly guessedFrom?: GuessBasis;
 }
 
 /**
@@ -35,7 +47,7 @@ interface SharedRow extends CountedShare {
  * counts that names no other source (`sharedBy`). Where the person played
  * against has games from the position (`theirs`), every row says in how many of
  * them they played its move, a lone row's too, and how often players at their
- * level do.
+ * level do; where they have none and their moves are guessed, how likely each is.
  */
 export function rowShares({
   live,
@@ -51,7 +63,9 @@ export function rowShares({
   readonly headingTip: string | undefined;
 } {
   const rows = shownRows(list);
-  if (theirs) return theirShares(rows, theirs);
+  if (theirs) {
+    return 'guesses' in theirs ? guessedShares(rows, theirs) : theirShares(rows, theirs);
+  }
   // The list's candidates, whose shares are of the games at the position.
   const guided = list.candidates.length + (list.rareShown ? list.rare.length : 0);
   const owned = rows.map((row) => ownShare(row, live));
@@ -104,6 +118,57 @@ function theirShares(
     headingTip: `How often ${name} played each move, in ${theirGamesText(ofGames)} from here. The ticks: how often players at their level do.`,
   };
 }
+
+/** Each of `rows` with how likely the person is to play its move, which every legal move has once the guesses are in. */
+function guessedShares(
+  rows: readonly Candidate[],
+  { name, guesses, rated, trainedOn }: TheirGuesses,
+) {
+  const shown = rows.map((candidate) => {
+    const guess = guesses.find(({ uci }) => uci === candidate.move.uci);
+    if (!guess) return { candidate, shareTip: undefined };
+    const { share, level } = guess;
+    return {
+      candidate,
+      share,
+      level,
+      guessed: true as const,
+      guessedFrom: isTheirOwn(guess) ? basisOf(name, guess, rated) : undefined,
+      // Not "in 34% of their games", as none of those got here.
+      shareTip: `A guess: ${name} plays this ${chanceText(share)} of the time, against ${chanceText(level)} for players rated ${rated}, as Maia estimates`,
+    };
+  });
+  return {
+    rows: shown,
+    headingTip: `${name} has no game from here. The bars guess how likely each move is, ${
+      trainedOn
+        ? `by Maia, trained on ${plural(trainedOn, 'game')} of theirs`
+        : `from what ${name} played in similar positions`
+    }. The ticks: how often players at their level play it, as Maia estimates.`,
+  };
+}
+
+const basisOf = (name: string, { similar }: Guess, rated: string): GuessBasis =>
+  similar
+    ? { from: 'similar', tip: habitText(name, similar, rated) }
+    : {
+        from: 'training',
+        tip: `From their games Maia learned that ${name} plays this more often than players rated ${rated}`,
+      };
+
+/**
+ * What a guess from a person's habits rests on: "In similar positions Ned played this about 5 times.
+ * Players rated about 1800 would have about once." Where the rounded counts
+ * would tell no difference, it says only that they play it more often.
+ */
+function habitText(name: string, { played, expected }: SimilarPlay, rated: string) {
+  const [times, level] = [Math.round(played), Math.round(expected)];
+  if (times <= level) return `${name} plays this more often than players rated ${rated}`;
+  const others = level < 1 ? 'less than once' : `about ${timesText(level)}`;
+  return `In similar positions ${name} played this about ${timesText(times)}. Players rated ${rated} would have ${others}.`;
+}
+
+const timesText = (times: number) => (times === 1 ? 'once' : plural(times, 'time'));
 
 /**
  * How a person's games of a move (`played`) compare with players' at their level: "Played

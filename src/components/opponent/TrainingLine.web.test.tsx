@@ -17,7 +17,7 @@ import {
   profileText,
 } from '@/profile/profile';
 import { game } from '@/profile/profile.fixture';
-import { personGuesses } from '@/resources/guesses';
+import { personGuesses, useGuesses } from '@/resources/guesses';
 import { forgetPerson, ProfilesSync, usePerson } from '@/resources/profiles';
 import { TrainingSync } from '@/resources/training';
 import { themes } from '@/theme/theme';
@@ -105,9 +105,14 @@ let host: HTMLElement;
 const controllers: ReturnType<typeof useController>[] = [];
 const ctrl = () => controllers.at(-1)!;
 
+/** A line none of their games has, and what a list there guessed on each render; the latest last. */
+const LINE = uciLine('e4', 'e5');
+const listed: ReturnType<typeof useGuesses>[] = [];
+
 function Panel({ id }: { readonly id: PersonId }) {
   controllers.push(useController());
   const person = usePerson(id);
+  listed.push(useGuesses(person, LINE, true));
   return person ? <TrainingLine person={person} /> : null;
 }
 
@@ -190,9 +195,15 @@ describe('TrainingLine', () => {
     await reopen(NED);
     expect(host.textContent).toContain('Trained on 60 games');
     const person = { ...NED, games: [], complete: true };
-    const guesses = personGuesses(ctrl(), person)(uciLine('e4', 'e5'));
+    const guesses = personGuesses(ctrl(), person)(LINE);
     await settled();
     expect(await guesses).toEqual([{ uci: 'g2g4', share: 0.9 }]);
+    // The move list too, beside what Maia expects of their level.
+    expect(listed.at(-1)).toMatchObject({ trainedOn: 60 });
+    expect(listed.at(-1)!.guesses.slice(0, 2)).toEqual([
+      { uci: 'g2g4', share: 0.9, level: 0 },
+      { uci: 'e2e4', share: 0.05, level: 1 },
+    ]);
   });
 
   it('tunes further on new games, only at a press', async () => {
