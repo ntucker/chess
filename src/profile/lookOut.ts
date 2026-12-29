@@ -9,6 +9,7 @@ import { sideMood } from '@/game/ending';
 import { type Color, colorName, moverAt } from '@/game/replay';
 import { cached } from '@/lesson/cache';
 import type { Uci } from '@/lesson/lesson';
+import { startsWith } from '@/lesson/openings';
 
 import { gamesIn, gamesOf, playedMoves } from './moves';
 import type { ProfileGame } from './profile';
@@ -18,8 +19,10 @@ export interface RepeatedMove {
   /** Names the position (`positionHash`) and the move: the same however a game got there. */
   readonly id: string;
   readonly side: Color;
-  /** The moves that led there in their newest game with one of these moves there: the same for each of them, so its position is searched once. */
+  /** The moves that led there in their newest game: the same for each move they repeat there, so its position is searched once. */
   readonly line: readonly Uci[];
+  /** Every order of moves their games got there by, `line` first: a lesson can have the position by only one of them. */
+  readonly orders: readonly (readonly Uci[])[];
   readonly uci: Uci;
   /** `line` with the move. */
   readonly played: readonly Uci[];
@@ -40,23 +43,28 @@ const repeats = new WeakMap<readonly ProfileGame[], Map<string, readonly Repeate
 function findRepeated(games: readonly ProfileGame[]): readonly RepeatedMove[] {
   const played = playedMoves(games);
   const repeated = new Map<string, RepeatedMove>();
-  const lines = new Map<string, readonly Uci[]>();
+  const orders = new Map<string, (readonly Uci[])[]>();
   for (const { side, moves, movedIn } of games) {
     let turn = 0;
     for (const [ply, uci] of moves.entries()) {
       if (moverAt(ply) !== side) continue;
       const position = movedIn[turn++];
-      const id = `${position} ${uci}`;
-      if (repeated.has(id)) continue;
       const here = played.get(position) ?? [];
+      // Too few games there to repeat a move, as in most positions.
+      if (gamesIn(here) < REPEATED) continue;
+      const there = orders.get(position) ?? [];
+      orders.set(position, there);
+      if (!there.some((order) => order.length === ply && startsWith(moves, order)))
+        there.push(moves.slice(0, ply));
+      const id = `${position} ${uci}`;
       const count = gamesOf(here, uci);
-      if (count < REPEATED) continue;
-      const line = lines.get(position) ?? moves.slice(0, ply);
-      lines.set(position, line);
+      if (repeated.has(id) || count < REPEATED) continue;
+      const [line] = there;
       repeated.set(id, {
         id,
         side,
         line,
+        orders: there,
         uci,
         played: [...line, uci],
         games: count,

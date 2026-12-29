@@ -9,8 +9,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { accountsText, parseAccounts } from '@/accounts/accounts';
 import { storageKey } from '@/context/storage';
 import type { Lesson } from '@/lesson/lesson';
-import { uciLine } from '@/lesson/lesson.fixture';
-import { type LessonIndex, lessonIndex } from '@/lesson/openings';
+import { readShippedLesson, readShippedShared, uciLine } from '@/lesson/lesson.fixture';
+import { type LessonIndex, lessonIndex, lessonOf } from '@/lesson/openings';
 import {
   FIXTURE_INDEX,
   FIXTURE_LESSONS,
@@ -21,7 +21,13 @@ import { sharedGuides } from '@/lesson/shared';
 import { type Judgement, repeatedMoves } from '@/profile/lookOut';
 import { parseProfile, type ProfileGame, profileText } from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
-import { type LessonId, LESSONS, LessonIndexContext, SHARED } from '@/resources/lesson';
+import {
+  LESSON_INDEX,
+  type LessonId,
+  LESSONS,
+  LessonIndexContext,
+  SHARED,
+} from '@/resources/lesson';
 import { AnalysisManager } from '@/resources/analysis';
 import { signOutLichess } from '@/resources/accounts';
 import { reviewHref } from '@/review/address';
@@ -180,6 +186,35 @@ it('leaves out a move any guide teaches there, before one is picked and after an
   for (const taughtMove of ['2.Nf3', '4.Ng5']) expect(host.textContent).not.toContain(taughtMove);
   // Theirs, though Stockfish likes another.
   expect(host.textContent).toContain('Play Nf3 instead');
+  await act(async () => button(/^Practice a better move than 2.f3/)!.click());
+  // Against a guide that has 2.Nf3, which 2.f3 leads to none of.
+  expect(mockPush).toHaveBeenCalledWith(
+    reviewHref(uciLine('e4', 'e5', 'f3'), 'white', 'boden-kieseritzky', {
+      ply: 3,
+      mode: 'practice',
+    }),
+  );
+});
+
+it('finds the lesson only some of their orders of moves lead to, whichever came last', async () => {
+  jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: readShippedLesson('stafford') });
+  jest.spyOn(SHARED, 'black').mockResolvedValue({ default: readShippedShared('black') });
+  // The Stafford Gambit after 5.d3, where it plays 5...Bc5; from 1.d3 the game is in no guide.
+  const stafford = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3'];
+  const other = ['d3', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'e4'];
+  expect(lessonOf(LESSON_INDEX, 'black', uciLine(...other))).toBeUndefined();
+  const costly: Judgement = { before: 0.4, loss: 0.1, best: 'f8e7' };
+  const orders = [
+    times(3, game('black', ...stafford, 'Bc5')),
+    times(3, game('black', ...other, 'Ng8')),
+  ];
+  for (const games of [orders.flat(), orders.toReversed().flat()]) {
+    await open({ f8c5: costly, f6g8: costly }, games, LESSON_INDEX);
+    expect(host.textContent).toContain('5...Ng8');
+    expect(host.textContent).toContain('Play Bc5 instead');
+    expect(host.textContent).not.toContain('5...Bc5');
+    await act(async () => root!.unmount());
+  }
 });
 
 /** The lists' headings, in the page's order. */

@@ -76,10 +76,12 @@ export function PrivacyPolicy() {
           look between, without your account. It keeps, on your device only, a name you pick there
           until you remove it, and your games, as it does another player&apos;s, until then or until
           other players&apos; games need the room. An account&apos;s games also go when you sign
-          out, or clear your chess.com name on Import, unless you practise against that name or
-          picked it here before it was your account. What the engine on your device makes of the
-          moves you repeat is saved there too, without a name, and stays when you remove the games,
-          so that no move has to be checked twice.
+          out, or clear your chess.com name on Import. While you are signed in, games of your
+          lichess account that you remove there load again the next time you open the page. If you
+          also practise against that name, or picked it there before it was your account, signing
+          out leaves the name and its games; they go once you remove it in both places. What the
+          engine on your device makes of the moves you repeat is saved there too, without a name,
+          and stays when you remove the games, so that no move has to be checked twice.
         </Section>
         <Section heading="Signing in with lichess">
           You can sign in with your lichess account, so the opportunity finder counts real lichess
@@ -92,9 +94,10 @@ export function PrivacyPolicy() {
           until the next sign-in replaces it. While you are signed in, the app sends lichess, with
           that token, each position it asks about and, only when you look for a player to practise
           against, a request for who you follow. It keeps that list only while the app is open.
-          Signing out deletes your username and the token from your device and asks lichess to
-          revoke the token. lichess handles these requests under its{' '}
-          <ExternalLink url={LICHESS_PRIVACY}>privacy policy</ExternalLink>.
+          Signing out deletes the token and your username as your account from your device, and asks
+          lichess to revoke the token; what remains if you also use that name elsewhere in the app
+          is under &quot;What to look out for in your own games&quot;. lichess handles these
+          requests under its <ExternalLink url={LICHESS_PRIVACY}>privacy policy</ExternalLink>.
         </Section>
         <Section heading="What the app downloads">
           The engines and lessons run on your device. The Android app comes with them, except Full

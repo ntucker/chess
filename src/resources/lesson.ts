@@ -174,19 +174,22 @@ const stretchesOf = (guides: readonly GuideStretch<LessonId>[], lessons: readonl
 /** What teaches moves: a lesson, or a side's guides at the positions they share (`getShared`). */
 export type TaughtBy = LessonId | Color;
 
+/** The moves taught in a position, the main one first, each with the lessons that teach it. */
+export type TaughtMoves = Readonly<Record<Uci, readonly LessonId[]>>;
+
 /**
- * The moves `from` teaches, by position, the main one first. It reads the
+ * The moves `from` teaches, by position. It reads the
  * file past the store and `loadLesson`, which would keep it: on Android a page that asks several
  * lessons would hold megabytes of each, more than a phone has room for.
  */
 export const getTaughtMoves = new Endpoint(
-  async (from: TaughtBy): Promise<Readonly<Record<PositionKey, readonly Uci[]>>> => {
-    const guides = isSide(from) ? Object.values(await readShared(from)) : [await readFile(from)];
-    const taught: Record<PositionKey, Uci[]> = {};
-    for (const guide of guides) {
+  async (from: TaughtBy): Promise<Readonly<Record<PositionKey, TaughtMoves>>> => {
+    const guides = isSide(from) ? await readShared(from) : { [from]: await readFile(from) };
+    const taught: Record<PositionKey, Record<Uci, LessonId[]>> = {};
+    for (const [id, guide] of Object.entries(guides)) {
       for (const key of Object.keys(guide.positions)) {
         for (const uci of bookMovesAt(guide, key).keys())
-          if (!taught[key]?.includes(uci)) (taught[key] ??= []).push(uci);
+          ((taught[key] ??= {})[uci] ??= []).push(id as LessonId);
       }
     }
     return taught;

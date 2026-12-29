@@ -8,7 +8,13 @@ import type { Uci } from '@/lesson/lesson';
 import { lessonOf } from '@/lesson/openings';
 import { analysisError, getAnalysis, storedAnalyses, useSearch } from '@/resources/analysis';
 import { type Judgements, keepJudgements, useJudgements } from '@/resources/judgements';
-import { getTaughtMoves, LessonIndexContext, type TaughtBy } from '@/resources/lesson';
+import {
+  getTaughtMoves,
+  type LessonId,
+  LessonIndexContext,
+  type TaughtBy,
+  type TaughtMoves,
+} from '@/resources/lesson';
 
 import type { Failure } from './failure';
 import {
@@ -26,7 +32,11 @@ import type { ProfileGame } from './profile';
 export interface LookOutMove extends CostlyMove {
   /** Stockfish's best, or where the app's lessons cover the position and don't teach that, a move they do. */
   readonly instead: Uci;
+  /** The lesson that teaches `instead`, else the one the game is in after the move, if any: its review reads that guide. */
+  readonly lesson?: LessonId;
 }
+
+const NOT_TAUGHT: TaughtMoves = {};
 
 /**
  * The moves a learner keeps playing in `games` that cost them (`costlyMoves`),
@@ -89,11 +99,12 @@ export function useCostlyMoves(games: readonly ProfileGame[]) {
       left++;
       return [];
     }
-    const { side, line, uci, best } = move;
-    // What several guides say of a position is in their side's file; one that a single guide has, in its lesson.
-    const lesson = lessonOf(index, side, line);
-    let taught: readonly Uci[] = [];
-    for (const from of lesson ? [side, lesson] : [side]) {
+    const { side, line, orders, uci, played, best } = move;
+    // What several guides say of a position is in their side's file; one that a single guide has,
+    // in its lesson, which not every order of moves there leads to.
+    const lessons = orders.flatMap((order) => lessonOf(index, side, order) ?? []);
+    let taught = NOT_TAUGHT;
+    for (const from of new Set<TaughtBy>([side, ...lessons])) {
       const teaches = ctrl.getResponse(getTaughtMoves, from, state).data;
       const error = ctrl.getError(getTaughtMoves, from, state);
       if (error) {
@@ -105,11 +116,15 @@ export function useCostlyMoves(games: readonly ProfileGame[]) {
         left++;
         return [];
       }
-      taught = teaches[lastStep(line).key] ?? [];
-      if (taught.length) break;
+      taught = teaches[lastStep(line).key] ?? taught;
+      if (taught !== NOT_TAUGHT) break;
     }
-    if (taught.includes(uci)) return [];
-    return [{ ...move, instead: taught.includes(best) ? best : (taught[0] ?? best) }];
+    if (taught[uci]) return [];
+    const instead = taught[best] ? best : (Object.keys(taught)[0] ?? best);
+    const playedIn = lessonOf(index, side, played);
+    const teachers = taught[instead] ?? [];
+    const lesson = playedIn && teachers.includes(playedIn) ? playedIn : (teachers[0] ?? playedIn);
+    return [{ ...move, instead, lesson }];
   });
   // Spread, since TypeScript doesn't match so many ids and null to its two calls.
   useDLE(getTaughtMoves, ...(unread ? ([unread] as const) : ([null] as const)));

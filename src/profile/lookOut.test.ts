@@ -43,6 +43,9 @@ describe('repeatedMoves', () => {
       { line, uci: 'b1c3', played: [...line, 'b1c3'] },
       { line, uci: 'g1f3', played: [...line, 'g1f3'] },
     ]);
+    // Each way there once, for the lessons only one of them leads to.
+    const orders = [line, uciLine('c4', 'Nf6', 'd4', 'e6')];
+    expect(there.map((move) => move.orders)).toEqual([orders, orders]);
   });
 
   it("leaves out the other side's moves", () => {
@@ -101,7 +104,16 @@ describe('judgeRepeated', () => {
 
 it('finds the moves that cost them, and ranks them by what each cost over all their games', () => {
   const move = (id: string, games: number) =>
-    ({ id, side: 'white', line: [], uci: 'e2e4', played: ['e2e4'], games, of: games }) as const;
+    ({
+      id,
+      side: 'white',
+      line: [],
+      orders: [[]],
+      uci: 'e2e4',
+      played: ['e2e4'],
+      games,
+      of: games,
+    }) as const;
   const moves = [move('often', 18), move('fine', 10), move('dear', 4), move('unjudged', 3)];
   const costs: Record<string, number> = { often: 0.07, fine: 0.04, dear: 0.36 };
   const judged = costlyMoves(moves, ({ id }) =>

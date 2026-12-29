@@ -43,7 +43,7 @@ export function CostlyMoves({ moves, repeats, left, failed }: ReturnType<typeof 
 
 /** One such move: what it costs, and what to play instead. */
 function CostlyMoveCard({ move }: { readonly move: LookOutMove }) {
-  const { line, side, uci, instead, games, of, before, loss } = move;
+  const { line, side, uci, instead, lesson, games, of, before, loss } = move;
   const { tones } = useTheme().theme.semantic.color;
   return (
     <LookOutCard
@@ -51,6 +51,7 @@ function CostlyMoveCard({ move }: { readonly move: LookOutMove }) {
       side={side}
       mistake={uci}
       instead={instead}
+      lesson={lesson}
       beside={
         <Text role="label" tone="secondary">
           {`${games} of your ${plural(of, 'game')}`}

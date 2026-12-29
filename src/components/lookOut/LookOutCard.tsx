@@ -1,5 +1,5 @@
 import { Button, Surface, Text, useTheme } from '@reactive/silk-native';
-import { type ReactNode, use } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { moveArrow } from '@/board/drawing';
@@ -10,8 +10,7 @@ import { Notation } from '@/components/Notation';
 import { Tip } from '@/components/Tip';
 import { type Color, lastStep, lineText, numberedMove, sanAt } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
-import { lessonOf } from '@/lesson/openings';
-import { LessonIndexContext } from '@/resources/lesson';
+import type { LessonId } from '@/resources/lesson';
 import { reviewHref } from '@/review/address';
 import { fonts } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
@@ -26,6 +25,7 @@ export function LookOutCard({
   side,
   mistake,
   instead,
+  lesson,
   beside,
   children,
 }: {
@@ -35,23 +35,19 @@ export function LookOutCard({
   readonly mistake: Uci;
   /** The move to play there, drawn beside it. */
   readonly instead?: Uci;
+  /** The lesson whose moves count as right in the review. */
+  readonly lesson?: LessonId;
   /** Said beside the move: how often it is played. */
   readonly beside: ReactNode;
   readonly children: ReactNode;
 }) {
   const { color } = useTheme().theme.semantic;
   const push = usePushUnlessNavigating();
-  const index = use(LessonIndexContext);
   const { key, move: last } = lastStep(line);
   const played = numberedMove(sanAt(key, mistake), line.length + 1);
   const moves = [...line, mistake];
   const practice = () =>
-    push(
-      reviewHref(moves, side, lessonOf(index, side, moves), {
-        ply: moves.length,
-        mode: 'practice',
-      }),
-    );
+    push(reviewHref(moves, side, lesson, { ply: moves.length, mode: 'practice' }));
   const arrows = [moveArrow(mistake, 'danger')];
   if (instead) arrows.push(moveArrow(instead, 'main'));
   return (
