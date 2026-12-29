@@ -8,15 +8,18 @@ import { join } from 'node:path';
 
 import { type Color, playMove, positionKey, readPositionKey, sanToUci } from '@/game/replay';
 
-import type { LessonStretch } from './guides';
 import { type Lesson, type LessonMove, type PositionKey, readLesson, type Uci } from './lesson';
 import { lineKeys } from './select';
 import type { SharedGuides } from './shared';
 import { lessonView, type LessonViewInput, type NotePlace, type ShownNote } from './view';
 
-/** A note shown at `place` that gives nothing away: it names no move, and none is next. */
-export const quietNote = (place: NotePlace): ShownNote => ({
+/** A note of `lesson` shown at `place` that gives nothing away: it names no move, and none is next. */
+export const quietNote = ({
+  lesson = SAMPLE,
+  ...place
+}: Omit<NotePlace, 'lesson'> & Partial<Pick<NotePlace, 'lesson'>>): ShownNote => ({
   ...place,
+  lesson,
   names: { moves: new Set(), squares: new Set() },
   givesAway: false,
 });
@@ -138,7 +141,3 @@ export const WITH_RARE = withMoves(SAMPLE, keyAfter(...MAIN), (moves) => [
   { uci: 'h2h3', games: [2, 2, 2, 2, 2] },
   ...['a2a3', 'g2g3', 'b2b3'].map((uci) => ({ uci, games: [1, 1, 1, 1, 1] })),
 ]);
-
-/** A game all in `lesson`'s guide, or in none without one. */
-export const throughout = (lesson?: Lesson): readonly LessonStretch[] =>
-  lesson ? [{ lesson, ply: 0 }] : [];

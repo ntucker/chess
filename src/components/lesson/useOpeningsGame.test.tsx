@@ -5,7 +5,8 @@ import { createRoot, type Root } from 'test-renderer';
 import { AT_ONCE } from '@/components/navigation';
 import type { Color } from '@/game/replay';
 import { uciLine } from '@/lesson/lesson.fixture';
-import { lessonOf, variationLine } from '@/lesson/openings';
+import { needsOf } from '@/lesson/guides';
+import { lessonOf, openingAt, variationLine } from '@/lesson/openings';
 import { FIXTURE_INDEX, MEETING_INDEX, MEETING_LINE } from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { clearedParams, opportunityHref, opportunityName, START_PARAMS } from '@/review/address';
@@ -94,6 +95,8 @@ const back = (address?: LessonId, variation?: string) => {
   return show(address, variation);
 };
 const moves = () => latest().store[0].moves;
+/** The lesson the page names at the move it shows. */
+const opening = () => openingAt(latest().path, latest().store[0].ply);
 /** The game starting over at a line, as the page's own moves do (a side swapped, a lesson's start). */
 const start = (...sans: string[]) =>
   act(() => latest().store[1]({ type: 'newGame', moves: uciLine(...sans) }));
@@ -120,11 +123,7 @@ describe('useOpeningsGame', () => {
       playedBy: [undefined, undefined, undefined],
       ply: 2,
     });
-    expect([latest().lesson, latest().side, latest().setting]).toEqual([
-      undefined,
-      'black',
-      'black',
-    ]);
+    expect([opening(), latest().side, latest().setting]).toEqual([undefined, 'black', 'black']);
     // Stepping through the shared moves keeps the address.
     await act(() => latest().store[1]({ type: 'goto', ply: 3 }));
     expect(mockRouter.setParams).not.toHaveBeenCalled();
@@ -406,30 +405,27 @@ describe('useOpeningsGame', () => {
     await showIn('boden-kieseritzky');
     const [last, ...before] = uciLine(...MEETING_LINE.slice(0, 6)).reverse();
     await play(...before.reverse().slice(latest().store[0].ply));
-    expect([latest().lesson, latest().guiding.guides.length]).toEqual(['boden-kieseritzky', 1]);
+    expect([opening(), needsOf(latest().path)]).toEqual(['boden-kieseritzky', 'boden-kieseritzky']);
     await play(last);
-    expect(latest().lesson).toBe('italian');
-    expect(latest().guiding).toMatchObject({
-      guides: [{ id: 'boden-kieseritzky' }, { id: 'italian', ply: 6 }],
-      at: 1,
-    });
+    expect(opening()).toBe('italian');
+    expect(needsOf(latest().path)).toBe('boden-kieseritzky italian');
     expect(mockRouter.replace).toHaveBeenLastCalledWith('/lesson/italian', AT_ONCE);
     // Both are loaded: a step from one to the other shows at once.
     const rendered = renders.length;
     await act(() => latest().store[1]({ type: 'goto', ply: 5 }));
     expect(renders.slice(rendered).some(({ pending }) => pending)).toBe(false);
-    expect(latest().lesson).toBe('boden-kieseritzky');
+    expect(opening()).toBe('boden-kieseritzky');
     expect(moves()).toEqual(uciLine(...MEETING_LINE.slice(0, 6)));
     // The address stays the game's, so a step changes no history.
     await showIn('italian');
     expect(mockRouter.replace).toHaveBeenCalledTimes(1);
-    expect([latest().lesson, latest().store[0].ply]).toEqual(['boden-kieseritzky', 5]);
+    expect([opening(), latest().store[0].ply]).toEqual(['boden-kieseritzky', 5]);
   });
 
   it('keeps the moves of a link to the lesson its game started in', async () => {
     const link = { moves: uciLine(...MEETING_LINE).join(' '), ply: '7' };
     await render('boden-kieseritzky', undefined, '0.0', link, MEETING_INDEX);
-    expect(latest().lesson).toBe('italian');
+    expect(opening()).toBe('italian');
     expect(mockRouter.replace).toHaveBeenLastCalledWith(
       { pathname: '/lesson/italian', params: link },
       AT_ONCE,
@@ -444,11 +440,11 @@ describe('useOpeningsGame', () => {
       return render('boden-kieseritzky', undefined, '0.0', params, MEETING_INDEX);
     };
     await open('cue');
-    expect([latest().lesson, moves()]).toEqual(['boden-kieseritzky', line]);
+    expect([opening(), moves()]).toEqual(['boden-kieseritzky', line]);
     expect(mockRouter.replace).not.toHaveBeenCalled();
     // The learner's set-ups stay open from one lesson into another.
     await open(opportunityName({ key: 'cue', from: 'saved', lesson: 'boden-kieseritzky' }));
-    expect(latest().lesson).toBe('italian');
+    expect(opening()).toBe('italian');
   });
 
   it('resumes the game a history entry had on Back and Forward, or starts its address', async () => {
@@ -565,7 +561,7 @@ describe('useOpeningsGame', () => {
     act(() => latest().store[1]({ type: 'goto', ply: 0 }));
     await play('d2d4', 'd7d5', 'c2c4');
     expect(mockRouter.replace).not.toHaveBeenCalled();
-    expect(latest().lesson).toBeUndefined();
+    expect(opening()).toBeUndefined();
     // Back to the start: the page shows the game again, and takes moves.
     await back();
     expect(latest().pending).toBe(false);
@@ -613,8 +609,12 @@ describe('useOpeningsGame', () => {
     // No commit keeps the Slav's board, as a deferred copy would.
     const shown = renders.slice(before);
     expect(shown.length).toBeGreaterThan(0);
-    for (const { store, side, lesson } of shown) {
-      expect([store[0].moves, side, lesson]).toEqual([[], 'white', undefined]);
+    for (const { store, side, path } of shown) {
+      expect([store[0].moves, side, openingAt(path, store[0].ply)]).toEqual([
+        [],
+        'white',
+        undefined,
+      ]);
     }
     expect(latest().pending).toBe(false);
   });

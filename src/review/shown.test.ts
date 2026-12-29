@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { uciLine } from '@/lesson/lesson.fixture';
-import { MEETING_INDEX, meetingGuides } from '@/lesson/openings.fixture';
+import { meetingGuides } from '@/lesson/openings.fixture';
 import { playedGuides } from '@/opportunity/saved';
 
 import { listing } from './review.fixture';
@@ -15,7 +15,7 @@ const reviewOf = (sans: string[], studied: readonly string[] = []) => {
     moves,
     learner: 'white',
     practice: false,
-    guides: playedGuides(meetingGuides(moves), () => [], MEETING_INDEX, 'white'),
+    guides: playedGuides(meetingGuides(moves), () => []),
     studied: ({ id }) => studied.includes(id),
     screen: startReview('', 0),
     searches: { analysis: () => undefined, error: () => undefined },

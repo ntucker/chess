@@ -10,7 +10,8 @@ import type { Analysis, FinalAnalysis } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { GuideList } from '@/lesson/guideList';
 import type { Lesson, LessonMove } from '@/lesson/lesson';
-import { keyAfter, SAMPLE, throughout, withMoves } from '@/lesson/lesson.fixture';
+import { guideAlone } from '@/lesson/guides';
+import { keyAfter, SAMPLE, withMoves } from '@/lesson/lesson.fixture';
 import { startsWith } from '@/lesson/openings';
 import type { Candidate } from '@/lesson/select';
 import type { Searches } from '@/review/line';
@@ -104,7 +105,7 @@ function review(
       moves: LINE,
       learner,
       practice,
-      guides: throughout(lesson),
+      guides: lesson && guideAlone(lesson, LINE),
       studied: () => true,
       screen: at,
       searches,

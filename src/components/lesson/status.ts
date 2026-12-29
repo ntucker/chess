@@ -18,7 +18,7 @@ const LINE_END = 'End of this line';
 export const LOADING = { title: 'Setting the stage…', detail: 'Loading the lesson.' } as const;
 
 interface StatusInput {
-  /** Whether the board shows where the openings are picked (`isPicking`). */
+  /** Whether the board shows where the openings are picked (`PathStep.picking`). */
   readonly picking: boolean;
   /** The next page has been loading long enough to say so, with no row of the list showing it. */
   readonly loading: boolean;
@@ -40,7 +40,7 @@ interface StatusInput {
   readonly canPlay: boolean;
   /** The headline tells of a guide line's end (`Guidance.lineEnded`). */
   readonly lineEnded: boolean;
-  /** The title of another lesson whose line the game has just played to its end, going on in this one (`endedInto`). */
+  /** The title of another lesson whose line the game has just played to its end, going on in this one (`endedAt`). */
   readonly wentOnFrom?: string;
   /**
    * No move of the learner's comes before the board's position: the learner

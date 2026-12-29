@@ -6,23 +6,24 @@
  * the review.
  */
 import type { BookLabels } from '@/analysis/quality';
-import { type Color, keyTurn, moverAt } from '@/game/replay';
-import type { LessonStretch } from '@/lesson/guides';
+import { type Color, keyTurn, moverAt, opposite } from '@/game/replay';
+import { type GameGuides, homeLesson } from '@/lesson/guides';
 import { type Lesson, playsAsBook, type PositionKey, type Uci } from '@/lesson/lesson';
 import {
-  guideAt,
-  guidesOf,
-  guidesOfEither,
-  type GuideStretch,
+  goesThrough,
+  guidePath,
+  type GuidePath,
+  homeAt,
   type LessonIndex,
+  namedPath,
 } from '@/lesson/openings';
 import { entryWithMoves, guideMove } from '@/lesson/select';
 
 /**
  * The guides that judge `line`, the `game` itself or one the learner tries
  * beside it: those it goes through, as the side of the lesson the address
- * `named`, else as the `learner`, else as the other side. A named lesson the
- * game doesn't lead to judges them all.
+ * `named`, else as the `learner`, or as the other side where only that has
+ * any. A named lesson the game doesn't lead to judges them all.
  */
 export function judgingGuides<Id extends string>(
   index: LessonIndex<Id>,
@@ -30,11 +31,22 @@ export function judgingGuides<Id extends string>(
   named: Id | undefined,
   game: readonly Uci[],
   line = game,
-): readonly GuideStretch<Id>[] {
-  if (named === undefined) return guidesOfEither(index, learner, line);
+): GuidePath<Id> {
+  if (named === undefined) {
+    const own = guidePath(index, learner, line);
+    const others = guidePath(index, opposite(learner), line);
+    return firstGuide(own) === undefined && firstGuide(others) !== undefined ? others : own;
+  }
   const { side } = index[named];
-  const leadsThere = guidesOf(index, side, game).some(({ id }) => id === named);
-  return leadsThere ? guidesOf(index, side, line) : [{ id: named, ply: 0 }];
+  const path = guidePath(index, side, line);
+  return goesThrough(guidePath(index, side, game), named) ? path : namedPath(path, named);
+}
+
+/** The ply `path` gets to its first guide at; undefined where it gets to none. */
+function firstGuide({ at, named }: GuidePath): number | undefined {
+  if (named !== undefined) return 0;
+  const ply = at.findIndex(({ opening }) => opening !== undefined);
+  return ply === -1 ? undefined : ply;
 }
 
 /**
@@ -70,28 +82,26 @@ export interface Theory {
  * to compare with. The moves before the first guide leave none: 1.d4 e6 2.e4
  * is the French. Nor does one that leads from a guide into the next, unless
  * the guide it was played in recommends another: 3.Bc4 leaves the Vienna's
- * 3.f4, whichever lesson has the position after it. `keys` are the game's
- * positions' keys (`lineKeys`).
+ * 3.f4, whichever lesson has the position after it.
  */
-export function gameTheory(
-  guides: readonly LessonStretch[],
-  moves: readonly Uci[],
-  keys: readonly PositionKey[],
-): Theory | undefined {
-  const from = guides[0]?.ply;
+export function gameTheory(guides: GameGuides, moves: readonly Uci[]): Theory | undefined {
+  const { path } = guides;
+  const from = firstGuide(path);
   if (from === undefined) return undefined;
-  const lessonAt = (n: number) => guideAt(guides, n)?.lesson;
-  const recommends = moves.map((_, n) => recommended(lessonAt(n), keys[n]));
-  if (from < moves.length && !entryWithMoves(guides[0].lesson, keys[from])) return undefined;
-  const leadsOn = (n: number) => !recommends[n] && guides.some(({ ply }) => ply === n + 1);
+  const keys = path.at.map(({ key }) => key);
+  const lessonAt = (n: number) => homeLesson(guides, n);
+  const first = lessonAt(from);
+  if (from < moves.length && !(first && entryWithMoves(first, keys[from]))) return undefined;
+  const recommends = moves.map((_, n) => n >= from && recommended(lessonAt(n), keys[n]));
+  const leadsOn = (n: number) => !recommends[n] && homeAt(path, n) !== homeAt(path, n + 1);
   const steps = moves.map((uci, n) =>
     n < from || leadsOn(n) ? 'in' : guideStep(lessonAt(n), keys[n], uci, recommends[n]),
   );
-  const first = steps.findIndex((step) => step !== 'in');
+  const stopped = steps.findIndex((step) => step !== 'in');
   const departure: Departure =
-    first === -1
+    stopped === -1
       ? { kind: 'followed' }
-      : { kind: steps[first] === 'left' ? 'left' : 'ended', ply: first };
+      : { kind: steps[stopped] === 'left' ? 'left' : 'ended', ply: stopped };
   return { steps, recommends, departure };
 }
 

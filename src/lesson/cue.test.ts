@@ -120,7 +120,8 @@ describe('every shipped cue', () => {
     for (const { id, lesson, key, move } of cues) {
       const line = mistakeLine(lesson, key, move);
       const keys = Array.from(playLine(line, readPositionKey(key)), (step) => step.key);
-      const cue = lineCue(lesson, line, keys, [move], 1)!;
+      const guided = { line, keys, lessons: keys.map(() => lesson), guideMoves: [move] };
+      const cue = lineCue(guided, 1)!;
       expect([id, cue.line, cue.found]).toEqual([id, line, true]);
       const choose = payoffReplies(cue);
       line.forEach((uci, n) => {

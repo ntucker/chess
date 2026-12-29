@@ -1,13 +1,13 @@
-import { useDLE, useSuspense } from '@data-client/react';
+import { useDLE, useFetch, useSuspense } from '@data-client/react';
 import { Endpoint } from '@data-client/rest';
-import { createContext, useMemo } from 'react';
+import { createContext, use, useMemo } from 'react';
 
 import INDEX from '@/assets/lessons/index.json';
 import { explainLoadFailure } from '@/files/newVersion';
 import type { Color } from '@/game/replay';
 import { type Lesson, readLesson } from '@/lesson/lesson';
-import type { LessonStretch } from '@/lesson/guides';
-import type { GuideStretch, LessonIndex } from '@/lesson/openings';
+import { type GameGuides, neededGuides } from '@/lesson/guides';
+import { type GuidePath, type LessonIndex, openingsLesson } from '@/lesson/openings';
 import type { SharedGuides } from '@/lesson/shared';
 import { loadOnce } from '@/maia/loadOnce';
 
@@ -84,8 +84,8 @@ export const getLesson = new Endpoint((id: LessonId) => loadLesson(id), {
 });
 
 /**
- * The lessons of the guides a game goes through (`guidesOf`), in its order,
- * each the same object `getLesson` gives.
+ * Several lessons, those a game needs (`neededGuides`), each the same object
+ * `getLesson` gives.
  *
  * ```ts
  * const lessons = useSuspense(getLessons, ['boden-kieseritzky', 'italian']);
@@ -136,31 +136,51 @@ async function fileData(load: FileImport): Promise<unknown> {
 }
 
 /**
- * `guides`, those a game goes through (`guidesOf`), with their lessons loaded
- * (it suspends meanwhile): the same array while `guides` stays.
+ * The guides `path` goes through (`guidePath`), once what it needs of them has
+ * loaded (`neededGuides`; it suspends meanwhile): the same object while `path`
+ * stays.
  *
  * ```ts
- * const loaded = useLoadedGuides(guidesOf(index, side, moves));
+ * const guides = useLoadedGuides(guidePath(index, side, moves));
  * ```
  */
-export function useLoadedGuides(
-  guides: readonly GuideStretch<LessonId>[],
-): readonly LessonStretch[] {
-  const lessons = useSuspense(getLessons, idsOf(guides));
-  return useMemo(() => stretchesOf(guides, lessons ?? []), [guides, lessons]);
+export function useLoadedGuides(path: GuidePath<LessonId>): GameGuides {
+  const index = use(LessonIndexContext);
+  const [ids, side] = argsOf(path);
+  // Asked for beside the lessons, rather than once they have loaded.
+  useFetch(getShared, side);
+  const lessons = useSuspense(getLessons, ids);
+  const shared = useSuspense(getShared, side);
+  return useMemo(() => gameGuides(index, path, lessons, shared), [index, path, lessons, shared]);
 }
 
-/** `useLoadedGuides` without waiting: undefined until all of them have loaded, and where one can't or there are none. */
-export function useGuidesOnceLoaded(
-  guides: readonly GuideStretch<LessonId>[],
-): readonly LessonStretch[] | undefined {
-  const { data } = useDLE(getLessons, idsOf(guides));
-  return useMemo(() => data && stretchesOf(guides, data), [guides, data]);
+/** `useLoadedGuides` without waiting: with nothing of its guides until they have loaded, or where one can't; none without a `path`. */
+export function useGuidesOnceLoaded(path?: GuidePath<LessonId>): GameGuides | undefined {
+  const index = use(LessonIndexContext);
+  const [ids, side] = argsOf(path);
+  const { data: lessons } = useDLE(getLessons, ids);
+  const { data: shared } = useDLE(getShared, side);
+  return useMemo(
+    () => path && gameGuides(index, path, lessons, shared),
+    [index, path, lessons, shared],
+  );
 }
 
-/** What `getLessons` asks for; null, which asks nothing, without a guide. */
-const idsOf = (guides: readonly GuideStretch<LessonId>[]) =>
-  guides.length ? guides.map(({ id }) => id) : null;
+/** What `getLessons` and `getShared` ask for of `path`; null asks nothing. */
+function argsOf(path?: GuidePath<LessonId>) {
+  if (!path) return [null, null] as const;
+  const { lessons, shared } = neededGuides(path);
+  return [lessons.length ? lessons : null, shared ? path.side : null] as const;
+}
 
-const stretchesOf = (guides: readonly GuideStretch<LessonId>[], lessons: readonly Lesson[]) =>
-  guides.map(({ ply }, n) => ({ lesson: lessons[n], ply }));
+const gameGuides = (
+  index: LessonIndex,
+  path: GuidePath,
+  lessons: readonly Lesson[] = [],
+  shared: SharedGuides | undefined,
+): GameGuides => ({
+  path,
+  openings: openingsLesson(index, path.side),
+  lessons: Object.fromEntries(lessons.map((lesson) => [lesson.id, lesson])),
+  shared,
+});

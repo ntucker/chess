@@ -38,9 +38,9 @@ export interface NextMoves {
  * Example: the Anti-Sicilian's note "you win on the spot with a bishop
  * sacrifice" that draws Bxh7+ names Bxh7+.
  */
-export const namedMoves = (lesson: Lesson, shown: NotePlace): Names =>
-  cached(namedIn(lesson), shown.note, `${shown.after}|${shown.before ?? ''}`, () => {
-    const parts = noteParts(lesson, shown);
+export const namedMoves = (shown: NotePlace): Names =>
+  cached(namedIn(shown.lesson), shown.note, `${shown.after}|${shown.before ?? ''}`, () => {
+    const parts = noteParts(shown);
     // A square in a list ("h6 and g5", "Nc3 and e4") is a move where the list's first is.
     const squares: SquareName[] = [];
     let listed = false;

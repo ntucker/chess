@@ -189,7 +189,7 @@ describe('openingMarks', () => {
     opponent: 1500,
   });
   const startMarks = (sideProgress: MarkedPositions) => {
-    const marks = openingMarks(index, 'black', [], sideProgress, view);
+    const marks = openingMarks(index, 'black', sideProgress, view);
     return Object.fromEntries(
       view.candidates.map(({ san, move: { uci } }) => [san, marks.get(uci)]),
     );
@@ -231,7 +231,6 @@ describe('openingMarks', () => {
     const marks = openingMarks(
       whiteIndex,
       'white',
-      [],
       progress([], [at('e4', 'e5'), at('d4')]),
       start,
     );
@@ -262,7 +261,7 @@ describe('openingMarks', () => {
       opponent: 1500,
     });
     const d4 = (sideProgress: MarkedPositions) =>
-      openingMarks(shared, 'black', [], sideProgress, start).get(uciLine('d4')[0]);
+      openingMarks(shared, 'black', sideProgress, start).get(uciLine('d4')[0]);
     // Seen where a line picks its lesson: the shared moves before earn no marks.
     expect(d4(progress([at('d4', 'd5', 'c4')], []))).toBe('seen');
     expect(d4(progress([], [at('d4', 'd5', 'Nf3')]))).toBeUndefined();
@@ -288,7 +287,7 @@ describe('openingMarks', () => {
     ];
     for (const passed of passedLists) {
       const lessonProgress = { seen: [], passed };
-      expect(openingMarks(own, lesson.side, [], lessonProgress, start)).toEqual(
+      expect(openingMarks(own, lesson.side, lessonProgress, start)).toEqual(
         rowMarks(lesson, lessonProgress, start),
       );
     }

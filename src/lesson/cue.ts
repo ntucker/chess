@@ -10,12 +10,25 @@ import { type Lesson, type LessonMove, playsAsBook, type PositionKey, type Uci }
 import { followedMoves, mistakeLine } from './mistakes';
 import type { ReplyChoice } from './opponent';
 
+/** A game's line, with the lesson that speaks for each of its positions (`lessonsAlong` in ./guides.ts). */
+export interface GuidedLine {
+  readonly line: readonly Uci[];
+  /** Its positions' keys (`lineKeys`). */
+  readonly keys: readonly PositionKey[];
+  /** `lessons[n]` speaks for `keys[n]` and the move played there. */
+  readonly lessons: readonly Lesson[];
+  /** Each move as its lesson has it, undefined where it doesn't. */
+  readonly guideMoves: readonly (LessonMove | undefined)[];
+}
+
 /**
  * A cue the line reached: the other side played a marked mistake, and the
  * learner's side is to punish it. Example: in the Stafford, after 5.d3 Bc5
  * 6.Bg5, the cue is the position before Black's 6...Nxe4.
  */
 export interface ReachedCue {
+  /** The lesson whose guide marks the mistake. */
+  readonly lesson: Lesson;
   /** How many moves of the line lead to the cue: the mistake is the line's move `ply - 1`. */
   readonly ply: number;
   /** The position the mistake was played in. */
@@ -48,21 +61,18 @@ export interface ReachedCue {
 }
 
 /**
- * The latest cue `line` reached within its first `shownMoves` moves: a guide
+ * The latest cue the line reached within its first `shownMoves` moves: a guide
  * move with a `mistake` marker played by the side the learner doesn't play.
  * It needs no note naming the mark, but its line needs the punishing
  * reply. A mistake of the learner's own side is a trap (`LandedTrap` in
  * src/lesson/view.ts), not a cue.
  */
 export function lineCue(
-  lesson: Lesson,
-  line: readonly Uci[],
-  keys: readonly PositionKey[],
-  guideMoves: readonly (LessonMove | undefined)[],
+  { lessons, line, keys, guideMoves }: GuidedLine,
   shownMoves: number,
 ): ReachedCue | undefined {
   for (let n = shownMoves - 1; n >= 0; n--) {
-    const move = guideMoves[n];
+    const [lesson, move] = [lessons[n], guideMoves[n]];
     if (!move?.mistake || readPositionKey(keys[n])!.turn === lesson.side) continue;
     const moves = mistakeLine(lesson, keys[n], move);
     // A mark the guide gives no punishing reply has nothing to find.
@@ -77,6 +87,7 @@ export function lineCue(
     const played = guideMoves[n + followed];
     const missed = payoffTurn && n + followed < line.length && !(played && playsAsBook(played));
     return {
+      lesson,
       ply: n + 1,
       before: keys[n],
       key: keys[n + 1],

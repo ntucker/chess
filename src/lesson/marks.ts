@@ -121,8 +121,8 @@ export function guideMarks(
 
 /**
  * The marks of the rows listed before a lesson is picked (src/lesson/openings.ts),
- * by move, at `line`: each row's from the lines of the index it leads to,
- * whichever lesson is loaded. A row is passed once every one of those lines is
+ * by move, at `view`'s position: each row's from the lines of the index through
+ * it, whichever moves led there and whichever lesson is loaded. A row is passed once every one of those lines is
  * (every line end it lists is passed), and seen once the position where one of
  * them picks its lesson is, since the moves before earn no marks. Passed
  * outranks seen, as in `rowMarks`, and the two agree (src/lesson/marks.test.ts
@@ -131,13 +131,12 @@ export function guideMarks(
 export function openingMarks(
   index: LessonIndex,
   side: Color,
-  line: readonly Uci[],
   progress: MarkedPositions,
-  view: Pick<LessonView, 'candidates'>,
+  view: Pick<LessonView, 'key' | 'candidates'>,
 ): ReadonlyMap<Uci, Mark> {
   const { seen, passed } = markSets(progress, side);
   return marksBy(view, ({ move: { uci } }) => {
-    const lines = linesThrough(index, side, [...line, uci]);
+    const lines = linesThrough(index, side, view.key, uci);
     const done = ({ line: { lineEnds } }: (typeof lines)[number]) =>
       lineEnds.length > 0 && lineEnds.every((hash) => passed.has(hash));
     if (lines.length > 0 && lines.every(done)) return 'passed';
@@ -347,7 +346,7 @@ function walkCleanEnds(lesson: Lesson, passed: ReadonlySet<string>, start: Posit
 }
 
 /**
- * The marks of the candidate list at `view`'s position, which `line` reaches:
+ * The marks of the candidate list at `view`'s position:
  * from the side's `progress` (`sideMarks`), by the line ends the index lists
  * where the openings are picked (`picking`, `openingMarks`), so no lesson loads
  * for it, and elsewhere by those of `lesson` (`rowMarks`). The lesson's list
@@ -356,18 +355,14 @@ function walkCleanEnds(lesson: Lesson, passed: ReadonlySet<string>, start: Posit
 export const listMarks = ({
   lesson,
   index,
-  line,
   progress,
   view,
   picking,
 }: {
   readonly lesson: Lesson;
   readonly index: LessonIndex;
-  readonly line: readonly Uci[];
   readonly progress: MarkedPositions;
-  readonly view: Pick<LessonView, 'candidates' | 'learnerToMove'>;
+  readonly view: Pick<LessonView, 'key' | 'candidates' | 'learnerToMove'>;
   readonly picking: boolean;
 }): ReadonlyMap<Uci, Mark> =>
-  picking
-    ? openingMarks(index, lesson.side, line, progress, view)
-    : rowMarks(lesson, progress, view);
+  picking ? openingMarks(index, lesson.side, progress, view) : rowMarks(lesson, progress, view);

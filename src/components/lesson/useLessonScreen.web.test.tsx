@@ -6,14 +6,14 @@ import { gameReducer, startGame } from '@/game/game';
 import type { Color } from '@/game/replay';
 import type { GameStore } from '@/game/useGame';
 import type { Lesson } from '@/lesson/lesson';
-import { keyAfter, readShippedLesson, throughout, uci, uciLine } from '@/lesson/lesson.fixture';
+import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixture';
 import type { TrapStep } from '@/lesson/opportunityGuide';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
 import {
-  guideIndexAt,
-  guidesOf,
+  guidePath,
   type LessonIndex,
   lessonIndex,
+  namedPath,
   openingsId,
   pickingMoves,
 } from '@/lesson/openings';
@@ -21,6 +21,7 @@ import {
   FIXTURE_INDEX,
   FIXTURE_LESSONS,
   guideLesson,
+  guidesThrough,
   MEETING_INDEX,
   meetingGuides,
   MEETING_LESSONS,
@@ -46,7 +47,7 @@ import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import type { OpenedOpportunity } from './OpportunityGuide';
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
-import { playedGuides, type SavedSetup, type SavedSetups } from '@/opportunity/saved';
+import type { SavedSetup, SavedSetups } from '@/opportunity/saved';
 import type { LineReply, OurTurn } from '@/opportunity/lines';
 import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
@@ -170,13 +171,19 @@ function Screen({
   /** The opportunity the address opened. */
   readonly opportunity?: string;
 }) {
+  const index = use(LessonIndexContext);
+  const store = useReducer(gameReducer, start, startGame);
+  const [{ moves }] = store;
+  const guides = useMemo(() => {
+    const through = guidesThrough(index, picked?.side ?? side, moves, picked ? [picked] : []);
+    return picked ? { ...through, path: namedPath(through.path, picked.id) } : through;
+  }, [index, picked, side, moves]);
   renders.push(
     useLessonScreen({
-      guides: useMemo(() => throughout(picked), [picked]),
-      at: picked ? 0 : -1,
+      guides,
       side,
       onPlayAs,
-      store: useReducer(gameReducer, start, startGame),
+      store,
       pending: pendingMove !== undefined,
       pendingMove,
       loading: pendingMove !== undefined,
@@ -204,17 +211,15 @@ function Following({
 }) {
   const store = useReducer(gameReducer, start, startGame);
   followed.push(store);
-  const [{ moves, ply }] = store;
+  const [{ moves }] = store;
   const index = use(LessonIndexContext);
-  const stretches = guidesOf(index, side, moves);
   const guides = useMemo(
-    () => stretches.map(({ id, ply }) => ({ lesson: lessons[id]!, ply })),
-    [stretches, lessons],
+    () => guidesThrough(index, side, moves, Object.values(lessons)),
+    [index, side, moves, lessons],
   );
   renders.push(
     useLessonScreen({
       guides,
-      at: guideIndexAt(stretches, ply),
       side,
       onPlayAs,
       store,
@@ -445,7 +450,7 @@ describe('useLessonScreen', () => {
     ]);
   });
 
-  it('goes on with the moves of the guide its moves lead to, marking the line that ended there too', async () => {
+  it('goes on with the moves of the guide its moves lead to, marking them seen in it', async () => {
     const line = uciLine(...MEETING_LINE.slice(0, 6));
     mockFetch.mockClear();
     await mount(<Following start={line} side="white" lessons={MEETING_LESSONS} />, MEETING_INDEX);
@@ -453,11 +458,11 @@ describe('useLessonScreen', () => {
     expect(shown().moves!.candidates.map(({ move }) => move.uci)).toEqual(
       uciLine(...MEETING_LINE).slice(6, 7),
     );
-    // The line of the lesson left ends here, and this one's goes on: both have seen it.
+    // The line of the lesson left ends here, but the page shows this one's.
     const key = keyAfter(...MEETING_LINE.slice(0, 6));
-    for (const lesson of ['italian', 'boden-kieseritzky']) {
-      expect(mockFetch).toHaveBeenCalledWith(addMark, { lesson, key, mark: 'seen' });
-    }
+    expect(mockFetch).toHaveBeenCalledWith(addMark, { lesson: 'italian', key, mark: 'seen' });
+    const left = expect.objectContaining({ lesson: 'boden-kieseritzky' });
+    expect(mockFetch).not.toHaveBeenCalledWith(addMark, left);
     // Stepping back shows the lesson the game was in there.
     await act(async () => followed.at(-1)![1]({ type: 'goto', ply: 5 }));
     expect(shown().header.place).toMatchObject({ name: 'boden-kieseritzky' });
@@ -490,22 +495,26 @@ describe('useLessonScreen', () => {
     await play(line[5]);
     expect(shown().header.place).toMatchObject({ name: 'italian' });
     expect(shown().headline.title).toBe('Line complete.');
+    // Passed in the guide whose line ends here, whose move led here, not the one that goes on.
+    const passed = { key: keyAfter(...MEETING_LINE.slice(0, 6)), mark: 'passed' };
+    expect(mockFetch).toHaveBeenCalledWith(addMark, { lesson: 'boden-kieseritzky', ...passed });
+    expect(mockFetch).not.toHaveBeenCalledWith(addMark, { lesson: 'italian', ...passed });
     await play(line[6]);
     expect(shown().headline.title).not.toBe('Line complete.');
   });
 
-  it('marks a position in the lesson the game was in there, whichever the page shows', async () => {
+  it('names and marks a position stepped back to in the lesson the game was in there', async () => {
     const line = uciLine(...MEETING_LINE);
     mockFetch.mockClear();
     const guides = meetingGuides(line);
     function Kept() {
       const store = useReducer(gameReducer, startGame(line, 5));
       const asks = { side: 'white' as const, onPlayAs, pending: false, loading: false };
-      renders.push(useLessonScreen({ guides, at: 1, store, ...asks }));
+      renders.push(useLessonScreen({ guides, store, ...asks }));
       return null;
     }
     await mount(<Kept />, MEETING_INDEX);
-    expect(shown().header.place).toMatchObject({ name: 'italian' });
+    expect(shown().header.place).toMatchObject({ name: 'boden-kieseritzky' });
     const key = keyAfter(...MEETING_LINE.slice(0, 5));
     expect(mockFetch).toHaveBeenCalledWith(addMark, {
       lesson: 'boden-kieseritzky',
@@ -1377,7 +1386,10 @@ describe('useLessonScreen', () => {
     for (const reply of replies)
       expect(Object.keys(reply)).toEqual(['id', 'move', 'share', 'ofGames', 'mark']);
     await act(async () => shown().header.onRestart!());
-    const picked = uciLine(...BC5).slice(0, pickingMoves(FIXTURE_INDEX, 'black', uciLine(...BC5)));
+    const picked = uciLine(...BC5).slice(
+      0,
+      pickingMoves(guidePath(FIXTURE_INDEX, 'black', uciLine(...BC5))),
+    );
     expect(picked.length).toBeGreaterThan(0);
     expect(shown().board.game.moves).toEqual(picked);
     expect(openedAs('branches').guide.key).toBe(setup);
@@ -1475,7 +1487,7 @@ describe('useLessonScreen', () => {
     const line = uciLine('e4', 'c6', 'd4', 'd5');
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4', 'd5');
     const moves = shown().moves!;
-    const [{ lesson }] = playedGuides(throughout(CARO_KANN), () => [], FIXTURE_INDEX, 'black');
+    const lesson = CARO_KANN;
     const { opponent } = mockSettings;
     const {
       leadsTo,
@@ -1486,7 +1498,6 @@ describe('useLessonScreen', () => {
       lesson,
       index: FIXTURE_INDEX,
       view: lessonView({ lesson, line, ply: line.length, opponent }),
-      line,
       learner: 'black',
       opponent,
       picking: false,

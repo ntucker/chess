@@ -149,13 +149,12 @@ export interface GuideList extends ListProps {
 }
 
 /**
- * `lesson`'s list at `view`'s position as Explore lists it, which `line` reaches, for the
+ * `lesson`'s list at `view`'s position as Explore lists it, for the
  * `learner` (whose moves it calls "Your") against `opponent`, with
- * Stockfish's `verdicts` on its rows (`useRowVerdicts`). `lesson` is as the
- * lesson screen plays it, with the other openings' first moves
- * (`withOpenings`). `played`, the move a reviewed game played there, is
+ * Stockfish's `verdicts` on its rows (`useRowVerdicts`). `lesson` is the one the
+ * lesson screen shows there (`shownLesson`). `played`, the move a reviewed game played there, is
  * marked, and listed with the common rows even where rare (`guidance`).
- * `picking`: the moves there pick the opening (`isPicking`). `steps` and
+ * `picking`: the moves there pick the opening (`PathStep.picking`). `steps` and
  * `stepRows` are what the moves do for the opportunities (`useListSteps`):
  * past the guide's moves only those rows list, and undefined where none do;
  * their chances count the games of `person` first.
@@ -164,7 +163,6 @@ export function guideList({
   lesson,
   index,
   view,
-  line,
   learner,
   opponent,
   picking,
@@ -179,7 +177,6 @@ export function guideList({
   readonly lesson: Lesson;
   readonly index: LessonIndex;
   readonly view: LessonView;
-  readonly line: readonly Uci[];
   readonly learner: Color;
   readonly opponent: Opponent;
   readonly picking: boolean;
@@ -200,14 +197,14 @@ export function guideList({
       steps,
       stepRows,
     }),
-    words: candidateWords({ lesson, index, view, line, learner, picking }),
+    words: candidateWords({ lesson, index, view, learner, picking }),
     stepsHeading: TRAPS_HEADING,
     lesson,
     learner,
     opponent,
     view,
     person,
-    marks: listMarks({ lesson, index, line, progress, view, picking }),
+    marks: listMarks({ lesson, index, progress, view, picking }),
   });
   return list && { ...list, played };
 }

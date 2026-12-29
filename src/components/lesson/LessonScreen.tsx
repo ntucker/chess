@@ -19,6 +19,8 @@ import { useLongWait } from '@/components/useLongWait';
 import { useNavigating } from '@/components/navigation';
 import { usePages } from '@/components/usePages';
 import { NewVersionError } from '@/files/newVersion';
+import { needsOf } from '@/lesson/guides';
+import { openingAt } from '@/lesson/openings';
 import { isLessonId, LessonIndexContext, useLoadedGuides } from '@/resources/lesson';
 import { getProgress } from '@/resources/progress';
 import type { OpeningsParams } from '@/review/address';
@@ -90,7 +92,7 @@ export function LessonPage({
  * reopens it and the browser's Back returns to the start.
  */
 function Openings({ at, entry }: { readonly at: Address; readonly entry?: string }) {
-  const { store, guiding, lesson, side, playAs, pending, pendingMove, played, settingParams } =
+  const { store, path, side, playAs, pending, pendingMove, played, settingParams } =
     useOpeningsGame(at, entry);
   // A navigation in a transition (the browser's Back or Forward) keeps the page
   // up while the next one loads its lesson: a long one says so too. It changes
@@ -101,10 +103,11 @@ function Openings({ at, entry }: { readonly at: Address; readonly entry?: string
   const loading = useLongWait(pending || navigating);
   // A failed lesson clears once the page needs others (Back to the start).
   // A `key` would remount the page and lose the game, so the boundary resets.
-  const needed = guiding.guides.map(({ id }) => id).join(' ');
+  const needed = needsOf(path);
   const resetOnLessons = useMemo(() => resetListener(needed), [needed]);
   const index = use(LessonIndexContext);
   const [game] = store;
+  const opening = openingAt(path, game.ply);
   return (
     <AsyncBoundary
       // Untitled: React renders this fallback, uncommitted, whenever a lesson
@@ -112,7 +115,7 @@ function Openings({ at, entry }: { readonly at: Address; readonly entry?: string
       fallback={
         <LessonLoading
           untitled
-          eyebrow={lesson && index[lesson].title}
+          eyebrow={opening && index[opening].title}
           still={{ moves: game.moves.slice(0, game.ply), orientation: side }}
         />
       }
@@ -120,7 +123,7 @@ function Openings({ at, entry }: { readonly at: Address; readonly entry?: string
       listen={resetOnLessons}
     >
       <LessonScreen
-        guiding={guiding}
+        path={path}
         opportunity={at.opportunity}
         side={side}
         onPlayAs={playAs}
@@ -135,22 +138,21 @@ function Openings({ at, entry }: { readonly at: Address; readonly entry?: string
 }
 
 /**
- * The lesson the game is in (`guiding`) played on the board, in Explore or
- * Practice, or before one is picked, the openings of `side` alone. It loads
- * every lesson the game goes through, since each labels the moves played in
- * it. It asks which layout the panel takes (`useLayout`), as only a screen
+ * The lesson the game is in played on the board, in Explore or Practice, or
+ * where one is picked, the openings of `side` alone. It loads what the guides
+ * along the game's `path` need, since each labels the moves played in it. It asks which layout the panel takes (`useLayout`), as only a screen
  * may: the frame around it, which pre-renders, takes its parts from narrow.css.
  */
 function LessonScreen({
-  guiding: { guides, at },
+  path,
   onPlayAs,
   ...input
-}: Omit<LessonScreenInput, 'guides' | 'at'> & Pick<ReturnType<typeof useOpeningsGame>, 'guiding'>) {
+}: Omit<LessonScreenInput, 'guides'> & Pick<ReturnType<typeof useOpeningsGame>, 'path'>) {
   const phone = useLayout() === 'phone';
   // The progress loads beside the lesson, rather than once it has loaded.
   useFetch(getProgress);
-  const loaded = useLoadedGuides(guides);
-  const model = useLessonScreen({ guides: loaded, at, onPlayAs, ...input });
+  const guides = useLoadedGuides(path);
+  const model = useLessonScreen({ guides, onPlayAs, ...input });
   // The settings sheet, from a phone's header or a wide page's bar, and a phone's pages under the board.
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Where the player's bar has no room for the mode, the settings hold it.

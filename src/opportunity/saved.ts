@@ -12,10 +12,10 @@ import { Chess } from 'chessops/chess';
 import { INITIAL_FEN } from 'chessops/fen';
 
 import { isObject, parseStoredObject } from '@/context/storage';
-import { type Color, lastStep, playMove } from '@/game/replay';
+import { lastStep, playMove } from '@/game/replay';
 import { cached, latest } from '@/lesson/cache';
 import { findPlays, thousandths, writeFinds } from '@/lesson/finds';
-import type { LessonStretch } from '@/lesson/guides';
+import type { GameGuides } from '@/lesson/guides';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import {
   type GuideLine,
@@ -27,7 +27,6 @@ import {
   outlineOf,
   walkedLines,
 } from '@/lesson/opportunityGuide';
-import { type LessonIndex, openingsLesson, withOpenings } from '@/lesson/openings';
 import { guideMove } from '@/lesson/select';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { isMaiaRating } from '@/maia/ratings';
@@ -545,40 +544,25 @@ const sourceOrder = (source: ReplySource) =>
   SOURCES.indexOf(source.from) * 10_000 + (source.from === 'lichess' ? source.band : source.rating);
 const SOURCES: readonly ReplySource['from'][] = ['person', 'lichess', 'maia'];
 
-/** What `playedGuides` makes of each lesson: marked by the learner's set-ups, then with the openings it is picked among. */
+/** Each lesson with the learner's saved set-ups marked in it (`playedGuides`). */
 const marked = new WeakMap<Lesson, { input: readonly SavedSetup[]; value: Lesson }>();
-const picked = new WeakMap<Lesson, { input: LessonIndex; value: Lesson }>();
-
-/** A guide a game goes through, its `lesson` as its screen plays it (`playedGuides`). */
-export interface PlayedStretch extends LessonStretch {
-  /** The lesson as its file has it, or the openings before one is picked. */
-  readonly shipped: Lesson;
-}
 
 /**
- * The guides a game of `side`'s is in from its start, each as its screen
- * plays it: with the mistakes the learner's saved set-ups measured
- * (`withSavedSetups`), and where the game is in it from the start, with the
- * first moves of the openings it is picked among (`withOpenings`). One the
- * game gets to later keeps its own counts there, which say what is played
- * most. The openings (`openingsLesson`) come first where the game starts in
- * none of `guides`. The lesson screen and the review list its moves alike. A
- * lesson is the same object while what the learner saved in it and `index`
- * stay, since what is worked out of a lesson is kept by lesson.
+ * `guides` as the board plays them: each lesson with the mistakes the learner's
+ * saved set-ups measured (`withSavedSetups`). The lesson screen and the review
+ * list its moves alike. A lesson is the same object while what the learner saved
+ * in it stays, since what is worked out of a lesson is kept by lesson.
  */
 export const playedGuides = (
-  guides: readonly LessonStretch[],
+  guides: GameGuides,
   savedIn: (id: string) => readonly SavedSetup[],
-  index: LessonIndex,
-  side: Color,
-): readonly PlayedStretch[] => {
-  const played = guides.map(({ lesson: shipped, ply }) => {
-    const saved = savedIn(shipped.id);
-    const own = latest(marked, shipped, saved, () => withSavedSetups(shipped, saved));
-    const lesson = ply > 0 ? own : latest(picked, own, index, () => withOpenings(own, index));
-    return { lesson, shipped, ply };
-  });
-  if (guides[0]?.ply === 0) return played;
-  const openings = openingsLesson(index, side);
-  return [{ lesson: openings, shipped: openings, ply: 0 }, ...played];
-};
+): GameGuides => ({
+  ...guides,
+  lessons: Object.fromEntries(
+    Object.values(guides.lessons).flatMap((lesson) => {
+      if (!lesson) return [];
+      const saved = savedIn(lesson.id);
+      return [[lesson.id, latest(marked, lesson, saved, () => withSavedSetups(lesson, saved))]];
+    }),
+  ),
+});

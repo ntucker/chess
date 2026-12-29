@@ -8,11 +8,10 @@ import type { FinalAnalysis } from '@/evaluation/evaluation';
 import { clampPly } from '@/game/game';
 import { type Color, dropMove, placeDrop, type Ply } from '@/game/replay';
 import { guideList } from '@/lesson/guideList';
-import type { LessonStretch } from '@/lesson/guides';
+import { type GameGuides, lessonsAlong, shownLesson } from '@/lesson/guides';
 import { shownRows, verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { sideMarks } from '@/lesson/marks';
-import { type GuideStretch, isPicking } from '@/lesson/openings';
 import { type Candidate, opponentBand } from '@/lesson/select';
 import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
@@ -53,9 +52,6 @@ import { judgingGuides } from './theory';
 /** The review judges with Stockfish lite whatever the settings say, as lessons do. */
 export const REVIEW_ENGINE = 'stockfish';
 
-/** No guides, the same each render. */
-const NO_GUIDES: readonly GuideStretch<LessonId>[] = [];
-
 /** No rows to judge, the same each render. */
 const NO_ROWS: readonly Candidate[] = [];
 
@@ -67,12 +63,11 @@ interface ReviewOf {
   readonly learner: Color;
   /**
    * The guides the game is compared with (`theory`), those it goes through
-   * (`judgingGuides`), loaded: the same array while they stay.
+   * (`judgingGuides`), loaded: the same object while they stay.
    * Their moves as the lesson screen plays them (`playedGuides`: with the
-   * learner's saved set-ups and the first moves of the other openings a
-   * lesson was picked among) are book, never searched.
+   * learner's saved set-ups) are book, never searched.
    */
-  readonly guides: readonly LessonStretch[];
+  readonly guides: GameGuides;
   /**
    * The lesson the address names, by id. Where the learner left the guide of
    * another, which the game's moves alone say it was in, is a moment to retry
@@ -131,24 +126,29 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
 
   const index = use(LessonIndexContext);
   const savedIn = useSavedIn();
-  // Each lesson as the game played it, as its screen plays it, after the openings where it began
-  // in none of them. A game in no guide has nothing to compare with.
-  const asPlayed = useMemo(
-    () => (guides.length ? playedGuides(guides, savedIn, index, guides[0].lesson.side) : []),
-    [guides, savedIn, index],
-  );
+  // Each lesson as its screen plays it.
+  const asPlayed = useMemo(() => playedGuides(guides, savedIn), [guides, savedIn]);
   // The same for the side line offered, which can get to a guide the game never does. While its
-  // lessons load, if they fail to, or if it gets to no guide, `shownReview` uses the game's.
+  // lessons load, or if they fail to, the game's speak alone.
   const offered = offeredLine(screen);
   const sideMoves = offered && sideLineOf(moves, ply, offered).moves;
   const judging = useMemo(
-    () => (sideMoves ? judgingGuides(index, learner, named, moves, sideMoves) : NO_GUIDES),
+    () => sideMoves && judgingGuides(index, learner, named, moves, sideMoves),
     [index, learner, named, moves, sideMoves],
   );
-  const sideGuides = useGuidesOnceLoaded(judging);
+  const loadedAside = useGuidesOnceLoaded(judging);
+  const sideGuides = useMemo(
+    () =>
+      loadedAside && {
+        ...loadedAside,
+        lessons: { ...guides.lessons, ...loadedAside.lessons },
+        shared: loadedAside.shared ?? guides.shared,
+      },
+    [loadedAside, guides],
+  );
   const asTried = useMemo(
-    () => sideGuides && playedGuides(sideGuides, savedIn, index, sideGuides[0].lesson.side),
-    [sideGuides, savedIn, index],
+    () => sideGuides && playedGuides(sideGuides, savedIn),
+    [sideGuides, savedIn],
   );
   // Read from the device, as the lesson's list reads it.
   const progress = useSuspense(getProgress);
@@ -157,7 +157,7 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     analysis: (line) => storedAnalyses(ctrl, REVIEW_ENGINE, [line], state)[0],
     error: (line) => analysisError(ctrl, REVIEW_ENGINE, line, state),
   };
-  const { view, judged, stepped, playedIn, tryLines, hiding, boardMove } = shownReview({
+  const { view, judged, stepped, tryLines, hiding, boardMove } = shownReview({
     moves,
     learner,
     practice,
@@ -168,6 +168,12 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     searches,
   });
   const { moment } = view;
+  // The guide the move stepped to was played in, as its screen plays it and as shipped.
+  const [listed, shippedGuides] =
+    asTried && sideGuides && stepped.line === judged.side
+      ? [asTried, sideGuides]
+      : [asPlayed, guides];
+  const shipped = shownLesson(shippedGuides, Math.max(stepped.ply - 1, 0));
 
   // The same set until the positions change, though each analysis that lands lists them again.
   const hiddenKeys = [...hiding.positions.keys()].join('\n');
@@ -181,10 +187,9 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     plies: stepped.line.plies,
     ply: stepped.ply,
     before: stepped.line.final[stepped.ply - 1],
-    lesson: view.hidden ? undefined : playedIn?.lesson,
-    from: playedIn?.ply,
-    shipped: playedIn?.shipped,
-    saved: savedIn(playedIn?.shipped.id),
+    guides: view.hidden ? undefined : listed,
+    shipped,
+    saved: savedIn(shipped.id),
     learner,
     withheld,
     progress,
@@ -346,15 +351,15 @@ export type Review = ReturnType<typeof useReview>;
  * opportunities of the `shipped` lesson and the learner's `saved` set-ups
  * (`useListSteps`; the set-up finder runs only in the lesson, so its unsaved
  * finds are left out), and marked by the learner's `progress` in every lesson
- * of its side, its rare rows shown where it lists the position `rareAt`. None at the start, without a
- * `lesson` (as the lesson screen plays it: `playedGuides`), or where the
- * guide lists nothing. It says nothing yet of a move that leads to one of the
+ * of its side, its rare rows shown where it lists the position `rareAt`. The
+ * guide is the one of `guides`, as the lesson screen plays them
+ * (`playedGuides`), shown there (`shownLesson`). None at the start, without
+ * `guides`, or where the guide lists nothing. It says nothing yet of a move that leads to one of the
  * `withheld` positions (`useListSteps`).
  * With it, the `searches` its rows need first (`verdictSearch`).
  */
 function useGuideList({
-  lesson,
-  from,
+  guides,
   shipped,
   saved,
   moves,
@@ -366,10 +371,8 @@ function useGuideList({
   progress,
   rareAt,
 }: {
-  readonly lesson?: Lesson;
-  /** The ply the game came into the lesson at (`LessonStretch`). */
-  readonly from?: number;
-  readonly shipped?: Lesson;
+  readonly guides?: GameGuides;
+  readonly shipped: Lesson;
   readonly saved: readonly SavedSetup[];
   readonly moves: readonly Uci[];
   readonly plies: readonly Ply[];
@@ -383,21 +386,20 @@ function useGuideList({
   const index = use(LessonIndexContext);
   const settings = useSettings();
   const { opponent } = settings;
-  // The person played against is no rival of the other side's lesson: its rivals are the learner.
-  const profile = useProfile(lesson?.side === learner ? settings.profile : undefined);
   // The position the move was played in, `plies[at]`, and the moves to it.
   const at = Math.max(ply - 1, 0);
+  const lesson = guides && shownLesson(guides, at);
+  // The person played against is no rival of the other side's lesson: its rivals are the learner.
+  const profile = useProfile(lesson?.side === learner ? settings.profile : undefined);
   const line = useMemo(() => moves.slice(0, at), [moves, at]);
-  const view = useMemo(
-    () =>
-      lesson && ply > 0
-        ? lessonView({ lesson, from, line, ply: line.length, opponent, profile })
-        : undefined,
-    [lesson, from, ply, line, opponent, profile],
-  );
-  const picking = !!lesson && isPicking(index, lesson.side, line);
-  const counted = shipped && profile ? personLesson(shipped, profile.games) : shipped;
-  const sources = useStepSources(counted, counted && opponentBand(counted, opponent), saved);
+  const view = useMemo(() => {
+    if (!guides || !lesson || ply === 0) return undefined;
+    const lessons = lessonsAlong(guides, lesson, line, at);
+    return lessonView({ lesson, lessons, line, ply: at, opponent, profile });
+  }, [guides, lesson, ply, line, at, opponent, profile]);
+  const picking = !!guides?.path.at[at].picking;
+  const counted = profile ? personLesson(shipped, profile.games) : shipped;
+  const sources = useStepSources(counted, opponentBand(counted, opponent), saved);
   const { steps, stepRows } = useListSteps({
     view,
     line,
@@ -422,7 +424,6 @@ function useGuideList({
             lesson,
             index,
             view,
-            line,
             learner,
             opponent,
             picking,
@@ -439,7 +440,6 @@ function useGuideList({
       lesson,
       view,
       index,
-      line,
       learner,
       opponent,
       picking,

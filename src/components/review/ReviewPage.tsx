@@ -16,8 +16,9 @@ import { NewVersionError } from '@/files/newVersion';
 import { type Color, colorName, fenAfter, opposite } from '@/game/replay';
 import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
 import type { LessonMode } from '@/lesson/guidance';
+import { homeLesson } from '@/lesson/guides';
 import type { Uci } from '@/lesson/lesson';
-import { type GuideStretch, lessonHref } from '@/lesson/openings';
+import { type GuidePath, latestOpening, lessonHref } from '@/lesson/openings';
 import { isLessonId, LessonIndexContext, type LessonId, useLoadedGuides } from '@/resources/lesson';
 import {
   addressMoves,
@@ -78,8 +79,8 @@ function AddressedReview(address: ReviewAddress) {
   }
   const played = addressMoves(moves);
   if (!played.length) return <ReviewMissing message={NO_GAME} lesson={lesson} />;
-  const guides = judgingGuides(index, side, lesson, played);
-  const guide = guides.at(-1)?.id;
+  const path = judgingGuides(index, side, lesson, played);
+  const guide = path.named ?? latestOpening(path);
   return (
     <AsyncBoundary
       // A review opens at the start (`startReview`).
@@ -92,7 +93,7 @@ function AddressedReview(address: ReviewAddress) {
         moves={played}
         learner={side}
         lesson={lesson}
-        guides={guides}
+        path={path}
         opensAt={addressPly(ply)}
         mode={addressMode(address)}
         {...addressOrigin(address)}
@@ -107,7 +108,7 @@ function ReviewScreen({
   moves,
   learner,
   lesson,
-  guides,
+  path,
   opensAt,
   mode,
   players,
@@ -118,7 +119,7 @@ function ReviewScreen({
   readonly learner: Color;
   readonly lesson?: LessonId;
   /** The guides the review judges by (`judgingGuides`). */
-  readonly guides: readonly GuideStretch<LessonId>[];
+  readonly path: GuidePath<LessonId>;
   /** The move the review opens at (`?ply=`, a shared link's); the start without one. */
   readonly opensAt?: number;
   /** The lesson's mode the game was played in (`?mode=`): only Practice's review hides each mistake's answer for a retry. */
@@ -130,11 +131,11 @@ function ReviewScreen({
   /** How it ended there, when the board doesn't show it (`summaryHeadline`). */
   readonly ended?: PgnResult;
 }) {
-  const loaded = useLoadedGuides(guides);
+  const guides = useLoadedGuides(path);
   const review = useReview({
     moves,
     learner,
-    guides: loaded,
+    guides,
     named: lesson,
     opensAt,
     practice: mode === 'practice',
@@ -151,7 +152,7 @@ function ReviewScreen({
   const [room, setRoom] = useState(Infinity);
   const named = accuracyNamed(room, useFontScale());
   const scoresheetShown = page === 'scoresheet';
-  const { place, eyebrow } = reviewNames(loaded.at(-1)?.lesson.title);
+  const { place, eyebrow } = reviewNames(homeLesson(guides, moves.length)?.title);
   const share = reviewHref(moves, learner, lesson, {
     ply,
     mode,

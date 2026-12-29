@@ -5,17 +5,18 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
+import { guideAlone } from '@/lesson/guides';
 import type { Lesson, PositionKey } from '@/lesson/lesson';
 import {
   ADVANCE,
   readShippedLesson,
   SAMPLE,
-  throughout,
   uci,
   uciLine,
   WITH_RARE,
 } from '@/lesson/lesson.fixture';
 import { lineKeys } from '@/lesson/select';
+import { guidesThrough } from '@/lesson/openings.fixture';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import type { SavedSetup } from '@/opportunity/saved';
 import { AnalysisManager, movesSearch } from '@/resources/analysis';
@@ -68,7 +69,10 @@ function Reviewed({
   readonly learner?: 'white' | 'black';
 }) {
   controllers.push(useController());
-  const guides = useMemo(() => throughout(lesson), [lesson]);
+  const guides = useMemo(
+    () => (lesson ? guideAlone(lesson, props.moves) : guidesThrough({}, 'black', props.moves, [])),
+    [lesson, props.moves],
+  );
   const named = guessed ? undefined : (lesson?.id as LessonId | undefined);
   reviews.push(useReview({ practice: true, learner: 'black', guides, named, ...props }));
   return null;

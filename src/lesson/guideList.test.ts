@@ -33,7 +33,6 @@ const guideListAt = (
     lesson,
     index,
     view: viewAt(line, lesson),
-    line,
     learner,
     opponent: 1500,
     picking: false,
@@ -156,7 +155,6 @@ describe('guideList', () => {
       lesson: SAMPLE,
       index,
       view,
-      line: ADVANCE_LINE,
       learner: SAMPLE.side,
       picking: false,
     });
@@ -179,7 +177,6 @@ describe('listProps', () => {
       lesson: SAMPLE,
       index,
       view,
-      line,
       learner: SAMPLE.side,
       picking: false,
     });
