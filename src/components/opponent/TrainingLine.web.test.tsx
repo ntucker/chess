@@ -403,8 +403,7 @@ describe('TrainingLine', () => {
     let list = () => {};
     mockListing = new Promise((resolve) => (list = resolve));
     await show(NED);
-    await press('Train on this player');
-    expect(mockTunings).toHaveLength(0);
+    expect(isDisabled('Train on this player')).toBe(true);
     list();
     await settled();
     await press('Train on this player');

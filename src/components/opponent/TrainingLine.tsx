@@ -45,12 +45,12 @@ function Trained({
 }) {
   const ctrl = useController();
   const { name, accounts } = person;
-  const { data, error } = useDLE(getTraining, person);
+  const { data } = useDLE(getTraining, person);
   const trained = data?.trained;
   const fresh = trained ? newGames(accounts, trained).length : 0;
   const whyNot =
     whyWait(person, waitsFor) ??
-    (data || error ? undefined : `Looks for what was learned from ${name}'s games before.`) ??
+    (data ? undefined : `Looks for what was learned from ${name}'s games before.`) ??
     (trained && !fresh ? `It has learned from all of ${name}'s newest games.` : undefined);
   return (
     <View>
