@@ -20,9 +20,10 @@ names Nathaniel. "First guide" means the index's order with branches last (`host
   the other guides, those that recommend a move of their own come first, and of those the one with
   the fewest rows.
 - **Opponent's turn.** A reply is shared where several guides list it. Each group has the most
-  played first. A move no guide has comes last of all, unless a chosen person plays it, or is guessed
-  to, more than any the guides have: then it leads the list. The order is for display only: the
-  reply the opponent plays and the one marked as the main one go by how often each is played.
+  played first. A move no guide has comes last of all, unless a chosen person's own
+  order (most played or likeliest first, the newer on a tie) has it before every move the guides
+  have: then it leads the list. The order is for display only: the reply the opponent plays and the
+  one marked as the main one go by how often each is played.
 - **Shares.** A list never mixes two guides' estimates, since they can differ for one move (#543).
 - **Notes** come from every guide that has the move or the position, under its name where more than
   one speaks.
