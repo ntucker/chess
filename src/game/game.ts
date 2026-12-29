@@ -13,8 +13,19 @@ export interface GameOpponent {
   readonly id: string;
   /** Who the moves it plays are credited to, as the screens name it: "Patricia". */
   readonly name: string;
-  /** The opponent's move (UCI) after `line`, the moves so far. */
-  reply(line: readonly string[]): Promise<string>;
+  /** The opponent's move after `line`, the moves so far. */
+  reply(line: readonly string[]): Promise<Reply>;
+}
+
+/** An opponent's move (UCI), saying so where it is only a guess at what the person it plays as would play. */
+export type Reply = string | { readonly uci: string; readonly guessed: true };
+
+/** Who played a move. */
+interface Mover {
+  /** The opponent's name (`GameOpponent.name`). */
+  readonly name: string;
+  /** It was a guess (`Reply`). */
+  readonly guessed?: boolean;
 }
 
 export interface GameState {
@@ -25,13 +36,13 @@ export interface GameState {
    */
   readonly moves: readonly string[];
   /**
-   * Who played each of `moves`, whichever side, by the opponent's name
-   * (`GameOpponent.name`): `playedBy[n]` played `moves[n]`. Undefined for a
+   * Which opponent played each of `moves`, whichever side:
+   * `playedBy[n]` played `moves[n]`. Undefined for a
    * move no opponent answered with: the player's, or one the game started
    * having played. The opponent can change mid-game, so a move keeps the
    * name of the one that played it.
    */
-  readonly playedBy: readonly (string | undefined)[];
+  readonly playedBy: readonly (Mover | undefined)[];
   /** How many of `moves` the board shows: `moves.length` is the latest. */
   readonly ply: number;
   /** The opponent (by id) didn't answer `moves`. Any change to `moves` clears it. */
@@ -55,8 +66,8 @@ export type GameAction =
   | { readonly type: 'newGame'; readonly moves?: readonly string[]; readonly ply?: number }
   /** A move from the shown position; moves after it are dropped. */
   | { readonly type: 'move'; readonly uci: string }
-  /** The opponent's move, by `name` (`GameOpponent.name`). */
-  | ({ readonly type: 'reply'; readonly uci: string; readonly name: string } & Answer)
+  /** The opponent's move. */
+  | ({ readonly type: 'reply'; readonly uci: string } & Mover & Answer)
   | ({ readonly type: 'failed'; readonly error: Error } & Answer)
   /** Asks the opponent that failed again. */
   | { readonly type: 'retry' }
@@ -103,7 +114,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const moves = [...state.moves, uci];
       return {
         moves,
-        playedBy: [...state.playedBy, action.name],
+        playedBy: [...state.playedBy, { name: action.name, guessed: action.guessed }],
         // Follow the reply only if the player was looking at the latest move.
         ply: state.ply === state.moves.length ? moves.length : state.ply,
       };

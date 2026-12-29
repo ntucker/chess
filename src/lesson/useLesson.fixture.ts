@@ -44,7 +44,6 @@ export const dataClient = (controller: () => object) => ({
   useSuspense: () => ({}),
   // Nothing loaded: no lichess account, so the finder reads Maia.
   useDLE: () => ({ data: undefined, loading: false, error: undefined }),
-  useQuery: () => undefined,
 });
 
 export const settingsProvider = (settings: () => Settings) => ({ useSettings: settings });

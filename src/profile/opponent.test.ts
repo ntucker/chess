@@ -8,7 +8,7 @@ import { leastMet, pastTheirGames, profileOpponent } from './opponent';
 import type { ProfileGame } from './profile';
 import { game, profileOf } from './profile.fixture';
 
-function engine(uci = 'h2h3') {
+function engine(uci = 'a7a6') {
   const reply = jest.fn(async (_line: readonly string[]) => uci);
   return { id: 'engine', name: 'Engine', reply } satisfies GameOpponent;
 }
@@ -60,7 +60,7 @@ describe('profileOpponent', () => {
     expect(await ned.reply(E4)).toBe('c7c5');
     expect(await ned.reply(uciLine('e4', 'c5', 'Nf3'))).toBe('e7e6');
     expect(beyond.reply).not.toHaveBeenCalled();
-    expect(await ned.reply(uciLine('d4'))).toBe('h2h3');
+    expect(await ned.reply(uciLine('d4'))).toBe('a7a6');
   });
 
   it('passes over a move that repeats the position while they played another', async () => {
@@ -88,7 +88,7 @@ describe('profileOpponent', () => {
     expect(await run(first)).toBe('c7c5');
     expect(await run([...E4])).toBe('e7e5');
     expect(await run([...E4])).toBe('c7c5');
-    expect(await run(uciLine('d4'))).toBe('h2h3');
+    expect(await run(uciLine('d4'))).toBe('a7a6');
   });
 
   it('meets each of their moves, also where two of them lead to one position', async () => {
@@ -114,16 +114,30 @@ describe('profileOpponent', () => {
     const ned = profileOf(game('black', 'e4', 'c5'));
     const guess = async () => [{ uci: 'd7d5' }, { uci: 'g8f6' }];
     const D4 = uciLine('d4');
+    const d5 = { uci: 'd7d5', guessed: true };
     expect(await profileOpponent(ned, guess, engine()).reply(E4)).toBe('c7c5');
-    expect(await profileOpponent(ned, guess, engine()).reply(D4)).toBe('d7d5');
+    expect(await profileOpponent(ned, guess, engine()).reply(D4)).toEqual(d5);
     const pick = leastMet()(ned);
     const run = () => profileOpponent(ned, guess, engine(), pick).reply([...D4]);
-    expect([await run(), await run(), await run()]).toEqual(['d7d5', 'g8f6', 'd7d5']);
+    const Nf6 = { uci: 'g8f6', guessed: true };
+    expect([await run(), await run(), await run()]).toEqual([d5, Nf6, d5]);
+  });
+
+  it('asked the same again in practice, forgets a pick that is no longer among their moves', async () => {
+    const pick = leastMet()(profileOf());
+    const D4 = uciLine('d4');
+    const guess = async () => [{ uci: 'd7d5' }];
+    const reply = (games: ProfileGame[], guessing = guess) =>
+      profileOpponent(profileOf(...games), guessing, engine(), pick).reply(D4);
+    expect(await reply([])).toEqual({ uci: 'd7d5', guessed: true });
+    expect(await reply([], none)).toBe('a7a6');
+    // Their games came meanwhile.
+    expect(await reply([game('black', 'd4', 'Nf6')])).toBe('g8f6');
   });
 
   it('leaves the move to the engine where the guess fails', async () => {
     const guess = () => Promise.reject(new Error('no network'));
-    expect(await profileOpponent(profileOf(), guess, engine()).reply(E4)).toBe('h2h3');
+    expect(await profileOpponent(profileOf(), guess, engine()).reply(E4)).toBe('a7a6');
   });
 
   it('is asked again as Practice starts, which picks another way', () => {

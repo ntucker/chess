@@ -7,7 +7,7 @@ import type { EvaluationEngine } from '@/evaluation/evaluation';
 
 import { failure, type GameAction, type GameOpponent, type GameState } from './game';
 import { captures } from './material';
-import { analyze, type Color, colorName, opposite, replay, toUci } from './replay';
+import { analyze, type Color, colorName, moverAt, opposite, replay, toUci } from './replay';
 
 /** The least time the opponent takes to reply, so a fast answer reads as a reply, not a reflex. */
 const THINKING_MS = 400;
@@ -71,11 +71,12 @@ export function useGame(
     const answer = { after, opponent: opponent.id };
     let action: GameAction;
     try {
-      const [uci] = await Promise.all([
+      const [reply] = await Promise.all([
         opponent.reply(after),
         new Promise((resolve) => setTimeout(resolve, THINKING_MS)),
       ]);
-      action = { type: 'reply', uci, name: opponent.name, ...answer };
+      const move = typeof reply === 'string' ? { uci: reply } : reply;
+      action = { type: 'reply', name: opponent.name, ...move, ...answer };
     } catch (cause) {
       const error = cause instanceof Error ? cause : new Error(String(cause));
       action = { type: 'failed', error, ...answer };
@@ -110,7 +111,9 @@ export function useGame(
      * since; else its side, "Black", for a move the player made or the game
      * started with.
      */
-    lastMover: state.playedBy.at(-1) ?? lastColor,
+    lastMover: state.playedBy.at(-1)?.name ?? lastColor,
+    /** Whether the opponent's last move, up to the one shown, was a guess at what the person it plays as would play. */
+    guessed: !!state.playedBy.findLast((_, at) => at < ply && moverAt(at) !== side)?.guessed,
     ply,
     plies,
     current,

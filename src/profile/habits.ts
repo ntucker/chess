@@ -34,7 +34,8 @@ import {
 
 /**
  * How many of their newest games are read: about 9 positions each, which take
- * a laptop 20 milliseconds a position and a phone some 25 times as long. 100
+ * a laptop 20 milliseconds a position and a phone some 25 times as long (as
+ * Node does without its compiler; not measured on a phone). 100
  * games give four fifths of what 200 add to Maia; 500 would add little more.
  */
 const HABIT_GAMES = process.env.EXPO_OS === 'web' ? 200 : 100;
@@ -88,7 +89,10 @@ export function habitRating({ site, games }: ProfileGames, readAt?: MaiaRating):
   return readAt !== undefined && Math.abs(readAt - now) <= 100 ? readAt : now;
 }
 
-/** A position they moved in, and one of the lines that led there. */
+/**
+ * A position they moved in, and one of the lines that led there: Maia sees the
+ * moves before too, which change little of what it makes of the position.
+ */
 export interface MovedIn {
   /** Its `positionHash`. */
   readonly position: string;
@@ -195,7 +199,8 @@ const readAll = ({ readings }: Habits, games: readonly ProfileGame[]): readonly 
 const dot = (a: Float32Array, b: Float32Array) => a.reduce((sum, v, i) => sum + v * b[i], 0);
 
 function unit(vector: Float32Array): Float32Array {
-  const length = Math.sqrt(dot(vector, vector));
+  // A damaged one can be all 0, which is like nothing.
+  const length = Math.sqrt(dot(vector, vector)) || 1;
   return vector.map((v) => v / length);
 }
 

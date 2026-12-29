@@ -24,7 +24,7 @@ function theirMoves(profile: ProfileGames, side: Color, line: readonly string[],
 /**
  * How `profile` plays `side` after `line`, as `describeOpponent` words
  * it: their own moves, then guesses at them, then `opponent`'s where their
- * games don't say. `guessed` as `useGuessed` tells it.
+ * games don't say. `guessed` as the game tells it (`useGame`).
  */
 export function describePerson(
   profile: ProfileGames,

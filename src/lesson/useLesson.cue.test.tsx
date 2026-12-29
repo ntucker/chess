@@ -156,6 +156,7 @@ describe('useLesson at a cue', () => {
     await play('a6');
     await replyTime();
     expect(lesson().game.moves.at(-1)).toBe('h2h3');
+    expect(lesson().game.guessed).toBe(true);
   });
 
   it('holds nothing at a move off the line: the opponent answers, and the acts end', async () => {

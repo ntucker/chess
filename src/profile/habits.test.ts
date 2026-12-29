@@ -109,8 +109,43 @@ describe('guesses', () => {
     expect(parseHabits(text.replace('"version":"1.', '"version":"0.'))).toBeUndefined();
   });
 
+  it('starts from the geometric mean of the estimates, leaving out what is under a tenth', () => {
+    // With nothing of their own to go by here, the level alone: 0.04 and 0.64 make 0.16.
+    const fair = withReadings(UNREAD, profileOf(game('black', 'c4', 'g6')), 1500, [
+      [at('c4'), { shares: { g7g6: 1 }, fingerprint: pointing(0) }],
+    ]);
+    const alike = positionsLike(fair, profileOf(game('black', 'c4', 'g6')), 'black', pointing(0));
+    const shares = [
+      { e7e5: 0.04, c7c5: 0.95, a7a6: 0.01 },
+      { e7e5: 0.64, c7c5: 0.35, a7a6: 0.01 },
+    ];
+    const [first, second, ...rest] = guesses(alike, shares);
+    expect(first.uci).toBe('c7c5');
+    expect(first.share / second.share).toBeCloseTo(Math.sqrt(0.95 * 0.35) / 0.16, 4);
+    expect(rest).toEqual([]);
+  });
+
+  it('counts a position for a third as much where it is a little less alike', () => {
+    const two = withReadings(UNREAD, ned, 1500, [
+      [at('e4'), { shares: level, fingerprint: pointing(0) }],
+      // At an angle whose cosine is 0.97.
+      [at('d4'), { shares: level, fingerprint: pointing(0, 0.25) }],
+    ]);
+    const weights = positionsLike(two, ned, 'black', pointing(0)).map(({ weight }) => weight);
+    expect(weights).toHaveLength(2);
+    expect(Math.max(...weights)).toBe(1);
+    expect(Math.min(...weights)).toBeCloseTo(1 / 3, 1);
+  });
+
   it('leaves out a damaged reading', () => {
-    const damaged = habitsText({ ...habits, readings: { ...habits.readings, [at('e4')]: 'C' } });
-    expect(Object.keys(parseHabits(damaged)!.readings)).toHaveLength(2);
+    const damaged = (reading: string) =>
+      parseHabits(
+        habitsText({ ...habits, readings: { ...habits.readings, [at('e4')]: reading } }),
+      )!;
+    expect(Object.keys(damaged('C').readings)).toHaveLength(2);
+    // All zeros point nowhere: the others still count.
+    const zeros = damaged(`${'B'.repeat(64)}c7c5 100`);
+    expect(guessAt(pointing(1, 0.1), zeros)[0].uci).toBe('e7e5');
+    expect(positionsLike(zeros, ned, 'black', pointing(0))).toEqual([]);
   });
 });

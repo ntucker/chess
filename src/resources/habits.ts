@@ -1,9 +1,9 @@
 import type { Controller } from '@data-client/react';
-import { useController, useDLE, useQuery } from '@data-client/react';
+import { useController, useDLE } from '@data-client/react';
 import { Endpoint, Entity } from '@data-client/rest';
 
 import { clearStorage, readStorage, remakeableKey, writeStorage } from '@/context/storage';
-import { type Color, moverAt } from '@/game/replay';
+import { moverAt } from '@/game/replay';
 import { type Expectation, maiaExpects } from '@/maia/engine';
 import type { MaiaRating } from '@/maia/ratings';
 import {
@@ -29,6 +29,7 @@ import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
 import { estimateKey, getMaiaShares } from './maia';
+import { changingProfile } from './profileTurn';
 
 /** Where a person's habits are kept (`habitsText`), apart from their games, which are written far more often. */
 const keyOf = (id: ProfileId) => remakeableKey(`habits/${profileKey(id)}`);
@@ -59,7 +60,7 @@ export const getHabits = new Endpoint(async (id: ProfileId) => saved(id), {
   dataExpiryLength: Infinity,
 });
 
-/** Takes `id`'s habits off the device. Their games go first, so that a batch on its way isn't saved (`isKept`). */
+/** Takes `id`'s habits off the device, with their games: a batch on its way isn't saved then (`keep`). */
 export const forgetHabits = (id: ProfileId) => clearStorage(keyOf(id));
 
 /** Whether `id`'s games are on the device: they may have been removed, here or in another tab. */
@@ -67,6 +68,20 @@ const isKept = (id: ProfileId) => !!readStorage(profileStorageKey(id));
 
 /** How many positions are read before they are saved: a phone's 10 seconds of work, lost if the app closes meanwhile. */
 const BATCH = 25;
+
+/** Adds what was `read` to `profile`'s habits on the device, and answers with them; undefined when they were removed. */
+function keep(
+  profile: ProfileGames,
+  rating: MaiaRating,
+  read: readonly (readonly [position: string, Expectation])[],
+): Habits | undefined {
+  if (!isKept(profile)) return undefined;
+  const now = saved(profile);
+  if (!read.length) return now;
+  const habits = withReadings(now, profile, rating, read);
+  writeStorage(keyOf(profile), habitsText(habits));
+  return habits;
+}
 
 /** The positions of `profile`'s games to read next: `next` names the first. */
 interface HabitsBatch {
@@ -85,21 +100,17 @@ interface HabitsBatch {
 const readHabits = new Endpoint(
   ({ profile, rating }: HabitsBatch) =>
     inTurn(keyOf(profile), async () => {
-      const before = saved(profile);
       const read: [string, Expectation][] = [];
-      let habits = before;
+      let habits: Habits | undefined;
       try {
-        for (const { position, line } of unread(profile, before, rating).slice(0, BATCH)) {
+        for (const { position, line } of unread(profile, saved(profile), rating).slice(0, BATCH)) {
           if (!isKept(profile)) break;
           read.push([position, await maiaExpects(rating, line)]);
         }
       } finally {
-        if (read.length && isKept(profile)) {
-          habits = withReadings(before, profile, rating, read);
-          writeStorage(keyOf(profile), habitsText(habits));
-        }
+        habits = await changingProfile(profile, () => keep(profile, rating, read));
       }
-      return isKept(profile) ? [habits] : [];
+      return habits ? [habits] : [];
     }),
   {
     // In a list, since a batch of a person removed meanwhile answers with none.
@@ -138,42 +149,10 @@ function nextBatch(profile: ProfileGames, habits: Habits): HabitsBatch | undefin
   return next && { profile, rating, next: next.position };
 }
 
-/** What names a guess (`HabitGuess`): whose, and the moves played so far, joined by spaces. */
-const guessKey = (id: ProfileId, line: readonly string[]) => ({
-  ...idOf(id),
-  moves: line.join(' '),
-});
-
-/** The moves a person would likely play after a line, as `habitGuesses` worked them out for their reply. */
-export class HabitGuess extends Entity {
-  readonly site: ProfileId['site'] = 'lichess';
-  readonly name: string = '';
-  readonly moves: string = '';
-  readonly guesses: readonly Guess[] = [];
-
-  pk() {
-    return `${profileKey(this)} ${this.moves}`;
-  }
-
-  static key = 'HabitGuess';
-}
-
-/** Whether `profile`'s last move in `line`, where they play `side`, was guessed (`habitGuesses`) this visit. */
-export function useGuessed(
-  profile: ProfileId | undefined,
-  side: Color,
-  line: readonly string[],
-): boolean {
-  const last = line.findLastIndex((_, ply) => moverAt(ply) === side);
-  const asked = profile && last !== -1 ? guessKey(profile, line.slice(0, last)) : null;
-  const guess = useQuery(HabitGuess, asked);
-  return !!guess?.guesses.some(({ uci }) => uci === line[last]);
-}
-
 /**
  * What `profile` would likely play after a line where none of their games is,
  * from their habits as far as they are read; nothing where no position of
- * theirs is like it. The store keeps each answer (`HabitGuess`).
+ * theirs is like it.
  */
 export const habitGuesses =
   (ctrl: Controller, profile: ProfileGames) =>
@@ -186,11 +165,8 @@ export const habitGuesses =
     const alike = positionsLike(habits, profile, moverAt(line.length), fingerprint);
     if (!alike.length) return [];
     const level = await Promise.all(levelRatings(habits.rating).map(estimate));
-    const guessed = guesses(
+    return guesses(
       alike,
       level.map(({ shares }) => shares),
     );
-    const key = guessKey(profile, line);
-    void ctrl.set(HabitGuess, key, { ...key, guesses: guessed });
-    return guessed;
   };

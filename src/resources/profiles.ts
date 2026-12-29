@@ -21,6 +21,7 @@ import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
 import { forgetHabits, PersonHabits } from './habits';
+import { changingProfile } from './profileTurn';
 import { StorageSync } from './storageSync';
 
 /** When the app opened: each visit looks once for a person's newer games (`nextAsk`). */
@@ -50,23 +51,18 @@ const saved = (id: ProfileId) => savedUnder(profileStorageKey(id));
 
 /**
  * Keeps on the device what `change` makes of `id`'s games there now, and
- * answers with it: nobody, when they are not kept and it adds nobody. One
- * change at a time in all tabs, so none writes over another's, or brings back
- * a person another removes.
+ * answers with it: nobody, when they are not kept and it adds nobody.
  */
 const update = (
   id: ProfileId,
   change: (now: ProfileGames | undefined) => ProfileGames | undefined,
 ) =>
-  changing(id, () => {
+  changingProfile(id, () => {
     const now = saved(id);
     const next = change(now);
     if (next && next !== now) writeStorage(profileStorageKey(id), profileText(next));
     return next;
   });
-
-const changing = <T>(id: ProfileId, work: () => T) =>
-  inTurn(`${profileStorageKey(id)} change`, async () => work());
 
 /**
  * `id` with their games on the device: none at first, which starts keeping
@@ -84,7 +80,7 @@ export const getProfile = new Endpoint(
 /** Takes `id`'s games off the device, and what was made of them. */
 export const forgetProfile = new Endpoint(
   async (id: ProfileId) => {
-    await changing(id, () => {
+    await changingProfile(id, () => {
       clearStorage(profileStorageKey(id));
       forgetHabits(id);
     });

@@ -56,12 +56,15 @@ export const profileOpponent = (
     const key = keys.at(-1)!;
     const played = playedAt(profile.games, key);
     // Without a guess, as without Maia's files, the game goes on against the engine.
-    const theirs = played.length ? played : await guess(line).catch(() => []);
+    const guessed = !played.length;
+    const theirs = guessed ? await guess(line).catch(() => []) : played;
     const replies = theirs.map(({ uci }) => ({
       uci,
       next: positionKey(playUnchecked(readPositionKey(key)!, uci)),
     }));
-    return (pick ?? freshReply)(replies, keys, line)?.uci ?? beyond.reply(line);
+    const uci = (pick ?? freshReply)(replies, keys, line)?.uci;
+    if (!uci) return beyond.reply(line);
+    return guessed ? { uci, guessed } : uci;
   },
 });
 
@@ -80,7 +83,7 @@ export function pastTheirGames({ games }: ProfileGames, side: Color, line: reado
  * 1...c5 in 8 games and 1...e5 in 2. The first run meets 1...c5, the second
  * 1...e5, the third 1...c5 again. It remembers while the caller keeps it, each
  * person's moves apart; the same `line` array asked again (a retry) gives the
- * same move.
+ * same move, while it is still among theirs.
  */
 export function leastMet(): (person: ProfileId) => PickReply {
   const picks = new Map<string, PickReply>();
@@ -99,7 +102,7 @@ function leastMetOf(): PickReply {
   const answered = new WeakMap<readonly string[], TheirReply>();
   return (replies, keys, line) => {
     const answer = answered.get(line);
-    if (answer) return answer;
+    if (answer && replies.some(({ uci }) => uci === answer.uci)) return answer;
     const moveKey = ({ uci }: TheirReply) => `${keys.at(-1)} ${uci}`;
     const timesMet = (reply: TheirReply) => met.get(moveKey(reply)) ?? 0;
     // A stable sort, so of two met as often the likeliest comes first.

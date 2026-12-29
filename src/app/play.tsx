@@ -15,10 +15,10 @@ import { BoardColumn, Stage } from '@/components/Stage';
 import { useBackToReview } from '@/components/useBackToReview';
 import { usePlayAddress } from '@/components/usePlayAddress';
 import { type Color, colorName, opposite } from '@/game/replay';
-import { useGame } from '@/game/useGame';
+import { useGame, useShownLine } from '@/game/useGame';
 import { describeOpponent } from '@/opponent/opponent';
 import { profileOpponent } from '@/profile/opponent';
-import { habitGuesses, useGuessed } from '@/resources/habits';
+import { habitGuesses } from '@/resources/habits';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { useProfile } from '@/resources/profiles';
 import { reviewHref } from '@/review/address';
@@ -50,8 +50,8 @@ export default function PlayScreen() {
   );
   const { moves, ply, current, thinking, goto } = game;
   const rivalColor = opposite(playerColor);
-  const guessed = useGuessed(profile, rivalColor, moves);
-  const person = profile && describePerson(profile, rivalColor, moves, opponent, guessed);
+  const shownLine = useShownLine(store);
+  const person = profile && describePerson(profile, rivalColor, shownLine, opponent, game.guessed);
   const { name, lead } = person ?? describeOpponent(opponent);
   // Not `game`, which changes every move, so `newGame` and the header's restart don't either.
   const restart = game.newGame;

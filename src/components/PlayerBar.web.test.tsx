@@ -63,6 +63,23 @@ describe('PlayerBar', () => {
     expect(host.textContent).toContain('Full Stockfish: 42% downloaded');
   });
 
+  it('says something shorter, or nothing, on a narrow page', () => {
+    const shown = () =>
+      Array.from(host.querySelectorAll('[data-narrow$=-only]'), (part) => [
+        part.getAttribute('data-narrow'),
+        part.textContent,
+      ]);
+    show({ detail: 'Guessed moves, then plays like a 1500', narrowDetail: 'Guessed' });
+    expect(shown()).toEqual([
+      ['wide-only', 'Guessed moves, then plays like a 1500'],
+      ['narrow-only', 'Guessed'],
+    ]);
+    show({ narrowDetail: '' });
+    expect(shown()).toEqual([['wide-only', 'Black']]);
+    show({});
+    expect(shown()).toEqual([]);
+  });
+
   it('measures the room of its names and controls together, without what ends the bar', () => {
     const onRoom = jest.fn<(width: number) => void>();
     show({ children: <i data-testid="controls" />, end: <i data-testid="end" />, onRoom });

@@ -8,7 +8,7 @@ import { parseHabits } from '@/profile/habits';
 import { type ProfileGames, profileStorageKey, profileText } from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
 
-import { habitGuesses, useGuessed, useHabitsLoading } from './habits';
+import { habitGuesses, useHabitsLoading } from './habits';
 
 /**
  * Maia's shares: people seldom play 1...b5 anywhere, and the higher their level the more they play 1...e5. To
@@ -30,14 +30,10 @@ let root: Root;
 /** What the loader last had in hand: its store, and why its last batch failed. */
 const controllers: ReturnType<typeof useController>[] = [];
 const failures: (Error | undefined)[] = [];
-/** Whether 1...b5 in 1.Nf3 b5 2.h3 was a guess. */
-const guessed: boolean[] = [];
-const GUESSED = uciLine('Nf3', 'b5', 'h3');
 
 function Loader({ profile }: { readonly profile: ProfileGames }) {
   controllers.push(useController());
   failures.push(useHabitsLoading(profile).error);
-  guessed.push(useGuessed(profile, 'black', GUESSED));
   return null;
 }
 
@@ -93,15 +89,13 @@ it('reads every position they moved in once, batch after batch, and keeps it', a
   expect(mockExpects).toHaveBeenCalledTimes(72);
 });
 
-it('guesses the move they play in positions like a new one, and says it was a guess', async () => {
+it('guesses the move they play in positions like a new one', async () => {
   await load(NED);
-  expect(guessed.at(-1)).toBe(false);
   mockExpects.mockClear();
   const [likeliest] = await guess(NED, 'Nf3');
   expect(likeliest.uci).toBe('b7b5');
   // From their level, 1500, and the levels beside it.
   expect(mockExpects.mock.calls.map(([rating]) => rating)).toEqual([1500, 1400, 1600]);
-  expect(guessed.at(-1)).toBe(true);
 });
 
 it('guesses nothing where nothing tells: before a position is read, as White, or late in a game', async () => {
@@ -133,4 +127,18 @@ it('keeps nothing of a person removed while Maia reads', async () => {
   await load(NED);
   expect(mockExpects).toHaveBeenCalledTimes(1);
   expect(kept()).toBeUndefined();
+});
+
+it('brings nothing back of a person removed and added again while Maia reads', async () => {
+  const read = mockExpects.getMockImplementation()!;
+  for (let i = 0; i < 25; i++) mockExpects.mockImplementationOnce(read);
+  // During the second batch.
+  mockExpects.mockImplementationOnce(async (...asked) => {
+    localStorage.clear();
+    localStorage.setItem(profileStorageKey(NED), profileText(NED));
+    return read(...asked);
+  });
+  await load(NED);
+  // The first batch's are gone.
+  expect(Object.keys(kept()!.readings)).toHaveLength(25);
 });

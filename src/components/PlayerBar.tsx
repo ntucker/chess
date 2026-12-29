@@ -25,8 +25,8 @@ import { Icon } from '@/components/Icon';
 interface Props {
   readonly name: string;
   readonly detail: string;
-  /** Show `detail` on a wide page only: on a narrow one, `detailControl` says enough. */
-  readonly detailWideOnly?: boolean;
+  /** What a narrow page shows for `detail`, if not the same: '' where `detailControl` says enough. */
+  readonly narrowDetail?: string;
   /** A control that ends the detail's line, such as the opponent's strength. */
   readonly detailControl?: ReactNode;
   readonly color: Color;
@@ -76,7 +76,7 @@ const SWAP_ICON = 16;
 export function PlayerBar({
   name,
   detail,
-  detailWideOnly,
+  narrowDetail,
   detailControl,
   color,
   toMove,
@@ -151,10 +151,18 @@ export function PlayerBar({
             </Text>
             <CapturesChip captures={captures} color={color} />
           </View>
-          <View style={[styles.detail, detailWideOnly && styles.controlOnly]}>
-            <Text {...caption} {...part(detailWideOnly && 'wide-only', styles.detailText)}>
+          <View style={[styles.detail, narrowDetail === '' && styles.controlOnly]}>
+            <Text
+              {...caption}
+              {...part(narrowDetail !== undefined && 'wide-only', styles.detailText)}
+            >
               {detail}
             </Text>
+            {narrowDetail ? (
+              <Text {...caption} {...part('narrow-only', styles.detailText)}>
+                {narrowDetail}
+              </Text>
+            ) : null}
             {detailControl}
             {/* The disc's lit ring shows it; screen readers hear it. */}
             {toMove ? <Text style={spokenOnly}>to move</Text> : null}
@@ -329,7 +337,7 @@ const STYLES = narrowStyles((px) => ({
   // name's line's 1, kept far above it, so a short name ("White") stays whole
   // beside a switch at the bar's end.
   detail: { flexDirection: 'row', alignItems: 'baseline', gap: 4, flexShrink: 1000, minWidth: 0 },
-  // Where only its control shows (a narrow page with `detailWideOnly`), it keeps
+  // Where only its control shows (a narrow page with no `narrowDetail`), it keeps
   // its width: the name's line gives way instead, its chip first. A wide page
   // stacks the two lines in a bar tall enough for both, so it changes nothing there.
   controlOnly: { flexShrink: 0 },

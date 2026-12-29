@@ -32,7 +32,7 @@ describe('when the opponent answers', () => {
     const asked = play(e4);
     expect(gameReducer(asked, reply(asked, 'e7e5'))).toEqual({
       moves: ['e2e4', 'e7e5'],
-      playedBy: [undefined, 'Maia'],
+      playedBy: [undefined, { name: 'Maia' }],
       ply: 2,
     });
   });
@@ -83,7 +83,12 @@ describe('who played each move', () => {
   };
 
   it('keeps the opponent that played a move, after another takes over', () => {
-    expect(switched().playedBy).toEqual([undefined, 'Patricia', undefined, 'Maia']);
+    expect(switched().playedBy).toEqual([
+      undefined,
+      { name: 'Patricia' },
+      undefined,
+      { name: 'Maia' },
+    ]);
   });
 
   it('drops the record of the moves a move played earlier replaces', () => {
@@ -91,7 +96,7 @@ describe('who played each move', () => {
       type: 'move',
       uci: 'b1c3',
     });
-    expect(state.playedBy).toEqual([undefined, 'Patricia', undefined]);
+    expect(state.playedBy).toEqual([undefined, { name: 'Patricia' }, undefined]);
   });
 
   it('credits nobody with the moves a game starts having played', () => {
