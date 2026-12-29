@@ -386,6 +386,16 @@ it('keeps a name typed beside the others, until they take it away', async () => 
   expect(keptOf()).toEqual(['profile/lichess/ned']);
 });
 
+it("shows a name's games again long after they looked at another", async () => {
+  await openTyped();
+  await act(async () => button(/^Ned$/)!.click());
+  // Longer than the store keeps what nothing shows.
+  await act(async () => jest.advanceTimersByTimeAsync(11 * 60_000));
+  await act(async () => button(/^Remove Ned/)!.click());
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(button(/^Remove Olga/)).toBeDefined();
+});
+
 it('keeps their account away while they look at another name and take that away too', async () => {
   await openTyped();
   for (const name of [/^Ned$/, /^Remove Ned/, /^Olga$/, /^Remove Olga/]) {

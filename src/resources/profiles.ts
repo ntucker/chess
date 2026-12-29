@@ -57,6 +57,17 @@ export class Profile extends Entity implements ProfileGames {
     return false;
   }
 
+  /**
+   * Kept while nothing shows it, whatever brought it last: `getPerson`, which
+   * keeps its answer for good, would find the account gone and not ask again.
+   */
+  static mergeMetaWithStore(
+    ...[before, now, existing, incoming]: Parameters<typeof Entity.mergeMetaWithStore>
+  ) {
+    const meta = super.mergeMetaWithStore(before, now, existing, incoming);
+    return { ...meta, expiresAt: Infinity };
+  }
+
   static key = 'Profile';
 }
 
@@ -204,19 +215,19 @@ export const forgetProfile = new Endpoint(
 
 /**
  * Asks for `GAMES_STEP` more of `id`'s older games, up to `MOST_GAMES`, which
- * `useProfileLoading` then brings; for nothing once `id` is removed.
+ * `useProfileLoading` then brings. Where another tab took their games off the
+ * device, this one can still show them, and they load again from the newest.
  */
 export const wantMoreGames = new Endpoint(
   async (id: ProfileId) =>
     listOf(
       await update(
         id,
-        (now) =>
-          // Counted on from what was wanted where their games made room (`withoutGames`), since this tab may still show them.
-          now && {
-            ...now,
-            wanted: Math.min(Math.max(now.games.length, now.wanted) + GAMES_STEP, MOST_GAMES),
-          },
+        // Counted on from what was wanted where their games made room (`withoutGames`), since this tab may still show them.
+        (now = newProfile(id)) => ({
+          ...now,
+          wanted: Math.min(Math.max(now.games.length, now.wanted) + GAMES_STEP, MOST_GAMES),
+        }),
       ),
     ),
   { schema: [Profile], sideEffect: true, name: 'wantMoreGames' },
@@ -224,8 +235,9 @@ export const wantMoreGames = new Endpoint(
 
 /**
  * Takes in the games another tab loads, so each tab plays from all of them
- * (`StorageSync`). Of an account it removes, only the habits need to go: the
- * settings, which tabs share too, no longer name them.
+ * (`StorageSync`). Of an account it removes, only the habits need to go. The
+ * settings, which tabs share too, no longer name it; one the learner is still
+ * signed in to stays on show here until it is asked for again (`wantMoreGames`).
  */
 export class ProfilesSync extends StorageSync {
   constructor() {
