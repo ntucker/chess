@@ -61,8 +61,8 @@ export function useProgressMarks({
   }, [ctrl, picking, ended, view.place, walk, lesson.id, key, mode, everyProgress]);
 
   const marks = useMemo(
-    () => listMarks({ lesson, index, progress, view, picking }),
-    [picking, index, progress, lesson, view],
+    () => listMarks({ side: lesson.side, index, progress, view, picking }),
+    [picking, index, progress, lesson.side, view],
   );
 
   return {

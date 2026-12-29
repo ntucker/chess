@@ -11,6 +11,7 @@ import { type Color, keyTurn, opposite, positionKey, readPositionKey } from '@/g
 
 import { cached } from './cache';
 import type {
+  GuidePages,
   Idea,
   Lesson,
   LessonMove,
@@ -55,7 +56,7 @@ export type BoardNote = Note<BoardIdea>;
  * where the erring side is to move, every move.
  */
 export function guideMoves(
-  lesson: Lesson,
+  lesson: GuidePages,
   key: PositionKey,
   punishing: Color,
 ): readonly LessonMove[] {
@@ -79,7 +80,7 @@ export function guideMoves(
  * follows the guide's 6...Qxc1#.
  */
 export function guideOrder(
-  lesson: Lesson,
+  lesson: GuidePages,
   key: PositionKey,
   punishing: Color,
 ): readonly LessonMove[] {
@@ -95,7 +96,7 @@ export function guideOrder(
  * Example: a marked 5.e6? with only 5...fxe6 after it in the guide, and
  * nothing after that, starts the line 5.e6 fxe6.
  */
-export function mistakeLine(lesson: Lesson, key: PositionKey, move: LessonMove): Uci[] {
+export function mistakeLine(lesson: GuidePages, key: PositionKey, move: LessonMove): Uci[] {
   return move.mistake?.line
     ? [move.uci, ...move.mistake.line]
     : guideOrderLine(lesson, key, move.uci);
@@ -108,7 +109,7 @@ export function mistakeLine(lesson: Lesson, key: PositionKey, move: LessonMove):
  * pick, before any illegal move (`uci` included, giving none; the checker
  * reports it), or once it comes back to a position it passed.
  */
-function guideOrderLine(lesson: Lesson, key: PositionKey, uci: Uci): Uci[] {
+function guideOrderLine(lesson: GuidePages, key: PositionKey, uci: Uci): Uci[] {
   const pos = readPositionKey(key)!;
   const punishing = opposite(pos.turn);
   const line: Uci[] = [];
@@ -127,7 +128,7 @@ function guideOrderLine(lesson: Lesson, key: PositionKey, uci: Uci): Uci[] {
 }
 
 /** Whether `line`, from `key`, is the one the guide's choice rule gives, so a mark stores none. */
-export const isGuideOrderLine = (lesson: Lesson, key: PositionKey, line: readonly Uci[]) =>
+export const isGuideOrderLine = (lesson: GuidePages, key: PositionKey, line: readonly Uci[]) =>
   sameLine(guideOrderLine(lesson, key, line[0]), line);
 
 /** A mark's id: the position its move is played in, and the move. */
@@ -169,7 +170,7 @@ const isMarked = (move: LessonMove): move is MarkedMove['move'] => move.mistake 
  * the walk was cut from (`Lesson.walk`); a mark the walk plays keeps the
  * walk's line, the one its run plays and holds the note for.
  */
-function trapAt(shown: Lesson, key: PositionKey, uci: Uci): Trap {
+function trapAt(shown: GuidePages, key: PositionKey, uci: Uci): Trap {
   const lesson = guideMove(shown, key, uci)?.mistake ? shown : (shown.walk?.of ?? shown);
   let byKey = traps.get(lesson);
   if (!byKey) traps.set(lesson, (byKey = new Map()));
@@ -191,7 +192,7 @@ function trapAt(shown: Lesson, key: PositionKey, uci: Uci): Trap {
 }
 
 /** `trapAt` answers by lesson: a lesson never changes, and the screen asks on every render. */
-const traps = new WeakMap<Lesson, Map<string, Trap>>();
+const traps = new WeakMap<GuidePages, Map<string, Trap>>();
 
 /**
  * `note`, checked at `at` (its position, or the position after its move), as
@@ -199,7 +200,7 @@ const traps = new WeakMap<Lesson, Map<string, Trap>>();
  * The same object every time, so the screen can tell notes apart by identity;
  * a note that names none is itself.
  */
-export function boardNote(lesson: Lesson, note: Note, at: PositionKey): BoardNote {
+export function boardNote(lesson: GuidePages, note: Note, at: PositionKey): BoardNote {
   if (!note.ideas?.some(({ type }) => type === 'mistake')) return note as BoardNote;
   let byNote = boardNotes.get(lesson);
   if (!byNote) boardNotes.set(lesson, (byNote = new WeakMap()));
@@ -214,7 +215,7 @@ export function boardNote(lesson: Lesson, note: Note, at: PositionKey): BoardNot
 }
 
 /** `boardNote` answers by lesson and note: a note sits in one place, so it has one `at`. */
-const boardNotes = new WeakMap<Lesson, WeakMap<Note, BoardNote>>();
+const boardNotes = new WeakMap<GuidePages, WeakMap<Note, BoardNote>>();
 
 /**
  * `after` with each mark's line as `before` has it, which a change to the
@@ -222,7 +223,7 @@ const boardNotes = new WeakMap<Lesson, WeakMap<Note, BoardNote>>();
  * guide's choice. Example: a mark whose line followed the only reply then
  * counted keeps it, stored, once another reply turns out more played.
  */
-export function keepMistakeLines(before: Lesson, after: Lesson): Lesson {
+export function keepMistakeLines<L extends GuidePages>(before: L, after: L): L {
   return withLinesOf(after, before);
 }
 
@@ -230,7 +231,7 @@ export function keepMistakeLines(before: Lesson, after: Lesson): Lesson {
  * `lesson` with each mark's line, as `intended` (the same marks on another
  * tree) reads it, stored only where the guide's choice rule doesn't give it.
  */
-export function withLinesOf(lesson: Lesson, intended: Lesson): Lesson {
+export function withLinesOf<L extends GuidePages>(lesson: L, intended: L): L {
   return {
     ...lesson,
     positions: mapMoves(lesson, (move, key) =>
@@ -265,7 +266,7 @@ export function withPlayedLines(lesson: Lesson): Lesson {
  * where the guide's choice rule doesn't give it.
  */
 function fitLine(
-  lesson: Lesson,
+  lesson: GuidePages,
   key: PositionKey,
   move: LessonMove,
   line: readonly Uci[],

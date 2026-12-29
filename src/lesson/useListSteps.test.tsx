@@ -2,13 +2,26 @@ import { expect, it } from '@jest/globals';
 import { act } from 'react';
 import { createRoot } from 'test-renderer';
 
+import type { Opponent } from '@/opponent/opponent';
+
+import { guideAlone } from './guides';
 import { SAMPLE } from './lesson.fixture';
 import { useStepSources } from './useListSteps';
 
 it('never gives the last band’s sources while the new one’s are worked out', async () => {
   const seen: (readonly [band: number, sources: number | undefined])[] = [];
+  const guides = guideAlone(SAMPLE, []);
   function Screen({ band }: { readonly band: number }) {
-    seen.push([band, useStepSources(SAMPLE, band, NO_SAVED)?.band]);
+    const opponent = OPPONENTS[band];
+    const sources = useStepSources({
+      shipped: SAMPLE,
+      guides,
+      ply: 0,
+      person: undefined,
+      opponent,
+      savedIn,
+    });
+    seen.push([band, sources?.[0].band]);
     return null;
   }
   const root = createRoot();
@@ -22,4 +35,7 @@ it('never gives the last band’s sources while the new one’s are worked out',
   ]);
 });
 
+/** An opponent of each band's rating. */
+const OPPONENTS: Readonly<Record<number, Opponent>> = { 0: 1100, 2: 1500 };
 const NO_SAVED: [] = [];
+const savedIn = () => NO_SAVED;

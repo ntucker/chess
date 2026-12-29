@@ -1,16 +1,25 @@
 /**
  * The words of the guide's candidate list at the board's position: its
- * heading, and where each row leads. The lesson screen and the review list
- * the guide's moves alike. Example: after 1.e4 c6 in the Caro-Kann the list
+ * heading, where each row leads, and the guides a row names. The lesson screen and the review list
+ * the guides' moves alike. Example: after 1.e4 c6 in the Caro-Kann the list
  * is "White's likely replies", and 2.Nc3's row leads to "Two Knights". Against
  * a person with games from there, or whose replies are guessed, it is theirs:
  * "ned_example's likely replies".
  */
 import { type Color, colorName, opposite } from '@/game/replay';
 
-import type { Lesson, Uci, VariationId } from './lesson';
+import { goesOnIn } from './guides';
+import type { GuidePages, Lesson, Uci, VariationId } from './lesson';
 import { type LessonIndex, lessonsAfter } from './openings';
-import { type Candidate, captionName, isGuideRow, rowVariation } from './select';
+import {
+  type Candidate,
+  captionName,
+  guideMove,
+  guideMoveVariation,
+  isGuideRow,
+  rowVariation,
+  variationPath,
+} from './select';
 import type { LessonView } from './view';
 
 export interface CandidateWords<Id extends string = string> {
@@ -18,9 +27,9 @@ export interface CandidateWords<Id extends string = string> {
   readonly heading: { readonly heading: string; readonly owner: string | undefined };
   /** Where the openings are picked, the lessons a move leads to. */
   readonly openings: (uci: Uci) => Id[];
-  /** Where the rows of a list with the guide's moves lead: another lesson, another line, or out of the guide. */
+  /** Where the rows of a list with the guides' moves lead: another lesson, another line, or out of the guides. */
   readonly inGuide: Leads;
-  /** Where the rows of a list without them lead: back into the guide. */
+  /** Where the rows of a list without them lead: back into a guide. */
   readonly offGuide: Leads;
 }
 
@@ -30,8 +39,9 @@ export interface Leads {
   readonly leadsTo: (candidate: Candidate) => string | undefined;
   /**
    * Whether a compact list says so too, whose rows otherwise leave it to the
-   * idea card: where the openings are picked, and for a move no idea card
-   * names, past the guide or one only the person played against plays.
+   * idea card: where the openings are picked, for a move that ends its guide's
+   * line where another's goes on, and for a move no idea card names, past the
+   * guide or one only the person played against plays.
    */
   readonly leadsAlways: (candidate: Candidate) => boolean;
 }
@@ -58,21 +68,53 @@ export function candidateWords<Id extends string>({
   const rivalMoves = !picking ? 'likely replies' : view.ply ? 'next move' : 'first move';
   const openings = (uci: Uci): Id[] =>
     picking ? lessonsAfter(index, lesson.side, view.key, uci) : [];
-  const within = view.variation.at(-1);
+  const { through, guides, ply, key } = view;
+  const guideOf = (id: string) => guides.find((guide) => guide.id === id);
+  // The guide a guide row's caption reads: the one it goes under, else the page's where that has
+  // the move, else the row's own.
+  const speaker = ({ guide, under, move: { uci } }: Candidate): GuidePages => {
+    const own = guide !== undefined && (under !== undefined || !guideMove(lesson, key, uci));
+    return (own && guideOf(guide)) || lesson;
+  };
+  // Each row's variation is one of its own guide's, whose path its caption is read beside.
+  const pathIn = (guide: GuidePages) =>
+    guide.id === lesson.id ? view.variation : variationPath(guide, guide.positions[key].variation);
   // While picking, the header names no line, so a caption keeps its groups.
-  const shortName = (variation: VariationId) =>
-    captionName(lesson.variations[variation].name, picking ? [] : view.variation);
-  const variationOf = (candidate: Candidate) => rowVariation(lesson, within?.id, candidate);
+  const shortName = (guide: GuidePages, variation: VariationId) =>
+    captionName(guide.variations[variation].name, picking ? [] : pathIn(guide));
+  const variationOf = (candidate: Candidate) =>
+    rowVariation(lesson, view.variation.at(-1)?.id, candidate);
+  /** None for the variation the board is in. */
+  const caption = (guide: GuidePages, variation: VariationId) =>
+    variation === pathIn(guide).at(-1)?.id ? undefined : shortName(guide, variation);
+  /** The other guide the row's own ends in, or, on a row that is no guide's, the one it reaches. */
+  const goesOn = (candidate: Candidate) => {
+    const from = isGuideRow(candidate) ? speaker(candidate).id : undefined;
+    const opening = goesOnIn(through, ply, candidate.next, from);
+    return opening && `Goes on in ${opening}`;
+  };
   const leadsTo = (candidate: Candidate) => {
     const into = openings(candidate.move.uci);
     if (into.length) return into.map((id) => index[id].title).join(' or ');
-    const variation = variationOf(candidate);
-    if (variation === undefined) return 'Leaves the guide';
-    return variation === within?.id ? undefined : shortName(variation);
+    if (!isGuideRow(candidate)) {
+      const variation = variationOf(candidate);
+      return variation === undefined
+        ? (goesOn(candidate) ?? 'Leaves the guide')
+        : caption(lesson, variation);
+    }
+    const guide = speaker(candidate);
+    return (
+      goesOn(candidate) ??
+      caption(guide, guideMoveVariation(guide, guide.positions[key], candidate.next))
+    );
   };
   const rejoins = (candidate: Candidate) => {
     const variation = variationOf(candidate);
-    return variation === undefined ? undefined : `Rejoins ${shortName(variation)}`;
+    const into =
+      variation === undefined
+        ? goesOnIn(through, ply, candidate.next)
+        : shortName(lesson, variation);
+    return into && `Rejoins ${into}`;
   };
   return {
     heading: !view.learnerToMove
@@ -83,7 +125,9 @@ export function candidateWords<Id extends string>({
     openings,
     inGuide: {
       leadsTo,
-      leadsAlways: (row) => picking || (!!(row.theirGames || row.guessed) && !isGuideRow(row)),
+      leadsAlways: (row) =>
+        picking ||
+        (isGuideRow(row) ? goesOn(row) !== undefined : !!(row.theirGames || row.guessed)),
     },
     offGuide: { leadsTo: rejoins, leadsAlways: () => true },
   };

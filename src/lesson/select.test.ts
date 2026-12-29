@@ -6,7 +6,7 @@ import { parsePositionKey } from '@/game/replay';
 import { personLesson } from '@/profile/lesson';
 import { game } from '@/profile/profile.fixture';
 
-import type { Lesson, PositionKey, Risk } from './lesson';
+import type { Lesson, LessonMove, PositionKey, Risk } from './lesson';
 import { impliedEnds } from './impliedEnds';
 import {
   ADVANCE,
@@ -21,16 +21,16 @@ import {
 } from './lesson.fixture';
 import { BC5 } from './opportunityGuide.fixture';
 import {
+  ALWAYS_LISTED,
   bookLabel,
   candidates,
   captionName,
   engineCandidates,
+  entryWithMoves,
   explorerBand,
   FEWEST_RARE,
-  RARE_SHARE,
-  ALWAYS_LISTED,
   guideMove,
-  entryWithMoves,
+  guideMoveVariation,
   lineKeys,
   lineLeft,
   lineVariation,
@@ -38,14 +38,15 @@ import {
   mainCandidate,
   nameWithin,
   opponentBand,
-  shareSource,
   pathNames,
+  RARE_SHARE,
   rowVariation,
+  shareSource,
   variationPath,
 } from './select';
 
 const ucis = (lesson: Lesson, key: string, band: number | undefined) =>
-  candidates(lesson, key, band).map(({ move }) => move.uci);
+  candidates([lesson], key, band).map(({ move }) => move.uci);
 
 describe('entryWithMoves', () => {
   it("is the guide's entry where the guide has moves", () => {
@@ -80,7 +81,7 @@ describe('candidates', () => {
   it("lists the study's safe choice before its sharp one, with the real shares", () => {
     const tennison = readShippedLesson('tennison-gambit');
     const fourth = keyAfter('e4', 'd5', 'Nf3', 'dxe4', 'Ng5', 'Nf6');
-    const rows = candidates(tennison, fourth, 3);
+    const rows = candidates([tennison], fourth, 3);
     expect(rows.map(({ san, move }) => [san, move.risk])).toEqual([
       ['Bc4', 'safe'],
       ['d3', 'sharp'],
@@ -124,13 +125,12 @@ describe('candidates', () => {
   });
 
   it("gives each move its share of the band's games, and what its row shows", () => {
-    const [advance] = candidates(SAMPLE, key, 2);
+    const [advance] = candidates([SAMPLE], key, 2);
     expect(advance).toMatchObject({
       san: 'e5',
       from: 'e4',
       to: 'e5',
       next: keyAfter(...MAIN, 'e5'),
-      variation: 'advance',
     });
     expect(advance.share).toBeCloseTo(960 / (960 + 820 + 690 + 280));
   });
@@ -149,7 +149,7 @@ describe('candidates', () => {
       },
     };
     const from = (band: number) => {
-      const [{ share, sharedBy }] = candidates(thin, key, band);
+      const [{ share, sharedBy }] = candidates([thin], key, band);
       return [share, sharedBy];
     };
     // Bands 1000, 1400 and 1800, by the network trained nearest each one's middle.
@@ -157,7 +157,7 @@ describe('candidates', () => {
     expect(from(2)).toEqual([0.25, { from: 'maia', rating: 1500 }]);
     expect(from(4)).toEqual([0.1, { from: 'maia', rating: 1900 }]);
     // The bands between have games enough, so they count them.
-    expect(candidates(thin, key, 3).every(({ sharedBy }) => sharedBy === undefined)).toBe(true);
+    expect(candidates([thin], key, 3).every(({ sharedBy }) => sharedBy === undefined)).toBe(true);
   });
 
   it("keeps the file's order for ties and for moves without counts", () => {
@@ -171,13 +171,13 @@ describe('candidates', () => {
       ...rest,
     ]);
     expect(ucis(partly, key, 2)).toEqual(['e4d5', 'b1c3', 'b1d2', 'e4e5']);
-    expect(candidates(partly, key, 2).at(-1)!.share).toBeUndefined();
+    expect(candidates([partly], key, 2).at(-1)!.share).toBeUndefined();
 
     const none = withMoves(SAMPLE, key, (moves) =>
       moves.map((move) => ({ ...move, games: undefined })),
     );
     expect(ucis(none, key, 2)).toEqual(['e4e5', 'e4d5', 'b1c3', 'b1d2']);
-    expect(candidates(none, key, 2).map(({ share }) => share)).toEqual([
+    expect(candidates([none], key, 2).map(({ share }) => share)).toEqual([
       undefined,
       undefined,
       undefined,
@@ -193,7 +193,7 @@ describe('candidates', () => {
 
   it('names castling by its king move', () => {
     const [castles] = candidates(
-      SAMPLE,
+      [SAMPLE],
       keyAfter(...MAIN, 'e5', 'Bf5', 'Nf3', 'e6', 'Be2', 'c5'),
       2,
     );
@@ -203,24 +203,123 @@ describe('candidates', () => {
   it('is empty at a guide end and beyond the guide', () => {
     expect(
       candidates(
-        SAMPLE,
+        [SAMPLE],
         keyAfter(...MAIN, 'e5', 'c5', 'dxc5', 'Nc6', 'Nf3', 'Bg4', 'Bb5', 'Qa5+'),
         2,
       ),
     ).toEqual([]);
-    expect(candidates(SAMPLE, keyAfter('e4', 'e5'), 2)).toEqual([]);
+    expect(candidates([SAMPLE], keyAfter('e4', 'e5'), 2)).toEqual([]);
   });
 
   it('keeps the variation it is played in for a move that ends its line', () => {
-    const ending = withMoves(SAMPLE, key, (moves) => [...moves, { uci: 'f1c4' }]);
-    expect(candidates(ending, key, 2).at(-1)).toMatchObject({
-      san: 'Bc4',
-      variation: SAMPLE.positions[key].variation,
+    const { [key]: entry } = SAMPLE.positions;
+    expect(guideMoveVariation(SAMPLE, entry, keyAfter(...MAIN, 'Bc4'))).toBe(entry.variation);
+  });
+  describe('of several guides', () => {
+    const guide = (id: string, moves: readonly LessonMove[]): Lesson => ({
+      ...withMoves(SAMPLE, keyAfter(...MAIN), () => [...moves]),
+      id,
+      title: id,
+    });
+    const counted = (san: string, games: number, extra: Partial<LessonMove> = {}): LessonMove => ({
+      uci: uciLine(...MAIN, san).at(-1)!,
+      games: [games, games, games, games, games],
+      ...extra,
+    });
+    /** Each row: its move, its share of the games in percent, and the guides it goes under or names. */
+    const listed = (side: Lesson['side'], ...guides: readonly Lesson[]) =>
+      candidates(
+        guides.map((one) => ({ ...one, side })),
+        keyAfter(...MAIN),
+        0,
+      ).map(({ san, share, under, named }) => [
+        san,
+        Math.round((share ?? 0) * 100),
+        ...(under ? [under] : []),
+        ...(named ?? []),
+      ]);
+
+    it("groups the learner's by the guide that plays them, after those several play", () => {
+      const book = { book: true };
+      const wide = guide('wide', [
+        counted('e5', 50, book),
+        counted('Nc3', 30, book),
+        counted('exd5', 15),
+        counted('Nd2', 5),
+      ]);
+      const narrow = guide('narrow', [counted('e5', 6, book), counted('exd5', 4, book)]);
+      const listing = guide('listing', [counted('Nc3', 1), counted('f3', 1)]);
+      expect(listed('white', listing, wide, narrow)).toEqual([
+        ['e5', 50, 'wide', 'narrow'],
+        // The guide with the fewest moves leads, of those that play one of their own.
+        ['exd5', 15, 'narrow'],
+        ['Nc3', 30, 'wide'],
+        ['Nd2', 5, 'wide'],
+        ['f3', 50, 'listing'],
+      ]);
+      expect(listed('white', wide)[0]).toEqual(['e5', 50]);
+    });
+
+    it("keeps a guide's safe move before its sharp one, though another guide lists the sharp one", () => {
+      const sharp = guide('sharp', [counted('Nd2', 9)]);
+      const both = guide('both', [
+        counted('Nd2', 9, { book: true, risk: 'sharp' }),
+        counted('Nc3', 1, { book: true, risk: 'safe' }),
+      ]);
+      const rows = candidates(
+        [sharp, both].map((one) => ({ ...one, side: 'white' as const })),
+        keyAfter(...MAIN),
+        0,
+      );
+      expect(rows.map(({ san }) => san)).toEqual(['Nc3', 'Nd2']);
+      expect(mainCandidate(rows)?.san).toBe('Nc3');
+    });
+
+    it('looks first at the most played of the moves the guides play', () => {
+      const book = { book: true };
+      const gambit = guide('gambit', [counted('Nd2', 6, book), counted('Nc3', 94)]);
+      const game = guide('game', [counted('exd5', 69, book), counted('e5', 25), counted('Nd2', 6)]);
+      const rows = candidates(
+        [gambit, game].map((one) => ({ ...one, side: 'white' as const })),
+        keyAfter(...MAIN),
+        0,
+      );
+      expect(rows.find(({ move }) => move.book)).toMatchObject({ san: 'Nd2', under: 'gambit' });
+      expect(mainCandidate(rows)).toMatchObject({ san: 'exd5', under: 'game' });
+    });
+
+    it("lists the opponent's once, the most played first, naming the guides of one that some lack", () => {
+      const more = guide('more', [counted('e5', 60), counted('Nc3', 40)]);
+      const fewer = guide('fewer', [counted('Nc3', 8), counted('exd5', 2)]);
+      expect(listed('black', fewer, more)).toEqual([
+        ['e5', 60, 'more'],
+        ['Nc3', 40],
+        ['exd5', 20, 'fewer'],
+      ]);
+    });
+
+    it("shows one guide's estimates alone beside the counts, as two guides' can differ", () => {
+      const estimated = (id: string, games: number, shares: Record<string, number>) => {
+        const moves = Object.entries(shares).map(([san, share]) =>
+          counted(san, 1, { estimate: Array(5).fill(share) }),
+        );
+        const lesson = guide(id, moves);
+        const entry = { ...lesson.positions[key], games: Array(5).fill(games) };
+        return { ...lesson, positions: { ...lesson.positions, [key]: entry } };
+      };
+      const first = estimated('first', 40, { e5: 0.3, Nc3: 0.2 });
+      const second = estimated('second', 60, { e5: 0.4, exd5: 0.1 });
+      const shares = (...guides: readonly Lesson[]) =>
+        Object.fromEntries(candidates(guides, key, 0).map(({ san, share }) => [san, share]));
+      expect(shares(first, second)).toEqual({ e5: 0.4, exd5: 0.1, Nc3: undefined });
+      const counting = guide('counting', [counted('Nd2', 3)]);
+      expect(shares(first, counting)).toMatchObject({ e5: 0.3, Nc3: 0.2, Nd2: expect.any(Number) });
     });
   });
+
   describe('rare moves', () => {
     const rareOnes = (lesson: Lesson, at: PositionKey, band: number | undefined) =>
-      candidates(lesson, at, band)
+      candidates([lesson], at, band)
         .filter(({ rare }) => rare)
         .map(({ move }) => move.uci);
 
@@ -252,7 +351,7 @@ describe('candidates', () => {
         ...moves,
         { uci: 'f2f3', games: [1, 1, 1, 1, 1] },
       ]);
-      expect(candidates(short, key, 2)).toHaveLength(ALWAYS_LISTED);
+      expect(candidates([short], key, 2)).toHaveLength(ALWAYS_LISTED);
       expect(rareOnes(short, key, 2)).toEqual([]);
     });
 
@@ -338,11 +437,6 @@ describe('rowVariation', () => {
     const line = uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Nf3');
     expect(keyAfter('e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Bc5') in bc4.positions).toBe(false);
     expect(engineRow(bc4, line, 'f8c5')).toBe('bishop-s-opening-classical-defence');
-  });
-
-  it("is a guide row's own variation", () => {
-    const [row] = candidates(SAMPLE, keyAfter('e4'), undefined);
-    expect(rowVariation(SAMPLE, undefined, row)).toBe(row.variation);
   });
 });
 
