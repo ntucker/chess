@@ -40,8 +40,9 @@ export interface PastMove {
   /**
    * The `positionHash` of every line end a clean Practice run can reach through
    * it (`cleanEndHashes`). Left out where a clean run doesn't play the move
-   * (`inCleanRun`), and where the opening is picked: the index has those of the
-   * lines that pick a lesson (`OpeningLine.lineEnds`).
+   * (`inCleanRun`), and where the opening is picked: the index has those past the
+   * lines that pick a lesson (`OpeningLine.lineEnds`), and any at a position
+   * where it is picked (`GuidePlaces.ends`), like the Albin's at 1.d4 d5 2.Nf3 Nf6.
    */
   readonly lineEnds?: readonly string[];
 }
