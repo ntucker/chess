@@ -67,6 +67,8 @@ export interface ListProps extends Leads {
   readonly stepRows: readonly Candidate[];
   /** Whose traps `steps` serve, where not the learner's (`trapWords`). */
   readonly trapsBy: Color | undefined;
+  /** The name of the person whose own games the steps' chances count first, if one's do (`personLesson`). */
+  readonly person: string | undefined;
   /** Whose games the shares count on rows that name no source of their own (`Candidate.sharedBy`): `shareSource`, said in a tooltip on the heading, or compact on each share. */
   readonly shareTip: string | undefined;
   /** The person whose games every share counts instead, where they have any from here (`LessonView.theirs`). */
@@ -91,6 +93,7 @@ export function listProps({
   learner,
   opponent,
   view,
+  person,
   marks,
 }: {
   readonly shown: Guidance;
@@ -100,7 +103,7 @@ export function listProps({
   readonly learner: Color;
   readonly opponent: Opponent;
   readonly view: Pick<LessonView, 'key' | 'candidates' | 'theirs'>;
-} & Pick<ListProps, 'marks'>): ListProps | undefined {
+} & Pick<ListProps, 'person' | 'marks'>): ListProps | undefined {
   const { candidates, top, stepRows } = shown;
   if (!candidates.length && !top.length && !stepRows.length) return undefined;
   // Beside candidates, Stockfish's rows are at most its best (`listedEngineMoves`).
@@ -129,6 +132,7 @@ export function listProps({
     steps: shown.steps,
     stepRows,
     trapsBy: learner === lesson.side ? undefined : lesson.side,
+    person,
     // An opened guide's replies show their shares in every kind of list.
     shareTip: shareSource(lesson, opponent),
     theirs: view.theirs,
@@ -153,7 +157,8 @@ export interface GuideList extends ListProps {
  * marked, and listed with the common rows even where rare (`guidance`).
  * `picking`: the moves there pick the opening (`isPicking`). `steps` and
  * `stepRows` are what the moves do for the opportunities (`useListSteps`):
- * past the guide's moves only those rows list, and undefined where none do.
+ * past the guide's moves only those rows list, and undefined where none do;
+ * their chances count the games of `person` first.
  */
 export function guideList({
   lesson,
@@ -169,6 +174,7 @@ export function guideList({
   played,
   steps,
   stepRows,
+  person,
 }: {
   readonly lesson: Lesson;
   readonly index: LessonIndex;
@@ -181,7 +187,8 @@ export function guideList({
   readonly progress: SavedProgress;
   readonly verdicts: ReadonlyMap<Uci, EngineVerdict>;
   readonly played?: Uci;
-} & Pick<GuidanceInput, 'steps' | 'stepRows'>): GuideList | undefined {
+} & Pick<GuidanceInput, 'steps' | 'stepRows'> &
+  Pick<ListProps, 'person'>): GuideList | undefined {
   const list = listProps({
     shown: guidance({
       view,
@@ -199,6 +206,7 @@ export function guideList({
     learner,
     opponent,
     view,
+    person,
     marks: listMarks({ lesson, index, line, progress, view, picking }),
   });
   return list && { ...list, played };

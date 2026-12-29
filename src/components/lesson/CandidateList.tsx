@@ -26,14 +26,15 @@ import type { ListProps } from '@/lesson/guideList';
 import { shownRows } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
 import { isWayToTrap, type TrapStep } from '@/lesson/opportunityGuide';
-import { type GameCount, rowShares } from '@/lesson/rowShares';
+import { rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate, neverPlayed } from '@/lesson/select';
+import { type CountedShare, playedOnce } from '@/lesson/share';
 import type { TrapChance, TrapOdds, TrapOption } from '@/lesson/trapOdds';
 import type { LiveShares } from '@/opportunity/walk';
 import { hovers, keyboardFocused } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
-import { chanceText, type EngineVerdict, lostPercent, shareText } from '@/analysis/quality';
+import { chanceText, type EngineVerdict, lostPercent } from '@/analysis/quality';
 import { QualityBadge, qualityTip, verdictText } from '@/components/QualityBadge';
 import { useSpokenHint } from '@/components/SpokenHint';
 import { HeadingTip, InfoMark, MaybeTip, Tip, TIPPED_TEXT } from '@/components/Tip';
@@ -53,6 +54,16 @@ import {
   type TrapWords,
   trapWords,
 } from './OpportunityMeters';
+import {
+  countText,
+  DoubtIcon,
+  DoubtMark,
+  OnceMark,
+  PLAYED_ONCE,
+  playedText,
+  spokenGames,
+  spokenOnce,
+} from './PlayedCount';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
@@ -135,6 +146,7 @@ export function CandidateList({
   steps,
   stepRows,
   trapsBy,
+  person,
   rare,
   rareShown,
   live,
@@ -167,12 +179,19 @@ export function CandidateList({
   // Every row keeps room for a share once one has one, so the columns line up.
   const shareSlot = rows.some(({ share }) => share !== undefined);
   const compact = density === 'compact';
-  // Counts are as wide as the longest there could be, so the bars line up too.
-  const countRoom = theirs && countText({ games: theirs.games, of: theirs.games }, compact).length;
+  // Counts are as wide as the longest there could be, so the bars line up too. Larger text gets
+  // them no more room than that, as the moves need it: they shrink to it (`COUNT_TO_LINE`).
+  const countLength = Math.max(
+    0,
+    ...rows.map(({ ofGames }) =>
+      ofGames ? countText({ games: ofGames, of: ofGames }, compact).length : 0,
+    ),
+  );
+  const countWidth = countLength ? monoWidth('caption', countLength) : undefined;
   const shownMarks = new Set(
     rows.map(({ candidate }) => marks.get(candidate.move.uci)).filter((mark) => mark !== undefined),
   );
-  const words = trapWords(trapsBy);
+  const words = trapWords(trapsBy, person);
   // A comfortable list's heading already says its own source; a compact one has none.
   const rowTip = (tip?: string) => (compact || tip !== headingTip ? tip : undefined);
   const styles = compact ? COMPACT : COMFORTABLE;
@@ -186,7 +205,7 @@ export function CandidateList({
   // (a deeper search re-ranking Stockfish's) still glide.
   const list = (
     <MotionList key={position} layoutDependency={`${rareShown} ${openedHere}`}>
-      {rows.map(({ candidate, share, count, shareTip: tip }, index) => (
+      {rows.map(({ candidate, share, ofGames, shareTip: tip }, index) => (
         <MotionView key={candidate.move.uci} id={candidate.move.uci}>
           <Row
             candidate={candidate}
@@ -209,9 +228,9 @@ export function CandidateList({
             leadsTo={compact && !leadsAlways(candidate) ? undefined : leadsTo(candidate)}
             styles={styles}
             share={share}
-            count={count}
+            ofGames={ofGames}
             shareSlot={shareSlot}
-            countRoom={countRoom}
+            countWidth={countWidth}
             shareTip={rowTip(tip)}
             playable={playable}
             onPlay={onPlay}
@@ -311,8 +330,8 @@ const tabOut = (onTabOut?: () => void) => (event: unknown) => {
   if (key === 'Tab' && !shiftKey) onTabOut?.();
 };
 
-/** What a row says of its move (`describeRow`). */
-interface RowFacts {
+/** What a row says of its move (`describeRow`), with the move's share of the games, when worth showing. */
+interface RowFacts extends CountedShare {
   readonly candidate: Candidate;
   /** One of Stockfish's moves listed after the guide's: marked as its top move. */
   readonly topEngine: boolean;
@@ -332,10 +351,6 @@ interface RowFacts {
   /** Where a review's move was played, on the row of that move. */
   readonly playedTip?: string;
   readonly mark?: Mark;
-  /** The move's share of the games, when worth showing. */
-  readonly share?: number;
-  /** The games the share is worked out from, said in its place where they are one person's. */
-  readonly count?: GameCount;
   /** Whose games the share counts, in a tooltip on it. */
   readonly shareTip?: string;
   /** Where the move leads, where the list says so at its density. */
@@ -359,8 +374,8 @@ interface RowProps extends RowFacts {
   readonly markSlot: boolean;
   /** Some row of the list shows a share, so this one keeps room for one. */
   readonly shareSlot: boolean;
-  /** The characters each row keeps room for where the list shows counts (`countText`). */
-  readonly countRoom?: number;
+  /** The width each row keeps for its count where the list shows counts (`countText`). */
+  readonly countWidth?: number;
   readonly onPlay: (candidate: Candidate) => void;
   /** As the list's `onPoint`. */
   readonly onPoint: (uci: Uci, time?: number) => void;
@@ -388,9 +403,9 @@ function Row({
   leadsTo,
   styles,
   share,
-  count,
+  ofGames,
   shareSlot,
-  countRoom,
+  countWidth,
   shareTip,
   playable,
   onPlay,
@@ -430,7 +445,7 @@ function Row({
     playedTip,
     mark,
     share,
-    count,
+    ofGames,
     shareTip,
     leadsTo,
     playable,
@@ -573,7 +588,17 @@ function Row({
             {styles.compact ? null : caption}
           </View>
           {judged || shareSlot ? (
-            <View style={styles.numbers}>
+            <View
+              style={[
+                styles.numbers,
+                styles.compact &&
+                  countWidth !== undefined && {
+                    minWidth: Math.max(COMPACT_SCORE, countWidth),
+                    // "0.0" close to "0/2" would read as one number.
+                    columnGap: COUNT_GAP,
+                  },
+              ]}
+            >
               {judged ? (
                 <Text role="caption" tone="secondary" style={styles.evaluation}>
                   {verdict?.change.label ?? ''}
@@ -583,7 +608,7 @@ function Row({
                 <ShareCell
                   share={share}
                   text={shareCell?.shows}
-                  countRoom={countRoom}
+                  countWidth={countWidth}
                   tip={shareTip}
                   tone={tone}
                   styles={styles}
@@ -650,7 +675,7 @@ const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip;
  * keyboard focus explains (`explained`).
  */
 function describeRow(facts: RowFacts) {
-  const { candidate, step, words, mark, share, count, shareTip, leadsTo, playable, styles } = facts;
+  const { candidate, step, words, mark, share, shareTip, leadsTo, playable, styles } = facts;
   const beside = partsBeside(facts);
   const stepped = step && stepCaption(step, words, styles.compact);
   const caption = stepped ? { key: 'step', shows: stepped, spoken: stepped } : undefined;
@@ -658,15 +683,15 @@ function describeRow(facts: RowFacts) {
   const leads = !caption && leadsTo ? { key: 'leads', shows: leadsTo, spoken: leadsTo } : undefined;
   const odds = oddsOf(step);
   const after = afterStep(step, words, styles.badgeSize - 2, stepTone(candidate));
-  const habit = habitPart(candidate, styles.compact);
+  const habit = habitPart(facts);
   const shareCell =
     share === undefined
       ? undefined
       : {
           key: 'share',
-          shows: count ? countText(count, styles.compact) : shareText(share),
+          shows: playedText(facts, styles.compact),
           tip: shareTip,
-          spoken: count ? spokenCount(count) : `played in ${shareText(share)} of games`,
+          spoken: `played in ${spokenGames(facts)}`,
         };
   const parts: readonly RowPart[] = [
     ...beside,
@@ -705,31 +730,19 @@ const stepTone = (candidate: Candidate): StepTone =>
 /** How often the opponent falls into a trap after `step`'s move, where games are counted (`withOdds`). */
 const oddsOf = (step: TrapStep | undefined) => (step && isWayToTrap(step) ? step.odds : undefined);
 
-/** In how many of a person's games they played a move: "8 of 9", or "8/9" on a compact row. */
-const countText = ({ games, of }: GameCount, compact = false) =>
-  compact ? `${games}/${of}` : `${games} of ${of}`;
-
-/** `countText` as screen readers hear it. */
-const spokenCount = ({ games, of }: GameCount) =>
-  of === 1
-    ? `${games ? '' : 'not '}played in their one game`
-    : `played in ${games || 'none'} of their ${of} games`;
-
 /**
  * What a row says of a move that is no habit of the person's: one they played
  * once, which they may not repeat, or never. A compact row leaves never to its count.
- * Rows of Stockfish's and the opportunities' say neither.
+ * A row of Stockfish's says neither.
  */
-function habitPart(candidate: Candidate, compact: boolean) {
-  if (candidate.theirGames === 1) {
-    // Short, since the row's count says "1 of 9" and a phone's row is narrow.
-    const text = 'May not repeat it';
-    const tip = 'Played in only one of their games, so next time they may play something else';
+function habitPart({ candidate, styles, ...played }: RowFacts) {
+  if (playedOnce(played)) {
+    const { text, tip } = PLAYED_ONCE;
     return { key: 'habit', shows: text, spoken: text, tip };
   }
-  if (!neverPlayed(candidate) || compact) return undefined;
-  const text = 'Never played it';
-  return { key: 'habit', shows: text, spoken: text, tip: undefined };
+  if (!neverPlayed(candidate) || styles.compact) return undefined;
+  // Its count says it to a screen reader.
+  return { key: 'habit', shows: 'Never played it', spoken: undefined, tip: undefined };
 }
 
 /** A row's `habitPart`: the move played once stands out, with a mark. */
@@ -752,7 +765,7 @@ function HabitNote({
   }
   return (
     <>
-      <Icon name="help-circle-outline" size={size} color={color.tones.accent.text} />
+      <DoubtIcon size={size} />
       <Text
         role="caption"
         numberOfLines={1}
@@ -766,19 +779,22 @@ function HabitNote({
 
 /**
  * The mark after `step`'s caption: how often the opponent then falls into a
- * trap, or where no games are counted, a check once the learner's next move
- * sets one. `inRow` is how the row draws it, a chance underlined as words
- * that open a tip.
+ * trap, in doubt where that rests on a move played once, or where no games
+ * are counted, a check once the learner's next move sets one. `inRow` is how
+ * the row draws it, a chance underlined as words that open a tip.
  */
 function afterStep(step: TrapStep | undefined, words: TrapWords, size: number, tone: StepTone) {
-  const chance = oddsOf(step)?.chance;
-  if (chance !== undefined) {
+  const odds = oddsOf(step);
+  if (odds) {
+    const { chance, once } = odds;
+    const mark = { chance, once, size, tone };
+    const often = `${step?.kind === 'enters' ? words.trappedIn : 'in'} ${chanceText(chance)} of games`;
     return {
       key: 'after',
-      shows: <TrappedMark chance={chance} size={size} tone={tone} />,
-      inRow: <TrappedMark chance={chance} size={size} tone={tone} tipped />,
-      tip: words.trapped,
-      spoken: `${step?.kind === 'enters' ? words.trappedIn : 'in'} ${chanceText(chance)} of games`,
+      shows: <TrappedMark {...mark} />,
+      inRow: <TrappedMark {...mark} tipped />,
+      tip: once ? `${PLAYED_ONCE.chanceTip}. ${words.trapped}` : words.trapped,
+      spoken: once ? spokenOnce(often) : often,
     };
   }
   if (step?.kind !== 'leads' || !step.next) return undefined;
@@ -890,11 +906,11 @@ function SetUpDone({ size }: { readonly size: number }) {
 /** How often the opponent falls into a trap once a row's move is played. `tipped` marks it as words that open a tip, as it is in the row. */
 function TrappedMark({
   chance,
+  once,
   size,
   tone,
   tipped = false,
-}: {
-  readonly chance: number;
+}: Pick<TrapOdds, 'chance' | 'once'> & {
   readonly size: number;
   readonly tone: StepTone;
   readonly tipped?: boolean;
@@ -905,6 +921,7 @@ function TrappedMark({
       <Text role="caption" tone={tone} style={[STATIC.chance, tipped && TIPPED_TEXT]}>
         <Span>{chanceText(chance)}</Span>
       </Text>
+      {once ? <DoubtIcon size={size} style={STATIC.gap} /> : null}
     </>
   );
 }
@@ -956,7 +973,9 @@ const NAMED = { alone: 5, beside: 2, replies: 3, options: 3 };
  * An opened row's traps, by the learner's next move: each a heading, how
  * often it traps the opponent, as a number and a bar, and the traps that
  * adds up from, best first. Where the best move depends on the opponent's
- * reply, they are grouped by it, each counted from there on.
+ * reply, they are grouped by it, each counted from there on. Of those that
+ * rest on a move played once, only the outermost is marked: the row's own
+ * mark, a reply's or a heading's covers all under it.
  */
 function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words: TrapWords }) {
   const { next, branches, more } = odds;
@@ -965,7 +984,7 @@ function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words:
       <View style={STATIC.opened}>
         <View>
           {next ? <OptionHead move={next} chance={odds.chance} words={words} /> : null}
-          <NamedTraps traps={odds.traps} most={NAMED.alone} />
+          <NamedTraps traps={odds.traps} most={NAMED.alone} covered={odds.once} />
         </View>
       </View>
     );
@@ -973,22 +992,32 @@ function TrapsOpened({ odds, words }: { readonly odds: TrapOdds; readonly words:
   const shown = branches.slice(0, NAMED.replies);
   return (
     <View style={STATIC.opened}>
-      {shown.map(({ reply, options }) => (
-        <View key={reply?.move ?? ''} style={STATIC.branch}>
-          {reply ? (
-            <Text role="caption" tone="secondary">
-              <Notation>{words.after(reply)}</Notation>
-            </Text>
-          ) : null}
-          {options.slice(0, NAMED.options).map((option) => (
-            <View key={option.move ?? ''} style={reply && STATIC.trap}>
-              <OptionHead move={option.move} chance={option.chance} words={words} />
-              <NamedTraps traps={option.traps} most={NAMED.beside} />
-            </View>
-          ))}
-          <More count={options.length - NAMED.options} one="move" many="moves" />
-        </View>
-      ))}
+      {shown.map(({ reply, options }) => {
+        const covered = odds.once || (reply && playedOnce(reply));
+        return (
+          <View key={reply?.move ?? ''} style={STATIC.branch}>
+            {reply ? (
+              <View style={STATIC.reply}>
+                <Text role="caption" tone="secondary" style={STATIC.shrinks}>
+                  <Notation>{words.after(reply)}</Notation>
+                </Text>
+                {odds.once ? null : <OnceMark played={reply} />}
+              </View>
+            ) : null}
+            {options.slice(0, NAMED.options).map((option) => (
+              <View key={option.move ?? ''} style={reply && STATIC.trap}>
+                <OptionHead {...option} once={!covered && option.once} words={words} />
+                <NamedTraps
+                  traps={option.traps}
+                  most={NAMED.beside}
+                  covered={covered || option.once}
+                />
+              </View>
+            ))}
+            <More count={options.length - NAMED.options} one="move" many="moves" />
+          </View>
+        );
+      })}
       <More count={branches.length - shown.length + more} one="reply" many="replies" />
     </View>
   );
@@ -1016,56 +1045,66 @@ function More({
 function OptionHead({
   move,
   chance,
+  once,
   words,
-}: Pick<TrapOption, 'move' | 'chance'> & {
-  readonly words: TrapWords;
-}) {
+}: Omit<OptionFacts, 'label'> &
+  Pick<TrapOption, 'move'> & {
+    readonly words: TrapWords;
+  }) {
   return (
     <>
-      <OptionLine label={words.option(move)} chance={chance} head />
+      <OptionLine label={words.option(move)} chance={chance} once={once} head />
       <Progress size="sm" tone="success" value={chance} max={1} aria-hidden />
     </>
   );
 }
 
-/** The `most` likeliest of `traps`, a line each, and the rest in one. */
+/** The `most` likeliest of `traps`, a line each, and the rest in one: none marked where a mark above them has them `covered`. */
 function NamedTraps({
   traps,
   most,
+  covered,
 }: {
   readonly traps: readonly TrapChance[];
   readonly most: number;
+  readonly covered?: boolean;
 }) {
-  return namedTraps(traps, most).map(({ name, chance }) => (
-    <OptionLine key={name} label={name} chance={chance} />
+  return namedTraps(traps, most).map(({ name, chance, once }) => (
+    <OptionLine key={name} label={name} chance={chance} once={!covered && once} />
   ));
 }
 
-/** `traps`, likeliest first, those past `most` summed into one ("3 more"). */
+/** `traps`, likeliest first, those past `most` summed into one ("3 more"), `once` where each of them is. */
 function namedTraps(traps: readonly TrapChance[], most: number): readonly TrapChance[] {
   // One left over would take the line its count does.
   if (traps.length <= most + 1) return traps;
   const rest = traps.slice(most);
   const chance = rest.reduce((sum, trap) => sum + trap.chance, 0);
-  return [...traps.slice(0, most), { name: `${rest.length} more`, chance }];
+  const once = rest.every((trap) => trap.once) || undefined;
+  return [...traps.slice(0, most), { name: `${rest.length} more`, chance, once }];
+}
+
+interface OptionFacts {
+  readonly label: string;
+  readonly chance: number;
+  /** Marks the chance as resting on a move played once (`Trapped.once`). */
+  readonly once?: boolean;
 }
 
 /** An option's heading (`head`) or one of its traps, with its chance at the line's end. */
 function OptionLine({
   label,
   chance,
+  once,
   head = false,
-}: {
-  readonly label: string;
-  readonly chance: number;
-  readonly head?: boolean;
-}) {
+}: OptionFacts & { readonly head?: boolean }) {
   const tone = head ? 'primary' : 'secondary';
   return (
     <View style={[STATIC.option, !head && STATIC.trap]}>
       <Text role="caption" tone={tone} style={STATIC.optionLabel}>
         <Notation>{label}</Notation>
       </Text>
+      {once ? <DoubtMark tip={PLAYED_ONCE.chanceTip} /> : null}
       <Text role="caption" tone={tone} style={STATIC.optionChance}>
         {chanceText(chance)}
       </Text>
@@ -1116,7 +1155,7 @@ function Explanations({ parts }: { readonly parts: readonly ExplainedPart[] }) {
 function ShareCell({
   share,
   text = '',
-  countRoom,
+  countWidth,
   tip,
   tone,
   styles,
@@ -1124,8 +1163,11 @@ function ShareCell({
   readonly share?: number;
   readonly text?: string;
   readonly tip?: string;
-  /** The characters a count takes at most. */
-  readonly countRoom?: number;
+  /**
+   * The width a count is given, so that they line up. A compact row's grows where there is room,
+   * and so does the web's, whose text doesn't shrink.
+   */
+  readonly countWidth?: number;
   /** The bar's color, the row's dot's. */
   readonly tone: string;
   readonly styles: Styles;
@@ -1153,9 +1195,13 @@ function ShareCell({
           tone="secondary"
           style={[
             styles.percent,
-            countRoom !== undefined && { minWidth: monoWidth('caption', countRoom) },
+            countWidth !== undefined &&
+              (styles.compact || NARROW_CSS_LOADS
+                ? { minWidth: countWidth }
+                : { width: countWidth }),
             tip && TIPPED_TEXT,
           ]}
+          {...(countWidth !== undefined && COUNT_TO_LINE)}
         >
           <Span>{text}</Span>
         </Text>
@@ -1243,6 +1289,7 @@ const STATIC = StyleSheet.create({
   branch: { gap: 4 },
   option: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   trap: { paddingLeft: 10, paddingTop: 2 },
+  reply: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   optionLabel: { flex: 1 },
   optionChance: { fontFamily: fonts.mono },
   explanations: { gap: 6 },
@@ -1266,13 +1313,23 @@ const COMPACT_SCORE = monoWidth('caption', 4);
 const EVALUATION_WIDTH = 44;
 
 /**
- * A move on one line, whose text shrinks when its row has too little room
- * for it, rather than push its badge over the share. Off the web only: the
+ * A move on one line, whose text shrinks when its row has too little room for
+ * it, rather than push a badge over the share or break. Off the web only: the
  * web's text doesn't scale with the system's, so its rows have room.
  */
 const SHRINK_TO_LINE = NARROW_CSS_LOADS
   ? {}
   : ({ numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.55 } as const);
+
+/**
+ * The same for a person's count, which may shrink further: a row keeps it only
+ * the room it takes at normal text size, and Android's largest text is twice
+ * that, so it must fit at half its size, and a little under for rounding.
+ */
+const COUNT_TO_LINE = NARROW_CSS_LOADS ? {} : { ...SHRINK_TO_LINE, minimumFontScale: 0.45 };
+
+/** Space between a compact row's score and a person's count. */
+const COUNT_GAP = 8;
 
 /** Space between a row's move and its badge. */
 const TITLE_GAP = 8;
@@ -1318,7 +1375,7 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     // With the caption under them, a compact row's numbers sit side by side as
     // columns; where the move needs their room, they give it first (`flexShrink`),
     // the share going over the score (`wrap-reverse`), but never narrower than
-    // the wider of them, a score.
+    // the wider of them, a score or a person's count.
     numbers: compact
       ? {
           flexDirection: 'row',

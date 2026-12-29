@@ -6,6 +6,9 @@ import { type GameAction, gameReducer, type GameState, startGame } from '@/game/
 import type { GameStore } from '@/game/useGame';
 import type { PositionKey } from '@/lesson/lesson';
 import {
+  guideIndexAt,
+  guidesOf,
+  type GuideStretch,
   lessonHref,
   type LessonIndex,
   lessonOf,
@@ -22,6 +25,7 @@ import {
   type OpeningsParams,
   opportunityHref,
   type PlayedGame,
+  readOpportunity,
   START_PARAMS,
 } from '@/review/address';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
@@ -56,6 +60,47 @@ function opensAt(index: LessonIndex<LessonId>, { address, variation, moves }: Ad
 /** The side an address plays from: its lesson's, or at `/` the one it names alongside moves. */
 const sideOf = (index: LessonIndex<LessonId>, at: Address) =>
   at.address === undefined ? addressSide(at) : index[at.address].side;
+
+interface Guiding {
+  /** The guides the game goes through (`guidesOf`). */
+  readonly guides: readonly GuideStretch<LessonId>[];
+  /** The place among them of the one the page shows; -1 before the first. */
+  readonly at: number;
+  /**
+   * The lesson the address names: the last of them, whichever the move shown
+   * is in, so stepping through the game leaves the address as it is.
+   */
+  readonly picked?: LessonId;
+}
+
+/**
+ * The guides of `game`, played as `side`, at the address `at`: the page shows
+ * the one the game is in at the move shown (`guidesOf`), so stepping back past
+ * a change of guide shows the earlier one. A lesson's own opportunity, opened,
+ * keeps the lesson its address names for as long as the game goes through it,
+ * since in another its guide would close; one of the learner's set-ups stays
+ * open in each lesson its line leads to (`useOpenedSetup`).
+ */
+function guidingOf(
+  index: LessonIndex<LessonId>,
+  side: Color,
+  { moves, ply }: GameState,
+  at: Address,
+): Guiding {
+  const guides = guidesOf(index, side, moves);
+  const keeps = at.opportunity !== undefined && !readOpportunity(at.opportunity).from;
+  const kept = keeps ? guides.findLastIndex(({ id }) => id === at.address) : -1;
+  return kept >= 0
+    ? { guides, at: kept, picked: at.address }
+    : { guides, at: guideIndexAt(guides, ply), picked: guides.at(-1)?.id };
+}
+
+/** The lesson the page shows of `guiding`, none at the start. */
+const lessonIn = ({ guides, at }: Guiding): LessonId | undefined => guides[at]?.id;
+
+/** Whether two games go through the same lessons, so what shows one has loaded all the other needs. */
+const sameLessons = (a: Guiding, b: Guiding) =>
+  a.guides.length === b.guides.length && a.guides.every(({ id }, n) => id === b.guides[n].id);
 
 /**
  * An address the page sent to follow the game: the lesson it picked, added
@@ -146,9 +191,8 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   const [played, setPlayed] = useState(() => addressPlayed(at));
   const restart = ({ moves: started, ply }: GameState) =>
     dispatch({ type: 'newGame', moves: started, ply });
-  const { moves } = game;
-  /** The lesson the game plays, named by the moves that pick it. */
-  const picked = lessonOf(index, side, moves);
+  const guiding = guidingOf(index, side, game, at);
+  const { picked } = guiding;
   // Checked during render, so the page never shows the old game at the new address.
   const [synced, setSynced] = useState<Synced>({ entry, at, sent: [] });
   // Each history entry the page left, while the game was still at its address.
@@ -172,7 +216,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
       // The game is at `id`'s address: it plays that lesson from its side
       // (lessons of both sides share moves), or at `/`, none from the page's.
       const isAt = (id?: LessonId) =>
-        (id === undefined ? picked : lessonOf(index, index[id].side, moves)) === id;
+        guidingOf(index, id === undefined ? side : index[id].side, game, synced.at).picked === id;
       if (isAt(synced.at.address)) {
         setLeft({ ...left, [synced.entry]: { at: synced.at, game, side, played } });
       }
@@ -213,7 +257,13 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
       if (how === 'set') {
         const cleared = opportunity === undefined ? CLEARED_PARAMS : CLEARED_START;
         router.setParams({ ...cleared, ...shown });
-      } else router.replace(opportunity === undefined ? pathname : { pathname, params }, AT_ONCE);
+      } else
+        router.replace(
+          Object.values(params).some((param) => param !== undefined)
+            ? { pathname, params }
+            : pathname,
+          AT_ONCE,
+        );
     }
   }, [sending, router]);
   // Only a change of lesson waits: within one, the page shows each move in
@@ -223,8 +273,8 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   // swapped, or Back to `/`) shows at once.
   const deferred = useDeferredValue(game);
   const shownSide = useDeferredValue(side);
-  const shownLesson = lessonOf(index, shownSide, deferred.moves);
-  const pending = picked !== undefined && shownLesson !== picked;
+  const deferredGuiding = guidingOf(index, shownSide, deferred, at);
+  const pending = picked !== undefined && !sameLessons(deferredGuiding, guiding);
   // A pick is a move played on the position shown: the game's next move after
   // it. (Forward to a game one move on along the line the page shows names
   // that move too, the one that led there.)
@@ -239,6 +289,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   };
   const store: GameStore = pending ? [deferred, held] : [game, dispatch];
   const [shown] = store;
+  const shownGuiding = pending ? deferredGuiding : guiding;
   return {
     store,
     /**
@@ -247,8 +298,10 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
      * that changes the line drops it until the line is that game again.
      */
     played: playedHere(played, shown.moves),
+    /** The guides the page's game goes through, with the lesson it shows. */
+    guiding: shownGuiding,
     /** The lesson the page's game plays. */
-    lesson: pending ? shownLesson : picked,
+    lesson: lessonIn(shownGuiding),
     /** The side the page's game is played from. */
     side: pending ? shownSide : side,
     /** The learner plays as `next` from now on: its start, unless that is the side already. */
@@ -316,6 +369,15 @@ function nextSend(
   }
   const opens = opensAt(index, bound);
   if (picked !== bound.address) {
+    // A link to a game under the lesson its first moves pick, which goes on in another: its moves stay.
+    if (
+      picked !== undefined &&
+      bound.address !== undefined &&
+      bound.moves &&
+      opens &&
+      sameLine(game.moves, opens)
+    )
+      return { ...bound, variation: undefined, address: picked, how: 'replace' };
     // Back from a pick returns to the start, unless the start's own moves
     // pick it: there Back would only pick it again, so the lesson takes its place.
     const startPicks = opens !== undefined && lessonOf(index, side, opens) === picked;

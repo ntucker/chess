@@ -1,10 +1,13 @@
+import { useDLE, useSuspense } from '@data-client/react';
 import { Endpoint } from '@data-client/rest';
-import { createContext } from 'react';
+import { createContext, useMemo } from 'react';
 
 import INDEX from '@/assets/lessons/index.json';
 import { explainLoadFailure } from '@/files/newVersion';
-import { readLesson } from '@/lesson/lesson';
-import type { LessonIndex } from '@/lesson/openings';
+import { type Lesson, readLesson } from '@/lesson/lesson';
+import type { LessonStretch } from '@/lesson/guides';
+import type { GuideStretch, LessonIndex } from '@/lesson/openings';
+import { loadOnce } from '@/maia/loadOnce';
 
 import { lessonData } from './lessonData';
 
@@ -73,12 +76,60 @@ export const LessonIndexContext = createContext(LESSON_INDEX);
  * const lesson = useSuspense(getLesson, 'caro-kann');
  * ```
  */
-export const getLesson = new Endpoint(
-  async (id: LessonId) => {
-    const file = await LESSONS[id]().catch(async (error: unknown) => {
-      throw await explainLoadFailure(error);
-    });
-    return readLesson(await lessonData(file.default));
-  },
-  { name: 'getLesson', dataExpiryLength: Infinity },
+export const getLesson = new Endpoint((id: LessonId) => loadLesson(id), {
+  name: 'getLesson',
+  dataExpiryLength: Infinity,
+});
+
+/**
+ * The lessons of the guides a game goes through (`guidesOf`), in its order,
+ * each the same object `getLesson` gives.
+ *
+ * ```ts
+ * const lessons = useSuspense(getLessons, ['boden-kieseritzky', 'italian']);
+ * ```
+ */
+export const getLessons = new Endpoint(
+  (ids: readonly LessonId[]) => Promise.all(ids.map((id) => loadLesson(id))),
+  { name: 'getLessons', dataExpiryLength: Infinity },
 );
+
+/** Each lesson's file, read once, so both endpoints answer with one object. */
+const loadLesson = loadOnce(readFile);
+
+async function readFile(id: LessonId): Promise<Lesson> {
+  const file = await LESSONS[id]().catch(async (error: unknown) => {
+    throw await explainLoadFailure(error);
+  });
+  return readLesson(await lessonData(file.default));
+}
+
+/**
+ * `guides`, those a game goes through (`guidesOf`), with their lessons loaded
+ * (it suspends meanwhile): the same array while `guides` stays.
+ *
+ * ```ts
+ * const loaded = useLoadedGuides(guidesOf(index, side, moves));
+ * ```
+ */
+export function useLoadedGuides(
+  guides: readonly GuideStretch<LessonId>[],
+): readonly LessonStretch[] {
+  const lessons = useSuspense(getLessons, idsOf(guides));
+  return useMemo(() => stretchesOf(guides, lessons ?? []), [guides, lessons]);
+}
+
+/** `useLoadedGuides` without waiting: undefined until all of them have loaded, and where one can't or there are none. */
+export function useGuidesOnceLoaded(
+  guides: readonly GuideStretch<LessonId>[],
+): readonly LessonStretch[] | undefined {
+  const { data } = useDLE(getLessons, idsOf(guides));
+  return useMemo(() => data && stretchesOf(guides, data), [guides, data]);
+}
+
+/** What `getLessons` asks for; null, which asks nothing, without a guide. */
+const idsOf = (guides: readonly GuideStretch<LessonId>[]) =>
+  guides.length ? guides.map(({ id }) => id) : null;
+
+const stretchesOf = (guides: readonly GuideStretch<LessonId>[], lessons: readonly Lesson[]) =>
+  guides.map(({ ply }, n) => ({ lesson: lessons[n], ply }));

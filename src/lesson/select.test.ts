@@ -3,6 +3,8 @@ import { describe, expect, it } from '@jest/globals';
 import { makeUci } from 'chessops/util';
 
 import { parsePositionKey } from '@/game/replay';
+import { personLesson } from '@/profile/lesson';
+import { game } from '@/profile/profile.fixture';
 
 import type { Lesson, PositionKey, Risk } from './lesson';
 import { impliedEnds } from './impliedEnds';
@@ -17,9 +19,9 @@ import {
   WITH_RARE,
   withMoves,
 } from './lesson.fixture';
+import { BC5 } from './opportunityGuide.fixture';
 import {
   bookLabel,
-  bookMoves,
   bookMovesAt,
   candidates,
   captionName,
@@ -31,6 +33,7 @@ import {
   guideMove,
   entryWithMoves,
   lineKeys,
+  lineLeft,
   lineVariation,
   lineVariationId,
   mainCandidate,
@@ -391,29 +394,10 @@ describe('guideMove', () => {
   });
 });
 
-describe('bookMoves', () => {
-  it("labels the learner's guide moves, not the opponent's or moves off the guide", () => {
-    expect(bookMoves(SAMPLE, uciLine(...ADVANCE, 'a6'))).toEqual([
-      undefined,
-      'book',
-      undefined,
-      'book',
-      undefined,
-      undefined,
-    ]);
-  });
-
+describe('bookLabel', () => {
   it("labels an opened opportunity's move the book doesn't play as the opportunity's", () => {
     expect(bookLabel({ uci: 'e2e4', guided: true })).toBe('opportunity');
     expect(bookLabel({ uci: 'e2e4' })).toBeUndefined();
-  });
-
-  it("labels a book move an opportunity's line added as the opportunity's", () => {
-    const key = keyAfter('e4');
-    const found = withMoves(SAMPLE, key, (moves) =>
-      moves.map((move) => ({ ...move, found: move.book })),
-    );
-    expect(bookMoves(found, uciLine('e4', 'c6'))).toEqual([undefined, 'opportunity']);
   });
 });
 
@@ -554,5 +538,28 @@ describe('lineKeys', () => {
     expect(keys).toHaveLength(3);
     expect(keys[2]).toBe(keyAfter('e4', 'c6'));
     expect(keys[0]).toBe('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -');
+  });
+});
+
+describe('lineLeft', () => {
+  it("says where a line leaves a person's games", () => {
+    const stafford = readShippedLesson('stafford');
+    const his = personLesson(
+      stafford,
+      ['Be2', 'Be2'].map((san) => game('white', ...BC5, san)),
+    );
+    const left = (lesson: Lesson, ...sans: string[]) => {
+      const line = uciLine(...sans);
+      const keys = lineKeys(line);
+      return lineLeft(
+        lesson,
+        line.map((uci, ply) => ({ from: keys[ply], uci })),
+      );
+    };
+    expect(left(his, ...BC5, 'Be2')).toBeUndefined();
+    expect(left(his, ...BC5, 'Bg5')).toEqual({ games: 2 });
+    // The learner's own move left them, or nobody's games are counted.
+    expect(left(his, 'e4', 'c5', 'Nf3')).toBeUndefined();
+    expect(left(stafford, ...BC5, 'Bg5')).toBeUndefined();
   });
 });

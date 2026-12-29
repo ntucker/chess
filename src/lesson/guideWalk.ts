@@ -16,7 +16,7 @@ import { cleanLineEnds, cleanMistakes, countedReplies } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, SetupNode, Uci } from './lesson';
 import { mistakeLine, withPlayedLines } from './mistakes';
 import type { GuideReply, OpportunityGuide } from './opportunityGuide';
-import { openingsId } from './openings';
+import { isOpenings } from './openings';
 import { guideMove } from './select';
 import { uncounted } from './share';
 import { setupTree } from './setupTree';
@@ -63,7 +63,7 @@ const walks = new WeakMap<Lesson, Map<PositionKey, Lesson>>();
  * Worked out again only when a lesson or the tree changes.
  */
 export function sourceWalk(lesson: Lesson, guide: OpportunityGuide, home?: Lesson): Lesson {
-  const booked = home?.id === openingsId(lesson.side) ? undefined : home;
+  const booked = home && isOpenings(home) ? undefined : home;
   // By what the guide holds: a saved set-up read again from the device is a
   // new object, and a new walk would restart the run. Not by its set-up,
   // which two sources' trees can share.
@@ -245,7 +245,7 @@ function buildWalk(
 }
 
 /** What Practice may know of a guide's reply: not its cost, its answer or the lines after it, which give the trap away. */
-export interface Branch extends Pick<GuideReply, 'id' | 'move' | 'share'> {
+export interface Branch extends Pick<GuideReply, 'id' | 'move' | 'share' | 'ofGames'> {
   /** Its progress mark, if any. */
   readonly mark?: Mark;
 }
@@ -264,7 +264,7 @@ export function countedBranches(
   const counted = new Set(countedReplies(walk.positions[guide.key]).map(({ uci }) => uci));
   return guide.replies
     .filter(({ move }) => counted.has(move.uci))
-    .map(({ id, move, share }) => ({ id, move, share, mark: marks.get(id) }));
+    .map(({ id, move, share, ofGames }) => ({ id, move, share, ofGames, mark: marks.get(id) }));
 }
 
 /**

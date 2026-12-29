@@ -4,7 +4,9 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
+import * as storage from '@/context/storage';
 import type { Uci } from '@/lesson/lesson';
+import * as load from '@/profile/load';
 import {
   type AnalysisEngine,
   AnalysisManager,
@@ -12,7 +14,11 @@ import {
   PositionAnalysis,
 } from '@/resources/analysis';
 import { estimateKey, getMaiaShares } from '@/resources/maia';
+import { game, NED, profileOf } from '@/profile/profile.fixture';
+import { type ProfileGames, profileText } from '@/profile/profile';
+import { getProfile } from '@/resources/profiles';
 import { listing } from '@/review/review.fixture';
+import type { Settings } from '@/settings/settings';
 
 import { lineKeys } from '@/lesson/select';
 import * as explorer from '@/resources/explorer';
@@ -69,6 +75,11 @@ jest.mock('@/maia/engine', () => ({
   maiaShares: (rating: number, line: readonly string[]) => mockShares(rating, line),
   maiaMove: jest.fn(),
   maiaEvaluation: jest.fn(),
+}));
+// The people the learner practises against, whose games a run may read.
+let mockPeople: Settings['people'] = [];
+jest.mock('@/settings/SettingsProvider', () => ({
+  useSettings: () => ({ people: mockPeople }),
 }));
 const mockNeeds: boolean[] = [];
 const mockNeedsPatricia: boolean[] = [];
@@ -130,6 +141,7 @@ afterEach(async () => {
   mockNeedsPatricia.length = 0;
   runs.length = 0;
   mockShares.mockClear();
+  mockPeople = [];
   jest.restoreAllMocks();
 });
 
@@ -327,12 +339,14 @@ describe('useSetupMeasure', () => {
     measures.push(useSetupMeasure(ask));
     return null;
   }
-  const measure = (ask: FinderAsk | undefined) =>
+  const measure = (ask: FinderAsk | undefined, inFront = true) =>
     act(async () => {
       root ??= createRoot();
       root.render(
         <DataProvider managers={managers}>
-          <Measure ask={ask} />
+          <InFront value={inFront}>
+            <Measure ask={ask} />
+          </InFront>
         </DataProvider>,
       );
     });
@@ -398,5 +412,124 @@ describe('useSetupMeasure', () => {
     await measure(undefined);
     await measure(ASK);
     expect(measures.at(-1)).toMatchObject({ whole: false, running: true });
+  });
+
+  describe('against a person', () => {
+    // Ned's one game, from the Stafford on.
+    const sans = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5'];
+    const theirs = profileOf(game('black', ...sans));
+    /** Before any of his games came, and the page that brings them all. */
+    const started = { ...theirs, games: [], loaded: { from: 0, to: 0 }, checked: Date.now() };
+    const page = { games: theirs.games, covers: undefined, last: true };
+    const ann = { site: 'lichess', name: 'Ann', level: 1900 } as const;
+    const ned = { site: NED.site, name: NED.name, level: 1500 } as const;
+    const store = (profile: ProfileGames) =>
+      act(async () => {
+        const { site, name } = NED;
+        controllers[0].setResponse(getProfile, { site, name }, profile);
+      });
+    /** Into 5.d3, which his game answers. */
+    const line: Uci[] = [...STAFFORD, 'd2d3'];
+    const measureNed = (inFront?: boolean) => measure({ ...ASK, line, source: NED }, inFront);
+    const stopped = { whole: false, running: false };
+
+    it('loads the games of theirs that are missing first, whoever is played now, and counts them', async () => {
+      jest.spyOn(storage, 'readStorage').mockReturnValue(profileText(started));
+      const loading = Promise.withResolvers<load.Page>();
+      const asks = jest.spyOn(load, 'askGames').mockReturnValue(loading.promise);
+      mockPeople = [ann, ned];
+      await measure(undefined);
+      await store(started);
+      await measureNed();
+      expect(measures.at(-1)).toMatchObject({ whole: false, running: true });
+      await act(async () => loading.reject(new Error('offline')));
+      expect(measures.at(-1)).toMatchObject({ ...stopped, retry: expect.any(Function) });
+      expect(mockWatched).toEqual([]);
+
+      const again = Promise.withResolvers<load.Page>();
+      asks.mockReturnValue(again.promise);
+      await act(async () => measures.at(-1)!.retry!());
+      expect(measures.at(-1)).toMatchObject({ whole: false, running: true });
+      expect(mockWatched).toEqual([]);
+
+      await act(async () => again.resolve(page));
+      expect(asks).toHaveBeenLastCalledWith({ site: 'lichess', name: 'Ned' }, expect.anything());
+      expect(mockWatched).not.toEqual([]);
+      expect(mockShares).not.toHaveBeenCalledWith(NED.rating, line);
+    });
+
+    it('loads none behind another screen, nor newer ones once it has as many as wanted', async () => {
+      const asks = jest.spyOn(load, 'askGames').mockRejectedValue(new Error('offline'));
+      const onDevice = jest.spyOn(storage, 'readStorage');
+      const keep = (profile: ProfileGames) => {
+        onDevice.mockReturnValue(profileText(profile));
+        return store(profile);
+      };
+      const enough = { ...theirs, complete: true, loaded: { from: 0, to: 0 } };
+      mockPeople = [ned];
+      await measure(undefined);
+      await keep(started);
+      await measureNed(false);
+      await keep(enough);
+      await measureNed();
+      expect(measures.at(-1)!.running).toBe(true);
+      expect(asks).not.toHaveBeenCalled();
+    });
+
+    it("waits for its screen to be in front again where games came behind it, as the walk doesn't see them there", async () => {
+      const walks = jest
+        .spyOn(setups, 'measureSetup')
+        .mockReturnValue({ whole: true, requests: [] });
+      jest.spyOn(storage, 'readStorage').mockReturnValue(profileText(started));
+      const loading = Promise.withResolvers<load.Page>();
+      const asks = jest.spyOn(load, 'askGames').mockReturnValue(loading.promise);
+      mockPeople = [ned];
+      await measure(undefined);
+      await store(started);
+      await measureNed();
+      expect(asks).toHaveBeenCalledTimes(1);
+      await measureNed(false);
+      await act(async () => loading.resolve(page));
+      expect(measures.at(-1)).toEqual(stopped);
+      expect(walks).not.toHaveBeenCalled();
+
+      await measureNed();
+      expect(measures.at(-1)).toEqual({ whole: true, running: false });
+      const { answers } = walks.mock.lastCall![0];
+      const at = { line, key: lineKeys(line).at(-1)! };
+      expect(answers.replies(at)).toMatchObject({ ofGames: 1 });
+    });
+
+    it('stops once they are removed, and asks for no games of theirs, which would keep them again', async () => {
+      mockPeople = [ned];
+      await measure(undefined);
+      await store({ ...theirs, complete: true });
+      await measureNed();
+      expect(measures.at(-1)!.running).toBe(true);
+
+      // Their games are still in the store, as where another tab removed them.
+      mockPeople = [ann];
+      await measureNed();
+      expect(measures.at(-1)).toEqual(stopped);
+
+      await act(async () => root?.unmount());
+      root = undefined;
+      const asks = jest.spyOn(getProfile, 'fetch');
+      await measureNed();
+      expect(measures.at(-1)).toEqual(stopped);
+      expect(asks).not.toHaveBeenCalled();
+    });
+
+    it('stays whole though they are removed after', async () => {
+      const walked = { lines: { replies: [] } };
+      jest.spyOn(setups, 'measureSetup').mockReturnValue({ walked, whole: true, requests: [] });
+      mockPeople = [ned];
+      await measure(undefined);
+      await store({ ...theirs, complete: true });
+      await measureNed();
+      mockPeople = [];
+      await measureNed();
+      expect(measures.at(-1)).toEqual({ walked, whole: true, running: false });
+    });
   });
 });

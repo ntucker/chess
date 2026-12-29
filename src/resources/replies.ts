@@ -2,21 +2,26 @@ import { type Controller, type State, useFetch } from '@data-client/react';
 import { Query } from '@data-client/rest';
 
 import { useInFront } from '@/context/inFront';
+import type { PositionKey } from '@/lesson/lesson';
 import {
   type LiveShares,
   maiaReplies,
+  personReplies,
   type ReplySource,
   repliesFrom,
   type SourceReplies,
   type Spot,
 } from '@/opportunity/walk';
+import { playedAt } from '@/profile/moves';
+import type { ProfileId } from '@/profile/profile';
 
 import { countsKey, ExplorerCounts, getExplorerCounts } from './explorer';
 import { estimateKey, getMaiaShares, MaiaEstimate } from './maia';
+import { getProfile, Profile } from './profiles';
 
-// How a position is replied to, from lichess's counts (`explorer.ts`) or
-// Maia's estimate (`maia.ts`): the finder reads one `ReplySource` at a time,
-// the lesson list both at once.
+// How a position is replied to, from lichess's counts (`explorer.ts`), Maia's
+// estimate (`maia.ts`) or one person's games (`profiles.ts`): the finder reads
+// one `ReplySource` at a time, the lesson list lichess's and Maia's at once.
 
 /**
  * The replies the explorer's counts give (`repliesFrom`). Its schema is an
@@ -64,30 +69,52 @@ export const queryBandShares = new Query(
   },
 );
 
-/** What the store keeps `source`'s replies at `spot` by: the endpoint that asks for them, its key and the query. */
-const recordAt = (source: ReplySource, { line, key }: Spot) =>
-  source.from === 'maia'
-    ? {
+/** The replies a person's own games give (`personReplies`) at `position`. */
+const queryPersonReplies = new Query(
+  { profile: Profile },
+  ({ profile }, { position }: ProfileId & { readonly position: PositionKey }) =>
+    profile && personReplies(playedAt(profile.games, position)),
+);
+
+/** Where the store keeps `source`'s replies at `spot`: the endpoint that asks for them, its key, and how they are read. */
+function recordAt(source: ReplySource, { line, key: position }: Spot) {
+  switch (source.from) {
+    case 'maia': {
+      const key = estimateKey(source.rating, line);
+      return {
         endpoint: getMaiaShares,
-        query: queryMaiaReplies,
-        key: estimateKey(source.rating, line),
-      }
-    : {
-        endpoint: getExplorerCounts,
-        query: queryExplorerReplies,
-        key: countsKey(source.band, key),
+        key,
+        read: (ctrl: Controller, state: State<unknown>) => ctrl.get(queryMaiaReplies, key, state),
       };
+    }
+    case 'lichess': {
+      const key = countsKey(source.band, position);
+      return {
+        endpoint: getExplorerCounts,
+        key,
+        read: (ctrl: Controller, state: State<unknown>) =>
+          ctrl.get(queryExplorerReplies, key, state),
+      };
+    }
+    case 'person': {
+      const key = { site: source.site, name: source.name };
+      return {
+        endpoint: getProfile,
+        key,
+        read: (ctrl: Controller, state: State<unknown>) =>
+          ctrl.get(queryPersonReplies, { ...key, position }, state),
+      };
+    }
+  }
+}
 
 /** The replies from `source` at `spot`, if the store has them. */
-export function storedReplies(
+export const storedReplies = (
   ctrl: Controller,
   source: ReplySource,
   spot: Spot,
   state: State<unknown>,
-): SourceReplies | undefined {
-  const { query, key } = recordAt(source, spot);
-  return ctrl.get(query, key, state);
-}
+): SourceReplies | undefined => recordAt(source, spot).read(ctrl, state);
 
 /** Why asking `source` for its replies at `spot` failed, when it did. */
 export function repliesError(

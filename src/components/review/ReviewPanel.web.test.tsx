@@ -10,7 +10,7 @@ import type { Analysis, FinalAnalysis } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { GuideList } from '@/lesson/guideList';
 import type { Lesson, LessonMove } from '@/lesson/lesson';
-import { keyAfter, SAMPLE, withMoves } from '@/lesson/lesson.fixture';
+import { keyAfter, SAMPLE, throughout, withMoves } from '@/lesson/lesson.fixture';
 import { startsWith } from '@/lesson/openings';
 import type { Candidate } from '@/lesson/select';
 import type { Searches } from '@/review/line';
@@ -104,8 +104,8 @@ function review(
       moves: LINE,
       learner,
       practice,
-      lesson,
-      studied: true,
+      guides: throughout(lesson),
+      studied: () => true,
       screen: at,
       searches,
     }).view,
@@ -474,6 +474,7 @@ describe('ReviewPanel against the guide', () => {
     steps: undefined,
     stepRows: [],
     trapsBy: undefined,
+    person: undefined,
     shareTip: undefined,
     theirs: undefined,
     marks: new Map(),

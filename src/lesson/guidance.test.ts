@@ -303,7 +303,7 @@ describe('guidance', () => {
       expect(shown(beyond, 'explore', {}, { engine: {} }).best).toBeUndefined();
     });
 
-    it("lists them after a line's end that keeps only marked mistakes", () => {
+    it("has them for the list after a line's end that keeps only marked mistakes", () => {
       const line = [...ADVANCE, 'a6', 'h4'];
       const g5 = { uci: 'g7g5', mistake: { cost: 0.2, line: [] } };
       const lesson = {
@@ -972,7 +972,7 @@ describe("in Practice, a note naming the learner's next move", () => {
       expect.objectContaining({
         ply: 7,
         holds: [true, false, false],
-        onMove: '4.Bxc6',
+        lead: 'On 4.Bxc6',
         note: expect.objectContaining({ text: expect.stringMatching(RETAKE) }),
       }),
     );
@@ -1026,7 +1026,7 @@ describe("in Practice, a note naming the learner's next move", () => {
     expect(shown(['Bf5']).map((one) => one.note)).not.toContain(note);
     expect(shown(['Bf5', 'Nf3']).map((one) => one.note)).not.toContain(note);
     expect(shown(['Bf5', 'Nf3', 'e6'])).toContainEqual(
-      expect.objectContaining({ note, onMove: '3…Bf5' }),
+      expect.objectContaining({ note, lead: 'On 3…Bf5' }),
     );
   });
 
@@ -1699,6 +1699,7 @@ describe('withoutAnswersAt', () => {
       to: SET_UP,
       odds: {
         chance: 0.2,
+        once: true,
         traps: [{ name: 'Trap A', chance: 0.2 }],
         next,
         branches: [{ options: [{ move: next, chance: 0.2, traps: [] }] }],
@@ -1721,9 +1722,9 @@ describe('withoutAnswersAt', () => {
       const told = withoutAnswersAt(key, steps, new Set([withheld]));
       expect(told.has(bf5)).toBe(withheld === 'elsewhere');
       for (const uci of [h6, a6]) {
-        // The chance and the traps stay.
+        // The chance stays, with its mark, and the traps.
         expect(told.get(uci)).toMatchObject({
-          odds: { chance: 0.2, traps: [{ name: 'Trap A' }], branches: [], more: 0 },
+          odds: { chance: 0.2, once: true, traps: [{ name: 'Trap A' }], branches: [], more: 0 },
         });
         expect(told.get(uci)).not.toHaveProperty('odds.next');
       }

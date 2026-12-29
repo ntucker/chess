@@ -15,11 +15,14 @@ import { BC5, START, storingLines, withLines } from './opportunityGuide.fixture'
 import { at, START as START_FEN } from '@/opportunity/opportunity.fixture';
 import { measureSetup } from '@/opportunity/setups';
 import { deeper, OPENING } from '@/opportunity/setups.fixture';
+import { personLesson } from '@/profile/lesson';
+import { game } from '@/profile/profile.fixture';
 
 import {
   cueGuide,
   guideName,
   guideOf,
+  type GuideLine,
   type GuideLines,
   type GuideOutline,
   guideOutline,
@@ -35,6 +38,7 @@ import {
   opportunitySteps,
   guidePlace,
   sourcesBeside,
+  trapOnce,
   type TrapStep,
   withOdds,
 } from './opportunityGuide';
@@ -298,9 +302,53 @@ describe('opportunityGuide', () => {
     const fromStart = guideSetup(STAFFORD, BAND_1400, uciLine(...START), guide);
     expect(fromStart?.key).toBe(guide.key);
     expect(fromStart!.reach).toBeLessThan(1);
-    // In its lines, it reads as reached.
+    // At it and in its lines, it reads as reached, by the same numbers.
     const inside = guideSetup(STAFFORD, BAND_1400, uciLine(...BC5, 'Bg5', 'Nxe4'), guide);
     expect(inside).toMatchObject({ key: guide.key, reach: 1, trapped: fromStart!.trapped });
+    expect(guideSetup(STAFFORD, BAND_1400, uciLine(...BC5), guide)).toEqual(inside);
+  });
+
+  it('reads as reached where the lines of its set-up lead back to it', () => {
+    const checks = ['h3', 'Bxf2+', 'Kxf2', 'Nxe4+', 'Kg1', 'Qd4+', 'Kh2', 'Qe5+'];
+    const guide = lessonGuide(SHIPPED, [...BC5, ...checks], BAND_1400);
+    // 10.Kg1 lets Black repeat 9...Qd4+ 10.Kh2 Qe5+, so the list has a row for it again.
+    const board = uciLine(...BC5, ...checks, 'Kg1');
+    const { setups } = lessonOpportunities(SHIPPED, BAND_1400, board);
+    expect(setups.find(({ key }) => key === guide.key)!.reach).toBeLessThan(1);
+    expect(guideSetup(SHIPPED, BAND_1400, board, guide)!.reach).toBe(1);
+  });
+
+  it('has no measure on the way to a set-up that gains too little from the board', () => {
+    const band = SHIPPED.popularity!.ratingBands.indexOf(1600);
+    const games = [game('white', ...START, 'd3', 'Bd6'), game('white', ...START, 'a3')];
+    const his = personLesson(SHIPPED, games);
+    const guide = lessonGuide(his, BC5, band);
+    const measured = (...sans: string[]) => guideSetup(his, band, uciLine(...sans), guide);
+    expect(measured(...START)).toMatchObject({ reach: 0.5, reachOnce: true });
+    // Black does better at 2...Nf6 than after 4...dxc6, so the list has no row for it there.
+    expect(measured(...START.slice(0, 4))).toBeUndefined();
+  });
+
+  it('measures it from the board alike whichever order of moves led there', () => {
+    const games = [game('white', ...START, 'd3', 'Bd6'), game('white', ...START, 'a3')];
+    const his = personLesson(SHIPPED, games);
+    const guide = lessonGuide(his, BC5, BAND_1400);
+    const reached = (...sans: string[]) => {
+      const { reach, reachOnce } = guideSetup(his, BAND_1400, uciLine(...sans), guide)!;
+      return { reach, reachOnce };
+    };
+    const other = ['Nf3', 'e5', 'e4', ...START.slice(3)];
+    for (const order of [START, other]) {
+      expect(reached(...order)).toEqual({ reach: 0.5, reachOnce: true });
+      expect(reached(...order, 'd3')).toEqual({ reach: 1, reachOnce: undefined });
+      expect(reached(...order, 'd3', 'Bc5')).toEqual({ reach: 1, reachOnce: undefined });
+    }
+    // Their only game went another way: a chance of 0, not none.
+    const passed = personLesson(SHIPPED, games.slice(1));
+    expect(guideSetup(passed, BAND_1400, uciLine(...START), guide)).toMatchObject({
+      reach: 0,
+      left: { games: 1 },
+    });
   });
 });
 
@@ -474,6 +522,38 @@ describe('guideOf a measure (walkedLines)', () => {
     const [, bg5] = walkedLines(walked!.lines);
     const lines = walkedLines({ replies: [] }, bg5.uci);
     expect(lines).toEqual([{ uci: bg5.uci, best: true }]);
+  });
+});
+
+describe('trapOnce', () => {
+  /** A reply their games play, `games` of `of`, that ends as `rest` says. */
+  const reply = (games: number, of: number, rest: Partial<GuideLine> = {}): GuideLine => ({
+    uci: 'c1g5',
+    share: games / of,
+    ofGames: of,
+    ...rest,
+  });
+  const WON = { cost: 0.2, answer: 'f6e4', end: 'won' } as const;
+
+  it('says whether every line that traps goes through a move a person played once', () => {
+    expect(trapOnce([reply(1, 2, WON)])).toBe(true);
+    expect(trapOnce([reply(2, 2, WON)])).toBe(false);
+    // A band's half is of no one's games.
+    expect(trapOnce([{ uci: 'c1g5', share: 0.5, ...WON }])).toBe(false);
+    // Two mistakes, once each, are two games.
+    expect(trapOnce([reply(1, 2, WON), reply(1, 2, WON)])).toBe(false);
+    // Further down: by the way there, or by the mistake.
+    const after = (way: GuideLine, trap: GuideLine) => trapOnce([{ ...way, then: [trap] }]);
+    expect(after(reply(1, 2), { uci: 'c1g5', share: 0.4, ...WON })).toBe(true);
+    expect(after(reply(2, 2), reply(1, 2, WON))).toBe(true);
+    expect(after(reply(2, 2), reply(2, 2, WON))).toBe(false);
+  });
+
+  it('leaves out what traps nobody: a line that stays open, or that nobody plays', () => {
+    const open = reply(2, 3, { cost: 0.3 });
+    expect(trapOnce([open])).toBeUndefined();
+    expect(trapOnce([reply(1, 3, WON), open, reply(0, 3, WON)])).toBe(true);
+    expect(trapOnce([reply(1, 3, WON), reply(2, 3, { then: [open] })])).toBe(true);
   });
 });
 

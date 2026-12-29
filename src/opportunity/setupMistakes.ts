@@ -8,14 +8,14 @@ import { listedLoss, MISTAKE_LOSS, moveLoss } from '@/analysis/quality';
 import type { Analysis } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
-import { thinBy } from '@/lesson/share';
+import { type CountedShare, thinBy } from '@/lesson/share';
 
 import { fullAnalysis } from './payoff';
 import type { SetupContext } from './setupSearches';
 import { legalChild, type Node, punishingLoss, repliesAt, resultAt } from './walk';
 
-/** A likely mistake at a set-up: the erring side's reply, its share of the band's games, and what it gives away. */
-export interface SetupMistake {
+/** A likely mistake at a set-up: the erring side's reply, its share of the band's games, or a person's (`ofGames`), and what it gives away. */
+export interface SetupMistake extends CountedShare {
   readonly uci: Uci;
   readonly share: number;
   /** `share` is an estimate standing in for the source's counts (`Replies.estimated`). */
@@ -98,7 +98,7 @@ function likelyMistakes(
     const replies = repliesAt(node, games, context);
     const before = context.sketch(node);
     if (!replies || !before) return undefined;
-    const estimated = replies.estimated && { estimated: replies.estimated };
+    const { ofGames, estimated } = replies;
     const found: SetupMistake[] = [];
     let pending = false;
     for (const [uci, share] of Object.entries(replies.shares)) {
@@ -108,7 +108,7 @@ function likelyMistakes(
       const cost = lossOf({ node, uci, next, before, mover: node.pos.turn });
       if (cost === 'pending') pending = true;
       else if (cost !== undefined && cost >= MISTAKE_LOSS)
-        found.push({ uci, share, ...estimated, cost });
+        found.push({ uci, share, ofGames, ...(estimated && { estimated }), cost });
     }
     return pending ? undefined : found.sort((a, b) => b.share - a.share);
   };

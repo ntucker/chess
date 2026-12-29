@@ -33,6 +33,17 @@ describe('describeStatus', () => {
     });
   });
 
+  it('tells a clean run that its line is done where the game goes on in another lesson', () => {
+    const at = { ...INPUT, wentOnFrom: 'Boden-Kieseritzky Gambit' };
+    const headline = (clean: boolean) =>
+      describeStatus(view('inside'), { ...at, practice: { clean } });
+    expect(headline(true)).toMatchObject({
+      title: 'Line complete.',
+      detail: 'A clean run of Boden-Kieseritzky Gambit. The game goes on in Italian Game.',
+    });
+    expect(headline(false)).toMatchObject({ title: 'Your move.' });
+  });
+
   it("names a cue until the line's reply is played, then the payoff", () => {
     const cue = { mistake: 'Nxe5', reply: 'c6', share: 0.31 } as const;
     const headline = (replied: boolean, payoff: CueStatus['payoff']) =>
@@ -49,6 +60,25 @@ describe('describeStatus', () => {
       title: 'Found it.',
       detail: 'c6 punishes Nxe5.',
     });
+  });
+
+  it('says how often the person played against made the mistake, and that once may not be a habit', () => {
+    const tip = (games: number, of: number) => {
+      const person = { name: 'Ned', games, of };
+      const cue = { mistake: 'Nxe5', reply: 'c6', share: 0.31, person } as const;
+      return describeStatus(view('inside'), {
+        ...INPUT,
+        cue: { ...cue, replied: false, payoff: 'ahead' },
+      }).titleTip;
+    };
+    expect(tip(8, 9)).toBe('Ned made this mistake in 8 of their 9 games from here.');
+    expect(tip(1, 9)).toBe(
+      'Ned made this mistake in 1 of their 9 games from here, so next time they may play something else.',
+    );
+    expect(tip(1, 1)).toBe(
+      'Ned made this mistake in their one game from here, so next time they may play something else.',
+    );
+    expect(tip(0, 9)).toBe('Ned never made this mistake in their 9 games from here.');
   });
 
   it('leaves it out inside the guide', () => {

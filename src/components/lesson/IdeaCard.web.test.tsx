@@ -158,7 +158,7 @@ describe('IdeaCard', () => {
     const shown = (note === undefined ? [] : [note].flat()).map((one) => ({
       note: one,
       after: 'after',
-      onMove: movedOn,
+      lead: movedOn && `On ${movedOn}`,
     }));
     const host = document.createElement('div');
     const root = createRoot(host);
