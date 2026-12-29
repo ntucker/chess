@@ -95,6 +95,10 @@ export interface Guess {
   readonly share: number;
 }
 
+/** The guesses worth playing for them, or listing: those of a tenth or more, or else the likeliest. */
+export const likely = (guessed: readonly Guess[]): readonly Guess[] =>
+  guessed.filter(({ share }, i) => i === 0 || share >= LIKELY);
+
 /** Someone whose rating nobody knows plays as the middle of Maia's levels. */
 const UNRATED = 1500;
 
@@ -232,8 +236,8 @@ export const levelRatings = (rating: MaiaRating): readonly MaiaRating[] =>
   [rating - 100, rating, rating + 100].map(nearestMaia);
 
 /**
- * The moves they likely play in a position like `alike`'s, the likeliest
- * first: each move's share at their level (`estimates`, at `levelRatings`),
+ * How likely they are to play each move in a position like `alike`'s, the
+ * likeliest first: its share at their level (`estimates`, at `levelRatings`),
  * times how much more often than that level they played it, in the positions
  * most like this one and, counting less, in all of them.
  */
@@ -253,10 +257,7 @@ export function guesses(
       (uci) => logOfLevel(uci) + Math.log(here(uci)) + EVERYWHERE * Math.log(everywhere(uci)),
     ),
   );
-  return moves
-    .map((uci, i) => ({ uci, share: shares[i] }))
-    .sort((a, b) => b.share - a.share)
-    .filter(({ share }, i) => i === 0 || share >= LIKELY);
+  return moves.map((uci, i) => ({ uci, share: shares[i] })).sort((a, b) => b.share - a.share);
 }
 
 /** How many times as often as their level they played a move, in positions as much as each counts. */

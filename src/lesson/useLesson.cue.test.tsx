@@ -37,8 +37,8 @@ let mockProfile: ProfileGames | undefined;
 jest.mock('@/resources/profiles', () => ({ usePerson: () => mockProfile }));
 // What the person would likely play past their games, by the line, where a test says.
 const mockGuesses = new Map<string, string>();
-jest.mock('@/resources/habits', () => ({
-  habitGuesses: () => async (line: readonly string[]) => {
+jest.mock('@/resources/guesses', () => ({
+  personGuesses: () => async (line: readonly string[]) => {
     const uci = mockGuesses.get(line.join(' '));
     return uci ? [{ uci }] : [];
   },

@@ -1,0 +1,278 @@
+// Renders Silk, which ships ES modules: the web project's transformIgnorePatterns
+// (package.json) lets @reactive through Babel for it.
+import { DataProvider, getDefaultManagers, useController } from '@data-client/react';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { SilkProvider } from '@reactive/silk-native';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+
+import { uciLine } from '@/lesson/lesson.fixture';
+import type { TunerRequest } from '@/maia/tuning/tuner.worker';
+import type { PersonId } from '@/profile/person';
+import {
+  GAMES_STEP,
+  newProfile,
+  type ProfileId,
+  profileStorageKey,
+  profileText,
+} from '@/profile/profile';
+import { game } from '@/profile/profile.fixture';
+import { personGuesses } from '@/resources/guesses';
+import { forgetProfile, ProfilesSync, usePerson } from '@/resources/profiles';
+import { TrainingSync } from '@/resources/training';
+import { themes } from '@/theme/theme';
+
+import { TrainingLine } from './TrainingLine';
+
+// Its font loads through Expo's asset registry, which the web preset doesn't resolve.
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
+
+/** The files the device keeps, in the place of the browser's caches, which jsdom lacks. */
+const mockFiles = new Map<string, ArrayBuffer>();
+jest.mock('@/files/savedFile', () => ({
+  readSavedFile: async (name: string) => mockFiles.get(name),
+  writeSavedFile: async (name: string, bytes: ArrayBuffer) => void mockFiles.set(name, bytes),
+  removeSavedFile: async (name: string) => void mockFiles.delete(name),
+  savedFiles: async () => [...mockFiles.keys()],
+}));
+
+/** A network's file for the test, and the letters it is made of: jsdom has no TextEncoder. */
+const bytes = (of: string) => Uint8Array.from(of, (letter) => letter.charCodeAt(0)).buffer;
+const text = (file: ArrayBuffer) => String.fromCharCode(...new Uint8Array(file));
+const mockMaia = bytes('Maia');
+jest.mock('@/files/assetBytes', () => ({ assetBytes: async () => mockMaia }));
+
+/** The tunings asked for, each going until the test ends it. */
+interface Tuning {
+  readonly request: TunerRequest;
+  readonly progress: (done: number) => void;
+  readonly end: (network: ArrayBuffer) => void;
+  readonly fail: (error: Error) => void;
+}
+const mockTunings: Tuning[] = [];
+jest.mock('@/maia/tuning/tuner', () => ({
+  tuneNetwork: (request: TunerRequest, progress: Tuning['progress'], signal: AbortSignal) =>
+    new Promise<ArrayBuffer>((end, fail) => {
+      mockTunings.push({ request, progress, end, fail });
+      signal.addEventListener('abort', () => fail(new Error('Stopped')));
+    }),
+}));
+
+/** Maia expects 1.e4 of anyone, a trained network 1.g4. */
+jest.mock('@/maia/engine', () => ({
+  maiaExpects: async () => ({ shares: { e2e4: 1 }, fingerprint: new Float32Array(64).fill(1) }),
+  networkExpects: async ({ read }: { read: () => Promise<ArrayBuffer> }) => {
+    await read();
+    return { shares: { g2g4: 0.9, e2e4: 0.05, d2d4: 0.05 } };
+  },
+}));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const NED: ProfileId = { site: 'lichess', name: 'Ned' };
+const NED_K: ProfileId = { site: 'chess.com', name: 'ned_k' };
+const JOINED: PersonId = { ...NED, also: [NED_K] };
+
+/** Saves `count` games of `id`, the newest started at `newest`, with none left to load. */
+function keepGames(id: ProfileId, count: number, newest: number) {
+  const games = Array.from({ length: count }, (_, i) => ({
+    ...game('white', 'g4', 'd5'),
+    site: id.site,
+    at: newest - i,
+  }));
+  const profile = { ...newProfile(id), games, complete: true, wanted: GAMES_STEP };
+  localStorage.setItem(profileStorageKey(id), profileText(profile));
+}
+
+let root: Root;
+let host: HTMLElement;
+/** The store each visit had, the latest last. */
+const controllers: ReturnType<typeof useController>[] = [];
+const ctrl = () => controllers.at(-1)!;
+
+function Panel({ id }: { readonly id: PersonId }) {
+  controllers.push(useController());
+  const person = usePerson(id);
+  return person ? <TrainingLine person={person} /> : null;
+}
+
+const managers = () => [new ProfilesSync(), new TrainingSync(), ...getDefaultManagers()];
+const settled = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+
+/** Shows what is trained on `id`, in the visit there is. */
+async function show(id: PersonId) {
+  await act(async () =>
+    root.render(
+      <DataProvider managers={managers}>
+        <SilkProvider theme={themes.dark}>
+          <Panel id={id} />
+        </SilkProvider>
+      </DataProvider>,
+    ),
+  );
+  await settled();
+}
+
+/** The next visit, whose store is empty. */
+async function reopen(id: PersonId) {
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  await show(id);
+}
+
+const button = (name: string) =>
+  [...host.querySelectorAll<HTMLElement>('button, [role="button"]')].find((control) =>
+    (control.getAttribute('aria-label') ?? control.textContent!).includes(name),
+  );
+async function press(name: string) {
+  await act(async () => button(name)!.click());
+  await settled();
+}
+const isDisabled = (name: string) =>
+  button(name)!.getAttribute('aria-disabled') === 'true' || button(name)!.hasAttribute('disabled');
+
+/** Ends the training there is with `network`. */
+async function finish(network: string) {
+  mockTunings.at(-1)!.end(bytes(network));
+  await settled();
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  mockFiles.clear();
+  mockTunings.length = 0;
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  host.remove();
+  jest.restoreAllMocks();
+});
+
+describe('TrainingLine', () => {
+  it('trains on their games at a press, and guesses by that from then on', async () => {
+    keepGames(NED, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    expect(mockTunings[0].request.games).toHaveLength(60);
+    expect(text(mockTunings[0].request.network)).toBe('Maia');
+    await act(async () => mockTunings[0].progress(0.426));
+    expect(host.textContent).toContain('Training · 42%');
+    await finish('Ned');
+    expect(host.textContent).toContain('Trained on 60 games');
+    // Nothing new to learn.
+    expect(button('Further tune')).toBeUndefined();
+
+    await reopen(NED);
+    expect(host.textContent).toContain('Trained on 60 games');
+    const person = { ...NED, games: [], complete: true };
+    const guesses = personGuesses(ctrl(), person)(uciLine('e4', 'e5'));
+    await settled();
+    expect(await guesses).toEqual([{ uci: 'g2g4', share: 0.9 }]);
+  });
+
+  it('tunes further on new games, only at a press', async () => {
+    keepGames(NED, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    await finish('Ned');
+
+    keepGames(NED, 62, 1002);
+    await reopen(NED);
+    expect(button('Further tune')!.textContent).toContain('2 new games');
+    expect(mockTunings).toHaveLength(1);
+    await press('Further tune');
+    expect(text(mockTunings[1].request.network)).toBe('Ned');
+    expect(mockTunings[1].request.games).toHaveLength(8);
+    await finish('Ned, further');
+    expect(host.textContent).toContain('Trained on 62 games');
+    // The one before is gone.
+    expect([...mockFiles.values()].map(text)).toEqual(['Ned, further']);
+  });
+
+  it('keeps nothing of a training stopped, or that fails', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    keepGames(NED, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    await press('Stop the training');
+    expect(host.textContent).not.toContain('failed');
+    await press('Train on this player');
+    mockTunings[1].fail(new Error('Out of memory'));
+    await settled();
+    expect(host.textContent).toContain('The training failed.');
+    expect(isDisabled('Train on this player')).toBe(false);
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it('waits for enough games to learn from', async () => {
+    keepGames(NED, 49, 1000);
+    await show(NED);
+    expect(isDisabled('Train on this player')).toBe(true);
+    expect(host.textContent).toContain('Ned has 49');
+  });
+
+  it('keeps what is trained on an account while it is joined to another, and not of one split off', async () => {
+    keepGames(NED, 60, 1000);
+    keepGames(NED_K, 5, 1000);
+    await show(NED);
+    await press('Train on this player');
+    await finish('Ned');
+    await show(JOINED);
+    expect(host.textContent).toContain('Trained on 60 games');
+    await press('Further tune');
+    await finish('Both');
+    expect(host.textContent).toContain('Trained on 65 games');
+    await show(NED);
+    expect(button('Train on this player')).toBeDefined();
+    await show(JOINED);
+    expect(host.textContent).toContain('Trained on 65 games');
+  });
+
+  it('forgets what was trained on someone removed, and what is being trained', async () => {
+    keepGames(NED, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    await finish('Ned');
+    await act(async () => ctrl().fetch(forgetProfile, NED));
+    expect(mockFiles.size).toBe(0);
+
+    keepGames(NED, 60, 1000);
+    await reopen(NED);
+    await press('Train on this player');
+    await act(async () => ctrl().fetch(forgetProfile, NED));
+    await finish('Ned');
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it('takes in what another tab trained', async () => {
+    keepGames(NED, 60, 1000);
+    await show(NED);
+    const key = 'training/trained-1';
+    const trained = {
+      network: 'trained-1',
+      rating: 1500,
+      games: 60,
+      accounts: [{ ...NED, until: 1000 }],
+    };
+    mockFiles.set('trained-1', bytes('Ned'));
+    localStorage.setItem(key, JSON.stringify(trained));
+    await act(async () =>
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue: 'something' })),
+    );
+    await settled();
+    expect(host.textContent).toContain('Trained on 60 games');
+  });
+
+  it('counts a network whose file is gone for nothing', async () => {
+    keepGames(NED, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    await finish('Ned');
+    mockFiles.clear();
+    await reopen(NED);
+    expect(button('Train on this player')).toBeDefined();
+  });
+});

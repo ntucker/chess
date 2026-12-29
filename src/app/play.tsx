@@ -18,7 +18,7 @@ import { type Color, colorName, opposite } from '@/game/replay';
 import { useGame, useShownLine } from '@/game/useGame';
 import { describeOpponent } from '@/opponent/opponent';
 import { profileOpponent } from '@/profile/opponent';
-import { habitGuesses } from '@/resources/habits';
+import { personGuesses } from '@/resources/guesses';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { usePerson } from '@/resources/profiles';
 import { reviewHref } from '@/review/address';
@@ -42,7 +42,7 @@ export default function PlayScreen() {
   const engine = gameOpponent(ctrl, opponent);
   const game = useGame(
     store,
-    profile ? profileOpponent(profile, habitGuesses(ctrl, profile), engine) : engine,
+    profile ? profileOpponent(profile, personGuesses(ctrl, profile), engine) : engine,
     {
       side: playerColor,
       judge: evaluationEngine,

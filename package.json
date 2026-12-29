@@ -47,6 +47,7 @@
     "@types/node": "^26.6.6",
     "@types/react": "~19.3.0",
     "@types/react-dom": "~19.3.0",
+    "esbuild": "~0.28.0",
     "eslint": "^9",
     "eslint-config-expo": "~58.0.4",
     "jest": "^30.5.2",
@@ -70,6 +71,7 @@
     "vendor:silk": "node ./scripts/vendor-silk.mjs",
     "brand": "node ./scripts/make-brand.mjs",
     "maia": "node ./scripts/convert-maia.mjs",
+    "tuner": "node ./scripts/build-tuner.mjs",
     "stockfish": "node ./scripts/copy-stockfish.mjs",
     "patricia": "node ./scripts/build-patricia.mjs",
     "licenses": "tsx scripts/make-licenses.ts",
@@ -105,7 +107,10 @@
           "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|@lichess-org|@reactive))",
           "/node_modules/react-native-reanimated/plugin/",
           "/node_modules/@react-native/babel-preset/"
-        ]
+        ],
+        "transform": {
+          "\\.(bin|txt)$": "jest-expo/src/preset/assetFileTransformer.js"
+        }
       },
       {
         "displayName": "web",
@@ -126,7 +131,7 @@
           "/node_modules/@react-native/babel-preset/"
         ],
         "transform": {
-          "\\.(css|bin)$": "jest-expo/src/preset/assetFileTransformer.js"
+          "\\.(css|bin|txt)$": "jest-expo/src/preset/assetFileTransformer.js"
         }
       }
     ]

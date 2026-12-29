@@ -37,7 +37,7 @@ type GuessMoves = (line: readonly string[]) => Promise<readonly Pick<Guess, 'uci
  * a position the game has been in while there is another (`freshReply`).
  *
  * ```ts
- * profileOpponent(profile, habitGuesses(ctrl, profile), gameOpponent(ctrl, opponent));
+ * profileOpponent(profile, personGuesses(ctrl, profile), gameOpponent(ctrl, opponent));
  * ```
  */
 export const profileOpponent = (

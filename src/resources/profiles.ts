@@ -30,6 +30,7 @@ import { inTurn } from '@/sites/turn';
 import { forgetHabits, habitsRemoved, ProfileHabits } from './habits';
 import { changingProfiles, savedProfile, savedUnder } from './savedProfile';
 import { StorageSync } from './storageSync';
+import { forgetTraining } from './training';
 
 /** When the app opened: each visit looks once for a person's newer games (`nextAsk`). */
 const OPENED = Date.now();
@@ -184,9 +185,10 @@ export const getPerson = new Endpoint(
 /** Takes `id`'s games off the device, and what was made of them. */
 export const forgetProfile = new Endpoint(
   async (id: ProfileId) => {
-    await changingProfiles(() => {
+    await changingProfiles(async () => {
       clearStorage(profileStorageKey(id));
       forgetHabits(id);
+      await forgetTraining(id);
     });
     return { profile: id, habits: id };
   },

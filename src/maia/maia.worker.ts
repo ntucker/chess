@@ -1,34 +1,28 @@
 /// <reference lib="webworker" />
-import { fetchOk } from '@/files/fetchOk';
+import { forward, type MaiaNetwork, type NetworkOutput, parseNetwork } from './network';
 
-import { loadOnce } from './loadOnce';
-import { forward, type NetworkOutput, parseNetwork } from './network';
+/** Hands over the .bin file of a network, or asks for its output for `planes`. */
+export type MaiaRequest =
+  | { readonly network: string; readonly file: ArrayBuffer }
+  | { readonly network: string; readonly id: number; readonly planes: Float32Array };
 
-/** Asks for the network at `url`'s output for `planes`. */
-export interface MaiaRequest {
+export interface MaiaResponse {
   readonly id: number;
-  readonly url: string;
-  readonly planes: Float32Array;
+  readonly output: NetworkOutput;
 }
 
-export type MaiaResponse =
-  | { readonly id: number; readonly output: NetworkOutput }
-  | { readonly id: number; readonly error: string };
+const networks = new Map<string, MaiaNetwork>();
 
-const loadNetwork = loadOnce(async (url: string) => {
-  const response = await fetchOk(url);
-  return parseNetwork(await response.arrayBuffer());
-});
-
-self.onmessage = async ({ data }: MessageEvent<MaiaRequest>) => {
-  const { id, url, planes } = data;
-  try {
-    const output = forward(await loadNetwork(url), planes);
-    const { policy, fingerprint, wdl } = output;
-    const buffers = [policy.buffer, fingerprint.buffer, wdl?.buffer].filter((b) => b !== undefined);
-    self.postMessage({ id, output } satisfies MaiaResponse, buffers);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    self.postMessage({ id, error: message } satisfies MaiaResponse);
+self.onmessage = ({ data }: MessageEvent<MaiaRequest>) => {
+  if ('file' in data) {
+    networks.set(data.network, parseNetwork(data.file));
+    return;
   }
+  const { id, network, planes } = data;
+  const loaded = networks.get(network);
+  if (!loaded) throw new Error(`The network ${network} isn't loaded`);
+  const output = forward(loaded, planes);
+  const { policy, fingerprint, wdl } = output;
+  const buffers = [policy.buffer, fingerprint.buffer, wdl?.buffer].filter((b) => b !== undefined);
+  self.postMessage({ id, output } satisfies MaiaResponse, buffers);
 };

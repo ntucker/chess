@@ -263,8 +263,20 @@ export interface MaiaNetwork {
   readonly value?: ValueHead;
 }
 
-/** Reads a network from a .bin file's bytes. */
-export function parseNetwork(bytes: ArrayBuffer | Uint8Array): MaiaNetwork {
+/** A network's numbers as its .bin file has them (scripts/convert-maia.mjs says how it is laid out). */
+export interface NetworkFile {
+  /** Whether a value head follows the policy head: files of version 2 have one. */
+  readonly hasValue: boolean;
+  readonly blocks: number;
+  /** Each layer's weights, then its biases, from the input to the heads. */
+  readonly tensors: readonly Float32Array[];
+}
+
+/** Where a .bin file's tensors start, after "MAIA", its version, and the number of blocks and of two kinds of channels. */
+const TENSORS_AT = 12;
+
+/** Reads the numbers of a .bin file, which has each as 16 bits between its tensor's smallest and largest. */
+export function readNetworkFile(bytes: ArrayBuffer | Uint8Array): NetworkFile {
   const view =
     bytes instanceof Uint8Array
       ? new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -275,14 +287,12 @@ export function parseNetwork(bytes: ArrayBuffer | Uint8Array): MaiaNetwork {
     view.getUint8(2),
     view.getUint8(3),
   );
-  // Version 2 adds the value head.
   const version = view.getUint16(4, true);
   if (magic !== 'MAIA' || (version !== 1 && version !== 2)) {
     throw new Error('Not a Maia network file');
   }
-  const blockCount = view.getUint16(6, true);
-  let at = 12;
-  const tensor = () => {
+  const tensors: Float32Array[] = [];
+  for (let at = TENSORS_AT; at < view.byteLength;) {
     const min = view.getFloat32(at, true);
     const max = view.getFloat32(at + 4, true);
     const values = new Float32Array(view.getUint32(at + 8, true));
@@ -291,8 +301,46 @@ export function parseNetwork(bytes: ArrayBuffer | Uint8Array): MaiaNetwork {
     for (let i = 0; i < values.length; i++, at += 2) {
       values[i] = min + view.getUint16(at, true) * step;
     }
-    return values;
-  };
+    tensors.push(values);
+  }
+  return { hasValue: version === 2, blocks: view.getUint16(6, true), tensors };
+}
+
+/** The .bin file `readNetworkFile` reads as `file`, less what 16 bits a number round off. */
+export function networkFileBytes({ hasValue, blocks, tensors }: NetworkFile): ArrayBuffer {
+  const size = tensors.reduce((sum, { length }) => sum + 12 + 2 * length, TENSORS_AT);
+  const view = new DataView(new ArrayBuffer(size));
+  for (let i = 0; i < 4; i++) view.setUint8(i, 'MAIA'.charCodeAt(i));
+  const channels = tensors[1].length;
+  const squeezed = tensors[7].length;
+  [hasValue ? 2 : 1, blocks, channels, squeezed].forEach((n, i) =>
+    view.setUint16(4 + 2 * i, n, true),
+  );
+  let at = TENSORS_AT;
+  for (const tensor of tensors) {
+    let min = Infinity;
+    let max = -Infinity;
+    for (const v of tensor) {
+      if (v < min) min = v;
+      if (v > max) max = v;
+    }
+    const step = (max - min) / 0xffff || 1;
+    view.setFloat32(at, min, true);
+    view.setFloat32(at + 4, max, true);
+    view.setUint32(at + 8, tensor.length, true);
+    at += 12;
+    for (let i = 0; i < tensor.length; i++, at += 2) {
+      view.setUint16(at, Math.round((tensor[i] - min) / step), true);
+    }
+  }
+  return view.buffer;
+}
+
+/** Reads a network from a .bin file's bytes. */
+export function parseNetwork(bytes: ArrayBuffer | Uint8Array): MaiaNetwork {
+  const { hasValue, blocks: blockCount, tensors } = readNetworkFile(bytes);
+  let next = 0;
+  const tensor = () => tensors[next++];
   const layer = () => ({ weights: tensor(), biases: tensor() });
 
   const input = layer();
@@ -304,7 +352,7 @@ export function parseNetwork(bytes: ArrayBuffer | Uint8Array): MaiaNetwork {
   }
   const policy1 = layer();
   const policy = layer();
-  const value = version === 2 ? { conv: layer(), hidden: layer(), out: layer() } : undefined;
+  const value = hasValue ? { conv: layer(), hidden: layer(), out: layer() } : undefined;
   return { input, blocks, policy1, policy, value };
 }
 

@@ -22,6 +22,7 @@ import {
   habitsOfAll,
   habitsText,
   levelRatings,
+  likely,
   parseHabits,
   positionsLike,
   unread,
@@ -200,8 +201,10 @@ export const habitGuesses =
     const alike = positionsLike(habits, profile, moverAt(line.length), fingerprint);
     if (!alike.length) return [];
     const level = await Promise.all(levelRatings(habits.rating).map(estimate));
-    return guesses(
-      alike,
-      level.map(({ shares }) => shares),
+    return likely(
+      guesses(
+        alike,
+        level.map(({ shares }) => shares),
+      ),
     );
   };

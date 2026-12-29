@@ -11,6 +11,7 @@ import {
   habitsOfAll,
   habitsText,
   levelRatings,
+  likely,
   parseHabits,
   positionsLike,
   unread,
@@ -105,7 +106,7 @@ describe('guesses', () => {
     [at(), { shares: { e2e4: 1 }, fingerprint: pointing(3) }],
   ]);
   const guessAt = (fingerprint: Float32Array, kept = habits) =>
-    guesses(positionsLike(kept, ned, 'black', fingerprint), [level, level, level]);
+    likely(guesses(positionsLike(kept, ned, 'black', fingerprint), [level, level, level]));
 
   it('raises what they play more than their level in the positions most like this one', () => {
     const [first] = guessAt(pointing(0, 0.1));
@@ -145,7 +146,7 @@ describe('guesses', () => {
       { e7e5: 0.04, c7c5: 0.95, a7a6: 0.01 },
       { e7e5: 0.64, c7c5: 0.35, a7a6: 0.01 },
     ];
-    const [first, second, ...rest] = guesses(alike, shares);
+    const [first, second, ...rest] = likely(guesses(alike, shares));
     expect(first.uci).toBe('c7c5');
     expect(first.share / second.share).toBeCloseTo(Math.sqrt(0.95 * 0.35) / 0.16, 4);
     expect(rest).toEqual([]);

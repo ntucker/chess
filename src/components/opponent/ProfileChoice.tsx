@@ -31,6 +31,7 @@ import { listed } from '@/words';
 import { Followed } from './Followed';
 import { ProfileGamesLine } from './ProfileGamesLine';
 import { ProfileSearch } from './ProfileSearch';
+import { TrainingLine } from './TrainingLine';
 import { usePlayAgainst } from './usePlayAgainst';
 
 interface Props {
@@ -171,26 +172,29 @@ export function ProfileChoice({ onSearch, style }: Props) {
           onFound={add}
         />
       ) : person ? (
-        <ProfileGamesLine
-          key={profileKey(person)}
-          person={person}
-          onJoin={() => {
-            refocus.current = !hasMouse();
-            openSearch('account');
-          }}
-          onSplit={() => {
-            const levels = person.accounts.map((account) => [
-              profileKey(account),
-              levelFor(account.site, profileRating(account.games)),
-            ]);
-            dispatch({ type: 'accountsSplit', id: person, levels: Object.fromEntries(levels) });
-          }}
-          onRemove={() => {
-            refocus.current = true;
-            dispatch({ type: 'personRemoved', id: person });
-            for (const account of accountsOf(person)) void ctrl.fetch(forgetProfile, account);
-          }}
-        />
+        <>
+          <ProfileGamesLine
+            key={profileKey(person)}
+            person={person}
+            onJoin={() => {
+              refocus.current = !hasMouse();
+              openSearch('account');
+            }}
+            onSplit={() => {
+              const levels = person.accounts.map((account) => [
+                profileKey(account),
+                levelFor(account.site, profileRating(account.games)),
+              ]);
+              dispatch({ type: 'accountsSplit', id: person, levels: Object.fromEntries(levels) });
+            }}
+            onRemove={() => {
+              refocus.current = true;
+              dispatch({ type: 'personRemoved', id: person });
+              for (const account of accountsOf(person)) void ctrl.fetch(forgetProfile, account);
+            }}
+          />
+          <TrainingLine person={person} />
+        </>
       ) : null}
     </Stack>
   );

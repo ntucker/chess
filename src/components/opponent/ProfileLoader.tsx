@@ -1,20 +1,27 @@
+import { useDLE } from '@data-client/react';
 import { useEffect, useEffectEvent } from 'react';
 
 import { profileKey } from '@/profile/profile';
 import { useHabitsLoading } from '@/resources/habits';
 import { type Profile, usePerson, useProfileLoading } from '@/resources/profiles';
+import { getTraining, useTrainingRun } from '@/resources/training';
 import { useSettings } from '@/settings/SettingsProvider';
 import { RETRY_AFTER_MS } from '@/sites/answer';
 
 /**
- * Loads the games of the person the opponent plays as, and has Maia read them
- * for guesses at their moves, wherever in the app the learner is and whether
- * or not their choice shows (`ProfileChoice`, which shows how the loading
- * goes). What fails is asked for again after a minute. Draws nothing.
+ * Loads the games of the person the opponent plays as, wherever in the app the
+ * learner is and whether or not their choice shows (`ProfileChoice`, which
+ * shows how the loading goes), and has Maia read them for guesses at their
+ * moves, unless a network trained on them guesses those (`personGuesses`). What
+ * fails is asked for again after a minute. Draws nothing.
  */
 export function ProfileLoader() {
   const person = usePerson(useSettings().profile);
-  useRetry(useHabitsLoading(person));
+  const training = useDLE(getTraining, person ?? null).data;
+  const run = useTrainingRun();
+  const isTraining = !!person && run?.isOf(person) && run.percent !== undefined;
+  const needsHabits = training && !training.trained && !isTraining;
+  useRetry(useHabitsLoading(needsHabits ? person : undefined));
   return person?.accounts.map((account) => (
     <AccountLoader key={profileKey(account)} account={account} />
   ));

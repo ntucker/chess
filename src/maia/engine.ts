@@ -2,6 +2,7 @@ import type { Evaluation } from '@/evaluation/evaluation';
 import type { Uci } from '@/lesson/lesson';
 
 import { bestMove, evaluation, moveShares, prepareInput } from './maia';
+import { maiaNetwork, type NetworkSource } from './models';
 import type { MaiaRating } from './ratings';
 import { runNetwork } from './runNetwork';
 
@@ -14,7 +15,7 @@ import { runNetwork } from './runNetwork';
  */
 export async function maiaMove(rating: MaiaRating, line: readonly string[]): Promise<string> {
   const { pos, planes } = prepareInput(line);
-  return bestMove(pos, (await runNetwork(rating, planes)).policy);
+  return bestMove(pos, (await runNetwork(maiaNetwork(rating), planes)).policy);
 }
 
 /** What Maia expects of people in a position. */
@@ -26,12 +27,16 @@ export interface Expectation {
 }
 
 /** What Maia expects of people of `rating` after `line`. */
-export async function maiaExpects(
-  rating: MaiaRating,
+export const maiaExpects = (rating: MaiaRating, line: readonly string[]): Promise<Expectation> =>
+  networkExpects(maiaNetwork(rating), line);
+
+/** What `network` expects of those it learned from after `line`. Only fingerprints of one network compare. */
+export async function networkExpects(
+  network: NetworkSource,
   line: readonly string[],
 ): Promise<Expectation> {
   const { pos, planes } = prepareInput(line);
-  const { policy, fingerprint } = await runNetwork(rating, planes);
+  const { policy, fingerprint } = await runNetwork(network, planes);
   return { shares: moveShares(pos, policy), fingerprint };
 }
 
@@ -41,7 +46,7 @@ export async function maiaEvaluation(
   line: readonly string[],
 ): Promise<Evaluation> {
   const { pos, planes } = prepareInput(line);
-  const { wdl } = await runNetwork(rating, planes);
+  const { wdl } = await runNetwork(maiaNetwork(rating), planes);
   if (!wdl) throw new Error(`Maia ${rating} has no value head to judge positions with`);
   return evaluation(pos, wdl);
 }
