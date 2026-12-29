@@ -178,11 +178,11 @@ export function candidates(
   const having = guides.filter((guide) => entryWithMoves(guide, key));
   const lists = having.map((guide) => guideCandidates(guide, key, pos, band));
   const learner = pos.turn === guides[0].side;
-  const arranged = learner ? byGuide : namedWhereSome;
-  const rows =
-    lists.length > 1
-      ? arranged(having, mergedRows(having, lists, key, band), key, lists)
-      : lists.flat();
+  const arranged = () => {
+    const rows = mergedRows(having, lists, key, band);
+    return learner ? byGuide(having, lists, rows, key) : namedWhereSome(having, rows, key);
+  };
+  const rows = lists.length > 1 ? arranged() : lists.flat();
   if (learner) return rows;
   if (!theirs) return rareLast(rows);
   return rareLast(
@@ -243,16 +243,16 @@ function mergedRows(
  * The learner's `rows` at `key`, where the guides `having` moves are several, each move once: those
  * several guides recommend first, naming them (`Candidate.named`), then the rest by guide
  * (`Candidate.under`), each under the one that recommends it, or that nobody recommends under the
- * first that lists it. Under a guide they keep the order of its own list, of `lists`. Guides that
+ * first that lists it. Under a guide they keep that guide's order (`lists`). Guides that
  * recommend a move of their own come first, the one with the fewest rows leading, so its move isn't
  * pushed out of sight. Example: after 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5, the Evans Gambit's 4.b4, then
  * the Italian's 4.c3 and the moves it only lists.
  */
 function byGuide(
   having: readonly GuidePages[],
+  lists: readonly (readonly Candidate[])[],
   rows: readonly Candidate[],
   key: PositionKey,
-  lists: readonly (readonly Candidate[])[],
 ): Candidate[] {
   const shared: Candidate[] = [];
   const groups = having.map(({ id, title }) => ({
@@ -273,6 +273,7 @@ function byGuide(
     group.rows.push({ ...row, under: group.title });
     group.own ||= named.length > 0;
   }
+  // `rows` has a move where the first guide to list it does, which can be another.
   groups.forEach((group, n) => {
     const place = (row: Candidate) => lists[n].findIndex(({ move }) => move.uci === row.move.uci);
     group.rows.sort((a, b) => place(a) - place(b));
