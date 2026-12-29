@@ -65,8 +65,9 @@ export function PrivacyPolicy() {
           imported against them, it asks their site for their public games, and again for new ones
           each time you open the app while they are your opponent. It keeps the name, and each
           game&apos;s first moves, opening, date, result, link and both players&apos; ratings, on
-          your device only, until you remove the player. It sends the site only their name and the
-          dates to look between, without your account.
+          your device only, until you remove the player or later opponents&apos; games need the
+          room. It sends the site only their name and the dates to look between, without your
+          account.
         </Section>
         <Section heading="Signing in with lichess">
           You can sign in with your lichess account, so the opportunity finder counts real lichess

@@ -65,6 +65,7 @@ describe('playerOf', () => {
   it('is nobody without a site to load their games from, or a name an account can have', () => {
     expect(playerOf({ ...game, from: undefined }, 'black')).toBeUndefined();
     expect(playerOf(game, 'white')).toBeUndefined();
+    expect(playerOf({ ...game, players: { white: 'anonymous' } }, 'white')).toBeUndefined();
     const machine = { ...game, players: { black: 'lichess AI level 3' } };
     expect(playerOf(machine, 'black')).toBeUndefined();
     expect(playerOf(machine, 'white')).toBeUndefined();

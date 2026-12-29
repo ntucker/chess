@@ -1,53 +1,51 @@
 import { afterEach, describe, expect, it } from '@jest/globals';
 
-import { readStorage, storageKey, writeStorage } from '@/context/storage';
+import { storageKey, storedKeys } from '@/context/storage';
 import { newProfile, profileText } from '@/profile/profile';
 
-// Gives up a person's games when storage is full.
-import './profiles';
+import { getProfile, ROOM_FOR_GAMES, wantMoreGames } from './profiles';
 
 afterEach(() => localStorage.clear());
 
-/** A person last played at `checked`, whose games take about a third of the 5 million characters there are. */
-const person = (name: string, checked: number) => {
-  const profile = { ...newProfile({ site: 'lichess', name }), checked };
-  return [
-    storageKey(`profile/lichess/${name}`),
+const PEOPLE = storageKey('profile/');
+const lichess = (name: string) => ({ site: 'lichess', name }) as const;
+
+/** Keeps a person last played at `checked`, whose games take about `share` of the room there is for games. */
+const keep = (name: string, checked: number, share: number) => {
+  const opening = 'x'.repeat(ROOM_FOR_GAMES * share);
+  localStorage.setItem(
+    `${PEOPLE}lichess/${name}`,
     profileText({
-      ...profile,
-      games: [{ at: 1, side: 'white', moves: [], movedIn: [], opening: 'x'.repeat(1_700_000) }],
+      ...newProfile(lichess(name)),
+      checked,
+      games: [{ at: 1, side: 'white', moves: ['e2e4'], movedIn: ['start'], opening }],
     }),
-  ] as const;
+  );
 };
 
 /** Who has their games on the device. */
 const kept = () =>
-  Object.keys(localStorage)
-    .filter((key) => key.includes('profile/'))
+  storedKeys(PEOPLE)
     .map((key) => key.split('/').at(-1))
     .sort();
 
-describe('when storage is full', () => {
-  it('gives up the games of whoever was played longest ago', () => {
-    writeStorage(...person('anna', 3));
-    writeStorage(...person('erik', 1));
-    // Loading still: nothing says when they were played.
-    writeStorage(...person('new', 0));
-    expect(kept()).toEqual(['anna', 'new']);
-    writeStorage(...person('new', 4));
-    writeStorage(...person('zoe', 5));
-    expect(kept()).toEqual(['new', 'zoe']);
+describe("the room for people's games", () => {
+  it('keeps everyone who fits', async () => {
+    keep('anna', 2, 0.4);
+    keep('erik', 1, 0.4);
+    await getProfile(lichess('new'));
+    expect(kept()).toEqual(['anna', 'erik', 'new']);
   });
 
-  it('saves anything else in their place, but for the last person played', () => {
-    writeStorage(...person('anna', 1));
-    writeStorage(...person('erik', 2));
-    writeStorage('settings', 's'.repeat(2_000_000));
-    expect(localStorage.getItem('settings')).toHaveLength(2_000_000);
-    expect(kept()).toEqual(['erik']);
-    writeStorage('progress', 'p'.repeat(3_000_000));
-    expect(localStorage.getItem('progress')).toBeNull();
-    expect(readStorage('progress')).toHaveLength(3_000_000);
-    expect(kept()).toEqual(['erik']);
+  it('is made by whoever was played longest ago, never the person being saved', async () => {
+    keep('anna', 3, 0.4);
+    keep('erik', 2, 0.4);
+    keep('zoe', 1, 0.4);
+    await getProfile(lichess('new'));
+    expect(kept()).toEqual(['anna', 'erik', 'new']);
+
+    keep('zoe', 1, 0.4);
+    await wantMoreGames(lichess('zoe'));
+    expect(kept()).toEqual(['anna', 'zoe']);
   });
 });

@@ -65,7 +65,7 @@ export function clearStorage(key: string) {
   }
 }
 
-/** Every key saved under that starts with `prefix`. */
+/** The keys on the device that start with `prefix`. */
 export function storedKeys(prefix: string): string[] {
   try {
     const storage = globalThis.localStorage;
@@ -76,30 +76,13 @@ export function storedKeys(prefix: string): string[] {
   }
 }
 
-/** The key whose save to give up next for `key`'s when storage is full, if there is one (`giveUpWhenFull`). */
-let spareFor: (key: string) => string | undefined = () => undefined;
-
-/**
- * Names what a full storage may lose, one key at a time, so that `writeStorage`
- * has room for the rest: something the app can load again.
- */
-export function giveUpWhenFull(spare: typeof spareFor) {
-  spareFor = spare;
-}
-
-/** Saves `text` under `key`, for this visit only when storage is blocked, or full with nothing to give up. */
+/** Saves `text` under `key`, for this visit only when storage is blocked. */
 export function writeStorage(key: string, text: string) {
   try {
     globalThis.localStorage?.setItem(key, text);
     unsaved.delete(key);
   } catch {
-    const spare = spareFor(key);
-    if (spare === undefined) {
-      unsaved.set(key, text);
-      return;
-    }
-    clearStorage(spare);
-    writeStorage(key, text);
+    unsaved.set(key, text);
   }
 }
 

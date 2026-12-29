@@ -1,14 +1,7 @@
 import { useController, useDLE } from '@data-client/react';
 import { Endpoint, Entity, Invalidate } from '@data-client/rest';
 
-import {
-  clearStorage,
-  giveUpWhenFull,
-  readStorage,
-  storageKey,
-  storedKeys,
-  writeStorage,
-} from '@/context/storage';
+import { clearStorage, readStorage, storageKey, storedKeys, writeStorage } from '@/context/storage';
 import { type Ask, askGames, askKey, nextAsk, withPage } from '@/profile/load';
 import {
   GAMES_STEP,
@@ -58,16 +51,6 @@ const savedUnder = (key: string) => parseProfile(readStorage(key) ?? '');
 
 const saved = (id: ProfileId) => savedUnder(keyOf(id));
 
-// The games of whoever was played longest ago make room for anything else: they load again when
-// that person is next played. Never those just written, still at their first page, or, for a save
-// of another kind, the last person's played.
-giveUpWhenFull((writing) => {
-  const people = storedKeys(PROFILES)
-    .map((key) => ({ key, played: (key !== writing && savedUnder(key)?.checked) || Infinity }))
-    .sort((a, b) => a.played - b.played);
-  return people.length > 1 && people[0].played < Infinity ? people[0].key : undefined;
-});
-
 /**
  * Keeps on the device what `change` makes of `id`'s games there now, and
  * answers with it: nobody, when they are not kept and it adds nobody. One
@@ -81,9 +64,36 @@ const update = (
   changing(id, () => {
     const now = saved(id);
     const next = change(now);
-    if (next && next !== now) writeStorage(keyOf(id), profileText(next));
+    if (next && next !== now) keep(id, profileText(next));
     return next;
   });
+
+/**
+ * How much of the 5 million characters the web gives the app everyone's games
+ * may take together: the rest is for the settings, progress and saved set-ups.
+ */
+export const ROOM_FOR_GAMES = 4_000_000;
+
+/**
+ * Saves `id`'s games as `text`, in the place of the games of whoever was
+ * played longest ago when there is no room for both. Those load again when
+ * that person is next played.
+ */
+function keep(id: ProfileId, text: string) {
+  const others = storedKeys(PROFILES).filter((key) => key !== keyOf(id));
+  const sizeOf = (key: string) => readStorage(key)?.length ?? 0;
+  let over = others.reduce((sum, key) => sum + sizeOf(key), text.length) - ROOM_FOR_GAMES;
+  if (over > 0) {
+    // Each visit checks for the newer games of whoever is played (`nextAsk`).
+    const playedAt = new Map(others.map((key) => [key, savedUnder(key)?.checked ?? 0]));
+    for (const key of others.sort((a, b) => playedAt.get(a)! - playedAt.get(b)!)) {
+      if (over <= 0) break;
+      over -= sizeOf(key);
+      clearStorage(key);
+    }
+  }
+  writeStorage(keyOf(id), text);
+}
 
 const changing = <T>(id: ProfileId, work: () => T) =>
   inTurn(`${keyOf(id)} change`, async () => work());
