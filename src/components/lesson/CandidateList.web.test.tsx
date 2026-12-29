@@ -464,23 +464,21 @@ describe('CandidateList', () => {
       const list = { ...compared, candidates: uncounted };
       expect(rows(list).at(-1)![1]).toBe('d4, Played in none of their 9 games');
       expect(hints(list).at(-1)).toBe('Shows this move on the board');
-      const keyed = (list: Props) => render(list, (host) => host.textContent);
-      expect(keyed(compared)).toContain('Nedrated 1800–1999');
-      expect(keyed(props)).not.toContain('1800–1999');
     });
 
-    it("draws every row's bar before its level's share arrives, so the tick moves nothing", () => {
+    it("draws every row's bar and the key before its level's shares arrive, so those move nothing", () => {
       const bars = (density: Props['density'], theirs: Props['theirs']) =>
         render(
           { ...props, theirs, density },
           (host) =>
-            [...host.querySelectorAll('div')].filter(
+            [...host.querySelectorAll('[role="button"] div')].filter(
               (div) => getComputedStyle(div).height === '4px',
             ).length,
         );
       expect(bars('compact', props.theirs)).toBe(3);
       expect(bars('comfortable', props.theirs)).toBe(3);
       expect(bars('compact', undefined)).toBe(0);
+      expect(render(props, (host) => host.textContent)).toContain('Nedrated 1800–1999');
     });
 
     it("says a saved guide's reply rests on one game, with nobody played against now", () => {

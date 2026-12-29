@@ -168,7 +168,7 @@ describe('a person’s games', () => {
       [1 / 9, 9],
       [0, 9],
     ]);
-    expect(headingTip).toBe('How often Ned played each move, in their 9 games from here.');
+    expect(headingTip).toMatch(/^How often Ned played each move, in their 9 games from here\./);
     expect(rows.map(({ shareTip }) => shareTip)).toEqual([
       'Played in 8 of their 9 games',
       'Played in 1 of their 9 games',
@@ -193,9 +193,8 @@ describe('a person’s games', () => {
       });
 
     it("sets each row's own share, else the one asked for", () => {
-      const { rows, rated } = listed({ share: 0.3, sharedBy: undefined });
+      const { rows } = listed({ share: 0.3, sharedBy: undefined });
       expect(rows.map(({ level }) => level)).toEqual([0.3, 0.3, lichess.shares[e5.move.uci] ?? 0]);
-      expect(rated).toBe('1800–1999');
     });
 
     it("still says the person's own on a row whose level isn't counted yet", () => {

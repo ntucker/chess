@@ -168,7 +168,7 @@ export function CandidateList({
   leadsAlways,
   density,
 }: Props) {
-  const { rows, headingTip, rated } = rowShares({
+  const { rows, headingTip } = rowShares({
     candidates,
     engineBest,
     stepRows,
@@ -277,7 +277,7 @@ export function CandidateList({
         ) : (
           <Eyebrow>{title}</Eyebrow>
         )}
-        {theirs && rated ? <ShareKey name={theirs.name} rated={rated} /> : null}
+        {theirs ? <ShareKey name={theirs.name} rated={theirs.rated} /> : null}
         <MarkLegend marks={shownMarks} />
       </View>
       <Surface elevation="sunken" border="subtle" radius="md" style={styles.list}>

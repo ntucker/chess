@@ -35,7 +35,7 @@ interface SharedRow extends CountedShare {
  * counts that names no other source (`sharedBy`). Where the person played
  * against has games from the position (`theirs`), every row says in how many of
  * them they played its move, a lone row's too, and how often players at their
- * level do (`rated`).
+ * level do.
  */
 export function rowShares({
   live,
@@ -49,7 +49,6 @@ export function rowShares({
   }): {
   readonly rows: readonly SharedRow[];
   readonly headingTip: string | undefined;
-  readonly rated?: string;
 } {
   const rows = shownRows(list);
   if (theirs) return theirShares(rows, theirs);
@@ -100,13 +99,9 @@ function theirShares(
       shareTip: comparedText(played, atLevel, rated),
     };
   });
-  const tip = `How often ${name} played each move, in ${theirGamesText(ofGames)} from here.`;
-  const compares = shown.some((row) => row.level !== undefined);
   return {
     rows: shown,
-    headingTip: compares ? `${tip} The ticks: how often players at their level do.` : tip,
-    /** Whose games the ticks count, for the list's key. */
-    rated: compares ? rated : undefined,
+    headingTip: `How often ${name} played each move, in ${theirGamesText(ofGames)} from here. The ticks: how often players at their level do.`,
   };
 }
 
