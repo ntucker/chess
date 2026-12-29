@@ -46,6 +46,6 @@ describe("the room for people's games", () => {
 
     keep('zoe', 1, 0.4);
     await wantMoreGames(lichess('zoe'));
-    expect(kept()).toEqual(['anna', 'zoe']);
+    expect(kept()).toEqual(['anna', 'new', 'zoe']);
   });
 });

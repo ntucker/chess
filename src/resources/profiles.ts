@@ -84,9 +84,13 @@ function keep(id: ProfileId, text: string) {
   const sizeOf = (key: string) => readStorage(key)?.length ?? 0;
   let over = others.reduce((sum, key) => sum + sizeOf(key), text.length) - ROOM_FOR_GAMES;
   if (over > 0) {
-    // Each visit checks for the newer games of whoever is played (`nextAsk`).
-    const playedAt = new Map(others.map((key) => [key, savedUnder(key)?.checked ?? 0]));
-    for (const key of others.sort((a, b) => playedAt.get(a)! - playedAt.get(b)!)) {
+    // Each visit checks for the newer games of whoever is played (`nextAsk`); a
+    // person never checked has no games yet, so dropping them frees nothing.
+    const oldestFirst = others
+      .map((key) => ({ key, played: savedUnder(key)?.checked ?? 0 }))
+      .filter(({ played }) => played)
+      .sort((a, b) => a.played - b.played);
+    for (const { key } of oldestFirst) {
       if (over <= 0) break;
       over -= sizeOf(key);
       clearStorage(key);
