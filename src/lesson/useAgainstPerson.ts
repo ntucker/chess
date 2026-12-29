@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 
 import { useLevelShares } from '@/lichess/useLevelShares';
 import type { PersonGames } from '@/profile/person';
+import { useGuesses } from '@/resources/habits';
 
 import type { Uci } from './lesson';
 import { againstPerson, type LessonView, type LessonViewInput } from './view';
@@ -10,8 +11,10 @@ import { againstPerson, type LessonView, type LessonViewInput } from './view';
 /**
  * `view`, the guide's where `line` leads, against `profile` (`againstPerson`),
  * with how often players at their level play each move once that is asked for
- * (`useLevelShares`), which it is only while the screen lists the replies
- * (`listed`). `view` itself where nobody is played against.
+ * (`useLevelShares`), or where they have no game, with what they are likely to
+ * play, once that is guessed (`useGuesses`). Either is asked for only while
+ * the screen lists the replies (`listed`). `view` itself where nobody is
+ * played against.
  */
 export function useAgainstPerson<View extends LessonView | undefined>(
   view: View,
@@ -34,11 +37,16 @@ export function useAgainstPerson<View extends LessonView | undefined>(
   // Asked for even where the guide counts every move of its own: Stockfish's best and the
   // opportunities' moves join the list later, and compare too.
   const level = useLevelShares(line, opponent, listed && !!counted?.theirs);
+  const guessed = useGuesses(
+    profile,
+    line,
+    listed && !!counted && !counted.learnerToMove && !counted.theirs,
+  );
   return useMemo(
     () =>
-      view && lesson && profile && level
-        ? againstPerson(view, { lesson, opponent }, profile, level)
+      view && lesson && profile && (level || guessed)
+        ? againstPerson(view, { lesson, opponent }, profile, { level, guessed })
         : counted,
-    [view, lesson, opponent, profile, level, counted],
+    [view, lesson, opponent, profile, level, guessed, counted],
   );
 }

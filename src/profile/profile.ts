@@ -81,6 +81,9 @@ export interface ProfileGame {
   readonly from?: string;
 }
 
+/** Tells a game from any other: two can have started in the same second. */
+export const gameKey = ({ at, from }: ProfileGame) => `${at} ${from}`;
+
 /** An account's games on the device, and how far its site has been asked. */
 export interface ProfileGames extends ProfileId {
   /** Newest first. */

@@ -2,7 +2,7 @@ import type { Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
 import { asksShares } from '@/lesson/rowShares';
 import { type Candidate, explorerBand } from '@/lesson/select';
-import type { TheirGames } from '@/lesson/view';
+import type { TheirMoves } from '@/lesson/view';
 import type { Opponent } from '@/opponent/opponent';
 
 import { useLichessShares } from './useLichessShares';
@@ -30,7 +30,7 @@ export function useListShares({
   readonly stepsReady: boolean;
   readonly rows: readonly Candidate[];
   readonly steps?: ReadonlyMap<Uci, TrapStep>;
-  readonly theirs?: TheirGames;
+  readonly theirs?: TheirMoves;
 }) {
   return useLichessShares(
     line,
