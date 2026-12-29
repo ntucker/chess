@@ -10,7 +10,7 @@ import { ReviewPanel } from '@/components/review/ReviewPanel';
 import { type ReviewView, sideNames } from '@/components/review/reviewView';
 import type { Uci } from '@/lesson/lesson';
 import { sameLine, startsWith } from '@/lesson/openings';
-import { reviewHref } from '@/review/address';
+import { exploreHref, reviewHref } from '@/review/address';
 import type { Searches } from '@/review/line';
 import { type ReviewScreen, reviewedGame, reviewReducer, startReview } from '@/review/screen';
 import { shownReview } from '@/review/shown';
@@ -230,6 +230,11 @@ function StateCard({
           learner="black"
           review={review}
           playOn={<PlayOn review={review} learner="black" lesson="caro-kann" />}
+          explore={
+            review.moment.board === 'retry'
+              ? undefined
+              : exploreHref(LINE, review.shownLine, 'black', 'caro-kann')
+          }
         />
       </Surface>
     </DevCard>

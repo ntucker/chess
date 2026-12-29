@@ -377,8 +377,6 @@ const EVALUATION_BAR_WIDTH = narrowLength('evaluation-width', 22);
 export const STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + PROGRAM_MAX;
 /** The stage, and its header, around a wide program at its widest. */
 const WIDE_STAGE_MAX = BOARD_COLUMN_MAX + STAGE_GAP + TWO_COLUMNS.most;
-/** The height above a fitted program, level with the opponent's name bar, that it may draw in. */
-export const PROGRAM_ABOVE = { height: PLAYER_BAR_HEIGHT.names.wide, gap: BOARD_COLUMN_GAP };
 
 /**
  * Off the web, the board column's width limit, from the window's height, and

@@ -6,6 +6,7 @@ import {
   addressPly,
   addressMode,
   opportunityHref,
+  exploreHref,
   opportunityName,
   playOnHref,
   positionHref,
@@ -101,6 +102,24 @@ describe('positionHref', () => {
     const { params } = reviewHref(moves, 'white', undefined, { ply: 2 });
     expect(addressPly(params.ply)).toBe(2);
     expect(reviewHref(moves, 'white', undefined, { ply: 0 }).params).not.toHaveProperty('ply');
+  });
+});
+
+describe('exploreHref', () => {
+  const game = ['e2e4', 'c7c5', 'f1c4', 'e7e6'];
+  const origin = { players: { white: 'anna', black: 'ben' }, result: '1-0' } as const;
+  const explore = (shown: readonly string[]) =>
+    exploreHref(game, shown, 'white', 'bc4-system', origin).params;
+
+  it("keeps the whole imported game at the position of one of its moves, so its players' names stay", () => {
+    expect(explore(game.slice(0, 2))).toEqual({
+      ...positionHref(game, 2, 'white', 'bc4-system', origin).params,
+    });
+    expect(explore([])).toMatchObject({ moves: game.join(' '), ply: '0', white: 'anna' });
+  });
+
+  it("opens a line of the learner's own alone, as nobody else's game", () => {
+    expect(explore(['e2e4', 'c7c5', 'g1f3'])).toEqual({ moves: 'e2e4 c7c5 g1f3' });
   });
 });
 

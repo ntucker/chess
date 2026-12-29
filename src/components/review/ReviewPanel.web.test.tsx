@@ -667,7 +667,29 @@ describe('PhoneReview', () => {
 });
 
 describe('ReviewActionBar', () => {
-  it('names its three actions, and goes to the next moment', () => {
+  it('opens the board from any move by Explore, by its icon alone beside Retry, and not on a retry', () => {
+    const explore = '/lesson/caro-kann?moves=e2e4';
+    for (const practice of [true, false]) {
+      const view = review(1, [0, 1, 2, 3], {}, { practice });
+      mockPush.mockClear();
+      render(
+        view,
+        (host) => {
+          expect(button(host, /^Explore$/)!.textContent).toBe(practice ? '' : ' Explore');
+          act(() => button(host, /^Explore$/)!.click());
+          expect(mockPush).toHaveBeenCalledWith(explore);
+        },
+        <ReviewActionBar {...view} explore={explore} />,
+      );
+      render(
+        view,
+        (host) => expect(button(host, /^Explore$/)!.getAttribute('aria-disabled')).toBe('true'),
+        <ReviewActionBar {...view} />,
+      );
+    }
+  });
+
+  it('names its other actions, and goes to the next moment', () => {
     const goto = jest.fn();
     const view = review(1, [0, 1, 2, 3], { nextMoment: 2, goto });
     render(
@@ -687,7 +709,7 @@ describe('ReviewActionBar', () => {
     );
   });
 
-  it('has Next moment alone, by its whole name, in a game not played in Practice', () => {
+  it('has no Retry or Show best, and names Next moment whole, in a game not played in Practice', () => {
     const view = review(1, [0, 1, 2, 3], { nextMoment: 2 }, { practice: false });
     render(
       view,

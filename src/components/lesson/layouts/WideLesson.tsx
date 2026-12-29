@@ -9,10 +9,14 @@ import { ScoresheetReview } from '@/components/ReviewLinks';
 import { Scoresheet, ScoresheetTitle } from '@/components/Scoresheet';
 import { ShareLink } from '@/components/ShareLink';
 import { HeadingTip } from '@/components/Tip';
-import { PROGRAM_ABOVE } from '@/components/Stage';
 import { PROGRAM_MAX } from '@/theme/narrow';
 import { FadingScroll } from '@/theme/Narrow';
-import { PROGRAM_COLUMN_GAP, PROGRAM_COLUMN_LEAST, TWO_COLUMNS } from '@/theme/sideBySide';
+import {
+  PROGRAM_ABOVE,
+  PROGRAM_COLUMN_GAP,
+  PROGRAM_COLUMN_LEAST,
+  TWO_COLUMNS,
+} from '@/theme/sideBySide';
 
 import { CandidateList, comfortableFloor } from '../CandidateList';
 import { CueCard, OpportunityCard } from '../CueCards';

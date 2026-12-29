@@ -24,6 +24,7 @@ import {
   addressMoves,
   addressPly,
   addressMode,
+  exploreHref,
   readOrigin,
   type ReviewAddress,
   reviewHref,
@@ -152,6 +153,10 @@ function ReviewScreen({
   const scoresheetShown = page === 'scoresheet';
   const { place, eyebrow } = reviewNames(loaded.at(-1)?.lesson.title);
   const share = reviewHref(moves, learner, lesson, { ply, mode, ...origin });
+  // None on a retry: the board there lists the moves to find.
+  const explore = retrying
+    ? undefined
+    : exploreHref(moves, review.shownLine, learner, lesson, origin);
   const link = gameLink(origin.from);
   const other = opposite(learner);
   const names = sideNames(learner, origin.players);
@@ -238,13 +243,14 @@ function ReviewScreen({
             learner={learner}
             review={review}
             playOn={playOn}
+            explore={explore}
             share={share}
             names={names}
             link={link}
           />
         )
       }
-      programFoot={<ReviewActionBar {...review} />}
+      programFoot={<ReviewActionBar {...review} explore={explore} />}
     />
   );
 }

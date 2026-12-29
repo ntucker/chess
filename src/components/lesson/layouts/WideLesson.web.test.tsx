@@ -31,9 +31,6 @@ jest.mock('@/components/Scoresheet', () => ({
   Scoresheet: () => 'scoresheet',
   ScoresheetTitle: () => null,
 }));
-jest.mock('@/components/Stage', () => ({
-  PROGRAM_ABOVE: { height: 40, gap: 12 },
-}));
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 jest.mock('@/components/GameLink', () => ({ GameLink: () => null }));
 jest.mock('@/components/ShareLink', () => ({ ShareLink: () => null }));

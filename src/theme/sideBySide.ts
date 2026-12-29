@@ -85,6 +85,8 @@ export const PLAYER_BAR_HEIGHT = {
 } as const;
 /** Space between the board and the name bars above and below it. */
 export const BOARD_COLUMN_GAP = 4;
+/** The room above a wide page's program, level with the opponent's name bar, that it may draw in. */
+export const PROGRAM_ABOVE = { height: PLAYER_BAR_HEIGHT.names.wide, gap: BOARD_COLUMN_GAP };
 /** How far the board sits below the top of its column (the opponent's name bar). */
 export const BOARD_OFFSET = PLAYER_BAR_HEIGHT.names.plus(BOARD_COLUMN_GAP);
 /** How far the board sits above the bottom of its column (the player's bar, with the stepper). */

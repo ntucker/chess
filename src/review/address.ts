@@ -2,7 +2,7 @@ import { type Color, COLORS, replay } from '@/game/replay';
 import { gameLink, type GameOrigin, parseRating, pgnResult } from '@/game/origin';
 import { LESSON_MODES, type LessonMode } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
-import { lessonHref } from '@/lesson/openings';
+import { lessonHref, startsWith } from '@/lesson/openings';
 import type { LessonId } from '@/resources/lesson';
 
 /** The params named `Name`, as an address has them: unchecked, and any may be missing. */
@@ -207,6 +207,23 @@ export const playOnHref = (moves: readonly Uci[], side: Color, lesson?: LessonId
   lesson
     ? positionHref(moves, moves.length, side, lesson)
     : ({ pathname: '/play', params: { moves: moves.join(' '), side } } as const);
+
+/**
+ * The review's Explore: the openings page at the position after `shown`, the
+ * moves to the review's board (`positionHref`). On the reviewed game's own
+ * moves it keeps the whole of `game` and its `origin`; the learner's own
+ * line goes alone, as it isn't the game its players played.
+ */
+export const exploreHref = (
+  game: readonly Uci[],
+  shown: readonly Uci[],
+  side: Color,
+  lesson?: LessonId,
+  origin?: GameOrigin,
+) =>
+  startsWith(game, shown)
+    ? positionHref(game, shown.length, side, lesson, origin)
+    : positionHref(shown, shown.length, side, lesson);
 
 /**
  * An opportunity as its address names it: its set-up's position, and which
