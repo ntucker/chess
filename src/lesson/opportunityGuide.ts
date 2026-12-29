@@ -926,9 +926,10 @@ export function guideSetup(
   board: readonly Uci[],
   { key, line }: OpportunityGuide,
 ): SetupOpportunity | undefined {
-  const atSetup = lineKeys(board).at(-1) === key;
-  const here = lessonOpportunities(lesson, band, board);
-  const onTheWay = !atSetup && here.ahead.traps.has(key);
-  const list = onTheWay ? here : lessonOpportunities(lesson, band, line.slice(0, -1));
+  const listFrom = (moves: readonly Uci[]) => lessonOpportunities(lesson, band, moves);
+  // Not only at the set-up: its lines can lead back to it, by checks that repeat.
+  const been = lineKeys(board).includes(key);
+  const onTheWay = !been && listFrom(board).ahead.traps.has(key);
+  const list = listFrom(onTheWay ? board : line.slice(0, -1));
   return list.setups.find((setup) => setup.key === key);
 }

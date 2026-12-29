@@ -302,9 +302,20 @@ describe('opportunityGuide', () => {
     const fromStart = guideSetup(STAFFORD, BAND_1400, uciLine(...START), guide);
     expect(fromStart?.key).toBe(guide.key);
     expect(fromStart!.reach).toBeLessThan(1);
-    // In its lines, it reads as reached.
+    // At it and in its lines, it reads as reached, by the same numbers.
     const inside = guideSetup(STAFFORD, BAND_1400, uciLine(...BC5, 'Bg5', 'Nxe4'), guide);
     expect(inside).toMatchObject({ key: guide.key, reach: 1, trapped: fromStart!.trapped });
+    expect(guideSetup(STAFFORD, BAND_1400, uciLine(...BC5), guide)).toEqual(inside);
+  });
+
+  it('reads as reached where the lines of its set-up lead back to it', () => {
+    const checks = ['h3', 'Bxf2+', 'Kxf2', 'Nxe4+', 'Kg1', 'Qd4+', 'Kh2', 'Qe5+'];
+    const guide = lessonGuide(SHIPPED, [...BC5, ...checks], BAND_1400);
+    // 10.Kg1 lets Black repeat 9...Qd4+ 10.Kh2 Qe5+, so the list has a row for it again.
+    const board = uciLine(...BC5, ...checks, 'Kg1');
+    const { setups } = lessonOpportunities(SHIPPED, BAND_1400, board);
+    expect(setups.find(({ key }) => key === guide.key)!.reach).toBeLessThan(1);
+    expect(guideSetup(SHIPPED, BAND_1400, board, guide)!.reach).toBe(1);
   });
 
   it('has no measure on the way to a set-up that gains too little from the board', () => {
@@ -332,6 +343,12 @@ describe('opportunityGuide', () => {
       expect(reached(...order, 'd3')).toEqual({ reach: 1, reachOnce: undefined });
       expect(reached(...order, 'd3', 'Bc5')).toEqual({ reach: 1, reachOnce: undefined });
     }
+    // Their only game went another way: a chance of 0, not none.
+    const passed = personLesson(SHIPPED, games.slice(1));
+    expect(guideSetup(passed, BAND_1400, uciLine(...START), guide)).toMatchObject({
+      reach: 0,
+      left: { games: 1 },
+    });
   });
 });
 

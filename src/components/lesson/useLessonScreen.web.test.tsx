@@ -37,6 +37,7 @@ import {
 } from '@/review/address';
 import { type SavedProgress, withMark } from '@/progress/progress';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
+import type * as SettingsModule from '@/settings/settings';
 
 import { shownRows } from '@/lesson/guidance';
 import { guideList } from '@/lesson/guideList';
@@ -51,7 +52,7 @@ import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { game, NED, profileOf } from '@/profile/profile.fixture';
-import { newProfile, type ProfileId } from '@/profile/profile';
+import { newProfile, type ProfileGames, type ProfileId } from '@/profile/profile';
 import { addMark } from '@/resources/progress';
 import { keepMeasure, saveSetup, unsaveSetup } from '@/resources/savedSetups';
 
@@ -105,7 +106,7 @@ const mockFetch = jest.fn(async (..._args: unknown[]) => {});
 let mockSignedIn = false;
 let mockSaved: SavedSetups | undefined;
 // The one person whose games the device has (`getProfile`): nobody unless a test plays against one (`playAgainst`).
-let mockPerson: ReturnType<typeof newProfile> | undefined;
+let mockPerson: ProfileGames | undefined;
 // The learner's marks (`getProgress`), which `addMark` adds to in the test that plays for them.
 let mockProgress: SavedProgress = {};
 jest.mock('@data-client/react', () => ({
@@ -116,7 +117,8 @@ jest.mock('@data-client/react', () => ({
     if (endpoint.name === 'getLesson') return mockHome(args as LessonId | null);
     if (endpoint.name === 'getProfile') {
       const asked = args as ProfileId | null;
-      return { data: asked?.name === mockPerson?.name ? mockPerson : undefined };
+      const { isPerson } = jest.requireActual<typeof SettingsModule>('@/settings/settings');
+      return { data: asked && mockPerson && isPerson(asked)(mockPerson) ? mockPerson : undefined };
     }
     return { data: mockSignedIn };
   },
@@ -134,7 +136,7 @@ beforeEach(() => {
 const mockSettings = { ...DEFAULT_SETTINGS, auto: false };
 jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider(() => mockSettings));
 /** Picks `person`, whose games the device has, as who the learner plays against. */
-const playAgainst = (person: ReturnType<typeof newProfile>) => {
+const playAgainst = (person: ProfileGames) => {
   mockPerson = person;
   mockSettings.profile = { site: person.site, name: person.name };
 };
