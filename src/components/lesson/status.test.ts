@@ -1,3 +1,4 @@
+import type { Speed } from '@/import/game';
 import { describe, expect, it } from '@jest/globals';
 
 import type { LessonView } from '@/lesson/view';
@@ -81,8 +82,8 @@ describe('describeStatus', () => {
   });
 
   it('says how often the person played against made the mistake, and that once may not be a habit', () => {
-    const tip = (games: number, of: number) => {
-      const person = { name: 'Ned', games, of };
+    const tip = (games: number, of: number, speed?: Speed) => {
+      const person = { name: 'Ned', speed, games, of };
       const cue = { mistake: 'Nxe5', reply: 'c6', share: 0.31, person } as const;
       return describeStatus(view('inside'), {
         ...INPUT,
@@ -97,6 +98,10 @@ describe('describeStatus', () => {
       'Ned made this mistake in their one game from here, so next time they may play something else.',
     );
     expect(tip(0, 9)).toBe('Ned never made this mistake in their 9 games from here.');
+    // They may have in the games that don't count.
+    expect(tip(0, 9, 'rapid')).toBe(
+      'Ned never made this mistake in their 9 rapid games from here.',
+    );
   });
 
   it('leaves it out inside the guide', () => {

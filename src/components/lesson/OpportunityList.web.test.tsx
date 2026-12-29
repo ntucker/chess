@@ -17,7 +17,7 @@ import { rowFamily } from '@/opportunity/families';
 import { estimatedSetup, type SavedSetup } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
 import { personLesson } from '@/profile/lesson';
-import { game } from '@/profile/profile.fixture';
+import { game, NED } from '@/profile/profile.fixture';
 import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
@@ -283,7 +283,7 @@ describe('OpportunityList', () => {
           return { never, color: getComputedStyle(name).color };
         }),
       );
-    const his = names({ lesson, person: 'Ned' });
+    const his = names({ lesson, person: NED });
     const colors = (rows: typeof his, never: boolean) =>
       new Set(rows.filter((row) => row.never === never).map(({ color }) => color));
     expect([colors(his, true).size, colors(his, false).size]).toEqual([1, 1]);
@@ -293,14 +293,14 @@ describe('OpportunityList', () => {
 
   it('keeps what a single game of theirs passed by in doubt', () => {
     const lesson = personLesson(STAFFORD, [game('white', ...BC5)]);
-    const doubt = 'only game from there';
+    const doubt = 'only game counted from there';
     const never = (props: Partial<Props>) =>
       labels(props).filter((label) => label!.includes('set up in 0% of games'));
-    const once = never({ lesson, person: 'Ned' });
+    const once = never({ lesson, person: NED });
     expect(once.length).toBeGreaterThan(0);
     for (const label of once) expect(label).toContain(doubt);
     const toTrap = game('white', ...BC5);
-    const twice = never({ lesson: personLesson(STAFFORD, [toTrap, toTrap]), person: 'Ned' });
+    const twice = never({ lesson: personLesson(STAFFORD, [toTrap, toTrap]), person: NED });
     for (const label of twice) expect(label).not.toContain(doubt);
   });
 
@@ -309,10 +309,12 @@ describe('OpportunityList', () => {
       labels({
         lesson: personLesson(SHIPPED, games),
         line: uciLine(...BC5.slice(0, -1)),
-        person: 'Ned',
+        person: NED,
       }).find((label) => label!.includes('5...Bc5, '));
     const there = game('white', ...BC5);
-    expect(said(there)).toContain('after 5.d3, played in their one game, may not repeat it');
+    expect(said(there)).toContain(
+      'after 5.d3, played in their one counted game, may not repeat it',
+    );
     expect(said(there, there)).not.toContain('may not repeat it');
   });
 
@@ -325,7 +327,7 @@ describe('OpportunityList', () => {
         {
           lesson: personLesson(STAFFORD, [other, other, ...games]),
           line: uciLine('e4', 'e5'),
-          person: 'Ned',
+          person: NED,
         },
         (host) => {
           const found = rowsIn(host).find((each) =>
@@ -339,8 +341,8 @@ describe('OpportunityList', () => {
           };
         },
       );
-    const fell = 'in only one of their games';
-    const passed = 'only game from there';
+    const fell = 'in only one of the games counted';
+    const passed = 'only game counted from there';
     const once = row(there('Bg5'));
     expect(once.said).toContain('set up in 0% of games');
     expect(once.said).toContain('may not repeat it');
@@ -358,10 +360,11 @@ describe('OpportunityList', () => {
   });
 
   it("names the person's games in its tip, or says why none counts from the board on", () => {
-    expect(text({ person: 'Ned' })).toContain(
+    expect(text({ person: NED })).toContain(
       'against Ned, by their own games and, where they have none, Lichess players rated 1400–1599',
     );
-    const unmet = text({ person: 'Ned', unmet: 'Ned plays 1...e5 in none of their 12 games.' });
+    expect(text({ person: { ...NED, speed: 'rapid' } })).toContain('by their own rapid games');
+    const unmet = text({ person: NED, unmet: 'Ned plays 1...e5 in none of their 12 games.' });
     expect(unmet).toContain('Ned plays 1...e5');
     expect(unmet).not.toContain('by their own games');
   });
@@ -372,7 +375,7 @@ describe('OpportunityList', () => {
     const said = text({
       lesson: personLesson(STAFFORD, games),
       line: uciLine('e4', 'e5'),
-      person: 'Ned',
+      person: NED,
       unmet: 'Ned plays 1.e4 in none of their one game.',
     });
     expect(said).toContain('by their own games');
@@ -661,6 +664,8 @@ describe('OpportunityList', () => {
     expect(shown.labels).toHaveLength(listed + 2);
     expect(shown.labels.at(-2)).toMatch(/^7\.O-O, likeliest mistake 7…Bg4/);
     expect(shown.labels.at(-1)).toMatch(/^6\.\.\.Qd4/);
+    const byNed = { ...SAVED, source: { ...NED, speed: 'rapid' as const } };
+    expect(text({ saved: { ...NONE_SAVED, setups: [byNed] } })).toContain('Ned · rapid');
   });
 
   it("doesn't call a run empty that found only set-ups listed above", () => {

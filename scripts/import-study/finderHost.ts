@@ -15,15 +15,15 @@
  * first whole depth of `SKETCH_DEPTH` (ranking more moves where a request
  * needs more than the app's search: `widerRanks`), full searches are the
  * app's (`APP_SEARCH`). Node has no Patricia, so a walk here tries none of
- * its moves (`Limits.patriciaMoves`). Every lichess and Stockfish answer goes
- * into the stores at once, so a rerun asks only about positions none has seen
+ * its moves (`Limits.patriciaMoves`). Every lichess and Stockfish answer but
+ * the short searches of the sacrifices goes into the stores at once, so a rerun asks only about positions none has seen
  * and a stopped run resumes: a lesson's run uses the committed stores every
  * lesson shares; a run from a position with no lesson (`positionHost`) keeps
  * its own under .cache/answers, which git ignores, since no lesson is rebuilt
  * from it.
  */
 
-import { type Analysis, sketched } from '@/evaluation/evaluation';
+import { type Analysis, finalAnalysis, sketched } from '@/evaluation/evaluation';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import { findOpportunities, type FinderInput, type FinderResult } from '@/opportunity/finder';
@@ -41,6 +41,7 @@ import {
   type Spot,
 } from '@/opportunity/walk';
 import { APP_SEARCH, widerRanks } from '@/stockfish/engine';
+import { sacrificesOnly } from '@/stockfish/sacrifices';
 
 import { LOCAL_STORE_ROOT } from './answerStore';
 import type { Evaluate } from './engineCheck';
@@ -181,6 +182,13 @@ async function hosts(
   // The sketches being searched, by `sketchId`: a host asking for one waits for it.
   const sketching = shareRunning<void>();
   let searched = 0;
+  // The best sacrifices found, by `sketchId`: the search is short enough to run again next time.
+  const sacrifices = new Map<string, Analysis>();
+  const findSacrifices = async ({ line, key }: Spot, ranks: number) => {
+    const search = sacrificesOnly(line, ranks);
+    const found = await finalAnalysis((watcher) => engine.watch(line, watcher, search));
+    sacrifices.set(sketchId(key, ranks), found);
+  };
   /** Sketches `spot` to `ranks` moves, unless the store has it or it is being sketched. */
   const sketchOnce = async (spot: Spot, ranks: number | undefined) => {
     const id = sketchId(spot.key, ranks);
@@ -207,6 +215,7 @@ async function hosts(
       signal?.throwIfAborted();
       if (kind === 'patricia') throw new Error('Node has no Patricia');
       if (kind === 'full') fulls.set(spot.key, await engine.evaluate(spot.line, spot.key));
+      else if (kind === 'sacrifices') await findSacrifices(spot, asked!);
       else await sketchOnce(spot, widerRanks(asked));
       if (++searched % 50 === 0) console.log(`${searched} searches`);
     };
@@ -246,6 +255,7 @@ async function hosts(
           replies: ({ key }) => replies.get(key),
           estimate: ({ key }) => estimates.get(key),
           analysis,
+          sacrifices: ({ key }, ranks) => sacrifices.get(sketchId(key, ranks)),
           guideMoves,
         },
         answer,

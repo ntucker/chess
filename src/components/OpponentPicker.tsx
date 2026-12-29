@@ -194,7 +194,7 @@ export function OpponentPicker() {
         >
           {/* A short window, or a phone, may not have room for all of it. */}
           <FadingScroll contentStyle={styles.content}>
-            <ProfileChoice onSearch={() => open('pressed')} />
+            <ProfileChoice onHold={() => open('pressed')} />
             <OpponentStrength />
           </FadingScroll>
         </Popover.Content>

@@ -34,8 +34,11 @@ import { ProfileSearch } from './ProfileSearch';
 import { usePlayAgainst } from './usePlayAgainst';
 
 interface Props {
-  /** The search opens, where a name takes typing, or closes: what holds this mustn't close by itself. */
-  readonly onSearch?: () => void;
+  /**
+   * What holds this mustn't close by itself from here on: the search opens,
+   * where a name takes typing, or closes, or the paces open over it.
+   */
+  readonly onHold?: () => void;
 }
 
 /**
@@ -44,7 +47,7 @@ interface Props {
  * the learner follows on lichess. Under the choice, what is known of the person
  * chosen, whose account on the other site the same search adds.
  */
-export function ProfileChoice({ onSearch }: Props) {
+export function ProfileChoice({ onHold }: Props) {
   const { profile: chosen, people: known } = useSettings();
   const ctrl = useController();
   const dispatch = useSettingsDispatch();
@@ -90,7 +93,7 @@ export function ProfileChoice({ onSearch }: Props) {
     }
   };
   const openSearch = (what: typeof search) => {
-    onSearch?.();
+    onHold?.();
     setSearch(what);
   };
   return (
@@ -173,6 +176,8 @@ export function ProfileChoice({ onSearch }: Props) {
         <ProfileGamesLine
           key={profileKey(person)}
           person={person}
+          speed={chosen?.speed}
+          onChoosing={onHold}
           onJoin={() => {
             refocus.current = !hasMouse();
             openSearch('account');

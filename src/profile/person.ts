@@ -3,15 +3,17 @@
  * several that are the same person's, whose games count as one list. Each
  * account's games are kept and loaded apart (`profile.ts`, `load.ts`).
  */
-import { isObject } from '@/context/storage';
+import { isObject, oneOf } from '@/context/storage';
 import { GAME_SITES, type GameSite } from '@/game/origin';
 import { groupBy } from '@/group';
-import { joined } from '@/lesson/cache';
+import type { Speed } from '@/import/game';
+import { cached, joined } from '@/lesson/cache';
 
 import {
   hasWanted,
   idOf,
   parseProfileId,
+  PROFILE_SPEEDS,
   type ProfileGame,
   type ProfileGames,
   type ProfileId,
@@ -23,12 +25,31 @@ export interface PersonId extends ProfileId {
   readonly also?: readonly ProfileId[];
 }
 
-/** A person's games from every account of theirs. An account's own (`ProfileGames`) are a person's with one. */
-export interface PersonGames extends PersonId {
+/** A person to play, and which of their games count: those at one pace, or all of them. */
+export interface PersonChoice extends PersonId {
+  /** One of `PROFILE_SPEEDS`; all of them without. */
+  readonly speed?: Speed;
+}
+
+/** What texts call a person, and the games of theirs that count (`gameNoun`). */
+export type NamedPerson = Pick<PersonChoice, 'name' | 'speed'>;
+
+/** The games of a person that count, from every account of theirs. An account's own (`ProfileGames`) are a person's with one. */
+export interface PersonGames extends PersonChoice {
   /** Newest first. */
   readonly games: readonly ProfileGame[];
-  /** Whether they have no older game anywhere. */
+  /** Whether they have no older game anywhere, at any pace. */
   readonly complete: boolean;
+}
+
+/** A person as they are played. */
+export interface PlayedPerson extends PersonGames {
+  /**
+   * With all of their games, which guesses at their moves learn from whatever
+   * counts: in the positions a person has at two paces, their games at both
+   * tell the next move as well as those at its own pace alone.
+   */
+  readonly whole: PersonGames;
 }
 
 /** Every account of a person, the one that names them first. */
@@ -50,6 +71,37 @@ export function withoutAccount(person: PersonId, account: ProfileId): PersonId |
 
 /** Names a person with their accounts: another once one is joined or split off. */
 export const personKey = (person: PersonId) => accountsOf(person).map(profileKey).join(' ');
+
+/** Names a person with the games that count (`personKey`): another at another pace. */
+export const choiceKey = (choice: PersonChoice) =>
+  [personKey(choice), choice.speed].filter(Boolean).join(' ');
+
+/** `whole` as they are played by their games at `speed` alone, or by all of them. */
+export const playedPerson = (whole: PersonGames, speed?: Speed): PlayedPerson => ({
+  site: whole.site,
+  name: whole.name,
+  also: whole.also,
+  complete: whole.complete,
+  speed,
+  games: gamesAt(whole.games, speed),
+  whole,
+});
+
+/** Those of `games` at `speed`, or all: the same list each time, since what is counted from it is kept by it (`playedMoves`). */
+export const gamesAt = (games: readonly ProfileGame[], speed?: Speed): readonly ProfileGame[] =>
+  speed ? cached(atSpeed, games, speed, () => games.filter((game) => game.speed === speed)) : games;
+const atSpeed = new WeakMap<readonly ProfileGame[], Map<string, readonly ProfileGame[]>>();
+
+/** What each of the games that count is: "rapid game", or "game" when all of them do. */
+export const gameNoun = ({ speed }: Pick<PersonChoice, 'speed'>) =>
+  speed ? `${speed} game` : 'game';
+
+/** How many of `games` are at each pace there is one at: "100 blitz", "30 rapid". */
+export const pacesOf = (games: readonly ProfileGame[]) =>
+  PROFILE_SPEEDS.flatMap((speed) => {
+    const count = gamesAt(games, speed).length;
+    return count ? [`${count} ${speed}`] : [];
+  });
 
 /** Whether as many games as wanted are loaded from each of a person's `accounts`. */
 export const hasAllWanted = (accounts: readonly ProfileGames[]) =>
@@ -109,3 +161,8 @@ export function isPersonId(saved: unknown): saved is PersonId {
     (Array.isArray(saved.also) && saved.also.length === (id.also ?? []).length)
   );
 }
+
+/** Whether `saved` is a person as saved (`isPersonId`), with a pace whose games count or none. */
+export const isPersonChoice = (saved: unknown): saved is PersonChoice =>
+  isPersonId(saved) &&
+  (!('speed' in saved) || saved.speed === undefined || !!oneOf(PROFILE_SPEEDS, saved.speed));

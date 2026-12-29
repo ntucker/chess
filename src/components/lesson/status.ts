@@ -5,6 +5,7 @@ import type { Color, GameResult } from '@/game/replay';
 import type { Acts } from '@/lesson/cue';
 import { type GameCount, gameCountText, theirGamesText } from '@/lesson/share';
 import type { LessonView } from '@/lesson/view';
+import { gameNoun, type NamedPerson } from '@/profile/person';
 import { qualityLooks } from '@/theme/moveQuality';
 
 /** The name of the screen where the openings are picked. */
@@ -67,7 +68,7 @@ export interface CueStatus extends Pick<Acts, 'replied' | 'payoff'> {
   /** How often players in the opponent's band play the mistake there (0 to 1), where counted. */
   readonly share?: number;
   /** The person played against, where they have games from there: in how many they made the mistake. */
-  readonly person?: GameCount & { readonly name: string };
+  readonly person?: GameCount & NamedPerson;
 }
 
 /** The panel's headline, as `describeStatus` gives it. */
@@ -237,9 +238,10 @@ const YOUR_MOVE = {
 } as const;
 
 /** How often the person played against made a cue's mistake, and that once may not be a habit. */
-function personCue({ name, games, of }: NonNullable<CueStatus['person']>) {
-  if (!games) return `${name} never made this mistake in ${theirGamesText(of)} from here.`;
-  const made = `${name} made this mistake in ${gameCountText({ games, of })} from here`;
+function personCue({ name, speed, games, of }: NonNullable<CueStatus['person']>) {
+  const noun = gameNoun({ speed });
+  if (!games) return `${name} never made this mistake in ${theirGamesText(of, noun)} from here.`;
+  const made = `${name} made this mistake in ${gameCountText({ games, of }, noun)} from here`;
   return games > 1 ? `${made}.` : `${made}, so next time they may play something else.`;
 }
 

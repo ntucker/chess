@@ -27,6 +27,7 @@ interface Base extends Pick<
   | 'accessibilityRole'
   | 'accessibilityLabel'
   | 'accessibilityHint'
+  | 'aria-expanded'
   | 'href'
   | 'hrefAttrs'
   | 'onPress'
