@@ -3,18 +3,20 @@ import { NED } from '@/profile/profile.fixture';
 
 import { checkLesson } from '@/lesson/check';
 import { thousandths } from '@/lesson/finds';
+import { guideAlone } from '@/lesson/guides';
 import { personCount } from '@/lesson/share';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
-import { guidesOf, lessonIndex } from '@/lesson/openings';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { guidePlace, guideRows } from '@/lesson/opportunityGuide';
-import { candidates, lineKeys } from '@/lesson/select';
+import { lineKeys } from '@/lesson/select';
 
 import { at, START } from './opportunity.fixture';
 import {
   bySource,
   estimatedSetup,
+  MEASURE_REVISION,
+  needsMeasure,
   ownSetups,
   parseSavedSetups,
   playedGuides,
@@ -97,6 +99,31 @@ describe('parseSavedSetups', () => {
     // Its guide's candidate rows count them too, with nobody played against.
     const { steps } = guidePlace(savedGuide(found), lineKeys(found.line));
     expect(steps.get(NXF7[6])).toMatchObject({ share: 1, ofGames: 1, sharedBy: NED });
+  });
+
+  it('reads a measure of no revision as one to do again, unless its lines hold no mistake', () => {
+    const measured = { ...OFF_GUIDE, trapped: 0.33, measured: true };
+    // Its lines won too little to count as a trap, which leaving repeated ones out can change.
+    const cleared = { ...measured, trapped: 0, gain: 0 };
+    const noMistake = { ...cleared, lines: [] };
+    const current = { ...measured, revision: MEASURE_REVISION };
+    const saved = [measured, cleared, OFF_GUIDE, noMistake, current];
+    const read = parseSavedSetups(text(2, ...saved));
+    expect(read).toEqual({ stafford: saved });
+    expect(read.stafford.map(needsMeasure)).toEqual([true, true, true, false, false]);
+  });
+
+  it('reads every save back once a tab of the version before revisions saved among them', () => {
+    const measured = { ...OFF_GUIDE, measured: true, revision: MEASURE_REVISION };
+    const written = JSON.parse(savedSetupsText({ stafford: [measured] }));
+    // Such a tab takes any version but 2 for no saves, and drops the fields it doesn't know.
+    expect(written.version).toBe(2);
+    expect(written.lessons.stafford[0].revision).toBe(MEASURE_REVISION);
+    delete written.lessons.stafford[0].revision;
+    written.lessons.slav = [OFF_GUIDE];
+    const read = parseSavedSetups(JSON.stringify(written));
+    expect(read).toEqual({ stafford: [{ ...measured, revision: undefined }], slav: [OFF_GUIDE] });
+    expect(needsMeasure(read.stafford[0])).toBe(true);
   });
 
   it('reads a version-1 find as the set-up its line enters, to be measured again', () => {
@@ -191,7 +218,7 @@ describe('parseSavedSetups', () => {
   });
 
   it('reads another version, or damaged text, as none', () => {
-    expect(parseSavedSetups(text(3, OFF_GUIDE))).toEqual({});
+    expect(parseSavedSetups(text(4, OFF_GUIDE))).toEqual({});
     expect(parseSavedSetups(JSON.stringify({ stafford: [OFF_GUIDE] }))).toEqual({});
     expect(parseSavedSetups('{"version":2,')).toEqual({});
     expect(parseSavedSetups('')).toEqual({});
@@ -207,9 +234,9 @@ describe('withSaved, withoutSaved and withMeasured', () => {
     expect(withoutSaved(again, 'slav', savedKey(OFF_GUIDE))).toEqual(again);
   });
 
-  it('puts a measure only in place of the same unmeasured set-up from the same source', () => {
+  it('puts a measure only in place of the same set-up from the same source that needs one', () => {
     const saved = withSaved({}, 'stafford', OFF_GUIDE);
-    const measured = { ...OFF_GUIDE, gain: 0.7, measured: true };
+    const measured = { ...OFF_GUIDE, gain: 0.7, measured: true, revision: MEASURE_REVISION };
     expect(withMeasured(saved, 'stafford', measured)).toEqual({ stafford: [measured] });
     // Forgotten meanwhile, saved again from another source, or measured already: kept as it is.
     expect(withMeasured({}, 'stafford', measured)).toEqual({});
@@ -272,6 +299,17 @@ describe('estimatedSetup and withMeasure', () => {
     // Its best defence searched, its mistakes not yet judged: the seed's mistakes stay.
     const defence = at(`${OPENING} d3 Bc5 Be2`).line.at(-1)!;
     expect(withMeasure(seed, { walked: { lines: pending, defence }, whole: false })).toBe(seed);
+  });
+
+  it('keeps an outdated measure whole until a new one is, which takes its place', () => {
+    const measured = withMeasure(estimatedSetup(from, setup!, MAIA), measure);
+    const outdated = { ...measured, trapped: 0.8, revision: undefined };
+    expect(withMeasure(outdated, { walked: measure.walked, whole: false })).toBe(outdated);
+    const again = withMeasure(outdated, measure);
+    expect(again).toEqual(measured);
+    expect(withMeasured({ stafford: [outdated] }, 'stafford', again)).toEqual({
+      stafford: [measured],
+    });
   });
 
   it('keeps that how often a person gets there rests on one of their games', () => {
@@ -364,7 +402,13 @@ describe('estimatedSetup and withMeasure', () => {
 
   it('is measured where the measure finds no set-up: trapping nothing, or with no mistake', () => {
     const seed = estimatedSetup(from, { ...setup!, reach: 0.6 }, MAIA);
-    const none = { reach: 0.6, trapped: 0, gain: 0, measured: true };
+    const none = {
+      reach: 0.6,
+      trapped: 0,
+      gain: 0,
+      measured: true,
+      revision: MEASURE_REVISION,
+    };
     // Its mistakes hold, but its lines trap nothing (`setupTrapped`): they stay.
     const { lines } = withMeasure(seed, measure);
     const trapless = withMeasure(seed, { walked: measure.walked, whole: true });
@@ -410,43 +454,17 @@ describe('bySource', () => {
 });
 
 describe('playedGuides', () => {
-  it('lists replies by their counts where another order gets to a position openings are picked in', () => {
-    const italian = readShippedLesson('italian');
-    const evans = readShippedLesson('evans-gambit');
-    const index = lessonIndex([italian, evans]);
-    const key = keyAfter('e4', 'e5', 'Nf3', 'Nc6', 'Bc4');
-    const repliesAt = (ply: number) => {
-      const guides = playedGuides([{ lesson: italian, ply }], () => [], index, 'white');
-      expect(guides.map(({ ply: from }) => from)).toEqual(ply === 0 ? [0] : [0, ply]);
-      const { lesson, shipped } = guides.at(-1)!;
-      expect(shipped).toBe(italian);
-      return candidates(lesson, key, 0).map(({ move }) => move);
-    };
-    // In the lowest band 3...Nf6 is played most, though the file lists 3...Bc5 first.
-    expect(repliesAt(5)[0].uci).toBe('g8f6');
-    // Where they are picked, the openings keep the index's order.
-    expect(repliesAt(0)[0].uci).toBe('f8c5');
-  });
-
-  it('gives each guide the same lesson as before, one the game comes back to too', () => {
+  it('gives each guide the same lesson as before, with the set-ups saved in it', () => {
     const vienna = readShippedLesson('vienna-gambit');
-    const system = readShippedLesson('bc4-system');
-    const index = lessonIndex([vienna, system]);
-    const moves = uciLine('e4', 'e5', 'Nc3', 'Nf6', 'Bc4', 'Nc6', 'd3', 'Bc5');
-    const through = guidesOf(index, 'white', moves).map(({ id, ply }) => ({
-      lesson: id === vienna.id ? vienna : system,
-      ply,
-    }));
-    expect(through.map(({ lesson }) => lesson)).toEqual([vienna, system, vienna]);
+    const line = uciLine('e4', 'e5', 'Nc3');
     const saved = [OFF_GUIDE];
-    const lessons = () => playedGuides(through, () => saved, index, 'white').map((g) => g.lesson);
-    const [first, second, third] = lessons();
-    const again = lessons();
-    expect([again[0] === first, again[1] === second, again[2] === third]).toEqual([
-      true,
-      true,
-      true,
-    ]);
+    const played = (moves: string[]) =>
+      playedGuides(guideAlone(vienna, moves), (id) => (id === vienna.id ? saved : []));
+    const { lessons } = played(line);
+    expect(lessons[vienna.id]).not.toBe(vienna);
+    // Another move of the game leaves what is worked out of the lesson as it was.
+    expect(played([...line, 'g8f6']).lessons[vienna.id]).toBe(lessons[vienna.id]);
+    expect(playedGuides(guideAlone(vienna, line), () => []).lessons[vienna.id]).toBe(vienna);
   });
 });
 

@@ -5,12 +5,12 @@
  * plays it (1.e4, the Caro-Kann), more where lessons share their first moves
  * (1.d4 d5 2.c4, the Slav, beside 1.d4 d5 2.Bf4, the anti-London). Until a
  * line picks one, the board shows those shared moves alone and the learner
- * plays both sides; every lesson lists them, so stepping back to them picks
- * another. Pure functions over the lesson index
+ * plays both sides. Pure functions over the lesson index
  * (assets/lessons/index.json), like the rest of src/lesson/.
  *
- * A game also gets to a lesson by its positions, in another order than its
- * lines, and goes on from one lesson's guide into another's (`guidesOf`).
+ * Which guides a game is in is a fact of each position it gets to, whatever the
+ * order of its moves. So is whether an opening is picked there, except that a game
+ * goes on in the one it has picked where that guide knows the position (`guidePath`).
  */
 import { Chess } from 'chessops/chess';
 import { INITIAL_FEN } from 'chessops/fen';
@@ -19,8 +19,8 @@ import {
   type Color,
   COLORS,
   keyPast,
+  keyTurn,
   legalMoves,
-  opposite,
   parsePosition,
   parsePositionKey,
   playMove,
@@ -45,7 +45,7 @@ import {
 } from './lesson';
 import { LikeliestFirst, type Walked } from './likeliestFirst';
 import { entryWithMoves, lineKeys, type VariationOf, variationPath } from './select';
-import { moveGames, moveShare, positionGames, uncounted } from './share';
+import { moveGames, moveShare, positionGames } from './share';
 
 /**
  * Moves from the start that pick a lesson: they follow its guide, and the
@@ -75,20 +75,6 @@ export interface IndexEntry extends Pick<Lesson, 'title' | 'side' | 'sources'> {
   readonly variations: readonly IndexVariation[];
   /** Where the opening list shows it, for a lesson that names one (`Lesson.branchOf`). */
   readonly branchOf?: BranchPlace;
-  /**
-   * The `positionHash` of each early position that its guide has moves for: one
-   * a guide of its side gets to within `EARLY_PLIES` moves of the start, or a
-   * move off the lines that pick a lesson. A game that gets to one by another
-   * order is in this guide too (`guidesOf`). Every lesson of the side that has
-   * moves for one lists it, so a game leaves no guide that goes on there.
-   */
-  readonly early: readonly string[];
-  /**
-   * The same past the early ones, too many to list, for a game in its guide:
-   * the positions one move from it that it has no moves for and another
-   * lesson of its side has, each by its `positionHash`, with that lesson.
-   */
-  readonly joins?: Readonly<Record<string, string>>;
   /** Its part of its side's table of guides. */
   readonly guide: GuidePlaces;
 }
@@ -100,9 +86,9 @@ export interface IndexEntry extends Pick<Lesson, 'title' | 'side' | 'sources'> {
  * `ends`. At any other position, they are those of a move before.
  *
  * So the table lists just the positions where they can change: those several of
- * the side's guides have moves for, those where the opening is picked, those of
- * `early`, and each guide's position or line end that a legal move gets to from
- * one with other guides. A game off every guide, past their line ends too, joins
+ * the side's guides have moves for, those where the opening is picked, those near
+ * the start (`earlyPositions`), and each guide's position or line end that a legal
+ * move gets to from one with other guides. A game off every guide, past their line ends too, joins
  * one again only at a position of the table.
  *
  * Positions are kept by their `positionHash`, sorted.
@@ -147,7 +133,7 @@ export interface IndexVariation extends VariationOf {
 }
 
 /**
- * How many moves from the start `IndexEntry.early` follows the guides: far
+ * How many moves from the start `earlyPositions` follows the guides: far
  * enough for the usual orders of an opening's first moves (1.Nf3 d5 2.d4,
  * 1.d4 d5 2.Nf3 Nf6 3.c4 c6); a seventh would add 6 KB to what the start page
  * downloads.
@@ -207,7 +193,7 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
           lines: picks,
           variations: variations.get(lesson)!,
           ...(host && { branchOf: branchPlace(lesson, picking, host, variations.get(host)!) }),
-          ...places.get(lesson)!,
+          guide: places.get(lesson)!,
         },
       ];
     }),
@@ -215,41 +201,26 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
 }
 
 /**
- * Where a game gets into the guide of each of `lessons`, all of one side's, by
- * its positions; `picks` are the lines that pick them.
+ * The part of each of `lessons`, all of one side's, in the side's table of
+ * guides; `picks` are the lines that pick them.
  */
 function placesOf(
   lessons: readonly Lesson[],
   picks: readonly Uci[][],
-): (readonly [Lesson, Pick<IndexEntry, 'early' | 'joins' | 'guide'>])[] {
+): (readonly [Lesson, GuidePlaces])[] {
   const having = lessonsHaving(lessons);
   const picking = pickingPositions(picks);
-  const early = new Set(earlyPositions(lessons, picking).filter((key) => having.has(key)));
-  const table = new Set([...sharedPositions(having, picking), ...early]);
-  const joins = new Map(lessons.map((lesson) => [lesson, new Map<string, string>()]));
-  for (const { from, before, key, after } of guideChanges(withLineEnds(lessons, having))) {
-    table.add(key);
-    if (early.has(key) || !having.has(from) || !having.has(key)) continue;
-    for (const lesson of before)
-      if (!after.includes(lesson)) joins.get(lesson)!.set(positionHash(key), after[0].id);
-  }
+  const early = earlyPositions(lessons, picking).filter((key) => having.has(key));
+  const changes = guideChanges(withLineEnds(lessons, having));
+  const table = new Set([...sharedPositions(having, picking), ...early, ...changes]);
   return lessons.map((lesson) => {
-    const hashes = (keys: Iterable<PositionKey>, listed: (key: PositionKey) => boolean) =>
-      [...keys].filter(listed).map(positionHash).sort();
-    const hasMoves = (key: PositionKey) => !!entryWithMoves(lesson, key);
-    const joined = [...joins.get(lesson)!];
+    const hashes = (listed: (key: PositionKey) => boolean) =>
+      [...table].filter(listed).map(positionHash).sort();
     return [
       lesson,
       {
-        early: hashes(early, hasMoves),
-        // In order of hash, so the file changes only where a join does.
-        ...(joined.length > 0 && {
-          joins: Object.fromEntries(joined.sort(([a], [b]) => (a < b ? -1 : 1))),
-        }),
-        guide: {
-          moves: hashes(table, hasMoves),
-          ends: hashes(table, (key) => linePlace(lesson, key) === 'end'),
-        },
+        moves: hashes((key) => !!entryWithMoves(lesson, key)),
+        ends: hashes((key) => linePlace(lesson, key) === 'end'),
       },
     ];
   });
@@ -309,9 +280,9 @@ function withLineEnds(
 }
 
 /**
- * Each legal move between two positions of `guides` (`withLineEnds`) with other
- * guides: the position before it and the one after it, each with its guides. Any
- * legal move counts, the guide's last on a line or one it doesn't have.
+ * Each position of `guides` (`withLineEnds`) that a legal move gets to from one
+ * with other guides. Any legal move counts, the guide's last on a line or one
+ * it doesn't have.
  */
 function* guideChanges(guides: ReadonlyMap<PositionKey, readonly Lesson[]>) {
   for (const [from, before] of guides) {
@@ -320,7 +291,7 @@ function* guideChanges(guides: ReadonlyMap<PositionKey, readonly Lesson[]>) {
       // Both are in `hostsFirst`'s order.
       const same =
         after?.length === before.length && after.every((lesson, n) => lesson === before[n]);
-      if (after && !same) yield { from, before, key, after };
+      if (after && !same) yield key;
     }
   }
 }
@@ -593,204 +564,309 @@ export const beforePicking = (picks: readonly (readonly Uci[])[]) =>
 export const sameLine = (a: readonly Uci[], b: readonly Uci[]) =>
   a.length === b.length && startsWith(a, b);
 
-/** Whether the opening line `moves` and `line` agree as far as both go: `line` leads to it, or it picked `line`'s lesson. */
-export const meets = (moves: readonly Uci[], line: readonly Uci[]) =>
-  startsWith(moves, line) || startsWith(line, moves);
-
 /** Each line of `side`'s lessons, with the lesson it picks. */
-const linesOf = <Id extends string>(index: LessonIndex<Id>, side: Color) =>
+const linesOf = <Id extends string>(index: LessonIndex<Id>, side: Color): OpeningRow<Id>[] =>
   (Object.keys(index) as Id[]).flatMap((id) =>
     index[id].side === side ? index[id].lines.map((line) => ({ id, line })) : [],
   );
 
-/** A guide a game goes through: the lesson, from the position after its first `ply` moves on. */
-export interface GuideStretch<Id extends string = string> {
-  readonly id: Id;
-  readonly ply: number;
+/** What guides a game is in at one of its positions (`GuidePlaces`). */
+export interface PathStep<Id extends string = string> {
+  readonly key: PositionKey;
+  /**
+   * The opening is picked here (`pickingPositions`): the board lists the openings,
+   * whichever moves led here. Not where the guide of an opening already picked knows the
+   * position too, unless the game is back where it picked.
+   */
+  readonly picking: boolean;
+  /**
+   * The position's guides, first one first (`hostsFirst`), as the table has them
+   * (`GuidePlaces`): at a position it doesn't list, which may be in no guide,
+   * those of the step before. None while picking, nor before the game gets to
+   * a guide. Then the lesson `named` here, if it isn't one of them.
+   */
+  readonly guides: readonly Id[];
+  /** The lessons with a line that ends here; undefined at a position the table doesn't list. */
+  readonly ends?: readonly Id[];
+  /** Several guides have moves here, so the side's shared file has what each says. */
+  readonly shared: boolean;
+  /**
+   * The opening the game is in: the one a line ending here picks, else the one it
+   * came through if its guide has the position, else the first of `guides`. None
+   * where there are none.
+   */
+  readonly opening?: Id;
+  /** The lesson the page names here in place of `opening` (`namedPath`). */
+  readonly named?: Id;
+}
+
+/** The guides a game of `side` goes through. */
+export interface GuidePath<Id extends string = string> {
+  readonly side: Color;
+  /** After each number of moves, from none. */
+  readonly steps: readonly PathStep<Id>[];
+  /** The lesson of `namedPath`, whose opportunities the page lists at every step, also those before it is named. */
+  readonly named?: Id;
 }
 
 /**
- * The lessons of `side` whose guides `line` goes through, in order; none where
- * nothing picks one. A line it begins with picks the first, which it is in
- * from the start (`OpeningLine`); else the first position one has moves for
- * does, from there on: 1.d4 e6 2.e4 is the French. The game stays in a guide
- * while that has moves for the position, and past it until it reaches one
- * another has moves for (`IndexEntry.early`, `joins`). Example: 1.e4 e5 2.Nf3
- * Nf6 picks the Boden-Kieseritzky, whose guide has no move after 3.Bc4 Nc6, a
- * position of the Italian's: from there it is the Italian. The same answer
- * for the same array of moves.
+ * The guides of `side`'s lessons that `line` goes through. Example: 1.e4 e5
+ * 2.Nf3 Nf6 picks the Boden-Kieseritzky, whose guide has no move after 3.Bc4
+ * Nc6, a position of the Italian's: from there it is the Italian. The same
+ * answer for the same array of moves.
  */
-export function guidesOf<Id extends string>(
+export function guidePath<Id extends string>(
   index: LessonIndex<Id>,
   side: Color,
   line: readonly Uci[],
-): readonly GuideStretch<Id>[] {
-  let ofIndex = guidesFound.get(index);
-  if (!ofIndex) guidesFound.set(index, (ofIndex = new WeakMap()));
-  return cached(ofIndex, line, side, () => findGuides(index, side, line)) as GuideStretch<Id>[];
+): GuidePath<Id> {
+  let ofIndex = pathsFound.get(index);
+  if (!ofIndex) pathsFound.set(index, (ofIndex = new WeakMap()));
+  return cached(ofIndex, line, side, () => findPath(index, side, line)) as GuidePath<Id>;
 }
 
-/** `guidesOf` as `side`, or where that is none, as the other side. */
-export function guidesOfEither<Id extends string>(
+/** `guidePath`'s answers by the game's moves, which a page asks for several times at each render. */
+const pathsFound = new WeakMap<LessonIndex, WeakMap<readonly Uci[], Map<string, GuidePath>>>();
+
+/** `guidePath`, worked out. */
+function findPath<Id extends string>(
   index: LessonIndex<Id>,
   side: Color,
   line: readonly Uci[],
-): readonly GuideStretch<Id>[] {
-  const own = guidesOf(index, side, line);
-  return own.length ? own : guidesOf(index, opposite(side), line);
-}
-
-/** `guidesOf`'s answers by the game's moves, which a page asks for several times at each render. */
-const guidesFound = new WeakMap<
-  LessonIndex,
-  WeakMap<readonly Uci[], Map<string, readonly GuideStretch[]>>
->();
-
-/** `guidesOf`, worked out. */
-function findGuides<Id extends string>(
-  index: LessonIndex<Id>,
-  side: Color,
-  line: readonly Uci[],
-): readonly GuideStretch<Id>[] {
-  const byLine = linesOf(index, side).find(({ line: { moves } }) => startsWith(line, moves));
-  const early = earlyLessons(index, side);
-  const guides: GuideStretch<Id>[] = byLine ? [{ id: byLine.id, ply: 0 }] : [];
+): GuidePath<Id> {
+  const rows = openingRows(index, side);
+  const { moves, ends, picked } = guideTable(index, side);
+  const steps: PathStep<Id>[] = [];
+  const stepAt = (key: PositionKey): PathStep<Id> => {
+    const from = steps.at(-1);
+    const hash = positionHash(key);
+    const having = moves.get(hash);
+    const ending = ends.get(hash);
+    if (rows.has(key)) {
+      // An opening once picked goes on where its guide knows a position others pick from: 1.e4 e5
+      // 2.Bc4 Bc5 3.Nf3 Nc6 stays in the Open Game, whose opponent replies. Not back where the game
+      // has picked, as when the pieces go home: there it picks again.
+      const last = from?.opening;
+      const known = last !== undefined && (having?.includes(last) || ending?.includes(last));
+      const back = steps.some((step) => step.picking && step.key === key);
+      if (!known || back) return { key, picking: true, guides: [], shared: false };
+    }
+    const guides = having ?? ending;
+    if (!guides) {
+      const { guides = [], opening } = from ?? {};
+      return { key, picking: false, guides, shared: false, opening };
+    }
+    const through = guides.find((id) => id === from?.opening);
+    return {
+      key,
+      picking: false,
+      guides,
+      ends: ending ?? [],
+      shared: guides.length > 1 && !!having,
+      opening: picked.get(hash) ?? through ?? guides[0],
+    };
+  };
   const pos = Chess.default();
   for (let ply = 0; ply <= line.length; ply++) {
     // The page plays only legal moves, so `playLine`'s check and SAN are skipped: a list of
     // imported games asks this of every whole game as it draws.
     if (ply > 0) playUnchecked(pos, line[ply - 1]);
-    // The line that picks a lesson picks it whichever others have its positions.
-    if (!byLine || ply > byLine.line.moves.length) {
-      const last = guides.at(-1)?.id;
-      const hash = positionHash(positionKey(pos));
-      const having = early.get(hash);
-      const next = having
-        ? (having.find((id) => id === last) ?? having[0])
-        : last && (index[last].joins?.[hash] as Id | undefined);
-      if (next && next !== last) guides.push({ id: next, ply });
-    }
+    steps.push(stepAt(positionKey(pos)));
   }
-  return guides;
+  return { side, steps };
 }
 
-/** The lessons of `side` that have each early position (`IndexEntry.early`), by its hash (`hostsFirst`). */
-const earlyLessons = <Id extends string>(index: LessonIndex<Id>, side: Color) =>
-  cached(
-    earlyFound as WeakMap<LessonIndex<Id>, Map<string, ReadonlyMap<string, Id[]>>>,
-    index,
-    side,
-    () => {
-      const ofSide = (Object.keys(index) as Id[])
-        .filter((id) => index[id].side === side)
-        .map((id) => ({ id, early: index[id].early, branchOf: index[id].branchOf }));
-      const found = new Map<string, Id[]>();
-      for (const { id, early } of hostsFirst(ofSide))
-        for (const hash of early) found.set(hash, [...(found.get(hash) ?? []), id]);
-      return found;
-    },
-  );
-const earlyFound = new WeakMap<LessonIndex, Map<string, ReadonlyMap<string, string[]>>>();
+/** The path of a game of `line` that is all in lesson `id`'s guide, whatever the index says of its positions. */
+export const pathAlone = (id: string, side: Color, line: readonly Uci[]): GuidePath => ({
+  side,
+  steps: lineKeys(line).map((key) => ({
+    key,
+    picking: false,
+    guides: [id],
+    shared: false,
+    opening: id,
+  })),
+});
 
-/** The place among `guides` of the one a game is in after `ply` moves; -1 before the first. */
-export const guideIndexAt = (guides: readonly { readonly ply: number }[], ply: number): number =>
-  guides.findLastIndex((guide) => guide.ply <= ply);
+/** `side`'s table of guides: the lessons at each position it lists, by its hash, in the order of `hostsFirst`. */
+interface GuideTable<Id extends string> {
+  readonly moves: ReadonlyMap<string, readonly Id[]>;
+  readonly ends: ReadonlyMap<string, readonly Id[]>;
+  /** The lesson a line ending there picks (`OpeningLine.picked`). */
+  readonly picked: ReadonlyMap<string, Id>;
+}
 
-/** The one of `guides` a game is in after `ply` moves; none before the first. */
-export const guideAt = <Guide extends { readonly ply: number }>(
-  guides: readonly Guide[],
-  ply: number,
-): Guide | undefined => guides[guideIndexAt(guides, ply)];
+const guideTable = <Id extends string>(index: LessonIndex<Id>, side: Color): GuideTable<Id> =>
+  cached(tables as WeakMap<LessonIndex<Id>, Map<string, GuideTable<Id>>>, index, side, () => {
+    const ofSide = (Object.keys(index) as Id[])
+      .filter((id) => index[id].side === side)
+      .map((id) => ({ id, ...index[id] }));
+    const table = { moves: new Map<string, Id[]>(), ends: new Map<string, Id[]>() };
+    const picked = new Map<string, Id>();
+    for (const { id, guide, lines } of hostsFirst(ofSide)) {
+      for (const part of ['moves', 'ends'] as const)
+        for (const hash of guide[part])
+          table[part].set(hash, [...(table[part].get(hash) ?? []), id]);
+      for (const line of lines) if (!picked.has(line.picked)) picked.set(line.picked, id);
+    }
+    return { ...table, picked };
+  });
+const tables = new WeakMap<LessonIndex, Map<string, GuideTable<string>>>();
 
 /**
- * The lesson of `side` that `line` has got to (`guidesOf`); none before one
- * is picked.
+ * `path` with the page naming `id` from its ply `from` on, wherever the game goes
+ * from there, except where an opening is picked: the lesson of an opportunity
+ * opened from its list, or the one a review judges a game by. The same object
+ * for the same path, lesson and ply.
  */
+export const namedPath = <Id extends string>(
+  path: GuidePath<Id>,
+  id: Id,
+  from = 0,
+): GuidePath<Id> =>
+  cached(namedPaths, path, `${id} ${from}`, () => ({
+    ...path,
+    named: id,
+    steps: path.steps.map((step, ply) => {
+      if (step.picking || ply < from) return step;
+      const guides = step.guides.includes(id as Id) ? step.guides : [...step.guides, id];
+      return { ...step, guides, named: id };
+    }),
+  })) as GuidePath<Id>;
+const namedPaths = new WeakMap<GuidePath, Map<string, GuidePath>>();
+
+/** The first ply at which the game of `path` is in lesson `id`; undefined where it never is. */
+export function plyOf<Id extends string>({ steps }: GuidePath<Id>, id: Id): number | undefined {
+  const ply = steps.findIndex(({ opening }) => opening === id);
+  return ply === -1 ? undefined : ply;
+}
+
+/** Whether `path` goes through lesson `id`: the game is in it at one of its positions. */
+export const goesThrough = <Id extends string>(path: GuidePath<Id>, id: Id) =>
+  plyOf(path, id) !== undefined;
+
+/**
+ * The opening the page names after `ply` moves of `path`: the one the game is in,
+ * unless `namedPath` names another. None while picking, or before any guide.
+ */
+export const openingAt = <Id extends string>({ steps }: GuidePath<Id>, ply: number) =>
+  steps[ply].named ?? steps[ply].opening;
+
+/** The opening `path` has got to; none before one is picked. One named stays, also back where one is picked. */
+export const latestOpening = <Id extends string>(path: GuidePath<Id>) =>
+  path.named ?? openingAt(path, path.steps.length - 1);
+
+/** The opening the page names after `ply` moves of `path` or, where one is picked there, the one the game's next moves pick. */
+export function openingFrom<Id extends string>(path: GuidePath<Id>, ply: number): Id | undefined {
+  let next = ply;
+  while (path.steps[next]?.picking) next++;
+  return next < path.steps.length ? openingAt(path, next) : undefined;
+}
+
+/**
+ * The lesson whose opportunities and set-ups the page lists after `ply` moves of
+ * `path`: the one named, whose opened guide stays wherever the game is stepped
+ * to, else `openingFrom`.
+ */
+export const homeAt = <Id extends string>(path: GuidePath<Id>, ply: number): Id | undefined =>
+  path.named ?? openingFrom(path, ply);
+
+/** The first ply from which the page names what it does after `ply` moves of `path`. */
+export function namedSince(path: GuidePath, ply: number): number {
+  const opening = openingAt(path, ply);
+  let since = ply;
+  while (since > 0 && openingAt(path, since - 1) === opening) since--;
+  return since;
+}
+
+/** The lesson of `side` that `line` has got to; none while one is still, or again, to pick. */
 export const lessonOf = <Id extends string>(
   index: LessonIndex<Id>,
   side: Color,
   line: readonly Uci[],
-): Id | undefined => guidesOf(index, side, line).at(-1)?.id;
-
-/** The lessons of `side` whose guides have moves at `position` (its `positionHash`), as far as the table of guides goes (`GuidePlaces`). */
-export const lessonsAt = <Id extends string>(
-  index: LessonIndex<Id>,
-  side: Color,
-  position: string,
-): readonly Id[] =>
-  cached(
-    foundAt as WeakMap<LessonIndex<Id>, Map<string, readonly Id[]>>,
-    index,
-    `${side} ${position}`,
-    () =>
-      (Object.keys(index) as Id[]).filter(
-        (id) => index[id].side === side && index[id].guide.moves.includes(position),
-      ),
-  );
-const foundAt = new WeakMap<LessonIndex, Map<string, readonly string[]>>();
+): Id | undefined => latestOpening(guidePath(index, side, line));
 
 /**
- * Whether `line` is among the moves `side`'s lessons share before a line
- * picks one, where the board lists the openings: the start, at least.
+ * How many of the first moves of `path` pick the opening, which a Practice run
+ * judges as no move of the learner's: all those to the first position with a
+ * guide, 1.d4 e6 2.e4 to the French; before one, all to the last where the
+ * opening is picked.
  */
-export const isPicking = (index: LessonIndex, side: Color, line: readonly Uci[]) =>
-  linesOf(index, side).some(
-    ({ line: { moves } }) => moves.length > line.length && startsWith(moves, line),
-  );
-
-/**
- * How many of `line`'s first moves pick the opening: those played where
- * `isPicking` holds that go on along a lesson's line, which a Practice run
- * judges as no move of the learner's. A move that leaves every lesson isn't
- * one, unless the game then gets to a lesson by another order (`guidesOf`):
- * all the moves to there pick it, 1.d4 e6 2.e4 the French.
- */
-export function pickingMoves(index: LessonIndex, side: Color, line: readonly Uci[]): number {
-  const first = guidesOf(index, side, line)[0];
-  // At 0 a line picks it, whose moves are counted below.
-  if (first && first.ply > 0) return first.ply;
-  let picks = 0;
-  while (
-    picks < line.length &&
-    isPicking(index, side, line.slice(0, picks)) &&
-    linesThrough(index, side, line.slice(0, picks + 1)).length > 0
-  )
-    picks++;
-  return picks;
+export function pickingMoves(path: GuidePath): number {
+  return firstGuidePly(path) ?? path.steps.findLastIndex(({ picking }) => picking);
 }
 
-/**
- * The lines of `side`'s lessons that `line` still leads to, or the one that
- * picked its lesson, each with that lesson, in the index's order.
- */
+/** The ply at which `path` gets to its first guide; undefined where it gets to none. */
+export function firstGuidePly({ steps }: GuidePath): number | undefined {
+  const ply = steps.findIndex(({ opening }) => opening !== undefined);
+  return ply === -1 ? undefined : ply;
+}
+
+/** A line that picks an opening, with its lesson. */
+interface OpeningRow<Id extends string> {
+  readonly id: Id;
+  readonly line: OpeningLine;
+}
+
+/** The lines of `side`'s lessons through each position where the opening is picked, by the move they play there, in the index's order. */
+type OpeningRows<Id extends string> = ReadonlyMap<
+  PositionKey,
+  ReadonlyMap<Uci, readonly OpeningRow<Id>[]>
+>;
+
+const openingRows = <Id extends string>(index: LessonIndex<Id>, side: Color): OpeningRows<Id> =>
+  cached(rowsFound as WeakMap<LessonIndex<Id>, Map<string, OpeningRows<Id>>>, index, side, () => {
+    const at = new Map<PositionKey, Map<Uci, OpeningRow<Id>[]>>();
+    for (const row of linesOf(index, side)) {
+      const keys = lineKeys(row.line.moves);
+      for (const [n, uci] of row.line.moves.entries()) {
+        const moves = at.get(keys[n]) ?? new Map<Uci, OpeningRow<Id>[]>();
+        at.set(keys[n], moves.set(uci, [...(moves.get(uci) ?? []), row]));
+      }
+    }
+    return at;
+  });
+const rowsFound = new WeakMap<LessonIndex, Map<string, OpeningRows<string>>>();
+
+/** The lines of `side`'s lessons that play `uci` at `key`, where the opening is picked; none elsewhere. */
 export const linesThrough = <Id extends string>(
   index: LessonIndex<Id>,
   side: Color,
-  line: readonly Uci[],
-) => linesOf(index, side).filter(({ line: { moves } }) => meets(moves, line));
+  key: PositionKey,
+  uci: Uci,
+) => openingRows(index, side).get(key)?.get(uci) ?? [];
 
-/** The lessons of `side` that `line` still leads to, or the one it picked, in the index's order. */
-export function lessonsAfter<Id extends string>(
+const lessonsOfRows = <Id extends string>(rows: Iterable<OpeningRow<Id>>): Id[] => [
+  ...new Set(Array.from(rows, ({ id }) => id)),
+];
+
+/** The lessons of `side` that `uci` leads to from `key`, where the opening is picked. */
+export const lessonsAfter = <Id extends string>(
   index: LessonIndex<Id>,
   side: Color,
-  line: readonly Uci[],
-): Id[] {
-  return [...new Set(linesThrough(index, side, line).map(({ id }) => id))];
-}
+  key: PositionKey,
+  uci: Uci,
+): Id[] => lessonsOfRows(linesThrough(index, side, key, uci));
 
-/** The lessons a piece on `square` leads to from `line`, which the board shows while picking. */
-export function lessonsFrom<Id extends string>(
+/** The lessons a piece on `square` leads to from `key`, where the opening is picked. */
+export const lessonsFrom = <Id extends string>(
   index: LessonIndex<Id>,
   side: Color,
-  line: readonly Uci[],
+  key: PositionKey,
   square: string,
-): Id[] {
-  return lessonsAfter(index, side, line).filter((id) =>
-    index[id].lines.some(
-      ({ moves }) => startsWith(moves, line) && moves[line.length]?.slice(0, 2) === square,
+): Id[] =>
+  lessonsOfRows(
+    [...(openingRows(index, side).get(key) ?? [])].flatMap(([uci, rows]) =>
+      uci.startsWith(square) ? rows : [],
     ),
   );
-}
+
+/** Whether `path` goes through lesson `id`, or its last position, where the opening is picked, still leads to it. */
+export const leadsTo = <Id extends string>(index: LessonIndex<Id>, path: GuidePath<Id>, id: Id) =>
+  goesThrough(path, id) ||
+  [...(openingRows(index, path.side).get(path.steps.at(-1)!.key)?.values() ?? [])]
+    .flat()
+    .some((row) => row.id === id);
 
 /** A move listed before a lesson is picked, naming the lessons it leads to. */
 type OpeningMove = LessonMove & { readonly notes: readonly Note[] };
@@ -800,32 +876,16 @@ type OpeningMove = LessonMove & { readonly notes: readonly Note[] };
  * position before a line picks one, each naming the lessons it leads to.
  * A learner's move is a book move where a clean run can go on through it.
  */
-function openingMoves(index: LessonIndex, side: Color): Map<PositionKey, OpeningMove[]> {
-  const at = new Map<PositionKey, Map<Uci, { readonly ids: string[]; book: boolean }>>();
-  for (const { id, line } of linesOf(index, side)) {
-    const keys = lineKeys(line.moves);
-    for (const [n, uci] of line.moves.entries()) {
-      const key = keys[n];
-      const moves = at.get(key) ?? new Map();
-      at.set(key, moves);
-      const found = moves.get(uci) ?? { ids: [], book: false };
-      moves.set(uci, found);
-      if (!found.ids.includes(id)) found.ids.push(id);
-      // Lines play from the start, so white moves at even plies.
-      found.book ||= line.lineEnds.length > 0 && (n % 2 === 0 ? 'white' : 'black') === side;
-    }
-  }
-  return new Map(
-    [...at].map(([key, moves]) => [
-      key,
-      [...moves].map(([uci, { ids, book }]) => ({
-        uci,
-        ...(book && { book }),
-        // A note object per move: the idea card tells notes apart by identity.
-        notes: ids.map((id) => ({ text: index[id].title })),
-      })),
-    ]),
-  );
+function openingMoves(index: LessonIndex, side: Color): [PositionKey, OpeningMove[]][] {
+  return [...openingRows(index, side)].map(([key, moves]) => [
+    key,
+    [...moves].map(([uci, rows]) => ({
+      uci,
+      ...(keyTurn(key) === side && rows.some(({ line }) => line.lineEnds.length) && { book: true }),
+      // A note object per move: the idea card tells notes apart by identity.
+      notes: lessonsOfRows(rows).map((id) => ({ text: index[id].title })),
+    })),
+  ]);
 }
 
 /**
@@ -869,36 +929,10 @@ function makeOpeningsLesson(index: LessonIndex, side: Color): Lesson {
     sources: sourcesOf(ofSide),
     variations: { [OPENINGS_VARIATION]: { name: 'Openings' } },
     positions: Object.fromEntries(
-      [...openingMoves(index, side)].map(([key, moves]) => [
+      openingMoves(index, side).map(([key, moves]) => [
         key,
         { variation: OPENINGS_VARIATION, moves },
       ]),
     ),
   };
-}
-
-/**
- * `lesson` with the openings of its side listed where they are picked, so
- * the learner can step back and pick another; its own moves keep what the
- * file says of them, after the openings' notes, but not their counts (nor do
- * its other moves there), so the openings list in the index's order whichever
- * lesson is loaded. A person chosen to play against lists them by their games
- * and their level's instead (`againstPerson`).
- */
-export function withOpenings(lesson: Lesson, index: LessonIndex): Lesson {
-  const positions = { ...lesson.positions };
-  for (const [key, openings] of openingMoves(index, lesson.side)) {
-    const here = positions[key];
-    if (!here) continue;
-    const own = new Map(here.moves.map((move) => [move.uci, move]));
-    const moves = openings.map((move) => {
-      const file = own.get(move.uci);
-      return file ? { ...uncounted(file), notes: [...move.notes, ...(file.notes ?? [])] } : move;
-    });
-    const rest = here.moves
-      .filter(({ uci }) => !openings.some((move) => move.uci === uci))
-      .map(uncounted);
-    positions[key] = { ...here, moves: [...moves, ...rest] };
-  }
-  return { ...lesson, positions };
 }

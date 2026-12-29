@@ -178,7 +178,7 @@ export interface GuidanceInput {
   readonly switches: LessonSwitches;
   /**
    * The line is among the moves the lessons share, where its moves pick the
-   * opening (`isPicking` in ./openings.ts): the start, at least.
+   * opening (`PathStep.picking` in ./openings.ts): the start, at least.
    */
   readonly picking: boolean;
   /** The move the learner's pointer previews (`preview` in ./view.ts). */

@@ -35,15 +35,6 @@ interface Walk {
  */
 const walks = new WeakMap<Lesson, Walk>();
 
-/**
- * Gives `lesson`, which is `like` but for positions a game passed before it
- * (`withPast` in ./guides.ts), the line ends of `like`: those positions lead
- * elsewhere, so a walk from the start would miss lines, and one walk does for both.
- */
-export function shareImpliedEnds(lesson: Lesson, like: Lesson) {
-  walks.set(lesson, walkOf(like));
-}
-
 /** `lesson`'s walk, begun or not. */
 function walkOf(lesson: Lesson): Walk {
   let walk = walks.get(lesson);

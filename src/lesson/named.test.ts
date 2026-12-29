@@ -9,15 +9,17 @@ import { ideaMoves, namedMoves, namesAny, nextMoves } from './named';
 
 describe('namedMoves', () => {
   const after = keyAfter(...ADVANCE);
-  const names = (note: BoardNote) => [...namedMoves(SAMPLE, { note, after }).moves].sort();
-  const squares = (note: BoardNote) => [...namedMoves(SAMPLE, { note, after }).squares];
+  const names = (note: BoardNote) => [...namedMoves({ lesson: SAMPLE, note, after }).moves].sort();
+  const squares = (note: BoardNote) => [...namedMoves({ lesson: SAMPLE, note, after }).squares];
 
   it('places a move by the lesson it is asked for, even on the same note', () => {
     // ...Bg6 is legal only once the guide has played ...Bf5.
     const note = { text: 'Later, ...Bg6 keeps the bishop.' };
     const bg6 = uci(...ADVANCE, 'Bf5', 'Nf3', 'Bg6');
-    expect(namedMoves(SAMPLE, { note, after }).moves).toContain(bg6);
-    expect(namedMoves({ ...SAMPLE, positions: {} }, { note, after }).moves).not.toContain(bg6);
+    expect(namedMoves({ lesson: SAMPLE, note, after }).moves).toContain(bg6);
+    expect(namedMoves({ lesson: { ...SAMPLE, positions: {} }, note, after }).moves).not.toContain(
+      bg6,
+    );
   });
 
   it('takes the moves its text names, as the idea card places them', () => {
@@ -36,7 +38,7 @@ describe('namedMoves', () => {
     expect(squares({ text: 'After e4 the knight jumps in.' })).toEqual(['e4']);
     // A place, not a move.
     expect(squares({ text: "White's knight eyes c5." })).toEqual([]);
-    const named = namedMoves(SAMPLE, { note: { text: 'Strike with c5 now.' }, after });
+    const named = namedMoves({ lesson: SAMPLE, note: { text: 'Strike with c5 now.' }, after });
     expect(namesAny(named, nextMoves(SAMPLE, after))).toBe(true);
     // Once c5 is no pawn move of the learner's, it names nothing next.
     expect(namesAny(named, nextMoves(SAMPLE, keyAfter(...ADVANCE, 'Bf5')))).toBe(false);

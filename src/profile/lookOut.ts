@@ -20,8 +20,6 @@ export interface RepeatedMove {
   /** Names the position (`positionHash`) and the move: the same however a game got there. */
   readonly id: string;
   readonly side: Color;
-  /** The position's `positionHash`. */
-  readonly position: string;
   /** The moves that led there in their newest game: the same for each move they repeat there, so its position is searched once. */
   readonly line: readonly Uci[];
   /** Every order of moves their games got there by, `line` first: a lesson can have the position by only one of them. */
@@ -66,7 +64,6 @@ function findRepeated(games: readonly ProfileGame[]): readonly RepeatedMove[] {
       repeated.set(id, {
         id,
         side,
-        position,
         line,
         orders: there,
         uci,

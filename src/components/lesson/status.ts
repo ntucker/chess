@@ -18,7 +18,7 @@ const LINE_END = 'End of this line';
 export const LOADING = { title: 'Setting the stage…', detail: 'Loading the lesson.' } as const;
 
 interface StatusInput {
-  /** Whether the board shows where the openings are picked (`isPicking`). */
+  /** Whether the board shows where the openings are picked (`PathStep.picking`). */
   readonly picking: boolean;
   /** The next page has been loading long enough to say so, with no row of the list showing it. */
   readonly loading: boolean;
@@ -40,7 +40,9 @@ interface StatusInput {
   readonly canPlay: boolean;
   /** The headline tells of a guide line's end (`Guidance.lineEnded`). */
   readonly lineEnded: boolean;
-  /** The title of another lesson whose line the game has just played to its end, going on in this one (`endedInto`). */
+  /** That line was played to its end by the guide's own move (`endedAt`), so a clean run passes it. */
+  readonly lineCompleted: boolean;
+  /** The title of another lesson whose line the game has just played to its end, going on in this one (`endedAt`). */
   readonly wentOnFrom?: string;
   /**
    * No move of the learner's comes before the board's position: the learner
@@ -100,6 +102,7 @@ export function describeStatus(
     auto,
     canPlay,
     lineEnded,
+    lineCompleted,
     wentOnFrom,
     startsRun,
     practice,
@@ -120,7 +123,7 @@ export function describeStatus(
   if (cue) return { eyebrow, ...cueHeadline(cue) };
   // Beyond the guide with auto play off, nobody replies: the learner moves both sides.
   const playOn = auto ? `play on against ${engine}` : 'play on, moving both sides';
-  if (lineEnded && practice?.clean)
+  if (lineEnded && lineCompleted && practice?.clean)
     return {
       eyebrow,
       title: 'Line complete.',
@@ -137,9 +140,10 @@ export function describeStatus(
     return {
       eyebrow,
       title: `${LINE_END}.`,
-      detail: practice
-        ? 'This run wasn’t clean: a slip, a take-back, or Practice chosen after your first move. Go back to your first move and play it through.'
-        : `The guide stops here. Step back to try another branch, or ${playOn}.`,
+      detail:
+        practice && !practice.clean
+          ? 'This run wasn’t clean: a slip, a take-back, or Practice chosen after your first move. Go back to your first move and play it through.'
+          : `The guide stops here. Step back to try another branch, or ${playOn}.`,
       pastGuide: LINE_END,
     };
   // An `end` place is always a line end the headline tells (see above).

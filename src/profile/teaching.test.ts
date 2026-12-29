@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
 
 import { type Color, COLORS, lastStep } from '@/game/replay';
+import { bookMovesAt, gameGuides } from '@/lesson/guides';
 import { readShippedLesson, readShippedShared, uciLine } from '@/lesson/lesson.fixture';
-import { guideAt } from '@/lesson/openings';
-import { bookMovesAt } from '@/lesson/select';
 import { getTaughtMoves, LESSON_INDEX, LESSONS, SHARED } from '@/resources/lesson';
 import { judgingGuides } from '@/review/theory';
 
@@ -53,7 +52,7 @@ it('suggests a move the review it opens takes for right', async () => {
   const { key, played, taught, instead, lesson } = await taughtIn('white', 'b1c3', ...line);
   expect(taught).toHaveProperty('f3g5');
   expect({ instead, lesson }).toEqual({ instead: 'e1g1', lesson: 'italian' });
-  const guides = judgingGuides(LESSON_INDEX, 'white', lesson, played);
-  const { id } = guideAt(guides, played.length - 1)!;
-  expect(bookMovesAt(readShippedLesson(id), key).has(instead)).toBe(true);
+  const path = judgingGuides(LESSON_INDEX, 'white', lesson, played);
+  const guides = gameGuides(LESSON_INDEX, path, [], readShippedShared('white'));
+  expect(bookMovesAt(guides, played.length - 1).has(instead)).toBe(true);
 });

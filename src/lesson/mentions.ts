@@ -64,11 +64,11 @@ const MENTION = new RegExp(
 
 /**
  * `shown`'s text split into words and mentions, each mention with its
- * board, from `lesson`'s guide. A move it can't place stays in the words.
+ * board, from its lesson's guide. A move it can't place stays in the words.
  */
-export function noteParts(lesson: Lesson, shown: NotePlace): NotePart[] {
+export function noteParts(shown: NotePlace): NotePart[] {
   const { text } = shown.note;
-  const places = notePlaces(lesson, shown);
+  const places = notePlaces(shown);
   const parts: NotePart[] = [];
   let end = 0;
   for (const match of text.matchAll(MENTION)) {
@@ -161,7 +161,7 @@ interface Places {
   readonly tiers: () => Iterable<Tier>;
 }
 
-function notePlaces(lesson: Lesson, { note, after, before }: NotePlace): Places {
+function notePlaces({ lesson, note, after, before }: NotePlace): Places {
   const built: Tier[] = [];
   const generator = tiers(lesson, note.ideas ?? [], after, before);
   return {

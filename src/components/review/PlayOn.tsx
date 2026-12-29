@@ -32,7 +32,8 @@ export function PlayOn({
   readonly learner: Color;
   /**
    * The lesson the game was played in, if any: the new game opens the page of the one its moves
-   * have got to. Before they pick one it is a free game, as nobody replies on the openings page.
+   * have got to. While one is still, or again, to pick, it is a free game: nobody replies on
+   * the openings page.
    */
   readonly lesson?: LessonId;
   /** Who played the other side of an imported game. */
