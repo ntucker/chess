@@ -251,7 +251,7 @@ function useLearnersSetup({
     id === undefined ||
     lessonsAfter(index, shipped.side, setup.line).includes(id) ||
     guidesOf(index, shipped.side, line).some((guide) => guide.id === id);
-  if (!leadsHere) return undefined;
+  if (!leadsHere) return none();
   if (setup !== had) setLast({ opened, setup });
   return setup;
 }
