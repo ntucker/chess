@@ -8,9 +8,9 @@ https://claude.ai/artifact/6EsWKc6rUHY5kVFPs1XZAZ.
 
 ## Decisions
 
-Nathaniel, 2026-12-28: one state for everything, so a position shows the same by any move order, with
-its moves grouped by guide, "so it's clear the direction of the concept that move is". The rest is
-this plan's, except where a rule names Nathaniel. "First guide" means the index's order with
+Nathaniel, 2026-12-28: one state for everything, so the guides recommend the same moves at a position
+by any move order, grouped by guide "so it's clear the direction of the concept that move is". The
+rest is this plan's, except where a rule names Nathaniel. "First guide" means the index's order with
 branches last (`hostsFirst`).
 
 - **Groups** (Nathaniel, 2026-12-29; #544). Moves of several guides come first, under "Shared", then
