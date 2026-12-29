@@ -14,14 +14,13 @@ import type {
   Idea,
   Lesson,
   LessonMove,
-  LessonPosition,
   Mistake,
   MistakeIdea,
   Note,
   PositionKey,
   Uci,
 } from './lesson';
-import { playsAsBook } from './lesson';
+import { mapMoves, playsAsBook } from './lesson';
 import { sameLine } from './openings';
 import { guideMove, offGuide } from './select';
 import { mostPlayedFirst } from './share';
@@ -277,17 +276,4 @@ function fitLine(
     ...move,
     mistake: isGuideOrderLine(lesson, key, line) ? mark : { ...mark, line: line.slice(1) },
   };
-}
-
-/** `lesson`'s positions with each move as `edit` makes it. */
-export function mapMoves(
-  lesson: Lesson,
-  edit: (move: LessonMove, key: PositionKey) => LessonMove,
-): Record<PositionKey, LessonPosition> {
-  return Object.fromEntries(
-    Object.entries(lesson.positions).map(([key, entry]) => [
-      key,
-      { ...entry, moves: entry.moves.map((move) => edit(move, key)) },
-    ]),
-  );
 }

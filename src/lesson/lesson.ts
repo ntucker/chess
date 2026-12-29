@@ -338,6 +338,19 @@ export const bestPlayFor = (
   return white === undefined || side === 'white' ? white : 1 - white;
 };
 
+/** `lesson`'s positions with each move as `edit` makes it. */
+export function mapMoves(
+  lesson: Lesson,
+  edit: (move: LessonMove, key: PositionKey) => LessonMove,
+): Record<PositionKey, LessonPosition> {
+  return Object.fromEntries(
+    Object.entries(lesson.positions).map(([key, entry]) => [
+      key,
+      { ...entry, moves: entry.moves.map((move) => edit(move, key)) },
+    ]),
+  );
+}
+
 export interface LessonMove<I = Idea> {
   readonly uci: Uci;
   /**

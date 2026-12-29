@@ -12,8 +12,7 @@
  * in scripts/import-study/answers/<name>-explain.jsonl, committed like the
  * converter's, so an import has the notes too.
  */
-import type { Lesson, Note, PositionKey, Uci } from '@/lesson/lesson';
-import { mapMoves } from '@/lesson/mistakes';
+import { mapMoves, type Lesson, type Note, type PositionKey, type Uci } from '@/lesson/lesson';
 
 import { answerShape, type Answer } from '../convert/answer';
 import { modelRunner, MODELS, type Ask, type Run } from '../convert/ask';

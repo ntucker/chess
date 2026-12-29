@@ -1,5 +1,4 @@
-import type { Lesson, LessonMove } from '@/lesson/lesson';
-import { mapMoves } from '@/lesson/mistakes';
+import { mapMoves, type Lesson, type LessonMove } from '@/lesson/lesson';
 import type { SharedGuides } from '@/lesson/shared';
 
 /** `lesson` as JSON with one position per line, so a rerun's diff shows only the positions that changed. */

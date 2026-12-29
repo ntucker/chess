@@ -158,6 +158,7 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
 
   /** The keys the file had no answer for. */
   const questions = new Set<string>();
+  const unanswered = () => [...questions].filter((key) => !cache.get(key)).length;
   const ask: Ask<T, A> = async (model, items, addendum = '') => {
     const system = prompt + addendum;
     const { answers, missing, kept } = fromFile(items, (item) =>
@@ -205,15 +206,13 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
         `${step}: ${++done}/${batches.length} requests, ${cost.toFixed(2)} USD of Claude at list price`,
       );
     });
-    const left = [...missing.keys()].filter((key) => !cache.get(key)).length;
-    if (left > 0)
+    if (unanswered() > 0)
       throw new Error(
-        `${step}: ${left} questions left without an answer; the others' are stored, so run this again to go on from there`,
+        `${step}: ${unanswered()} questions left without an answer; the others' are stored, so run this again to go on from there`,
       );
     return answers;
   };
 
-  const unanswered = () => [...questions].filter((key) => !cache.get(key)).length;
   const saveUsed = () => {
     if (callModel) cache.saveUsed();
   };
