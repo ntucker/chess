@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import type { TheirMoves } from '@/lesson/view';
 import { gameNoun } from '@/profile/person';
+import { useFontScale } from '@/theme/Narrow';
 import { plural } from '@/words';
 
 /**
@@ -91,8 +92,9 @@ function Fill({
 export function ShareKey({ theirs }: { readonly theirs: TheirMoves }) {
   const guessed = 'guesses' in theirs;
   const { color } = useTheme().theme.semantic;
+  const largeText = useFontScale() > 1;
   return (
-    <View style={styles.key} aria-hidden>
+    <View style={[styles.key, largeText && styles.wraps]} aria-hidden>
       <KeyItem
         mark={
           <View style={styles.keyBar}>
@@ -159,6 +161,8 @@ const styles = StyleSheet.create({
   stripes: { position: 'absolute', top: 0, left: 0 },
   tick: { position: 'absolute', top: 0, width: TICK, height: TICK_HEIGHT, borderRadius: TICK / 2 },
   key: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
+  // Large text can leave the words too little room even with the name cut to nothing.
+  wraps: { flexWrap: 'wrap', rowGap: 2 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   words: { flexDirection: 'row', gap: 4, flexShrink: 1 },
   shrinks: { flexShrink: 1 },

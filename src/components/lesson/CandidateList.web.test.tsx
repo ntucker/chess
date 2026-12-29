@@ -176,6 +176,9 @@ const SHARED = [
   { ...candidate('e2e4', 'e4'), share: 0.4 },
 ];
 
+/** The line under a row that `toggle` opens, of which it is only a part. */
+const lineOf = (toggle: Element) => toggle.parentElement!.parentElement!.parentElement!;
+
 describe('CandidateList', () => {
   it('shows the wait on the row whose move picked the lesson loading, and on no other', () => {
     const waits = (loadingMove?: string) =>
@@ -663,7 +666,7 @@ describe('CandidateList', () => {
       const steps = new Map(props.candidates.map(({ move }) => [move.uci, step]));
       const read = render({ ...props, steps }, (host) =>
         [...host.querySelectorAll('[aria-label*="Traps after"]')].map((toggle) => ({
-          under: toggle.parentElement!.parentElement!.parentElement!.textContent,
+          under: lineOf(toggle).textContent,
           color: getComputedStyle(toggle.firstElementChild!).color,
         })),
       );
@@ -1023,8 +1026,6 @@ describe('CandidateList', () => {
           ? [node.textContent.trim()].filter(Boolean)
           : [];
 
-    /** The caption's line, of which `toggle` is only a part. */
-    const lineOf = (toggle: HTMLElement) => toggle.parentElement!.parentElement!.parentElement!;
     /** What opens under the caption, by group: each line, with its chance. */
     const linesUnder = (toggle: HTMLElement) =>
       [...(lineOf(toggle).nextElementSibling?.firstElementChild?.children ?? [])].map((group) =>
@@ -1054,6 +1055,19 @@ describe('CandidateList', () => {
         'Nf3, Sets the trap, the opponent is trapped in 21% of games',
         'Sets the trap',
       ]);
+    });
+
+    it('names the guides of its move before the button that opens it', () => {
+      const candidates = [{ ...COMMON, named: ['Evans', 'Italian'] }];
+      for (const density of ['comfortable', 'compact'] as const) {
+        render({ rare: [], candidates, steps: stepsOf(ONE), density }, (host) => {
+          const [row, toggle] = parts(host);
+          expect(texts(host).filter((text) => text === 'Evans, Italian')).toHaveLength(1);
+          expect(lineOf(toggle).textContent).toMatch(/^Evans, ItalianTraps /);
+          expect(toggle.textContent).not.toContain('Evans');
+          expect(row.getAttribute('aria-label')).toMatch(/^Nf3, Evans, Italian, Traps /);
+        });
+      }
     });
 
     it("opens to each of the learner's options with its traps, and closes", () => {
