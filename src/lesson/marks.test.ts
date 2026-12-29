@@ -269,7 +269,7 @@ describe('openingMarks', () => {
     expect(d4(progress([], [at('d4', 'd5', 'Nf3'), at('d4', 'd5', 'c4')]))).toBe('passed');
   });
 
-  it('marks nothing for a lesson never played', () => {
+  it('marks nothing without marks on this side', () => {
     expect(startMarks(progress([], []))).toEqual({ e4: undefined, d4: undefined });
   });
 

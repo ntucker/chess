@@ -407,7 +407,7 @@ function useGuideList({
     withheld,
   });
   const side = lesson?.side ?? learner;
-  const marked = useMemo(() => sideMarks(progress, index, side), [progress, index, side]);
+  const sideProgress = useMemo(() => sideMarks(progress, index, side), [progress, index, side]);
   const { verdicts, searches } = useRowVerdicts({
     line,
     rows: view ? [...view.candidates, ...stepRows] : NO_ROWS,
@@ -427,7 +427,7 @@ function useGuideList({
             opponent,
             picking,
             switches: settings,
-            progress: marked,
+            progress: sideProgress,
             verdicts,
             played: moves[at],
             steps,
@@ -444,7 +444,7 @@ function useGuideList({
       opponent,
       picking,
       settings,
-      marked,
+      sideProgress,
       verdicts,
       moves,
       at,

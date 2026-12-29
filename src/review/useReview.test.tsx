@@ -499,6 +499,19 @@ describe('useReview', () => {
     expect(reviews.at(-1)!.guideList?.list).toMatchObject({ trapsBy: 'black', owner: 'White' });
   });
 
+  it("marks its rows by the lesson's side, not the learner's", async () => {
+    const lesson = readShippedLesson('stafford');
+    const moves = uciLine(...BC5, 'Be2');
+    const opensAt = moves.length;
+    await render(true, moves, { lesson, opensAt, learner: 'white', practice: false });
+    const rows = () => reviews.at(-1)!.guideList!.list;
+    const [{ move, next }] = rows().candidates;
+    await study('london', next);
+    expect(rows().marks.size).toBe(0);
+    await study('slav', next);
+    expect([...rows().marks]).toEqual([[move.uci, 'seen']]);
+  });
+
   it("counts the chosen person's games for the replies to the learner's lesson, not to the other side's", async () => {
     const lesson = readShippedLesson('stafford');
     const moves = uciLine(...BC5, 'Be2');

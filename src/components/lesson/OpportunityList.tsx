@@ -57,7 +57,7 @@ interface Props {
   readonly band: number | undefined;
   /** The board's moves from the lesson's start: the rows are the mistakes still ahead, reached from there. */
   readonly line: readonly Uci[];
-  /** The learner's marks in every lesson of its side (`sideMarks`), for each row's own. */
+  /** The marks each row's is read from: those of every lesson of the side (`sideMarks`). */
   readonly progress: MarkedPositions;
   /** Whose games the counts are (`bandPlayers`), for the heading's tooltip. */
   readonly players: string | undefined;

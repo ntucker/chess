@@ -429,6 +429,28 @@ describe('useLessonScreen', () => {
     mockUseFinder.mockImplementation(() => none);
   });
 
+  it("saves a mark in each lesson of the position that lacks it, though its row shows another's", async () => {
+    const line = uciLine(...MEETING_LINE.slice(0, 6));
+    const key = keyAfter(...MEETING_LINE.slice(0, 6));
+    mockProgress = withMark({}, 'boden-kieseritzky', 'seen', key);
+    mockFetch.mockClear();
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={MEETING_INDEX}>
+          <Following start={line} side="white" lessons={MEETING_LESSONS} />
+        </LessonIndexContext>,
+      );
+    });
+    // Its own mark is what makes the Italian studied (`touched`).
+    const marked = mockFetch.mock.calls.filter(([endpoint]) => endpoint === addMark);
+    expect(marked).toContainEqual([addMark, { lesson: 'italian', key, mark: 'seen' }]);
+    expect(marked).not.toContainEqual([
+      addMark,
+      expect.objectContaining({ lesson: 'boden-kieseritzky' }),
+    ]);
+  });
+
   it('goes on with the moves of the guide its moves lead to, marking the line that ended there too', async () => {
     const line = uciLine(...MEETING_LINE.slice(0, 6));
     mockFetch.mockClear();
@@ -1146,8 +1168,12 @@ describe('useLessonScreen', () => {
             ),
           );
           await act(async () => shown().settings.onMode('practice'));
+          jest.useFakeTimers();
           await dispatched({ type: 'move', uci: uci('e4', 'c6') });
-          await act(() => new Promise((done) => setTimeout(done, 600)));
+          await act(async () => {
+            await jest.advanceTimersByTimeAsync(600);
+          });
+          jest.useRealTimers();
           const { moves } = shown().board.game;
           await act(async () => root!.unmount());
           root = undefined;

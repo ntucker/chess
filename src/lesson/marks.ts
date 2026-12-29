@@ -22,7 +22,7 @@ import {
 import { countedReplies, inCleanRun, walkClean } from './cleanRun';
 import type { BoardEnds, WalkTraps } from './guideWalk';
 import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
-import { type LessonIndex, linesThrough, type OpeningLine, sideLessons } from './openings';
+import { type LessonIndex, linesThrough, sideLessons } from './openings';
 import { freshReply, type ReplyChoice } from './opponent';
 import type { LessonOpportunities } from './opportunities';
 import { guideRows, type OpportunityGuide } from './opportunityGuide';
@@ -135,14 +135,13 @@ export function openingMarks(
   progress: MarkedPositions,
   view: Pick<LessonView, 'candidates'>,
 ): ReadonlyMap<Uci, Mark> {
-  const seen = hashSet(progress.seen);
-  const passed = hashSet(progress.passed);
+  const { seen, passed } = markSets(progress, side);
   return marksBy(view, ({ move: { uci } }) => {
-    const lines = linesThrough(index, side, [...line, uci]).map((through) => through.line);
-    const done = ({ lineEnds }: OpeningLine) =>
+    const lines = linesThrough(index, side, [...line, uci]);
+    const done = ({ line: { lineEnds } }: (typeof lines)[number]) =>
       lineEnds.length > 0 && lineEnds.every((hash) => passed.has(hash));
     if (lines.length > 0 && lines.every(done)) return 'passed';
-    return lines.some(({ picked }) => seen.has(picked)) ? 'seen' : undefined;
+    return lines.some(({ line: { picked } }) => seen.has(picked)) ? 'seen' : undefined;
   });
 }
 
@@ -349,9 +348,10 @@ function walkCleanEnds(lesson: Lesson, passed: ReadonlySet<string>, start: Posit
 
 /**
  * The marks of the candidate list at `view`'s position, which `line` reaches:
- * where the openings are picked (`picking`), by the line ends the index lists
- * (`openingMarks`), so no lesson loads for it; elsewhere by `lesson`'s
- * (`rowMarks`). The lesson's list and the review's mark their rows with it.
+ * from the side's `progress` (`sideMarks`), by the line ends the index lists
+ * where the openings are picked (`picking`, `openingMarks`), so no lesson loads
+ * for it, and elsewhere by those of `lesson` (`rowMarks`). The lesson's list
+ * and the review's mark their rows with it.
  */
 export const listMarks = ({
   lesson,
