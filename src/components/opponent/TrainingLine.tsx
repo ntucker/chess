@@ -101,9 +101,9 @@ function Running({ name, percent }: { readonly name: string; readonly percent: n
   );
 }
 
-/** Why nothing can be trained on `person` now, if so; `busy` while someone else is. */
+/** Why nothing can be trained on `person` now, if so; `busy` while another training runs. */
 function whyNot({ name, accounts, games }: PersonProfile, busy: boolean) {
-  if (busy) return 'Another player is being trained on. One at a time.';
+  if (busy) return 'Waits for the other training that runs now.';
   if (!hasAllWanted(accounts)) return `Waits for ${name}'s games to load.`;
   if (games.length < FEWEST_GAMES)
     return `Takes at least ${FEWEST_GAMES} games to learn from. ${name} has ${games.length}.`;
