@@ -24,7 +24,7 @@ import { MISTAKE_LOSS } from '@/analysis/quality';
 import { bestScore, type FinalAnalysis, isFinal } from '@/evaluation/evaluation';
 import type { SetupFragment } from '@/lesson/finds';
 import type { Lesson, PositionKey, SetupEnds, SetupNode, Uci } from '@/lesson/lesson';
-import { setupBoards } from '@/lesson/opportunities';
+import { lessonOpportunities, setupBoards } from '@/lesson/opportunities';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { punishingReply } from '@/opportunity/lines';
 import { measureSetup, type Setup } from '@/opportunity/setups';
@@ -160,6 +160,42 @@ export async function measureSources(
     asked,
     differing: found.reduce((sum, { differing }) => sum + differing, 0),
   };
+}
+
+/**
+ * The share of a lesson's opportunity value that its least worth set-ups may
+ * add together and still be left out (`negligibleSetups`).
+ */
+export const NEGLIGIBLE_SHARE = 0.01;
+
+/**
+ * The set-ups of `lesson` (written with counts and best-play scores) too little
+ * worth to keep: in every rating band where the list from the lesson's start
+ * (`lessonOpportunities`) scores them, they are among the lowest-scored rows
+ * that together add under `NEGLIGIBLE_SHARE` of all its rows' scores, the marked mistakes'
+ * included. A set-up the list scores in no band is kept, since nothing judges
+ * it. Example: Berlin's shipped lesson leaves out 58 of its 85 set-ups.
+ */
+export function negligibleSetups(lesson: Lesson): Set<PositionKey> {
+  const worth = new Set<PositionKey>();
+  const tail = new Set<PositionKey>();
+  for (const band of lesson.popularity?.ratingBands.keys() ?? []) {
+    const { setups, mistakes } = lessonOpportunities(lesson, band, []);
+    const scored = (rows: readonly { key: PositionKey; score?: number }[], isSetup: boolean) =>
+      rows.flatMap(({ key, score }) =>
+        score !== undefined && Number.isFinite(score) ? [{ key, score, isSetup }] : [],
+      );
+    const rows = [...scored(setups, true), ...scored(mistakes, false)].sort(
+      (a, b) => b.score - a.score,
+    );
+    let left = rows.reduce((sum, { score }) => sum + score, 0);
+    const floor = NEGLIGIBLE_SHARE * left;
+    for (const { key, score, isSetup } of rows) {
+      if (isSetup) (left < floor ? tail : worth).add(key);
+      left -= score;
+    }
+  }
+  return new Set([...tail].filter((key) => !worth.has(key)));
 }
 
 /** A set-up kept, with how many band choices its lines leave out and the kind of source its line comes from. */
