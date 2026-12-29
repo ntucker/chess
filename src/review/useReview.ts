@@ -14,11 +14,11 @@ import type { PositionKey, Uci } from '@/lesson/lesson';
 import { sideMarks } from '@/lesson/marks';
 import type { Candidate } from '@/lesson/select';
 import { useAgainstPerson } from '@/lesson/useAgainstPerson';
-import { useListSteps, useStepSources } from '@/lesson/useListSteps';
+import { useCountedLessons, useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
 import { useListShares } from '@/lichess/useListShares';
-import { type SavedSetup } from '@/opportunity/saved';
+import { savedAmong, type SavedSetup } from '@/opportunity/saved';
 import { type SavedProgress, touched } from '@/progress/progress';
 import {
   analysisError,
@@ -382,14 +382,15 @@ function useGuideList({
   }, [guides, lesson, ply, line, at, opponent]);
   const view = useAgainstPerson(guideView, line, { opponent, profile, listed: true });
   const picking = !!guides?.path.steps[at].picking;
-  const sources = useStepSources({
-    shipped,
+  const counted = useCountedLessons({
     guides: beside,
     ply: at,
+    home: shipped,
     person: profile,
     opponent,
-    savedIn,
   });
+  const saved = useMemo(() => savedAmong(counted, savedIn), [counted, savedIn]);
+  const sources = useStepSources(counted, saved);
   const { steps, stepRows } = useListSteps({
     view,
     line,

@@ -333,6 +333,12 @@ function firstPositions(lesson: Lesson): ReadonlySet<PositionKey> {
 const hostsFirst = <L extends { readonly branchOf?: unknown }>(lessons: readonly L[]) =>
   [...lessons].sort((a, b) => Number(!!a.branchOf) - Number(!!b.branchOf));
 
+/** `lessons` in the order a game goes on in them (`hostsFirst`), whichever of them loaded first. */
+export function inGuideOrder(index: LessonIndex, lessons: readonly Lesson[]): readonly Lesson[] {
+  const ids = Object.keys(index);
+  return hostsFirst([...lessons].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)));
+}
+
 /** The position after each legal move at `key`. */
 export function nextPositions(key: PositionKey): PositionKey[] {
   const pos = readPositionKey(key)!;
@@ -792,6 +798,16 @@ export function plyOf<Id extends string>({ steps }: GuidePath<Id>, id: Id): numb
   return ply === -1 ? undefined : ply;
 }
 
+/**
+ * The first ply at which lesson `id` is among the guides of the game of `path`, though the game is
+ * in another there; undefined where it never is. Example: 1.e4 e5 2.Bc4 Nc6 3.Nf3 is in the
+ * Italian, and the Evans Gambit has the position too.
+ */
+export function guidePly<Id extends string>({ steps }: GuidePath<Id>, id: Id): number | undefined {
+  const ply = steps.findIndex(({ opening, guides }) => opening === id || guides.includes(id));
+  return ply === -1 ? undefined : ply;
+}
+
 /** Whether `path` goes through lesson `id`: the game is in it at one of its positions. */
 export const goesThrough = <Id extends string>(path: GuidePath<Id>, id: Id) =>
   plyOf(path, id) !== undefined;
@@ -927,9 +943,9 @@ export const lessonsFrom = <Id extends string>(
     ),
   );
 
-/** Whether `path` goes through lesson `id`, or its last position is on a line that picks it. */
+/** Whether `path` gets to a position lesson `id`'s guide has (`guidePly`), or its last position is on a line that picks it. */
 export const leadsTo = <Id extends string>(index: LessonIndex<Id>, path: GuidePath<Id>, id: Id) =>
-  goesThrough(path, id) ||
+  guidePly(path, id) !== undefined ||
   index[id].lines.some(({ moves }) => lineKeys(moves).includes(path.steps.at(-1)!.key));
 
 /** A move listed before a lesson is picked, naming the lessons it leads to. */

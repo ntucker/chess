@@ -28,6 +28,7 @@ import {
   walkedLines,
 } from '@/lesson/opportunityGuide';
 import type { GuidePath } from '@/lesson/openings';
+import type { CountedLesson } from '@/lesson/opportunities';
 import { guideMove, lineKeys } from '@/lesson/select';
 import type { SharedGuide } from '@/lesson/shared';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
@@ -529,26 +530,46 @@ interface SavedGroup {
   readonly setups: readonly SavedSetup[];
 }
 
-/** A set-up of the learner's own: one they saved, or one the set-up estimate found. */
+/** A lesson by its id and the name its rows show. */
+export type LessonName = Pick<Lesson, 'id' | 'title'>;
+
+/** Set-ups of the learner's own in one lesson: those they saved under it, or found on it. */
+export interface SetupsIn {
+  readonly lesson: LessonName;
+  readonly setups: readonly SavedSetup[];
+}
+
+/** The set-ups `savedIn` says the learner saved in each of `lessons`, in their order. */
+export const savedAmong = (
+  lessons: readonly CountedLesson[],
+  savedIn: (id: string) => readonly SavedSetup[],
+): readonly SetupsIn[] =>
+  lessons.map(({ shipped }) => ({ lesson: shipped, setups: savedIn(shipped.id) }));
+
+/** A set-up of the learner's own: one they saved, or one the set-up estimate found, and the lesson it is of. */
 export interface OwnSetup {
   readonly from: 'saved' | 'found';
+  readonly lesson: LessonName;
   readonly setup: SavedSetup;
 }
 
 /**
  * The learner's own set-ups, each once, by its position (`savedKey`): the
- * `saved`, then the `found` they haven't saved.
+ * `saved`, the first lesson's where several have one, then the `found` they haven't saved.
  */
 export function ownSetups(
-  saved: readonly SavedSetup[],
-  found: readonly SavedSetup[],
+  saved: readonly SetupsIn[],
+  found?: SetupsIn,
 ): ReadonlyMap<PositionKey, OwnSetup> {
   const own = new Map<PositionKey, OwnSetup>();
-  for (const setup of saved) own.set(savedKey(setup), { from: 'saved', setup });
-  for (const setup of found) {
-    const key = savedKey(setup);
-    if (!own.has(key)) own.set(key, { from: 'found', setup });
-  }
+  const add = (from: OwnSetup['from'], { lesson, setups }: SetupsIn) => {
+    for (const setup of setups) {
+      const key = savedKey(setup);
+      if (!own.has(key)) own.set(key, { from, lesson, setup });
+    }
+  };
+  for (const each of saved) add('saved', each);
+  if (found) add('found', found);
   return own;
 }
 

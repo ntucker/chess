@@ -121,7 +121,7 @@ describe('PhoneLesson', () => {
     expect(dots()).toBe(2);
     render('lesson', {
       ...MODEL,
-      opportunities: { onOpen: () => {}, lesson: {} },
+      opportunities: { onOpen: () => {}, home: {} },
     } as unknown as LessonScreenModel);
     expect(dots()).toBe(3);
   });
@@ -142,7 +142,7 @@ describe('PhoneLesson', () => {
     const onGuide = jest.fn();
     const model = {
       ...MODEL,
-      opportunities: { onOpen, onGuide, lesson: {} },
+      opportunities: { onOpen, onGuide, home: {} },
     } as unknown as LessonScreenModel;
 
     it('lists them one swipe before the lesson, only once their page shows, then keeps them', () => {
@@ -161,7 +161,7 @@ describe('PhoneLesson', () => {
       mockListProps = undefined;
       const next = {
         ...model,
-        opportunities: { onOpen, lesson: {} },
+        opportunities: { onOpen, home: {} },
       } as unknown as LessonScreenModel;
       render('lesson', next);
       expect(mockListProps).toBeUndefined();
@@ -172,8 +172,8 @@ describe('PhoneLesson', () => {
     it('opens a row picked and goes back to the lesson, where the cue shows', () => {
       const onPage = jest.fn();
       render('opportunities', model, onPage);
-      act(() => mockListProps!.onOpen(['e2e4'], 'cue'));
-      expect(onOpen).toHaveBeenCalledWith(['e2e4'], 'cue');
+      act(() => mockListProps!.onOpen(['e2e4'], { key: 'cue', lesson: 'italian' }));
+      expect(onOpen).toHaveBeenCalledWith(['e2e4'], { key: 'cue', lesson: 'italian' });
       expect(onPage).toHaveBeenCalledWith('lesson');
     });
 

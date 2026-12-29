@@ -8,12 +8,14 @@ import type { BookLabel, BookLabels } from '@/analysis/quality';
 import { keyPast, keyTurn, numberedMove, sanAt } from '@/game/replay';
 import { groupBy } from '@/group';
 
+import { cached } from './cache';
 import { inCleanRun, lineGoesOn, linePlace } from './cleanRun';
 import { uniqueSources } from './credits';
 import { type Lesson, type LessonSource, type PositionKey, type Uci } from './lesson';
 import {
   type GuidePath,
   homeAt,
+  inGuideOrder,
   knownPath,
   type LessonIndex,
   type LoadedLessons,
@@ -243,14 +245,37 @@ export function bookMovesAt(guides: GameGuides, ply: number): ReadonlyMap<Uci, B
 export const bookMoves = (guides: GameGuides, line: readonly Uci[]): BookLabels =>
   line.map((uci, n) => bookMovesAt(guides, n).get(uci));
 
-/** The lessons loaded of the guides at the position after `ply` moves but for `home`, the one whose opportunities the page lists; the same array while there are none, as while an opening is picked. */
-export function lessonsBeside(guides: GameGuides, ply: number, home: string): readonly Lesson[] {
-  const beside = guides.path.steps[ply].guides.flatMap((id) =>
-    id === home ? [] : (guides.lessons[id] ?? []),
+/**
+ * The lessons whose opportunities the page lists after `ply` moves: those loaded of the guides at
+ * the position, the first guide's first, so that it speaks for what several have whichever loaded
+ * first; and `home`, the one the page names, which may have no moves there. While an opening is
+ * picked, `home` alone.
+ */
+export function lessonsAt(guides: GameGuides, ply: number, home: Lesson): readonly Lesson[] {
+  const { index, lessons, path } = guides;
+  const beside = path.steps[ply].guides.flatMap((id) =>
+    id === home.id ? [] : (lessons[id] ?? []),
   );
-  return beside.length ? beside : NO_LESSONS;
+  // The same list from move to move, so what is worked out from it stays.
+  if (!beside.length) return cached(alone, home, '', () => [home]);
+  return index ? inGuideOrder(index, [home, ...beside]) : [home, ...beside];
 }
-const NO_LESSONS: readonly Lesson[] = [];
+const alone = new WeakMap<Lesson, Map<string, readonly Lesson[]>>();
+
+/** Which of the guides at the board the opportunity list is of: all, whichever the page names, or one, by id. */
+export type GuideFilter = 'all' | 'home' | { readonly id: string };
+
+/** Those of `lessons` that `filter` keeps, `home` the one the page names: all where the one chosen isn't among them. */
+export function filterGuides<L extends { readonly shipped: Lesson }>(
+  lessons: readonly L[],
+  home: Lesson,
+  filter: GuideFilter,
+): readonly L[] {
+  if (filter === 'all') return lessons;
+  const id = filter === 'home' ? home.id : filter.id;
+  const kept = lessons.filter(({ shipped }) => shipped.id === id);
+  return kept.length ? kept : lessons;
+}
 
 /**
  * The guides, by id, whose line the last of the first `ply` moves of `line` played

@@ -49,10 +49,10 @@ export function PhoneLesson({
   // The lesson whose list has shown: it stays, so swiping back to it is instant,
   // and another lesson's waits until its page shows.
   const [listedFor, setListedFor] = useState<Lesson>();
-  if (page === 'opportunities' && opportunities && listedFor !== opportunities.lesson) {
-    setListedFor(opportunities.lesson);
+  if (page === 'opportunities' && opportunities && listedFor !== opportunities.home) {
+    setListedFor(opportunities.home);
   }
-  const listed = !!opportunities && listedFor === opportunities.lesson;
+  const listed = !!opportunities && listedFor === opportunities.home;
   // The pane beside the moves: the idea, else past the guide the headline's why.
   const ideaPane = idea ? (
     <IdeaCard {...idea} density="compact" />

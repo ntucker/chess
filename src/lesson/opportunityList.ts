@@ -1,26 +1,29 @@
 /**
  * The opportunity list's rows: which set-ups and mistakes it lists, in what
  * order, and what each row says and opens. Pure; its component
- * (`src/components/lesson/OpportunityList.tsx`) draws them. Each set-up is
- * listed once: by a lesson row, else as the learner's own (`ownSetups`).
+ * (`src/components/lesson/OpportunityList.tsx`) draws them. They are those of
+ * every guide at the board's position (`lessonsAt` in ./guides.ts). Each
+ * set-up is listed once: by a lesson row, else as the learner's own (`ownSetups`).
  */
 import { lineText, numberedMove } from '@/game/replay';
 import {
   bySource,
+  type LessonName,
   type OwnSetup,
   ownSetups,
-  type SavedSetup,
   savedKey,
   savedOutline,
+  type SetupsIn,
 } from '@/opportunity/saved';
 import type { ReplySource } from '@/opportunity/walk';
 import type { Mark, MarkedPositions } from '@/progress/progress';
 
 import { type Doubt, type Grounds, metersDoubt } from './doubt';
-import type { Lesson, PositionKey, Uci } from './lesson';
+import type { PositionKey, Uci } from './lesson';
 import { opportunityMarks } from './marks';
 import {
-  lessonOpportunities,
+  allOpportunities,
+  type CountedLesson,
   type MeterValues,
   type MistakeOpportunity,
   type SetupOpportunity,
@@ -35,6 +38,8 @@ import type { SetupPreview } from './view';
 export interface OpportunityRow {
   /** The row's key: its set-up's position, else the one its mistake leads to (since lines transpose). */
   readonly key: PositionKey;
+  /** The lesson whose guide lists it, or the learner's own is of. */
+  readonly guide: LessonName;
   /** What hovering or holding the row shows on the board. */
   readonly setup: SetupPreview;
   /** The set-up's entering move or the mistake, numbered: "5...Bc5". */
@@ -58,12 +63,19 @@ export interface OpportunityRow {
 }
 
 type RowPress =
-  /** Opens the row's set-up's guide: the lesson's, or the saved or found one's (`from`). */
-  | { readonly opens: 'guide'; readonly from?: OwnSetup['from'] }
+  /** Opens the row's set-up's guide. */
+  | ({ readonly opens: 'guide' } & Omit<GuideAt, 'key'>)
   /** Plays `line` from the start and opens the row's opportunity: `hint` says so to screen readers. */
   | { readonly opens: 'game'; readonly line: readonly Uci[]; readonly hint: string };
 
-/** A lesson's own row, with those set in under it. */
+/** A guide to open: that of the set-up at `key` in the lesson with the id `lesson`, its own or the saved or found one there (`from`). */
+export interface GuideAt {
+  readonly key: PositionKey;
+  readonly lesson: string;
+  readonly from?: OwnSetup['from'];
+}
+
+/** A row of a lesson's own, with those set in under it. */
 export interface LessonRow extends OpportunityRow {
   /** The listed set-ups further down its guide's tree (`nestRows`). */
   readonly nested: readonly OpportunityRow[];
@@ -89,8 +101,8 @@ export interface OpportunityRows {
  */
 export function opportunityRows(
   ofLesson: readonly LessonRow[],
-  saved: readonly SavedSetup[],
-  found: readonly SavedSetup[],
+  saved: readonly SetupsIn[],
+  found: SetupsIn,
 ): OpportunityRows {
   const listed = new Set(
     ofLesson.flatMap((row) => [row, ...row.nested]).map((row) => row.setup.at),
@@ -104,7 +116,7 @@ export function opportunityRows(
     lesson: ofLesson.map((row) => ({ ...withOwn(row), nested: row.nested.map(withOwn) })),
     saved: bySource(unlistedSaves).map(({ source, setups }) => ({
       source,
-      rows: setups.map((setup) => ownRow({ from: 'saved', setup })),
+      rows: setups.map((setup) => ownRow(own.get(savedKey(setup))!)),
     })),
     found: unlisted.filter(({ from }) => from === 'found').map(ownRow),
   };
@@ -117,38 +129,48 @@ export function opportunityRows(
 function listing<Row extends OpportunityRow>(row: Row, own: OwnSetup | undefined): Row {
   if (!own) return row;
   if (row.outline) return { ...row, own };
-  return { ...row, own, press: { opens: 'guide', from: own.from } };
+  return { ...row, own, press: opensOwn(own) };
 }
 
+/** Opens the guide of the learner's `own` set-up. */
+const opensOwn = ({ from, lesson: { id } }: OwnSetup): RowPress => ({
+  opens: 'guide',
+  lesson: id,
+  from,
+});
+
 /**
- * A lesson's own rows, for its mistakes still ahead after `line`, against
- * `band`: its measured set-ups, best first, each with those further down its
- * guide set in under it, then its marked mistakes no set-up holds, best
- * first. The two parts rank apart, and what a person's games never get to goes
- * last. Their marks are of `shipped`, the lesson as its file has it, whose
- * lines Practice plays whoever is played against. Each row replays its line,
- * so a big lesson's take a moment.
+ * The rows of `lessons`' own opportunities still ahead after `line`, each
+ * once (`allOpportunities`): their measured set-ups, best first, each with
+ * those further down its guide set in under it, whichever lesson lists them,
+ * then their marked mistakes no set-up holds, best first. The two parts rank
+ * apart, and what a person's games never get to goes last. Each row replays
+ * its line, so a big lesson's take a moment.
  */
 export function lessonRows({
-  lesson,
-  shipped,
-  band,
+  lessons,
   line,
   progress,
 }: {
-  readonly lesson: Lesson;
-  readonly shipped: Lesson;
-  readonly band: number | undefined;
+  readonly lessons: readonly CountedLesson[];
   readonly line: readonly Uci[];
   readonly progress: MarkedPositions;
 }): readonly LessonRow[] {
-  const ranked = lessonOpportunities(lesson, band, line);
-  const marks = opportunityMarks(shipped, progress, ranked);
-  const setups = ranked.setups.map((setup, i) =>
-    measuredRow(setup, marks.setups[i], guideOutline(lesson, setup.key, band)),
+  const ranked = allOpportunities(lessons, line);
+  const marks = opportunityMarks(
+    lessons.map(({ shipped }) => shipped),
+    progress,
   );
-  const mistakes = ranked.mistakes.map((mistake, i) => ({
-    ...mistakeRow(mistake, marks.mistakes[i]),
+  const setups = ranked.setups.map(({ of: { lesson, band }, opportunity }) =>
+    measuredRow(
+      lesson,
+      opportunity,
+      marks.ofSetup(opportunity),
+      guideOutline(lesson, opportunity.key, band),
+    ),
+  );
+  const mistakes = ranked.mistakes.map(({ of: { lesson }, opportunity }) => ({
+    ...mistakeRow(lesson, opportunity, marks.ofMistake(opportunity)),
     nested: [],
     further: 0,
   }));
@@ -180,6 +202,7 @@ function rowDoubt(
  * name is its guide's, else its likeliest named mistake's.
  */
 function measuredRow(
+  guide: LessonName,
   setup: SetupOpportunity,
   mark: Mark | undefined,
   outline: GuideOutline | undefined,
@@ -192,6 +215,7 @@ function measuredRow(
   const mistake = cause?.reply ?? likeliest;
   return {
     key,
+    guide,
     setup: {
       kind: 'setup',
       at: key,
@@ -210,7 +234,7 @@ function measuredRow(
     mark,
     outline,
     press: outline
-      ? { opens: 'guide' }
+      ? { opens: 'guide', lesson: guide.id }
       : {
           opens: 'game',
           line: line.slice(0, -1),
@@ -220,12 +244,17 @@ function measuredRow(
 }
 
 /** A marked mistake as a row: a press plays Act I and the mistake, handing the learner the board at the cue. */
-function mistakeRow(opportunity: MistakeOpportunity, mark: Mark | undefined): OpportunityRow {
+function mistakeRow(
+  guide: LessonName,
+  opportunity: MistakeOpportunity,
+  mark: Mark | undefined,
+): OpportunityRow {
   const { key, move, san, line, next, reply, reach, share, ofGames, mates, gain, left } =
     opportunity;
   const name = move.mistake?.name;
   return {
     key: next,
+    guide,
     setup: { kind: 'setup', at: key, mistake: move.uci, reply, mates },
     move: numberedMove(san, line.length),
     name,
@@ -252,6 +281,7 @@ function ownRow(own: OwnSetup): OpportunityRow {
   const { key, entering, cause } = outline;
   return {
     key,
+    guide: own.lesson,
     setup: {
       kind: 'setup',
       at: key,
@@ -265,7 +295,7 @@ function ownRow(own: OwnSetup): OpportunityRow {
     doubt: rowDoubt(own.setup, cause?.reply, outline),
     outline,
     own,
-    press: { opens: 'guide', from: own.from },
+    press: opensOwn(own),
   };
 }
 

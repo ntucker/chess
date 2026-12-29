@@ -27,8 +27,10 @@ import {
   MEETING_LINE,
 } from './openings.fixture';
 import {
+  firstGuidePly,
   goesThrough,
   guidePath,
+  guidePly,
   homeAt,
   type IndexEntry,
   latestOpening,
@@ -925,6 +927,15 @@ describe('leadsTo', () => {
     expect(leads('slav', 'd4', 'd5')).toBe(true);
     expect(leads('slav', 'd4', 'd5', 'c4', 'c6')).toBe(true);
     expect(leads('anti-london', 'd4', 'd5', 'c4', 'c6')).toBe(false);
+  });
+
+  it('holds for a lesson whose guide has a position the game got to in another', () => {
+    const index = lessonIndex([...Object.values(FIXTURE_LESSONS), BOTVINNIK]);
+    // In the Slav, on the way to the Botvinnik's 5.Bg5.
+    const path = guidePath(index, 'black', uciLine('d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3'));
+    expect(goesThrough(path, 'botvinnik')).toBe(false);
+    expect(leadsTo(index, path, 'botvinnik')).toBe(true);
+    expect(guidePly(path, 'botvinnik')).toBe(firstGuidePly(path));
   });
 });
 

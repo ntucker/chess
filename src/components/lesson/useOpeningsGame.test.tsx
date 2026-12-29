@@ -6,8 +6,20 @@ import { AT_ONCE } from '@/components/navigation';
 import type { Color } from '@/game/replay';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { needsOf } from '@/lesson/guides';
-import { lessonOf, openingAt, variationLine } from '@/lesson/openings';
-import { FIXTURE_INDEX, MEETING_INDEX, MEETING_LINE } from '@/lesson/openings.fixture';
+import {
+  type LessonIndex,
+  lessonIndex,
+  lessonOf,
+  openingAt,
+  variationLine,
+} from '@/lesson/openings';
+import {
+  BOTVINNIK,
+  FIXTURE_INDEX,
+  FIXTURE_LESSONS,
+  MEETING_INDEX,
+  MEETING_LINE,
+} from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { clearedParams, opportunityHref, opportunityName, START_PARAMS } from '@/review/address';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
@@ -548,6 +560,30 @@ describe('useOpeningsGame', () => {
     // The learner's set-ups stay open from one lesson into another.
     await open(opportunityName({ key: 'cue', from: 'saved', lesson: 'boden-kieseritzky' }));
     expect(opening()).toBe('italian');
+  });
+
+  it("keeps the lesson of its own opened opportunity where its guide has the game's position, though the game is in another", async () => {
+    const index = lessonIndex([
+      ...Object.values(FIXTURE_LESSONS),
+      BOTVINNIK,
+    ]) as LessonIndex<LessonId>;
+    const line = uciLine('d4', 'd5', 'c4', 'c6', 'Nf3');
+    const id = BOTVINNIK.id as LessonId;
+    const open = (opportunity?: string) =>
+      render(
+        id,
+        undefined,
+        '0.0',
+        opportunity
+          ? opportunityHref(opportunity, line, line.length, 'black', id).params
+          : { moves: line.join(' ') },
+        index,
+      );
+    await open('cue');
+    expect([opening(), moves()]).toEqual([id, line]);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    await open();
+    expect(opening()).toBe('slav');
   });
 
   it("waits for a replace on its way before naming an opportunity's step", async () => {

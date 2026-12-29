@@ -442,10 +442,22 @@ describe('estimatedSetup and withMeasure', () => {
 describe('ownSetups', () => {
   it('has a set-up both saved and found once, as saved', () => {
     const other: SavedSetup = { ...OFF_GUIDE, line: OFF_GUIDE.line.slice(0, 4) };
-    expect([...ownSetups([COUNTED], [OFF_GUIDE, other]).values()]).toEqual([
-      { from: 'saved', setup: COUNTED },
-      { from: 'found', setup: other },
+    const lesson = { id: 'stafford', title: 'Stafford Gambit' };
+    const own = ownSetups([{ lesson, setups: [COUNTED] }], { lesson, setups: [OFF_GUIDE, other] });
+    expect([...own.values()]).toEqual([
+      { from: 'saved', lesson, setup: COUNTED },
+      { from: 'found', lesson, setup: other },
     ]);
+  });
+
+  it('has a set-up saved in several lessons once, as the first has it', () => {
+    const [first, second] = ['italian', 'evans-gambit'].map((id) => ({ id, title: id }));
+    const own = ownSetups([
+      { lesson: first, setups: [] },
+      { lesson: second, setups: [COUNTED] },
+      { lesson: first, setups: [OFF_GUIDE] },
+    ]);
+    expect([...own.values()]).toEqual([{ from: 'saved', lesson: second, setup: COUNTED }]);
   });
 });
 

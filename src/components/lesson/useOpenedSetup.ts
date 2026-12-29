@@ -25,7 +25,7 @@ import { keepMeasure, saveSetup, unsaveSetup, useSavedSetup } from '@/resources/
 import { type OpportunityName, opportunityName, readOpportunity } from '@/review/address';
 
 import { forgetAction, saveAction } from './bookmark';
-import type { FinderProps } from './OpportunityList';
+import type { FinderProps, SavedProps } from './OpportunityList';
 
 interface Input {
   /** The lesson's id, under which its set-ups are saved: none before one is picked. */
@@ -38,8 +38,8 @@ interface Input {
   readonly opened: string | undefined;
   /** Names it anew in the address, once saved or forgotten. */
   readonly onRename: (opened: string) => void;
-  /** The set-ups the learner saved in this lesson. */
-  readonly saved: readonly SavedSetup[];
+  /** The set-ups the learner saved in the guides at the board, and forgetting one. */
+  readonly saved: SavedProps;
   /** The opponent's band in the lesson's counts. */
   readonly band: number | undefined;
   /** The board's moves from the start, which a lesson set-up's meters count from (`guideSetup`). */
@@ -136,7 +136,6 @@ export function useOpenedSetup({
 
   if (!at) return undefined;
   const { key } = at;
-  const forget = (lesson: string) => void ctrl.fetch(unsaveSetup, { lesson, key });
   if (!at.from) {
     const guide = opportunityGuide(counted, key, band);
     const everyones = opportunityGuide(shipped, key, band);
@@ -147,10 +146,9 @@ export function useOpenedSetup({
         guide,
         meters: setupMeters(setup),
         doubt: setup && metersDoubt(setup, guide, guide.cause?.reply),
-        bookmark:
-          id && saved.some((save) => savedKey(save) === key)
-            ? forgetAction(() => forget(id))
-            : undefined,
+        bookmark: saved.setups.some(({ setups }) => setups.some((save) => savedKey(save) === key))
+          ? forgetAction(() => saved.onUnsave(key))
+          : undefined,
         // By everyone's counts: a run meets each of the trap's lines, whoever is played against.
         walk: guideWalk(shipped, everyones),
       }
@@ -170,7 +168,7 @@ export function useOpenedSetup({
       (each) => savedKey(each) === key && sourceId(each.source) === sourceId(shown.source),
     );
     if (listed) onRename(opportunityName({ key, from: 'found', lesson: shipped.id }));
-    forget(at.lesson);
+    void ctrl.fetch(unsaveSetup, { lesson: at.lesson, key });
   };
   return {
     guide,

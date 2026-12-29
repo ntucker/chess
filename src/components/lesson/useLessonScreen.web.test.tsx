@@ -19,6 +19,7 @@ import {
   pickingMoves,
 } from '@/lesson/openings';
 import {
+  BOTVINNIK,
   FIXTURE_INDEX,
   FIXTURE_LESSONS,
   guideLesson,
@@ -49,7 +50,7 @@ import type { useLichessShares } from '@/lichess/useLichessShares';
 
 import type { OpenedOpportunity } from './OpportunityGuide';
 import { type LessonScreenModel, useLessonScreen } from './useLessonScreen';
-import { MEASURE_REVISION, type SavedSetup, type SavedSetups } from '@/opportunity/saved';
+import { MEASURE_REVISION, savedKey, type SavedSetup, type SavedSetups } from '@/opportunity/saved';
 import type { LineReply, OurTurn } from '@/opportunity/lines';
 import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
@@ -448,7 +449,7 @@ describe('useLessonScreen', () => {
     expect(ask).toMatchObject({ line: off, side: 'black' });
     // Nothing to save it under yet.
     expect(shown().opportunities!.finder).toMatchObject({ from: 'here', onSave: undefined });
-    shown().opportunities!.onGuide(key, 'found');
+    shown().opportunities!.onGuide({ key, lesson: 'openings-black', from: 'found' });
     const name = foundIn('openings-black', key);
     expect(mockPush).toHaveBeenLastCalledWith(opportunityHref(name, off, off.length, 'black'));
     await show(undefined, name);
@@ -611,7 +612,7 @@ describe('useLessonScreen', () => {
   it('opens an opportunity at its own address, so Back returns to the game', async () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');
     const line = uciLine('e4', 'c6', 'd4', 'd5');
-    shown().opportunities!.onOpen(line, 'cue');
+    shown().opportunities!.onOpen(line, { key: 'cue', lesson: 'caro-kann' });
     expect(mockPush).toHaveBeenCalledWith(
       opportunityHref('cue', line, line.length, 'black', 'caro-kann'),
     );
@@ -621,10 +622,59 @@ describe('useLessonScreen', () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4', 'd5');
     const played = uciLine('e4', 'c6', 'd4', 'd5');
     await act(async () => shown().scoresheet.onGoto(3));
-    shown().opportunities!.onGuide('setup');
+    shown().opportunities!.onGuide({ key: 'setup', lesson: 'caro-kann' });
     expect(mockPush).toHaveBeenLastCalledWith(
       opportunityHref('setup', played, 3, 'black', 'caro-kann'),
     );
+  });
+
+  it('lists the opportunities of each guide at the position, opening each in its own', async () => {
+    const line = uciLine('d4', 'd5', 'c4', 'c6', 'Nf3');
+    const { id } = BOTVINNIK;
+    const lessons = { slav: FIXTURE_LESSONS.slav, [id]: BOTVINNIK };
+    const index = lessonIndex(Object.values(lessons)) as LessonIndex<LessonId>;
+    const saved: SavedSetup = {
+      line: uciLine('d4', 'd5', 'c4', 'c6', 'Nf3', 'dxc4'),
+      source: { from: 'maia', rating: 1500 },
+      reach: 0.4,
+      trapped: 0.05,
+      gain: 0.5,
+      lines: [{ uci: uci('d4', 'd5', 'c4', 'c6', 'Nf3', 'dxc4', 'Ne5'), share: 0.05, cost: 0.3 }],
+      measured: false,
+    };
+    mockSaved = { slav: [saved], [id]: [saved] };
+    await mount(<Following start={line} lessons={lessons} />, index);
+    const { opportunities } = shown();
+    expect(opportunities!.home.id).toBe('slav');
+    expect(opportunities!.lessons.map(({ shipped }) => shipped.id)).toEqual(['slav', id]);
+    expect(opportunities!.saved.setups.map(({ lesson }) => lesson.id)).toEqual(['slav', id]);
+    const opens = (name: string, lesson: string) =>
+      expect(mockPush).toHaveBeenLastCalledWith(
+        opportunityHref(name, line, line.length, 'black', lesson as LessonId),
+      );
+    opportunities!.onGuide({ key: 'setup', lesson: id });
+    opens('setup', id);
+    // The learner's own opens in whichever lesson the game is in.
+    opportunities!.onGuide({ key: 'setup', lesson: id, from: 'saved' });
+    opens(savedIn(id, 'setup'), 'slav');
+    opportunities!.onOpen(line, { key: 'cue', lesson: id });
+    opens('cue', id);
+    // The page's own alone, whichever filter says so; the moves list keeps every guide's.
+    await act(async () => opportunities!.filter.onChange('home'));
+    expect(shown().opportunities).toMatchObject({
+      lessons: [{ shipped: { id: 'slav' } }],
+      filter: { lessons: [{ shipped: { id: 'slav' } }, { shipped: { id } }] },
+      saved: { setups: [{ lesson: { id: 'slav' } }] },
+    });
+    // Forgotten in one alone, it would be listed again as the other's.
+    mockFetch.mockClear();
+    const key = savedKey(saved);
+    opportunities!.saved.onUnsave(key);
+    expect(mockFetch.mock.calls).toEqual([
+      [unsaveSetup, { lesson: 'slav', key }],
+      [unsaveSetup, { lesson: id, key }],
+    ]);
+    mockSaved = undefined;
   });
 
   it("takes the game to an opened opportunity's rows by the game's own moves, stepping where it holds them", async () => {
@@ -1669,7 +1719,7 @@ describe('useLessonScreen', () => {
     expect(share.href).toEqual(positionHref(played.moves, 3, 'black', 'caro-kann', played));
     expect(link).toEqual({ url: 'https://lichess.org/q7ZvsdUF', site: 'lichess' });
     // A guide opened over it keeps the game's players, ratings, page and result.
-    shown().opportunities!.onGuide('setup');
+    shown().opportunities!.onGuide({ key: 'setup', lesson: 'caro-kann' });
     const { params } = mockPush.mock.lastCall![0] as ReturnType<typeof opportunityHref>;
     expect(readOrigin(params)).toEqual({
       players: played.players,

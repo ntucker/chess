@@ -12,11 +12,13 @@ import {
   bookMovesAt,
   creditsAt,
   endedAt,
+  filterGuides,
   type GameGuides,
   guideAlone,
   guidesAlong,
   homeLesson,
   leftGuidesAt,
+  lessonsAt,
   neededGuides,
   shownLesson,
   wentOnFrom,
@@ -138,6 +140,47 @@ describe('shownLesson and homeLesson', () => {
     expect(shownLesson(guides, 2)).toBe(guides.openings);
     expect(homeLesson(guides, 2)).toBe(kieseritzky);
     expect(homeLesson(meetingGuides([]), 0)).toBeUndefined();
+  });
+});
+
+describe('lessonsAt', () => {
+  it('is the loaded guides at the position in the order of the index, whichever is home or loaded first', () => {
+    // 1.e4 e5 2.Bc4 Nc6 3.Nf3 is in the Italian, and the Evans Gambit, which branches from it, has it too.
+    const line = uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Nf3');
+    const [italian, evans] = ['italian', 'evans-gambit'].map((id) => readShippedLesson(id));
+    const ids = (home: Lesson, ...loaded: Lesson[]) =>
+      lessonsAt(guidesThrough(INDEX, 'white', line, loaded), line.length, home).map(({ id }) => id);
+    for (const home of [italian, evans]) {
+      expect(ids(home, italian, evans)).toEqual(['italian', 'evans-gambit']);
+      expect(ids(home, evans, italian)).toEqual(['italian', 'evans-gambit']);
+    }
+    expect(ids(italian, italian)).toEqual(['italian']);
+  });
+
+  it('is home alone while the opening is picked, the same list each time', () => {
+    const lessons = Object.values(MEETING_LESSONS);
+    const openings = meetingGuides(line, MEETING_LESSONS).openings;
+    const first = lessonsAt(meetingGuides(line, MEETING_LESSONS), 0, openings);
+    expect(first).toEqual([openings]);
+    expect(lessonsAt(withLessons(guides, lessons), 0, openings)).toBe(first);
+  });
+});
+
+describe('filterGuides', () => {
+  const [home, other] = Object.values(MEETING_LESSONS);
+  const both = [home, other].map((shipped) => ({ shipped }));
+  const kept = (filter: Parameters<typeof filterGuides>[2], from = both, page: Lesson = home) =>
+    filterGuides(from, page, filter).map(({ shipped }) => shipped.id);
+
+  it('keeps all, the one the page names wherever the game goes, or the one chosen', () => {
+    expect(kept('all')).toEqual([home.id, other.id]);
+    expect(kept('home')).toEqual([home.id]);
+    expect(kept('home', both, other)).toEqual([other.id]);
+    expect(kept({ id: other.id })).toEqual([other.id]);
+  });
+
+  it('keeps all where the one chosen has no such position', () => {
+    expect(kept({ id: other.id }, both.slice(0, 1))).toEqual([home.id]);
   });
 });
 

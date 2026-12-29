@@ -6,21 +6,21 @@ import type { Opponent } from '@/opponent/opponent';
 
 import { guideAlone } from './guides';
 import { SAMPLE } from './lesson.fixture';
-import { useStepSources } from './useListSteps';
+import { useCountedLessons, useStepSources } from './useListSteps';
 
 it('never gives the last band’s sources while the new one’s are worked out', async () => {
   const seen: (readonly [band: number, sources: number | undefined])[] = [];
   const guides = guideAlone(SAMPLE, []);
   function Screen({ band }: { readonly band: number }) {
     const opponent = OPPONENTS[band];
-    const sources = useStepSources({
-      shipped: SAMPLE,
+    const lessons = useCountedLessons({
       guides,
       ply: 0,
+      home: SAMPLE,
       person: undefined,
       opponent,
-      savedIn,
     });
+    const sources = useStepSources(lessons, NO_SAVED);
     seen.push([band, sources?.[0].band]);
     return null;
   }
@@ -38,4 +38,3 @@ it('never gives the last band’s sources while the new one’s are worked out',
 /** An opponent of each band's rating. */
 const OPPONENTS: Readonly<Record<number, Opponent>> = { 0: 1100, 2: 1500 };
 const NO_SAVED: [] = [];
-const savedIn = () => NO_SAVED;

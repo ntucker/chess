@@ -18,6 +18,7 @@ import {
   readPositionKey,
   sanAt,
 } from '@/game/replay';
+import { groupBy } from '@/group';
 import { findScore, rankBy, setupsBestFirst } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import { setupPayoff, setupTrapped, setupWorth } from '@/opportunity/setups';
@@ -37,6 +38,16 @@ import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistake
 import { guideMove, type LineLeft, lineLeft, type LineStep } from './select';
 import { bandShares, byShare, type CountedShare, measuredIn, playedOnce } from './share';
 import { type OddsMove, type TrapOdds, trapOdds } from './trapOdds';
+
+/** A lesson whose opportunities the page lists, in the forms their readers take. */
+export interface CountedLesson {
+  /** As its file has it, whose lines Practice plays: the rows' marks are of them. */
+  readonly shipped: Lesson;
+  /** As the person played against plays it, if there is one (`personLesson`), else as shipped: what the numbers count. */
+  readonly lesson: Lesson;
+  /** The opponent's band in its counts (`opponentBand`), which ranks its rows. */
+  readonly band: number | undefined;
+}
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
 export interface LessonOpportunities {
@@ -73,6 +84,8 @@ interface Reached {
 export interface SetupOpportunity extends Reached {
   /** The set-up: the position the learner's entering move leads to, the opponent to move. */
   readonly key: PositionKey;
+  /** The position the entering move is played in. */
+  readonly before: PositionKey;
   /** The learner's entering move, and its name. */
   readonly entering: LessonMove;
   readonly san: string;
@@ -316,6 +329,38 @@ function rankOpportunities(
   };
 }
 
+/** One of the opportunities of several lessons, with the lesson that lists it. */
+interface Listed<Opportunity> {
+  readonly of: CountedLesson;
+  readonly opportunity: Opportunity;
+}
+
+/**
+ * The opportunities of all of `lessons` still ahead after `line`, in the two parts each has
+ * (`lessonOpportunities`), ranked together. Each is listed once, by the first lesson that lists it,
+ * whose numbers and lines it shows; a mistake only where no lesson lists a set-up at its position.
+ */
+export function allOpportunities(lessons: readonly CountedLesson[], line: readonly Uci[]) {
+  const lists = lessons.map((of) => ({ of, ...lessonOpportunities(of.lesson, of.band, line) }));
+  const setups = eachOnce(
+    lists.flatMap(({ of, setups }) => setups.map((opportunity) => ({ of, opportunity }))),
+    ({ key }) => key,
+  );
+  const held = new Set(setups.map(({ opportunity: { key } }) => key));
+  const mistakes = eachOnce(
+    lists.flatMap(({ of, mistakes }) => mistakes.map((opportunity) => ({ of, opportunity }))),
+    ({ key, move }) => `${key} ${move.uci}`,
+  ).filter(({ opportunity: { key } }) => !held.has(key));
+  return {
+    setups: setups.sort((a, b) => setupsBestFirst(a.opportunity, b.opportunity)),
+    mistakes: mistakes.sort((a, b) => mistakesBestFirst(a.opportunity, b.opportunity)),
+  };
+}
+
+/** The first of `listed` with each `id`. */
+const eachOnce = <T>(listed: readonly Listed<T>[], id: (opportunity: T) => string): Listed<T>[] =>
+  [...groupBy(listed, ({ opportunity }) => id(opportunity)).values()].map(([first]) => first);
+
 /** `lesson`'s marked mistake `mark` as a cue, its share in `band` where counted. */
 const cueAt = (lesson: Lesson, band: number | undefined, mark: MarkedMove): MistakeCue => {
   const { share, ofGames } = bandShares(lesson.positions[mark.key], band)(mark.move);
@@ -383,6 +428,7 @@ function setupOpportunity(
   if (measured && !worth) return undefined;
   return {
     key,
+    before,
     entering,
     san: sanAt(before, uci),
     line,

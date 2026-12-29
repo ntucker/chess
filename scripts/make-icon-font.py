@@ -51,6 +51,8 @@ ICONS = [
     'fish-outline',
     'flash-outline',
     'footsteps-outline',
+    'funnel',
+    'funnel-outline',
     'help-circle-outline',
     'hourglass-outline',
     'information-circle-outline',
