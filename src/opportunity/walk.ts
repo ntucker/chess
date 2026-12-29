@@ -592,12 +592,12 @@ export function personReplies(played: readonly PlayedMove[]): SourceReplies {
  * the start stays 1 and each game counts once, going round no circle twice
  * (`gamesFrom`). With `onGuide`, only guided moves count (`Move.guided`).
  * Given several positions, the share of games that get to any of them,
- * steering toward any. Reach stays derived: nothing stores it. `once` tells whether a reach rests on a single game of the person
- * the moves count: every way there goes through a move they played once
- * (`Move.once`).
+ * steering toward any. Reach stays derived: nothing stores it. `once` tells
+ * whether a reach rests on a single game of the person the moves count: every
+ * way there goes through a move they played once (`Move.once`).
  */
 export function reachOf(start: PositionKey, moves: readonly Move[], plies: number) {
-  // Each laid out the first time it is asked for, since a lesson asks only on the guide.
+  // Each laid out the first time it is asked for, since the set-up walk asks only for every move.
   let all: ReturnType<typeof reachIn> | undefined;
   let guided: ReturnType<typeof reachIn> | undefined;
   const layOut = (played: readonly Move[]) => reachIn(gamesFrom(start, played, plies));
@@ -613,9 +613,10 @@ export function reachOf(start: PositionKey, moves: readonly Move[], plies: numbe
 export type Targets = PositionKey | readonly PositionKey[];
 
 /**
- * `reachOf` over all the moves of games already laid out (`gamesFrom`): the
- * reach of `keys`, and whether it rests on one game, each worked out the first
- * time it is asked for.
+ * `reachOf` over all the moves of games already laid out: `places` are all of
+ * `gamesFrom`'s, in its order, so the first is the start. Gives the reach of
+ * `keys`, and whether it rests on one game, each worked out the first time it
+ * is asked for.
  */
 export function reachIn(places: readonly Place[]) {
   const start = places[0].at;
@@ -674,7 +675,11 @@ export function steeredChances<M extends Move>(
   return { chanceAt, worth };
 }
 
-/** Where a game can be after some number of moves (`gamesFrom`), and the moves it goes on with. */
+/**
+ * Where a game can be after some number of moves (`gamesFrom`), and the moves
+ * it goes on with. One position can be several places, so tell places apart by
+ * themselves, never by `at`.
+ */
 export interface Place<M extends Move = Move> {
   readonly at: PositionKey;
   readonly steps: readonly Step<M>[];

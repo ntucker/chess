@@ -5,8 +5,8 @@
  * taken to play whichever of the guide's moves traps most often. Traps that
  * follow from the same moves of the learner's add up, since the opponent's
  * replies decide which one happens; traps that need different ones never do.
- * A check the learner can repeat counts once (`gamesFrom`), from the board on:
- * a position's chances are the same whatever moves led to it.
+ * A check the learner can repeat counts once (`gamesFrom`). Chances count from
+ * the board on, so they are the same whatever moves led to it.
  */
 import { keyTurn, sanAt, unnumberedMove } from '@/game/replay';
 import { type Flow, flowsInto, join, meet, through } from '@/opportunity/flows';
@@ -79,11 +79,12 @@ interface Turn {
 
 /**
  * What follows each of the board's moves that lead to a trap, by move, in the
- * games laid out from it (`gamesFrom`). The move's own share is left out, since this is what happens once it is played. Only the learner's next
- * move splits it: a choice further on is left to best play, as the board
- * shows it once there. Traps of one name, which several move orders can
- * reach, count as one. A move after which no counted game falls into a trap
- * has none.
+ * games laid out from it: `places` are all of `gamesFrom`'s, in its order. The
+ * move's own share is left out, since this is what happens once it is played.
+ * Only the learner's next move splits it: a choice further on is left to best
+ * play, as the board shows it once there. Traps of one name, which several
+ * move orders can reach, count as one. A move after which no counted game
+ * falls into a trap has none.
  */
 export function trapOdds(places: readonly Place<OddsMove>[]): ReadonlyMap<Uci, TrapOdds> {
   const { chanceAt, worth } = steeredChances(places, ({ trap }) => trap !== undefined);

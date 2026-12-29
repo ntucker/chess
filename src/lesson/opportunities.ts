@@ -629,9 +629,9 @@ function levelsTo(
 }
 
 /**
- * The guide's levels (`levelsTo`) weighed in `band`: the moves
- * games play (`gamesFrom`), each with the opponent's share, and the line into
- * each of `wanted`: of the lines with fewest moves, the one games play most often.
+ * The guide's levels (`levelsTo`) weighed in `band`: the moves games play
+ * (`gamesFrom`), each with the opponent's share, and the line into each of
+ * `wanted`: of the lines with fewest moves, the one games play most often.
  */
 function weighGuide(
   lesson: Lesson,
@@ -678,13 +678,13 @@ function weighGuide(
 
 /**
  * How often the games of `walk` (`weighGuide`) get to a position, and what
- * follows each of the board's moves. Both read one layout of the games, since
- * a big lesson's takes a while.
+ * follows each of the board's moves (`trapOdds`). Both read one layout of the
+ * games, since a big lesson's takes a while, unless some shares are guessed. A
+ * guess says nothing of how often a trap catches, so for traps no game is
+ * counted past one.
  */
 function countGames({ start, moves, plies }: ReturnType<typeof weighGuide>) {
   const games = gamesFrom(start, moves, plies);
-  // A guess says nothing of how often, so for a trap no game is counted past one. The shipped
-  // lessons have none.
   const unguessed = moves.some(({ guessed }) => guessed)
     ? gamesFrom(
         start,
