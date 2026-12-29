@@ -4,7 +4,7 @@ import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
-import { focusIn } from '@/components/focusIn';
+import { CHOSEN_RADIO, focusIn } from '@/components/focusIn';
 import { InnerScroll } from '@/components/InnerScroll';
 import { GAME_SITES } from '@/game/origin';
 import { hasMouse } from '@/pointing';
@@ -80,7 +80,7 @@ export function ProfileChoice({ onHold }: Props) {
   useEffect(() => {
     if (!refocus.current) return;
     refocus.current = false;
-    focusIn(chips.current, '[aria-checked="true"]');
+    focusIn(chips.current, CHOSEN_RADIO);
   }, [whose, searching]);
 
   const choose = (id: ProfileId | undefined) => {
@@ -224,7 +224,11 @@ export function ProfileChoice({ onHold }: Props) {
   );
 }
 
-/** That games of `name`'s are on their way from any of `accounts`, not where all that miss some failed (`LoadFailures`). */
+/**
+ * That games of `name`'s are on their way from any of `accounts`, not where all
+ * that miss some failed (`LoadFailures`). It asks account by account, each from
+ * the one before, as `useProfileLoading` answers for one.
+ */
 function LoadingMark({
   name,
   accounts: [account, ...others],

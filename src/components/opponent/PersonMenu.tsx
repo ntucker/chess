@@ -2,7 +2,7 @@ import { Popover, Separator } from '@reactive/silk-native';
 import { type ComponentRef, type RefObject, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { focusIn } from '@/components/focusIn';
+import { CHOSEN_RADIO, focusIn } from '@/components/focusIn';
 import { TipsUnder } from '@/components/Tip';
 import type { Speed } from '@/import/game';
 import { sitesWithout } from '@/profile/person';
@@ -48,12 +48,12 @@ export function PersonMenu({ open, onClose, anchor, ...content }: Props) {
         onOpenAutoFocus={(event) => {
           // Past the `TabEnd`, which Silk would find first.
           event.preventDefault();
-          focusIn(menu.current, '[aria-checked="true"]');
+          focusIn(menu.current, CHOSEN_RADIO);
         }}
         style={[styles.menu, { width: WIDTH * fontScale }]}
       >
-        {/* A phone on its side has no room for all of it. */}
         <TabEnd onReach={onClose} />
+        {/* A phone on its side has no room for all of it. */}
         <FadingScroll contentStyle={styles.content}>
           <TipsUnder value={menu}>
             <Content {...content} onClose={onClose} />
@@ -68,7 +68,7 @@ export function PersonMenu({ open, onClose, anchor, ...content }: Props) {
 /**
  * An end of the menu, for the Tab key on the web: the menu is drawn at the end
  * of the page, so Tab past it would leave the page. Closing it instead hands
- * the focus back to what it opened from.
+ * the focus back to what it opened from. Every Silk popover has this gap; the fix belongs there.
  */
 function TabEnd({ onReach }: { readonly onReach: () => void }) {
   if (process.env.EXPO_OS !== 'web') return null;

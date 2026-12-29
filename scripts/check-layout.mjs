@@ -23,7 +23,8 @@
  *   yarn expo export --platform web
  *   yarn check:layout [export folder, default dist] [screenshot folder, default layout-check]
  *
- * PAGES_BASE_PATH, as the export was built with, is the path the site is served under.
+ * As the export was built with: PAGES_BASE_PATH, the path the site is served
+ * under, and EXPO_PUBLIC_STORAGE_PREFIX, what its keys in localStorage begin with.
  */
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -33,6 +34,7 @@ import { chromium } from 'playwright';
 const site = resolve(process.argv[2] ?? 'dist');
 const shots = resolve(process.argv[3] ?? 'layout-check');
 const base = process.env.PAGES_BASE_PATH ?? '';
+const storagePrefix = process.env.EXPO_PUBLIC_STORAGE_PREFIX ?? '';
 
 /** The phone sizes the redesign must fit: a tall phone, the same phone with the browser's bars, and a small one. */
 const SCREENS = [
@@ -476,8 +478,11 @@ const SHORT_SCREEN = { width: 844, height: 390 };
 async function playNed(context, origin) {
   const ned = { site: 'chess.com', name: 'Ned' };
   await context.addInitScript(
-    (settings) => localStorage.setItem('settings', settings),
-    JSON.stringify({ profile: ned, people: [{ ...ned, level: 1500 }] }),
+    ([key, settings]) => localStorage.setItem(key, settings),
+    [
+      `${storagePrefix}settings`,
+      JSON.stringify({ profile: ned, people: [{ ...ned, level: 1500 }] }),
+    ],
   );
   await context.route(
     (url) => url.origin !== new URL(origin).origin,

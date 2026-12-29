@@ -170,7 +170,7 @@ export const themes: Readonly<Record<ColorScheme, Theme>> = {
 /** Lets a little of the board through the ending banner, so it lies on the board rather than cutting it in two. */
 const ENDING_GROUND_ALPHA = 0.94;
 
-/** A control that does nothing now, as silk's show it. */
+/** A control of the app's own that does nothing now. */
 export const DISABLED = { opacity: 0.4 } as const;
 
 /**

@@ -36,7 +36,7 @@ export function MenuAction({
         ]}
       >
         <Icon name={icon} size={18} color={color.textSecondary} />
-        <Text role="bodySm" numberOfLines={1} style={styles.text}>
+        <Text role="bodySm" style={styles.text}>
           {children}
         </Text>
       </Pressable>

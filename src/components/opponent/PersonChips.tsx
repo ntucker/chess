@@ -8,6 +8,7 @@ import { SiteMark } from '@/components/sites/SiteMark';
 import { Tip } from '@/components/Tip';
 import type { GameSite } from '@/game/origin';
 import type { Speed } from '@/import/game';
+import { gameNoun } from '@/profile/person';
 import { useFontScale } from '@/theme/Narrow';
 import { lineHeightOf } from '@/theme/theme';
 import { touchOverlap, touchTarget } from '@/theme/touch';
@@ -58,7 +59,11 @@ export function PersonChip({
     <Pressable
       ref={ref}
       accessibilityRole="radio"
-      accessibilityLabel={[children, ...sites, ...(only ? [`${only} games only`] : [])].join(', ')}
+      accessibilityLabel={[
+        children,
+        ...sites,
+        ...(only ? [`${gameNoun({ speed: only })}s only`] : []),
+      ].join(', ')}
       {...a11yState({ checked: chosen })}
       {...hinted}
       onPress={onPress}
