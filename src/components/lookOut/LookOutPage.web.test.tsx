@@ -689,7 +689,15 @@ describe('traps opponents could set', () => {
     expect(host.textContent).toContain(NO_TRAPS);
   });
 
-  it('says whose moves count where theirs end', async () => {
+  /** What the card says that offers to practice a better move than `mistake`. */
+  const card = (mistake: string) => {
+    let box = button(new RegExp(`^Practice a better move than ${mistake}`))!.parentElement!;
+    while (!box.textContent!.includes('You allow it')) box = box.parentElement!;
+    return box.textContent!;
+  };
+  const FIVE = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6'];
+
+  it("tells Maia's guess from a count, and whose moves count where theirs end", async () => {
     const BLACKMAR = readShippedLesson('blackmar-diemer');
     jest.spyOn(LESSONS, 'blackmar-diemer').mockResolvedValue({ default: BLACKMAR });
     const played = game(
@@ -697,38 +705,44 @@ describe('traps opponents could set', () => {
       ...['e4', 'd5', 'd4', 'c6', 'exd5', 'cxd5', 'c4', 'dxc4', 'Bxc4', 'Nf6', 'Nf3', 'Bg4'],
     );
     await open({}, [played], lessonIndex([BLACKMAR]));
-    // No rated game tells their level.
-    expect(host.textContent).toContain('~92% play it at 1500');
-    expect(host.textContent).toContain("Maia's guess, as too few players at 1500 have been here.");
-    expect(host.textContent).toContain(
-      "Where none of your games go, as at 5...b5, it counts players at 1500, or Maia's guess where few of those go.",
+    const said = card('6...Bd7');
+    expect(said).toContain('~37% play it at 1400–1599');
+    expect(said).toContain(
+      "Maia 1500's guess, as too few lichess players rated 1400–1599 have been here.",
     );
-    // The card's own line is all theirs, yet another move order may count.
-    expect(host.textContent).toContain('Where none of your games go, it counts players at 1500');
-    await act(async () => root!.unmount());
-    await open({}, [{ ...played, rating: 1900 }], lessonIndex([BLACKMAR]));
-    expect(host.textContent).toContain('~77% play it at your level');
-    expect(host.textContent).not.toContain('at 1500');
+    expect(said).toContain(
+      "Where none of your games go, as at 5...b5, it counts lichess players rated 1400–1599, or Maia 1500's guess where few of those go.",
+    );
+    // This card's own line is all theirs, yet another move order may count.
+    expect(card('7...Bxd1')).toContain('Where none of your games go, it counts lichess players');
   });
 
-  it('says whom it counted until newer games are looked through', async () => {
+  it.each([
+    [undefined, '1400–1599'],
+    [750, '1000–1199'],
+    [1900, '1800–1999'],
+    [2400, '1800–1999'],
+  ])('names whom it counts for a learner rated %s: players rated %s', async (rating, players) => {
+    jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
+    await open({}, [{ ...game('white', ...FIVE), rating }], lessonIndex([STAFFORD]));
+    const said = card('7.O-O');
+    expect(said).toMatch(new RegExp(`[^~\\d]\\d+% play it at ${players}`));
+    expect(said).toContain(`Of lichess players rated ${players}, as none of your games got here.`);
+  });
+
+  it('counts the same players until newer games are looked through', async () => {
     const load = jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
-    const short = game('white', 'e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6');
-    await open({}, [short], lessonIndex([STAFFORD]));
-    const counted = () => {
-      expect(host.textContent).toMatch(/[^~]81% play it at 1500/);
-      expect(host.textContent).toContain('Of players at 1500, as none of your games got here.');
-    };
-    counted();
+    await open({}, [game('white', ...FIVE)], lessonIndex([STAFFORD]));
+    expect(card('7.O-O')).toContain('it counts lichess players rated 1400–1599');
     let loaded!: (lesson: { default: typeof STAFFORD }) => void;
     load.mockReturnValueOnce(new Promise((resolve) => (loaded = resolve)));
     // Its rated game tells their level, which nothing shown yet is counted at.
     await act(async () => button(/^Bring a game$/)!.click());
     await act(async () => jest.advanceTimersByTimeAsync(1000));
-    counted();
+    expect(card('7.O-O')).toContain('it counts lichess players rated 1400–1599');
     await act(async () => loaded({ default: STAFFORD }));
     await act(async () => jest.advanceTimersByTimeAsync(1000));
-    expect(host.textContent).not.toContain('at 1500');
+    expect(card('6.Bg5')).toContain('it counts lichess players rated 1800–1999');
   });
 
   it('keeps them while newer games are looked through', async () => {

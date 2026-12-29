@@ -71,7 +71,7 @@ describe('ownTraps', () => {
   it('counts players at their level where their games end', () => {
     const games = times(2, game('white', ...PIN.slice(0, 8)));
     const trap = atPin(games)!;
-    expect(trap).toMatchObject({ unmetPly: 8, met: 0, played: 0, once: false });
+    expect(trap).toMatchObject({ unmetPly: 8, met: 0, played: 0, once: false, band: 1400 });
     const { moves } = STAFFORD.positions[keyAfter(...PIN)];
     const band = opponentBand(STAFFORD, 1500);
     const mistake = moves.find((move) => move.uci === uci(...PIN, 'Bg5'))!;
@@ -151,6 +151,7 @@ describe('worstTraps', () => {
     reach: 1,
     share: 1,
     estimated: false,
+    band: 1400,
     met: 1,
     played: 1,
     cost,

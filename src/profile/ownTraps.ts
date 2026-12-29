@@ -32,16 +32,18 @@ export interface OwnTrap {
   readonly mistake: Uci;
   /** How often their moves lead there while the opponent plays for it. */
   readonly reach: number;
-  /** How often `mistake` is then played: by them where they were there, else by players at their level. */
+  /** How often `mistake` is then played: by them where they were there, else by the players of `band`. */
   readonly share: number;
-  /** `share` is Maia's estimate, too few players at their level having been there. */
+  /** `share` is Maia's estimate, too few players of `band` having been there. */
   readonly estimated: boolean;
+  /** Who counts where they have no games: lichess players of this band (`bandRatings`), the lesson's nearest to their level. */
+  readonly band: number;
   /** In how many of their games they were there, and in how many they played `mistake`. */
   readonly met: number;
   readonly played: number;
   /** What it costs them a game, in expected score, against an opponent who plays for it. */
   readonly cost: number;
-  /** The first of their moves on `line`, by its place there, that none of their games got to choose: players at their level are counted for it. */
+  /** The first of their moves on `line`, by its place there, that none of their games got to choose. */
   readonly unmetPly: number | undefined;
   /** It rests on a move they played in only one game, which they may not repeat. */
   readonly once: boolean;
@@ -82,7 +84,7 @@ function playedAlong(games: readonly ProfileGame[], side: Color, line: readonly 
   });
 }
 
-/** The traps of `lesson` that cost them, by their `games`; where they have none, players at `level` count. */
+/** The traps of `lesson` that cost them, by their `games`; where they have none, players about as strong as `level` count. */
 export function* ownTraps(
   lesson: Lesson,
   games: readonly ProfileGame[],
@@ -90,6 +92,9 @@ export function* ownTraps(
 ): Steps<readonly OwnTrap[]> {
   const side = opposite(lesson.side);
   const band = opponentBand(lesson, level);
+  // Without counts no trap has a chance to compare.
+  if (!lesson.popularity || band === undefined) return [];
+  const { ratingBands } = lesson.popularity;
   const theirs = yield* personLessonSteps(lesson, games);
   const { setups } = yield* rankOpportunities(theirs, band, []);
   return setups.flatMap(({ key, line, cues, reach, reachOnce, score }): OwnTrap[] => {
@@ -107,6 +112,7 @@ export function* ownTraps(
         reach,
         share,
         estimated: !!estimated,
+        band: ratingBands[band],
         met: gamesIn(here),
         played: gamesOf(here, move.uci),
         cost: score,

@@ -5,6 +5,8 @@ import { fineShare, shareText } from '@/analysis/quality';
 import { DoubtIcon, guessText } from '@/components/lesson/PlayedCount';
 import { InfoMark, Tip, TIPPED_TEXT } from '@/components/Tip';
 import { colorName, lineSans, numberedMove, opposite } from '@/game/replay';
+import { bandRatings } from '@/lichess/explorer';
+import { estimateSource } from '@/opportunity/walk';
 import type { OwnTrap } from '@/profile/ownTraps';
 import { useOwnTraps } from '@/resources/ownTraps';
 import type { Profile } from '@/resources/profiles';
@@ -15,7 +17,7 @@ import { LookOutCard } from './LookOutCard';
 
 /** The traps opponents could set for the learner whose games are `profile`. */
 export function OwnTraps({ profile }: { readonly profile: Profile }) {
-  const { traps, assumed, left, failed } = useOwnTraps(profile);
+  const { traps, left, failed } = useOwnTraps(profile);
   return (
     <FoundList
       working={
@@ -32,22 +34,18 @@ export function OwnTraps({ profile }: { readonly profile: Profile }) {
       none="None found in the openings your moves allow."
     >
       {traps.map((trap) => (
-        <OwnTrapCard key={trap.line.join(' ')} trap={trap} assumed={assumed} />
+        <OwnTrapCard key={trap.line.join(' ')} trap={trap} />
       ))}
     </FoundList>
   );
 }
 
-function OwnTrapCard({
-  trap,
-  assumed,
-}: {
-  readonly trap: OwnTrap;
-  /** The rating of the players it counts, where the learner's is not known. */
-  readonly assumed: number | undefined;
-}) {
-  const { line, side, mistake, name, reach, share, estimated, met, played, unmetPly, once } = trap;
-  const level = `at ${assumed ?? 'your level'}`;
+function OwnTrapCard({ trap }: { readonly trap: OwnTrap }) {
+  const { line, side, mistake, name, reach, share, estimated, met, played, once } = trap;
+  // Not "your level": the lessons' counts can stop short of the learner's rating, or no game of theirs is rated.
+  const rated = bandRatings(trap.band);
+  const players = `lichess players rated ${rated}`;
+  const maia = `Maia ${estimateSource({ from: 'lichess', band: trap.band }).rating}'s guess`;
   return (
     <LookOutCard
       line={line}
@@ -59,7 +57,7 @@ function OwnTrapCard({
         ) : (
           <Tip tip={shareTip()} focusable>
             <Text role="label" tone="secondary" style={TIPPED_TEXT}>
-              <Span>{`${(estimated ? guessText : shareText)(share)} play it ${level}`}</Span>
+              <Span>{`${(estimated ? guessText : shareText)(share)} play it at ${rated}`}</Span>
             </Text>
           </Tip>
         )
@@ -88,8 +86,8 @@ function OwnTrapCard({
   /** Whose games `share` is of. */
   function shareTip() {
     return estimated
-      ? `Maia's guess, as too few players ${level} have been here.`
-      : `Of players ${level}, as none of your games got here.`;
+      ? `${maia}, as too few ${players} have been here.`
+      : `Of ${players}, as none of your games got here.`;
   }
 
   /**
@@ -98,8 +96,9 @@ function OwnTrapCard({
    */
   function reachTip() {
     const rival = colorName(opposite(side));
+    const { unmetPly } = trap;
     const example = unmetPly === undefined ? '' : `, as at ${moveAt(trap, unmetPly)}`;
-    return `How often your moves lead here while ${rival} plays for the trap. Where none of your games go${example}, it counts players ${level}, or Maia's guess where few of those go.`;
+    return `How often your moves lead here while ${rival} plays for the trap. Where none of your games go${example}, it counts ${players}, or ${maia} where few of those go.`;
   }
 }
 

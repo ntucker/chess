@@ -526,7 +526,7 @@ async function checkTurned(browser, origin) {
   await page.screenshot({ path: join(shots, 'home-turned.png') });
   await context.close();
   if (drawn.length !== PIECES || ![...drawn, ...turned].flat().every(Number.isFinite)) {
-    return [`home as pre-rendered: its board doesn't show all ${PIECES} pieces`];
+    return [`home as pre-rendered: its board isn't drawn with ${PIECES} pieces in place`];
   }
   const opposite = (at) => SQUARES - 1 - Math.floor(at) + (at % 1);
   const astray = drawn.filter((middle, piece) =>
