@@ -11,7 +11,7 @@ import { fonts } from '@/theme/theme';
 import { Icon } from '@/components/Icon';
 
 const SIGN_IN_TIP =
-  'Sign in with lichess: the opportunity finder then counts real games at your opponent’s rating, instead of Maia’s estimates.';
+  'Sign in with lichess: the opportunity finder then counts real games at your opponent’s rating, instead of Maia’s estimates, and you can pick who to practise against from the players you follow.';
 const FAILED_TIP = 'Signing in with lichess failed. Press to try again.';
 
 /**
