@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { ADVANCE, MAIN, SAMPLE, uci, uciLine, WITH_RARE } from '@/lesson/lesson.fixture';
 import { lessonIndex } from '@/lesson/openings';
 import { game, profileOf } from '@/profile/profile.fixture';
-import { positionHash } from '@/progress/progress';
+import { positionHash, UNTOUCHED } from '@/progress/progress';
 
 import { candidateWords } from './candidateWords';
 import { guidance, stepRows } from './guidance';
@@ -24,7 +24,7 @@ const guideListAt = (
   line: string[],
   {
     lesson = SAMPLE,
-    progress = {},
+    progress = UNTOUCHED,
     learner = SAMPLE.side,
     ...rest
   }: Partial<Parameters<typeof guideList>[0]> = {},
@@ -114,10 +114,10 @@ describe('guideList', () => {
     expect(list.played).toBe(rare.move.uci);
   });
 
-  it("marks its rows by the learner's progress in the lesson, as the lesson's list does", () => {
+  it("marks its rows by the learner's progress, as the lesson's list does", () => {
     const view = viewAt(ADVANCE_LINE);
     const seen = { seen: view.candidates.map(({ next }) => positionHash(next)), passed: [] };
-    const { marks } = listAt(ADVANCE_LINE, { progress: { [SAMPLE.id]: seen } });
+    const { marks } = listAt(ADVANCE_LINE, { progress: seen });
     expect(marks).toEqual(rowMarks(SAMPLE, seen, view));
     expect(marks.size).toBeGreaterThan(0);
   });

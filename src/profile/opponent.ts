@@ -1,6 +1,6 @@
 /** Plays as a person does: their own moves, while their games have them, then those they would likely play. */
 import type { GameOpponent } from '@/game/game';
-import { type Color, keyTurn, playUnchecked, positionKey, readPositionKey } from '@/game/replay';
+import { type Color, keyPast, keyTurn } from '@/game/replay';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { freshReply } from '@/lesson/opponent';
 import { lineKeys } from '@/lesson/select';
@@ -60,7 +60,7 @@ export const profileOpponent = (
     const theirs = guessed ? await guess(line).catch(() => []) : played;
     const replies = theirs.map(({ uci }) => ({
       uci,
-      next: positionKey(playUnchecked(readPositionKey(key)!, uci)),
+      next: keyPast(key, uci),
     }));
     const uci = (pick ?? freshReply)(replies, keys, line)?.uci;
     if (!uci) return beyond.reply(line);

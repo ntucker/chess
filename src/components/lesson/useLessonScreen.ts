@@ -285,7 +285,6 @@ export function useLessonScreen({
     pointedNote,
     marks,
     progress,
-    walkProgress,
     rareShown,
     showRare,
     pointRow,
@@ -301,8 +300,6 @@ export function useLessonScreen({
     // `played` holds only while the board has all of an imported game: nobody plays on from its end.
     playedThrough: !!played,
     walk,
-    // A lesson's own guide has no source.
-    walkAnywhere: !!openedSetup?.source,
     opened: openedSetup?.guide,
     stepSources,
     through: guides,
@@ -462,7 +459,7 @@ export function useLessonScreen({
       ? { title: pastGuide, detail: headline.detail }
       : null;
   const openedMarks =
-    walk && openedSetup ? guideMarks(walk, walkProgress, openedSetup.guide) : NO_MARKS;
+    walk && openedSetup ? guideMarks(walk, progress, openedSetup.guide) : NO_MARKS;
 
   return {
     title: `${lesson.title} · Opening Night`,
