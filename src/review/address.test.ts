@@ -119,7 +119,15 @@ describe('exploreHref', () => {
   });
 
   it("opens a line of the learner's own alone, as nobody else's game", () => {
-    expect(explore(['e2e4', 'c7c5', 'g1f3'])).toEqual({ moves: 'e2e4 c7c5 g1f3' });
+    expect(explore(['e2e4', 'c7c5', 'g1f3'])).toEqual({ moves: 'e2e4 c7c5 g1f3', ply: '3' });
+  });
+
+  it('is held as shown, imported or not, so no opponent replies to its last move', () => {
+    const line = ['e2e4', 'c7c5', 'g1f3'];
+    expect(addressPlayed(explore(line))).toEqual({ moves: line });
+    expect(addressPlayed(exploreHref(line, line, 'white').params)).toEqual({ moves: line });
+    // Play on's address is replied to.
+    expect(addressPlayed(playOnHref(line, 'white', 'bc4-system').params)).toBeUndefined();
   });
 });
 

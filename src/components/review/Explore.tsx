@@ -9,7 +9,8 @@ import { Tip } from '@/components/Tip';
 /**
  * Explore: the openings page over the review, at the position the review
  * shows (`exploreHref`), where any move can be tried and the opportunity
- * search runs. That page's Review button is its inverse. Disabled without an `href`.
+ * search runs; Back returns. Disabled without an `href`, while a retry
+ * waits for its move.
  */
 export function Explore({
   href,
@@ -27,7 +28,11 @@ export function Explore({
   const push = usePushUnlessNavigating();
   return (
     <Tip
-      tip="Opens this position on the board, to try any move and search for opportunities. Back returns to the review."
+      tip={
+        href
+          ? 'Opens this position on the board, to try any move and search for opportunities. Back returns to the review.'
+          : 'Play this move first; then you can explore from it.'
+      }
       focusable={!href}
       style={box}
     >

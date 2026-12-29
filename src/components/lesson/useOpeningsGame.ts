@@ -187,7 +187,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   const [pageSide, setPageSide] = useState(sideOf(index, at));
   const side = pageSide ?? settings.side;
   const [game, dispatch] = useReducer(gameReducer, undefined, () => startOf(index, at));
-  // The game the page's game was imported from (an address's), kept into the lesson it picks.
+  // The game played elsewhere that an address started, kept into the lesson it picks.
   const [played, setPlayed] = useState(() => addressPlayed(at));
   const restart = ({ moves: started, ply }: GameState) =>
     dispatch({ type: 'newGame', moves: started, ply });
@@ -293,7 +293,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   return {
     store,
     /**
-     * The game the page's game was imported from, while the board holds
+     * The game played elsewhere that the page's game started from, while the board holds
      * exactly that game's moves: stepping through them keeps it, and a move
      * that changes the line drops it until the line is that game again.
      */
