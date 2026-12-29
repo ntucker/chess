@@ -13,12 +13,13 @@ only the Bishop's System's 5.Ng5. Mockup: https://claude.ai/artifact/6EsWKc6rUHY
   lines that pick an opening.
 - Where guides share a position their game counts agree, except at three positions where one guide
   has zeros, for questions lichess wasn't asked.
-- On the learner's turn past the picking, guides recommend different moves at 2 positions as White
-  and none as Black. No two guides of a side share a line end that a steered clean run from the
-  start reaches.
+- On the learner's turn, off the lines that pick an opening, guides recommend different moves at 2
+  positions as White and none as Black. On those lines, White has one more: 1.e4 e5 2.Nf3 Nc6 3.Bc4
+  Bc5, with the Italian's 4.c3 and the Evans Gambit's 4.b4. No two guides of a side share a line end
+  that a steered clean run from the start reaches.
 - As built in #527, the table of guides (below) has 1,290 positions, the index goes from 47 to 48
   KB gzipped once `early` and `joins` go, and the shared files are 53 KB for White and 40 KB for
-  Black.
+  Black. With 24 lessons and the line ends piece D added, they are 72 KB and 60 KB.
 
 ## Decisions
 
@@ -32,8 +33,9 @@ plan's. "First guide" means the index's order with branches last (`hostsFirst`).
   out of sight; ties go to the first guide. Each move is listed once. With one guide the list looks
   as it does now.
 - **Opponent's turn.** One list, the most played first. Each reply's share is that of the guide
-  that counts the most games for the position among those that list the reply. A reply only some of
-  the guides list names them.
+  that counts the most games for the position among those that list the reply. Estimates come from
+  one guide only, since two guides' can differ (#543), so a reply that guide lacks then shows no
+  share. A reply only some of the guides list names them.
 - **Notes.** The card shows the notes on the move just played from every guide that lists it, also
   one whose line ends here, then drawn notes from another order, led by "If 2…d5 came last:" as
   now, then every guide's notes on the position. Each is under its guide's name where more than one
@@ -43,14 +45,18 @@ plan's. "First guide" means the index's order with branches last (`hostsFirst`).
   still picking, as 1.e4 e5 2.Nf3 Nc6 is. The positions are those on the lines that pick a lesson,
   before their last move, while more than one opening has moves there. A branch (`branchOf`) counts
   as the opening it branches from, so after 1.e4 e5 2.Nf3 Nc6 3.Bc4 the opening is picked: only the
-  Italian and its Evans Gambit go on. While picking, the screen stays as it is now.
+  Italian and its Evans Gambit go on. While picking, the screen stays as it is now. An opening
+  already picked goes on at such a position where its own guide has moves or a line end there, so
+  its opponent replies: 1.e4 e5 2.Bc4 Bc5 3.Nf3 Nc6 stays in the Open Game. A game that comes back
+  to a position it picked at picks again.
 - **Practice** accepts a move any guide at the position recommends, and goes on in the guides that
   have the position after it. Any other move leaves the line, even into another guide, and the card
   says both. Example: after 1.e4 e5 2.Nc3 Nf6 3.Bc4, "The Vienna Gambit plays 3.f4. This goes on in
-  Bishop's System." The opponent may play any reply that counts in at least one guide
-  (`countedReplies` on that guide's own entry), steering to line ends not passed as now. Against a
-  chosen person, their own counts apply once, to the list grouped by move: a reply no guide has can
-  still come, and one they never played shows "0 of 9".
+  Bishop's System." Where a reply can still make that move the one to find, the card says "another
+  move" instead: after 1.e4 e6 2.Nf3 c5, the French's 2...d5 may come next. The opponent may play
+  any reply that counts in at least one guide (`countedReplies` on that guide's own entry), steering
+  to line ends not passed as now. Against a chosen person, their own counts apply once, to the list
+  grouped by move: a reply no guide has can still come, and one they never played shows "0 of 9".
 - **Passed.** A clean run passes a guide's line end where that guide lists the move that led there,
   as now, also where another guide goes on from there. A row is passed when every line end below it
   is, in each guide whose clean runs play the move (`inCleanRun`).
@@ -68,18 +74,22 @@ plan's. "First guide" means the index's order with branches last (`hostsFirst`).
 - **Lesson files stay as they are**, one per opening, and stay what the importer writes and checks.
   No lesson is imported again: no AI, lichess or Stockfish runs. `yarn index-lessons` derives the
   rest from the shipped files, and an import runs the same step at its end.
-- **The table of guides** (`IndexEntry.guide`) says which guides a game is in. Each lesson lists
-  the positions it has moves for and those a line of it ends at, among the positions where a game's
-  guides can change. The guides at a position in the table are those with moves there or, where
-  none has, those whose line ends there. At any other position they are those of the ply before
-  (`guidesAt`). Example: a Berlin line ends after 1.e4 e5 2.Nf3 Nc6 3.Bb5 Nf6 4.d4 Bc5, and 5.c3 is
-  the Open Game's. It replaces `early`, `joins` and the stretches of `guidesOf`.
-- **One shared file per side**, for the positions several guides have moves for and those on the
-  lines that pick an opening. It holds, so that rows, notes, marks and steering need no lesson:
+- **The table of guides** (`IndexEntry.guide`) says which guides a game is in. Each lesson lists the
+  positions it has moves for and those a line of it ends at, among the positions where a game's
+  guides can change. The guides at a position in the table are those with moves there or, where none
+  has, those whose line ends there. At any other position they are all those the game came through,
+  the latest first, and the opening is the first of them whose loaded lesson has moves there, else
+  the one before. Example: as Black, 1.e4 e6 2.d4 c5 ends a line of the Sicilian, and 3.e5 d5 4.Nf3
+  is the French again. A change in the table: a Berlin line ends after 1.e4 e5 2.Nf3 Nc6 3.Bb5 Nf6
+  4.d4 Bc5, and 5.c3 is the Open Game's. It replaces `early`, `joins` and the stretches of
+  `guidesOf`.
+- **One shared file per side**, for the positions several guides have moves for. It holds, so that
+  rows, notes, marks and steering need no lesson:
   - every guide's entry for the position, exactly as in its lesson, with the guide's variation
     names and rating bands, and the variation each move leads into;
-  - the line ends below each move a clean run plays, by guide, except on the lines that pick an
-    opening, where the index has them;
+  - the line ends below each move a clean run plays, by guide, on the lines that pick an opening
+    too, so a row's mark is the same before and after a guide's lesson loads;
+  - after each move, the position it leads to, with its own notes and which moves come next;
   - the drawn notes on moves into the position from one the file doesn't have, each with that
     position. Example: the Bishop's System draws 3.Nc3 after 1.e4 e5 2.Bc4 Nc6, and a game by 2.Nc3
     Nc6 3.Bc4 shows it too.
@@ -93,9 +103,10 @@ plan's. "First guide" means the index's order with branches last (`hostsFirst`).
   since it labels the moves played there, unless the shared file has the guide's entry or the
   opening is still being picked. Being in the table is not enough: 1.e4 c6 is there, but its moves
   are only in the Caro-Kann's lesson. Past the picking, the web loads the position's other guides
-  behind the screen. Android doesn't, since loading a lesson stalls the app (`LESSONS_DOWNLOAD`).
-  Until a guide loads, its rows lack the trap chances found further down. The shared file loads at
-  the first position that needs it, not at the start.
+  behind the screen. Android doesn't, since loading a lesson stalls the app (`LESSONS_DOWNLOAD`),
+  except a guide the learner saved a set-up in: only its lesson tells whether the lines past a
+  saved move are passed. Until a guide loads, its rows lack the trap chances found further down. The
+  shared file loads at the first position that needs it, not at the start.
 - **Data Client.** `getShared(side)` loads like `getLesson`, without a schema: the files never
   change, and storing each position as an entity takes the Caro-Kann's load from 35 ms to 83 ms for
   no update to share.
@@ -116,10 +127,14 @@ What goes: `withPast`, `withPositions`, `shareImpliedEnds`, `LessonViewInput.fro
 piece C. Tests hold them equal to the lesson files. The files' name must not make `shippedIds` take
 them for lessons, and Android must ship them as assets. No screen changes.
 
+Done: #527.
+
 ### Piece B: Marks by side
 
 Rows and Practice's steering read every guide's marks of the side. Saving stays as it is until
 piece C.
+
+Done: #526.
 
 ### Piece C: Look up by position
 
@@ -129,13 +144,15 @@ lines that pick an opening is still picking, and lists the openings' rows. `Less
 provider supplies the shared data too, so tests can give their own. Tests:
 
 - Each shared or picking position has the same picking state, and each move from it the same Book
-  label, by every order the guides reach it in and by one they don't. While picking, so have the
-  rows, their captions and their marks.
+  label, by every order the guides reach it in and by one they don't, except where an opening
+  already picked goes on. While picking, so have the rows, their captions and their marks.
 - 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng1 Nb8 5.Bf1 Nc6 6.Nf3 Ng8 7.Bc4 has the Book label.
 - A link to 1.e4 c6 as Black waits for the Caro-Kann's lesson, on Android too, and one to 1.e4 e5
   2.Nf3 Nf6 3.Bc4 Nc6 4.Ng5 as White still labels 3.Bc4.
 - `/lesson/kings-indian`, `/lesson/vienna-gambit` and `/lesson/lucchini` keep their address and
   header, though an earlier guide has their first position too.
+
+Done: #532.
 
 ### Piece D: Moves grouped by guide
 
@@ -153,6 +170,9 @@ opening is left, and loading timed on Android. Tests:
 - The rows that pick an opening are passed by the same line ends as now. They count some that
   steering never reaches: the Ruy Lopez's after 1.e4 e5 2.Nf3 f6.
 
+Done: #538. Loading another guide's lesson would pause an Android app for about a quarter of a second
+(273 ms at 3.Bc4 in the Italian), so there it happens only where the board needs it.
+
 ### Piece E: Opportunities and transpositions
 
 The opportunity list takes those of every guide at the position, saved and found ones too, each
@@ -164,3 +184,6 @@ Blackmar-Diemer both have "Bishop sacrifice on f7", with different numbers.
 
 - A game that has left its guide is found in another only at a position in the table, as now.
   Listing every position would add about 55,000 entries to the index.
+- At a position the table doesn't list, the header names the opening that has it once its lesson
+  has loaded, but the address keeps the one before: 1.e4 e6 2.d4 c5 3.e5 d5 4.Nf3 as Black is headed
+  French at `/lesson/sicilian`. The link opens the same game.
