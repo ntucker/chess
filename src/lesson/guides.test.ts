@@ -47,7 +47,7 @@ import {
 import { shownRows } from './guidance';
 import { mistakeLine } from './mistakes';
 import { isDrawn } from './otherOrder';
-import { type Candidate, mainCandidate } from './select';
+import { type Candidate, mainCandidate, underHeadings } from './select';
 import { sharedGuides } from './shared';
 import { againstPerson, lessonView, type LessonView } from './view';
 
@@ -550,6 +550,21 @@ describe('the shipped guides', () => {
     const seldom = listed({ Nf6: 12, h6: 3 });
     expect(seldom.map(([heading]) => heading)).toEqual(['Shared', 'Vienna Gambit', undefined]);
     expect(seldom[2][1]).toEqual(['h6']);
+  });
+
+  it("lead with a move no guide has only where it is the person's own", () => {
+    const [h6, d6, a6] = ['h6', 'd6', 'a6'].map((san, n) => ({
+      ...played('e4', 'e5', 'Bc4', 'Nc6', 'Nc3').view.candidates[n],
+      san,
+      under: undefined,
+    }));
+    const guides = { ...d6, under: 'Vienna Gambit' };
+    const order = (...rows: Candidate[]) => underHeadings(rows).map(({ san }) => san);
+    expect(order({ ...h6, guessed: true }, guides)).toEqual(['h6', 'd6']);
+    // Common at their level, but they never play it.
+    expect(order({ ...h6, theirGames: 0 }, guides)).toEqual(['d6', 'h6']);
+    // Stockfish's best, after the only moves they play and before the guides' rare one.
+    expect(order({ ...h6, theirGames: 4 }, a6, guides)).toEqual(['h6', 'd6', 'a6']);
   });
 
   it("keep the page's guide before the others where all its replies are rare", () => {

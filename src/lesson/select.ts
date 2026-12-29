@@ -321,18 +321,21 @@ const sharedRow = (
  * `rows` as a list shows them, each heading's (`Candidate.under`) together, in their own order:
  * those of several guides first (`SHARED`), then those of the guide titled `home`, the one the page
  * is on, then each other guide's, as the headings come. Rows under none, which no guide has, are
- * last, but for those that `rows` start with: a person plays these more than any the guides have.
+ * last, but for a person's own moves that `rows` start with: they play these more than any the
+ * guides have, or likelier (`guessed`).
  * Example: they answer with 3...h6 in 12 games, which no guide has, and with the guides' 3...Nf6 in
  * 3: 3...h6 leads the list, and is last with the counts the other way round.
  */
 export function underHeadings(rows: readonly Candidate[], home?: string): Candidate[] {
-  const start = rows.findIndex(({ under }) => under !== undefined);
-  if (start < 0) return [...rows];
-  const groups = groupBy(rows.slice(start), ({ under }) => under);
+  if (!rows.some(({ under }) => under)) return [...rows];
+  const rest = rows.findIndex(
+    ({ under, theirGames, guessed }) => under || !(theirGames || guessed),
+  );
+  const groups = groupBy(rows.slice(rest), ({ under }) => under);
   const headings = new Set([SHARED, home, ...groups.keys()]);
   headings.delete(undefined);
   return [
-    ...rows.slice(0, start),
+    ...rows.slice(0, rest),
     ...[...headings, undefined].flatMap((heading) => groups.get(heading) ?? []),
   ];
 }
