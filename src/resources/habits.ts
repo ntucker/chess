@@ -7,11 +7,13 @@ import { moverAt } from '@/game/replay';
 import { type Expectation, maiaExpects } from '@/maia/engine';
 import type { MaiaRating } from '@/maia/ratings';
 import {
+  type AccountHabits,
   type Guess,
   GUESSED_PLIES,
   guesses,
   habitRating,
   type Habits,
+  habitsOfAll,
   habitsText,
   levelRatings,
   parseHabits,
@@ -19,23 +21,19 @@ import {
   unread,
   withReadings,
 } from '@/profile/habits';
-import {
-  type ProfileGames,
-  type ProfileId,
-  profileKey,
-  profileStorageKey,
-} from '@/profile/profile';
+import { accountsOf, type PersonGames, type PersonId, personKey } from '@/profile/person';
+import { idOf, type ProfileId, profileKey, profileStorageKey } from '@/profile/profile';
 import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
 import { estimateKey, getMaiaShares } from './maia';
 import { changingProfiles, savedProfile } from './savedProfile';
 
-/** Where a person's habits are kept (`habitsText`), apart from their games, which are written far more often. */
+/** Where an account's habits are kept (`habitsText`), apart from its games, which are written far more often. */
 const keyOf = (id: ProfileId) => remakeableKey(`habits/${profileKey(id)}`);
 
-/** A person's habits on the device (src/profile/habits.ts). */
-export class PersonHabits extends Entity implements Habits {
+/** An account's habits on the device (src/profile/habits.ts). */
+export class ProfileHabits extends Entity implements AccountHabits {
   readonly site: ProfileId['site'] = 'lichess';
   readonly name: string = '';
   readonly rating: MaiaRating | undefined = undefined;
@@ -45,22 +43,23 @@ export class PersonHabits extends Entity implements Habits {
     return profileKey(this);
   }
 
-  static key = 'PersonHabits';
+  static key = 'ProfileHabits';
 }
 
-const idOf = ({ site, name }: ProfileId): ProfileId => ({ site, name });
-
-const saved = (id: ProfileId): Habits =>
+const saved = (id: ProfileId): AccountHabits =>
   parseHabits(readStorage(keyOf(id)) ?? '') ?? { ...idOf(id), rating: undefined, readings: {} };
 
-/** What is known of `id`'s habits so far, which `useHabitsLoading` adds to. */
-export const getHabits = new Endpoint(async (id: ProfileId) => saved(id), {
-  schema: PersonHabits,
+/** What is known of a person's habits so far, account by account, which `useHabitsLoading` adds to. */
+const getHabits = new Endpoint(async (person: PersonId) => savedOf(person), {
+  schema: [ProfileHabits],
   name: 'getHabits',
+  key: (person: PersonId) => `getHabits ${personKey(person)}`,
   dataExpiryLength: Infinity,
 });
 
-/** Takes `id`'s habits off the device; whoever calls it takes their games too, so that a batch on its way isn't saved (`keep`). */
+const savedOf = (person: PersonId) => accountsOf(person).map(saved);
+
+/** Takes `id`'s habits off the device; whoever calls it takes its games too, so that a batch on its way isn't saved (`keep`). */
 export const forgetHabits = (id: ProfileId) => clearStorage(keyOf(id));
 
 /** Whether `id`'s games are on the device: they may have been removed, here or in another tab. */
@@ -70,27 +69,24 @@ const isKept = (id: ProfileId) => !!readStorage(profileStorageKey(id));
 const BATCH = 25;
 
 /**
- * Adds what was `read` to `id`'s habits on the device, and answers with them;
- * undefined when they were removed. It goes by their games there now, since
- * they may have been added again meanwhile. With none there, since later
+ * Adds what was `read` in `id`'s games to its habits on the device, unless it
+ * was removed. It goes by the games there now, since the account may have been
+ * added again meanwhile, or be another person's. With none there, since later
  * people's games took their room, it leaves the habits as they were.
  */
 function keep(
   id: ProfileId,
   rating: MaiaRating,
   read: readonly (readonly [position: string, Expectation])[],
-): Habits | undefined {
-  const now = savedProfile(id);
-  if (!now) return undefined;
-  if (!read.length || !now.games.length) return saved(id);
-  const habits = withReadings(saved(id), now, rating, read);
-  writeStorage(keyOf(id), habitsText(habits));
-  return habits;
+) {
+  const games = savedProfile(id)?.games ?? [];
+  if (!games.length) return;
+  writeStorage(keyOf(id), habitsText(withReadings(saved(id), games, rating, read)));
 }
 
 /** The positions of `profile`'s games to read next: `next` names the first. */
 interface HabitsBatch {
-  readonly profile: ProfileGames;
+  readonly profile: PersonGames;
   readonly rating: MaiaRating;
   readonly next: string;
 }
@@ -98,35 +94,38 @@ interface HabitsBatch {
 /**
  * Has Maia read the next `BATCH` positions of a person's games, saved with
  * the others. One position at a time, so that what Maia is asked for
- * meanwhile waits for one of these at most. Two tabs take turns, and one
- * whose batch the other has read by then reads the one after it. What is read
- * before a failure is saved too, and counts once a later batch answers; what is
- * read of a person removed meanwhile isn't.
+ * meanwhile waits for one of these at most. Batches take turns, in all tabs,
+ * and one whose positions another has read by then, as when an account it was
+ * for joins a person, reads those after them. What is read before a failure is
+ * saved too, and counts once a later batch answers; what is read of an account
+ * removed meanwhile isn't.
  */
 const readHabits = new Endpoint(
   ({ profile, rating }: HabitsBatch) =>
-    inTurn(keyOf(profile), async () => {
+    inTurn('habits', async () => {
       const read: [string, Expectation][] = [];
-      let habits: Habits | undefined;
+      const accounts = accountsOf(profile);
+      const before = habitsOfAll(savedOf(profile));
       try {
-        for (const { position, line } of unread(profile, saved(profile), rating).slice(0, BATCH)) {
-          if (!isKept(profile)) break;
+        for (const { position, line } of unread(profile, before, rating).slice(0, BATCH)) {
+          if (!accounts.some(isKept)) break;
           read.push([position, await maiaExpects(rating, line)]);
         }
       } finally {
-        habits = await changingProfiles(() => keep(profile, rating, read));
+        if (read.length) {
+          await changingProfiles(() => accounts.forEach((id) => keep(id, rating, read)));
+        }
       }
-      return habits ? [habits] : [];
+      return accounts.filter(isKept).map(saved);
     }),
   {
-    // In a list, since a batch of a person removed meanwhile answers with none.
-    schema: [PersonHabits],
+    // One for each account still kept.
+    schema: [ProfileHabits],
     name: 'readHabits',
     key: ({ profile, rating, next }: HabitsBatch) =>
-      `readHabits ${profileKey(profile)} ${rating} ${next}`,
-    // What it answers is in the habits, so a batch asked for again (the person
-    // was forgotten and added again) is read again: within this second of its
-    // last answer, only once something mounts the loading anew.
+      `readHabits ${personKey(profile)} ${rating} ${next}`,
+    // What it answers is in the habits, so a batch asked for again (an account
+    // was forgotten and added again) is read again.
     dataExpiryLength: 1000,
     errorExpiryLength: RETRY_AFTER_MS,
   },
@@ -137,10 +136,10 @@ const readHabits = new Endpoint(
  * after batch for as long as it is mounted. `retry` asks again for the batch
  * that failed.
  */
-export function useHabitsLoading(profile: ProfileGames | undefined) {
+export function useHabitsLoading(profile: PersonGames | undefined) {
   const ctrl = useController();
-  const habits = useDLE(getHabits, profile ? idOf(profile) : null).data;
-  const batch = profile && habits && nextBatch(profile, habits);
+  const habits = useDLE(getHabits, profile ?? null).data;
+  const batch = profile && habits && nextBatch(profile, habitsOfAll(habits));
   const { error } = useDLE(readHabits, batch ?? null);
   return {
     error,
@@ -150,7 +149,7 @@ export function useHabitsLoading(profile: ProfileGames | undefined) {
   };
 }
 
-function nextBatch(profile: ProfileGames, habits: Habits): HabitsBatch | undefined {
+function nextBatch(profile: PersonGames, habits: Habits): HabitsBatch | undefined {
   const rating = habitRating(profile, habits.rating);
   const next = unread(profile, habits, rating).at(0);
   return next && { profile, rating, next: next.position };
@@ -162,11 +161,11 @@ function nextBatch(profile: ProfileGames, habits: Habits): HabitsBatch | undefin
  * theirs is like it.
  */
 export const habitGuesses =
-  (ctrl: Controller, profile: ProfileGames) =>
+  (ctrl: Controller, profile: PersonGames) =>
   async (line: readonly string[]): Promise<readonly Guess[]> => {
     // Their games may be gone while what was read of them is kept (`keep`).
     if (!profile.games.length || line.length >= GUESSED_PLIES) return [];
-    const habits = await ctrl.fetchIfStale(getHabits, idOf(profile));
+    const habits = habitsOfAll(await ctrl.fetchIfStale(getHabits, profile));
     if (habits.rating === undefined) return [];
     const estimate = (rating: MaiaRating) =>
       ctrl.fetchIfStale(getMaiaShares, estimateKey(rating, line));

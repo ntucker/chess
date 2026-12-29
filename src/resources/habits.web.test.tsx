@@ -1,11 +1,12 @@
 import { DataProvider, useController } from '@data-client/react';
-import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { uciLine } from '@/lesson/lesson.fixture';
 import { parseHabits } from '@/profile/habits';
-import { type ProfileGames, profileStorageKey, profileText } from '@/profile/profile';
+import type { PersonGames } from '@/profile/person';
+import { newProfile, type ProfileGames, profileStorageKey, profileText } from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
 
 import { habitGuesses, useHabitsLoading } from './habits';
@@ -31,7 +32,7 @@ let root: Root;
 const controllers: ReturnType<typeof useController>[] = [];
 const failures: (Error | undefined)[] = [];
 
-function Loader({ profile }: { readonly profile: ProfileGames }) {
+function Loader({ profile }: { readonly profile: PersonGames }) {
   controllers.push(useController());
   failures.push(useHabitsLoading(profile).error);
   return null;
@@ -40,6 +41,10 @@ function Loader({ profile }: { readonly profile: ProfileGames }) {
 /** Shows `profile`'s loading until nothing more of it changes. */
 async function load(profile: ProfileGames) {
   localStorage.setItem(profileStorageKey(profile), profileText(profile));
+  await show(profile);
+}
+
+async function show(profile: PersonGames) {
   await act(async () =>
     root.render(
       <DataProvider>
@@ -54,13 +59,14 @@ async function load(profile: ProfileGames) {
 const settled = () => act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
 
 /** What `person` would play after `sans`. */
-async function guess(person: ProfileGames, ...sans: string[]) {
+async function guess(person: PersonGames, ...sans: string[]) {
   const guesses = habitGuesses(controllers.at(-1)!, person)(uciLine(...sans));
   await settled();
   return guesses;
 }
 
-const kept = () => parseHabits(localStorage.getItem('remakeable/habits/lichess/ned') ?? '');
+const kept = (account = 'lichess/ned') =>
+  parseHabits(localStorage.getItem(`remakeable/habits/${account}`) ?? '');
 
 beforeEach(() => {
   localStorage.clear();
@@ -89,6 +95,49 @@ it('reads every position they moved in once, batch after batch, and keeps it', a
   root = createRoot(document.createElement('div'));
   await load(NED);
   expect(mockExpects).toHaveBeenCalledTimes(72);
+});
+
+describe('of a person with two accounts', () => {
+  const OTHER_ID = { site: 'chess.com', name: 'ned_k' } as const;
+  /** Rated as NED is, by what chess.com counts lower: after 1.g4, and after 1.a3, which NED met too. */
+  const OTHER = {
+    ...newProfile(OTHER_ID),
+    games: [game('black', 'g4', 'b5'), game('black', 'a3', 'b5')].map((played) => ({
+      ...played,
+      site: OTHER_ID.site,
+      rating: 1350,
+    })),
+  };
+  const NED_RATED = { ...NED, games: NED.games.map((played) => ({ ...played, rating: 1500 })) };
+  const JOINED = { ...NED_RATED, also: [OTHER_ID], games: [...OTHER.games, ...NED_RATED.games] };
+  const readings = (account: string) => Object.keys(kept(account)?.readings ?? {}).length;
+  beforeEach(() => {
+    for (const account of [NED_RATED, OTHER]) {
+      localStorage.setItem(profileStorageKey(account), profileText(account));
+    }
+  });
+
+  it('keeps what it reads with the account whose games it is from', async () => {
+    await show(JOINED);
+    expect(mockExpects).toHaveBeenCalledTimes(73);
+    expect([readings('lichess/ned'), readings('chess.com/ned_k')]).toEqual([72, 2]);
+    expect((await guess(JOINED, 'Nf3'))[0].uci).toBe('b7b5');
+    // Split, neither has anything of the other's, nor anything to read again.
+    mockExpects.mockClear();
+    await show(OTHER);
+    expect(mockExpects).not.toHaveBeenCalled();
+  });
+
+  it('keeps nothing of an account split off and removed while Maia reads', async () => {
+    const read = mockExpects.getMockImplementation()!;
+    mockExpects.mockImplementationOnce(async (...asked) => {
+      localStorage.removeItem(profileStorageKey(OTHER));
+      return read(...asked);
+    });
+    await show(JOINED);
+    expect(Object.keys(kept()!.readings)).not.toContain(OTHER.games[0].movedIn[0]);
+    expect(kept('chess.com/ned_k')).toBeUndefined();
+  });
 });
 
 it('guesses the move they play in positions like a new one', async () => {

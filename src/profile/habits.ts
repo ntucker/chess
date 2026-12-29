@@ -17,20 +17,15 @@
  */
 import { isObject, parseStoredObject } from '@/context/storage';
 import { type Color, COLORS } from '@/game/replay';
-import { cached, latest } from '@/lesson/cache';
+import { cached, joined, latest } from '@/lesson/cache';
 import type { Uci } from '@/lesson/lesson';
 import type { Expectation } from '@/maia/engine';
 import { FINGERPRINT, FINGERPRINT_VERSION, softmax } from '@/maia/network';
 import { isMaiaRating, type MaiaRating, nearestMaia } from '@/maia/ratings';
 
 import { gamesIn, type PlayedMove, playedMoves } from './moves';
-import {
-  lichessRating,
-  parseProfileId,
-  type ProfileGame,
-  type ProfileGames,
-  type ProfileId,
-} from './profile';
+import type { PersonGames } from './person';
+import { lichessRating, parseProfileId, type ProfileGame, type ProfileId } from './profile';
 
 /**
  * How many of their newest games are read: about 9 positions each, which take
@@ -59,12 +54,36 @@ const EVERYWHERE = 0.25;
 const LIKELY = 0.1;
 
 /** What Maia made of the positions a person moved in. */
-export interface Habits extends ProfileId {
+export interface Habits {
   /** The level Maia read them at (`habitRating`); undefined before the first. */
   readonly rating: MaiaRating | undefined;
   /** Each position's reading (`readingText`), by its `positionHash`. */
   readonly readings: Readonly<Record<string, string>>;
 }
+
+/** The habits in one account's games: each account's are kept apart, as its games are, and go with them. */
+export interface AccountHabits extends ProfileId, Habits {}
+
+/**
+ * The habits of a person's `accounts` as one, the same readings while theirs
+ * are (`readPositions`): those at the level of the first account that is read,
+ * since others don't compare with them.
+ */
+export function habitsOfAll(accounts: readonly Habits[]): Habits {
+  const rating = accounts.find((account) => account.rating !== undefined)?.rating;
+  const [first = NOTHING_READ, ...rest] = accounts
+    .filter((account) => account.rating === rating)
+    .map(({ readings }) => readings);
+  return {
+    rating,
+    readings: joined(mergedReadings, first, rest, (all, theirs) => ({ ...all, ...theirs })),
+  };
+}
+const NOTHING_READ: Habits['readings'] = {};
+const mergedReadings = new WeakMap<
+  Habits['readings'],
+  { readonly input: Habits['readings']; readonly value: Habits['readings'] }
+>();
 
 /** A move they would likely play. */
 export interface Guess {
@@ -82,10 +101,12 @@ const UNRATED = 1500;
  * stays at the one it read at so far (`readAt`) while they are within a step
  * of it, since another level starts all of the reading over.
  */
-export function habitRating({ site, games }: ProfileGames, readAt?: MaiaRating): MaiaRating {
-  const ratings = games.slice(0, HABIT_GAMES).flatMap(({ rating }) => rating ?? []);
+export function habitRating({ games }: PersonGames, readAt?: MaiaRating): MaiaRating {
+  const ratings = games
+    .slice(0, HABIT_GAMES)
+    .flatMap(({ site, rating }) => (rating ? lichessRating(site, rating) : []));
   const rating = ratings.sort((a, b) => a - b).at(ratings.length >> 1);
-  const now = nearestMaia(rating === undefined ? UNRATED : lichessRating(site, rating));
+  const now = nearestMaia(rating ?? UNRATED);
   return readAt !== undefined && Math.abs(readAt - now) <= 100 ? readAt : now;
 }
 
@@ -120,7 +141,7 @@ const readingsAt = (habits: Habits, rating: MaiaRating): Habits['readings'] =>
 
 /** `person`'s positions that `habits` lack at the level `rating`. */
 export const unread = (
-  { games }: ProfileGames,
+  { games }: PersonGames,
   habits: Habits,
   rating: MaiaRating,
 ): readonly MovedIn[] => {
@@ -128,13 +149,13 @@ export const unread = (
   return [...positionsIn(games).values()].filter(({ position }) => !readings[position]);
 };
 
-/** `habits` at the level `rating` with `read` too, less what isn't, or is no longer, in `person`'s games. */
+/** An account's `habits` at the level `rating` with `read` too, less what isn't, or is no longer, in its `games`. */
 export function withReadings(
-  habits: Habits,
-  { games }: ProfileGames,
+  habits: AccountHabits,
+  games: readonly ProfileGame[],
   rating: MaiaRating,
   read: readonly (readonly [position: string, Expectation])[],
-): Habits {
+): AccountHabits {
   const theirs = positionsIn(games);
   const all = [
     ...Object.entries(readingsAt(habits, rating)),
@@ -168,7 +189,7 @@ interface Alike {
  */
 export function positionsLike(
   habits: Habits,
-  { games }: ProfileGames,
+  { games }: PersonGames,
   side: Color,
   fingerprint: Float32Array,
 ): readonly Alike[] {
@@ -256,10 +277,11 @@ function timesOverLevel(alike: readonly Alike[]): (uci: Uci) => number {
 const VERSION = `1.${FINGERPRINT_VERSION}`;
 
 /** `habits` as the text the device keeps. */
-export const habitsText = (habits: Habits) => JSON.stringify({ version: VERSION, ...habits });
+export const habitsText = (habits: AccountHabits) =>
+  JSON.stringify({ version: VERSION, ...habits });
 
 /** The habits saved as `text` (`habitsText`). */
-export function parseHabits(text: string): Habits | undefined {
+export function parseHabits(text: string): AccountHabits | undefined {
   const { version, rating, readings, ...saved } = parseStoredObject(text);
   const id = parseProfileId(saved);
   if (version !== VERSION || !id || !isMaiaRating(rating) || !isObject(readings)) return undefined;

@@ -10,9 +10,9 @@ import {
 import { hoversControl } from '@/pointing';
 import { reload } from '@/files/reload';
 import { describeOpponent, opponentEngine } from '@/opponent/opponent';
-import { hasWanted } from '@/profile/load';
+import { hasAllWanted, loadedShare } from '@/profile/person';
 import { type DownloadFailure, useFullStockfishDownload } from '@/resources/download';
-import { useProfile } from '@/resources/profiles';
+import { usePerson } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 import { OUTDATED_NEEDS } from '@/stockfish/fullFiles';
 import { FadingScroll } from '@/theme/Narrow';
@@ -212,14 +212,16 @@ export function OpponentPicker() {
  */
 export function useOpponentDownload(): DiscDownload | undefined {
   const { opponent, profile: chosen } = useSettings();
-  const profile = useProfile(chosen);
+  const profile = usePerson(chosen);
   const download = useFullStockfishDownload();
   if (opponentEngine(opponent).engine === 'stockfish-full' && download && !download.failure) {
     return { label: 'Full Stockfish', percent: download.percent };
   }
-  if (!profile || hasWanted(profile)) return undefined;
-  const { name, games, wanted } = profile;
-  return { label: `${name}'s games`, percent: Math.floor((100 * games.length) / wanted) };
+  if (!profile || hasAllWanted(profile.accounts)) return undefined;
+  return {
+    label: `${profile.name}'s games`,
+    percent: Math.floor(100 * loadedShare(profile.accounts)),
+  };
 }
 
 /** What a failed download says, kept short to fit beside the name on a phone. */
