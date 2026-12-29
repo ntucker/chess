@@ -191,8 +191,8 @@ counting a question the answer store lacks as no games. A position no band has m
 its games equally among the guide's moves.
 In a set-up's lines, a band is not asked for counts below a move fewer than `MIN_GAMES` of its games
 play; it stores no games there, and Maia's share stands in. The importer first selects set-ups whose
-payoff from the position before the entering move is 10 points (`MISTAKE_LOSS`) or more, plus every
-study trap, then leaves out the least worth (piece M). The live list ("From this position") sorts by score and shows any set-up with a payoff over 1
+payoff from the position before the entering move is 10 points (`MISTAKE_LOSS`) or more, plus the
+measured set-ups already marked as study traps or finds, then leaves out the least worth (piece M). The live list ("From this position") sorts by score and shows any set-up with a payoff over 1
 point, always including the best few ahead of the board. Payoffs the live finder estimates from
 sketches are labeled estimates and never ranked with stored ones. Besides `GAMBIT_FLOOR`, the share
 floor, `MIN_GAMES`, the reach floor and these two payoff floors, nothing decides a set-up:
