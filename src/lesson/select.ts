@@ -6,7 +6,7 @@
 import type { Chess } from 'chessops/chess';
 import type { SquareName } from 'chessops/types';
 
-import type { BookLabel, BookLabels } from '@/analysis/quality';
+import type { BookLabel } from '@/analysis/quality';
 import type { AnalysisLine } from '@/evaluation/evaluation';
 import {
   keyTurn,
@@ -294,18 +294,6 @@ export function offGuide(lesson: Lesson, pos: Chess, moves: readonly Uci[]): num
 export function bookLabel(move: LessonMove | undefined): BookLabel | undefined {
   if (move?.book) return move.found ? 'opportunity' : 'book';
   return move?.guided ? 'opportunity' : undefined;
-}
-
-/**
- * Each move of `line`'s `bookLabel` where it was played, undefined where it
- * isn't a book move; `keys` are its positions' (`lineKeys`), where the caller has them.
- */
-export function bookMoves(
-  lesson: Lesson,
-  line: readonly Uci[],
-  keys: readonly PositionKey[] = lineKeys(line),
-): BookLabels {
-  return line.map((uci, n) => bookLabel(guideMove(lesson, keys[n], uci)));
 }
 
 /** Where a line leaves a person's games: they moved there, and never as the line does. */

@@ -2,16 +2,41 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { BookLabels } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
-
-import { ADVANCE, SAMPLE, TRAP, uciLine } from '@/lesson/lesson.fixture';
+import { ADVANCE, SAMPLE, throughout, TRAP, uciLine, withMoves } from '@/lesson/lesson.fixture';
+import {
+  guideLesson,
+  MEETING_INDEX,
+  meetingGuides,
+  MEETING_LESSONS,
+  MEETING_LINE,
+} from '@/lesson/openings.fixture';
 import { lineKeys } from '@/lesson/select';
 
-import { gameTheory, learnerLeft } from './theory';
+import { gameTheory, judgingGuides, learnerLeft } from './theory';
 
 const theoryOf = (...sans: string[]) => {
   const moves = uciLine(...sans);
-  return gameTheory(SAMPLE, moves, lineKeys(moves));
+  return gameTheory(throughout(SAMPLE), moves, lineKeys(moves));
 };
+
+describe('judgingGuides', () => {
+  const line = uciLine(...MEETING_LINE);
+
+  it("goes through the named lesson's side's guides, a side line too where it never gets to that lesson", () => {
+    const guides = judgingGuides(MEETING_INDEX, 'black', 'italian', line);
+    expect(guides.map(({ id }) => id)).toEqual(['boden-kieseritzky', 'italian']);
+    const aside = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'd4');
+    const tried = judgingGuides(MEETING_INDEX, 'black', 'italian', line, aside);
+    expect(tried.map(({ id }) => id)).toEqual(['boden-kieseritzky']);
+  });
+
+  it("judges the game, and each side line, by a named lesson the game doesn't lead to", () => {
+    const other = uciLine('d4', 'd5');
+    const alone = [{ id: 'italian', ply: 0 }];
+    expect(judgingGuides(MEETING_INDEX, 'white', 'italian', other)).toEqual(alone);
+    expect(judgingGuides(MEETING_INDEX, 'white', 'italian', other, line)).toEqual(alone);
+  });
+});
 
 describe('gameTheory', () => {
   it('marks where a side leaves the guide, and the moves after it out', () => {
@@ -32,18 +57,64 @@ describe('gameTheory', () => {
     expect(theoryOf(...ADVANCE, 'Bf5')?.departure).toEqual({ kind: 'followed' });
   });
 
+  it('follows a game from one guide into another its moves lead to', () => {
+    const theoryAlong = (...sans: string[]) => {
+      const moves = uciLine(...sans);
+      return gameTheory(meetingGuides(moves), moves, lineKeys(moves));
+    };
+    expect(theoryAlong(...MEETING_LINE)?.departure).toEqual({ kind: 'followed' });
+    expect(theoryAlong(...MEETING_LINE, 'a3')?.departure).toEqual({ kind: 'left', ply: 8 });
+    // 2.Bc4 is on neither guide's line, 3.Nf3 on none before the Italian's, which it gets to.
+    const detour = theoryAlong('e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Nf6', 'Ng5', 'a6');
+    expect(detour?.departure).toEqual({ kind: 'left', ply: 7 });
+    expect(detour?.steps.slice(0, 7)).toEqual(Array(7).fill('in'));
+  });
+
+  it("doesn't count a move off the guide that leads into another as leaving", () => {
+    const moves = uciLine(...MEETING_LINE);
+    const keys = lineKeys(moves);
+    // The Boden-Kieseritzky without 3...Nc6, which enters the Italian.
+    const first = withMoves(MEETING_LESSONS['boden-kieseritzky'], keys[5], (replies) =>
+      replies.filter(({ uci }) => uci !== moves[5]),
+    );
+    const guides = [
+      { lesson: first, ply: 0 },
+      { lesson: MEETING_LESSONS.italian, ply: 6 },
+    ];
+    expect(gameTheory(guides, moves, keys)?.departure).toEqual({ kind: 'followed' });
+  });
+
+  it("counts the learner's move off the guide's own as leaving, though another lesson has the position", () => {
+    // 3.Bc4 enters the Bc4 System, but the Vienna recommends 3.f4.
+    const moves = uciLine('e4', 'e5', 'Nc3', 'Nf6', 'Bc4', 'Nc6');
+    const vienna = guideLesson('vienna', 'white', ['e4', 'e5', 'Nc3', 'Nf6', 'f4', 'd5']);
+    const system = guideLesson('bc4-system', 'white', ['e4', 'e5', 'Bc4', 'Nf6', 'Nc3', 'Nc6']);
+    const guides = [
+      { lesson: vienna, ply: 0 },
+      { lesson: system, ply: 5 },
+    ];
+    const theory = gameTheory(guides, moves, lineKeys(moves))!;
+    expect(theory.steps).toEqual(['in', 'in', 'in', 'in', 'left', 'in']);
+    expect(learnerLeft(theory, 'white', [], () => true)).toBe(4);
+  });
+
   it('has nothing to compare with where the guide has no moves at the start', () => {
     const moves = uciLine('d4', 'd5');
     const keys = lineKeys(moves);
     const { [keys[0]]: _, ...positions } = SAMPLE.positions;
-    expect(gameTheory({ ...SAMPLE, positions }, moves, keys)).toBeUndefined();
+    expect(gameTheory(throughout({ ...SAMPLE, positions }), moves, keys)).toBeUndefined();
   });
 });
 
 describe('learnerLeft', () => {
   const left = (sans: string[], learner: Color = 'black', book: BookLabels = []) => {
     const moves = uciLine(...sans);
-    return learnerLeft(gameTheory(SAMPLE, moves, lineKeys(moves))!, learner, book);
+    return learnerLeft(
+      gameTheory(throughout(SAMPLE), moves, lineKeys(moves))!,
+      learner,
+      book,
+      () => true,
+    );
   };
 
   it("finds the learner's first move off the guide where the guide recommends one", () => {

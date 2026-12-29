@@ -28,3 +28,17 @@ export function cached<O extends object, T>(
   if (!byKey.has(key)) byKey.set(key, make());
   return byKey.get(key)!;
 }
+
+/** `make()`, kept under `owner` until it is asked for with another `input` (compared by identity). */
+export function latest<O extends object, I, T>(
+  kept: WeakMap<O, { readonly input: I; readonly value: T }>,
+  owner: O,
+  input: I,
+  make: () => T,
+): T {
+  const last = kept.get(owner);
+  if (last && last.input === input) return last.value;
+  const value = make();
+  kept.set(owner, { input, value });
+  return value;
+}

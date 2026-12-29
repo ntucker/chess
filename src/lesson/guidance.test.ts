@@ -972,7 +972,7 @@ describe("in Practice, a note naming the learner's next move", () => {
       expect.objectContaining({
         ply: 7,
         holds: [true, false, false],
-        onMove: '4.Bxc6',
+        lead: 'On 4.Bxc6',
         note: expect.objectContaining({ text: expect.stringMatching(RETAKE) }),
       }),
     );
@@ -1026,7 +1026,7 @@ describe("in Practice, a note naming the learner's next move", () => {
     expect(shown(['Bf5']).map((one) => one.note)).not.toContain(note);
     expect(shown(['Bf5', 'Nf3']).map((one) => one.note)).not.toContain(note);
     expect(shown(['Bf5', 'Nf3', 'e6'])).toContainEqual(
-      expect.objectContaining({ note, onMove: '3…Bf5' }),
+      expect.objectContaining({ note, lead: 'On 3…Bf5' }),
     );
   });
 

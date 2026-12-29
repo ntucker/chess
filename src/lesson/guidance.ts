@@ -141,7 +141,6 @@ import {
   isPositionNote,
   type LandedTrap,
   type LessonView,
-  type NoteFrom,
   type Preview,
   previewedCandidate,
   previewedOpportunity,
@@ -234,10 +233,9 @@ export interface Guidance {
   readonly preview?: Preview;
   /**
    * The idea card's notes: the preview's while a move is previewed. In
-   * Practice the last may be from earlier cards (`freedNotes`), with the move
-   * each was on (`onMove`).
+   * Practice the last may be from earlier cards (`freedNotes`).
    */
-  readonly notes: readonly (ShownNote & NoteFrom)[];
+  readonly notes: readonly ShownNote[];
   /**
    * Of those notes, the ones the learner can point at: those about the
    * position on the board (`shownKey`) whose ideas draw.
@@ -1090,7 +1088,7 @@ const beforeMove = (shown: ShownNote, showTraps: boolean) =>
  * right after it, so an opponent's reply with auto play on doesn't take it
  * away before the learner reads it.
  */
-function newsShown(view: LessonView, ply: number): boolean {
+export function newsShown(view: LessonView, ply: number): boolean {
   const movesAfter = view.ply - ply;
   return movesAfter <= 0 || (movesAfter === 1 && view.learnerToMove);
 }

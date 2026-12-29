@@ -33,6 +33,17 @@ describe('describeStatus', () => {
     });
   });
 
+  it('tells a clean run that its line is done where the game goes on in another lesson', () => {
+    const at = { ...INPUT, wentOnFrom: 'Boden-Kieseritzky Gambit' };
+    const headline = (clean: boolean) =>
+      describeStatus(view('inside'), { ...at, practice: { clean } });
+    expect(headline(true)).toMatchObject({
+      title: 'Line complete.',
+      detail: 'A clean run of Boden-Kieseritzky Gambit. The game goes on in Italian Game.',
+    });
+    expect(headline(false)).toMatchObject({ title: 'Your move.' });
+  });
+
   it("names a cue until the line's reply is played, then the payoff", () => {
     const cue = { mistake: 'Nxe5', reply: 'c6', share: 0.31 } as const;
     const headline = (replied: boolean, payoff: CueStatus['payoff']) =>

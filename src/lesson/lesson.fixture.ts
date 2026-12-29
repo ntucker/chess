@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 import { playMove, positionKey, readPositionKey, sanToUci } from '@/game/replay';
 
+import type { LessonStretch } from './guides';
 import { type Lesson, type LessonMove, type PositionKey, readLesson, type Uci } from './lesson';
 import { lineKeys } from './select';
 import { lessonView, type LessonViewInput, type NotePlace, type ShownNote } from './view';
@@ -132,3 +133,7 @@ export const WITH_RARE = withMoves(SAMPLE, keyAfter(...MAIN), (moves) => [
   { uci: 'h2h3', games: [2, 2, 2, 2, 2] },
   ...['a2a3', 'g2g3', 'b2b3'].map((uci) => ({ uci, games: [1, 1, 1, 1, 1] })),
 ]);
+
+/** A game all in `lesson`'s guide, or in none without one. */
+export const throughout = (lesson?: Lesson): readonly LessonStretch[] =>
+  lesson ? [{ lesson, ply: 0 }] : [];

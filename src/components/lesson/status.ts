@@ -40,6 +40,8 @@ interface StatusInput {
   readonly canPlay: boolean;
   /** The headline tells of a guide line's end (`Guidance.lineEnded`). */
   readonly lineEnded: boolean;
+  /** The title of another lesson whose line the game has just played to its end, going on in this one (`endedInto`). */
+  readonly wentOnFrom?: string;
   /**
    * No move of the learner's comes before the board's position: the learner
    * has yet to move, and a move there starts a Practice run, so it's no
@@ -98,6 +100,7 @@ export function describeStatus(
     auto,
     canPlay,
     lineEnded,
+    wentOnFrom,
     startsRun,
     practice,
     ending,
@@ -123,6 +126,12 @@ export function describeStatus(
       title: 'Line complete.',
       detail:
         'A clean run: each of your moves from the book or an opportunity, and nothing taken back.',
+    };
+  if (wentOnFrom && practice?.clean)
+    return {
+      eyebrow,
+      title: 'Line complete.',
+      detail: `A clean run of ${wentOnFrom}. The game goes on in ${title}.`,
     };
   if (lineEnded)
     return {
