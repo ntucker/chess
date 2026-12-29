@@ -101,7 +101,7 @@ export interface WatchOptions {
    * The depth its search ends at, where that comes before its `nodes`: a
    * separate search of the same position too, for a look that needs no more.
    * The app's engines tell no depth before `FIRST_FORWARDED_DEPTH`
-   * (`src/engine/uci.ts`), so one that ends sooner fails.
+   * (`src/engine/uci.ts`) until the search ends.
    */
   readonly depth?: number;
   /**

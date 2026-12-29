@@ -62,7 +62,7 @@ function topCandidates(node: Node, analysis: Analysis, context: SetupContext): C
 function otherMoves(board: Node, context: SetupContext): Uci[] {
   const { ourMoves, boardMoves } = context.limits;
   const wide = boardMoves > ourMoves ? context.sketch(board, boardMoves) : undefined;
-  return [...new Set([...movesOf(wide?.lines), ...patriciaMoves(board, context)])];
+  return [...movesOf(wide?.lines), ...patriciaMoves(board, context)];
 }
 
 /**

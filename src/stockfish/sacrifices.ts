@@ -4,8 +4,7 @@ import { sacrificesAfter } from '@/review/exchange';
 /**
  * How deep a search of the sacrifices alone goes. It only names moves, each
  * then judged by a sketch after it, so it ends before a sketch does
- * (`SKETCH_DEPTH`), at the least depth the app's engines tell
- * (`FIRST_FORWARDED_DEPTH`, src/engine/uci.ts): at 100 positions of real games it took 31 ms in Node
+ * (`SKETCH_DEPTH`): at 100 positions of real games it took 31 ms in Node
  * against a sketch's 225, and named the two sacrifices found to set a trap,
  * one of which depth 4 missed.
  */

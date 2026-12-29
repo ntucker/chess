@@ -1016,6 +1016,7 @@ describe("Patricia's candidates at the board", () => {
 });
 
 describe('the best sacrifices as candidates', () => {
+  const NO_SACRIFICE: Analysis = { lines: [], depth: 0, final: true };
   // The position after 5.d3 again, one of ours past the board: Stockfish lists 5...Be7 alone.
   const OURS = `${OPENING} d3`;
   const spot = { line: at(OURS).line, key: at(OURS).key };
@@ -1024,7 +1025,7 @@ describe('the best sacrifices as candidates', () => {
   const answers = (found?: Analysis): Answers => ({
     ...known,
     analysis: (asked) => (asked.key === spot.key ? onlyBe7 : known.analysis(asked)),
-    sacrifices: ({ key }) => (key === spot.key ? found : { lines: [], depth: 0, final: true }),
+    sacrifices: ({ key }) => (key === spot.key ? found : NO_SACRIFICE),
   });
   const estimate = (from: Answers, sacrifices = 2, sketches = Infinity) =>
     estimateSetups({
@@ -1056,23 +1057,64 @@ describe('the best sacrifices as candidates', () => {
   });
 
   it('takes no place in the budget from the rest', () => {
-    const from = answers(names(0.65));
+    // Stockfish lists 5...Bc5, a set-up; 5...Nxe4 gives up the knight, and its sketch comes before 5...Bc5's lines.
     const run = (sacrifices: number, sketches: number) => {
       const read = new Set<string>();
-      const analysis: Answers['analysis'] = (asked) => {
-        read.add(asked.key);
-        return from.analysis(asked);
+      const from: Answers = {
+        ...known,
+        analysis: (asked) => {
+          read.add(asked.key);
+          return known.analysis(asked);
+        },
+        sacrifices: ({ key }) =>
+          key === spot.key ? search(OURS, [['Nxe4', 0.6]], true) : NO_SACRIFICE,
       };
-      return { ...estimate({ ...from, analysis }, sacrifices, sketches), read: [...read] };
+      return { ...estimate(from, sacrifices, sketches), read: [...read] };
     };
+    const rows: number[] = [];
     for (const sketches of [1, 2, 3, 4, 5, 6, 8]) {
       const without = run(0, sketches);
       const tried = run(2, sketches);
       expect(tried.read).toEqual(expect.arrayContaining(without.read));
-      // Here no sacrifice improves a set-up's score, so each stays as it was.
-      expect(tried.setups).toEqual(expect.arrayContaining([...without.setups]));
-      expect(tried.requests).toEqual([]);
+      for (const { line, score } of without.setups) {
+        expect(tried.setups.find((kept) => `${kept.line}` === `${line}`)?.score).toBe(score);
+      }
+      rows.push(without.setups.length);
     }
+    expect(Math.max(...rows)).toBeGreaterThan(0);
+    // The sacrifice is searched beside the rest.
+    expect(run(2, 8).read).toContain(at(`${OURS} Nxe4`).key);
+  });
+
+  it('asks by each line the two walks reach a position by', () => {
+    // 3.Bc4 and 4.Nxe5 meet 3.Nxe5 and 4.Bc4, the likelier way, which only the sacrifices open.
+    const board = 'e4 e5 Nf3 Nc6';
+    const [usual, sacrificed] = [`${board} Bc4 a6 Nxe5`, `${board} Nxe5 a6 Bc4`];
+    const { games, lines, answers: from } = answering();
+    lines(board, [['Bc4', 0.55]]);
+    games(`${board} Bc4`, { a6: 200, h6: 800 });
+    lines(`${board} Bc4 a6`, [['Nxe5', 0.55]]);
+    lines(`${board} Nxe5`, [['a6', 0.4]]);
+    games(`${board} Nxe5`, { a6: 600, h6: 400 });
+    lines(`${board} Nxe5 a6`, [['Bc4', 0.55]]);
+    const meets = at(usual).key;
+    const { requests } = estimateSetups({
+      start: START,
+      line: at(board).line,
+      side: 'white',
+      answers: {
+        ...from,
+        analysis: (asked) => (asked.key === meets ? undefined : from.analysis(asked)),
+        sacrifices: ({ key }) =>
+          key === at(board).key ? search(board, [['Nxe5', 0.4]], true) : NO_SACRIFICE,
+      },
+      limits: { sacrifices: 2 },
+    });
+    expect(at(sacrificed).key).toBe(meets);
+    expect(requests.map(({ kind, spot }) => [kind, spot.line])).toEqual([
+      ['sketch', at(sacrificed).line],
+      ['sketch', at(usual).line],
+    ]);
   });
 
   it('sketches none that gives away too much', () => {

@@ -37,7 +37,7 @@ import {
   type Node,
   openingAt,
   type Request,
-  requestLog,
+  requestId,
   resultAt,
 } from './walk';
 
@@ -176,9 +176,10 @@ export function findSetups(input: SetupInput): SetupResult {
  * mistakes give away, weighted by how often each is played, less what the
  * entering move and the moves before it gave away. On the 6.Qa4 London and
  * the Stafford, reach × that estimate correlates 0.96 and 0.90 with the full
- * score, with the same top two. The searches it asks for come nearest first
- * (fewest plies, then most reached), after the board's, so a host answering
- * them in order finds the closest set-ups first.
+ * score, with the same top two. It walks nearest first (fewest plies, then
+ * most reached), after the board, and asks for what judges the moves at each
+ * position as it comes to it, so a host answering in order finds the closest
+ * set-ups first.
  *
  * With `Limits.sacrifices` it walks twice, each walk with the whole sketch
  * budget: with the sacrifices and without. A sacrifice's positions can
@@ -186,14 +187,18 @@ export function findSetups(input: SetupInput): SetupResult {
  * without them stays, at its score there or a better one. The two walks share
  * most of their searches, and the one with the sacrifices asks first, so
  * those show in their turn and the other asks only for what they crowded out.
+ * Where they reach a position by different lines, each asks by its own: the
+ * app keeps its answers by line, and one line's can fail.
  */
 export function estimateSetups(input: SetupInput): SetupResult {
   const usual = estimatedWalk({ ...input, limits: { ...input.limits, sacrifices: 0 } });
   const { sacrifices } = { ...LIMITS, ...input.limits };
   const walks = sacrifices ? [estimatedWalk(input), usual] : [usual];
-  const { requests, ask } = requestLog();
-  for (const { kind, spot, ranks } of walks.flatMap((walk) => walk.requests))
-    ask(kind, spot, ranks);
+  const requests = new Map(
+    walks
+      .flatMap((walk) => walk.requests)
+      .map((request) => [`${requestId(request)} ${request.spot.line.join(' ')}`, request]),
+  );
   const best = new Map<PositionKey, Setup>();
   for (const [key, setup] of walks.flatMap((walk) => walk.found)) {
     const kept = best.get(key);
@@ -202,7 +207,7 @@ export function estimateSetups(input: SetupInput): SetupResult {
   return {
     setups: [...best.values()].sort(setupsBestFirst),
     board: usual.board,
-    requests,
+    requests: [...requests.values()],
     cut: walks.some(({ cut }) => cut),
   };
 }
