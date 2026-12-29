@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 
 import { useLevelShares } from '@/lichess/useLevelShares';
 import type { PlayedPerson } from '@/profile/person';
-import { useGuesses } from '@/resources/habits';
+import { useGuesses } from '@/resources/guesses';
 
 import type { Uci } from './lesson';
 import { againstPerson, type LessonView, type LessonViewInput } from './view';

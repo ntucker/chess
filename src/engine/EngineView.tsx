@@ -9,6 +9,7 @@ import type { DOMImperativeFactory, DOMProps } from 'expo/dom';
 import { useDOMImperativeHandle } from 'expo/dom';
 import { type Ref, useEffect, useRef } from 'react';
 
+import { decodeBase64 } from '@/files/base64';
 import { NewVersionError } from '@/files/newVersion';
 import type { ReportDownload } from '@/resources/download';
 import { loadFullStockfish } from '@/stockfish/full';
@@ -108,11 +109,3 @@ export default function EngineView({ ref, onLoad, onLine, onError, onDownload, o
 
 /** For a host that doesn't show a download (lite's). */
 const ignore = () => {};
-
-/** Bytes from base64, without a callback per byte (the WebAssembly is 1.8 MB). */
-function decodeBase64(base64: string): Uint8Array<ArrayBuffer> {
-  const text = atob(base64);
-  const bytes = new Uint8Array(text.length);
-  for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
-  return bytes;
-}

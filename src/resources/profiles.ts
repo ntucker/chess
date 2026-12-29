@@ -34,6 +34,8 @@ import { forgetHabits, habitsRemoved, ProfileHabits } from './habits';
 import { KeptEntity } from './keptEntity';
 import { changingProfiles, savedProfile, savedUnder } from './savedProfile';
 import { StorageSync } from './storageSync';
+import { forgetTrainingsOn, getTraining } from './training';
+import { stopTrainingOn } from './trainingRun';
 
 /** When the app opened: each visit looks once for a person's newer games (`nextAsk`). */
 const OPENED = Date.now();
@@ -186,11 +188,13 @@ export const getPerson = new Endpoint(
 );
 
 /** Takes `id`'s games off the device, and what was made of them. */
-export const forgetProfile = new Endpoint(
+const forgetProfile = new Endpoint(
   async (id: ProfileId) => {
-    await changingProfiles(() => {
+    await changingProfiles(async () => {
       clearStorage(profileStorageKey(id));
       forgetHabits(id);
+      stopTrainingOn(id);
+      await forgetTrainingsOn([id]);
     });
     return { profile: id, habits: id, person: id };
   },
@@ -208,6 +212,12 @@ export const forgetProfile = new Endpoint(
     dataExpiryLength: Infinity,
   },
 );
+
+/** Forgets an account (`forgetProfile`), and that anything was trained on it, whoever it is an account of. */
+export async function forgetAccount(ctrl: Controller, id: ProfileId) {
+  await ctrl.fetch(forgetProfile, id);
+  await ctrl.expireAll(getTraining);
+}
 
 /**
  * Asks for `GAMES_STEP` more of `id`'s older games, up to `MOST_GAMES`, which

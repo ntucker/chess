@@ -20,7 +20,7 @@ interface Props {
   readonly onPress: () => void;
 }
 
-/** One of the icon buttons beside a person's games, which share the room there. */
+/** An icon button beside what is told of a person: those in one row share its room. */
 export function PersonAction({
   ref,
   icon,

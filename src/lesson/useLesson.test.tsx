@@ -39,8 +39,8 @@ jest.mock('@/resources/opponent', () => ({
 jest.mock('@/maia/engine', () => ({}));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
 jest.mock('@/lichess/useLevelShares', () => ({ useLevelShares: () => undefined }));
-jest.mock('@/resources/habits', () => ({
-  ...jest.requireActual<object>('@/resources/habits'),
+jest.mock('@/resources/guesses', () => ({
+  ...jest.requireActual<object>('@/resources/guesses'),
   useGuesses: () => undefined,
 }));
 const mockFetch = jest.fn(async (..._args: unknown[]) => {});

@@ -16,7 +16,7 @@ import {
 } from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
 
-import { forgetHabits, habitGuesses, useGuesses, useHabitsLoading } from './habits';
+import { forgetHabits, habitGuesses, useHabitGuesses, useHabitsLoading } from './habits';
 import { ProfilesSync } from './profiles';
 
 /**
@@ -42,12 +42,12 @@ const controllers: ReturnType<typeof useController>[] = [];
 const failures: (Error | undefined)[] = [];
 
 /** What a list would show of the guesses after `asked`, once it is wanted; the latest last. */
-const listed: ReturnType<typeof useGuesses>[] = [];
+const listed: ReturnType<typeof useHabitGuesses>[] = [];
 let asked: { readonly line: readonly string[]; readonly wanted: boolean };
 
 function Loader({ profile }: { readonly profile: PersonGames }) {
   controllers.push(useController());
-  listed.push(useGuesses(profile, asked.line, asked.wanted));
+  listed.push(useHabitGuesses(profile, asked.line, asked.wanted));
   failures.push(useHabitsLoading(profile).error);
   return null;
 }
@@ -241,7 +241,10 @@ it('gives a list every move, the same the opponent plays first', async () => {
   const { rating, guesses } = listed.at(-1)!;
   expect(rating).toBe(1500);
   expect(guesses.map(({ uci }) => uci).sort()).toEqual(['a7a6', 'b7b5', 'e7e5']);
-  expect(guesses[0]).toMatchObject({ uci: 'b7b5', played: expect.any(Number) });
+  expect(guesses[0]).toMatchObject({
+    uci: 'b7b5',
+    similar: { played: expect.any(Number) },
+  });
   expect((await guess(NED, 'Nf3'))[0]).toEqual(guesses[0]);
   // Until they are in, it has none yet.
   expect(listed.find((guessed) => guessed)).toEqual({ rating: 1500, guesses: [] });
@@ -268,7 +271,7 @@ it('gives a list guesses once half of their positions are read, then only when a
   // As many as are read.
   const longer = { ...withOlder, games: withOlder.games.slice(0, 200) };
   await load(longer);
-  const at: Record<number, ReturnType<typeof useGuesses>> = {};
+  const at: Record<number, ReturnType<typeof useHabitGuesses>> = {};
   for (const read of [25, 50, 75, 100, 110]) {
     release();
     await settled();
@@ -293,7 +296,7 @@ it('starts the guesses of a list anew once the games they rest on change', async
   asked = { line: uciLine('Nf3'), wanted: true };
   // All at one time: when they were played tells nothing of which they are.
   const answered = (san: string) => ({ ...game('black', san, 'b5'), from: san });
-  const played = () => listed.at(-1)!.guesses.find(({ uci }) => uci === 'b7b5')!.played;
+  const played = () => listed.at(-1)!.guesses.find(({ uci }) => uci === 'b7b5')!.similar!.played;
   await load(profileOf(answered('a4'), answered('a3')));
   expect(played()).toBeCloseTo(2, 5);
   // A newer game, whose position Maia is still to read, takes the place of the one after 1.a3.

@@ -5,6 +5,7 @@ import { chanceText, shareText } from '@/analysis/quality';
 import { Icon } from '@/components/Icon';
 import { Tip } from '@/components/Tip';
 import type { Doubt } from '@/lesson/doubt';
+import type { GuessBasis } from '@/lesson/rowShares';
 import {
   type CountedShare,
   type GameCount,
@@ -27,12 +28,13 @@ export const PLAYED_ONCE = {
     'Each trap behind it rests on a move they played in only one of the games counted, so next time they may play something else',
 } as const;
 
-/** Said of a guessed move that a person plays more than others in positions like the one on the board. */
+/** Said of a guessed move that a person plays more than others, by what tells so. */
 export const GUESSED_HABIT = {
-  icon: 'analytics-outline',
-  text: 'From similar positions',
-  short: 'Similar positions',
-} as const;
+  similar: { text: 'From similar positions', short: 'Similar positions' },
+  training: { text: 'Learned from their games', short: 'Learned' },
+} as const satisfies Record<GuessBasis['from'], unknown>;
+
+export const HABIT_ICON = 'analytics-outline' as const;
 
 /** Why an opportunity is in doubt, as its mark says. */
 export const DOUBT_TIPS: Readonly<Record<Doubt, string>> = {
