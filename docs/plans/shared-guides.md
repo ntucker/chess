@@ -35,8 +35,8 @@ plan's. "First guide" means the index's order with branches last (`hostsFirst`).
 - **Opponent's turn.** One list, the most played first. Each reply's share is that of the guide that
   counts the most games for the position among those that list the reply. The lesson's own estimates
   come from one guide only, since two guides' can differ (#543): a reply that guide lacks gets no
-  estimate from another. Where lichess is asked, its shares replace them all. A reply only some of
-  the guides list names them.
+  estimate from another. Live shares, once in, replace them all: lichess's, or Maia's estimates where
+  too few games reach the position. A reply only some of the guides list names them.
 - **Notes.** The card shows the notes on the move just played from every guide that lists it, also
   one whose line ends here, then drawn notes from another order, led by "If 2…d5 came last:" as
   now, then every guide's notes on the position. Each is under its guide's name where more than one
@@ -101,14 +101,15 @@ plan's. "First guide" means the index's order with branches last (`hostsFirst`).
   them (`personLesson`) for opportunities and trap chances. Walks over a guide's own lines (clean
   runs, line ends, an opened opportunity) keep taking one `Lesson`.
 - **Loading.** The screen waits for the lesson of the opening the game is in at each position so
-  far, since it labels the moves played there, and for that of each other guide there unless the
-  shared file has its entry (`neededGuides`). While an opening is picked it waits only for the
-  lesson the address names. Being in the table is not enough: 1.e4 c6 is there, but its moves are
-  only in the Caro-Kann's lesson. Past the picking, the web loads the position's other guides behind
-  the screen. Android doesn't, since loading a lesson stalls the app (`LESSONS_DOWNLOAD`), except a
-  guide the learner saved a set-up in: only its lesson tells whether the lines past a saved move are
-  passed. Until a guide loads, its rows lack the trap chances found further down. The shared file
-  loads at the first position that needs it, not at the start.
+  far, since it labels the moves played there. At a position in the table it also waits for that of
+  each other guide the shared file has no entry of (`neededGuides`). While an opening is picked it
+  waits only for the lesson the address names. Being in the table is not enough to go without a
+  lesson: 1.e4 c6 is there, but its moves are only in the Caro-Kann's. Past the picking, the web
+  loads the position's other guides behind the screen. Android doesn't, since loading a lesson
+  stalls the app (`LESSONS_DOWNLOAD`), except a guide the learner saved a set-up in: only its lesson
+  tells whether the lines past a saved move are passed. Until a guide loads, its rows lack the trap
+  chances found further down. The shared file loads at the first position that needs it, not at the
+  start.
 - **Data Client.** `getShared(side)` loads like `getLesson`, without a schema: the files never
   change, and storing each position as an entity takes the Caro-Kann's load from 35 ms to 83 ms for
   no update to share.
