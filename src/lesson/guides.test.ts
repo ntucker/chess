@@ -20,6 +20,7 @@ import {
   neededGuides,
   shownLesson,
   wentOnFrom,
+  withLessons,
 } from './guides';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import {
@@ -102,10 +103,12 @@ describe('guidesAlong', () => {
 
   it('asks the guides at each position of the move played there', () => {
     const { italian } = MEETING_LESSONS;
-    // Those the game got to speak for the moves that picked them, unless the board is there.
+    // Those the game got to speak for the moves that picked them, unless the board is there. Past
+    // the positions the index lists, each it came through may have the position.
     expect(guidesAlong(guides, 6)).toEqual([
       ...Array<Lesson[]>(6).fill([kieseritzky]),
-      ...Array<Lesson[]>(3).fill([italian]),
+      [italian],
+      ...Array<Lesson[]>(2).fill([italian, kieseritzky]),
     ]);
     expect(guidesAlong(guides, 0)[0]).toEqual([guides.openings]);
   });
@@ -299,13 +302,11 @@ function shippedGuides(side: Color, played: readonly Uci[]): GameGuides {
 }
 
 /** `guides` with the lesson of each guide at the position after `ply` moves loaded. */
-const withLessons = (guides: GameGuides, ply: number): GameGuides => ({
-  ...guides,
-  lessons: {
-    ...guides.lessons,
-    ...Object.fromEntries(guides.path.steps[ply].guides.map((id) => [id, LESSONS[id]])),
-  },
-});
+const withOthers = (guides: GameGuides, ply: number): GameGuides =>
+  withLessons(
+    guides,
+    guides.path.steps[ply].guides.map((id) => LESSONS[id]),
+  );
 
 /** The board after all of `line`, whose guides are `through`. */
 const viewOf = (through: GameGuides, line: readonly Uci[]) =>
@@ -427,7 +428,7 @@ describe('the shipped guides', () => {
             }
             // Before the other guides' lessons load, and once they have.
             if (!picking)
-              return [through, withLessons(through, ply)].map((guides) => {
+              return [through, withOthers(through, ply)].map((guides) => {
                 const view = viewOf(guides, played);
                 // A drawn note shows by any order of the moves it was written for that ends as this
                 // one does.
@@ -465,7 +466,7 @@ describe('the shipped guides', () => {
         cleanEndHashes(readShippedLesson(id), keyAfter(...sans, 'd3')),
       );
       const progress = sideMarks({ 'open-game': { seen: [], passed } }, INDEX, 'black');
-      return [through, withLessons(through, line.length)].map((guides) =>
+      return [through, withOthers(through, line.length)].map((guides) =>
         saidAt(viewOf(guides, line), 'black', progress).marks.get('d2d3'),
       );
     };
@@ -598,5 +599,39 @@ describe('the shipped guides', () => {
 
   it('label a move played in one guide before the game went on in another', () => {
     expect(shippedBook('white', 'e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'Ng5')[4]).toBe('book');
+  });
+
+  // The orders are the ones a game left a guide's positions by, to end another's line or play a
+  // move none has, and came back at a position the table of guides doesn't list.
+  it.each<[Color, string, string, string]>([
+    ['black', 'french', 'e4 e6 d4 c5 e5 d5 Nf3', 'Nc6'],
+    ['black', 'french', 'e4 e6 d4 c5 Nc3 d5 Bd3 Nf6', 'exd5'],
+    ['black', 'caro-kann', 'e4 c6 d3 d5 Nf3 c5 e5 e6 d4 Bd6 dxc5 Bxc5 Bd3', 'Ne7'],
+    ['black', 'french', 'e4 e6 d4 d5 e5 c5 Nf3 Bd6 dxc5 Bxc5 Qd3 Bf8 Qd4', 'Nc6'],
+    ['white', 'london', 'd4 d5 c4 Nf6 Nf3 Nc6 Nc3 Bf5 Bf4 dxc4 e4 Bg6', 'd5'],
+    ['white', 'london', 'd4 d5 Nc3 Nf6 Bf4 c5 e3', 'cxd4'],
+  ])("list %s's moves of the %s again after %s, with %s", (side, id, sans, next) => {
+    const line = uciLine(...sans.split(' '));
+    const through = shippedGuides(side, line);
+    const { candidates, learnerToMove, place } = viewOf(through, line);
+    expect(place).toBe('inside');
+    expect(candidates.map(({ san }) => san)).toContain(next);
+    expect(shownLesson(through, line.length)!.id).toBe(id);
+    expect(bookMovesAt(through, line.length).size > 0).toBe(learnerToMove);
+  });
+
+  it('name the guide a game is in through the moves none of them has', () => {
+    const line = uciLine('d4', 'd5', 'Nc3', 'Nf6', 'Bf4', 'a6', 'e3', 'h6');
+    const through = shippedGuides('white', line);
+    expect([5, 6, 7, 8].map((ply) => shownLesson(through, ply)!.id)).toEqual(
+      Array<string>(4).fill('london'),
+    );
+  });
+
+  it('end no line of a guide that lacks the move to its end, wherever the game goes on', () => {
+    // The Sicilian's line ends with 2...c5, which it plays by 1...c5 2.d4 e6 alone.
+    const line = uciLine('e4', 'e6', 'd4', 'c5', 'e5', 'd5', 'Nf3', 'Nc6');
+    const through = shippedGuides('black', line);
+    expect(line.flatMap((_, n) => endedAt(through, line, n + 1))).toEqual([]);
   });
 });

@@ -14,6 +14,7 @@ import { type Lesson, type LessonSource, type PositionKey, type Uci } from './le
 import {
   type GuidePath,
   homeAt,
+  knownPath,
   type LessonIndex,
   namedSince,
   openingAt,
@@ -56,13 +57,21 @@ export const gameGuides = (
   path: GuidePath,
   lessons: readonly Lesson[] = [],
   shared?: SharedGuides,
-): GameGuides => ({
-  path,
-  openings: openingsLesson(index, path.side),
-  lessons: Object.fromEntries(lessons.map((lesson) => [lesson.id, lesson])),
-  shared,
-  index,
-});
+): GameGuides =>
+  withLessons(
+    { path, openings: openingsLesson(index, path.side), lessons: {}, shared, index },
+    lessons,
+  );
+
+/** `guides` with `more` of their lessons loaded, and the openings those tell along the path (`knownPath`). */
+export function withLessons(guides: GameGuides, more: readonly Lesson[]): GameGuides {
+  const { index, path } = guides;
+  const lessons = {
+    ...guides.lessons,
+    ...Object.fromEntries(more.map((lesson) => [lesson.id, lesson])),
+  };
+  return { ...guides, lessons, path: index ? knownPath(index, path, lessons) : path };
+}
 
 /**
  * What has to load before `path` can be shown: the lesson the page names, if one
@@ -163,11 +172,11 @@ export const guidesAfter = (
   ply: number,
   key: PositionKey,
 ): readonly GuideSource[] => {
-  const { index, path } = guides;
+  const { index, path, lessons } = guides;
   // While one is picked, the openings speak for each move too.
   return !index || path.steps[ply].picking
     ? guidesAt(guides, ply)
-    : guidesIn(guides, stepAfter(index, path, ply, key));
+    : guidesIn(guides, stepAfter(index, path, ply, key, lessons));
 };
 
 /**
@@ -182,11 +191,11 @@ export function goesOnIn(
   key: PositionKey,
   from?: string,
 ): string | undefined {
-  const { index, path } = game;
+  const { index, path, lessons } = game;
   if (!index) return undefined;
-  const { picking, guides, ends, opening } = stepAfter(index, path, ply, key);
-  // At a position the table doesn't list, a move from here stays in the same guide or leaves them
-  // all.
+  const { picking, guides, ends, opening } = stepAfter(index, path, ply, key, lessons);
+  // At a position the table doesn't list, no guide takes over from another, though the game may be
+  // back in one it came through.
   if (picking || !ends || opening === undefined) return undefined;
   if (from !== undefined && (guides.includes(from) || !endsLineAt(game, from, key, ends)))
     return undefined;

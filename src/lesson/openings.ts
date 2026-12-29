@@ -83,13 +83,13 @@ export interface IndexEntry extends Pick<Lesson, 'title' | 'side' | 'sources'> {
  * A lesson's part of its side's table of guides, which says what guides a game
  * is in. At a position whose hash is in any of the side's `moves` or `ends`,
  * they are the lessons with it in `moves`, or where none has, those with it in
- * `ends`. At any other position, they are those of a move before.
+ * `ends`. At any other position, they are all those the game came through.
  *
  * So the table lists just the positions where they can change: those several of
  * the side's guides have moves for, those where the opening is picked, those near
  * the start (`earlyPositions`), and each guide's position or line end that a legal
  * move gets to from one with other guides. A game off every guide, past their line ends too, joins
- * one again only at a position of the table.
+ * one it never was in only at a position of the table.
  *
  * Positions are kept by their `positionHash`, sorted.
  */
@@ -578,8 +578,9 @@ export interface PathStep<Id extends string = string> {
   readonly picking: boolean;
   /**
    * The position's guides, first one first (`hostsFirst`), as the table has them
-   * (`GuidePlaces`): at a position it doesn't list, which may be in no guide,
-   * those of the step before. None while picking, nor before the game gets to
+   * (`GuidePlaces`). At a position it doesn't list, which may be in one guide or none, all those
+   * the game came through, the latest first: 1.e4 e6 2.d4 c5 ends a line of the Sicilian, and
+   * 3.e5 d5 is the French's again. None while picking, nor before the game gets to
    * a guide. Then the lesson `named` here, if it isn't one of them.
    */
   readonly guides: readonly Id[];
@@ -589,8 +590,9 @@ export interface PathStep<Id extends string = string> {
   readonly shared: boolean;
   /**
    * The opening the game is in: the one a line ending here picks, else the one it
-   * came through if its guide has the position, else the first of `guides`. None
-   * where there are none.
+   * came through if its guide has the position, else the first of `guides`. At a
+   * position the table doesn't list, the one of `guides` that has it, once their lessons have
+   * loaded (`knownPath`), else the one before. None where there are none.
    */
   readonly opening?: Id;
   /** The lesson the page names here in place of `opening` (`namedPath`). */
@@ -642,12 +644,34 @@ function findPath<Id extends string>(
   return { side, steps };
 }
 
-/** What guides a game of `side`, which got through `steps`, is in at `key`, its next position. */
+/** The lessons loaded, by id. */
+type Loaded = Readonly<Partial<Record<string, Lesson>>>;
+
+/**
+ * `path` with the openings its `lessons` tell, which the index can't: which guide has a position the
+ * table doesn't list. Example: as Black, 1.e4 e6 2.d4 c5 3.e5 d5 is in the Sicilian, whose line
+ * 2...c5 ends, until the French's lesson says it has the position.
+ */
+export function knownPath<Id extends string>(
+  index: LessonIndex<Id>,
+  path: GuidePath<Id>,
+  lessons: Loaded,
+): GuidePath<Id> {
+  const { side, named } = path;
+  const steps: PathStep<Id>[] = [];
+  for (const { key } of path.steps) steps.push(nextStep(index, side, steps, key, lessons));
+  if (named === undefined) return { side, steps };
+  const from = path.steps.findIndex((step) => step.named !== undefined);
+  return namedPath({ side, steps }, named, from === -1 ? steps.length : from);
+}
+
+/** What guides a game of `side`, which got through `steps`, is in at `key`, its next position, as far as the index and `lessons` tell. */
 function nextStep<Id extends string>(
   index: LessonIndex<Id>,
   side: Color,
   steps: readonly PathStep<Id>[],
   key: PositionKey,
+  lessons: Loaded = {},
 ): PathStep<Id> {
   const { moves, ends, picked } = guideTable(index, side);
   const from = steps.at(-1);
@@ -665,8 +689,10 @@ function nextStep<Id extends string>(
   }
   const guides = having ?? ending;
   if (!guides) {
-    const { guides = [], opening } = from ?? {};
-    return { key, picking: false, guides, shared: false, opening };
+    const through = guidesThrough(steps);
+    const has = (id: Id) => !!lessons[id] && !!entryWithMoves(lessons[id], key);
+    const opening = through.find(has) ?? from?.opening;
+    return { key, picking: false, guides: through, shared: false, opening };
   }
   const through = guides.find((id) => id === from?.opening);
   return {
@@ -679,13 +705,22 @@ function nextStep<Id extends string>(
   };
 }
 
-/** What guides the game of `path` would be in at `key`, reached by a move after its first `ply`. */
+/** The guides a game that got through `steps` has been in, the latest first. */
+function guidesThrough<Id extends string>(steps: readonly PathStep<Id>[]): readonly Id[] {
+  const last = steps.at(-1);
+  // A step the table doesn't list has them all already.
+  if (!last || (!last.picking && !last.ends)) return last?.guides ?? [];
+  return [...new Set([...steps].reverse().flatMap(({ guides }) => guides))];
+}
+
+/** What guides the game of `path` would be in at `key`, reached by a move after its first `ply`, as far as `lessons` tell. */
 export const stepAfter = <Id extends string>(
   index: LessonIndex<Id>,
   { side, steps }: GuidePath<Id>,
   ply: number,
   key: PositionKey,
-): PathStep<Id> => nextStep(index, side, steps.slice(0, ply + 1), key);
+  lessons?: Loaded,
+): PathStep<Id> => nextStep(index, side, steps.slice(0, ply + 1), key, lessons);
 
 /** The path of a game of `line` that is all in lesson `id`'s guide, whatever the index says of its positions. */
 export const pathAlone = (id: string, side: Color, line: readonly Uci[]): GuidePath => ({

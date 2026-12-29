@@ -230,7 +230,6 @@ export function useLessonScreen({
   const closeOpportunity = useCloseOpportunity();
   const renameOpportunity = useRenameOpportunity();
   const index = use(LessonIndexContext);
-  const { path: guidesPath } = loadedGuides;
   const [{ ply: shownPly }] = store;
   const savedIn = useSavedIn();
   const { shipped: shippedGuides, played: guides } = useGuidesPlayed(
@@ -238,6 +237,7 @@ export function useLessonScreen({
     savedIn,
     shownPly,
   );
+  const { path: guidesPath } = shippedGuides;
   // The lesson whose opportunities the page lists, also stepped back to where it is picked.
   const picked = homeLesson(shippedGuides, shownPly);
   // `getLessons` loads by `LessonId`.

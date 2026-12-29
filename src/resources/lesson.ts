@@ -6,7 +6,7 @@ import INDEX from '@/assets/lessons/index.json';
 import { explainLoadFailure } from '@/files/newVersion';
 import type { Color } from '@/game/replay';
 import { type Lesson, readLesson } from '@/lesson/lesson';
-import { gameGuides, type GameGuides, neededGuides } from '@/lesson/guides';
+import { gameGuides, type GameGuides, neededGuides, withLessons } from '@/lesson/guides';
 import type { GuidePath, LessonIndex } from '@/lesson/openings';
 import type { SharedGuides } from '@/lesson/shared';
 import { loadOnce } from '@/maia/loadOnce';
@@ -170,8 +170,8 @@ export function useGuidesOnceLoaded(
   const { data: shared } = useDLE(getShared, side);
   return useMemo(() => {
     if (!path) return undefined;
-    const own = gameGuides(index, path, lessons, shared ?? loaded.shared);
-    return { ...own, lessons: { ...loaded.lessons, ...own.lessons } };
+    const known = Object.values(loaded.lessons).flatMap((lesson) => lesson ?? []);
+    return gameGuides(index, path, [...known, ...(lessons ?? [])], shared ?? loaded.shared);
   }, [index, path, lessons, shared, loaded]);
 }
 
@@ -208,11 +208,7 @@ function useLessonsToo(guides: GameGuides, ids: readonly string[]): GameGuides {
   const others = [...new Set(ids)].filter((id) => !guides.lessons[id]);
   // The ids of the index, which `GameGuides` holds as text.
   const { data } = useDLE(getLessons, others.length ? (others as LessonId[]) : null);
-  return useMemo(() => {
-    if (!data) return guides;
-    const loaded = Object.fromEntries(data.map((lesson) => [lesson.id, lesson]));
-    return { ...guides, lessons: { ...guides.lessons, ...loaded } };
-  }, [guides, data]);
+  return useMemo(() => (data ? withLessons(guides, data) : guides), [guides, data]);
 }
 
 /** What `getLessons` and `getShared` ask for of `path`; null asks nothing. */
