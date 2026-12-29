@@ -1,11 +1,11 @@
 import { useController, useDLE } from '@data-client/react';
 import { a11yState, Pressable, Stack, Text, useTheme } from '@reactive/silk-native';
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
-import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
 import { focusIn } from '@/components/focusIn';
-import { HeaderButton } from '@/components/HeaderButton';
+import { HEADER_BUTTON_SIZE, HeaderButton, iconToEdge } from '@/components/HeaderButton';
 import { InnerScroll } from '@/components/InnerScroll';
 import { SiteMark } from '@/components/sites/SiteMark';
 import { Tip } from '@/components/Tip';
@@ -25,7 +25,7 @@ import { forgetProfile, takeInProfile, usePerson } from '@/resources/profiles';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { useFontScale } from '@/theme/Narrow';
 import { lineHeightOf } from '@/theme/theme';
-import { touchTarget } from '@/theme/touch';
+import { touchOverlap, touchTarget } from '@/theme/touch';
 import { listed } from '@/words';
 
 import { Followed } from './Followed';
@@ -36,7 +36,6 @@ import { usePlayAgainst } from './usePlayAgainst';
 interface Props {
   /** The search opens, where a name takes typing, or closes: what holds this mustn't close by itself. */
   readonly onSearch?: () => void;
-  readonly style?: StyleProp<ViewStyle>;
 }
 
 /**
@@ -45,7 +44,7 @@ interface Props {
  * the learner follows on lichess. Under the choice, what is known of the person
  * chosen, whose account on the other site the same search adds.
  */
-export function ProfileChoice({ onSearch, style }: Props) {
+export function ProfileChoice({ onSearch }: Props) {
   const { profile: chosen, people: known } = useSettings();
   const ctrl = useController();
   const dispatch = useSettingsDispatch();
@@ -95,7 +94,7 @@ export function ProfileChoice({ onSearch, style }: Props) {
     setSearch(what);
   };
   return (
-    <Stack gap="2" style={style}>
+    <Stack gap="2">
       <View style={styles.heading}>
         <Eyebrow style={styles.title} numberOfLines={2}>
           {joining ? `${joining.name}'s ${listed(sitesWithout(joining))} account` : 'Who you play'}
@@ -103,7 +102,7 @@ export function ProfileChoice({ onSearch, style }: Props) {
         <Tip tip="Practise against a lichess or chess.com player: the opponent makes the moves they play.">
           <HeaderButton
             icon={searching ? 'close' : 'search'}
-            iconSize={18}
+            iconSize={SEARCH_ICON}
             style={styles.button}
             accessibilityRole="button"
             accessibilityLabel={
@@ -238,9 +237,17 @@ function Chip({
 
 /** A chip's height and border, and the space between two. */
 const CHIP = { height: 34, border: 1.5, gap: 8 };
+/** The search's icon. */
+const SEARCH_ICON = 18;
 
 const styles = StyleSheet.create({
-  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginVertical: touchOverlap(HEADER_BUTTON_SIZE.narrow),
+    marginRight: iconToEdge(SEARCH_ICON),
+  },
   title: { flexShrink: 1, minWidth: 0 },
   people: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: CHIP.gap },
   chip: {

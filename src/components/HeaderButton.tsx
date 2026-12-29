@@ -4,6 +4,7 @@ import { type StyleProp, StyleSheet, type View, type ViewStyle } from 'react-nat
 
 import { narrowLength, narrowStyles } from '@/theme/narrow';
 import { useNarrowStyles } from '@/theme/Narrow';
+import { negated, touchPadding } from '@/theme/touch';
 import { Icon, type IconName } from '@/components/Icon';
 
 type Props = Base &
@@ -72,6 +73,13 @@ export function HeaderButton({ icon, iconSize, face, checked, style, ...pressabl
 
 /** The button's size, smaller on a narrow page, where the header is slim. */
 export const HEADER_BUTTON_SIZE = narrowLength('header-button-size', 36);
+
+/**
+ * The margin beside a button grown to a finger (`touchTarget`) that puts its
+ * icon, `iconSize` wide, at the edge the text above and below it keeps to.
+ */
+export const iconToEdge = (iconSize: number) =>
+  negated(touchPadding(iconSize, (HEADER_BUTTON_SIZE.wide - iconSize) / 2));
 
 const STYLES = narrowStyles((px) => ({
   button: {

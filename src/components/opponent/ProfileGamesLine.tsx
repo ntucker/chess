@@ -2,7 +2,7 @@ import { useController } from '@data-client/react';
 import { Spinner, Text } from '@reactive/silk-native';
 import { StyleSheet, View } from 'react-native';
 
-import { HeaderButton } from '@/components/HeaderButton';
+import { HeaderButton, iconToEdge } from '@/components/HeaderButton';
 import type { IconName } from '@/components/Icon';
 import { LookupFailure } from '@/components/sites/SiteAnswer';
 import { SiteMark } from '@/components/sites/SiteMark';
@@ -25,7 +25,7 @@ import {
   wantMoreGames,
 } from '@/resources/profiles';
 import { useFontScale } from '@/theme/Narrow';
-import { touchTarget } from '@/theme/touch';
+import { touchOverlap, touchTarget } from '@/theme/touch';
 import { listed, plural } from '@/words';
 
 /**
@@ -155,7 +155,7 @@ function Action({
     <Tip tip={tip} focusable={disabled}>
       <HeaderButton
         icon={icon}
-        iconSize={18}
+        iconSize={ICON}
         accessibilityRole="button"
         accessibilityLabel={label}
         disabled={disabled}
@@ -198,13 +198,22 @@ function gamesTip({ games, complete }: ProfileGames) {
  * less, the buttons go under it. On most phones the panel has just this much beside them.
  */
 const ACCOUNT_WIDTH = 160;
+/** The line's least height. */
+const LINE = 36;
+/** An action's icon. */
+const ICON = 18;
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, minHeight: 36 },
+  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, minHeight: LINE },
   accounts: { flex: 1, minWidth: 0, gap: 6 },
   account: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
   known: { flexShrink: 1 },
-  actions: { flexDirection: 'row', marginLeft: 'auto' },
+  actions: {
+    flexDirection: 'row',
+    marginLeft: 'auto',
+    marginVertical: touchOverlap(LINE),
+    marginRight: iconToEdge(ICON),
+  },
   button: { minWidth: touchTarget, minHeight: touchTarget },
 });

@@ -55,3 +55,11 @@ export function touchLine(lineHeight: number): TextStyle {
 export function negated(length: number): number {
   return WEB ? (`calc(-1 * ${length})` as unknown as number) : -length;
 }
+
+/**
+ * The margin above and below something `content` tall that takes back the room
+ * a finger adds to it (`touchTarget`, `touchPadding`), so what shows is spaced
+ * alike with a mouse and a finger. That room then reaches into the gaps
+ * around it: keep them wide enough that two controls' don't meet.
+ */
+export const touchOverlap = (content: number) => negated(touchPadding(content));
