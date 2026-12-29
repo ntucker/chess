@@ -1,11 +1,13 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { describe, expect, it } from '@jest/globals';
 
 import { chanceText } from '@/analysis/quality';
-import type { SetupMeasure } from '@/lesson/lesson';
-import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixture';
+import {
+  keyAfter,
+  readShippedLesson,
+  readShippedWith,
+  uci,
+  uciLine,
+} from '@/lesson/lesson.fixture';
 import { lessonOpportunities, personAhead } from '@/lesson/opportunities';
 import { type GuideReply, opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
@@ -14,10 +16,6 @@ import { bandShare, personCount } from '@/lesson/share';
 
 import { personLesson } from './lesson';
 import { game } from './profile.fixture';
-
-const NG6_SETUP: SetupMeasure = JSON.parse(
-  readFileSync(join(__dirname, '../lesson/fixtures/italian-ng6-setup.json'), 'utf8'),
-);
 
 const STAFFORD = readShippedLesson('stafford');
 const BAND = 1;
@@ -120,13 +118,11 @@ describe('personLesson', () => {
 
   it('never makes a trap more than certain, where rounded counts sum to more than all games', () => {
     const line = 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 h6 b4 Bb6 b5 Na5 Bxf7+ Kxf7 Nxe5+ Ke7 Ng6+'.split(' ');
-    // A set-up the shipped Italian once measured from 9.Ng6+: its 9...Kf7 counts round to more than all games.
-    const shipped = readShippedLesson('italian');
-    const key = keyAfter(...line);
-    const position = { variation: 'italian', moves: [], setup: NG6_SETUP };
-    const withSetup = { ...shipped, positions: { ...shipped.positions, [key]: position } };
-    const italian = personLesson(withSetup, [game('black', ...line, 'Kf7')]);
-    const { won } = italian.positions[key].setup!;
+    // 9.Ng6+ as the Italian measured it on 2026-12-14, where 9...Kf7's rounded counts sum to
+    // more than all games. Rebuilds now measure this trap from 5.b4.
+    const shipped = readShippedWith('italian', 'italian-ng6.json');
+    const italian = personLesson(shipped, [game('black', ...line, 'Kf7')]);
+    const { won } = italian.positions[keyAfter(...line)].setup!;
     expect(Math.max(...won)).toBe(1);
     expect(Math.min(...won)).toBeGreaterThan(0.99);
   });
