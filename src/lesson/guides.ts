@@ -16,6 +16,7 @@ import {
   homeAt,
   knownPath,
   type LessonIndex,
+  type LoadedLessons,
   namedSince,
   openingAt,
   openingsLesson,
@@ -44,7 +45,7 @@ export interface GameGuides {
   /** `openingsLesson` of the path's side, which speaks where the opening is picked. */
   readonly openings: Lesson;
   /** The lessons loaded, by id: at least those `neededGuides` names, unless a reader does without. */
-  readonly lessons: Readonly<Partial<Record<string, Lesson>>>;
+  readonly lessons: LoadedLessons;
   /** The side's shared file, where `neededGuides` asks for it. */
   readonly shared?: SharedGuides;
   /** The index `path` was found in, which says where a move off it leads. None where the game stays in one guide (`guideAlone`). */

@@ -645,7 +645,7 @@ function findPath<Id extends string>(
 }
 
 /** The lessons loaded, by id. */
-type Loaded = Readonly<Partial<Record<string, Lesson>>>;
+export type LoadedLessons = Readonly<Partial<Record<string, Lesson>>>;
 
 /**
  * `path` with the openings its `lessons` tell, which the index can't: which guide has a position the
@@ -655,7 +655,7 @@ type Loaded = Readonly<Partial<Record<string, Lesson>>>;
 export function knownPath<Id extends string>(
   index: LessonIndex<Id>,
   path: GuidePath<Id>,
-  lessons: Loaded,
+  lessons: LoadedLessons,
 ): GuidePath<Id> {
   const { side, named } = path;
   const steps: PathStep<Id>[] = [];
@@ -671,7 +671,7 @@ function nextStep<Id extends string>(
   side: Color,
   steps: readonly PathStep<Id>[],
   key: PositionKey,
-  lessons: Loaded = {},
+  lessons: LoadedLessons = {},
 ): PathStep<Id> {
   const { moves, ends, picked } = guideTable(index, side);
   const from = steps.at(-1);
@@ -689,7 +689,7 @@ function nextStep<Id extends string>(
   }
   const guides = having ?? ending;
   if (!guides) {
-    const through = guidesThrough(steps);
+    const through = cameThrough(steps);
     const has = (id: Id) => !!lessons[id] && !!entryWithMoves(lessons[id], key);
     const opening = through.find(has) ?? from?.opening;
     return { key, picking: false, guides: through, shared: false, opening };
@@ -706,9 +706,9 @@ function nextStep<Id extends string>(
 }
 
 /** The guides a game that got through `steps` has been in, the latest first. */
-function guidesThrough<Id extends string>(steps: readonly PathStep<Id>[]): readonly Id[] {
+function cameThrough<Id extends string>(steps: readonly PathStep<Id>[]): readonly Id[] {
   const last = steps.at(-1);
-  // A step the table doesn't list has them all already.
+  // A step the table doesn't list, which has no `ends`, holds them all already.
   if (!last || (!last.picking && !last.ends)) return last?.guides ?? [];
   return [...new Set([...steps].reverse().flatMap(({ guides }) => guides))];
 }
@@ -719,7 +719,7 @@ export const stepAfter = <Id extends string>(
   { side, steps }: GuidePath<Id>,
   ply: number,
   key: PositionKey,
-  lessons?: Loaded,
+  lessons?: LoadedLessons,
 ): PathStep<Id> => nextStep(index, side, steps.slice(0, ply + 1), key, lessons);
 
 /** The path of a game of `line` that is all in lesson `id`'s guide, whatever the index says of its positions. */

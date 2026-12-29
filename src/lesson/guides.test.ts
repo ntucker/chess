@@ -302,7 +302,7 @@ function shippedGuides(side: Color, played: readonly Uci[]): GameGuides {
 }
 
 /** `guides` with the lesson of each guide at the position after `ply` moves loaded. */
-const withOthers = (guides: GameGuides, ply: number): GameGuides =>
+const withLessonsAt = (guides: GameGuides, ply: number): GameGuides =>
   withLessons(
     guides,
     guides.path.steps[ply].guides.map((id) => LESSONS[id]),
@@ -428,7 +428,7 @@ describe('the shipped guides', () => {
             }
             // Before the other guides' lessons load, and once they have.
             if (!picking)
-              return [through, withOthers(through, ply)].map((guides) => {
+              return [through, withLessonsAt(through, ply)].map((guides) => {
                 const view = viewOf(guides, played);
                 // A drawn note shows by any order of the moves it was written for that ends as this
                 // one does.
@@ -466,7 +466,7 @@ describe('the shipped guides', () => {
         cleanEndHashes(readShippedLesson(id), keyAfter(...sans, 'd3')),
       );
       const progress = sideMarks({ 'open-game': { seen: [], passed } }, INDEX, 'black');
-      return [through, withOthers(through, line.length)].map((guides) =>
+      return [through, withLessonsAt(through, line.length)].map((guides) =>
         saidAt(viewOf(guides, line), 'black', progress).marks.get('d2d3'),
       );
     };
