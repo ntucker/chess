@@ -5,8 +5,10 @@ import { afterMove, type Color, legalMoves, positionKey, readPositionKey } from 
 import { positionHash } from '@/progress/progress';
 
 import { checkLesson } from './check';
+import { linePlace } from './cleanRun';
 import type { Lesson, PositionKey } from './lesson';
 import {
+  guideMoves,
   keyAfter,
   readShippedLesson,
   SAMPLE,
@@ -493,18 +495,13 @@ describe('lessonIndex', () => {
       guideLesson('bishop', 'white', ['e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Bc5', 'c3', 'd6']),
       // The Giuoco's 5.d3 instead of 5.d4 gets to the Pianissimo's position after 5.c3.
       guideLesson('giuoco', 'white', ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd4']),
-      guideLesson('pianissimo', 'white', [
-        'e4',
-        'e5',
-        'Nf3',
-        'Nc6',
-        'Bc4',
-        'Nf6',
-        'd3',
-        'Bc5',
-        'c3',
-        'd6',
-      ]),
+      guideLesson(
+        'pianissimo',
+        'white',
+        ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'd3', 'Bc5', 'c3', 'd6'],
+        // The Bishop's line ends a move, d3, from this one's position after 5.c3.
+        ['e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'd6', 'd3', 'Nc6', 'c3', 'Nf6'],
+      ),
       ...Object.values(FIXTURE_LESSONS),
     ];
     const index = lessonIndex(lessons);
@@ -540,6 +537,11 @@ describe('lessonIndex', () => {
       expect(guidesWith('moves', 'white', off)).toEqual(['pianissimo']);
     });
 
+    it("lists where a move past one guide's line end gets to another's", () => {
+      const past = keyAfter('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'd6', 'd3');
+      expect(guidesWith('moves', 'white', past)).toEqual(['pianissimo']);
+    });
+
     it("lists where a guide's line ends and another goes on", () => {
       const end = keyAfter('e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6');
       expect(guidesWith('moves', 'white', end)).toEqual(['italian', 'pianissimo']);
@@ -551,20 +553,31 @@ describe('lessonIndex', () => {
     });
 
     it.each(['white', 'black'] as const)(
-      "names %s's guides at each one's position a legal move from another, or none changed",
+      "names %s's guides at each one's position or line end a legal move from another, or none changed",
       (side) => {
         const ofSide = lessons.filter((lesson) => lesson.side === side);
-        const having = (key: PositionKey) =>
-          ofSide.filter((lesson) => lesson.positions[key]?.moves.length).map(({ id }) => id);
+        // The guides with moves at `key`, else those whose line ends there.
+        const guidesAt = (key: PositionKey) => {
+          const having = ofSide.filter(({ positions }) => positions[key]?.moves.length);
+          const there = having.length ? having : ofSide.filter((l) => linePlace(l, key) === 'end');
+          return there.map(({ id }) => id);
+        };
+        const listedAt = (key: PositionKey) => {
+          const having = guidesWith('moves', side, key);
+          return having.length ? having : guidesWith('ends', side, key);
+        };
+        const places = ofSide.flatMap((lesson) =>
+          [...guideMoves(lesson)].flatMap(({ key, next }) => [key, next]),
+        );
         let changed = 0;
-        for (const from of new Set(ofSide.flatMap(({ positions }) => Object.keys(positions)))) {
+        for (const from of new Set(places)) {
           const pos = readPositionKey(from)!;
           for (const move of legalMoves(pos)) {
             const key = positionKey(afterMove(pos, move));
-            const there = having(key);
+            const there = guidesAt(key);
             if (!there.length) continue;
-            const table = guidesWith('moves', side, key);
-            expect(table.length ? table : having(from)).toEqual(there);
+            const table = listedAt(key);
+            expect(table.length ? table : guidesAt(from)).toEqual(there);
             if (table.length) changed++;
           }
         }

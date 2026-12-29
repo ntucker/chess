@@ -97,11 +97,11 @@ export interface IndexEntry extends Pick<Lesson, 'title' | 'side' | 'sources'> {
  * lists, each by its `positionHash`, sorted. The table lists the positions
  * where the guides a game is in can change: those several of the side's
  * guides have moves for, those where the opening is picked, those of `early`,
- * and each one legal move from a guide's position that other guides have moves
- * for than there. A position any lesson of the side lists is in the table, and
- * every guide it concerns lists it, so at one no lesson lists, a game is in the
- * guides it was in a move before. A game that leaves every guide and is back in
- * one a move later joins it only at a position of the table.
+ * and each guide's position or line end one legal move from another with other
+ * guides. A position any lesson of the side lists is in the table, and every
+ * guide it concerns lists it, so at one no lesson lists, a game is in the guides
+ * it was in a move before. A game off every guide, past their line ends too,
+ * joins one again only at a position of the table.
  */
 export interface GuidePlaces {
   /** Those its guide has moves for, if only marked mistakes. */
@@ -223,9 +223,9 @@ function placesOf(
   const early = new Set(earlyPositions(lessons, picking).filter((key) => having.has(key)));
   const table = new Set([...sharedPositions(having, picks), ...early]);
   const joins = new Map(lessons.map((lesson) => [lesson, new Map<string, string>()]));
-  for (const { before, key, after } of guideChanges(having)) {
+  for (const { from, before, key, after } of guideChanges(withLineEnds(lessons, having))) {
     table.add(key);
-    if (early.has(key)) continue;
+    if (early.has(key) || !having.has(from) || !having.has(key)) continue;
     for (const lesson of before)
       if (!after.includes(lesson)) joins.get(lesson)!.set(positionHash(key), after[0].id);
   }
@@ -288,19 +288,38 @@ export function lessonsHaving(
 }
 
 /**
- * Each legal move from a guide's position to one that other guides have moves
- * for (`having`, from `lessonsHaving`): the guides before it, and the position
- * after it with its guides. Any legal move counts, the guide's last on a line
- * or one it doesn't have.
+ * `having` (`lessonsHaving` of `lessons`) and the positions a move of their
+ * guides gets to that none has moves for, each with those whose line ends there.
  */
-function* guideChanges(having: ReadonlyMap<PositionKey, readonly Lesson[]>) {
-  for (const [from, before] of having) {
+function withLineEnds(
+  lessons: readonly Lesson[],
+  having: ReadonlyMap<PositionKey, readonly Lesson[]>,
+): ReadonlyMap<PositionKey, readonly Lesson[]> {
+  const ending = new Map<PositionKey, Set<Lesson>>();
+  for (const lesson of hostsFirst(lessons)) {
+    for (const [key, { moves }] of Object.entries(lesson.positions)) {
+      for (const { uci } of moves) {
+        const end = keyPast(key, uci);
+        if (!having.has(end)) ending.set(end, (ending.get(end) ?? new Set()).add(lesson));
+      }
+    }
+  }
+  return new Map([...having, ...[...ending].map(([key, there]) => [key, [...there]] as const)]);
+}
+
+/**
+ * Each legal move between two positions of `guides` (`withLineEnds`) with other
+ * guides: the position before it and the one after it, each with its guides. Any
+ * legal move counts, the guide's last on a line or one it doesn't have.
+ */
+function* guideChanges(guides: ReadonlyMap<PositionKey, readonly Lesson[]>) {
+  for (const [from, before] of guides) {
     for (const key of nextPositions(from)) {
-      const after = having.get(key);
-      // Both are in `lessonsHaving`'s order.
+      const after = guides.get(key);
+      // Both are in `hostsFirst`'s order.
       const same =
         after?.length === before.length && after.every((lesson, n) => lesson === before[n]);
-      if (after && !same) yield { before, key, after };
+      if (after && !same) yield { from, before, key, after };
     }
   }
 }
