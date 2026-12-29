@@ -214,11 +214,33 @@ export function punishingLoss(
  * the walk never reads.
  */
 function child(node: Node, uci: Uci, reach: number): Node | undefined {
+  const after = positionAfter(node.pos, uci);
+  return after && { ...after, line: [...node.line, uci], reach };
+}
+
+type Position = Pick<Node, 'pos' | 'key'>;
+
+/**
+ * The positions played on from each position, which no walk changes: a walk
+ * plays the same moves again at every step that reads them, a set-up
+ * estimate walks twice (`estimateSetups`), and a host walks again after every
+ * answer, from the same `lastOpening`. They go when that does.
+ */
+const playedFrom = new WeakMap<Chess, Map<Uci, Position | undefined>>();
+
+function positionAfter(from: Chess, uci: Uci): Position | undefined {
+  const played = playedFrom.get(from) ?? new Map<Uci, Position | undefined>();
+  playedFrom.set(from, played);
+  if (!played.has(uci)) played.set(uci, play(from, uci));
+  return played.get(uci);
+}
+
+function play(from: Chess, uci: Uci): Position | undefined {
   const move = parseUci(uci);
-  if (!move || !node.pos.isLegal(move)) return undefined;
-  const pos = node.pos.clone();
+  if (!move || !from.isLegal(move)) return undefined;
+  const pos = from.clone();
   pos.play(move);
-  return { pos, key: positionKey(pos), line: [...node.line, uci], reach };
+  return { pos, key: positionKey(pos) };
 }
 
 /**
@@ -255,10 +277,16 @@ export function walkTo(start: string, line: readonly Uci[]): Node | undefined {
 
 /** Where a finder opens: the node `line` reaches from `start` (`walkTo`), which must be legal. */
 export function openingAt(start: string, line: readonly Uci[]): Node {
+  const from = `${start} ${line.join(' ')}`;
+  if (lastOpening?.from === from) return lastOpening.opening;
   const opening = walkTo(start, line);
-  if (!opening) throw new Error(`The start line isn't legal: ${start} ${line.join(' ')}`);
+  if (!opening) throw new Error(`The start line isn't legal: ${from}`);
+  lastOpening = { from, opening };
   return opening;
 }
+
+/** The last opening asked for, kept so that the next walk from it finds the positions played from it (`playedFrom`). */
+let lastOpening: { readonly from: string; readonly opening: Node } | undefined;
 
 /**
  * The erring side's replies at `node`, `bound` the most games a way in brings

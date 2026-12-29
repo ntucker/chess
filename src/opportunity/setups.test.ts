@@ -1069,6 +1069,7 @@ describe('the best sacrifices as candidates', () => {
       const without = run(0, sketches);
       const tried = run(2, sketches);
       expect(tried.read).toEqual(expect.arrayContaining(without.read));
+      // Here no sacrifice improves a set-up's score, so each stays as it was.
       expect(tried.setups).toEqual(expect.arrayContaining([...without.setups]));
       expect(tried.requests).toEqual([]);
     }

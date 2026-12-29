@@ -103,9 +103,9 @@ export function finalAnalysis(watch: (watcher: Watcher) => unknown): Promise<Fin
 }
 
 /**
- * Tells `watcher` the final analysis a watch that searches nothing answers
- * with, once `answer` settles and never before the caller has the function
- * this returns, which stops watching.
+ * A watch with one `answer`, no engine's search: tells `watcher` once it
+ * settles, never before the caller has the function this returns, which
+ * stops watching.
  */
 export function watchAnswer(answer: Promise<FinalAnalysis>, watcher: Watcher): () => void {
   let watching = true;

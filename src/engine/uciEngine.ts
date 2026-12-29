@@ -116,7 +116,7 @@ export interface WatchOptions {
    * position too. Each must be legal there, since the engine skips one that
    * isn't and the search then never prints a whole depth. Where there are
    * none, the engine would look at every move, so the watcher is told a final
-   * analysis with no line instead, and the running search goes on.
+   * analysis with no line instead, and no other watcher's search stops.
    */
   readonly only?: readonly string[];
 }
