@@ -12,12 +12,10 @@
  * in scripts/import-study/answers/<name>-explain.jsonl, committed like the
  * converter's, so an import has the notes too.
  */
-import type { Color } from 'chessops/types';
-
 import type { Lesson, LessonMove, Note, PositionKey, Uci } from '@/lesson/lesson';
 
-import { answerSchema, asAnswer, type Answer } from '../convert/answer';
-import { modelRunner, MODELS, type Ask } from '../convert/ask';
+import { answerShape, type Answer } from '../convert/answer';
+import { modelRunner, MODELS, type Ask, type Run } from '../convert/ask';
 import { IDEA_WRITERS } from '../convert/writers';
 import type { Evaluate } from '../engineCheck';
 import { topReasons } from '../report';
@@ -30,23 +28,18 @@ import { explainedCounts, unexplainedMoves, type Counts } from './unexplained';
 /** Book moves per request: fewer than comments, since each needs a fresh look at its board. */
 const BATCH = 10;
 
-/** The model runner for this step, keeping its answers in `cacheFile`. */
-export function explainCli(options: {
-  readonly learner: Color;
-  readonly cacheFile: string;
-  readonly callModel: boolean;
-}) {
-  return modelRunner<BookMove, Answer>({
-    ...options,
-    answer: { schema: answerSchema({ about: ['move'] }), read: asAnswer },
-    prompt: EXPLAIN,
-    keyOf: itemKey,
-    writers: IDEA_WRITERS,
-    keeps: stillExplains,
-    batch: BATCH,
+/** The model runner for this step: one run's, with its answers in the run's file. */
+export const explainRunner = (run: Run) =>
+  modelRunner<BookMove, Answer>({
+    ...run,
     step: 'explain',
+    prompt: EXPLAIN,
+    answer: answerShape({ about: ['move'] }),
+    keyOf: itemKey,
+    keeps: stillExplains,
+    writers: IDEA_WRITERS,
+    batch: BATCH,
   });
-}
 
 /** Words that tie a note to the moves before it, which may be others now: "steps back again". */
 const LEANS_ON_LINE = /\b(?:again|still)\b/i;

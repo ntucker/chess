@@ -20,6 +20,10 @@ const GIVE_UP_AFTER = 3;
 /** Each writer's failures since it last answered in this run. */
 const failures = new WeakMap<AiWriter, number>();
 
+/** The command line that reaches `model`: Claude's for its own models, Codex's for the rest. */
+const commandLineOf = (model: AiWriter['model']) =>
+  model.startsWith('claude-') ? claudeJson : codexJson;
+
 /** What is asked about, or answered. */
 interface Identified {
   readonly id: string;
@@ -59,8 +63,13 @@ export async function askWriters<T extends Identified, A extends Identified>(
     const next = writers.at(i + 1);
     if (next && (failures.get(writer) ?? 0) >= GIVE_UP_AFTER) continue;
     try {
-      const askModel = model.startsWith('claude-') ? claudeJson : codexJson;
-      const { output, cost } = await askModel(model, system, JSON.stringify(left), schema, effort);
+      const { output, cost } = await commandLineOf(model)(
+        model,
+        system,
+        JSON.stringify(left),
+        schema,
+        effort,
+      );
       const asked = new Set(left.map(({ id }) => id));
       const answers = read(output).filter(({ id }) => asked.has(id));
       if (answers.length === 0) throw new Error('its reply answers nothing it was asked');

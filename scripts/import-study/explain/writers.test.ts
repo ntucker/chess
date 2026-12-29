@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { claudeJson } from '../convert/claude';
 import { codexJson } from '../convert/codex';
 import { MODELS } from '../convert/ask';
-import { explainCli } from '.';
+import { explainRunner } from '.';
 import type { BookMove } from './items';
 
 jest.mock('../convert/claude');
@@ -31,9 +31,9 @@ it('asks the next writer about a move whose note Codex placed elsewhere, not one
   const log = jest.spyOn(console, 'log').mockImplementation(() => {});
   const dir = mkdtempSync(join(tmpdir(), 'explain-'));
   try {
-    const cli = explainCli({ learner: 'black', cacheFile: join(dir, 'a.jsonl'), callModel: true });
+    const run = { learner: 'black' as const, cacheFile: join(dir, 'a.jsonl'), callModel: true };
     const moves = ['good', 'misplaced', 'unsure'].map((id) => ({ id, move: id }) as BookMove);
-    const answers = await cli.ask(MODELS.explain, moves);
+    const answers = await explainRunner(run).ask(MODELS.explain, moves);
     expect([...answers].map(([id, { model, notes }]) => [id, model, notes.length])).toEqual([
       ['good', 'gpt-6.3-astra', 1],
       ['unsure', 'gpt-6.3-astra', 0],

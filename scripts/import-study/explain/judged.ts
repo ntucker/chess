@@ -1,6 +1,6 @@
 import type { AiModel, AiWriter } from '@/lesson/lesson';
 
-import type { Answer } from '../convert/answer';
+import { writerOf, type Answer } from '../convert/answer';
 import type { Ask } from '../convert/ask';
 
 /** A note or name the app refused, and why: what a retry is told. */
@@ -11,10 +11,6 @@ export interface Refusal {
 
 /** An item as asked again, with what was refused and why. */
 type Retried<T> = T & { readonly refused?: readonly Refusal[] };
-
-/** Who wrote `answer`, which `model` was asked for. */
-const writerOf = ({ model, effort }: Answer, asked: AiModel): AiWriter =>
-  model ? { model, effort } : { model: asked };
 
 /**
  * The answers `model` is asked for about `items`, each judged by `judge` as

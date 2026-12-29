@@ -12,7 +12,7 @@ import type { Answer, AnswerIdea } from '../convert/answer';
 import { MODELS, type Ask } from '../convert/ask';
 import { at, testLesson } from '../fixture';
 import { writeLines } from '../jsonLines';
-import { explainBookMoves, explainCli, withoutIdeas } from '.';
+import { explainBookMoves, explainRunner, withoutIdeas } from '.';
 import { bookMoveItems, itemKey, type BookMove } from './items';
 import { explainedNote } from './notes';
 import { REFUSED } from './prompt';
@@ -62,7 +62,7 @@ const CONTROLS: AnswerIdea = {
   targets: ['c4', 'e4'],
 };
 
-describe('explainCli', () => {
+describe('explainRunner', () => {
   it('keeps the note of a move when the guide changes around it, unless it leans on the line', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'explain-'));
     try {
@@ -76,7 +76,7 @@ describe('explainCli', () => {
         cacheFile,
         rows.map((row) => JSON.stringify(row)),
       );
-      const { ask } = explainCli({ learner: 'black', cacheFile, callModel: false });
+      const { ask } = explainRunner({ learner: 'black', cacheFile, callModel: false });
       expect([...(await ask(MODELS.explain, items)).keys()]).toEqual([items[0].id]);
     } finally {
       rmSync(dir, { recursive: true, force: true });

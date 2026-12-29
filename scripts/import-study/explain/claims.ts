@@ -18,8 +18,8 @@ import { noteTextProblem } from '@/lesson/check';
 import type { AiWriter, Idea, Lesson, Note, PositionKey, Uci } from '@/lesson/lesson';
 
 import { hash } from '../board';
-import type { Answer } from '../convert/answer';
-import { modelRunner, MODELS, type Ask } from '../convert/ask';
+import { answerShape, type Answer } from '../convert/answer';
+import { modelRunner, MODELS, type Ask, type Run } from '../convert/ask';
 import { san } from '../lessonWalk';
 import type { Explorer } from '../popularity';
 import { judgedAnswers, type Refusal } from './judged';
@@ -43,21 +43,17 @@ export interface ClaimItem {
   readonly refused?: readonly Refusal[];
 }
 
-/** The model runner for this step, keeping its answers in `cacheFile`. */
-export function claimsCli(options: {
-  readonly learner: Color;
-  readonly cacheFile: string;
-  readonly callModel: boolean;
-}) {
-  return modelRunner<ClaimItem>({
-    ...options,
+/** The model runner for this step: one run's, with its answers in the run's file. */
+export const claimsRunner = (run: Run) =>
+  modelRunner<ClaimItem, Answer>({
+    ...run,
+    step: 'play claims',
     prompt: PLAY_CLAIMS,
+    answer: answerShape(),
     // The model sees no board, so its answer holds wherever the note is.
     keyOf: ({ id: _id, ...note }) => note,
     writers: [WRITER],
-    step: 'play claims',
   });
-}
 
 export interface ClaimsReport {
   /** Notes saying how often a move is played. */

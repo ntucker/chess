@@ -9,8 +9,6 @@
  * Its answers are kept in scripts/import-study/answers/<name>-setups.jsonl,
  * so an import has them too.
  */
-import type { Color } from 'chessops/types';
-
 import { percent } from '@/analysis/quality';
 import { numberedLine, playLine } from '@/game/replay';
 import { setupNameProblem } from '@/lesson/check';
@@ -23,8 +21,8 @@ import {
 } from '@/lesson/opportunityGuide';
 import { RATING_BANDS } from '@/lichess/explorer';
 
-import { answerSchema, asAnswer, type Answer } from '../convert/answer';
-import { modelRunner, MODELS, type Ask } from '../convert/ask';
+import { answerShape, type Answer } from '../convert/answer';
+import { modelRunner, MODELS, type Ask, type Run } from '../convert/ask';
 import { IDEA_WRITERS } from '../convert/writers';
 import { boardFields, hash, type BoardFields } from '../board';
 import { FIND_BAND } from '../finderHost';
@@ -71,26 +69,16 @@ export interface SetupAnswer extends Answer {
   readonly name: string;
 }
 
-const asSetupAnswer = (value: unknown): SetupAnswer | undefined => {
-  const answer = asAnswer(value) as SetupAnswer | undefined;
-  return typeof answer?.name === 'string' ? answer : undefined;
-};
-
-/** The model runner for set-ups, keeping its answers in `cacheFile`. */
-export function setupCli(options: {
-  readonly learner: Color;
-  readonly cacheFile: string;
-  readonly callModel: boolean;
-}) {
-  return modelRunner<SetupItem, SetupAnswer>({
-    ...options,
-    answer: { schema: answerSchema({ about: ['move'], named: ['name'] }), read: asSetupAnswer },
+/** The model runner for set-ups: one run's, with its answers in the run's file. */
+export const setupRunner = (run: Run) =>
+  modelRunner<SetupItem, SetupAnswer>({
+    ...run,
+    step: 'set-ups',
     prompt: SETUP_EXPLAIN,
+    answer: answerShape({ about: ['move'], named: ['name'] }),
     writers: IDEA_WRITERS,
     batch: BATCH,
-    step: 'set-ups',
   });
-}
 
 /** What the model's answer for a set-up gives once judged: what passed, and what was refused. */
 export interface NamedSetup {

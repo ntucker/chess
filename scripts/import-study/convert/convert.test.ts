@@ -35,7 +35,7 @@ function fakeAsk(answers: Answers, reworded: Answers = {}) {
   const refused: (readonly string[] | undefined)[] = [];
   const addenda: (string | undefined)[] = [];
   const seen: Comment[] = [];
-  const ask: Ask = async (model, comments, addendum) => {
+  const ask: Ask<Comment> = async (model, comments, addendum) => {
     asked.push([model, comments.map((comment) => comment.move)]);
     refused.push(...comments.map((comment) => comment.refusedText));
     addenda.push(addendum);

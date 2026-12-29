@@ -93,7 +93,7 @@
  *
  * only rewords, in an existing lesson file, the notes whose claim about how
  * often a move is played the store's counts contradict (./explain/claims):
- * the last part of `--ideas` alone.
+ * what `--ideas` does first and last, alone.
  *
  *   yarn import-study --compact
  *
@@ -132,13 +132,13 @@ import { maiaForBand } from '@/maia/ratings';
 import { APP_SEARCH } from '@/stockfish/engine';
 
 import { countIn, readCommand, runScript, UsageError } from './cli';
-import { convertChapters, convertReport } from './convert';
-import { modelRunner } from './convert/ask';
+import { convertChapters, convertReport, convertRunner } from './convert';
+import type { Ask, Run } from './convert/ask';
 import { withoutEmptyVariations } from './emptyVariations';
 import { engineCheck, ENGINES_OWN, fillBook, type Evaluate } from './engineCheck';
-import { explainBookMoves, explainCli, explainReport, withoutIdeas } from './explain';
-import { claimsCli, claimsReport, correctPlayClaims } from './explain/claims';
-import { explainSetups, setupCli, setupsReport } from './explain/setups';
+import { explainBookMoves, explainReport, explainRunner, withoutIdeas } from './explain';
+import { claimsReport, claimsRunner, correctPlayClaims, type ClaimItem } from './explain/claims';
+import { explainSetups, setupRunner, setupsReport } from './explain/setups';
 import { extractChapter } from './extract';
 import { lessonJson } from './lessonJson';
 import { sans } from './lessonWalk';
@@ -234,7 +234,7 @@ async function main() {
       rest,
     ).names;
     if (!name) throw new UsageError(USAGE);
-    await convertedGuides(STUDIES[name], true);
+    await convertedGuides(STUDIES[name], { callModel: true });
     return;
   }
   if (first === '--ideas') {
@@ -246,7 +246,7 @@ async function main() {
         withoutIdeas(readLessonFile(file)),
         stockfish.evaluate,
         lichessExplorer({ asks: 'none' }),
-        true,
+        { callModel: true },
       );
       writeLesson(file, checked(written.lesson));
       written.saveUsed();
@@ -259,10 +259,10 @@ async function main() {
     const [file] = readCommand({ usage: USAGE, names: 1, flags: {} }, rest).names;
     if (!file) throw new UsageError(USAGE);
     const lesson = readLessonFile(file);
-    const claims = claimsFor(lesson, true);
+    const claims = claimsRunner(runOf(lesson, '-claims', { callModel: true }));
     writeLesson(
       file,
-      checked(await withPlayClaims(lesson, lichessExplorer({ asks: 'none' }), claims)),
+      checked(await withPlayClaims(lesson, lichessExplorer({ asks: 'none' }), claims.ask)),
     );
     return;
   }
@@ -401,7 +401,7 @@ async function buildWithEngines(
   { counting, explorer }: BuildOptions,
   engines: { stop(): void }[],
 ) {
-  const { info, chapters, extracted } = await convertedGuides(study, false);
+  const { info, chapters, extracted } = await convertedGuides(study, { callModel: false });
   const chapterName: ChapterName = (title, chapter) => {
     const from = study.from[chapter.source ?? 0];
     // A Wikibooks chapter is titled with its variation's name, the opening's own untitled.
@@ -526,7 +526,7 @@ async function buildWithEngines(
       `book filled past the finds and set-ups: ${pastReplies.report.filled.length} moves picked, ${pastReplies.report.ended.length} lines ended`,
     );
   }
-  ({ lesson } = await withIdeas(lesson, stockfish.evaluate, explorer, false));
+  ({ lesson } = await withIdeas(lesson, stockfish.evaluate, explorer, { callModel: false }));
   const named = withoutEmptyVariations(lesson);
   lesson = named.lesson;
   console.log(`variations dropped for naming no position: ${named.dropped.join(', ') || 'none'}`);
@@ -539,10 +539,10 @@ async function buildWithEngines(
 
 /**
  * The chapters of `study`'s sources and what they say, their comments rewritten
- * by AI: with the answers `answers/` holds for the lesson, and where that lacks them and
- * `callModel`, by asking.
+ * by AI: with the answers `answers/` holds for the lesson, and where it lacks
+ * them and `asking` calls the model, with new ones.
  */
-async function convertedGuides(study: (typeof STUDIES)[string], callModel: boolean) {
+async function convertedGuides(study: (typeof STUDIES)[string], asking: Asking) {
   const info = lessonInfo(study);
   const chapters: Chapter[] = [];
   for (const [source, from] of study.from.entries()) {
@@ -562,17 +562,13 @@ async function convertedGuides(study: (typeof STUDIES)[string], callModel: boole
       })),
     );
   }
-  const converter = modelRunner({
-    learner: info.side,
-    cacheFile: answersPath(info.id),
-    callModel,
-  });
+  const converter = convertRunner(runOf(info, '', asking));
   const conversion = await convertChapters(
     chapters.map((chapter) => extractChapter(chapter, info.side)),
     converter.ask,
   );
   console.log(convertReport(conversion.report));
-  if (!callModel && conversion.report.unconverted > 0)
+  if (!asking.callModel && conversion.report.unconverted > 0)
     console.log(`to have them converted, first run: yarn import-study --comments ${info.id}`);
   converter.saveUsed();
   return { info, chapters, extracted: conversion.extracted };
@@ -636,8 +632,19 @@ async function checkTraps(
  * model's conversions, `-explain`, `-setups` and `-claims` the other steps'
  * answers, so a rerun rebuilds the same lesson file.
  */
-const answersPath = (lessonId: string, step: '' | '-explain' | '-setups' | '-claims' = '') =>
+const answersPath = (lessonId: string, step: AnswersOf) =>
   join(ROOT, `scripts/import-study/answers/${lessonId}${step}.jsonl`);
+type AnswersOf = '' | '-explain' | '-setups' | '-claims';
+
+/** Whether a command asks AI for what the answers files lack: only `--comments`, `--ideas` and `--claims` do. */
+type Asking = Pick<Run, 'callModel'>;
+
+/** This run of one model step on `lesson`: with its answers file for the step. */
+const runOf = (
+  { id, side }: Pick<Lesson, 'id' | 'side'>,
+  step: AnswersOf,
+  { callModel }: Asking,
+): Run => ({ learner: side, cacheFile: answersPath(id, step), callModel });
 
 /**
  * `lesson`, which has only its guides' notes, with what AI writes in a finished
@@ -647,21 +654,20 @@ const answersPath = (lessonId: string, step: '' | '-explain' | '-setups' | '-cla
  * the ideas are asked beside the notes the lesson file shows, and `--ideas`
  * asks what an import does. Throws after a step that leaves questions
  * unanswered: written without them, the lesson would lose notes it has, and
- * the next step would ask beside notes a later run changes. `saveUsed` drops the answers for ideas the lesson
- * no longer has; not those for claims, since a note reworded before doesn't
- * ask for its answer again.
+ * the next step would ask beside notes a later run changes. `saveUsed` drops
+ * the answers for ideas the lesson no longer has; not those for claims, since
+ * a note reworded before doesn't ask for its answer again.
  */
 async function withIdeas(
   lesson: Lesson,
   evaluate: Evaluate,
   explorer: LichessExplorer,
-  callModel: boolean,
+  asking: Asking,
 ) {
-  const options = { learner: lesson.side, callModel };
-  const claims = claimsFor(lesson, callModel);
-  const explainer = explainCli({ ...options, cacheFile: answersPath(lesson.id, '-explain') });
-  const setupNamer = setupCli({ ...options, cacheFile: answersPath(lesson.id, '-setups') });
-  const guides = await withPlayClaims(lesson, explorer, claims);
+  const claims = claimsRunner(runOf(lesson, '-claims', asking));
+  const explainer = explainRunner(runOf(lesson, '-explain', asking));
+  const setupNamer = setupRunner(runOf(lesson, '-setups', asking));
+  const guides = await withPlayClaims(lesson, explorer, claims.ask);
   refuseUnanswered(claims);
   const explained = await explainBookMoves(guides, explainer.ask, evaluate);
   console.log(explainReport(explained.report));
@@ -670,7 +676,7 @@ async function withIdeas(
   const named = await explainSetups(explained.lesson, setupNamer.ask);
   console.log(setupsReport(named.report));
   refuseUnanswered(setupNamer);
-  const written = await withPlayClaims(named.lesson, explorer, claims);
+  const written = await withPlayClaims(named.lesson, explorer, claims.ask);
   refuseUnanswered(claims);
   return {
     lesson: written,
@@ -690,17 +696,9 @@ function refuseUnanswered(runner: { unanswered(): number }) {
     );
 }
 
-/** The model runner that rewords `lesson`'s notes over a wrong play claim. */
-const claimsFor = ({ id, side }: Lesson, callModel: boolean) =>
-  claimsCli({ learner: side, cacheFile: answersPath(id, '-claims'), callModel });
-
-/** `lesson` with the notes whose claims about how often a move is played `explorer` contradicts reworded by `claims`. */
-async function withPlayClaims(
-  lesson: Lesson,
-  explorer: LichessExplorer,
-  claims: ReturnType<typeof claimsFor>,
-) {
-  const corrected = await correctPlayClaims(lesson, claims.ask, explorer.prefetch);
+/** `lesson` with the notes whose claims about how often a move is played `explorer` contradicts reworded, as `ask` answers. */
+async function withPlayClaims(lesson: Lesson, explorer: LichessExplorer, ask: Ask<ClaimItem>) {
+  const corrected = await correctPlayClaims(lesson, ask, explorer.prefetch);
   console.log(claimsReport(corrected.report));
   return corrected.lesson;
 }

@@ -15,10 +15,7 @@ import type { AiModel, AiWriter } from '@/lesson/lesson';
 
 import { answersFile } from '../jsonLines';
 
-import { answerSchema, asAnswer, replySchema, type Answer } from './answer';
-import type { Comment } from './comments';
-import { PROMPT } from './prompt';
-import { fits, type Schema } from './schema';
+import { writtenBy, type Answer, type AnswerShape } from './answer';
 import { askWriters } from './writers';
 
 /**
@@ -34,36 +31,38 @@ export const MODELS = {
 } as const satisfies Record<string, AiModel>;
 
 /**
- * Answers for `items` (comments, unless the runner was made for others) by id; an
- * item left out could not be answered this time. `addendum` goes after the
- * prompt, for a retry that needs more instructions (`REWORD`); without one,
- * the cache keys are the same as before addenda existed, so stored answers
- * still match.
+ * Answers for `items` by id; an item left out could not be answered this
+ * time. `addendum` goes after the prompt, for a retry that needs more
+ * instructions (`REWORD`); without one, the cache keys are the same as before
+ * addenda existed, so stored answers still match.
  */
-export type Ask<T = Comment, A extends Answer = Answer> = (
+export type Ask<T, A extends Answer = Answer> = (
   model: AiModel,
   items: readonly T[],
   addendum?: string,
 ) => Promise<Map<string, A>>;
 
-/** Comments per request by default: enough to share the prompt, few enough to answer carefully. */
+/** Items per request unless a step sets its own: enough to share the prompt, few enough to answer carefully. */
 const BATCH = 20;
 /** Requests at once. */
 export const PARALLEL = 4;
 
-/** What the model answers with for each item: a JSON Schema, and a reader that refuses anything else. */
-export interface AnswerShape<A extends Answer> {
-  readonly schema: Schema;
-  readonly read: (value: unknown) => A | undefined;
+/** What one run of a step sets; the rest is the step's own (`Step`). */
+export interface Run {
+  readonly learner: Color;
+  /** The lesson's answers file for the step (JSON lines), committed beside the importer. */
+  readonly cacheFile: string;
+  /** False answers only from the file and calls no model: other items stay unanswered. */
+  readonly callModel: boolean;
 }
 
-/** The converter's answers: notes for each item. */
-const NOTES: AnswerShape<Answer> = { schema: answerSchema(), read: asAnswer };
-
-interface Options<T, A extends Answer = Answer> {
-  readonly learner: Color;
-  /** The system prompt, with {LEARNER} and {OPPONENT} for the sides; the comment converter's by default. */
-  readonly prompt?: string;
+/** What a step asks, of whom, and which stored answers it takes. */
+interface Step<T, A extends Answer> {
+  /** Its name in log lines. */
+  readonly step: string;
+  /** The system prompt, with {LEARNER} and {OPPONENT} for the sides. */
+  readonly prompt: string;
+  readonly answer: AnswerShape<A>;
   /**
    * What an answer is stored by, besides the model and the prompt: the whole
    * item by default, so an answer is asked again when anything in it changes.
@@ -83,12 +82,6 @@ interface Options<T, A extends Answer = Answer> {
   readonly writers?: readonly AiWriter[];
   /** Items per request. */
   readonly batch?: number;
-  /** The step's name in log lines. */
-  readonly step?: string;
-  /** The study's answers file (JSON lines), committed beside the importer. */
-  readonly cacheFile: string;
-  /** False answers only from the file and calls no model: other items stay unanswered. */
-  readonly callModel?: boolean;
   readonly log?: (message: string) => void;
 }
 
@@ -104,75 +97,66 @@ export interface ModelRunner<T, A extends Answer = Answer> {
   readonly saveUsed: () => void;
 }
 
-/** The converter's notes (`answerSchema`, `asAnswer`) unless the options give another `answer` shape. */
-export function modelRunner<T extends { readonly id: string } = Comment>(
-  options: Options<T>,
-): ModelRunner<T>;
-export function modelRunner<T extends { readonly id: string }, A extends Answer>(
-  options: Options<T, A> & { readonly answer: AnswerShape<A> },
-): ModelRunner<T, A>;
+/** A step's runner for one run: it answers from the run's file, and asks the model for the rest where the run calls it. */
 export function modelRunner<T extends { readonly id: string }, A extends Answer>({
   learner,
-  answer: shape = NOTES as AnswerShape<A>,
-  prompt: template = PROMPT,
+  cacheFile,
+  callModel,
+  step,
+  prompt: template,
+  answer: shape,
   keyOf: itemKey = (item) => item,
   keeps = () => false,
   writers,
   batch = BATCH,
-  step = 'convert',
-  cacheFile,
-  callModel = true,
   log = console.log,
-}: Options<T, A> & { readonly answer?: AnswerShape<A> }): ModelRunner<T, A> {
+}: Run & Step<T, A>): ModelRunner<T, A> {
   const prompt = template
     .replaceAll('{LEARNER}', colorName(learner))
     .replaceAll('{OPPONENT}', colorName(opposite(learner)));
   const cache = answersFile<{ key: string; answer: A }>(
     cacheFile,
     (row) => row.key,
-    (row) => shape.read(row.answer) !== undefined,
+    (row) => shape.stored(row.answer),
   );
-  const keyOf = (model: AiModel, system: string, item: T) =>
-    createHash('sha256')
-      .update(JSON.stringify([model, system, itemKey(item)]))
-      .digest('hex');
-
-  /** What the file holds, by the id of the item each answer was for. */
+  /** What the file held at the start, by the id of the item each answer was for. */
   const byItem = Map.groupBy(cache.rows(), ({ answer }) => answer.id);
+  /** `answer` as `item`'s: one that items share by key was stored with another's id. */
+  const answerFor = (item: T, answer: A): A => ({ ...answer, id: item.id });
 
-  const schema = replySchema(shape.schema);
-  /** The answers in a reply, without any that breaks the schema: a stored one would break every later run. */
-  const read = (output: unknown) => {
-    const { comments = [] } = (output ?? {}) as { comments?: unknown[] };
-    return comments.flatMap((each) => (fits(shape.schema, each) && shape.read(each)) || []);
+  /**
+   * What the file answers of `items`, each stored by `keyOf`: the answer under
+   * an item's key, else one for an earlier version of it that still holds
+   * (`keeps`; `kept` counts them). `missing` has the others by key: ones that
+   * share a key share an answer, so one is asked.
+   */
+  const fromFile = (items: readonly T[], keyOf: (item: T) => string) => {
+    const answers = new Map<string, A>();
+    const missing = new Map<string, T[]>();
+    let kept = 0;
+    for (const item of items) {
+      const key = keyOf(item);
+      const own = cache.get(key);
+      const earlier = own ? undefined : byItem.get(item.id)?.find((row) => keeps(row.answer, item));
+      // Read by its key, which marks it used.
+      const row = own ?? (earlier && cache.get(earlier.key));
+      if (!row) {
+        missing.set(key, [...(missing.get(key) ?? []), item]);
+        continue;
+      }
+      if (!own) kept++;
+      answers.set(item.id, answerFor(item, row.answer));
+    }
+    return { answers, missing, kept };
   };
 
   /** The keys the model was asked about. */
   const questions = new Set<string>();
   const ask: Ask<T, A> = async (model, items, addendum = '') => {
     const system = prompt + addendum;
-    const asked = writers ?? [{ model }];
-    const answers = new Map<string, A>();
-    const keys = new Map(items.map((item) => [item.id, keyOf(model, system, item)]));
-    /** The items the file doesn't answer, by key: ones that share a key share an answer, so one is asked. */
-    const asking = new Map<string, T[]>();
-    const answerFromFile = (item: T, key = keys.get(item.id)!) => {
-      const answer = cache.get(key)?.answer;
-      if (answer) answers.set(item.id, { ...answer, id: item.id });
-      return answer !== undefined;
-    };
-    let kept = 0;
-    for (const item of items) {
-      if (answerFromFile(item)) continue;
-      const earlier = byItem.get(item.id)?.find(({ answer }) => keeps(answer, item));
-      if (earlier) {
-        answerFromFile(item, earlier.key);
-        kept++;
-        continue;
-      }
-      const key = keys.get(item.id)!;
-      asking.set(key, [...(asking.get(key) ?? []), item]);
-    }
+    const { answers, missing, kept } = fromFile(items, (item) =>
+      answerKey(model, system, itemKey(item)),
+    );
     const found = `${answers.size} answered from ${cacheFile}${kept ? ` (${kept} kept from before the lesson changed around them)` : ''}`;
     if (!callModel) {
       log(
@@ -180,16 +164,20 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
       );
       return answers;
     }
-    for (const key of asking.keys()) questions.add(key);
-    const first = [...asking.values()].map(([item]) => item);
+    for (const key of missing.keys()) questions.add(key);
+    const asked = writers ?? [{ model }];
+    /** The item asked about for each key, and that key by its id. */
+    const first = [...missing.values()].map(([item]) => item);
+    const keyOfAsked = new Map([...missing].map(([key, [item]]) => [item.id, key]));
     const batches = chunks(first, batch);
     log(
       `${step}: ${found}, asking ${asked.map((writer) => writer.model).join(', else ')} about ${first.length} in ${batches.length} requests`,
     );
+    const question = { system, schema: shape.reply, read: shape.inReply };
     let done = 0;
     let cost = 0;
     await pool(batches, PARALLEL, async (group) => {
-      const written = await askWriters(asked, group, { system, schema, read }, (message) =>
+      const written = await askWriters(asked, group, question, (message) =>
         log(`${step}: ${message}`),
       ).catch((error: unknown) => {
         log(
@@ -200,9 +188,11 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
       for (const { writer, answers: given, cost: spent } of written) {
         cost += spent;
         for (const answer of given) {
-          const key = keys.get(answer.id)!;
-          cache.add({ key, answer: writers ? { ...answer, ...writer } : answer });
-          for (const item of asking.get(key)!) answerFromFile(item);
+          const key = keyOfAsked.get(answer.id)!;
+          // Only a step with writers of its own names them: the model asked is in the key.
+          const stored = writers ? writtenBy(answer, writer) : answer;
+          cache.add({ key, answer: stored });
+          for (const item of missing.get(key)!) answers.set(item.id, answerFor(item, stored));
         }
       }
       log(
@@ -218,6 +208,12 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
   };
   return { ask, unanswered, saveUsed };
 }
+
+/** What an answer is stored by: the model asked, the whole system prompt, and what `keyOf` gives for its item. */
+const answerKey = (model: AiModel, system: string, item: unknown) =>
+  createHash('sha256')
+    .update(JSON.stringify([model, system, item]))
+    .digest('hex');
 
 export function chunks<T>(items: readonly T[], size: number): T[][] {
   const out: T[][] = [];
