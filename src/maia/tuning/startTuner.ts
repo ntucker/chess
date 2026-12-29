@@ -1,3 +1,4 @@
+import { startScript } from '../scriptWorker';
 import type { TunerRequest, TunerResponse } from './tuner.worker';
 
 /** How a tuning goes: `done` from 0 to 1, then the tuned network's .bin file, or why it failed. */
@@ -9,21 +10,15 @@ export interface TunerEvents {
 
 /**
  * Tunes a network in a Web Worker of its own, from `script`, the text of
- * assets/maia/tuner.js.txt, and returns how to stop it. A Blob, since
- * Android's web view, where this runs too, can't start a worker from the app's
- * files. It may only use the DOM.
+ * assets/maia/tuner.js.txt, and returns how to stop it. It may only use the
+ * DOM, since it runs in Android's web view too.
  */
 export function startTuner(
   script: string,
   request: TunerRequest,
   { onProgress, onTuned, onError }: TunerEvents,
 ): () => void {
-  const address = URL.createObjectURL(new Blob([script], { type: 'text/javascript' }));
-  const worker = new Worker(address);
-  const stop = () => {
-    worker.terminate();
-    URL.revokeObjectURL(address);
-  };
+  const { worker, stop } = startScript(script);
   worker.onmessage = ({ data }: MessageEvent<TunerResponse>) => {
     if ('done' in data) return onProgress(data.done);
     stop();

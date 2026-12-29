@@ -1,6 +1,6 @@
-import { INPUT_PLANES } from '../network';
+import { INPUT_PLANES, pad, PADDED } from '../network';
 
-/** What the WebAssembly of scripts/tuner/gradient.c exports. */
+/** What the WebAssembly of scripts/maia/gradient.c exports. */
 interface GradientExports {
   readonly memory: WebAssembly.Memory;
   weightsAt(): number;
@@ -31,19 +31,13 @@ export async function startGradient(wasm: BufferSource): Promise<GradientNetwork
   const c = instance.exports as unknown as GradientExports;
   const { buffer } = c.memory;
   const count = c.weightCount();
-  // The board's planes lie there on 10x10 grids, with a border that stays 0.
-  const grids = new Float32Array(buffer, c.planesAt(), INPUT_PLANES * 100);
+  const planesIn = new Float32Array(buffer, c.planesAt(), INPUT_PLANES * PADDED);
   const slotsIn = new Int32Array(buffer, c.slotsAt());
   return {
     weights: new Float32Array(buffer, c.weightsAt(), count),
     gradient: new Float32Array(buffer, c.gradientAt(), count),
     learn(planes, slots) {
-      for (let plane = 0; plane < INPUT_PLANES; plane++) {
-        for (let y = 0; y < 8; y++) {
-          const from = plane * 64 + y * 8;
-          grids.set(planes.subarray(from, from + 8), plane * 100 + (y + 1) * 10 + 1);
-        }
-      }
+      planesIn.set(pad(planes, INPUT_PLANES));
       slotsIn.set(slots);
       return c.learn(slots.length);
     },

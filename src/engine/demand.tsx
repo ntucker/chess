@@ -22,8 +22,8 @@ import { useSettings } from '@/settings/SettingsProvider';
 export const KEEP_MS = 60_000;
 
 /**
- * The engines that run in a host, whether they evaluate or play. Maia needs
- * none: it starts with its first question (`src/maia/`).
+ * The engines that run here, whether they evaluate or play. Maia starts with
+ * its first question, in a host of its own (`NetworkHost` in `src/maia/`).
  */
 type HostedEngine = Exclude<EvaluationEngine | OpponentEngine['engine'], 'maia'>;
 

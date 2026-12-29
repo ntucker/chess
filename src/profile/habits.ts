@@ -19,7 +19,7 @@ import { isObject, parseStoredObject } from '@/context/storage';
 import { type Color, COLORS } from '@/game/replay';
 import { cached, joined, latest } from '@/lesson/cache';
 import type { Uci } from '@/lesson/lesson';
-import type { Expectation } from '@/maia/engine';
+import type { Expectation } from '@/maia/maia';
 import { FINGERPRINT, FINGERPRINT_VERSION, softmax } from '@/maia/network';
 import { isMaiaRating, type MaiaRating, nearestMaia } from '@/maia/ratings';
 
@@ -29,9 +29,9 @@ import { lichessRating, parseProfileId, type ProfileGame, type ProfileId } from 
 
 /**
  * How many of their newest games are read: about 9 positions each, which take
- * a laptop 20 milliseconds a position and the Android app half a second (on a
- * fast PC's emulator; a phone may take longer). 100 games give four fifths of
- * what 200 add to Maia; 500 would add little more.
+ * a laptop 4 milliseconds a position and the Android app 23 (on a fast PC's
+ * emulator; a phone may take longer). 100 games give four fifths of what 200
+ * add to Maia; 500 would add little more.
  */
 const HABIT_GAMES = process.env.EXPO_OS === 'web' ? 200 : 100;
 

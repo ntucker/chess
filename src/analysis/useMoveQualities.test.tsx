@@ -17,7 +17,7 @@ import { type MoveJudgements, useMoveQualities } from './useMoveQualities';
 // Every position the hook has Stockfish search, by the moves before it; none answers.
 jest.mock('@/stockfish/engine', () => jest.requireActual('@/stockfish/engine.fixture'));
 
-// Maia's engine needs a native worklet runtime; these tests judge with Stockfish.
+// Maia runs in Android's web view, which Jest doesn't have; these tests judge with Stockfish.
 jest.mock('@/maia/engine', () => ({ maiaEvaluation: jest.fn() }));
 
 const MOVES = ['e2e4', 'e7e5', 'g1f3'];
