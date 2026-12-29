@@ -174,18 +174,19 @@ export const unread = (
   return [...positionsIn(games).values()].filter(({ position }) => !readings[position]);
 };
 
-/** Names the games of `person` that are read: another name once any of them changes. */
-export const sampleOf = ({ games }: ProfileGames): string => {
-  const sample = games.slice(0, HABIT_GAMES);
-  return [sample.length, sample.at(0)?.at, sample.at(-1)?.at].join(' ');
-};
-
 /** How many of `person`'s positions, from 0 to 1, `habits` have at their level: what a guess can go by. */
 export function partRead(person: ProfileGames, habits: Habits): number {
-  if (habits.rating === undefined) return 0;
-  const all = positionsIn(person.games).size;
-  return all && 1 - unread(person, habits, habits.rating).length / all;
+  const { rating, readings } = habits;
+  if (rating === undefined) return 0;
+  return latest(partsRead, readings, person.games, () => {
+    const all = positionsIn(person.games).size;
+    return all && 1 - unread(person, habits, rating).length / all;
+  });
 }
+const partsRead = new WeakMap<
+  Habits['readings'],
+  { readonly input: readonly ProfileGame[]; readonly value: number }
+>();
 
 /** `habits` at the level `rating` with `read` too, less what isn't, or is no longer, in `person`'s games. */
 export function withReadings(

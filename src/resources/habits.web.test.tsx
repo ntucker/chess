@@ -172,9 +172,10 @@ it('gives a list guesses once half of their positions are read, then only when a
 
 it('starts the guesses of a list anew once the games they rest on change', async () => {
   asked = { line: uciLine('Nf3'), wanted: true };
-  const answered = (san: string, at: number) => ({ ...game('black', san, 'b5'), at });
+  // All at one time: when they were played tells nothing of which they are.
+  const answered = (san: string) => game('black', san, 'b5');
   const played = () => listed.at(-1)!.guesses.find(({ uci }) => uci === 'b7b5')!.played;
-  await load(profileOf(answered('a4', 2), answered('a3', 1)));
+  await load(profileOf(answered('a4'), answered('a3')));
   expect(played()).toBeCloseTo(2, 5);
   // A newer game, whose position Maia is still to read, takes the place of the one after 1.a3.
   const expects = mockExpects.getMockImplementation()!;
@@ -183,7 +184,7 @@ it('starts the guesses of a list anew once the games they rest on change', async
     await new Promise<void>((resolve) => (read = resolve));
     return expects(...position);
   });
-  await load(profileOf(answered('c4', 3), answered('a4', 2)));
+  await load(profileOf(answered('c4'), answered('a4')));
   expect(played()).toBeCloseTo(1, 5);
   read();
   await settled();

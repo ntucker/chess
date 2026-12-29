@@ -15,7 +15,6 @@ import {
   parseHabits,
   partRead,
   positionsLike,
-  sampleOf,
   unread,
   withReadings,
 } from './habits';
@@ -51,19 +50,6 @@ describe('unread', () => {
     expect(Object.keys(withReadings(read, ned, 1700, []).readings)).toEqual([]);
     // What left their games goes.
     expect(Object.keys(withReadings(read, profileOf(), 1500, []).readings)).toEqual([]);
-  });
-});
-
-describe('sampleOf', () => {
-  const ned = profileOf(
-    ...Array.from({ length: 250 }, (_, n) => ({ ...game('black', 'e4'), at: 250 - n })),
-  );
-
-  it('changes with a new game, and not with older ones than are read', () => {
-    const { games } = ned;
-    expect(sampleOf({ ...ned, games: games.slice(1) })).not.toBe(sampleOf(ned));
-    expect(sampleOf({ ...ned, games: games.slice(0, 50) })).not.toBe(sampleOf(ned));
-    expect(sampleOf({ ...ned, games: games.slice(0, 240) })).toBe(sampleOf(ned));
   });
 });
 

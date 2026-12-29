@@ -22,7 +22,6 @@ import {
   parseHabits,
   partRead,
   positionsLike,
-  sampleOf,
   unread,
   withReadings,
 } from '@/profile/habits';
@@ -214,9 +213,11 @@ export function useGuesses(
       positionsLike(habits, profile, moverAt(line.length), fingerprint),
     [habits, profile, fingerprint, line.length],
   );
-  const where =
-    profile && `${profileKey(profile)} ${sampleOf(profile)} ${rating} ${line.join(' ')}`;
-  const first = useFirstWhile(read < 1, where, alikeSoFar?.length ? alikeSoFar : undefined);
+  const first = useFirstWhile(
+    read < 1,
+    [profile?.games, rating, line.join(' ')],
+    alikeSoFar?.length ? alikeSoFar : undefined,
+  );
   const alike = first ?? alikeSoFar;
   // The other levels only where they are needed, as each answer takes a phone half a second.
   const [below, , above] = rating !== undefined && alike?.length ? levelRatings(rating) : [];
@@ -234,11 +235,12 @@ export function useGuesses(
   }, [rating, failed, alike, lowShares, middleShares, highShares]);
 }
 
-/** The first `value` there was of `what`, for as long as it is `growing`; the latest otherwise. */
-function useFirstWhile<T>(growing: boolean, what: string | undefined, value: T | undefined) {
-  const [first, setFirst] = useState({ what, value });
-  const kept = growing && first.what === what ? (first.value ?? value) : value;
-  if (first.what !== what || first.value !== kept) setFirst({ what, value: kept });
+/** The first `value` there was with these `inputs`, for as long as it is `growing`; the latest otherwise. */
+function useFirstWhile<T>(growing: boolean, inputs: readonly unknown[], value: T | undefined) {
+  const [first, setFirst] = useState({ inputs, value });
+  const same = inputs.every((input, i) => input === first.inputs[i]);
+  const kept = growing && same ? (first.value ?? value) : value;
+  if (!same || first.value !== kept) setFirst({ inputs, value: kept });
   return kept;
 }
 
