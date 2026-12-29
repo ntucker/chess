@@ -17,13 +17,22 @@ export async function maiaMove(rating: MaiaRating, line: readonly string[]): Pro
   return bestMove(pos, (await runNetwork(rating, planes)).policy);
 }
 
-/** How often Maia expects people of `rating` to play each legal move after `line` (`moveShares`). */
-export async function maiaShares(
+/** What Maia expects of people in a position. */
+export interface Expectation {
+  /** How often they play each legal move (`moveShares`). */
+  readonly shares: Readonly<Record<Uci, number>>;
+  /** What the position is like, to compare it with others (`NetworkOutput`). */
+  readonly fingerprint: Float32Array;
+}
+
+/** What Maia expects of people of `rating` after `line`. */
+export async function maiaExpects(
   rating: MaiaRating,
   line: readonly string[],
-): Promise<Record<Uci, number>> {
+): Promise<Expectation> {
   const { pos, planes } = prepareInput(line);
-  return moveShares(pos, (await runNetwork(rating, planes)).policy);
+  const { policy, fingerprint } = await runNetwork(rating, planes);
+  return { shares: moveShares(pos, policy), fingerprint };
 }
 
 /** How the position after `line` stands, as Maia judges it. */

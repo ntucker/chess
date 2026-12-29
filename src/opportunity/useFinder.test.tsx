@@ -72,7 +72,10 @@ jest.mock('@/patricia/engine', () => ({
 // Maia's shares: every position's first legal move is all it plays.
 const mockShares = jest.fn(async (_rating: number, _line: readonly string[]) => ({ a7a6: 1 }));
 jest.mock('@/maia/engine', () => ({
-  maiaShares: (rating: number, line: readonly string[]) => mockShares(rating, line),
+  maiaExpects: async (rating: number, line: readonly string[]) => ({
+    shares: await mockShares(rating, line),
+    fingerprint: new Float32Array(),
+  }),
   maiaMove: jest.fn(),
   maiaEvaluation: jest.fn(),
 }));

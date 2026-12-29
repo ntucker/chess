@@ -16,7 +16,10 @@ import { useLevelShares } from './useLevelShares';
 const MAIA = { f2f4: 0.7, g1f3: 0.3 };
 const mockShares = jest.fn(async (_rating: number, _line: readonly string[]) => MAIA);
 jest.mock('@/maia/engine', () => ({
-  maiaShares: (rating: number, line: readonly string[]) => mockShares(rating, line),
+  maiaExpects: async (rating: number, line: readonly string[]) => ({
+    shares: await mockShares(rating, line),
+    fingerprint: new Float32Array(64),
+  }),
 }));
 
 const LINE = uciLine('e4', 'c6', 'd4', 'd5', 'e5', 'a6');
