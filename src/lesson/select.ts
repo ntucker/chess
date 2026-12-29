@@ -68,7 +68,7 @@ export interface Candidate {
   readonly sharedBy?: ReplySource;
   /**
    * Against a person who has games from the position (`LessonView.theirs`): in
-   * how many they played the move, 0 for a guide reply they never played.
+   * how many they played the move, 0 for one they never played (the guide's, or common at their level).
    */
   readonly theirGames?: number;
   /** With `theirGames`, how often players at the person's level play the move, to compare; none where nothing counts it. */
@@ -155,7 +155,15 @@ export function candidates(
 }
 
 /** A move players at the person's level choose at least this often is listed, whoever else plays it. */
-export const COMMON_SHARE = 0.1;
+const COMMON_SHARE = 0.1;
+
+/**
+ * Whether `rows`, listed against a person, may leave out what players at
+ * their level often play: a move nothing counts, or a common one not listed.
+ */
+export const missesLevel = (rows: readonly Candidate[]) =>
+  rows.some(({ atLevel }) => !atLevel) ||
+  1 - rows.reduce((sum, { atLevel }) => sum + (atLevel?.share ?? 0), 0) >= COMMON_SHARE;
 
 /**
  * The guide's `rows` at `pos` and the moves common at `level`, with the moves
@@ -174,11 +182,12 @@ function theirsFirst(
     share: games / total,
     sharedBy: undefined,
     theirGames: games,
-    atLevel: guideShare(row) ?? levelShare(row, level),
+    // The guide's count stands whatever is asked for: only the ticks show it, and no source ranks the list.
+    atLevel:
+      row.share === undefined
+        ? liveShare(row.move.uci, level)
+        : { share: row.share, sharedBy: row.sharedBy },
   });
-  // The guide's count stands whatever is asked for, unlike where one source must rank a list (`levelShare`).
-  const guideShare = ({ share, sharedBy }: Candidate): LevelShare | undefined =>
-    share === undefined ? undefined : { share, sharedBy };
   const rowOf = (uci: Uci): Candidate | undefined =>
     rows.find(({ move }) => move.uci === uci) ?? candidateRow(pos, { uci });
   const played = theirs.flatMap(({ uci, games }) => {
@@ -198,22 +207,9 @@ function theirsFirst(
   return [...played, ...unplayed];
 }
 
-/**
- * How often `row`'s move is played at its position: the guide's count, or
- * where it has none, the one of `live`, the shares asked for there (a move
- * missing wasn't played: 0). Where too few games reach the position
- * (`MIN_GAMES`), `live` is Maia's estimate and every row takes it, the
- * guide's own too, so one source ranks them. Example: past the guide,
- * Stockfish's rows take lichess's counts for the opponent's band.
- */
-export function levelShare(
-  { move, share, sharedBy }: Pick<Candidate, 'move' | 'share' | 'sharedBy'>,
-  live: LiveShares | undefined,
-): LevelShare | undefined {
-  if (live && (share === undefined || live.source.from !== 'lichess'))
-    return { share: live.shares[move.uci] ?? 0, sharedBy: live.source };
-  return share === undefined ? undefined : { share, sharedBy };
-}
+/** How often `uci` is played by `live`, the shares asked for at a position: a move missing wasn't played, 0. */
+export const liveShare = (uci: Uci, live: LiveShares | undefined): LevelShare | undefined =>
+  live && { share: live.shares[uci] ?? 0, sharedBy: live.source };
 
 /**
  * Each move's place by risk where a position offers a choice of book moves

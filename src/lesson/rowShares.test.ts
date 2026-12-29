@@ -194,6 +194,14 @@ describe('a person’s games', () => {
       expect(rated).toBe('1800–1999');
     });
 
+    it("still says the person's own on a row whose level isn't counted yet", () => {
+      const { rows } = listOf(
+        { ...nf6, theirGames: 8, share: 8 / 9, atLevel: { share: 0.3, sharedBy: undefined } },
+        { ...d5, theirGames: 1, share: 1 / 9 },
+      );
+      expect(rows[1].shareTip).toBe('Played in 1 of their 9 games');
+    });
+
     it('gives both numbers on every row, and says when one is an estimate', () => {
       const tips = (atLevel: LevelShare) => listed(atLevel).rows.map(({ shareTip }) => shareTip);
       expect(tips({ share: 0.3, sharedBy: undefined }).slice(0, 2)).toEqual([

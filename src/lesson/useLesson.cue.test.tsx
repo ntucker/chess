@@ -36,7 +36,11 @@ jest.mock('@/resources/opponent', () => ({
 let mockProfile: ProfileGames | undefined;
 jest.mock('@/resources/profiles', () => ({ useProfile: () => mockProfile }));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
-jest.mock('@/lichess/useLevelShares', () => ({ useLevelShares: () => undefined }));
+/** The view the level's shares were asked for on each render, if any; the latest last. */
+const mockCompared: unknown[] = [];
+jest.mock('@/lichess/useLevelShares', () => ({
+  useLevelShares: (view: unknown) => void mockCompared.push(view),
+}));
 jest.mock('@/components/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@data-client/react', () => mockStandIns().dataClient(() => ({ fetch: async () => {} })));
 jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider(() => mockSettings));
@@ -139,6 +143,13 @@ describe('useLesson at a cue', () => {
     await play('a6');
     await replyTime();
     expect(lesson().game.moves.at(-1)).toBe('h2h3');
+  });
+
+  it('compares the person chosen with their level, also where the moves pick the opening', async () => {
+    mockProfile = profileOf(game('white', 'c4', 'e5'));
+    await atCue([]);
+    expect(lesson().picking).toBe(true);
+    expect(mockCompared.at(-1)).toMatchObject({ theirs: { games: 1 } });
   });
 
   it('holds nothing at a move off the line: the opponent answers, and the acts end', async () => {

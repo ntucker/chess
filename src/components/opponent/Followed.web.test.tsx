@@ -210,10 +210,14 @@ describe('Followed', () => {
     expect(followed()).toEqual(['p591500']);
   });
 
-  it('comes into view as something is typed', async () => {
+  it('comes into view with each letter typed, and leaves a scroll after that alone', async () => {
     await open('lip_new');
     keeper.show.mockClear();
     await type('ne');
+    expect(keeper.show).toHaveBeenCalledTimes(1);
+    // Once the sites answer, the learner may be scrolling the people found.
+    await pass(1000);
+    expect(host.textContent).toContain('No chess.com player by that name.');
     expect(keeper.show).toHaveBeenCalledTimes(1);
   });
 });

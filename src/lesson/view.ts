@@ -114,7 +114,7 @@ export interface LessonViewInput {
   readonly opponent: Opponent;
 }
 
-/** A person's games from a position: whose, and how many. */
+/** A person's games from a position: whose, how many, and the players at their level to compare them with. */
 export interface TheirGames {
   readonly name: string;
   readonly games: number;

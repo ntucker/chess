@@ -459,6 +459,11 @@ describe('CandidateList', () => {
           'd4, Played in none of their 9 games, and by 20% of lichess players rated 1800–1999',
         ]);
       }
+      // One nothing counts at their level says so little once, not in its hint again.
+      const uncounted = [...compared.candidates.slice(0, 2), props.candidates[2]!];
+      const list = { ...compared, candidates: uncounted };
+      expect(rows(list).at(-1)![1]).toBe('d4, Played in none of their 9 games');
+      expect(hints(list).at(-1)).toBe('Shows this move on the board');
       const keyed = (list: Props) => render(list, (host) => host.textContent);
       expect(keyed(compared)).toContain('Nedrated 1800–1999');
       expect(keyed(props)).not.toContain('1800–1999');

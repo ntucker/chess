@@ -11,14 +11,17 @@ import type { LiveShares } from '@/opportunity/walk';
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
 import type { TrapStep } from './opportunityGuide';
-import { type Candidate, type LevelShare, levelShare } from './select';
-import { type CountedShare, gameCountText, personCount, theirGamesText } from './share';
+import { type Candidate, type LevelShare, liveShare } from './select';
+import { type CountedShare, gameCountText, theirGamesText } from './share';
 import type { TheirGames } from './view';
 
 /** A row as the list shows it, with its share: none where the row has none, or its own has no other to compare it with. */
 interface SharedRow extends CountedShare {
   readonly candidate: Candidate;
-  /** Whose games it counts, on the first row of each source: on every row it would repeat to screen readers. */
+  /**
+   * Whose games it counts, on the first row of each source: on every row it would repeat to
+   * screen readers. In a list that compares (`rated`), every row's own numbers instead.
+   */
   readonly shareTip: string | undefined;
   /** Beside a person's games, how often players at their level play it, from 0 to 1. */
   readonly level?: number;
@@ -87,28 +90,37 @@ function theirShares(
     // A row they are counted in holds their share, so its level's is only `atLevel`.
     const [share, atLevel] =
       candidate.theirGames === undefined
-        ? [0, levelShare(candidate, level)]
+        ? [0, liveShare(candidate.move.uci, level)]
         : [candidate.share, candidate.atLevel];
-    const played = { share, ofGames };
+    const played = gameCountText({ games: candidate.theirGames ?? 0, of: ofGames });
     return {
       candidate,
-      ...played,
+      share,
+      ofGames,
       level: atLevel?.share,
-      shareTip: atLevel && comparedText(played, atLevel, rated),
+      shareTip: comparedText(played, atLevel, rated),
     };
   });
   const compares = shown.some((row) => row.level !== undefined);
   return {
-    rows: shown.map((row, n) => (n === 0 && !compares ? { ...row, shareTip: tip } : row)),
+    rows: compares
+      ? shown
+      : shown.map((row, n) => ({ ...row, shareTip: n === 0 ? tip : undefined })),
     headingTip: compares ? `${tip} The ticks: how often players at their level do.` : tip,
     /** Whose games the ticks count, for the list's key. */
     rated: compares ? rated : undefined,
   };
 }
 
-/** How a person's games of a move compare with players' at their level: "Played in 6 of their 9 games, and by 7% of lichess players rated 1800–1999". */
-function comparedText(played: CountedShare, { share, sharedBy }: LevelShare, rated: string) {
-  const theirs = `Played in ${gameCountText(personCount(played)!)}`;
+/**
+ * How a person's games of a move (`played`) compare with players' at their level: "Played
+ * in 6 of their 9 games, and by 7% of lichess players rated 1800–1999". Only
+ * theirs where nothing counts the level's yet.
+ */
+function comparedText(played: string, atLevel: LevelShare | undefined, rated: string) {
+  const theirs = `Played in ${played}`;
+  if (!atLevel) return theirs;
+  const { share, sharedBy } = atLevel;
   return sharedBy?.from === 'maia'
     ? `${theirs}, and by about ${shareText(share)} of players rated ${sharedBy.rating}, as Maia estimates`
     : `${theirs}, and by ${shareText(share)} of lichess players rated ${rated}`;
@@ -137,13 +149,19 @@ const offersChoice = (shared: number, guided = 0) => shared > 1 || (guided > 1 &
 /** A share, and whose replies it counts or estimates where not the lesson's games. */
 type SourcedShare = CountedShare & Pick<Candidate, 'sharedBy'>;
 
-/** `row`'s own share at its position (`levelShare`), and whether it was asked for live. */
+/**
+ * `row`'s own share at its position: the guide's, or where the guide has
+ * none, the one of `live`, the shares asked for there (`asked`). Where too few
+ * games reach the position (`MIN_GAMES`), `live` is Maia's estimate and every
+ * row takes it, the guide's own too, so one source ranks them. Example: past
+ * the guide, Stockfish's rows take lichess's counts for the opponent's band.
+ */
 function ownShare(
-  row: Candidate,
+  { move, share, sharedBy }: Candidate,
   live: LiveShares | undefined,
-): SourcedShare & { readonly asked: boolean } {
-  const own = levelShare(row, live);
-  return { ...own, asked: live !== undefined && own?.sharedBy === live.source };
+): SourcedShare & { readonly asked?: true } {
+  if (!live || (share !== undefined && live.source.from === 'lichess')) return { share, sharedBy };
+  return { ...liveShare(move.uci, live), asked: true };
 }
 
 /** The share a trap's reply shows, as its guide counts it (`TrapStep`); none for other steps. */

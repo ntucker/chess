@@ -2,8 +2,6 @@ import { Text, useTheme } from '@reactive/silk-native';
 import type { ReactNode } from 'react';
 import { type DimensionValue, StyleSheet, View } from 'react-native';
 
-import { toneColors } from '@/theme/drawingTones';
-
 /**
  * How often a move is played, as a bar in the row's `tone`: of a person's
  * games, with a tick at how often players at their level play it (`level`),
@@ -58,12 +56,12 @@ export function ShareBar({
   );
 }
 
-/** A key to the bars of `name`'s games, and to the ticks of players `rated` like them. */
+/** A key to the bars of `name`'s games, whatever each row's tone, and to the ticks of players `rated` like them. */
 export function ShareKey({ name, rated }: { readonly name: string; readonly rated: string }) {
   const { color } = useTheme().theme.semantic;
   return (
     <View style={styles.key} aria-hidden>
-      <KeyItem mark={<View style={[styles.keyBar, { backgroundColor: toneColors.main }]} />}>
+      <KeyItem mark={<View style={[styles.keyBar, { backgroundColor: color.textSecondary }]} />}>
         {name}
       </KeyItem>
       <KeyItem mark={<View style={[styles.keyTick, { backgroundColor: color.textPrimary }]} />}>

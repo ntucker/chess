@@ -1,3 +1,4 @@
+/** The guide's view against the person chosen as the opponent, beside players at their level. */
 import { useMemo } from 'react';
 
 import { useLevelShares } from '@/lichess/useLevelShares';
