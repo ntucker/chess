@@ -518,10 +518,14 @@ it('leaves the games of an account of someone they also practise against', async
   expect(keptOf()).toEqual(['profile/lichess/ned']);
 });
 
-it("asks for their account's games again the next time the page opens", async () => {
+it.each([
+  ['a second', 1000],
+  // Longer than the store keeps what nothing shows.
+  ['11 minutes', 11 * 60_000],
+])("asks for their account's games again when the page opens %s later", async (_, wait) => {
   await open(JUDGED);
   await act(async () => button(/^Remove Ned/)!.click());
-  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  await act(async () => jest.advanceTimersByTimeAsync(wait));
   expect(keptOf()).toEqual([]);
   await act(async () => button(/^Open the page again/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
