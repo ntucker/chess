@@ -1,23 +1,27 @@
 import { Text, useTheme } from '@reactive/silk-native';
 import type { ReactNode } from 'react';
 import { type DimensionValue, StyleSheet, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 /**
  * How often a move is played, as a bar in the row's `tone`: of a person's
  * games, with a tick at how often players at their level play it (`level`),
  * so a move they favour runs past its tick and one they avoid stops short.
+ * A guess of how often (`guessed`) is striped.
  * Where its list compares (`compared`) every bar is drawn alike, with or
  * without a tick. Without `share` it is empty, keeping its room. As wide as
  * what holds it where no `width` is given.
  */
 export function ShareBar({
   share,
+  guessed = false,
   compared,
   level,
   tone,
   width,
 }: {
   readonly share: number | undefined;
+  readonly guessed?: boolean;
   readonly compared: boolean;
   readonly level?: number;
   readonly tone: string;
@@ -35,9 +39,7 @@ export function ShareBar({
           },
         ]}
       >
-        {share === undefined ? null : (
-          <View style={[styles.fill, { width: percent(share), backgroundColor: tone }]} />
-        )}
+        {share === undefined ? null : <Fill guessed={guessed} tone={tone} width={percent(share)} />}
       </View>
       {level === undefined ? null : (
         <View
@@ -56,13 +58,50 @@ export function ShareBar({
   );
 }
 
-/** A key to the bars of `name`'s games, whatever each row's tone, and to the ticks of players `rated` like them. */
-export function ShareKey({ name, rated }: { readonly name: string; readonly rated: string }) {
+function Fill({
+  guessed,
+  tone,
+  width,
+}: {
+  readonly guessed: boolean;
+  readonly tone: string;
+  readonly width: DimensionValue;
+}) {
+  return (
+    <View style={[styles.fill, { width }, !guessed && { backgroundColor: tone }]}>
+      {guessed ? (
+        <Svg width={STRIPED} height={TRACK} style={styles.stripes}>
+          <Path d={STRIPES} stroke={tone} strokeWidth={STRIPE} />
+        </Svg>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * A key to the bars of `name`'s games, whatever each row's tone, or of
+ * guesses of their moves (`guessed`), and to the ticks of players `rated` like them.
+ */
+export function ShareKey({
+  name,
+  guessed,
+  rated,
+}: {
+  readonly name: string;
+  readonly guessed: boolean;
+  readonly rated: string;
+}) {
   const { color } = useTheme().theme.semantic;
   return (
     <View style={styles.key} aria-hidden>
-      <KeyItem mark={<View style={[styles.keyBar, { backgroundColor: color.textSecondary }]} />}>
-        {name}
+      <KeyItem
+        mark={
+          <View style={styles.keyBar}>
+            <Fill guessed={guessed} tone={color.textSecondary} width="100%" />
+          </View>
+        }
+      >
+        {guessed ? `${name}, guessed` : name}
       </KeyItem>
       <KeyItem mark={<View style={[styles.keyTick, { backgroundColor: color.textPrimary }]} />}>
         {`rated ${rated}`}
@@ -88,14 +127,24 @@ const TICK = 2;
 const TRACK = 4;
 const TICK_HEIGHT = 12;
 
+/** A guess's stripes, leaning as `/`, drawn as wide as any bar, which cuts them to its own width. */
+const STRIPED = 240;
+const STRIPE = 2;
+const STRIPES = Array.from(
+  { length: STRIPED / 5 + 1 },
+  (_, n) => `M${n * 5 - TRACK - 1} ${TRACK + 1}L${n * 5 + 1} -1`,
+).join('');
+
 const styles = StyleSheet.create({
   bar: { height: TICK_HEIGHT, justifyContent: 'center' },
   track: { height: TRACK, borderRadius: TRACK / 2, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: TRACK / 2 },
+  fill: { height: '100%', borderRadius: TRACK / 2, overflow: 'hidden' },
+  // Out of the layout, which would give a row's numbers room for the widest bar.
+  stripes: { position: 'absolute', top: 0, left: 0 },
   tick: { position: 'absolute', top: 0, width: TICK, height: TICK_HEIGHT, borderRadius: TICK / 2 },
   key: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   words: { flexShrink: 1 },
-  keyBar: { width: 16, height: TRACK, borderRadius: TRACK / 2 },
+  keyBar: { width: 16, height: TRACK },
   keyTick: { width: TICK, height: TICK_HEIGHT, borderRadius: TICK / 2 },
 });

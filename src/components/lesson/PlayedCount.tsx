@@ -1,7 +1,7 @@
 import { useTheme } from '@reactive/silk-native';
 import type { ComponentProps } from 'react';
 
-import { shareText } from '@/analysis/quality';
+import { chanceText, shareText } from '@/analysis/quality';
 import { Icon } from '@/components/Icon';
 import { Tip } from '@/components/Tip';
 import type { Doubt } from '@/lesson/doubt';
@@ -27,6 +27,13 @@ export const PLAYED_ONCE = {
     'Each trap behind it rests on a move they played in only one of their games, so next time they may play something else',
 } as const;
 
+/** Said of a guessed move that a person plays more than others in positions like the one on the board. */
+export const GUESSED_HABIT = {
+  icon: 'analytics-outline',
+  text: 'From similar positions',
+  short: 'Similar positions',
+} as const;
+
 /** Why an opportunity is in doubt, as its mark says. */
 export const DOUBT_TIPS: Readonly<Record<Doubt, string>> = {
   restsOnce:
@@ -39,12 +46,22 @@ export const DOUBT_TIPS: Readonly<Record<Doubt, string>> = {
 /** `text`, read aloud with what a move played once means. */
 export const spokenOnce = (text: string) => `${text}, ${PLAYED_ONCE.text.toLowerCase()}`;
 
-/** How often a move is played, as a row shows it: "36%" of a band's games, "3/9" of a person's, or "3 of 9" where there is room for it. */
-export function playedText(played: CountedShare, compact = true): string | undefined {
+/**
+ * How often a move is played, as a row shows it: "36%" of a band's games, "3/9"
+ * of a person's, or "3 of 9" where there is room for it, "~36%" where it is `guessed`.
+ */
+export function playedText(
+  { guessed, ...played }: CountedShare & { readonly guessed?: true },
+  compact = true,
+): string | undefined {
   const count = personCount(played);
   if (count) return countText(count, compact);
-  return played.share === undefined ? undefined : shareText(played.share);
+  if (played.share === undefined) return undefined;
+  return guessed ? guessText(played.share) : shareText(played.share);
 }
+
+/** A guess as a percentage: "~36%", but "<1%", which says as much already. */
+export const guessText = (share: number) => chanceText(share).replace(/^(?!<)/, '~');
 
 /** `playedText` as a screen reader says it: "36% of games", "3 of their 9 games". */
 export function spokenGames(played: CountedShare): string | undefined {
@@ -75,10 +92,11 @@ export function DoubtMark({ tip }: { readonly tip: string }) {
   );
 }
 
+/** What marks what rests on a single game. */
+export const DOUBT_ICON = 'help-circle-outline' as const;
+
 /** `DoubtMark` for a caller with a tooltip of its own. */
 export function DoubtIcon({ size, style }: Pick<ComponentProps<typeof Icon>, 'size' | 'style'>) {
   const { color } = useTheme().theme.semantic;
-  return (
-    <Icon name="help-circle-outline" size={size} color={color.tones.accent.text} style={style} />
-  );
+  return <Icon name={DOUBT_ICON} size={size} color={color.tones.accent.text} style={style} />;
 }

@@ -36,6 +36,10 @@ jest.mock('@/resources/opponent', () => ({
 jest.mock('@/maia/engine', () => ({}));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
 jest.mock('@/lichess/useLevelShares', () => ({ useLevelShares: () => undefined }));
+jest.mock('@/resources/habits', () => ({
+  ...jest.requireActual<object>('@/resources/habits'),
+  useGuesses: () => undefined,
+}));
 const mockFetch = jest.fn(async (..._args: unknown[]) => {});
 jest.mock('@data-client/react', () => mockStandIns().dataClient(() => ({ fetch: mockFetch })));
 const mockSettings = { ...DEFAULT_SETTINGS, auto: false };

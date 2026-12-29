@@ -419,7 +419,8 @@ export const showsStockfish = (mode: LessonMode) => mode === 'explore';
 
 /**
  * Whether Stockfish's moves are what there is to follow: past the guide's
- * moves, and past the games of a person played against.
+ * moves, and where nothing tells what a person played against plays, neither
+ * their games nor a guess.
  */
 const isPastMoves = ({ place, theirs }: LessonView) => place !== 'inside' && !theirs;
 

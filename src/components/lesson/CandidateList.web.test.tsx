@@ -467,6 +467,43 @@ describe('CandidateList', () => {
       expect(hints(list).at(-1)).toBe('Shows this move on the board');
     });
 
+    it('marks a guess of their moves as one, and why it is likelier than for their level', () => {
+      const guess = (n: number, share: number, level: number, played: number) => ({
+        uci: props.candidates[n].move.uci,
+        share,
+        level,
+        played,
+        expected: 1,
+      });
+      const guessed = {
+        ...props,
+        candidates: props.candidates.map(({ theirGames: _, ...row }) => row),
+        theirs: {
+          name: 'Ned',
+          rated: 'about 1800',
+          rating: 1800,
+          guesses: [guess(0, 0.34, 0.07, 5), guess(1, 0.3, 0.4, 1), guess(2, 0.004, 0.03, 0)],
+        },
+      } satisfies Props;
+      const tip = (share: string, level: string) =>
+        `A guess: Ned plays this ${share} of the time, and players rated about 1800 ${level}, as Maia estimates`;
+      expect(rows(guessed)).toEqual([
+        [
+          expect.stringMatching(/^Nf3From similar positions.*~34%/),
+          `Nf3, From similar positions, ${tip('34%', '7%')}`,
+        ],
+        [expect.stringMatching(/^e4~30%/), `e4, ${tip('30%', '40%')}`],
+        [expect.stringMatching(/^d4<1%/), `d4, ${tip('<1%', '3%')}`],
+      ]);
+      expect(hints(guessed)[0]).toContain('In similar positions Ned played this about 5 times.');
+      expect(rows({ ...guessed, density: 'compact' })[0][0]).toMatch(/^Nf3~34%.*Similar positions/);
+      // Striped bars, in the key too.
+      const striped = (host: HTMLElement) => host.querySelectorAll('svg path').length;
+      expect(render(guessed, striped)).toBe(4);
+      expect(render(props, striped)).toBe(0);
+      expect(render(guessed, (host) => host.textContent)).toContain('Ned, guessedrated about 1800');
+    });
+
     it("draws every row's bar and the key before its level's shares arrive, so those move nothing", () => {
       const bars = (density: Props['density'], theirs: Props['theirs']) =>
         render(

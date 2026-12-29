@@ -8,7 +8,7 @@ import { parseHabits } from '@/profile/habits';
 import { type ProfileGames, profileStorageKey, profileText } from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
 
-import { habitGuesses, useHabitsLoading } from './habits';
+import { habitGuesses, useGuesses, useHabitsLoading } from './habits';
 
 /**
  * Maia's shares: people seldom play 1...b5 anywhere, and the higher their level the more they play 1...e5. To
@@ -31,8 +31,13 @@ let root: Root;
 const controllers: ReturnType<typeof useController>[] = [];
 const failures: (Error | undefined)[] = [];
 
+/** What a list would show of the guesses after `asked`, once it is wanted; the latest last. */
+const listed: ReturnType<typeof useGuesses>[] = [];
+let asked: { readonly line: readonly string[]; readonly wanted: boolean };
+
 function Loader({ profile }: { readonly profile: ProfileGames }) {
   controllers.push(useController());
+  listed.push(useGuesses(profile, asked.line, asked.wanted));
   failures.push(useHabitsLoading(profile).error);
   return null;
 }
@@ -67,6 +72,8 @@ beforeEach(() => {
   mockExpects.mockClear();
   controllers.length = 0;
   failures.length = 0;
+  listed.length = 0;
+  asked = { line: [], wanted: false };
   root = createRoot(document.createElement('div'));
 });
 afterEach(async () => act(async () => root.unmount()));
@@ -109,6 +116,38 @@ it('guesses nothing where nothing tells: before a position is read, as White, or
   const shuffle = ['Nf3', 'Nf6', 'Ng1', 'Ng8'];
   expect(await guess(NED, ...Array(8).fill(shuffle).flat(), 'Nf3')).toEqual([]);
   expect(mockExpects).not.toHaveBeenCalled();
+});
+
+it('gives a list every move, the same the opponent plays first', async () => {
+  asked = { line: uciLine('Nf3'), wanted: true };
+  await load(NED);
+  const { rating, guesses } = listed.at(-1)!;
+  expect(rating).toBe(1500);
+  expect(guesses.map(({ uci }) => uci).sort()).toEqual(['a7a6', 'b7b5', 'e7e5']);
+  expect(guesses[0]).toMatchObject({ uci: 'b7b5', played: expect.any(Number) });
+  expect((await guess(NED, 'Nf3'))[0]).toEqual(guesses[0]);
+  // Until they are in, it has none yet.
+  expect(listed.find((guessed) => guessed)).toEqual({ rating: 1500, guesses: [] });
+});
+
+it('gives a list no guesses where Maia fails', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  await load(NED);
+  asked = { line: uciLine('Nf3'), wanted: true };
+  mockExpects.mockRejectedValueOnce(new Error('no network'));
+  await load(NED);
+  expect(mockExpects).toHaveBeenLastCalledWith(1500, asked.line);
+  expect(listed.at(-1)).toBeUndefined();
+});
+
+it.each([
+  ['unless wanted', { line: uciLine('Nf3'), wanted: false }],
+  ['where nothing is like it', { line: [], wanted: true }],
+  ['late in a game', { line: Array<string>(33).fill('g1f3'), wanted: true }],
+])('gives a list no guesses %s', async (_case, at) => {
+  asked = at;
+  await load(NED);
+  expect(listed.at(-1)).toBeUndefined();
 });
 
 it('says when Maia fails, keeping what it read before', async () => {

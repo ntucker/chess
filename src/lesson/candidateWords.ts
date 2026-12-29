@@ -82,7 +82,7 @@ export function candidateWords<Id extends string>({
     openings,
     inGuide: {
       leadsTo,
-      leadsAlways: (row) => picking || (!!row.theirGames && !isGuideRow(row)),
+      leadsAlways: (row) => picking || (!!(row.theirGames || row.guessed) && !isGuideRow(row)),
     },
     offGuide: { leadsTo: rejoins, leadsAlways: () => true },
   };

@@ -4,16 +4,18 @@
  * (`asksShares`). A row can have a share of its own, the guide's count or one
  * asked for live, and an opened guide's reply the one its guide counts.
  */
-import { shareText } from '@/analysis/quality';
+import { chanceText, shareText } from '@/analysis/quality';
 import { sourceShares } from '@/opportunity/saved';
 import type { LiveShares } from '@/opportunity/walk';
+import { type Guess, isTheirOwn } from '@/profile/habits';
+import { plural } from '@/words';
 
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
 import type { TrapStep } from './opportunityGuide';
-import { type Candidate, type LevelShare, liveShare } from './select';
+import { type Candidate, guessedRow, type LevelShare, liveShare } from './select';
 import { type CountedShare, gameCountText, theirGamesText } from './share';
-import type { TheirGames } from './view';
+import type { TheirGames, TheirGuesses } from './view';
 
 /** A row as the list shows it, with its share: none where the row has none, or its own has no other to compare it with. */
 interface SharedRow extends CountedShare {
@@ -23,8 +25,12 @@ interface SharedRow extends CountedShare {
    * screen readers. Against a person (`theirs`), every row's own numbers instead.
    */
   readonly shareTip: string | undefined;
-  /** Beside a person's games, how often players at their level play it, from 0 to 1. */
+  /** Beside a person's games, or a guess of their move, how often players at their level play it, from 0 to 1. */
   readonly level?: number;
+  /** `share` is a guess of how likely the person is to play it. */
+  readonly guessed?: true;
+  /** Why the guess is much likelier than for their level, where it is: what they played in positions like this one. */
+  readonly guessedFrom?: string;
 }
 
 /**
@@ -35,7 +41,7 @@ interface SharedRow extends CountedShare {
  * counts that names no other source (`sharedBy`). Where the person played
  * against has games from the position (`theirs`), every row says in how many of
  * them they played its move, a lone row's too, and how often players at their
- * level do.
+ * level do; where they have none and their moves are guessed, how likely each is.
  */
 export function rowShares({
   live,
@@ -51,7 +57,9 @@ export function rowShares({
   readonly headingTip: string | undefined;
 } {
   const rows = shownRows(list);
-  if (theirs) return theirShares(rows, theirs);
+  if (theirs) {
+    return 'guesses' in theirs ? guessedShares(rows, theirs) : theirShares(rows, theirs);
+  }
   // The list's candidates, whose shares are of the games at the position.
   const guided = list.candidates.length + (list.rareShown ? list.rare.length : 0);
   const owned = rows.map((row) => ownShare(row, live));
@@ -104,6 +112,43 @@ function theirShares(
     headingTip: `How often ${name} played each move, in ${theirGamesText(ofGames)} from here. The ticks: how often players at their level do.`,
   };
 }
+
+/** Each of `rows` with how likely the person is to play its move, which every legal move has once the guesses are in. */
+function guessedShares(rows: readonly Candidate[], { name, guesses, rating, rated }: TheirGuesses) {
+  const shown = rows.map((candidate) => {
+    const guess = guesses.find(({ uci }) => uci === candidate.move.uci);
+    if (!guess) return { candidate, shareTip: undefined };
+    // A row that isn't a candidate, such as Stockfish's, has no guess of its own yet.
+    const { share, atLevel, guessed } = guessedRow(candidate, guess, rating);
+    return {
+      candidate,
+      share,
+      level: atLevel.share,
+      guessed,
+      guessedFrom: isTheirOwn(guess) ? habitText(name, guess, rated) : undefined,
+      // Not "in 34% of their games", as none of those got here.
+      shareTip: `A guess: ${name} plays this ${chanceText(share)} of the time, and players rated ${rated} ${chanceText(atLevel.share)}, as Maia estimates`,
+    };
+  });
+  return {
+    rows: shown,
+    headingTip: `${name} has no game from here. The bars guess how likely each move is, from what ${name} played in similar positions. The ticks: how often players at their level play it, as Maia estimates.`,
+  };
+}
+
+/**
+ * What a guess rests on: "In similar positions Ned played this about 5 times.
+ * Players rated about 1800 would have about once." Rounded, those counts
+ * may tell no difference, and are left out.
+ */
+function habitText(name: string, { played, expected }: Guess, rated: string) {
+  const [times, level] = [Math.round(played), Math.round(expected)];
+  if (times <= level) return `${name} plays this more often than players rated ${rated}`;
+  const others = level < 1 ? 'less than once' : `about ${timesText(level)}`;
+  return `In similar positions ${name} played this about ${timesText(times)}. Players rated ${rated} would have ${others}.`;
+}
+
+const timesText = (times: number) => (times === 1 ? 'once' : plural(times, 'time'));
 
 /**
  * How a person's games of a move (`played`) compare with players' at their level: "Played

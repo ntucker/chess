@@ -381,7 +381,7 @@ describe('guidance', () => {
       const engine = engineView(past, { top: ['g1f3'], best: 'g1f3', final: true });
       const shownWith = (shares?: LiveShares) => {
         const lesson = { lesson: SAMPLE, opponent: 1500 } as const;
-        const view = againstPerson(sampleView(past), lesson, played, shares);
+        const view = againstPerson(sampleView(past), lesson, played, { level: shares });
         const top = listedEngineMoves(view, 'explore', false, engine.top, true);
         const list = { view, mode: 'explore', switches: ALL_ON, picking: false } as const;
         const board = guidance({ ...list, engine: { ...engine, top } });
