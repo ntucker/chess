@@ -10,9 +10,11 @@ import type { Analysis, FinalAnalysis } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { GuideList } from '@/lesson/guideList';
 import type { Lesson, LessonMove } from '@/lesson/lesson';
-import { keyAfter, SAMPLE, throughout, withMoves } from '@/lesson/lesson.fixture';
+import { keyAfter, SAMPLE, throughout, uciLine, withMoves } from '@/lesson/lesson.fixture';
 import { startsWith } from '@/lesson/openings';
+import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
 import type { Candidate } from '@/lesson/select';
+import { LessonIndexContext } from '@/resources/lesson';
 import type { Searches } from '@/review/line';
 import { listing, partial } from '@/review/review.fixture';
 import { type ReviewScreen, startReview } from '@/review/screen';
@@ -410,7 +412,7 @@ describe('ReviewPanel', () => {
         [3, 'e2e4 e7e5 d1h5'],
       ] as const) {
         const view = review(ply, [0, 1, 2, 3], {}, { learner: 'white' });
-        const to = { pathname: '/lesson/caro-kann', params: { moves } };
+        const to = { pathname: '/play', params: { moves, side: 'white' } };
         render(
           view,
           (host) => {
@@ -424,19 +426,29 @@ describe('ReviewPanel', () => {
             learner="white"
             names={names}
             review={view}
-            playOn={<PlayOn review={view} learner="white" lesson="caro-kann" />}
+            playOn={<PlayOn review={view} learner="white" />}
           />,
-        );
-        // Without a lesson, the link goes to the free-game page, keeping the learner's side.
-        render(
-          view,
-          (host) =>
-            expect(goesTo(host)).toEqual({ pathname: '/play', params: { moves, side: 'white' } }),
-          <PlayOn review={view} learner="white" />,
         );
       }
       // Nobody in particular was played, so who plays stays as chosen.
       expect(mockPlayAgainst).not.toHaveBeenCalled();
+    });
+
+    it("goes on in a lesson's game where its moves have picked one, and else where the opponent replies", () => {
+      const view = review(1, []);
+      for (const [sans, to] of [
+        // The Slav and the anti-London share these.
+        [['d4', 'd5'], { pathname: '/play', params: { moves: 'd2d4 d7d5', side: 'black' } }],
+        [['d4', 'd5', 'c4'], { pathname: '/lesson/slav', params: { moves: 'd2d4 d7d5 c2c4' } }],
+      ] as const) {
+        render(
+          view,
+          (host) => expect(goesTo(host)).toEqual(to),
+          <LessonIndexContext value={FIXTURE_INDEX}>
+            <PlayOn review={{ playOnFrom: uciLine(...sans) }} learner="black" lesson="slav" />
+          </LessonIndexContext>,
+        );
+      }
     });
 
     it('is against the person an imported game was played with', () => {

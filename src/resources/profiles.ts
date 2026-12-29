@@ -23,7 +23,7 @@ import { StorageSync } from './storageSync';
 /** What each person's games are kept under. */
 const PROFILES = storageKey('profile/');
 
-/** Where a person's games are kept (`profileText`): a page of one's leaves the others' alone. */
+/** Where a person's games are kept (`profileText`). */
 const keyOf = (id: ProfileId) => `${PROFILES}${profileKey(id)}`;
 
 /** When the app opened: each visit looks once for a person's newer games (`nextAsk`). */

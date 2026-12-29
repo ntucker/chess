@@ -1,5 +1,6 @@
 import { Text, useTheme } from '@reactive/silk-native';
 import { Link } from 'expo-router';
+import { use } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
@@ -7,8 +8,9 @@ import { onPlainPress, usePushUnlessNavigating } from '@/components/navigation';
 import { usePlayAgainst } from '@/components/opponent/usePlayAgainst';
 import { Tip } from '@/components/Tip';
 import type { Color } from '@/game/replay';
+import { lessonOf } from '@/lesson/openings';
 import type { MetPlayer } from '@/profile/profile';
-import type { LessonId } from '@/resources/lesson';
+import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { playOnHref } from '@/review/address';
 
 import type { ReviewView } from './reviewView';
@@ -28,16 +30,21 @@ export function PlayOn({
 }: {
   readonly review: Pick<ReviewView, 'playOnFrom'>;
   readonly learner: Color;
-  /** The lesson the game was played in, if any: the new game opens its page. */
+  /**
+   * The lesson the game was played in, if any: the new game opens the page of the one its moves
+   * have got to. Before they pick one it is a free game, as nobody replies on the openings page.
+   */
   readonly lesson?: LessonId;
   /** Who played the other side of an imported game. */
   readonly opponent?: MetPlayer;
 }) {
   const { theme } = useTheme();
+  const index = use(LessonIndexContext);
   const push = usePushUnlessNavigating();
   const playAgainst = usePlayAgainst();
   if (!review.playOnFrom) return null;
-  const href = playOnHref(review.playOnFrom, learner, lesson);
+  const picked = lesson && lessonOf(index, learner, review.playOnFrom);
+  const href = playOnHref(review.playOnFrom, learner, picked);
   const pushOver = onPlainPress(() => push(href));
   const against = opponent
     ? `${opponent.id.name}, who plays as they do on ${opponent.id.site}`
