@@ -34,7 +34,9 @@ const PIECE_ART: Readonly<Record<Role, PieceArt>> = CELTIC.pieces;
  * square's edges (and the board's coordinates) as lichess's own sets do.
  */
 const MARGIN = 80;
-const VIEW_BOX = `${-MARGIN} ${-MARGIN} ${PIECE_SIZE + 2 * MARGIN} ${PIECE_SIZE + 2 * MARGIN}`;
+/** How many units wide the square is that a piece stands in, its room around it included. */
+const SQUARE = PIECE_SIZE + 2 * MARGIN;
+const VIEW_BOX = `${-MARGIN} ${-MARGIN} ${SQUARE} ${SQUARE}`;
 
 interface PieceSvgOptions {
   /** The color of its outline and lines. */
@@ -48,7 +50,14 @@ interface PieceSvgOptions {
 }
 
 /** `role` in `color`'s tones as an SVG document. */
-export function pieceSvg(
+export const pieceSvg = (role: Role, color: Color, options: PieceSvgOptions): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEW_BOX}">${pieceArt(role, color, options)}</svg>`;
+
+/** The same for a drawing of a whole board, one unit to a square: it stands in the top left square. */
+export const pieceInSquare = (role: Role, color: Color, options: PieceSvgOptions): string =>
+  `<g transform="scale(${1 / SQUARE}) translate(${MARGIN} ${MARGIN})">${pieceArt(role, color, options)}</g>`;
+
+function pieceArt(
   role: Role,
   color: Color,
   { ink = pieceColors.black, gradientId: id }: PieceSvgOptions,
@@ -57,7 +66,6 @@ export function pieceSvg(
   const { lit, shade } = pieceTones[color];
   const path = (d: string) => `<path d="${d}"/>`;
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEW_BOX}">` +
     `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${gradient.x1}" y1="${gradient.y1}" x2="${gradient.x2}" y2="${gradient.y2}" gradientTransform="${gradient.transform}">` +
     `<stop offset="0" stop-color="${lit}"/><stop offset="1" stop-color="${shade}"/></linearGradient></defs>` +
     `<g fill="none" fill-rule="evenodd" stroke="${ink}" stroke-width="${lineWidth}" stroke-linecap="round" stroke-linejoin="round">` +
@@ -66,6 +74,6 @@ export function pieceSvg(
     `<path d="${shape}" fill="url(#${id})"/>` +
     lines.map(path).join('') +
     `<g opacity="${shadingOpacity}">${shading.map(path).join('')}</g>` +
-    `</g></svg>`
+    `</g>`
   );
 }

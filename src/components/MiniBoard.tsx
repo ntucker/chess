@@ -1,16 +1,17 @@
-import { SquareSet } from 'chessops/squareSet';
-import type { Color, SquareName } from 'chessops/types';
+import type { Color, Piece, SquareName } from 'chessops/types';
 import { makeSquare } from 'chessops/util';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { SvgXml } from 'react-native-svg';
 
 import { type Arrow, squareOffset } from '@/board/drawing';
-import { readPositionKey } from '@/game/replay';
+import { pieceInSquare } from '@/board/pieceArt';
+import { opposite, readPositionKey } from '@/game/replay';
 import type { PositionKey } from '@/lesson/lesson';
 import { boardColors } from '@/theme/boardColors';
 import { toneColors } from '@/theme/drawingTones';
+import { pieceColors } from '@/theme/pieceColors';
 
-import { PieceGlyph } from './PieceGlyph';
+import { useSvgId } from './useSvgId';
 
 interface Props {
   /** The position shown; none draws the squares alone. */
@@ -27,17 +28,12 @@ interface Props {
   readonly squareSize?: number;
 }
 
-/** Ranks or files from the eighth (h) down to the first (a). */
-const DOWNWARD = [7, 6, 5, 4, 3, 2, 1, 0];
-const UPWARD = [...DOWNWARD].reverse();
-const LIGHT = SquareSet.lightSquares();
-
 /**
  * A still board drawn in React Native, in the big board's colors and pieces:
  * no web view, nothing to move. Small beside text, or filling the big board's
- * frame while that board loads. Drawn as rows of squares, which share a
- * filled board's width exactly, where wrapping eight 12.5% squares could
- * push the last onto the next line.
+ * frame while that board loads. One drawing for the whole board, with each
+ * kind of piece in it once: a page of them scrolls slowly on Android with a
+ * view for each square and a drawing for each piece.
  */
 export function MiniBoard({
   position,
@@ -47,62 +43,63 @@ export function MiniBoard({
   arrows = [],
   squareSize,
 }: Props) {
+  const id = useSvgId('board');
   const pos = position === undefined ? undefined : readPositionKey(position);
   if (position !== undefined && !pos) return null;
-  // Rows top to bottom and squares left to right, as the side at the bottom sees them.
-  const [ranks, files] = orientation === 'white' ? [DOWNWARD, UPWARD] : [UPWARD, DOWNWARD];
-  const squareStyle =
-    squareSize === undefined ? styles.fill : { width: squareSize, height: squareSize };
+  const at = (square: SquareName) => squareOffset(square, orientation);
+  const pieces = pos ? [...pos.board].map(([square, piece]) => ({ piece, square })) : [];
+  const kinds = new Map(pieces.map(({ piece }) => [kindId(id, piece), piece]));
+  const xml =
+    // In squares: one unit is a square's width.
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8">` +
+    `<defs>${[...kinds].map(([kind, piece]) => template(kind, piece)).join('')}</defs>` +
+    `<path d="${DARK}" fill="${boardColors.dark}"/>` +
+    lit
+      .map(at)
+      .map(([x, y]) => `<path d="${squareAt(x, y)}" fill="${boardColors[highlight]}"/>`)
+      .join('') +
+    pieces
+      .map(({ piece, square }) => {
+        const [x, y] = at(makeSquare(square));
+        // Moved by a group of its own, so that a turned board can turn the piece alone (`SAVED_SIDE_CSS`).
+        return `<g transform="translate(${x} ${y})"><use href="#${kindId(id, piece)}"/></g>`;
+      })
+      .join('') +
+    arrows
+      .map(
+        (arrow) =>
+          `<path d="${arrowPath(arrow, orientation)}" fill="${toneColors[arrow.tone]}" opacity="0.85"/>`,
+      )
+      .join('') +
+    `</svg>`;
   return (
     <View
       style={[styles.board, squareSize === undefined ? styles.full : { width: squareSize * 8 }]}
     >
-      {ranks.map((rank) => (
-        <View key={rank} style={styles.rank}>
-          {files.map((file) => {
-            const index = rank * 8 + file;
-            const name = makeSquare(index);
-            const piece = pos?.board.get(index);
-            return (
-              <View
-                key={name}
-                style={[
-                  squareStyle,
-                  { backgroundColor: LIGHT.has(index) ? boardColors.light : boardColors.dark },
-                ]}
-              >
-                {lit.includes(name) ? (
-                  <View
-                    style={[StyleSheet.absoluteFill, { backgroundColor: boardColors[highlight] }]}
-                  />
-                ) : null}
-                {/* Positioned like the tint and after it, so the piece paints above it on the web too. */}
-                {piece ? (
-                  <View style={StyleSheet.absoluteFill}>
-                    <PieceGlyph role={piece.role} color={piece.color} size={squareSize ?? '100%'} />
-                  </View>
-                ) : null}
-              </View>
-            );
-          })}
-        </View>
-      ))}
-      {arrows.length ? (
-        // In squares: one unit is a square's width.
-        <Svg viewBox="0 0 8 8" style={styles.arrows}>
-          {arrows.map((arrow) => (
-            <Path
-              key={`${arrow.from}${arrow.to}`}
-              d={arrowPath(arrow, orientation)}
-              fill={toneColors[arrow.tone]}
-              opacity={0.85}
-            />
-          ))}
-        </Svg>
-      ) : null}
+      {/* Its size as `override`, since the web would write any other prop, the whole drawing too, into the page. */}
+      <SvgXml xml={xml} override={FULL_SIZE} />
     </View>
   );
 }
+
+const FULL_SIZE = { width: '100%', height: '100%' };
+
+const squareAt = (x: number, y: number) => `M${x} ${y}h1v1h-1z`;
+
+/** The dark squares, the same from both sides. */
+const DARK = [0, 1, 2, 3, 4, 5, 6, 7]
+  .flatMap((y) => [0, 2, 4, 6].map((x) => squareAt(x + (y % 2 ? 0 : 1), y)))
+  .join('');
+
+/** The id of `piece`'s kind in the drawing `id`. */
+const kindId = (id: string, { role, color }: Piece) => `${id}-${color}-${role}`;
+
+/** `piece`'s kind, for each of its squares to draw. */
+const template = (id: string, { role, color }: Piece) =>
+  `<g id="${id}">${pieceInSquare(role, color, {
+    ink: pieceColors[opposite(color)],
+    gradientId: `${id}-body`,
+  })}</g>`;
 
 /** An arrow's shaft's width, and its head's length and width, in squares. */
 const ARROW = { shaft: 0.16, head: 0.42, wide: 0.52 };
@@ -135,9 +132,11 @@ function arrowPath(arrow: Arrow, orientation: Color): string {
 }
 
 const styles = StyleSheet.create({
-  board: { borderRadius: 2, overflow: 'hidden' },
+  board: {
+    aspectRatio: 1,
+    borderRadius: 2,
+    overflow: 'hidden',
+    backgroundColor: boardColors.light,
+  },
   full: { width: '100%' },
-  rank: { flexDirection: 'row' },
-  arrows: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
-  fill: { flex: 1, aspectRatio: 1 },
 });

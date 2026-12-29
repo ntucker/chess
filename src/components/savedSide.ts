@@ -15,6 +15,8 @@ const turned = `:root[data-side=${opposite(DEFAULT_SETTINGS.side)}] [data-still=
 
 /**
  * Turns a marked board around for the other side: a half turn flips its ranks
- * and files, and a half turn of each piece (an SVG) stands it back up.
+ * and files, and a half turn of each piece, about the middle of its square (a
+ * unit wide, MiniBoard.tsx), stands it back up.
  */
-export const SAVED_SIDE_CSS = `${turned},${turned} svg{transform:rotate(180deg)}`;
+export const SAVED_SIDE_CSS =
+  `${turned},${turned} use{transform:rotate(180deg)}` + `${turned} use{transform-origin:.5px .5px}`;
