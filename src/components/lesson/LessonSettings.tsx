@@ -1,7 +1,7 @@
 import { Inline, Stack } from '@reactive/silk-native';
 import type { ComponentProps } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { useSections } from '@/components/Eyebrow';
 import { FootnoteLink } from '@/components/FootnoteLink';
 import { LichessAccount } from '@/components/LichessAccount';
 import { ProfileChoice } from '@/components/opponent/ProfileChoice';
@@ -12,6 +12,8 @@ import { ThemeChoice } from '@/components/ThemeSwitch';
 import { NarrowOnly } from '@/theme/Narrow';
 import type { Color } from '@/game/replay';
 import type { LessonSource } from '@/lesson/lesson';
+import { lineHeightOf } from '@/theme/theme';
+import { touchOverlap } from '@/theme/touch';
 
 import { LessonControls } from './LessonControls';
 import { SideChoice } from './SideChoice';
@@ -36,7 +38,6 @@ interface Props extends ComponentProps<typeof LessonControls> {
  * which the player's bar holds there (`modeInBar`).
  */
 export function LessonSettings({ open, onClose, learner, onPlayAs, sources, ...controls }: Props) {
-  const sections = useSections();
   return (
     <Sheet
       open={open}
@@ -52,16 +53,27 @@ export function LessonSettings({ open, onClose, learner, onPlayAs, sources, ...c
       }
       onClose={onClose}
     >
-      <Stack style={sections}>
+      {/* Wider than a phone's panel sections (`useSections`): a finger's room reaches into the gaps (`touchOverlap`). */}
+      <Stack gap="5">
         {/* A phone's name-bar discs are dots too small to find; this swaps sides from the sheet, in a lesson too. */}
         <SideChoice side={learner} onChange={onPlayAs} />
         <LessonControls {...controls} />
         <ProfileChoice />
         <OpponentStrength />
         <SourceCredits sources={sources} />
-        <SourceFootnote />
-        <FootnoteLink href="/licenses">Licenses</FootnoteLink>
+        {/* At each end of one line; where large text wraps them, the gap keeps the links' taps apart. */}
+        <Inline gap="4" align="center" justify="between">
+          <SourceFootnote />
+          <View style={styles.link}>
+            <FootnoteLink href="/licenses">Licenses</FootnoteLink>
+          </View>
+        </Inline>
       </Stack>
     </Sheet>
   );
 }
+
+const styles = StyleSheet.create({
+  // Spaced by its text, as the footnote beside it is.
+  link: { marginVertical: touchOverlap(lineHeightOf('caption')) },
+});

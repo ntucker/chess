@@ -31,6 +31,8 @@ export interface ListProps extends Leads {
   readonly owner: string | undefined;
   /** The position whose moves these are: another position's moves are another list */
   readonly position: PositionKey;
+  /** The title of the guide the page is on, whose moves come before the other guides'. */
+  readonly home: string;
   readonly candidates: readonly Candidate[];
   /**
    * Stockfish's best move, listed after the guide's candidates and marked as
@@ -132,6 +134,7 @@ export function listProps({
   return {
     ...listed,
     position: view.key,
+    home: lesson.title,
     rare: shown.rare,
     book,
     // Past the guide too, the opportunities' rows are judged like the guide's.

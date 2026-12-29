@@ -104,7 +104,7 @@ function StrengthSlider({ heading: title, value, onChoose }: StrengthProps) {
   const tip = aboutOf(shown);
   const [hinted, hintText] = useSpokenHint(tip);
   const heading = (
-    <View style={styles.heading}>
+    <View>
       <Eyebrow>{title}</Eyebrow>
       <View style={styles.readout}>
         <Text role="heading" numberOfLines={1}>
@@ -151,18 +151,19 @@ function StrengthSlider({ heading: title, value, onChoose }: StrengthProps) {
           {hintText}
         </Tooltip.Trigger>
       ) : (
-        <>
+        // One box, as the trigger is on the web, or the parent's gap would fall between the two.
+        <View>
           {/* A tap on the slider moves its thumb, so on native only the heading opens the tip. */}
           <Tooltip.Trigger>{heading}</Tooltip.Trigger>
           {slider}
-        </>
+        </View>
       )}
       {/* Under the popover, clear of the scale and of the rating it opened from. */}
       <Tooltip.Content
         side="bottom"
         align="start"
-        // On native it opens from the heading's foot, which the slider sits right under.
-        sideOffset={WEB ? TIP_OFFSET : TIP_OFFSET + SLIDER_BOX}
+        // On native it opens from the heading's foot, with the slider under it.
+        sideOffset={WEB ? TIP_OFFSET : TIP_OFFSET + SLIDER_GAP + SLIDER_HEIGHT}
       >
         {tip}
       </Tooltip.Content>
@@ -178,10 +179,8 @@ const SLIDER_SIZE = 'sm';
  * to the nearest stop. More than a finger needs (touch.ts).
  */
 const SLIDER_HEIGHT = 60;
-/** Space above and below the slider. */
-const SLIDER_MARGIN = { top: 8, bottom: 6 } as const;
-/** The slider's height with its margins: from the heading's foot to the slider's. */
-const SLIDER_BOX = SLIDER_MARGIN.top + SLIDER_HEIGHT + SLIDER_MARGIN.bottom;
+/** Space between the heading and the slider. */
+const SLIDER_GAP = 12;
 /** Space between the thumb and the ratings under it, clear of the thumb's focus ring. */
 const RATING_GAP = 6;
 /** A stop's dot on the track. */
@@ -198,8 +197,8 @@ const BREAK = { width: 12, height: 14, stroke: 2, lean: '20deg' } as const;
 const NAME_INSET = 4;
 /** The mark that the heading has more to say. */
 const INFO_SIZE = 16;
-/** A popover's padding and border around the slider (OpponentPicker's). */
-const POPOVER_EDGE = 7;
+/** A popover's padding and border under the slider (OpponentPicker's). */
+const POPOVER_EDGE = 13;
 /** From the slider's foot to the tooltip: past a popover's edge around it, and 5 px on. */
 const TIP_OFFSET = POPOVER_EDGE + 5;
 
@@ -292,8 +291,6 @@ function Scale({ steps, shownAt }: ScaleProps) {
 }
 
 const styles = StyleSheet.create({
-  // Every line of text starts 10 px in; the slider's margins put its first and last ratings there too.
-  heading: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 4 },
   readout: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 2 },
   // DM Mono, which has the "≈" Instrument Sans lacks.
   rating: { fontFamily: fonts.mono, fontVariant: ['tabular-nums'] },
@@ -304,10 +301,10 @@ const styles = StyleSheet.create({
     width: 'auto',
     alignSelf: 'stretch',
     height: SLIDER_HEIGHT,
-    marginTop: SLIDER_MARGIN.top,
-    marginBottom: SLIDER_MARGIN.bottom,
-    marginLeft: 15,
-    marginRight: 19,
+    marginTop: SLIDER_GAP,
+    // Put its first and last ratings level with the ends of the heading.
+    marginLeft: 5,
+    marginRight: 9,
   },
   engine: { position: 'absolute', top: 0, fontSize: 10, lineHeight: 13 },
   // Out to where the first rating starts.

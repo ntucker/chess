@@ -1,7 +1,7 @@
 import { View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
 
 import { type EngineVerdict, lostPercent, type ReviewQuality } from '@/analysis/quality';
+import { SvgMarkup } from '@/components/SvgMarkup';
 import { Tip } from '@/components/Tip';
 import { NO_CHANGE } from '@/evaluation/evaluation';
 import { reviewRule } from '@/review/refine';
@@ -16,10 +16,9 @@ interface Props {
 export function QualityBadge({ quality, size }: Props) {
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={qualityLooks[quality].name}>
-      <SvgXml
+      <SvgMarkup
         xml={`<svg viewBox="0 0 ${BADGE_BOX} ${BADGE_BOX}">${badgeMarkup(quality)}</svg>`}
-        width={size}
-        height={size}
+        size={size}
       />
     </View>
   );

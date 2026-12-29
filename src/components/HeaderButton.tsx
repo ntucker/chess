@@ -2,8 +2,9 @@ import { a11yState, Pressable, type PressableProps, useTheme } from '@reactive/s
 import type { ComponentRef, ReactNode, Ref } from 'react';
 import { type StyleProp, StyleSheet, type View, type ViewStyle } from 'react-native';
 
-import { narrowLength, narrowStyles } from '@/theme/narrow';
+import { narrowCalc, narrowLength, narrowStyles } from '@/theme/narrow';
 import { useNarrowStyles } from '@/theme/Narrow';
+import { TOUCH_TARGET, touchTarget } from '@/theme/touch';
 import { Icon, type IconName } from '@/components/Icon';
 
 type Props = Base &
@@ -73,6 +74,18 @@ export function HeaderButton({ icon, iconSize, face, checked, style, ...pressabl
 
 /** The button's size, smaller on a narrow page, where the header is slim. */
 export const HEADER_BUTTON_SIZE = narrowLength('header-button-size', 36);
+
+/**
+ * The margin at each end of a button grown to a finger (`touchTarget`) that
+ * leaves it `room` pixels of the layout there, with a mouse and a finger alike:
+ * as tall as the text beside it, or as wide as its icon, which then ends where
+ * the text above and below it does.
+ */
+export const buttonOverlap = (room: number): number =>
+  narrowCalc(
+    `(${room}px - max(${touchTarget}, ${HEADER_BUTTON_SIZE.css})) / 2`,
+    (room - TOUCH_TARGET) / 2,
+  );
 
 const STYLES = narrowStyles((px) => ({
   button: {
