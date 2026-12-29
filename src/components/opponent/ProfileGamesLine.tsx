@@ -119,7 +119,7 @@ function AccountGames({
     <View style={styles.account}>
       {marked ? <SiteMark site={site} /> : null}
       <Tip tip={`${name} on ${site}. ${gamesTip(account)}`} style={styles.count}>
-        <Text role="label" tone="secondary" numberOfLines={1} style={styles.known}>
+        <Text role="label" tone="secondary" style={styles.known}>
           {known.filter(Boolean).join(' · ')}
         </Text>
         {loading ? (
@@ -193,11 +193,14 @@ function gamesTip({ games, complete }: ProfileGames) {
   return rating ? `Rated ${rating} in their latest game. ${counts}` : counts;
 }
 
-/** What an account's line needs, its site's mark and "1996 · 1000 games": where there is less, the buttons go under it. */
-const ACCOUNT_WIDTH = 150;
+/**
+ * What an account's line needs, its site's mark and "2000 · 2000 games" included: where there is
+ * less, the buttons go under it. On most phones the panel has just this much beside them.
+ */
+const ACCOUNT_WIDTH = 160;
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, minHeight: 36 },
+  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, minHeight: 36 },
   accounts: { flex: 1, minWidth: 0, gap: 6 },
   account: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
