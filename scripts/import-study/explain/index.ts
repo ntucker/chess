@@ -1,7 +1,7 @@
 /**
  * The explain step: where the guides tell the learner to play a book move and
- * never say why (./unexplained.ts), Fable writes the move's idea as one short
- * note, marked `generated` so the app never passes it off as a guide's words.
+ * never say why (./unexplained.ts), AI (`IDEA_WRITERS`) writes the move's idea
+ * as one short note, marked `generated` so the app never passes it off as a guide's words.
  * Each note is checked like a converted comment and more (./notes.ts); a
  * refused note is asked again once with why, and dropped if refused again.
  * The model may also answer that it found no idea it is sure of: the move
@@ -10,13 +10,13 @@
  * Runs after the book is final (book filled, engine check, transpositions),
  * so it explains exactly the moves the lesson recommends. Its answers are kept
  * in scripts/import-study/answers/<name>-explain.jsonl, committed like the
- * converter's: `--no-model` rebuilds the notes from it.
+ * converter's, so an import has the notes too.
  */
-import type { Color } from 'chessops/types';
+import { mapMoves, type Lesson, type Note, type PositionKey, type Uci } from '@/lesson/lesson';
 
-import type { Lesson, LessonMove, Note, PositionKey, Uci } from '@/lesson/lesson';
-
-import { claudeCli, MODELS, type Ask } from '../convert/claude';
+import { answerShape, type Answer } from '../convert/answer';
+import { modelRunner, MODELS, type Ask, type Run } from '../convert/ask';
+import { IDEA_WRITERS } from '../convert/writers';
 import type { Evaluate } from '../engineCheck';
 import { topReasons } from '../report';
 import { bookMoveItems, itemKey, type BookMove } from './items';
@@ -28,20 +28,30 @@ import { explainedCounts, unexplainedMoves, type Counts } from './unexplained';
 /** Book moves per request: fewer than comments, since each needs a fresh look at its board. */
 const BATCH = 10;
 
-/** The model runner for this step, keeping its answers in `cacheFile`. */
-export function explainCli(options: {
-  readonly learner: Color;
-  readonly cacheFile: string;
-  readonly callModel: boolean;
-}) {
-  return claudeCli<BookMove>({
-    ...options,
-    prompt: EXPLAIN,
-    keyOf: itemKey,
-    effort: 'medium',
-    batch: BATCH,
+/** The model runner for this step: one run's, with its answers in the run's file. */
+export const explainRunner = (run: Run) =>
+  modelRunner<BookMove, Answer>({
+    ...run,
     step: 'explain',
+    prompt: EXPLAIN,
+    answer: answerShape({ about: ['move'] }),
+    keyOf: itemKey,
+    keeps: stillExplains,
+    writers: IDEA_WRITERS,
+    batch: BATCH,
   });
+
+/** Words that tie a note to the moves before it, which may be others now: "steps back again". */
+const LEANS_ON_LINE = /\b(?:again|still)\b/i;
+
+/**
+ * Whether a note written before the lesson changed around `move` (a guide's
+ * note nearby was reworded, say) can stay: it passes the guards on the board
+ * and says nothing of the line.
+ */
+function stillExplains(answer: Answer, move: BookMove): boolean {
+  const explained = explainedNote(answer, move, { model: MODELS.explain });
+  return 'note' in explained && !LEANS_ON_LINE.test(explained.note.text);
 }
 
 export interface ExplainReport {
@@ -56,7 +66,7 @@ export interface ExplainReport {
   readonly retried: number;
   /** Notes refused on both answers, with why the second was. */
   readonly refused: readonly Refusal[];
-  /** Moves left with no usable answer (a failed request, or none stored for `--no-model`). */
+  /** Moves left with no usable answer (a failed request, or none stored yet for an import). */
   readonly unanswered: number;
 }
 
@@ -103,20 +113,27 @@ export async function explainBookMoves(
 const moveKey = (key: PositionKey, uci: Uci) => `${key} ${uci}`;
 
 /** `lesson` with each note in `notes` first on its move, keyed by `moveKey`. */
-function withNotes(lesson: Lesson, notes: ReadonlyMap<string, Note>): Lesson {
-  const positions = Object.fromEntries(
-    Object.entries(lesson.positions).map(([key, pos]) => [
-      key,
-      {
-        ...pos,
-        moves: pos.moves.map((move): LessonMove => {
-          const note = notes.get(moveKey(key, move.uci));
-          return note ? { ...move, notes: [note, ...(move.notes ?? [])] } : move;
-        }),
-      },
-    ]),
-  );
-  return { ...lesson, positions };
+const withNotes = (lesson: Lesson, notes: ReadonlyMap<string, Note>): Lesson => ({
+  ...lesson,
+  positions: mapMoves(lesson, (move, key) => {
+    const note = notes.get(moveKey(key, move.uci));
+    return note ? { ...move, notes: [note, ...(move.notes ?? [])] } : move;
+  }),
+});
+
+/** `lesson` without the ideas AI wrote: the notes of this step, and the set-ups' names and ideas (./setups.ts). */
+export function withoutIdeas(lesson: Lesson): Lesson {
+  const positions = mapMoves(lesson, (move) => {
+    const notes = move.notes?.filter((note) => !note.generated);
+    return { ...move, notes: notes?.length ? notes : undefined };
+  });
+  const unnamed = Object.entries(positions).map(([key, position]) => {
+    if (!position.setup) return [key, position];
+    // Left out, not undefined: a key keeps its place, so one written again would land where an import doesn't put it.
+    const { name: _name, namedBy: _namedBy, idea: _idea, ...setup } = position.setup;
+    return [key, { ...position, setup }];
+  });
+  return { ...lesson, positions: Object.fromEntries(unnamed) };
 }
 
 /** `report` as lines for the person running the import. */
@@ -134,7 +151,7 @@ export function explainReport({
     `${none + verdict + fragment} of ${book} book moves unexplained (${none} with no note, ${verdict} with only a verdict, ${fragment} with only a fragment)`;
   return [
     `explain: before, ${counts(before)}`,
-    `explain: asked ${MODELS.explain} about ${asked}: ${written} notes written, ${unsure} with no idea it was sure of, ${retried} asked again after a refusal, ${refused.length} refused twice, ${unanswered} unanswered`,
+    `explain: ${asked} moves asked about: ${written} notes written, ${unsure} with no idea it was sure of, ${retried} asked again after a refusal, ${refused.length} refused twice, ${unanswered} unanswered`,
     ...topReasons(
       refused.map(({ why }) => why),
       10,

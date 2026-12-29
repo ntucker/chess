@@ -34,7 +34,9 @@ import {
 } from '@/game/replay';
 
 import {
+  AI_EFFORTS,
   AI_MODELS,
+  type AiWriter,
   EVALUATIONS,
   IMBALANCE_KINDS,
   MAX_NOTE_WORDS,
@@ -450,6 +452,14 @@ const MISTAKE_COST = [
   `from ${MISTAKE_LOSS} (a mistake) to 1`,
 ] as const;
 
+/** Checks that the app knows the model and effort credited at `path`. */
+function checkWriter({ model, effort }: AiWriter, path: string, report: Report) {
+  const modelProblem = notOneOf(Object.keys(AI_MODELS), model);
+  if (modelProblem) report(`${path}.model`, modelProblem);
+  const effortProblem = effort !== undefined && notOneOf(AI_EFFORTS, effort);
+  if (effortProblem) report(`${path}.effort`, effortProblem);
+}
+
 /**
  * Checks a position's best-play score and set-up measure: scores in range,
  * one per rating band, a set-up's own best-play score (its payoff counts
@@ -482,6 +492,14 @@ function checkScores(
   if (setup.lines) checkLines(lesson, setup.lines, pos, entry, `${at}.setup.lines`, report);
   const named = setup.name === undefined ? undefined : setupNameProblem(setup.name);
   if (named) report(`${at}.setup.name`, named);
+  if (setup.namedBy) {
+    if (setup.name === undefined) report(`${at}.setup.namedBy`, 'is on a set-up without a name');
+    checkWriter(setup.namedBy, `${at}.setup.namedBy`, report);
+  } else if (setup.name !== undefined && !setup.idea)
+    report(
+      `${at}.setup.namedBy`,
+      'is missing on a name with no idea, so the app could not credit it',
+    );
   // Only a set-up with lines has a guide to show them.
   if (!setup.lines && (setup.name !== undefined || setup.idea))
     report(`${at}.setup`, 'has a name or idea but no lines, so no guide shows them');
@@ -834,10 +852,12 @@ function checkNote(lesson: Lesson, note: Note, pos: Chess, path: string, report:
   if (note.generated && note.original !== undefined)
     report(`${path}.original`, 'is on a generated note, which no guide wrote');
   // An empty model (or null in the JSON) credits nobody, like none at all.
-  const modelProblem = note.model
-    ? notOneOf(Object.keys(AI_MODELS), note.model)
-    : note.generated && 'is missing on a generated note, so the app could not credit it';
-  if (modelProblem) report(`${path}.model`, modelProblem);
+  if (note.model) checkWriter({ model: note.model, effort: note.effort }, path, report);
+  else {
+    if (note.generated)
+      report(`${path}.model`, 'is missing on a generated note, so the app could not credit it');
+    if (note.effort !== undefined) report(`${path}.effort`, 'is on a note no model wrote');
+  }
   if (note.watch) {
     const { video, at } = note.watch;
     if (!lesson.sources.some((source) => source.video && source.url === video))

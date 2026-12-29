@@ -7,6 +7,7 @@ import { checkIdea, checkLesson, generatedIdeaProblem, trapProblem } from './che
 import { parsePositionKey, positionKey } from '@/game/replay';
 
 import {
+  type AiWriter,
   type Idea,
   type Lesson,
   LESSON_FORMAT,
@@ -782,7 +783,13 @@ describe('checkLesson', () => {
 
     it("holds a set-up's name to a few words and its idea to a generated note's rules, on its board, with lines to show them", () => {
       const d4 = positionKey(afterD4);
-      const named = (name?: string, idea?: Note, guide: SetupNode | null = GOOD_LINES) => {
+      const fable: AiWriter = { model: 'claude-fable-5-2' };
+      const named = (
+        name?: string,
+        idea?: Note,
+        guide: SetupNode | null = GOOD_LINES,
+        namedBy: AiWriter | null = name && !idea ? fable : null,
+      ) => {
         const lesson: Lesson = marking(
           { uci: 'g7g5', mistake: { cost: 0.3 } },
           { popularity: POPULARITY },
@@ -793,6 +800,7 @@ describe('checkLesson', () => {
           cost: [0.02, 0],
           lines: guide ?? undefined,
           name,
+          namedBy: namedBy ?? undefined,
           idea,
         };
         return checkLesson(withSetup(lesson, setup));
@@ -806,6 +814,18 @@ describe('checkLesson', () => {
       };
       expect(named('Loose pawn on g5', idea)).toEqual([]);
       const at = `positions["${d4}"].setup`;
+      // The name's writer, which only an idea by the same one says too.
+      expect(named('Loose pawn on g5', undefined, GOOD_LINES, null)).toEqual([
+        { path: `${at}.namedBy`, message: expect.stringContaining('is missing') },
+      ]);
+      expect(
+        named('Loose pawn on g5', undefined, GOOD_LINES, { ...fable, effort: 'huge' as 'high' }),
+      ).toEqual([
+        { path: `${at}.namedBy.effort`, message: expect.stringContaining('huge is not one of') },
+      ]);
+      expect(named(undefined, idea, GOOD_LINES, fable)).toEqual([
+        { path: `${at}.namedBy`, message: 'is on a set-up without a name' },
+      ]);
       // No guide to show them in.
       expect(named('Loose pawn on g5', idea, null)).toEqual([
         { path: at, message: 'has a name or idea but no lines, so no guide shows them' },
@@ -1297,13 +1317,16 @@ describe('checkLesson', () => {
     ]);
   });
 
-  it('refuses a generated note no model is credited with, and a model it does not know', () => {
+  it('refuses a generated note no model is credited with, and a model or effort it does not know', () => {
     const key = positionKey(afterC6);
     const notes = [
       { text: 'Your pawn holds d5.', generated: true },
       { text: 'Your pawn holds d5.', model: 'gpt-4' },
       { text: 'Your pawn holds d5.', model: 'claude-sonnet-5-5' },
       { text: 'Your pawn holds d5.', generated: true, model: '' },
+      { text: 'Your pawn holds d5.', model: 'gpt-6.3-astra', effort: 'medium' },
+      { text: 'Your pawn holds d5.', model: 'gpt-6.3-astra', effort: 'hard' },
+      { text: 'Your pawn holds d5.', effort: 'low' },
     ] as Note[];
     expect(checkLesson(withPosition(key, { variation: 'caro', moves: [], notes }))).toEqual([
       {
@@ -1312,12 +1335,18 @@ describe('checkLesson', () => {
       },
       {
         path: `positions["${key}"].notes[1].model`,
-        message: 'gpt-4 is not one of claude-sonnet-5-5, claude-opus-5-5, claude-fable-5-2',
+        message:
+          'gpt-4 is not one of claude-sonnet-5-5, claude-opus-5-5, claude-fable-5-2, claude-opus-5-6, gpt-6.3-astra',
       },
       {
         path: `positions["${key}"].notes[3].model`,
         message: 'is missing on a generated note, so the app could not credit it',
       },
+      {
+        path: `positions["${key}"].notes[5].effort`,
+        message: 'hard is not one of low, medium, high, xhigh, max',
+      },
+      { path: `positions["${key}"].notes[6].effort`, message: 'is on a note no model wrote' },
     ]);
   });
 
