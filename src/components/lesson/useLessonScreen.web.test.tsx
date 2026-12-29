@@ -263,6 +263,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  jest.useRealTimers();
   await act(async () => root?.unmount());
   root = undefined;
   renders.length = 0;
@@ -1173,7 +1174,6 @@ describe('useLessonScreen', () => {
           await act(async () => {
             await jest.advanceTimersByTimeAsync(600);
           });
-          jest.useRealTimers();
           const { moves } = shown().board.game;
           await act(async () => root!.unmount());
           root = undefined;
