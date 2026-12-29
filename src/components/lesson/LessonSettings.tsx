@@ -61,16 +61,19 @@ export function LessonSettings({ open, onClose, learner, onPlayAs, sources, ...c
         <ProfileChoice />
         <OpponentStrength />
         <SourceCredits sources={sources} />
-        <SourceFootnote />
-        <View style={styles.link}>
-          <FootnoteLink href="/licenses">Licenses</FootnoteLink>
-        </View>
+        {/* At each end of one line; where large text wraps them, the gap keeps the links' taps apart. */}
+        <Inline gap="4" align="center" justify="between">
+          <SourceFootnote />
+          <View style={styles.link}>
+            <FootnoteLink href="/licenses">Licenses</FootnoteLink>
+          </View>
+        </Inline>
       </Stack>
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  // Spaced by its text, as the footnotes above it are.
+  // Spaced by its text, as the footnote beside it is.
   link: { marginVertical: touchOverlap(lineHeightOf('caption')) },
 });
