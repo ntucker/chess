@@ -175,7 +175,7 @@ describe('ProfileChoice', () => {
     expect(settings().people[0].speed).toBe('rapid');
     expect(popover()!.textContent).toContain('1520 · 3 games');
     expect(popover()!.textContent).toContain(
-      'Rated 1520 in their latest rapid game. 2 as White and 1 as Black.',
+      'Their latest rapid rating here is 1520. 2 as White and 1 as Black.',
     );
     // Whoever else is played plays by all of theirs.
     await press('Anyone');

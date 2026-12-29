@@ -54,6 +54,7 @@ import type { LineReply, OurTurn } from '@/opportunity/lines';
 import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
+import type { PersonChoice } from '@/profile/person';
 import { game, NED, profileOf } from '@/profile/profile.fixture';
 import { newProfile, type ProfileGames, type ProfileId } from '@/profile/profile';
 import { addMark } from '@/resources/progress';
@@ -110,7 +111,7 @@ const mockFetch = jest.fn(async (..._args: unknown[]) => {});
 let mockSignedIn = false;
 let mockSaved: SavedSetups | undefined;
 // The one person whose games the device has (`getPerson`): nobody unless a test plays against one (`playAgainst`).
-let mockPerson: ProfileGames | undefined;
+let mockPerson: (ProfileGames & Pick<PersonChoice, 'speed'>) | undefined;
 // The learner's marks (`getProgress`), which `addMark` adds to in the test that plays for them.
 let mockProgress: SavedProgress = {};
 jest.mock('@data-client/react', () => ({
@@ -145,7 +146,7 @@ beforeEach(() => {
 const mockSettings = { ...DEFAULT_SETTINGS, auto: false };
 jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider(() => mockSettings));
 /** Picks `person`, whose games the device has, as who the learner plays against. */
-const playAgainst = (person: ProfileGames) => {
+const playAgainst = (person: NonNullable<typeof mockPerson>) => {
   mockPerson = person;
   mockSettings.profile = { site: person.site, name: person.name };
 };
@@ -895,6 +896,11 @@ describe('useLessonScreen', () => {
       expect(await named(NED)).toBe('Ned');
       playAgainst(newProfile({ site: 'lichess', name: 'Ann' }));
       expect(await named(NED)).toBe('Ned');
+      // The same person too, by the games it was measured with.
+      playAgainst({ ...newProfile(NED), speed: 'blitz' });
+      await named({ ...NED, speed: 'rapid' });
+      expect(shown().opportunities!.opened!.person).toMatchObject({ name: 'Ned', speed: 'rapid' });
+      playAgainst(newProfile({ site: 'lichess', name: 'Ann' }));
       expect(await named({ from: 'maia', rating: 1500 })).toBeUndefined();
       expect(await named({ from: 'lichess', band: 1400 })).toBeUndefined();
       // A lesson's own counts the games of who is played now.

@@ -191,7 +191,9 @@ function gamesTip({
   const white = games.filter(({ side }) => side === 'white').length;
   const sides = `${white} as White and ${games.length - white} as Black`;
   const counts = speed ? `${sides}.` : `${sides}: ${listed(pacesOf(games))}.`;
-  return rating ? `Rated ${rating} in their latest ${noun}. ${counts}` : counts;
+  return rating
+    ? `Their latest ${speed ? `${speed} ` : ''}rating here is ${rating}. ${counts}`
+    : counts;
 }
 
 /**

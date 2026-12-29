@@ -17,7 +17,7 @@ import { rowFamily } from '@/opportunity/families';
 import { estimatedSetup, type SavedSetup } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
 import { personLesson } from '@/profile/lesson';
-import { game } from '@/profile/profile.fixture';
+import { game, NED } from '@/profile/profile.fixture';
 import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
@@ -41,7 +41,6 @@ const SHIPPED = readShippedLesson('stafford');
 const STAFFORD = withoutStoredLines(SHIPPED);
 /** The 1400 band, which the finder's limits were tuned at. */
 const BAND = 2;
-const NED = { name: 'Ned' };
 /**
  * The board after 3...Nc6: the pawn it gives is behind the board, so set-ups
  * rank as they pay from there, and every row is ahead.
@@ -665,6 +664,8 @@ describe('OpportunityList', () => {
     expect(shown.labels).toHaveLength(listed + 2);
     expect(shown.labels.at(-2)).toMatch(/^7\.O-O, likeliest mistake 7…Bg4/);
     expect(shown.labels.at(-1)).toMatch(/^6\.\.\.Qd4/);
+    const byNed = { ...SAVED, source: { ...NED, speed: 'rapid' as const } };
+    expect(text({ saved: { ...NONE_SAVED, setups: [byNed] } })).toContain('Ned · rapid');
   });
 
   it("doesn't call a run empty that found only set-ups listed above", () => {
