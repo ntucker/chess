@@ -6,11 +6,10 @@
  * files, which stay what the importer writes and checks.
  */
 import { type Color, keyPast } from '@/game/replay';
-import { positionHash } from '@/progress/progress';
 
-import { cleanLineEnds } from './cleanRun';
+import { cleanEndHashes } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, Uci, VariationId } from './lesson';
-import { type LessonIndex, sharedPositions } from './openings';
+import { type LessonIndex, lessonsHaving, sharedPositions } from './openings';
 import { isDrawn } from './otherOrder';
 import { guideMoveVariation } from './select';
 
@@ -40,7 +39,7 @@ export interface PastMove {
   readonly variation: VariationId;
   /**
    * The `positionHash` of every line end a clean Practice run can reach through
-   * it (`cleanLineEnds`), sorted. Where the opening is picked, its row is passed
+   * it (`cleanEndHashes`). Where the opening is picked, its row is passed
    * by the index's instead (`OpeningLine.lineEnds`), which follow the lines that
    * pick a lesson.
    */
@@ -55,7 +54,7 @@ export function sharedGuides(
 ): SharedGuides {
   const ofSide = lessons.filter((lesson) => lesson.side === side);
   const picks = ofSide.flatMap(({ id }) => index[id].lines.map(({ moves }) => moves));
-  const shared = sharedPositions(ofSide, picks);
+  const shared = sharedPositions(lessonsHaving(ofSide), picks);
   return Object.fromEntries(ofSide.map((lesson) => [lesson.id, sharedGuide(lesson, shared)]));
 }
 
@@ -89,7 +88,7 @@ const pastMoves = (lesson: Lesson, key: PositionKey, entry: LessonPosition) =>
         uci,
         {
           variation: guideMoveVariation(lesson, entry, next),
-          lineEnds: cleanLineEnds(lesson, next).map(positionHash).sort(),
+          lineEnds: cleanEndHashes(lesson, next),
         },
       ];
     }),

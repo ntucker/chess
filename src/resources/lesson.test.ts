@@ -104,13 +104,14 @@ describe('shipped lessons', () => {
     expect(early).toEqual([]);
   });
 
+  // In the index's order.
+  const lessons = Object.keys(LESSON_INDEX).map(readShippedLesson);
+
   it('indexes every lesson as their files say', () => {
-    const ids = Object.keys(LESSON_INDEX);
-    expect(LESSON_INDEX).toEqual(lessonIndex(ids.map(readShippedLesson)));
+    expect(LESSON_INDEX).toEqual(lessonIndex(lessons));
   });
 
   it.each(COLORS)("shares %s's positions as their files say", (side) => {
-    const lessons = Object.keys(LESSON_INDEX).map(readShippedLesson);
     expect(readShippedShared(side)).toEqual(sharedGuides(lessons, LESSON_INDEX, side));
   });
 

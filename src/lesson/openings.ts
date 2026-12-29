@@ -31,7 +31,7 @@ import {
 import { positionHash } from '@/progress/progress';
 
 import { cached } from './cache';
-import { cleanLineEnds, inCleanRun, linePlace } from './cleanRun';
+import { cleanEndHashes, inCleanRun, linePlace } from './cleanRun';
 import { sourcesOf } from './credits';
 import {
   LESSON_FORMAT,
@@ -56,7 +56,7 @@ export interface OpeningLine {
   readonly picked: string;
   /**
    * The `positionHash` of every line end a clean Practice run can reach
-   * through it (`cleanLineEnds`), so the start's rows can be passed without
+   * through it (`cleanEndHashes`), so the start's rows can be passed without
    * loading the lesson. None when a clean run would not play one of its
    * learner's moves.
    */
@@ -106,7 +106,7 @@ export interface IndexEntry extends Pick<Lesson, 'title' | 'side' | 'sources'> {
 export interface GuidePlaces {
   /** Those its guide has moves for, if only marked mistakes. */
   readonly moves: readonly string[];
-  /** Those a line of it ends at (`linePlace`). */
+  /** Those a line of it ends at (`linePlace`), if only its marked mistakes go on there. */
   readonly ends: readonly string[];
 }
 
@@ -191,7 +191,7 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
       const picks = picking.map((line) => ({
         moves: line,
         picked: positionHash(lineKeys(line).at(-1)!),
-        lineEnds: cleanEndHashes(lesson, line),
+        lineEnds: lineEndsPast(lesson, line),
       }));
       const host = lessons.find((other) => other.id === lesson.branchOf);
       return [
@@ -221,7 +221,7 @@ function placesOf(
   const having = lessonsHaving(lessons);
   const picking = pickingPositions(picks);
   const early = new Set(earlyPositions(lessons, picking).filter((key) => having.has(key)));
-  const table = new Set([...sharedPositions(lessons, picks), ...early]);
+  const table = new Set([...sharedPositions(having, picks), ...early]);
   const joins = new Map(lessons.map((lesson) => [lesson, new Map<string, string>()]));
   for (const { before, key, after } of guideChanges(having)) {
     table.add(key);
@@ -256,15 +256,15 @@ const pickingPositions = (picks: readonly (readonly Uci[])[]) =>
   new Set(picks.flatMap((line) => lineKeys(line).slice(0, -1)));
 
 /**
- * The positions `lessons`, all of one side's and picked by the lines `picks`,
- * share: those several of their guides have moves for, and those where the
- * opening is picked.
+ * The positions a side's lessons share: those several of their guides have
+ * moves for (`having`, from `lessonsHaving`), and those where the opening is
+ * picked, by the lines `picks`.
  */
 export function sharedPositions(
-  lessons: readonly Lesson[],
+  having: ReadonlyMap<PositionKey, readonly Lesson[]>,
   picks: readonly (readonly Uci[])[],
 ): ReadonlySet<PositionKey> {
-  const several = [...lessonsHaving(lessons)].filter(([, having]) => having.length > 1);
+  const several = [...having].filter(([, there]) => there.length > 1);
   return new Set([...pickingPositions(picks), ...several.map(([key]) => key)]);
 }
 
@@ -272,7 +272,9 @@ export function sharedPositions(
  * The lessons of `lessons`, all of one side's, whose guides have moves for
  * each position, in the order a game goes on in them (`hostsFirst`).
  */
-function lessonsHaving(lessons: readonly Lesson[]): ReadonlyMap<PositionKey, readonly Lesson[]> {
+export function lessonsHaving(
+  lessons: readonly Lesson[],
+): ReadonlyMap<PositionKey, readonly Lesson[]> {
   const having = new Map<PositionKey, Lesson[]>();
   for (const lesson of hostsFirst(lessons)) {
     for (const [key, { moves }] of Object.entries(lesson.positions)) {
@@ -538,7 +540,7 @@ function moveShares(moves: readonly LessonMove[], total?: number): number[] {
 const UNCOUNTED_GAMES = 1e-3;
 
 /** `OpeningLine.lineEnds` for `moves` in `lesson`. */
-function cleanEndHashes(lesson: Lesson, moves: readonly Uci[]): string[] {
+function lineEndsPast(lesson: Lesson, moves: readonly Uci[]): string[] {
   const keys = lineKeys(moves);
   const clean = moves.every((uci, n) =>
     inCleanRun(
@@ -546,7 +548,7 @@ function cleanEndHashes(lesson: Lesson, moves: readonly Uci[]): string[] {
       parsePositionKey(keys[n])!.turn === lesson.side,
     ),
   );
-  return clean ? cleanLineEnds(lesson, keys.at(-1)!).map(positionHash).sort() : [];
+  return clean ? cleanEndHashes(lesson, keys.at(-1)!) : [];
 }
 
 /** Whether `line` begins with every move of `start`. */
