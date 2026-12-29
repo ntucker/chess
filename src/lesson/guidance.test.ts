@@ -4,6 +4,7 @@ import type { EngineVerdict, MoveQuality } from '@/analysis/quality';
 import { sanAt } from '@/game/replay';
 import { game, profileOf } from '@/profile/profile.fixture';
 import type { AnalysisSearch, MovesSearch, SearchState } from '@/resources/analysis';
+import type { LiveShares } from '@/opportunity/walk';
 
 import {
   cueActs,
@@ -46,7 +47,14 @@ import {
   quietNote,
   readShippedLesson,
 } from './lesson.fixture';
-import { type LessonView, lessonView, type Pointer, preview, previewedCandidate } from './view';
+import {
+  againstPerson,
+  type LessonView,
+  lessonView,
+  type Pointer,
+  preview,
+  previewedCandidate,
+} from './view';
 
 /** The trap the sample sets, fallen into: the tempting move and the punishing reply. */
 const LANDED = [...TRAP, 'Nxe5', 'Nxe5'];
@@ -364,6 +372,37 @@ describe('guidance', () => {
         listedEngineMoves(view, 'explore', false, top, final).map(({ san }) => san);
       expect(listed(true)).toEqual(['Nf3']);
       expect(listed(false)).toEqual([]);
+    });
+
+    it("draws Stockfish's best where only players at the person's level play it, listed once", () => {
+      const past = [...ADVANCE, 'a6'];
+      const played = profileOf(game('white', ...past, 'f4'));
+      const level = { shares: { g1f3: 0.5 }, source: { from: 'lichess', band: 1400 } } as const;
+      const engine = engineView(past, { top: ['g1f3'], best: 'g1f3', final: true });
+      const shownWith = (shares?: LiveShares) => {
+        const lesson = { lesson: SAMPLE, opponent: 1500 } as const;
+        const view = againstPerson(sampleView(past), lesson, played, shares);
+        const top = listedEngineMoves(view, 'explore', false, engine.top, true);
+        const list = { view, mode: 'explore', switches: ALL_ON, picking: false } as const;
+        const board = guidance({ ...list, engine: { ...engine, top } });
+        return { ...summary(board), drawn: board.drawnCandidates.map(({ san }) => san) };
+      };
+      // Its row moves among the candidates once their level's shares are in; its arrow stays.
+      const alone = { candidates: ['f4'], top: ['Nf3'], drawn: ['f4'], best: 'g1f3' };
+      expect(shownWith()).toMatchObject(alone);
+      expect(shownWith(level)).toMatchObject({ ...alone, candidates: ['f4', 'Nf3'], top: [] });
+    });
+
+    it("marks Stockfish's best that a person never plays only where the list shows it", () => {
+      const profile = profileOf(game('white', ...MAIN, 'Nc3'));
+      const view = sampleView(MAIN, { lesson: WITH_RARE, profile });
+      const bestAt = (best: string) => {
+        const engine = engineView(MAIN, { best, final: true });
+        return guidance({ view, mode: 'explore', switches: ALL_ON, picking: false, engine }).best;
+      };
+      expect(bestAt('e4e5')).toBe('e4e5');
+      expect(bestAt('b2b3')).toBeUndefined();
+      expect(view.candidates.find(({ san }) => san === 'b3')?.rare).toBe(true);
     });
 
     it("lists Stockfish's best after the opponent's candidates when the guide lacks it", () => {

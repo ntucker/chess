@@ -865,7 +865,8 @@ function makeOpeningsLesson(index: LessonIndex, side: Color): Lesson {
  * the learner can step back and pick another; its own moves keep what the
  * file says of them, after the openings' notes, but not their counts (nor do
  * its other moves there), so the openings list in the index's order whichever
- * lesson is loaded.
+ * lesson is loaded. A person chosen to play against lists them by their games
+ * and their level's instead (`againstPerson`).
  */
 export function withOpenings(lesson: Lesson, index: LessonIndex): Lesson {
   const positions = { ...lesson.positions };
