@@ -25,7 +25,7 @@ export const UNTOUCHED: MarkedPositions = { seen: [], passed: [] };
 export const touched = (marks: MarkedPositions = UNTOUCHED) =>
   marks.seen.length > 0 || marks.passed.length > 0;
 
-/** The marks of `lessons`, by id, together. */
+/** The marks of `lessons`, by id, together: a mark is a fact about a position, whichever lesson earned it. */
 export const marksOf = (saved: SavedProgress, lessons: readonly string[]): MarkedPositions => ({
   seen: lessons.flatMap((id) => saved[id]?.seen ?? []),
   passed: lessons.flatMap((id) => saved[id]?.passed ?? []),

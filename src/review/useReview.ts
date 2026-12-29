@@ -11,7 +11,7 @@ import { guideList } from '@/lesson/guideList';
 import type { LessonStretch } from '@/lesson/guides';
 import { shownRows, verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
-import { type GuideStretch, isPicking } from '@/lesson/openings';
+import { type GuideStretch, isPicking, sideLessons } from '@/lesson/openings';
 import { type Candidate, opponentBand } from '@/lesson/select';
 import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
@@ -19,7 +19,7 @@ import { lessonView } from '@/lesson/view';
 import { useListShares } from '@/lichess/useListShares';
 import { playedGuides, type SavedSetup } from '@/opportunity/saved';
 import { personLesson } from '@/profile/lesson';
-import { touched, type SavedProgress } from '@/progress/progress';
+import { marksOf, type SavedProgress, touched, UNTOUCHED } from '@/progress/progress';
 import {
   analysisError,
   type AnalysisSearch,
@@ -344,8 +344,8 @@ export type Review = ReturnType<typeof useReview>;
  * from `before`, that position's final analysis), said what they do for the
  * opportunities of the `shipped` lesson and the learner's `saved` set-ups
  * (`useListSteps`; the set-up finder runs only in the lesson, so its unsaved
- * finds are left out), and marked by the learner's `progress`, its rare rows
- * shown where it lists the position `rareAt`. None at the start, without a
+ * finds are left out), and marked by the learner's `progress` in every lesson
+ * of its side, its rare rows shown where it lists the position `rareAt`. None at the start, without a
  * `lesson` (as the lesson screen plays it: `playedGuides`), or where the
  * guide lists nothing. It says nothing yet of a move that leads to one of the
  * `withheld` positions (`useListSteps`).
@@ -405,6 +405,10 @@ function useGuideList({
     sources,
     withheld,
   });
+  const sideMarks = useMemo(
+    () => (lesson ? marksOf(progress, sideLessons(index, lesson.side)) : UNTOUCHED),
+    [progress, index, lesson],
+  );
   const { verdicts, searches } = useRowVerdicts({
     line,
     rows: view ? [...view.candidates, ...stepRows] : NO_ROWS,
@@ -424,7 +428,7 @@ function useGuideList({
             opponent,
             picking,
             switches: settings,
-            progress,
+            progress: sideMarks,
             verdicts,
             played: moves[at],
             steps,
@@ -441,7 +445,7 @@ function useGuideList({
       opponent,
       picking,
       settings,
-      progress,
+      sideMarks,
       verdicts,
       moves,
       at,

@@ -188,27 +188,24 @@ describe('openingMarks', () => {
     ply: 0,
     opponent: 1500,
   });
-  const marksOf = (lessonProgress: Record<string, MarkedPositions>) => {
-    const marks = openingMarks(index, 'black', [], lessonProgress, view);
+  const startMarks = (sideProgress: MarkedPositions) => {
+    const marks = openingMarks(index, 'black', [], sideProgress, view);
     return Object.fromEntries(
       view.candidates.map(({ san, move: { uci } }) => [san, marks.get(uci)]),
     );
   };
 
-  it("marks each opening's row from its own lesson's progress", () => {
-    // LESSON's progress names the position after 1.d4 too, but that row is D4's.
-    expect(marksOf({ e4: progress([at('e4'), at('d4')], []) })).toEqual({
-      e4: 'seen',
-      d4: undefined,
-    });
-    expect(marksOf({ d4: progress([at('d4')], []) })).toEqual({ e4: undefined, d4: 'seen' });
+  it("marks a row seen once the position that picks its lesson is, whichever lesson's marks have it", () => {
+    expect(startMarks(progress([at('d4')], []))).toEqual({ e4: undefined, d4: 'seen' });
+    expect(startMarks(progress([at('e4'), at('d4')], []))).toEqual({ e4: 'seen', d4: 'seen' });
   });
 
   it('passes a row once every line end the index lists for it is passed', () => {
-    expect(marksOf({ e4: progress([at('e4')], [ENDS.d4]) })).toEqual({ e4: 'seen', d4: undefined });
-    expect(
-      marksOf({ e4: progress([at('e4')], [ENDS.d4, ENDS.d5]), d4: progress([], [at('d4', 'd5')]) }),
-    ).toEqual({ e4: 'passed', d4: 'passed' });
+    expect(startMarks(progress([at('e4')], [ENDS.d4]))).toEqual({ e4: 'seen', d4: undefined });
+    expect(startMarks(progress([at('e4')], [ENDS.d4, ENDS.d5, at('d4', 'd5')]))).toEqual({
+      e4: 'passed',
+      d4: 'passed',
+    });
   });
 
   it('never passes a learner first move a clean run would not play', () => {
@@ -235,7 +232,7 @@ describe('openingMarks', () => {
       whiteIndex,
       'white',
       [],
-      { white: progress([], [at('e4', 'e5'), at('d4')]) },
+      progress([], [at('e4', 'e5'), at('d4')]),
       start,
     );
     // 1.d4 isn't a book move, so a clean run never plays it.
@@ -264,21 +261,16 @@ describe('openingMarks', () => {
       ply: 0,
       opponent: 1500,
     });
-    const d4 = (lessonProgress: Record<string, MarkedPositions>) =>
-      openingMarks(shared, 'black', [], lessonProgress, start).get(uciLine('d4')[0]);
+    const d4 = (sideProgress: MarkedPositions) =>
+      openingMarks(shared, 'black', [], sideProgress, start).get(uciLine('d4')[0]);
     // Seen where a line picks its lesson: the shared moves before earn no marks.
-    expect(d4({ c4: progress([at('d4', 'd5', 'c4')], []) })).toBe('seen');
-    expect(d4({ nf3: progress([], [at('d4', 'd5', 'Nf3')]) })).toBeUndefined();
-    expect(
-      d4({
-        nf3: progress([], [at('d4', 'd5', 'Nf3')]),
-        c4: progress([], [at('d4', 'd5', 'c4')]),
-      }),
-    ).toBe('passed');
+    expect(d4(progress([at('d4', 'd5', 'c4')], []))).toBe('seen');
+    expect(d4(progress([], [at('d4', 'd5', 'Nf3')]))).toBeUndefined();
+    expect(d4(progress([], [at('d4', 'd5', 'Nf3'), at('d4', 'd5', 'c4')]))).toBe('passed');
   });
 
   it('marks nothing for a lesson never played', () => {
-    expect(marksOf({})).toEqual({ e4: undefined, d4: undefined });
+    expect(startMarks(progress([], []))).toEqual({ e4: undefined, d4: undefined });
   });
 
   it.each(shippedIds)("agrees with walking %s's own start, however much is passed", (id) => {
@@ -296,7 +288,7 @@ describe('openingMarks', () => {
     ];
     for (const passed of passedLists) {
       const lessonProgress = { seen: [], passed };
-      expect(openingMarks(own, lesson.side, [], { [id]: lessonProgress }, start)).toEqual(
+      expect(openingMarks(own, lesson.side, [], lessonProgress, start)).toEqual(
         rowMarks(lesson, lessonProgress, start),
       );
     }

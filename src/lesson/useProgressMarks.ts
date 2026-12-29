@@ -1,4 +1,4 @@
-/** The learner's saved progress in a lesson: read, earned, and shown as the list's marks. */
+/** The learner's saved progress in a side's lessons: read, earned, and shown as the list's marks. */
 import { useController, useSuspense } from '@data-client/react';
 import { use, useEffect, useMemo } from 'react';
 
@@ -15,16 +15,13 @@ import type { ModeState } from './practice';
 import type { LessonView } from './view';
 
 /**
- * The learner's progress in `lesson`, read from what is saved, and earned as
- * the board shows each position (`view`, after `line`). `walk` is the opened
- * guide's, whose marks are those of every lesson of its side with
- * `walkAnywhere` (`useLesson`).
+ * The learner's progress in the lessons of `lesson`'s side, read from what is
+ * saved as one, and earned as the board shows each position (`view`, after
+ * `line`) in each lesson it is a position of. `walk` is the opened guide's.
  */
 export function useProgressMarks({
   lesson,
   walk,
-  walking,
-  walkAnywhere,
   view,
   line,
   picking,
@@ -33,9 +30,6 @@ export function useProgressMarks({
 }: {
   readonly lesson: Lesson;
   readonly walk: Lesson | undefined;
-  /** The game plays `walk`, which is `lesson` then. */
-  readonly walking: boolean;
-  readonly walkAnywhere: boolean;
   readonly view: LessonView;
   readonly line: readonly Uci[];
   readonly picking: boolean;
@@ -46,12 +40,10 @@ export function useProgressMarks({
   const ctrl = useController();
   const index = use(LessonIndexContext);
   const everyProgress = useSuspense(getProgress);
-  const progress = everyProgress[lesson.id] ?? UNTOUCHED;
-  const walkProgress = useMemo(
-    () => (walkAnywhere ? marksOf(everyProgress, sideLessons(index, lesson.side)) : progress),
-    [walkAnywhere, everyProgress, index, lesson.side, progress],
+  const progress = useMemo(
+    () => marksOf(everyProgress, sideLessons(index, lesson.side)),
+    [everyProgress, index, lesson.side],
   );
-  const played = walking ? walkProgress : progress;
 
   // The board's position earns its mark once it shows, in each lesson it is a position of. An
   // effect, since a position shows by many events (a move, a step, the opponent's reply, a
@@ -65,28 +57,22 @@ export function useProgressMarks({
     const all = past ? [...places, { lesson: lesson.id, place: linePlace(walk, key) }] : places;
     for (const { lesson: id, place } of all) {
       const earned = earnedMark(place, mode);
-      // addMark keeps a mark already there; checking first skips the request.
+      // Each lesson keeps its own marks, though rows read them together: the review asks which were
+      // studied. addMark keeps a mark already there; checking first skips the request.
       if (!earned || hasMark(everyProgress[id] ?? UNTOUCHED, earned, key)) continue;
       // Saving can't fail beyond storage being blocked, which addMark already allows for.
       ctrl.fetch(addMark, { lesson: id, mark: earned, key }).catch(() => {});
     }
   }, [ctrl, picking, places, view.place, walk, lesson.id, key, mode, everyProgress]);
 
-  // Where the openings are picked, each row is marked from its lessons'
-  // progress and the line ends the index lists, so no lesson loads for it.
-  const marks = useMemo(() => {
-    // In a guide's walk its marks from its side's lessons stand for the lesson's (`walkAnywhere`).
-    const marked = { ...everyProgress, [lesson.id]: played };
-    return listMarks({ lesson, index, line, progress: marked, view, picking });
-  }, [picking, index, everyProgress, played, lesson, view, line]);
+  const marks = useMemo(
+    () => listMarks({ lesson, index, line, progress, view, picking }),
+    [picking, index, progress, lesson, view, line],
+  );
 
   return {
-    /** The lesson's saved progress marks. */
+    /** The saved marks of every lesson of the side together. */
     progress,
-    /** The marks of the opened guide's walk. */
-    walkProgress,
-    /** The marks of what the game plays: `walkProgress` in the guide's walk, else `progress`. */
-    played,
     /** Each candidate row's progress mark, by its move (`listMarks`). */
     marks,
   };

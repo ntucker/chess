@@ -18,6 +18,7 @@ import {
 import { lineKeys } from '@/lesson/select';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import type { SavedSetup } from '@/opportunity/saved';
+import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { AnalysisManager, movesSearch } from '@/resources/analysis';
 import { getLessons, type LessonId } from '@/resources/lesson';
 import { getProgress } from '@/resources/progress';
@@ -106,6 +107,14 @@ const finalOf = (moves: readonly string[], plies: number, ...lines: Parameters<t
 /** Stores the final analysis of the position after the first `plies` moves of the usual game. */
 const final = (plies: number, ...lines: Parameters<typeof listing>) =>
   finalOf(MOVES, plies, ...lines);
+
+/** Saves the marks `seen` in `lesson`, and none in any other. The store lists every lesson, untouched ones too. */
+const study = (lesson: string, seen: string[]) =>
+  act(async () => {
+    const progress = { [CARO_KANN.id]: UNTOUCHED, [lesson]: { seen, passed: [] } };
+    const listed = Object.entries(progress).map(([id, marks]) => [id, { lesson: id, ...marks }]);
+    void controllers.at(-1)!.setResponse(getProgress, Object.fromEntries(listed));
+  });
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -234,18 +243,22 @@ describe('useReview', () => {
     await render(true, moves, { lesson: CARO_KANN, opensAt: 0, guessed: true });
     expect(reviews.at(-1)!.theory?.departure).toEqual({ kind: 'left', ply: 5 });
     expect(reviews.at(-1)!.moments).not.toContain(6);
-    // The progress endpoint lists every lesson, untouched ones too: only a mark counts.
-    const progress = (seen: string[]) => ({
-      [CARO_KANN.id]: { lesson: CARO_KANN.id, seen, passed: [] },
-    });
-    const study = (seen: string[]) =>
-      act(async () => {
-        void controllers.at(-1)!.setResponse(getProgress, progress(seen));
-      });
-    await study([]);
+    await study(CARO_KANN.id, []);
     expect(reviews.at(-1)!.moments).not.toContain(6);
-    await study(['1']);
+    await study(CARO_KANN.id, ['1']);
     expect(reviews.at(-1)!.moments).toContain(6);
+  });
+
+  it("marks the guide's rows from any lesson of its side, which studies only that lesson", async () => {
+    // At White's 3.e5; Black's 3...h6 leaves the guide.
+    const moves = uciLine(...ADVANCE, 'h6');
+    await render(true, moves, { lesson: CARO_KANN, opensAt: 5, guessed: true });
+    const rows = () => reviews.at(-1)!.guideList!.list;
+    const [{ move, next }] = rows().candidates;
+    expect(rows().marks.size).toBe(0);
+    await study('slav', [positionHash(next)]);
+    expect([...rows().marks]).toEqual([[move.uci, 'seen']]);
+    expect(reviews.at(-1)!.moments).not.toContain(6);
   });
 
   it("searches the guide's rows together once every move is judged, then one by one if that gave up", async () => {

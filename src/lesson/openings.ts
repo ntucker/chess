@@ -720,7 +720,7 @@ const OPENINGS_VARIATION = 'openings';
 
 /**
  * The lessons that teach `side`, by id, and its openings before one is picked:
- * those a guide the learner saved or found stays open through.
+ * those whose marks a row shows (`marksOf`).
  */
 export const sideLessons = (index: LessonIndex, side: Color): readonly string[] => [
   openingsId(side),

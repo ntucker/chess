@@ -35,7 +35,7 @@ import {
   readOrigin,
   reviewHref,
 } from '@/review/address';
-import { type SavedProgress, withMark } from '@/progress/progress';
+import { type SavedProgress, UNTOUCHED, withMark } from '@/progress/progress';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 import type * as SettingsModule from '@/settings/settings';
 
@@ -1113,6 +1113,23 @@ describe('useLessonScreen', () => {
         },
       );
 
+      it.each([
+        ['while an opening is picked', NF3, 'Nf6'],
+        ['in a lesson', [...NF3, 'Nc6', 'd4'], 'exd4'],
+      ] as const)(
+        "marks a row from any of its side's lessons, and none of the other side's, %s",
+        async (_, sans, san) => {
+          const row = async (lesson: string) => {
+            mockProgress = withMark({}, lesson, 'seen', keyAfter(...sans, san));
+            await show();
+            await dispatched({ type: 'newGame', moves: uciLine(...sans) });
+            return shown().moves!.marks.get(uci(...sans, san));
+          };
+          expect(await row('anti-london')).toBe('seen');
+          expect(await row('london')).toBeUndefined();
+        },
+      );
+
       it.each(['Nf6', 'Nc6'])('passes no answer Explore showed: 2...%s', async (best) => {
         await openLine('found', best);
         for (const move of uciLine(...NF3, best).slice(1))
@@ -1465,7 +1482,7 @@ describe('useLessonScreen', () => {
       opponent,
       picking: false,
       switches: mockSettings,
-      progress: {},
+      progress: UNTOUCHED,
       verdicts: new Map(),
       steps: moves.steps,
       stepRows: moves.stepRows,
