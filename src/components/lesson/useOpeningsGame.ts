@@ -150,7 +150,7 @@ interface Visit {
  * setting. Choosing the other side saves it and starts again from the start.
  *
  * The store holds the game as the page shows it: when the game moves to
- * another lesson, the page keeps the older game until that lesson has loaded
+ * a guide not loaded yet, the page keeps the older game until it has
  * (`useDeferredValue`); the start loads nothing, so it shows at once. So
  * picking an opening, or going Back or Forward to one, keeps the page on
  * screen rather than a placeholder, while the address moves at once. The
@@ -250,7 +250,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
         );
     }
   }, [sending, router]);
-  // Only a change of lesson waits: within one, the page shows each move in
+  // Only a game that needs other files waits (`needsOf`): else the page shows each move in
   // its first render (the deferred one that follows shows the same game), so
   // the board never shows a move late or stops taking moves meanwhile.
   // The start loads nothing, so a game that leaves its lesson for it (a side

@@ -6,8 +6,8 @@ import INDEX from '@/assets/lessons/index.json';
 import { explainLoadFailure } from '@/files/newVersion';
 import type { Color } from '@/game/replay';
 import { type Lesson, readLesson } from '@/lesson/lesson';
-import { type GameGuides, neededGuides } from '@/lesson/guides';
-import { type GuidePath, type LessonIndex, openingsLesson } from '@/lesson/openings';
+import { gameGuides, type GameGuides, neededGuides } from '@/lesson/guides';
+import type { GuidePath, LessonIndex } from '@/lesson/openings';
 import type { SharedGuides } from '@/lesson/shared';
 import { loadOnce } from '@/maia/loadOnce';
 
@@ -151,20 +151,32 @@ export function useLoadedGuides(path: GuidePath<LessonId>): GameGuides {
   useFetch(getShared, side);
   const lessons = useSuspense(getLessons, ids);
   const shared = useSuspense(getShared, side);
-  return useMemo(() => gameGuides(index, path, lessons, shared), [index, path, lessons, shared]);
-}
-
-/** `useLoadedGuides` without waiting: with nothing of its guides until they have loaded, or where one can't; none without a `path`. */
-export function useGuidesOnceLoaded(path?: GuidePath<LessonId>): GameGuides | undefined {
-  const index = use(LessonIndexContext);
-  const [ids, side] = argsOf(path);
-  const { data: lessons } = useDLE(getLessons, ids);
-  const { data: shared } = useDLE(getShared, side);
   return useMemo(
-    () => path && gameGuides(index, path, lessons, shared),
+    () => gameGuides(index, path, lessons ?? NO_LESSONS, shared),
     [index, path, lessons, shared],
   );
 }
+
+/**
+ * `useLoadedGuides` without waiting, for a `path` beside a game whose guides are
+ * `loaded`: with those alone until its own have loaded, or where one can't. None
+ * without a `path`.
+ */
+export function useGuidesOnceLoaded(
+  path: GuidePath<LessonId> | undefined,
+  loaded: GameGuides,
+): GameGuides | undefined {
+  const index = use(LessonIndexContext);
+  const [ids, side] = argsOf(path);
+  const { data: lessons = NO_LESSONS } = useDLE(getLessons, ids);
+  const { data: shared } = useDLE(getShared, side);
+  return useMemo(() => {
+    if (!path) return undefined;
+    const own = gameGuides(index, path, lessons, shared ?? loaded.shared);
+    return { ...own, lessons: { ...loaded.lessons, ...own.lessons } };
+  }, [index, path, lessons, shared, loaded]);
+}
+const NO_LESSONS: readonly Lesson[] = [];
 
 /** What `getLessons` and `getShared` ask for of `path`; null asks nothing. */
 function argsOf(path?: GuidePath<LessonId>) {
@@ -172,15 +184,3 @@ function argsOf(path?: GuidePath<LessonId>) {
   const { lessons, shared } = neededGuides(path);
   return [lessons.length ? lessons : null, shared ? path.side : null] as const;
 }
-
-const gameGuides = (
-  index: LessonIndex,
-  path: GuidePath,
-  lessons: readonly Lesson[] = [],
-  shared: SharedGuides | undefined,
-): GameGuides => ({
-  path,
-  openings: openingsLesson(index, path.side),
-  lessons: Object.fromEntries(lessons.map((lesson) => [lesson.id, lesson])),
-  shared,
-});

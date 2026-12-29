@@ -13,7 +13,7 @@ import {
   viewAfter,
   withMoves,
 } from './lesson.fixture';
-import { earnedMark, openingMarks, rowMarks, steering } from './marks';
+import { earnedMark, earnedMarks, openingMarks, rowMarks, steering } from './marks';
 import { lessonIndex, openingsLesson } from './openings';
 import { lessonView } from './view';
 
@@ -79,6 +79,21 @@ describe('earnedMark', () => {
     expect(earnedMark('end', practice(true))).toBe('passed');
     expect(earnedMark('end', practice(false))).toBeUndefined();
     expect(earnedMark('inside', practice(true))).toBeUndefined();
+  });
+});
+
+describe('earnedMarks', () => {
+  it("passes each guide whose line ended, also where the lesson shown goes on, and sees only that lesson's", () => {
+    const ended = ['boden-kieseritzky', 'italian'];
+    const passed = ended.map((lesson) => ({ lesson, mark: 'passed' }));
+    expect(earnedMarks('italian', 'inside', practice(true), ['boden-kieseritzky'])).toEqual(
+      passed.slice(0, 1),
+    );
+    expect(earnedMarks('italian', 'end', practice(true), ended)).toEqual([passed[1], passed[0]]);
+    expect(earnedMarks('italian', 'inside', practice(false), ended)).toEqual([]);
+    expect(earnedMarks('italian', 'inside', { mode: 'explore' }, ended)).toEqual([
+      { lesson: 'italian', mark: 'seen' },
+    ]);
   });
 });
 

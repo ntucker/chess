@@ -15,6 +15,7 @@ import {
   lessonsAlong,
   neededGuides,
   shownLesson,
+  wentOnFrom,
 } from './guides';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import {
@@ -68,11 +69,21 @@ describe('neededGuides', () => {
       shared: false,
     });
   });
+
+  it('needs of a position no guide has only the lesson the game was in', () => {
+    // 1.d4 Nf6 is a position of several guides; 2.c4 leaves them all.
+    const { steps, side } = guidePath(INDEX, 'white', uciLine('d4', 'Nf6', 'c4'));
+    expect(steps[2].guides.length).toBeGreaterThan(1);
+    expect(neededGuides({ side, steps: steps.slice(3) })).toEqual({
+      lessons: [steps[2].opening],
+      shared: false,
+    });
+  });
 });
 
 describe('lessonsAlong', () => {
   it('keeps what the guide left says of the moves that led to the next one', () => {
-    const lesson = shownLesson(guides, 6);
+    const lesson = shownLesson(guides, 6)!;
     expect(lesson).toBe(MEETING_LESSONS.italian);
     const lessons = lessonsAlong(guides, lesson, line, 6);
     const view = lessonView({ lesson, lessons, line, ply: 6, opponent: 1500 });
@@ -89,12 +100,21 @@ describe('lessonsAlong', () => {
     expect(lessons.slice(3, 6)).toEqual([kieseritzky, kieseritzky, kieseritzky]);
   });
 
+  it('keeps what an earlier guide says of its moves under a lesson named after it', () => {
+    const named: GameGuides = { ...guides, path: namedPath(guides.path, 'italian') };
+    const italian = shownLesson(named, 6)!;
+    expect(lessonsAlong(named, italian, line, 6)).toEqual(lessonsAlong(guides, italian, line, 6));
+    // Stepped back, the page lists that guide's moves, though the opened one stays its home.
+    expect(shownLesson(named, 4)).toBe(kieseritzky);
+    expect(homeLesson(named, 4)).toBe(italian);
+  });
+
   it("ends the guide's lines where it does by its own order", () => {
     // The Italian's line ends with 5.exd5, which its file has no entry for.
     const whole = uciLine(...MEETING_LINE, 'exd5');
     const through = meetingGuides(whole);
     const ply = whole.length;
-    const lesson = shownLesson(through, ply);
+    const lesson = shownLesson(through, ply)!;
     const lessons = lessonsAlong(through, lesson, whole, ply);
     const view = lessonView({ lesson, lessons, line: whole, ply, opponent: 1500 });
     expect(view).toMatchObject({ place: 'end', lineEnd: ply });
@@ -106,6 +126,19 @@ describe('shownLesson and homeLesson', () => {
     expect(shownLesson(guides, 2)).toBe(guides.openings);
     expect(homeLesson(guides, 2)).toBe(kieseritzky);
     expect(homeLesson(meetingGuides([]), 0)).toBeUndefined();
+  });
+});
+
+describe('wentOnFrom', () => {
+  it("is the guide whose line ended as the next went on, wherever that one's moves have got to", () => {
+    expect(wentOnFrom(guides, line, 6)).toEqual({ lesson: kieseritzky, ply: 6 });
+    expect(wentOnFrom(guides, line, 7)).toEqual({ lesson: kieseritzky, ply: 6 });
+    expect(wentOnFrom(guides, line, 5)).toBeUndefined();
+  });
+
+  it('is none where the game left that guide before its end', () => {
+    const left = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Nc3', 'Nc6', 'Bc4');
+    expect(wentOnFrom(meetingGuides(left), left, left.length)).toBeUndefined();
   });
 });
 
@@ -175,7 +208,7 @@ describe('bookMoves', () => {
     const lessons = [both, MEETING_LESSONS.italian];
     const index = lessonIndex(lessons);
     const path = guidePath(index, 'white', line);
-    expect(neededGuides({ ...path, at: path.at.slice(0, 7) })).toEqual({
+    expect(neededGuides({ ...path, steps: path.steps.slice(0, 7) })).toEqual({
       lessons: ['boden-kieseritzky'],
       shared: true,
     });
@@ -254,10 +287,10 @@ describe('the shipped guides', () => {
         const says = [...lines, [...AROUND, ...lines[0]]].map((played) => {
           const through = shippedGuides(side, played);
           const ply = played.length;
-          const { picking } = through.path.at[ply];
+          const { picking } = through.path.steps[ply];
           const book = [...bookMovesAt(through, ply)].sort();
           if (!picking) return { picking, book };
-          const lesson = shownLesson(through, ply);
+          const lesson = shownLesson(through, ply)!;
           const lessons = lessonsAlong(through, lesson, played, ply);
           const view = lessonView({ lesson, lessons, line: played, ply, opponent: 1500 });
           const words = candidateWords({ lesson, index: INDEX, view, learner: side, picking });

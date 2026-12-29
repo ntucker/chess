@@ -8,7 +8,7 @@ import { addMark, getProgress } from '@/resources/progress';
 
 import { linePlace } from './cleanRun';
 import type { Lesson } from './lesson';
-import { earnedMark, listMarks, sideMarks } from './marks';
+import { earnedMarks, listMarks, sideMarks } from './marks';
 import type { ModeState } from './practice';
 import type { LessonView } from './view';
 
@@ -51,16 +51,12 @@ export function useProgressMarks({
   useEffect(() => {
     if (picking) return;
     const place = view.place === 'beyond' && walk ? linePlace(walk, key) : view.place;
-    const own = [lesson.id, earnedMark(place, mode)] as const;
-    // Another guide's line can end here too, whether or not this one's does.
-    const others =
-      earnedMark('end', mode) === 'passed' ? ended.filter((id) => id !== lesson.id) : [];
-    for (const [id, earned] of [own, ...others.map((id) => [id, 'passed'] as const)]) {
-      // In this lesson's own marks, which say whether it was studied (`touched`), though rows read
+    for (const earned of earnedMarks(lesson.id, place, mode, ended)) {
+      // In each lesson's own marks, which say whether it was studied (`touched`), though rows read
       // the side's. addMark keeps a mark already there; checking first skips the request.
-      if (!earned || hasMark(everyProgress[id] ?? UNTOUCHED, earned, key)) continue;
+      if (hasMark(everyProgress[earned.lesson] ?? UNTOUCHED, earned.mark, key)) continue;
       // Saving can't fail beyond storage being blocked, which addMark already allows for.
-      ctrl.fetch(addMark, { lesson: id, mark: earned, key }).catch(() => {});
+      ctrl.fetch(addMark, { ...earned, key }).catch(() => {});
     }
   }, [ctrl, picking, ended, view.place, walk, lesson.id, key, mode, everyProgress]);
 

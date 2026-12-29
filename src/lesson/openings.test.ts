@@ -674,9 +674,9 @@ describe('lessonOf', () => {
 
 /** Where the opening the page names changes along `sans`, with its ply. */
 const openingsAlong = (index: LessonIndex, side: Color, ...sans: string[]) => {
-  const { at } = guidePath(index, side, uciLine(...sans));
-  return at.flatMap(({ opening }, n) =>
-    opening === at[n - 1]?.opening ? [] : [`${opening} ${n}`],
+  const { steps } = guidePath(index, side, uciLine(...sans));
+  return steps.flatMap(({ opening }, n) =>
+    opening === steps[n - 1]?.opening ? [] : [`${opening} ${n}`],
   );
 };
 
@@ -703,8 +703,8 @@ describe('guidePath', () => {
       'd3',
     ]);
     const index = lessonIndex([MEETING_LESSONS.italian, both]);
-    const { at } = guidePath(index, 'white', uciLine(...MEETING_LINE));
-    expect(at[6]).toMatchObject({
+    const { steps } = guidePath(index, 'white', uciLine(...MEETING_LINE));
+    expect(steps[6]).toMatchObject({
       guides: ['italian', 'boden-kieseritzky'],
       shared: true,
       opening: 'boden-kieseritzky',
@@ -722,9 +722,20 @@ describe('guidePath', () => {
       guideLesson('fast', 'white', ['d4', 'd5', 'Bf4', 'Nf6', 'e3']),
       guideLesson('slow', 'white', slow),
     ]);
-    const { at } = guidePath(index, 'white', uciLine(...slow));
-    expect(at[7].guides).toEqual(['fast', 'slow']);
+    const { steps } = guidePath(index, 'white', uciLine(...slow));
+    expect(steps[7].guides).toEqual(['fast', 'slow']);
     expect(openingsAlong(index, 'white', ...slow).slice(0, 2)).toEqual(['slow 3', 'fast 7']);
+  });
+
+  it('stays in the guide the game was in after a move none has, also past a position where one is picked', () => {
+    // 3.Nf3 comes back from the 2.Bc4 guide to a position the openings list; no guide has 3...a6.
+    const shipped = INDEX_FILE as LessonIndex<string>;
+    const { steps } = guidePath(shipped, 'white', uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'a6'));
+    expect(steps[5]).toMatchObject({ picking: true, guides: [] });
+    expect(steps[6]).toMatchObject({ guides: ['bc4-system'], opening: 'bc4-system' });
+    expect(steps[6].ends).toBeUndefined();
+    // Before any guide there is none to stay in.
+    expect(guidePath(shipped, 'white', uciLine('a3')).steps[1].opening).toBeUndefined();
   });
 
   it('gets to a lesson whose position the first moves reach by no line of it', () => {
@@ -735,14 +746,14 @@ describe('guidePath', () => {
     expect(openingsAlong(index, 'black', 'd4', 'e6', 'e4', 'd5')).toEqual(['french 3']);
     expect(lessonOf(index, 'black', line)).toBe('french');
     // 1.d4 e6 is off the lines that pick an opening, and in no guide.
-    expect(path.at[2]).toMatchObject({ picking: false, guides: [] });
+    expect(path.steps[2]).toMatchObject({ picking: false, guides: [] });
     expect(lessonOf(index, 'black', line.slice(0, 2))).toBeUndefined();
     expect(pickingMoves(path)).toBe(3);
   });
 
   it('is picking by the position, whichever moves led there, also back from a guide', () => {
     const picking = (index: LessonIndex, side: Color, ...sans: string[]) =>
-      guidePath(index, side, uciLine(...sans)).at.at(-1)!.picking;
+      guidePath(index, side, uciLine(...sans)).steps.at(-1)!.picking;
     expect(picking(INDEX, 'black')).toBe(true);
     expect(picking(INDEX, 'black', 'd4', 'd5')).toBe(true);
     expect(picking(INDEX, 'black', 'd4', 'd5', 'c4')).toBe(false);
@@ -800,6 +811,26 @@ describe('openingAt and homeAt', () => {
     expect(named).toBe(namedPath(path, 'boden-kieseritzky'));
     expect(openingAt(named, 3)).toBeUndefined();
     expect(latestOpening(named)).toBe('boden-kieseritzky');
+  });
+
+  it('names a lesson the game got to later only from there on, and one it never got to all along', () => {
+    const later = namedPath(path, 'italian');
+    expect([4, 5, 6].map((ply) => openingAt(later, ply))).toEqual([
+      'boden-kieseritzky',
+      'boden-kieseritzky',
+      'italian',
+    ]);
+    // Its opened guide stays, whichever move is shown.
+    expect(homeAt(later, 4)).toBe('italian');
+    const never = namedPath(guidePath(MEETING_INDEX, 'white', uciLine('a3')), 'italian');
+    expect(openingAt(never, 1)).toBe('italian');
+  });
+
+  it('keeps a named lesson the latest where the game comes back to a position to pick from', () => {
+    const home = [...MEETING_LINE.slice(0, 4), 'Ng1', 'Ng8'];
+    const back = guidePath(MEETING_INDEX, 'white', uciLine(...home));
+    expect(latestOpening(back)).toBeUndefined();
+    expect(latestOpening(namedPath(back, 'boden-kieseritzky'))).toBe('boden-kieseritzky');
   });
 
   it('finds where the opening named began', () => {

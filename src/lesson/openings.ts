@@ -575,18 +575,19 @@ export interface PathStep<Id extends string = string> {
   /** The opening is picked here (`pickingPositions`): the board lists the openings, whichever moves led here. */
   readonly picking: boolean;
   /**
-   * The position's guides, first one first (`hostsFirst`). None while picking,
-   * nor after a move from there that no guide has, until the game gets to one.
+   * The position's guides, first one first (`hostsFirst`); at a position none
+   * has, the one the game was last in alone. None while picking, nor before the
+   * game gets to a guide.
    */
   readonly guides: readonly Id[];
-  /** The lessons with a line that ends here; undefined at a position the table doesn't list. */
+  /** The lessons with a line that ends here; undefined at a position no guide has. */
   readonly ends?: readonly Id[];
   /** Several guides have moves here, so the side's shared file has what each says. */
   readonly shared: boolean;
   /**
-   * The opening the page names here: the one a line ending here picks, else the
-   * one the game came through if its guide has the position, else the first of
-   * `guides`. None where there are none.
+   * The opening named here: the one a line ending here picks, else the one the
+   * game came through if its guide has the position, else the first of `guides`.
+   * None where there are none.
    */
   readonly opening?: Id;
 }
@@ -595,8 +596,8 @@ export interface PathStep<Id extends string = string> {
 export interface GuidePath<Id extends string = string> {
   readonly side: Color;
   /** After each number of moves, from none. */
-  readonly at: readonly PathStep<Id>[];
-  /** The opening the page names all along instead of each position's (`namedPath`). */
+  readonly steps: readonly PathStep<Id>[];
+  /** The opening the page keeps naming once the game gets to it (`namedPath`). */
   readonly named?: Id;
 }
 
@@ -627,7 +628,7 @@ function findPath<Id extends string>(
 ): GuidePath<Id> {
   const rows = openingRows(index, side);
   const { moves, ends, picked } = guideTable(index, side);
-  const at: PathStep<Id>[] = [];
+  const steps: PathStep<Id>[] = [];
   let through: Id | undefined;
   const stepAt = (key: PositionKey): PathStep<Id> => {
     if (rows.has(key)) return { key, picking: true, guides: [], shared: false };
@@ -636,9 +637,8 @@ function findPath<Id extends string>(
     const ending = ends.get(hash);
     const guides = having ?? ending;
     if (!guides) {
-      const before = at.at(-1);
-      const { guides = [], opening } = before ?? {};
-      return { key, picking: false, guides, shared: false, opening };
+      const last = through === undefined ? [] : [through];
+      return { key, picking: false, guides: last, shared: false, opening: through };
     }
     const opening = picked.get(hash) ?? (through && guides.includes(through) ? through : guides[0]);
     return {
@@ -656,11 +656,23 @@ function findPath<Id extends string>(
     // imported games asks this of every whole game as it draws.
     if (ply > 0) playUnchecked(pos, line[ply - 1]);
     const step = stepAt(positionKey(pos));
-    at.push(step);
+    steps.push(step);
     through = step.opening ?? through;
   }
-  return { side, at };
+  return { side, steps };
 }
+
+/** The path of a game of `line` that is all in lesson `id`'s guide, whatever the index says of its positions. */
+export const pathAlone = (id: string, side: Color, line: readonly Uci[]): GuidePath => ({
+  side,
+  steps: lineKeys(line).map((key) => ({
+    key,
+    picking: false,
+    guides: [id],
+    shared: false,
+    opening: id,
+  })),
+});
 
 /** `side`'s table of guides: the lessons at each position it lists, by its hash, in the order of `hostsFirst`. */
 interface GuideTable<Id extends string> {
@@ -688,7 +700,8 @@ const guideTable = <Id extends string>(index: LessonIndex<Id>, side: Color): Gui
 const tables = new WeakMap<LessonIndex, Map<string, GuideTable<string>>>();
 
 /**
- * `path` with the page naming `id` at each of its positions: the lesson of an
+ * `path` with the page naming `id` from where the game gets to it on, wherever
+ * it goes from there, or all along where it never does: the lesson of an
  * opportunity opened from its list, or the one a review judges a game by. The
  * same object for the same path and lesson.
  */
@@ -697,30 +710,38 @@ export const namedPath = <Id extends string>(path: GuidePath<Id>, id: Id): Guide
 const namedPaths = new WeakMap<GuidePath, Map<string, GuidePath>>();
 
 /** Whether `path` goes through lesson `id`: the page names it at one of its positions. */
-export const goesThrough = <Id extends string>({ at }: GuidePath<Id>, id: Id | undefined) =>
-  id !== undefined && at.some(({ opening }) => opening === id);
+export const goesThrough = <Id extends string>({ steps }: GuidePath<Id>, id: Id | undefined) =>
+  id !== undefined && steps.some(({ opening }) => opening === id);
 
 /** The opening the page names after `ply` moves of `path`: none while picking, or before any guide. */
-export const openingAt = <Id extends string>(
-  { at, named }: GuidePath<Id>,
+export function openingAt<Id extends string>(
+  { steps, named }: GuidePath<Id>,
   ply: number,
-): Id | undefined => (at[ply].picking ? undefined : (named ?? at[ply].opening));
+): Id | undefined {
+  const { picking, opening } = steps[ply];
+  if (picking) return undefined;
+  // Before the game gets to the one named, it was in another, whose moves those are.
+  const before = named !== undefined && ply < steps.findIndex((step) => step.opening === named);
+  return before ? opening : (named ?? opening);
+}
 
-/** The opening `path` has got to; none before one is picked. */
+/** The opening `path` has got to; none before one is picked. One named stays, also back where one is picked. */
 export const latestOpening = <Id extends string>(path: GuidePath<Id>) =>
-  openingAt(path, path.at.length - 1);
+  path.named ?? openingAt(path, path.steps.length - 1);
+
+/** The opening the page names after `ply` moves of `path` or, where one is picked there, the one the game's next moves pick. */
+export function openingFrom<Id extends string>(path: GuidePath<Id>, ply: number): Id | undefined {
+  const next = path.steps.findIndex(({ picking }, n) => n >= ply && !picking);
+  return next === -1 ? undefined : openingAt(path, next);
+}
 
 /**
  * The lesson whose opportunities and set-ups the page lists after `ply` moves of
- * `path`: the opening it names there or, stepped back to where one is picked, the
- * one the game's next moves pick.
+ * `path`: the one named, whose opened guide stays wherever the game is stepped
+ * to, else `openingFrom`.
  */
-export function homeAt<Id extends string>(
-  { at, named }: GuidePath<Id>,
-  ply: number,
-): Id | undefined {
-  return named ?? at.slice(ply).find(({ picking }) => !picking)?.opening;
-}
+export const homeAt = <Id extends string>(path: GuidePath<Id>, ply: number): Id | undefined =>
+  path.named ?? openingFrom(path, ply);
 
 /** The first ply from which the page names what it does after `ply` moves of `path`. */
 export function namedSince(path: GuidePath, ply: number): number {
@@ -743,9 +764,14 @@ export const lessonOf = <Id extends string>(
  * guide, 1.d4 e6 2.e4 to the French; before one, all to the last where the
  * opening is picked.
  */
-export function pickingMoves({ at }: GuidePath): number {
-  const first = at.findIndex(({ opening }) => opening !== undefined);
-  return first === -1 ? at.findLastIndex(({ picking }) => picking) : first;
+export function pickingMoves(path: GuidePath): number {
+  return firstGuidePly(path) ?? path.steps.findLastIndex(({ picking }) => picking);
+}
+
+/** The ply at which `path` gets to its first guide; undefined where it gets to none. */
+export function firstGuidePly({ steps }: GuidePath): number | undefined {
+  const ply = steps.findIndex(({ opening }) => opening !== undefined);
+  return ply === -1 ? undefined : ply;
 }
 
 /** A line that picks an opening, with its lesson. */
@@ -810,7 +836,7 @@ export const lessonsFrom = <Id extends string>(
 /** Whether `path` goes through lesson `id`, or its last position, where the opening is picked, still leads to it. */
 export const leadsTo = <Id extends string>(index: LessonIndex<Id>, path: GuidePath<Id>, id: Id) =>
   goesThrough(path, id) ||
-  [...(openingRows(index, path.side).get(path.at.at(-1)!.key)?.values() ?? [])]
+  [...(openingRows(index, path.side).get(path.steps.at(-1)!.key)?.values() ?? [])]
     .flat()
     .some((row) => row.id === id);
 

@@ -80,7 +80,7 @@ function AddressedReview(address: ReviewAddress) {
   const played = addressMoves(moves);
   if (!played.length) return <ReviewMissing message={NO_GAME} lesson={lesson} />;
   const path = judgingGuides(index, side, lesson, played);
-  const guide = path.named ?? latestOpening(path);
+  const guide = latestOpening(path);
   return (
     <AsyncBoundary
       // A review opens at the start (`startReview`).

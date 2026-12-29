@@ -40,7 +40,7 @@ export function useOpeningPick({
   const setupPly = walk && opened ? view.keys.indexOf(opened.key) : -1;
   const inSetup = walking && setupPly >= 0 && view.ply >= setupPly;
   const path = guidePath(index, lesson.side, moves);
-  const picking = !inSetup && path.at[view.ply].picking;
+  const picking = !inSetup && path.steps[view.ply].picking;
   const picks = useMemo(() => {
     const shared = pickingMoves(path);
     return setupPly >= 0 ? Math.min(shared, setupPly) : shared;

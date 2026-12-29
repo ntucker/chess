@@ -10,6 +10,7 @@ import { type Color, keyTurn, moverAt, opposite } from '@/game/replay';
 import { type GameGuides, homeLesson } from '@/lesson/guides';
 import { type Lesson, playsAsBook, type PositionKey, type Uci } from '@/lesson/lesson';
 import {
+  firstGuidePly,
   goesThrough,
   guidePath,
   type GuidePath,
@@ -35,18 +36,11 @@ export function judgingGuides<Id extends string>(
   if (named === undefined) {
     const own = guidePath(index, learner, line);
     const others = guidePath(index, opposite(learner), line);
-    return firstGuide(own) === undefined && firstGuide(others) !== undefined ? others : own;
+    return firstGuidePly(own) === undefined && firstGuidePly(others) !== undefined ? others : own;
   }
   const { side } = index[named];
   const path = guidePath(index, side, line);
   return goesThrough(guidePath(index, side, game), named) ? path : namedPath(path, named);
-}
-
-/** The ply `path` gets to its first guide at; undefined where it gets to none. */
-function firstGuide({ at, named }: GuidePath): number | undefined {
-  if (named !== undefined) return 0;
-  const ply = at.findIndex(({ opening }) => opening !== undefined);
-  return ply === -1 ? undefined : ply;
 }
 
 /**
@@ -86,9 +80,9 @@ export interface Theory {
  */
 export function gameTheory(guides: GameGuides, moves: readonly Uci[]): Theory | undefined {
   const { path } = guides;
-  const from = firstGuide(path);
+  const from = path.named === undefined ? firstGuidePly(path) : 0;
   if (from === undefined) return undefined;
-  const keys = path.at.map(({ key }) => key);
+  const keys = path.steps.map(({ key }) => key);
   const lessonAt = (n: number) => homeLesson(guides, n);
   const first = lessonAt(from);
   if (from < moves.length && !(first && entryWithMoves(first, keys[from]))) return undefined;

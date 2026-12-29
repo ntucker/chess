@@ -4,10 +4,10 @@
 import type { Color } from '@/game/replay';
 import type { LessonId } from '@/resources/lesson';
 
-import type { GameGuides } from './guides';
+import { gameGuides, type GameGuides } from './guides';
 import type { Lesson, LessonMove, Uci, VariationId } from './lesson';
 import { keyAfter, SAMPLE, uciLine } from './lesson.fixture';
-import { guidePath, type LessonIndex, lessonIndex, openingsLesson } from './openings';
+import { guidePath, type LessonIndex, lessonIndex } from './openings';
 import { lineKeys } from './select';
 import type { SharedGuides } from './shared';
 
@@ -168,12 +168,7 @@ export const guidesThrough = (
   line: readonly Uci[],
   lessons: readonly Lesson[],
   shared?: SharedGuides,
-): GameGuides => ({
-  path: guidePath(index, side, line),
-  openings: openingsLesson(index, side),
-  lessons: Object.fromEntries(lessons.map((lesson) => [lesson.id, lesson])),
-  shared,
-});
+): GameGuides => gameGuides(index, guidePath(index, side, line), lessons, shared);
 
 /** The guides White's game of `line` goes through, among `lessons`. */
 export const meetingGuides = (

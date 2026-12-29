@@ -47,6 +47,28 @@ export function earnedMark(place: LessonView['place'], mode: ModeState): Mark | 
   return mode.clean && place === 'end' ? 'passed' : undefined;
 }
 
+/**
+ * The marks the board's position earns now, each with the lesson it is saved
+ * under: `earnedMark` in lesson `id`, and a passed one in each of the other
+ * lessons whose line the last move played to its end (`ended`), whether or not
+ * this one's ends there.
+ */
+export function earnedMarks(
+  id: string,
+  place: LessonView['place'],
+  mode: ModeState,
+  ended: readonly string[],
+): readonly { readonly lesson: string; readonly mark: Mark }[] {
+  const own = earnedMark(place, mode);
+  const passes = earnedMark('end', mode) === 'passed';
+  return [
+    ...(own ? [{ lesson: id, mark: own }] : []),
+    ...ended.flatMap((lesson) =>
+      passes && lesson !== id ? [{ lesson, mark: 'passed' as const }] : [],
+    ),
+  ];
+}
+
 /** Each candidate row's mark, by its move; a row with neither is absent. Passed outranks seen. */
 export function rowMarks(
   lesson: Lesson,

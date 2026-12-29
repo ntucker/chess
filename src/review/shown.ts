@@ -241,8 +241,8 @@ export function shownReview({
     // The rest is for the hook alone, to pick the next search and play moves.
     /** The game, and the side line offered (`offeredLine`) from the start of the game, as judged so far. */
     judged: { game, side },
-    /** The line and the ply the move stepper is at. */
-    stepped,
+    /** The line and the ply the move stepper is at, and the guides that line goes through. */
+    stepped: { ...stepped, guides: guidesIn(stepped.line) },
     /** The moves to the position after each of the moment's tries. */
     tryLines,
     /** The answers still hidden (`hiddenAnswers`). */

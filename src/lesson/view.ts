@@ -407,19 +407,18 @@ const previewNotes = (
   move: LessonMove,
   after: PositionKey,
 ): ShownNote[] =>
-  [
-    ...cardMovePlaces(lesson, lesson, [...line.slice(0, ply), move.uci], move, key, after),
-    ...positionPlaces(lesson, after),
-  ].map((place) => shownNote(place, lesson));
+  cardPlaces(lesson, lesson, [...line.slice(0, ply), move.uci], move, key, after).map((place) =>
+    shownNote(place, lesson),
+  );
 
 /**
- * The idea card's notes at `after` on the moves of `line`, whose last leads
- * there from `before`: those of that move (`move`, a guide move of
- * `mover`'s), then, if none of them draws anything, those that do on a move the
- * guide of `lesson`, which speaks for `after`, plays last there in another order
- * (`playedLastElsewhere`).
+ * The idea card's notes at `after`, which `lesson` speaks for and `line` leads
+ * to with its last move, from `before`: those of that move (`move`, a guide
+ * move of `mover`'s), then, if none of them draws anything, those that do on a
+ * move the guide plays last there in another order (`playedLastElsewhere`),
+ * then the position's own.
  */
-const cardMovePlaces = (
+const cardPlaces = (
   mover: Lesson,
   lesson: Lesson,
   line: readonly Uci[],
@@ -429,6 +428,7 @@ const cardMovePlaces = (
 ): NotePlace[] => [
   ...movePlaces(mover, move, before, after),
   ...(move?.notes?.some(isDrawn) ? [] : otherOrderPlaces(lesson, line, after)),
+  ...positionPlaces(lesson, after),
 ];
 
 function otherOrderPlaces(lesson: Lesson, line: readonly Uci[], after: PositionKey): NotePlace[] {
@@ -494,14 +494,11 @@ function practiceCard(
   arrived: readonly ShownNote[],
   playedFrom: readonly ShownNote[],
 ): ShownNote[] {
-  const [lesson, key] = [lessons[ply], keys[ply]];
+  const lesson = lessons[ply];
+  const key = keys[ply];
   const moveNotes = arrived.filter((shown) => !isPositionNote(shown));
   if (keyTurn(key) === lesson.side) return moveNotes;
-  const playedIn = playedFrom
-    .filter(isPositionNote)
-    .map((shown) =>
-      shownNote({ lesson: shown.lesson, note: shown.note, after: shown.after }, lesson, key),
-    );
+  const playedIn = playedFrom.filter(isPositionNote).map((shown) => shownNote(shown, lesson, key));
   return [...moveNotes, ...playedIn, ...arrived.filter(isPositionNote)];
 }
 
@@ -532,16 +529,13 @@ export function isPositionNote({ before }: NotePlace): boolean {
   return before === undefined;
 }
 
-/** The idea card's notes after `ply` moves: on the moves that led there (`cardMovePlaces`), then the position's own. */
+/** The idea card's notes after `ply` moves (`cardPlaces`). */
 function arrivalPlaces({ lessons, line, keys, guideMoves }: GuidedLine, ply: number): NotePlace[] {
-  const [lesson, key] = [lessons[ply], keys[ply]];
-  const own = positionPlaces(lesson, key);
-  if (ply === 0) return own;
+  const lesson = lessons[ply];
+  if (ply === 0) return positionPlaces(lesson, keys[0]);
   const at = ply - 1;
-  return [
-    ...cardMovePlaces(lessons[at], lesson, line.slice(0, ply), guideMoves[at], keys[at], key),
-    ...own,
-  ];
+  const played = line.slice(0, ply);
+  return cardPlaces(lessons[at], lesson, played, guideMoves[at], keys[at], keys[ply]);
 }
 
 /**

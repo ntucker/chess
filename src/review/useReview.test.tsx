@@ -641,9 +641,11 @@ describe('useReview', () => {
       practice: false,
       learner: 'white',
     });
-    await act(async () => void controllers.at(-1)!.setResponse(getLessons, ids, lessons));
     await act(async () => reviews.at(-1)!.instead('b8c6'));
     await act(async () => reviews.at(-1)!.drag.drop('f3', 'g5'));
+    // Until its lesson loads, no guide's list stands in for it.
+    expect(reviews.at(-1)!.guideList).toBeUndefined();
+    await act(async () => void controllers.at(-1)!.setResponse(getLessons, ids, lessons));
     const { candidates, played } = reviews.at(-1)!.guideList!.list;
     expect(played).toBe('f3g5');
     expect(candidates.find(({ move }) => move.uci === played)?.move.book).toBeTruthy();

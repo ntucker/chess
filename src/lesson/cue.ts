@@ -72,7 +72,8 @@ export function lineCue(
   shownMoves: number,
 ): ReachedCue | undefined {
   for (let n = shownMoves - 1; n >= 0; n--) {
-    const [lesson, move] = [lessons[n], guideMoves[n]];
+    const lesson = lessons[n];
+    const move = guideMoves[n];
     if (!move?.mistake || readPositionKey(keys[n])!.turn === lesson.side) continue;
     const moves = mistakeLine(lesson, keys[n], move);
     // A mark the guide gives no punishing reply has nothing to find.
