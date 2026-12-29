@@ -174,8 +174,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   const [game, dispatch] = useReducer(gameReducer, undefined, () => startOf(index, at));
   // The game played elsewhere that an address started, kept into the lesson it picks.
   const [played, setPlayed] = useState(() => addressPlayed(at));
-  const restart = ({ moves: started, ply }: GameState) =>
-    dispatch({ type: 'newGame', moves: started, ply });
+  const resume = (game: GameState) => dispatch({ type: 'resume', game });
   const path = pathOf(index, side, game, at);
   // The lesson the address names: the one the whole game leads to, whichever move is shown, so
   // stepping through the game leaves the address as it is.
@@ -217,14 +216,14 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
       const visit = entry === undefined ? undefined : left[entry];
       // A later push can reuse a key that Back left (keys follow the stack).
       const resumed = visit && sameAddress(visit.at, at) ? visit : undefined;
-      restart(resumed?.game ?? startOf(index, at));
+      resume(resumed?.game ?? startOf(index, at));
       setPlayed(resumed ? resumed.played : addressPlayed(at));
       // The side the game was played from: at `/`, maybe not the setting's.
       if (resumed) setPageSide(resumed.side);
       overStart = resumed?.overStart ?? false;
     } else {
       // A link to the page already open, such as an Android deep link.
-      restart(startOf(index, at));
+      resume(startOf(index, at));
       setPlayed(addressPlayed(at));
     }
     setSynced({ entry, at, sent, overStart });

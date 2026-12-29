@@ -62,8 +62,10 @@ interface Answer {
 }
 
 export type GameAction =
-  /** A new game from the starting position, or having played `moves`, shown at `ply` (their last by default). */
-  | { readonly type: 'newGame'; readonly moves?: readonly string[]; readonly ply?: number }
+  /** A new game from the starting position, or having played `moves`. */
+  | { readonly type: 'newGame'; readonly moves?: readonly string[] }
+  /** A game as it was left. A failure to answer it doesn't count: the opponent is asked again. */
+  | { readonly type: 'resume'; readonly game: GameState }
   /** A move from the shown position; moves after it are dropped. */
   | { readonly type: 'move'; readonly uci: string }
   /** The opponent's move. */
@@ -92,7 +94,7 @@ export const initialGame = startGame([]);
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'newGame':
-      return startGame(action.moves ?? [], action.ply);
+      return startGame(action.moves ?? []);
     case 'move': {
       const before = state.moves.slice(0, state.ply);
       const uci = lineMove(lastPosition(before).fen, action.uci);
@@ -122,13 +124,18 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'failed':
       if (action.after !== state.moves) return state;
       return { ...state, failed: { opponent: action.opponent, error: action.error } };
-    case 'retry': {
-      const { failed, ...rest } = state;
-      return failed ? rest : state;
-    }
+    case 'retry':
+      return unfailed(state);
+    case 'resume':
+      return unfailed(action.game);
     case 'goto':
       return { ...state, ply: clampPly(action.ply, state.moves) };
   }
+}
+
+function unfailed(state: GameState): GameState {
+  const { failed, ...rest } = state;
+  return failed ? rest : state;
 }
 
 /**

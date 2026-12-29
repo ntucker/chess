@@ -1,6 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { failure, type GameAction, gameReducer, type GameState, initialGame } from './game';
+import {
+  failure,
+  type GameAction,
+  gameReducer,
+  type GameState,
+  initialGame,
+  startGame,
+} from './game';
 
 const play = (...actions: GameAction[]) => actions.reduce(gameReducer, initialGame);
 const e4: GameAction = { type: 'move', uci: 'e2e4' };
@@ -215,8 +222,16 @@ describe('a new game', () => {
 
   it('shows the move it names, within its moves', () => {
     const moves = ['e2e4', 'e7e5'];
-    expect(play({ type: 'newGame', moves, ply: 1 })).toMatchObject({ moves, ply: 1 });
-    expect(play({ type: 'newGame', moves, ply: 9 })).toMatchObject({ moves, ply: 2 });
+    expect(startGame(moves, 1)).toMatchObject({ moves, ply: 1 });
+    expect(startGame(moves, 9)).toMatchObject({ moves, ply: 2 });
     expect(play({ type: 'newGame', moves })).toMatchObject({ moves, ply: 2 });
+  });
+
+  it('is as it was left when resumed, but for a failure, so the opponent is asked again', () => {
+    const asked = play(e4);
+    const game = gameReducer(asked, reply(asked, 'e7e5'));
+    expect(gameReducer(initialGame, { type: 'resume', game })).toEqual(game);
+    const failed = gameReducer(asked, fail(asked));
+    expect(gameReducer(initialGame, { type: 'resume', game: failed })).toEqual(asked);
   });
 });

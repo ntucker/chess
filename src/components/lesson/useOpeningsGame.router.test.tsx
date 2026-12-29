@@ -157,7 +157,12 @@ describe('useOpeningsGame on the router', () => {
     const left = uciLine('e4', 'c6', 'd4');
     const opened = uciLine('e4', 'c6', 'd4', 'd5', 'e5');
     await open(lessonHref('caro-kann'));
-    await play('c7c6', 'd2d4');
+    await play('c7c6');
+    const ned = { name: 'Ned', guessed: 'lichess/ned' };
+    await run(() => {
+      const [{ moves: after }, dispatch] = latest.store;
+      dispatch({ type: 'reply', uci: 'd2d4', opponent: 'ned', after, ...ned });
+    });
     expect(latest.back).toBeUndefined();
     await run(() =>
       router.push(opportunityHref('cue', opened, opened.length, 'black', 'caro-kann')),
@@ -171,6 +176,8 @@ describe('useOpeningsGame on the router', () => {
     ]);
     await run(() => latest.back!.onPress());
     expect([moves(), latest.back]).toEqual([left, undefined]);
+    // With who played each move, so a guess is still marked as one.
+    expect(latest.store[0].playedBy).toEqual([undefined, undefined, ned]);
     // Closing it from the guide goes the same way.
     await run(() =>
       router.push(opportunityHref('cue', opened, opened.length, 'black', 'caro-kann')),
