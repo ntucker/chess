@@ -17,8 +17,8 @@
  * the mode's labels aren't cut, and an idea's controls fit a two-column
  * panel's pane. Then, in a window too short for the opponent's popover, its
  * foot scrolls into view. Last, the pre-rendered home board turns around for
- * the other side with its pieces upright in their squares. Screenshots of each state land in the output
- * folder.
+ * the other side with its pieces upright in their squares. Screenshots of each
+ * state land in the output folder.
  *
  *   yarn expo export --platform web
  *   yarn check:layout [export folder, default dist] [screenshot folder, default layout-check]

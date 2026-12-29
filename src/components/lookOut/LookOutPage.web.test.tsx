@@ -549,7 +549,7 @@ it('leaves the games of an account of someone they also practise against', async
   await act(async () => button(/^Sign out/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(host.textContent).not.toContain('2...f6');
-  expect(keptOf()).toContain('profile/lichess/ned');
+  expect(keptOf().sort()).toEqual(['profile/chess.com/kim', 'profile/lichess/ned']);
 });
 
 it.each([

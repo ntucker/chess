@@ -26,4 +26,4 @@ export async function inSlices<Result>(work: Steps<Result>): Promise<Result> {
 }
 
 /** How long a slice takes: half of a frame. */
-const SLICE_MS = 8;
+export const SLICE_MS = 8;
