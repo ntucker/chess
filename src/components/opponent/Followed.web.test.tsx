@@ -9,6 +9,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { accountsText, parseAccounts } from '@/accounts/accounts';
 import { AccountsSync } from '@/resources/accounts';
 import { SettingsProvider } from '@/settings/SettingsProvider';
+import { RowKeeper } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
 
 import { ProfileChoice } from './ProfileChoice';
@@ -47,6 +48,9 @@ let host: HTMLElement;
 let following: () => Response;
 /** How each request to lichess for or about a token was sent. */
 let tokenAsks: (string | undefined)[];
+
+/** The scroll view around the search. */
+const keeper = { show: jest.fn(), hold: jest.fn(), reshow: jest.fn(), scrollOffset: () => 0 };
 
 const realFetch = globalThis.fetch;
 beforeEach(() => {
@@ -98,7 +102,9 @@ async function open(token?: string) {
       <DataProvider managers={managers}>
         <SilkProvider theme={themes.dark}>
           <SettingsProvider>
-            <ProfileChoice />
+            <RowKeeper value={keeper}>
+              <ProfileChoice />
+            </RowKeeper>
           </SettingsProvider>
         </SilkProvider>
       </DataProvider>,
@@ -202,5 +208,16 @@ describe('Followed', () => {
     expect(host.textContent).toContain('10 more: type part of a name.');
     await type('p59');
     expect(followed()).toEqual(['p591500']);
+  });
+
+  it('comes into view with each letter typed, and leaves a scroll after that alone', async () => {
+    await open('lip_new');
+    keeper.show.mockClear();
+    await type('ne');
+    expect(keeper.show).toHaveBeenCalledTimes(1);
+    // Once the sites answer, the learner may be scrolling the people found.
+    await pass(1000);
+    expect(host.textContent).toContain('No chess.com player by that name.');
+    expect(keeper.show).toHaveBeenCalledTimes(1);
   });
 });

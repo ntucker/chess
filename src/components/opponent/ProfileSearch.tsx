@@ -1,6 +1,6 @@
 import { useSuspense } from '@data-client/react';
 import { Stack } from '@reactive/silk-native';
-import { type ComponentRef, type ReactNode, type RefObject, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { NameInput, SETTLE_MS } from '@/components/sites/NameInput';
@@ -27,20 +27,26 @@ interface Props {
 
 /**
  * A box for a player's name and, once typing stops, who has it on lichess and
- * on chess.com, each a row that picks them: one name is often two people.
+ * on chess.com, each a row that picks them: one name is often two people. All
+ * of it comes into view as it opens and with each letter typed, from the box
+ * down where it is too tall: a phone's keyboard leaves little room.
  */
 export function ProfileSearch({ autoFocus, people, onFound }: Props) {
   const [typed, setTyped] = useState('');
   const name = typed.trim();
   const settled = useSettled(name, SETTLE_MS) === name;
-  const search = useRef<ComponentRef<typeof View>>(null);
+  const [search, onLayout, keep] = useAppearInView();
+  const type = (text: string) => {
+    setTyped(text);
+    keep();
+  };
   return (
-    <Stack ref={search} gap="1">
+    <Stack ref={search} onLayout={onLayout} gap="1">
       <View style={styles.box}>
         <NameInput
           autoFocus={autoFocus}
           value={typed}
-          onChangeText={setTyped}
+          onChangeText={type}
           invalid={settled && !partOfUsername(typed)}
           placeholder="Their lichess or chess.com name"
           accessibilityLabel="Player to practise against"
@@ -48,28 +54,16 @@ export function ProfileSearch({ autoFocus, people, onFound }: Props) {
       </View>
       {people(name)}
       {settled && USERNAME.test(name) ? (
-        <Answers key={name.toLowerCase()} name={name} search={search} onFound={onFound} />
+        <Answers key={name.toLowerCase()} name={name} onFound={onFound} />
       ) : null}
     </Stack>
   );
 }
 
-/**
- * Each site's answer for `name`. The whole `search` is scrolled into view with
- * them, since a phone's keyboard leaves little room under the box, but the box
- * and the first people under it never out of it.
- */
-function Answers({
-  name,
-  search,
-  onFound,
-}: Pick<Props, 'onFound'> & {
-  readonly name: string;
-  readonly search: RefObject<ComponentRef<typeof View> | null>;
-}) {
-  const [, onLayout] = useAppearInView(search);
+/** Each site's answer for `name`. */
+function Answers({ name, onFound }: Pick<Props, 'onFound'> & { readonly name: string }) {
   return (
-    <Stack onLayout={onLayout} gap="1">
+    <Stack gap="1">
       {GAME_SITES.map((site) => (
         <SiteRow key={site} site={site}>
           <SiteAnswer site={site} ask={PLAYER_GAMES[site]} arg={name}>

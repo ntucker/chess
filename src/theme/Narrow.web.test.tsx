@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { act, type ComponentRef, useRef } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Text, View } from 'react-native';
 
@@ -88,26 +88,5 @@ describe('useAppearInView', () => {
     act(() => void panel.dispatchEvent(new Event('scroll')));
     laidOut();
     expect(panel.scrollTop).toBe(0);
-  });
-
-  it('shows the whole view it is given from its top, where that is too tall', () => {
-    function Whole() {
-      const whole = useRef<ComponentRef<typeof View>>(null);
-      const [, onLayout] = useAppearInView(whole);
-      laidOut = onLayout;
-      return <View ref={whole} testID="whole" />;
-    }
-    act(() =>
-      root.render(
-        <NarrowScroll part="paged-program">
-          <Whole />
-        </NarrowScroll>,
-      ),
-    );
-    const panel = container.firstElementChild as HTMLElement;
-    panel.getBoundingClientRect = () => new DOMRect(0, 0, 300, 200);
-    place('whole', () => 90 - panel.scrollTop, 900);
-    laidOut();
-    expect(panel.scrollTop).toBe(90);
   });
 });

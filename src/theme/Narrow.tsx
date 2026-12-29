@@ -3,7 +3,6 @@ import {
   createContext,
   type ReactNode,
   type Ref,
-  type RefObject,
   use,
   useLayoutEffect,
   useMemo,
@@ -277,8 +276,6 @@ export function FadingScroll({
   );
 }
 
-type Row = RefObject<ComponentRef<typeof View> | null>;
-
 /** The keeper of the scroll view around a row (`useKeepInView`). */
 export const RowKeeper = createContext<RowShower | undefined>(undefined);
 
@@ -289,10 +286,9 @@ export const RowKeeper = createContext<RowShower | undefined>(undefined);
  * of a faded foot, now and whenever it resizes, until the learner scrolls or
  * another row is kept.
  */
-export function useKeepInView(given?: Row) {
+export function useKeepInView() {
   const keeper = use(RowKeeper);
-  const own = useRef<ComponentRef<typeof View>>(null);
-  const row = given ?? own;
+  const row = useRef<ComponentRef<typeof View>>(null);
   const keep = () => {
     if (!row.current) return;
     // On the web a View's ref is its element.
@@ -304,19 +300,19 @@ export function useKeepInView(given?: Row) {
 /**
  * The ref and `onLayout` of a row that comes into view as it appears, then
  * stays there as `useKeepInView` keeps one: a later layout shows it again only
- * until the learner scrolls. With `whole`, the ref of a view the row is in,
- * it brings that into view instead: from its top where it is too tall.
+ * until the learner scrolls. The way to keep it comes along, for a press or
+ * typing that shows it once more.
  */
-export function useAppearInView(whole?: Row) {
+export function useAppearInView() {
   const keeper = use(RowKeeper);
-  const [row, keep] = useKeepInView(whole);
+  const [row, keep] = useKeepInView();
   const appeared = useRef(false);
   const onLayout = () => {
     if (appeared.current) keeper?.reshow();
     else keep();
     appeared.current = true;
   };
-  return [row, onLayout] as const;
+  return [row, onLayout, keep] as const;
 }
 
 /**
