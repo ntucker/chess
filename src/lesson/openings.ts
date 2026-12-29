@@ -294,10 +294,9 @@ function* guideChanges(
       const after = guides.get(key);
       // Both are in `hostsFirst`'s order.
       const same =
-        after?.length === before.length &&
-        after.every((lesson, n) => lesson === before[n]) &&
-        (having.has(from) || !having.has(key));
-      if (after && !same) yield key;
+        after?.length === before.length && after.every((lesson, n) => lesson === before[n]);
+      const goesOn = !having.has(from) && having.has(key);
+      if (after && (!same || goesOn)) yield key;
     }
   }
 }
@@ -598,8 +597,8 @@ export interface PathStep<Id extends string = string> {
   readonly shared: boolean;
   /**
    * The opening the game is in: the one a line ending here picks, else the one it
-   * came through if its guide has the position, else the first of `guides`. None
-   * where there are none.
+   * came through if its guide has the position, else the first of `guides`; at a
+   * position the table doesn't list, the one it was in. None where `guides` is empty.
    */
   readonly opening?: Id;
   /** The lesson the page names here in place of `opening` (`namedPath`). */

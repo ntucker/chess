@@ -11,19 +11,21 @@ import { startReview } from './screen';
 import { shownReview } from './shown';
 import { judgingGuides } from './theory';
 
-/** The review of White's game of `sans` against the guides it goes through, White having studied `studied`. */
-const reviewOf = (sans: string[], studied: readonly string[] = []) => {
-  const moves = uciLine(...sans);
-  return shownReview({
-    moves,
-    learner: 'white',
+/** The review of `sans` as the side of `guides`, those White's game goes through unless given, having studied `studied`. */
+const reviewOf = (
+  sans: string[],
+  studied: readonly string[] = [],
+  guides = playedGuides(meetingGuides(uciLine(...sans)), () => []),
+) =>
+  shownReview({
+    moves: uciLine(...sans),
+    learner: guides.path.side,
     practice: false,
-    guides: playedGuides(meetingGuides(moves), () => []),
+    guides,
     studied: ({ id }) => studied.includes(id),
     screen: startReview('', 0),
     searches: { analysis: () => undefined, error: () => undefined },
   }).view;
-};
 
 describe('shownReview', () => {
   it('keeps the book moves of the openings before the first guide, which nobody leaves', () => {
@@ -48,21 +50,18 @@ describe('shownReview', () => {
     ];
     const index = lessonIndex(lessons);
     const against = (reply: string) => {
-      const moves = uciLine(...toD3, reply);
-      const { theory, book, moments } = shownReview({
-        moves,
-        learner: 'black',
-        practice: false,
-        guides: gameGuides(index, judgingGuides(index, 'black', 'lucchini', moves), lessons),
-        studied: ({ id }) => id === 'lucchini',
-        screen: startReview('', 0),
-        searches: { analysis: () => undefined, error: () => undefined },
-      }).view;
-      return [theory?.departure.kind, book[7], moments];
+      const sans = [...toD3, reply];
+      const path = judgingGuides(index, 'black', 'lucchini', uciLine(...sans));
+      const { theory, book, moments } = reviewOf(
+        sans,
+        ['lucchini'],
+        gameGuides(index, path, lessons),
+      );
+      return { departure: theory?.departure.kind, book: book.at(-1), moments };
     };
-    expect(against('f5')).toEqual(['followed', 'book', []]);
-    expect(against('d6')).toEqual(['left', 'book', []]);
-    expect(against('h6')).toEqual(['left', undefined, [8]]);
+    expect(against('f5')).toEqual({ departure: 'followed', book: 'book', moments: [] });
+    expect(against('d6')).toEqual({ departure: 'left', book: 'book', moments: [] });
+    expect(against('h6')).toEqual({ departure: 'left', book: undefined, moments: [8] });
   });
 
   it("doesn't label a side line's moves with the book moves given for the game's", () => {
