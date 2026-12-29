@@ -214,7 +214,7 @@ export function guideList({
     view,
     book,
     person,
-    marks: listMarks({ lesson, index, progress, view, picking }),
+    marks: listMarks({ side: lesson.side, index, progress, view, picking }),
   });
   return list && { ...list, played };
 }

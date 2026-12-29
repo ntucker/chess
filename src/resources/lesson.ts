@@ -6,13 +6,13 @@ import INDEX from '@/assets/lessons/index.json';
 import { explainLoadFailure } from '@/files/newVersion';
 import type { Color } from '@/game/replay';
 import { type Lesson, type PositionKey, readLesson, type Uci } from '@/lesson/lesson';
-import { gameGuides, type GameGuides, neededGuides } from '@/lesson/guides';
+import { gameGuides, type GameGuides, isLesson, neededGuides, withLessons } from '@/lesson/guides';
 import type { GuidePath, LessonIndex } from '@/lesson/openings';
 import { bookLabel } from '@/lesson/select';
 import type { SharedGuides } from '@/lesson/shared';
 import { loadOnce } from '@/maia/loadOnce';
 
-import { lessonData } from './lessonData';
+import { lessonData, LESSONS_DOWNLOAD } from './lessonData';
 
 /**
  * Every lesson the app ships, by id: one static file each, loaded only when
@@ -112,9 +112,9 @@ export const SHARED: Record<Color, FileImport> = {
 };
 
 /**
- * What `side`'s guides say of the positions several of them have, or where
- * the opening is picked (src/lesson/shared.ts): there, every guide's moves
- * without loading their lessons. Ships and loads as a lesson does.
+ * What `side`'s guides say of the positions several of them have moves for
+ * (src/lesson/shared.ts): there, every guide's moves without loading their
+ * lessons. Ships and loads as a lesson does.
  *
  * ```ts
  * const shared = useSuspense(getShared, 'white');
@@ -171,9 +171,45 @@ export function useGuidesOnceLoaded(
   const { data: shared } = useDLE(getShared, side);
   return useMemo(() => {
     if (!path) return undefined;
-    const own = gameGuides(index, path, lessons, shared ?? loaded.shared);
-    return { ...own, lessons: { ...loaded.lessons, ...own.lessons } };
+    const known = Object.values(loaded.lessons).flatMap((lesson) => lesson ?? []);
+    return gameGuides(index, path, [...known, ...(lessons ?? [])], shared ?? loaded.shared);
   }, [index, path, lessons, shared, loaded]);
+}
+
+/**
+ * `guides` with the lesson of every guide at a position of the game that the learner has `saved` a
+ * set-up in, once they have loaded: only a lesson tells of the learner's own moves what follows
+ * them, such as whether every line past one is passed.
+ *
+ * ```ts
+ * const own = useSavedGuides(guides, (id) => savedIn(id).length > 0);
+ * ```
+ */
+export const useSavedGuides = (guides: GameGuides, saved: (id: string) => boolean): GameGuides =>
+  useLessonsToo(
+    guides,
+    guides.path.steps.flatMap((step) => [...step.guides, ...(step.ends ?? [])].filter(saved)),
+  );
+
+/**
+ * `guides` with the lessons of the others at the position after `ply` moves too, once they have
+ * loaded: their rows then say what only a lesson tells, like how often the opponent falls into a
+ * trap past them. Only where lessons download (`LESSONS_DOWNLOAD`): elsewhere loading one holds up
+ * the app, so `guides` stays as it is, as it does with no `ply`.
+ *
+ * ```ts
+ * const beside = useGuidesBeside(guides, ply);
+ * ```
+ */
+export const useGuidesBeside = (guides: GameGuides, ply?: number): GameGuides =>
+  useLessonsToo(guides, LESSONS_DOWNLOAD && ply !== undefined ? guides.path.steps[ply].guides : []);
+
+/** `guides` with the lessons `ids` too, once they have loaded. Nothing waits for them. */
+function useLessonsToo(guides: GameGuides, ids: readonly string[]): GameGuides {
+  const others = [...new Set(ids)].filter((id) => !guides.lessons[id]);
+  // The ids of the index, which `GameGuides` holds as text.
+  const { data } = useDLE(getLessons, others.length ? (others as LessonId[]) : null);
+  return useMemo(() => (data ? withLessons(guides, data) : guides), [guides, data]);
 }
 
 /** What `getLessons` and `getShared` ask for of `path`; null asks nothing. */
@@ -199,7 +235,8 @@ export const getTaughtMoves = new Endpoint(
     const guides = isSide(from) ? await getShared(from) : { [from]: await readFile(from) };
     const taught: Record<PositionKey, Record<Uci, LessonId[]>> = {};
     for (const [id, guide] of Object.entries(guides)) {
-      for (const key of Object.keys(guide.positions)) {
+      // Of the positions around the shared ones, the shared file may leave out moves.
+      for (const key of Object.keys(isLesson(guide) ? guide.positions : guide.lineEnds)) {
         for (const move of guide.positions[key].moves)
           if (bookLabel(move)) ((taught[key] ??= {})[move.uci] ??= []).push(id as LessonId);
       }

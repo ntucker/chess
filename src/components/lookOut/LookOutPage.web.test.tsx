@@ -123,10 +123,10 @@ beforeEach(() => {
     jest.spyOn(LESSONS, id).mockResolvedValue({ default: FIXTURE_LESSONS[id] as Lesson });
   }
   jest.spyOn(SHARED, 'black').mockResolvedValue({
-    default: sharedGuides(Object.values(FIXTURE_LESSONS), FIXTURE_INDEX, 'black'),
+    default: sharedGuides(Object.values(FIXTURE_LESSONS), 'black'),
   });
   jest.spyOn(SHARED, 'white').mockResolvedValue({
-    default: sharedGuides(Object.values(MEETING_LESSONS), MEETING_INDEX, 'white'),
+    default: sharedGuides(Object.values(MEETING_LESSONS), 'white'),
   });
   host = document.createElement('div');
   document.body.append(host);

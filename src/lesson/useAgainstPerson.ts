@@ -20,19 +20,17 @@ export function useAgainstPerson<View extends LessonView | undefined>(
   view: View,
   line: readonly Uci[],
   {
-    lesson,
     opponent,
     profile,
     listed,
   }: Pick<LessonViewInput, 'opponent'> & {
-    readonly lesson: LessonViewInput['lesson'] | undefined;
     readonly profile: PlayedPerson | undefined;
     readonly listed: boolean;
   },
 ): View | LessonView {
   const counted = useMemo(
-    () => (view && lesson && profile ? againstPerson(view, { lesson, opponent }, profile) : view),
-    [view, lesson, opponent, profile],
+    () => (view && profile ? againstPerson(view, opponent, profile) : view),
+    [view, opponent, profile],
   );
   // Asked for even where the guide counts every move of its own: Stockfish's best and the
   // opportunities' moves join the list later, and compare too.
@@ -44,9 +42,9 @@ export function useAgainstPerson<View extends LessonView | undefined>(
   );
   return useMemo(
     () =>
-      view && lesson && profile && (level || guessed)
-        ? againstPerson(view, { lesson, opponent }, profile, { level, guessed })
+      view && profile && (level || guessed)
+        ? againstPerson(view, opponent, profile, { level, guessed })
         : counted,
-    [view, lesson, opponent, profile, level, guessed, counted],
+    [view, opponent, profile, level, guessed, counted],
   );
 }

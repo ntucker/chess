@@ -3,13 +3,16 @@ import { NED } from '@/profile/profile.fixture';
 
 import { checkLesson } from '@/lesson/check';
 import { thousandths } from '@/lesson/finds';
-import { guideAlone } from '@/lesson/guides';
+import { endedAt, gameGuides, goesOnIn, guideAlone, guidesAt } from '@/lesson/guides';
 import { personCount } from '@/lesson/share';
-import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { keyAfter, readShippedLesson, readShippedShared, uciLine } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
 import { lessonOpportunities } from '@/lesson/opportunities';
+import { guidePath } from '@/lesson/openings';
 import { guidePlace, guideRows } from '@/lesson/opportunityGuide';
-import { lineKeys } from '@/lesson/select';
+import { entryWithMoves, lineKeys } from '@/lesson/select';
+
+import { LESSON_INDEX } from '@/resources/lesson';
 
 import { at, START } from './opportunity.fixture';
 import {
@@ -481,6 +484,112 @@ describe('playedGuides', () => {
     // Another move of the game leaves what is worked out of the lesson as it was.
     expect(played([...line, 'g8f6']).lessons[vienna.id]).toBe(lessons[vienna.id]);
     expect(playedGuides(guideAlone(vienna, line), () => []).lessons[vienna.id]).toBe(vienna);
+  });
+
+  /** The guides White's game of `sans` goes through, with `saved` in the first of `ids`, all of whose lessons have `loaded` unless told. */
+  const throughWith = (
+    saved: SavedSetup,
+    ids: readonly string[],
+    sans: readonly string[],
+    loaded = ids,
+  ) => {
+    const line = uciLine(...sans);
+    const guides = gameGuides(
+      LESSON_INDEX,
+      guidePath(LESSON_INDEX, 'white', line),
+      loaded.map(readShippedLesson),
+      readShippedShared('white'),
+    );
+    const played = playedGuides(guides, (id) => (id === ids[0] ? [saved] : []));
+    return { played, ended: endedAt(played, line, line.length) };
+  };
+
+  it('goes through a guide past its lines where a set-up saved in it goes on', () => {
+    // The Boden-Kieseritzky ends with 3...Nc6, where the Italian goes on.
+    const shared = ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'Ng5'];
+    const saved = {
+      ...OFF_GUIDE,
+      line: uciLine(...shared),
+      lines: [{ uci: 'h7h6', share: 0.05, cost: 0.3, answer: 'g5f7' }],
+    };
+    const ids = ['boden-kieseritzky', 'italian'];
+    // 3...Nc6 no longer ends its line, as the set-up goes on there: 4.Ng5 does, and so does the
+    // set-up's answer.
+    const { played: before, ended } = throughWith(saved, ids, shared.slice(0, 6));
+    expect(ended).toEqual([]);
+    const { key } = before.path.steps[6];
+    expect(goesOnIn(gameGuides(LESSON_INDEX, before.path), 5, key, ids[0])).toBe('Italian Game');
+    expect(goesOnIn(before, 5, key, ids[0])).toBeUndefined();
+    expect(throughWith(saved, ids, shared).ended).toEqual(['boden-kieseritzky']);
+    expect(throughWith(saved, ids, [...shared, 'h6', 'Nxf7']).ended).toEqual(['boden-kieseritzky']);
+    // The guides with moves there, and the ends, before that guide has loaded and by the Italian's
+    // order too.
+    const byItalian = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5'];
+    for (const order of [shared, byItalian]) {
+      const sans = [...order, 'h6', 'Nxf7'];
+      const endsAt = (loaded: readonly string[]) =>
+        sans.flatMap((_, n) =>
+          throughWith(saved, ids, sans.slice(0, n + 1), loaded).ended.includes(ids[0])
+            ? [n + 1]
+            : [],
+        );
+      for (const loaded of [ids, ids.slice(1)]) {
+        const { played } = throughWith(saved, ids, order, loaded);
+        const withMoves = guidesAt(played, order.length).filter((guide) =>
+          entryWithMoves(guide, played.path.steps[order.length].key),
+        );
+        expect(withMoves.map(({ id }) => id)).toEqual(ids.toReversed());
+        expect(endsAt(loaded)).toEqual([7, 9]);
+      }
+    }
+  });
+
+  it('leaves each guide its line end where a set-up saved past it holds only a mistake', () => {
+    const sans = ['d4', 'd5', 'c4', 'dxc4', 'Nf3', 'Nf6', 'e3', 'c5', 'Bxc4', 'cxd4', 'exd4'];
+    const end = [...sans, 'Bg4', 'Bxf7+'];
+    const saved = {
+      ...OFF_GUIDE,
+      line: uciLine(...end),
+      lines: [{ uci: 'e8d7', share: 0.05, cost: 0.3, answer: 'f7e6' }],
+    };
+    const ids = ['queens-gambit', 'blackmar-diemer'];
+    expect(throughWith(saved, ids, end).ended).toEqual(ids);
+  });
+
+  it('tells whether a saved set-up carries a line on, alike before and after its guide loads', () => {
+    // 2...Nf6 ends the Albin's, which loads after the Anti-London's, in which the game goes on.
+    const sans = ['d4', 'd5', 'Nf3', 'Nf6'];
+    const line = uciLine(...sans);
+    const past = {
+      ...OFF_GUIDE,
+      line: uciLine(...sans, 'Ng1', 'Bf5', 'Bf4', 'Ng8'),
+      lines: [{ uci: 'g1f3', share: 0.05, cost: 0.3, answer: 'g8f6' }],
+    };
+    const inAnotherLine = { ...past, line: uciLine('d4', 'd5', 'c4', 'e5', 'dxe5', 'd4') };
+    // Its own mistake alone goes on there, a trap past the end.
+    const atTheEnd = {
+      ...past,
+      line,
+      lines: [{ ...past.lines[0], uci: 'f3g1', answer: 'f6g8' }],
+    };
+    const unanswered = { ...past, lines: [{ ...past.lines[0], answer: undefined }] };
+    const ended = (saved: readonly SavedSetup[], ...loaded: string[]) => {
+      const guides = gameGuides(
+        LESSON_INDEX,
+        guidePath(LESSON_INDEX, 'black', line),
+        loaded.map(readShippedLesson),
+        readShippedShared('black'),
+      );
+      const played = playedGuides(guides, (id) => (id === 'albin' ? saved : []));
+      return endedAt(played, line, line.length).includes('albin');
+    };
+    for (const loaded of [[], ['albin']]) {
+      expect(ended([], ...loaded)).toBe(true);
+      expect(ended([past], ...loaded)).toBe(false);
+      expect(ended([inAnotherLine], ...loaded)).toBe(true);
+      expect(ended([atTheEnd], ...loaded)).toBe(true);
+      expect(ended([unanswered], ...loaded)).toBe(true);
+    }
   });
 });
 

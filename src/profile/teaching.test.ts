@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
 
 import { type Color, COLORS, lastStep } from '@/game/replay';
-import { bookMovesAt, gameGuides } from '@/lesson/guides';
-import { readShippedLesson, readShippedShared, uciLine } from '@/lesson/lesson.fixture';
+import { groupBy } from '@/group';
+import { bookMovesAt, gameGuides, neededGuides } from '@/lesson/guides';
+import { readShippedLesson, readShippedShared, shippedIds, uciLine } from '@/lesson/lesson.fixture';
+import { bookLabel } from '@/lesson/select';
 import { getTaughtMoves, LESSON_INDEX, LESSONS, SHARED } from '@/resources/lesson';
 import { judgingGuides } from '@/review/theory';
 
@@ -17,7 +19,7 @@ jest.mock('@/resources/lessonData', () => ({ lessonData: async (file: unknown) =
 beforeEach(() => {
   for (const side of COLORS)
     jest.spyOn(SHARED, side).mockResolvedValue({ default: readShippedShared(side) });
-  for (const id of ['scandinavian', 'italian', 'stafford', 'kings-indian'] as const)
+  for (const id of ['scandinavian', 'italian', 'stafford', 'kings-indian', 'anti-london'] as const)
     jest.spyOn(LESSONS, id).mockResolvedValue({ default: readShippedLesson(id) });
 });
 afterEach(() => {
@@ -48,12 +50,42 @@ async function taughtIn(best: string, games: readonly ProfileGame[]) {
 /** The moves the review of a suggestion takes for right in place of theirs. */
 function credited({ move, line, lesson }: Awaited<ReturnType<typeof taughtIn>>) {
   const path = judgingGuides(LESSON_INDEX, move.side, lesson, [...line, move.uci]);
-  const lessons = lesson ? [readShippedLesson(lesson)] : [];
+  const { lessons, shared } = neededGuides(path);
   return bookMovesAt(
-    gameGuides(LESSON_INDEX, path, lessons, readShippedShared(move.side)),
+    gameGuides(
+      LESSON_INDEX,
+      path,
+      lessons.map(readShippedLesson),
+      shared ? readShippedShared(move.side) : undefined,
+    ),
     line.length,
   );
 }
+
+it.each(COLORS)(
+  "reads of %s's shared file all its lessons teach where several have moves",
+  async (side) => {
+    const having = groupBy(
+      shippedIds
+        .map(readShippedLesson)
+        .flatMap(({ id, side: taughtTo, positions }) =>
+          Object.entries(positions).flatMap(([key, { moves }]) =>
+            taughtTo === side && moves.length ? [{ id, key, moves }] : [],
+          ),
+        ),
+      ({ key }) => key,
+    );
+    const expected = [...having.values()]
+      .filter((entries) => entries.length > 1)
+      .flat()
+      .flatMap(({ id, key, moves }) => moves.filter(bookLabel).map(({ uci }) => [key, uci, id]));
+    const taught = Object.entries(await getTaughtMoves(side)).flatMap(([key, moves]) =>
+      Object.entries(moves).flatMap(([uci, ids]) => ids.map((id) => [key, uci, id])),
+    );
+    expect(expected.length).toBeGreaterThan(0);
+    expect(taught.sort()).toEqual(expected.sort());
+  },
+);
 
 it('finds the lesson of a position by the table of guides, though no order of theirs leads to it', async () => {
   // The Scandinavian after 4.exd5, where it recaptures; from 1.c4 the game is in no guide.
@@ -75,10 +107,10 @@ it('suggests a move the review it opens takes for right', async () => {
   expect(credited(found).has('e1g1')).toBe(true);
 });
 
-it('suggests a lesson move though theirs goes back to where an opening is picked', async () => {
-  // 1.d4 Nf6 2.Nf3 is the King's Indian, which plays 2...g6; 2...d5 is a way into the Queen's Gambit.
+it('suggests a lesson move though theirs goes into another opening', async () => {
+  // 1.d4 Nf6 2.Nf3 is the King's Indian, which plays 2...g6; 2...d5 is the Anti-London's.
   const found = await taughtIn('e7e6', thrice('black', 'd4', 'Nf6', 'Nf3', 'd5'));
-  expect(found).toMatchObject({ instead: 'g7g6', lesson: 'kings-indian' });
+  expect(found).toMatchObject({ instead: 'g7g6', lesson: 'anti-london' });
   expect(credited(found).has('g7g6')).toBe(true);
 });
 

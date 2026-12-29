@@ -110,7 +110,7 @@ describe('gameTheory', () => {
       guideLesson('lucchini', 'black', ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3', 'f5']),
     ];
     const theory = gameTheory(guidesThrough(lessonIndex(lessons), 'black', moves, lessons), moves)!;
-    expect(theory.recommends[7]).toBe(true);
+    expect(theory.recommending[7].map(({ id }) => id)).toEqual(['open-game', 'lucchini']);
     expect(theory.departure).toEqual({ kind: 'followed' });
     expect(learnerLeft(theory, 'black', [], () => true)).toBeUndefined();
   });

@@ -132,7 +132,7 @@ export function viewAfter(lesson: Lesson, sans: string[], { profile, ...input }:
   const line = uciLine(...sans);
   const at = { lesson, line, ply: line.length, opponent: 1500, ...input } as const;
   const view = lessonView(at);
-  return profile ? againstPerson(view, at, profile) : view;
+  return profile ? againstPerson(view, at.opponent, profile) : view;
 }
 
 /** The sample's view after `sans` (`viewAfter`). */
