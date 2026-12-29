@@ -63,7 +63,7 @@ const progress = (seen: PositionKey[], passed: PositionKey[]): MarkedPositions =
 /** The marks of `lesson`'s rows after `sans`, by SAN. */
 function marksAfter(lessonProgress: MarkedPositions, lesson: Lesson, ...sans: string[]) {
   const view = viewAfter(lesson, sans);
-  const marks = rowMarks(lesson, lessonProgress, view);
+  const marks = rowMarks(lesson.side, lessonProgress, view);
   return Object.fromEntries(view.candidates.map(({ san, move: { uci } }) => [san, marks.get(uci)]));
 }
 
@@ -299,7 +299,7 @@ describe('openingMarks', () => {
     for (const passed of passedLists) {
       const lessonProgress = { seen: [], passed };
       expect(openingMarks(own, lesson.side, lessonProgress, start)).toEqual(
-        rowMarks(lesson, lessonProgress, start),
+        rowMarks(lesson.side, lessonProgress, start),
       );
     }
   });
@@ -315,7 +315,7 @@ describe('steering', () => {
     opponent: 1500,
   });
   const reply = (passed: PositionKey[]) =>
-    steering(LESSON, progress([], passed), practice(true))!(candidates, keys)?.san;
+    steering(LESSON.side, progress([], passed), practice(true))!(candidates, keys, [LESSON])?.san;
 
   it('plays the most played reply below which a line end is still to pass', () => {
     expect(reply([])).toBe('d4');
@@ -339,7 +339,7 @@ describe('steering', () => {
     const done = progress([], [ENDS.d4]);
     expect(marksAfter(done, rare, 'e4')).toEqual({ c6: 'passed', e5: undefined });
     const { candidates: replies } = lessonView({ lesson: rare, line, ply: 2, opponent: 1500 });
-    expect(steering(rare, done, practice(true))!(replies, keys)?.san).toBe('d4');
+    expect(steering(rare.side, done, practice(true))!(replies, keys, [rare])?.san).toBe('d4');
   });
 
   it('plays the first reply that counts once every counted line is passed', () => {
@@ -353,9 +353,9 @@ describe('steering', () => {
     );
     const { candidates: replies } = lessonView({ lesson, line, ply: 2, opponent: 1500 });
     expect(replies.map(({ san }) => san)).toEqual(['Nc3', 'd4']);
-    expect(steering(lesson, progress([], [ENDS.d4]), practice(true))!(replies, keys)?.san).toBe(
-      'd4',
-    );
+    expect(
+      steering(lesson.side, progress([], [ENDS.d4]), practice(true))!(replies, keys, [lesson])?.san,
+    ).toBe('d4');
   });
 
   describe('into an opportunity', () => {
@@ -386,7 +386,8 @@ describe('steering', () => {
     const e5 = at(...cue, 'e5');
     const steered = (passed: PositionKey[], sans: string[]) => {
       const { candidates: replies, keys } = viewAfter(lesson, sans);
-      return steering(lesson, progress([], passed), practice(true))!(replies, keys)?.san;
+      return steering(lesson.side, progress([], passed), practice(true))!(replies, keys, [lesson])
+        ?.san;
     };
 
     it('steers into a mistake that counts until every line below it is passed', () => {
@@ -420,12 +421,14 @@ describe('steering', () => {
     );
     const { candidates: replies, keys } = viewAfter(lesson, ['e4', 'e5']);
     expect(replies.map(({ san }) => san)).toEqual(['Nf3']);
-    expect(steering(lesson, progress([], []), practice(true))!(replies, keys)).toBeUndefined();
+    expect(
+      steering(lesson.side, progress([], []), practice(true))!(replies, keys, [lesson]),
+    ).toBeUndefined();
   });
 
   it('steers only a clean Practice run, which alone can pass a line', () => {
     const done = progress([], [ENDS.d4]);
-    expect(steering(LESSON, done, { mode: 'explore' })).toBeUndefined();
-    expect(steering(LESSON, done, practice(false))).toBeUndefined();
+    expect(steering(LESSON.side, done, { mode: 'explore' })).toBeUndefined();
+    expect(steering(LESSON.side, done, practice(false))).toBeUndefined();
   });
 });

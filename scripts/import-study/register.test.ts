@@ -70,7 +70,7 @@ describe('indexedWith and writeDerived', () => {
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(index);
     for (const side of COLORS) {
       const shared = readFileSync(join(dirname(file), 'shared', `${side}.lesson`), 'utf8');
-      expect(JSON.parse(shared)).toEqual(sharedGuides([other, SAMPLE], index, side));
+      expect(JSON.parse(shared)).toEqual(sharedGuides([other, SAMPLE], side));
     }
   });
 });

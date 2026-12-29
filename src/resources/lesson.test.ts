@@ -4,18 +4,16 @@ import { parseUci } from 'chessops/util';
 
 import { readAsset } from '@/files/readAsset';
 import { NAMED_MOVE } from '@/game/notation';
-import { COLORS, keyPast, keyTurn, parsePosition, positionKey } from '@/game/replay';
+import { COLORS, parsePosition, positionKey } from '@/game/replay';
 import { checkLesson } from '@/lesson/check';
-import { cleanEndHashes, inCleanRun } from '@/lesson/cleanRun';
-import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
+import { lineGoesOn } from '@/lesson/cleanRun';
+import type { GuidePages, Lesson, PositionKey } from '@/lesson/lesson';
 import { readShippedLesson, readShippedShared, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
 import { markedMoves, markId } from '@/lesson/mistakes';
-import { lessonIndex, pickingPositions, startsWith } from '@/lesson/openings';
-import { lineKeys } from '@/lesson/select';
+import { lessonIndex, startsWith } from '@/lesson/openings';
 import { measuredIn } from '@/lesson/share';
 import { sharedGuides } from '@/lesson/shared';
 import { RATING_BANDS } from '@/lichess/explorer';
-import { positionHash } from '@/progress/progress';
 
 import { getLesson, getShared, LESSON_INDEX, type LessonId, LESSONS, SHARED } from './lesson';
 
@@ -42,28 +40,6 @@ function playedBefore(lesson: Lesson): Map<string, Set<string>> {
     }
   }
   return played;
-}
-
-/** The line ends a clean run of `lesson` reaches past a move at one of `picking` that its index entry lacks. */
-function unindexedEnds(lesson: Lesson, picking: ReadonlySet<PositionKey>): string[] {
-  const { lines, guide } = LESSON_INDEX[lesson.id as LessonId];
-  const pickingLines = lines.map((line) => ({ ...line, keys: lineKeys(line.moves) }));
-  const pastLines = (key: PositionKey, uci: Uci) =>
-    pickingLines
-      .filter(({ moves, keys }) => moves.some((move, i) => move === uci && keys[i] === key))
-      .flatMap(({ lineEnds }) => lineEnds);
-  // A line can end before it picks a lesson, like the Albin's at 1.d4 d5 2.Nf3 Nf6.
-  const pickingEnds = [...picking].map(positionHash).filter((hash) => guide.ends.includes(hash));
-  return [...picking].flatMap((key) => {
-    const learner = keyTurn(key) === lesson.side;
-    const moves = lesson.positions[key]?.moves.filter((move) => inCleanRun(move, learner)) ?? [];
-    return moves.flatMap(({ uci }) => {
-      const indexed = [...pastLines(key, uci), ...pickingEnds];
-      return cleanEndHashes(lesson, keyPast(key, uci))
-        .filter((end) => !indexed.includes(end))
-        .map((end) => `${lesson.id} ${key} ${uci}: ${end}`);
-    });
-  });
 }
 
 describe('shipped lessons', () => {
@@ -140,19 +116,18 @@ describe('shipped lessons', () => {
   });
 
   it.each(COLORS)("shares %s's positions as their files say", (side) => {
-    expect(readShippedShared(side)).toEqual(sharedGuides(lessons, LESSON_INDEX, side));
+    expect(readShippedShared(side)).toEqual(sharedGuides(lessons, side));
   });
 
-  it.each(COLORS)(
-    "indexes the line ends %s's shared file leaves out where the opening is picked",
-    (side) => {
-      const ofSide = lessons.filter((lesson) => lesson.side === side);
-      const picking = pickingPositions(
-        ofSide.flatMap(({ id }) => LESSON_INDEX[id as LessonId].lines.map(({ moves }) => moves)),
-      );
-      expect(ofSide.flatMap((lesson) => unindexedEnds(lesson, picking))).toEqual([]);
-    },
-  );
+  it.each(COLORS)("goes on in %s's shared file wherever the lesson's line does", (side) => {
+    // A line's end is told from either (`endedAt`).
+    const goesOn = (guide: GuidePages, keys: readonly PositionKey[]) =>
+      keys.filter((key) => lineGoesOn(guide, key));
+    for (const guide of Object.values(readShippedShared(side))) {
+      const keys = Object.keys(guide.positions) as PositionKey[];
+      expect(goesOn(guide, keys)).toEqual(goesOn(readShippedLesson(guide.id), keys));
+    }
+  });
 
   it.each(shippedIds)('%s branches from the lesson its file names, if any', (id) => {
     // lessonIndex leaves out a host it doesn't index, so a misspelled one would go unnoticed.

@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import type { GameOpponent } from '@/game/game';
 
+import { guideAlone } from './guides';
 import { MAIN, SAMPLE, uciLine } from './lesson.fixture';
 import { freshReply, lessonOpponent } from './opponent';
 import type { Candidate } from './select';
@@ -12,11 +13,18 @@ function engine(uci: string) {
   return { id: 'engine', name: 'Engine', reply } satisfies GameOpponent;
 }
 
+/** `lessonOpponent` for a game of `line` in the sample's guide alone. */
+const sampleOpponent = (
+  line: readonly string[],
+  ...rest: Parameters<typeof lessonOpponent> extends [unknown, ...infer Rest] ? Rest : never
+) => lessonOpponent(guideAlone(SAMPLE, line), ...rest);
+
 describe('lessonOpponent', () => {
   it("plays the guide's most common move for the opponent's rating band", async () => {
     const beyond = engine('h2h3');
-    expect(await lessonOpponent(SAMPLE, 1100, beyond).reply(uciLine(...MAIN))).toBe('e4d5');
-    expect(await lessonOpponent(SAMPLE, 1500, beyond).reply(uciLine(...MAIN))).toBe('e4e5');
+    const line = uciLine(...MAIN);
+    expect(await sampleOpponent(line, 1100, beyond).reply(line)).toBe('e4d5');
+    expect(await sampleOpponent(line, 1500, beyond).reply(line)).toBe('e4e5');
     expect(beyond.reply).not.toHaveBeenCalled();
   });
 
@@ -24,7 +32,7 @@ describe('lessonOpponent', () => {
     // Bb5 against c3: 26 to 26 games in the 1600 band, 26 to 28 in the 1800 band.
     const line = uciLine(...MAIN, 'e5', 'c5', 'dxc5', 'Nc6', 'Nf3', 'Bg4');
     const reply = (opponent: 1700 | 1900 | 'stockfish') =>
-      lessonOpponent(SAMPLE, opponent, engine('h2h3')).reply(line);
+      sampleOpponent(line, opponent, engine('h2h3')).reply(line);
     expect(await reply(1700)).toBe('f1b5');
     expect(await reply(1900)).toBe('c2c3');
     expect(await reply('stockfish')).toBe('c2c3');
@@ -32,38 +40,40 @@ describe('lessonOpponent', () => {
 
   it('hands over to the engine beyond the guide and at a guide end', async () => {
     const beyond = engine('g1f3');
-    const opponent = lessonOpponent(SAMPLE, 1500, beyond);
-    expect(await opponent.reply(uciLine('e4', 'e5'))).toBe('g1f3');
+    const past = uciLine('e4', 'e5');
     const end = uciLine(...MAIN, 'e5', 'Bf5', 'Nf3', 'e6', 'Be2', 'c5', 'O-O', 'Nc6');
-    expect(await opponent.reply(end)).toBe('g1f3');
-    expect(beyond.reply.mock.calls).toEqual([[uciLine('e4', 'e5')], [end]]);
+    for (const line of [past, end])
+      expect(await sampleOpponent(line, 1500, beyond).reply(line)).toBe('g1f3');
+    expect(beyond.reply.mock.calls).toEqual([[past], [end]]);
   });
 
   it("plays the reply a choice picks among the guide's moves, most played first", async () => {
     const offered: string[] = [];
-    const last = lessonOpponent(SAMPLE, 1500, engine('h2h3'), (replies) => {
+    const line = uciLine(...MAIN);
+    const last = sampleOpponent(line, 1500, engine('h2h3'), (replies) => {
       offered.push(...replies.map(({ move }) => move.uci));
       return replies.at(-1);
     });
-    const reply = await last.reply(uciLine(...MAIN));
+    const reply = await last.reply(line);
     expect(offered[0]).toBe('e4e5');
     expect(offered.length).toBeGreaterThan(1);
     expect(reply).toBe(offered.at(-1));
     // A choice is another opponent: an answer chosen without it no longer fits.
-    expect(last.id).not.toBe(lessonOpponent(SAMPLE, 1500, engine('h2h3')).id);
+    expect(last.id).not.toBe(sampleOpponent(line, 1500, engine('h2h3')).id);
   });
 
   it("hands over to the engine where a choice picks none of the guide's moves", async () => {
     const beyond = engine('h2h3');
-    const none = lessonOpponent(SAMPLE, 1500, beyond, () => undefined);
-    expect(await none.reply(uciLine(...MAIN))).toBe('h2h3');
-    expect(beyond.reply.mock.calls).toEqual([[uciLine(...MAIN)]]);
+    const line = uciLine(...MAIN);
+    const none = sampleOpponent(line, 1500, beyond, () => undefined);
+    expect(await none.reply(line)).toBe('h2h3');
+    expect(beyond.reply.mock.calls).toEqual([[line]]);
   });
 
   it('is a different opponent for another lesson or engine', () => {
-    const one = lessonOpponent(SAMPLE, 1500, engine('a2a3'));
+    const one = sampleOpponent([], 1500, engine('a2a3'));
     expect(one.id).toBe('caro-kann-sample:engine');
-    expect(lessonOpponent(SAMPLE, 1500, { ...engine('a2a3'), id: '1900' }).id).not.toBe(one.id);
+    expect(sampleOpponent([], 1500, { ...engine('a2a3'), id: '1900' }).id).not.toBe(one.id);
   });
 });
 
@@ -85,6 +95,6 @@ describe('freshReply', () => {
 describe('lessonOpponent name', () => {
   it('names the opponent by its side, whether the guide or the engine plays', () => {
     // The Caro-Kann sample is Black's lesson.
-    expect(lessonOpponent(SAMPLE, 1500, engine('h2h3')).name).toBe('White');
+    expect(sampleOpponent([], 1500, engine('h2h3')).name).toBe('White');
   });
 });

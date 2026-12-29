@@ -35,7 +35,7 @@ import {
 import { cached, remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove, type LineLeft, lineLeft, type LineStep } from './select';
-import { bandShares, type CountedShare, measuredIn, playedOnce } from './share';
+import { bandShares, byShare, type CountedShare, measuredIn, playedOnce } from './share';
 import { type OddsMove, type TrapOdds, trapOdds } from './trapOdds';
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
@@ -386,9 +386,7 @@ function setupOpportunity(
     entering,
     san: sanAt(before, uci),
     line,
-    cues: cues
-      .map((mark) => cueAt(lesson, band, mark))
-      .sort((a, b) => (b.share ?? -1) - (a.share ?? -1)),
+    cues: cues.map((mark) => cueAt(lesson, band, mark)).sort(byShare),
     ...reached,
     ...(worth && {
       ...worth,

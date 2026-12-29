@@ -21,7 +21,8 @@ import {
   endedAt,
   type GameGuides,
   guideAlone,
-  lessonsAlong,
+  type GuideSource,
+  isLesson,
 } from './guides';
 import { walkImpliedEnds } from './impliedEnds';
 import type { Lesson, PositionKey, Uci } from './lesson';
@@ -79,7 +80,7 @@ export function useLesson(
     /** The opened opportunity's guide. */
     readonly opened?: OpportunityGuide;
     /** Where the other opportunities' steps come from. */
-    readonly stepSources?: StepSources;
+    readonly stepSources?: readonly StepSources[];
     /**
      * The guides the game goes through, `explored` the one shown here
      * (`shownLesson`). Without them the game is all in `explored`'s.
@@ -97,18 +98,18 @@ export function useLesson(
   // Moves are labelled by Stockfish whatever judges the bar: Maia's judgement
   // could call a book move a mistake. So Stockfish runs while this is in front.
   useNeedsStockfish();
-  useImpliedEnds(lesson);
   const [{ moves, ply: shownPly }] = store;
   const line = useShownLine(store);
   // A walk's lines are its own, whichever guides the game goes through.
   const through = walking ? undefined : guides;
   const played = useMemo(() => through ?? guideAlone(lesson, moves), [through, lesson, moves]);
   // The guide alone says whether the board is at a cue, which decides who replies there.
-  const guideView = useMemo(() => {
-    const lessons = lessonsAlong(played, lesson, moves, shownPly);
-    return lessonView({ lesson, lessons, line: moves, ply: shownPly, opponent });
-  }, [played, lesson, moves, shownPly, opponent]);
+  const guideView = useMemo(
+    () => lessonView({ lesson, through: played, line: moves, ply: shownPly, opponent }),
+    [played, lesson, moves, shownPly, opponent],
+  );
   const { key } = guideView;
+  useImpliedEnds(lesson, guideView.guides);
   const { picking, picks } = useOpeningPick({
     lesson,
     walk,
@@ -123,7 +124,6 @@ export function useLesson(
   const profile = usePlayedPerson(walking ? undefined : settings.profile);
   const replier = acts?.payoff === 'playing' ? undefined : profile;
   const view = useAgainstPerson(guideView, line, {
-    lesson,
     opponent,
     profile: replier,
     listed: listsReplies({ mode, picking, switches: settings }),
@@ -141,7 +141,7 @@ export function useLesson(
     ended,
   });
   const rival = useLessonOpponent({
-    lesson,
+    guides: played,
     walk: playedWalk,
     game: store[0],
     mode: run,
@@ -198,7 +198,7 @@ export function useLesson(
     side: lesson.side,
   });
 
-  const pointed = useLessonPreview(screen, { lesson, view, top, stepRows, pending });
+  const pointed = useLessonPreview(screen, { view, top, stepRows, pending });
   const { previewed, lifted, note, playing } = pointed;
   const playedNote = playing?.played;
   const best = analysis?.lines[0].uci;
@@ -300,19 +300,22 @@ export function useLesson(
 }
 
 /**
- * Works out where `lesson`'s lines end (`impliedEnds`) a slice at a time
- * between frames, so the board finds it done when it gets there.
+ * Works out where the lines of `lesson` and of the `guides` loaded beside it end (`impliedEnds`) a
+ * slice at a time between frames, so the board finds it done when it gets there.
  */
-function useImpliedEnds(lesson: Lesson) {
+function useImpliedEnds(lesson: Lesson, guides: readonly GuideSource[]) {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const slice = () => {
       const until = performance.now() + LINE_END_SLICE_MS;
-      if (walkImpliedEnds(lesson, () => performance.now() < until)) timer = setTimeout(slice);
+      const left = [lesson, ...guides.filter(isLesson)].some((guide) =>
+        walkImpliedEnds(guide, () => performance.now() < until),
+      );
+      if (left) timer = setTimeout(slice);
     };
     timer = setTimeout(slice);
     return () => clearTimeout(timer);
-  }, [lesson]);
+  }, [lesson, guides]);
 }
 
 /**
