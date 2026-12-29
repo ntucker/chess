@@ -766,6 +766,23 @@ describe('guidePath', () => {
     expect(picking(MEETING_INDEX, 'white', 'e4', 'e5', 'Nf3', 'Nc6', 'Ng1', 'Nb8')).toBe(true);
   });
 
+  it('goes on in the opening picked where its own moves come to a position to pick from', () => {
+    const shipped = INDEX_FILE as LessonIndex<string>;
+    const stepsOf = (...sans: string[]) => guidePath(shipped, 'black', uciLine(...sans)).steps;
+    const steps = stepsOf('e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6', 'd3');
+    // 4.d3 is where the Lucchini Gambit parts from the Open Game.
+    for (const ply of [6, 7])
+      expect(steps[ply]).toMatchObject({
+        picking: false,
+        opening: 'open-game',
+        guides: ['open-game', 'lucchini'],
+        shared: true,
+      });
+    // The same positions by the openings' own first moves.
+    const first = stepsOf('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3');
+    expect(first.map(({ picking }) => picking)).not.toContain(false);
+  });
+
   it('keeps the lesson of each address, whichever others have its positions', () => {
     const shipped: LessonIndex = INDEX_FILE as LessonIndex<string>;
     // Its first position is an earlier guide's too: kings-indian, vienna-gambit and lucchini.

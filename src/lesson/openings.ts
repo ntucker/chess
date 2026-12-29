@@ -572,7 +572,10 @@ const linesOf = <Id extends string>(index: LessonIndex<Id>, side: Color): Openin
 /** What guides a game is in at one of its positions (`GuidePlaces`). */
 export interface PathStep<Id extends string = string> {
   readonly key: PositionKey;
-  /** The opening is picked here (`pickingPositions`): the board lists the openings, whichever moves led here. */
+  /**
+   * The opening is picked here (`pickingPositions`): the board lists the openings,
+   * whichever moves led here, unless they are the picked opening's own.
+   */
   readonly picking: boolean;
   /**
    * The position's guides, first one first (`hostsFirst`), as the table has them
@@ -634,10 +637,14 @@ function findPath<Id extends string>(
   const steps: PathStep<Id>[] = [];
   /** The last step in a guide, which a game stays in also past a position where one is picked. */
   let last: PathStep<Id> | undefined;
-  const stepAt = (key: PositionKey): PathStep<Id> => {
-    if (rows.has(key)) return { key, picking: true, guides: [], shared: false };
+  const stepAt = (key: PositionKey, before: PathStep<Id> | undefined): PathStep<Id> => {
     const hash = positionHash(key);
     const having = moves.get(hash);
+    // A picked guide's own line may come to where openings are picked: after 1.e4 e5 2.Bc4 Bc5 3.Nf3
+    // Nc6 the Open Game goes on, and its opponent replies. A game that left its guide (`ends` unknown)
+    // and came back picks again.
+    const goesOn = !!before?.ends && having?.some((id) => id === before.opening);
+    if (rows.has(key) && !goesOn) return { key, picking: true, guides: [], shared: false };
     const ending = ends.get(hash);
     const guides = having ?? ending;
     if (!guides) {
@@ -659,7 +666,7 @@ function findPath<Id extends string>(
     // The page plays only legal moves, so `playLine`'s check and SAN are skipped: a list of
     // imported games asks this of every whole game as it draws.
     if (ply > 0) playUnchecked(pos, line[ply - 1]);
-    const step = stepAt(positionKey(pos));
+    const step = stepAt(positionKey(pos), steps.at(-1));
     steps.push(step);
     if (step.opening !== undefined) last = step;
   }

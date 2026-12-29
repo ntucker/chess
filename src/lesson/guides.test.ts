@@ -331,6 +331,11 @@ describe('the shipped guides', () => {
   // Every line to a position several share, or where the opening is picked, by the guides' moves, and
   // each after moves no guide has: the knights go out and back first.
   const AROUND = uciLine('Nf3', 'Nf6', 'Ng1', 'Ng8');
+  // The Open Game, picked by 2.Bc4, comes to 3...Nc6 by its own moves and goes on.
+  const GOES_ON = [
+    ['e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6'],
+    ['e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6', 'd3'],
+  ];
   it.each(COLORS)(
     "say the same of each of %s's shared positions, by every order that gets there",
     (side) => {
@@ -343,8 +348,16 @@ describe('the shipped guides', () => {
         { seen: [], passed: lines[0].lineEnds },
       ]);
       const progress = sideMarks(Object.fromEntries(saved), INDEX, side);
+      const goesOn = side === 'black' ? GOES_ON.map((sans) => uciLine(...sans).join(' ')) : [];
+      expect(
+        [...orders.values()].flatMap((lines) => {
+          const picks = (to: readonly Uci[]) => guidePath(INDEX, side, to).steps.at(-1)!.picking;
+          return lines.some(picks) ? lines.filter((to) => !picks(to)) : [];
+        }),
+      ).toEqual(goesOn.map((to) => to.split(' ')));
       for (const [key, lines] of orders) {
         const says = lines
+          .filter((to) => !goesOn.includes(to.join(' ')))
           .flatMap((to) => [to, [...AROUND, ...to]])
           .map((played) => {
             const through = shippedGuides(side, played);
@@ -369,6 +382,14 @@ describe('the shipped guides', () => {
       }
     },
   );
+
+  it('recommend the same where a picked guide goes on past the openings to pick from', () => {
+    for (const sans of GOES_ON) {
+      const played = uciLine(...sans);
+      const book = [...bookMovesAt(shippedGuides('black', played), played.length).keys()];
+      expect(new Set(book)).toEqual(recommended('black', keyAfter(...sans)));
+    }
+  });
 
   it('label a move back in a guide after the pieces went home', () => {
     const sans = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng1', 'Nb8', 'Bf1', 'Nc6', 'Nf3', 'Ng8'];
