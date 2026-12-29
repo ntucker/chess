@@ -221,13 +221,13 @@ function useLearnersSetup({
   const save = useSavedSetup(at?.from === 'saved' ? at : undefined);
   // What the game had here before it left that lesson, or the finder's run stopped listing it.
   const [last, setLast] = useState<{ readonly opened: string; readonly setup: SavedSetup }>();
-  /** None open: a measured one, which is a saved one, opens as it is saved next time. */
-  const none = () => {
+  /** Shows none, and forgets a measured one, which is a saved one: next time it opens as saved then. */
+  const close = () => {
     if (last?.setup.measured) setLast(undefined);
     return undefined;
   };
   // The learner's move enters it: the other side is to move there.
-  if (!at?.from || keyTurn(at.key) === shipped.side) return none();
+  if (!at?.from || keyTurn(at.key) === shipped.side) return close();
   const opened = opportunityName(at);
   const before = last?.opened === opened ? last : undefined;
   const inIts = at.lesson === shipped.id;
@@ -242,7 +242,7 @@ function useLearnersSetup({
     had?.measured &&
     sourceId(had.source) === sourceId(current.source);
   const setup = keeps ? had : current;
-  if (!setup) return none();
+  if (!setup) return close();
   // Past the set-up, by whichever order, the game's own moves say which lessons it got to:
   // 1.d4 c6, then 2.e4.
   const line = lineKeys(board).includes(at.key) ? board : setup.line;
@@ -251,7 +251,7 @@ function useLearnersSetup({
     id === undefined ||
     lessonsAfter(index, shipped.side, setup.line).includes(id) ||
     guidesOf(index, shipped.side, line).some((guide) => guide.id === id);
-  if (!leadsHere) return none();
+  if (!leadsHere) return close();
   if (setup !== had) setLast({ opened, setup });
   return setup;
 }

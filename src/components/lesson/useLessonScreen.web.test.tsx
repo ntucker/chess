@@ -1306,6 +1306,16 @@ describe('useLessonScreen', () => {
           if (again) expect(practicedUcis()).toEqual([bf4]);
           else expect(mockUseMeasure).toHaveBeenLastCalledWith(expect.objectContaining({ line }));
         }
+        // Nor where another tab does while the game is in a lesson it doesn't lead to.
+        const play = (...moves: typeof line) =>
+          act(async () => {
+            followed.at(-1)![1]({ type: 'goto', ply: 0 });
+            for (const move of moves) followed.at(-1)![1]({ type: 'move', uci: move });
+          });
+        await play(...uciLine('e4', 'c6', 'd4', 'd5'));
+        mockSaved = { ...others, slav: [saves.slav[0]] };
+        await play(...line);
+        expect(practicedUcis()).toEqual([c4]);
       },
     );
 
