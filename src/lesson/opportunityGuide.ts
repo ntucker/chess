@@ -29,6 +29,7 @@ import type { ReplySource } from '@/opportunity/walk';
 import { cached } from './cache';
 import type { ReachedCue } from './cue';
 import {
+  type AiWriter,
   isBestDefence,
   type Lesson,
   type Note,
@@ -107,8 +108,9 @@ export interface GuideOutline {
   /** "Get there": the opponent's move before the entering move, with its share, where it has one. */
   readonly before?: GuideMove & CountedShare;
   readonly entering: GuideMove;
-  /** What the set-up is called and why it works, where the importer wrote them (`SetupMeasure.name`, `SetupMeasure.idea`). */
+  /** What the set-up is called and why it works, where the importer wrote them (`SetupMeasure.name`, `SetupMeasure.idea`), and who named it where the idea doesn't say (`SetupMeasure.namedBy`). */
   readonly name?: string;
+  readonly namedBy?: AiWriter;
   readonly idea?: Note;
   /** The list row's cause and effect: the likeliest mistake at the set-up. None where it sets no trap. */
   readonly cause?: GuideCause;
@@ -254,6 +256,7 @@ function fromSetup<Built extends GuideOutline>(
       estimated: estimatedBy(lesson, band),
     }),
     name: setup.name,
+    namedBy: setup.namedBy,
     idea: setup.idea,
     ...(trapOnce(played) && { once: true }),
   };

@@ -1,20 +1,18 @@
 /**
  * Names and explains each set-up the importer wrote (docs/plans/opportunity-
- * guide.md, piece 8): Fable reads the set-up's guide, the opponent's replies
+ * guide.md, piece 8): AI (`IDEA_WRITERS`) reads the set-up's guide, the opponent's replies
  * with their shares and how each likeliest line ends, and answers with a
  * short name and one idea note whose drawings are the pieces that make the
  * trap work. The guide shows both (`SetupMeasure.name`, `SetupMeasure.idea`).
  * The note passes the explain step's guards (./notes.ts), read against the
  * set-up's best defence; a refused name or note is asked again once with why.
  * Its answers are kept in scripts/import-study/answers/<name>-setups.jsonl,
- * so `--no-model` rebuilds them.
+ * so an import has them too.
  */
-import type { Color } from 'chessops/types';
-
 import { percent } from '@/analysis/quality';
 import { numberedLine, playLine } from '@/game/replay';
 import { setupNameProblem } from '@/lesson/check';
-import type { AiModel, Lesson, Note, PositionKey } from '@/lesson/lesson';
+import type { AiWriter, Lesson, Note, PositionKey } from '@/lesson/lesson';
 import {
   likeliestLine,
   opportunityGuide,
@@ -23,8 +21,9 @@ import {
 } from '@/lesson/opportunityGuide';
 import { RATING_BANDS } from '@/lichess/explorer';
 
-import { answersSchema, asAnswer, type Answer } from '../convert/answer';
-import { claudeCli, MODELS, type Ask } from '../convert/claude';
+import { answerShape, type Answer } from '../convert/answer';
+import { modelRunner, MODELS, type Ask, type Run } from '../convert/ask';
+import { IDEA_WRITERS } from '../convert/writers';
 import { boardFields, hash, type BoardFields } from '../board';
 import { FIND_BAND } from '../finderHost';
 import { played, sans, startOf } from '../lessonWalk';
@@ -70,31 +69,23 @@ export interface SetupAnswer extends Answer {
   readonly name: string;
 }
 
-const asSetupAnswer = (value: unknown): SetupAnswer | undefined => {
-  const answer = asAnswer(value) as SetupAnswer | undefined;
-  return typeof answer?.name === 'string' ? answer : undefined;
-};
-
-/** The model runner for set-ups, keeping its answers in `cacheFile`. */
-export function setupCli(options: {
-  readonly learner: Color;
-  readonly cacheFile: string;
-  readonly callModel: boolean;
-}) {
-  return claudeCli<SetupItem, SetupAnswer>({
-    ...options,
-    answer: { schema: answersSchema(['name']), read: asSetupAnswer },
-    prompt: SETUP_EXPLAIN,
-    effort: 'medium',
-    batch: BATCH,
+/** The model runner for set-ups: one run's, with its answers in the run's file. */
+export const setupRunner = (run: Run) =>
+  modelRunner<SetupItem, SetupAnswer>({
+    ...run,
     step: 'set-ups',
+    prompt: SETUP_EXPLAIN,
+    answer: answerShape({ about: ['move'], named: ['name'] }),
+    writers: IDEA_WRITERS,
+    batch: BATCH,
   });
-}
 
 /** What the model's answer for a set-up gives once judged: what passed, and what was refused. */
 export interface NamedSetup {
   readonly name?: string;
   readonly idea?: Note;
+  /** Who answered. */
+  readonly writer: AiWriter;
   readonly refused: readonly Refusal[];
 }
 
@@ -133,13 +124,17 @@ export async function explainSetups(
     // What passed in a refused first answer stands where the retry's doesn't:
     // the name and idea are judged apart, both about this one set-up.
     const before = first.get(item.id);
-    const { name = before?.name, idea = before?.idea } = results.get(item.id) ?? {};
+    const after = results.get(item.id);
+    const namer = [after, before].find((answer) => answer?.name);
+    const name = namer?.name;
+    const idea = after?.idea ?? before?.idea;
+    const namedBy = idea && namer && sameWriter(idea, namer.writer) ? undefined : namer?.writer;
     if (name) named++;
     if (idea) explained++;
     if (!name && !idea) unanswered++;
     const position = positions[key];
     if (position.setup && (name || idea))
-      positions[key] = { ...position, setup: { ...position.setup, name, idea } };
+      positions[key] = { ...position, setup: { ...position.setup, name, namedBy, idea } };
   }
   const values = [...results.values()];
   return {
@@ -155,17 +150,22 @@ export async function explainSetups(
   };
 }
 
-/** `answer` for the set-up `item`, credited to `model`: its name and note where they pass. */
-export function judgedSetup(answer: SetupAnswer, item: SetupItem, model: AiModel): NamedSetup {
+/** Whether `writer` wrote `note`. */
+const sameWriter = (note: Note, writer: AiWriter) =>
+  note.model === writer.model && note.effort === writer.effort;
+
+/** `answer` for the set-up `item`, credited to `writer`: its name and note where they pass. */
+export function judgedSetup(answer: SetupAnswer, item: SetupItem, writer: AiWriter): NamedSetup {
   const name = answer.name.trim();
   const nameProblem = setupNameProblem(name);
   const best = item.replies.find((reply) => reply.best);
   // The guards weigh a claimed win against the set-up's best defence.
   const guarded = { ...item, engine: { reply: best?.move } };
-  const explained = explainedNote(answer, guarded, model);
+  const explained = explainedNote(answer, guarded, writer);
   return {
     ...(!nameProblem && { name }),
     ...('note' in explained && { idea: explained.note }),
+    writer,
     refused: [
       ...(nameProblem ? [{ text: name, why: `its name ${nameProblem}` }] : []),
       ...('refused' in explained ? [explained.refused] : []),
@@ -231,7 +231,7 @@ export function setupsReport({
   unanswered,
 }: SetupsReport): string {
   return [
-    `set-up ideas: asked ${MODELS.explain} about ${asked} set-ups: ${named} named, ${explained} explained, ${retried} asked again after a refusal, ${refused.length} refused twice, ${unanswered} unanswered`,
+    `set-up ideas: ${asked} asked for: ${named} named, ${explained} explained, ${retried} asked again after a refusal, ${refused.length} refused twice, ${unanswered} unanswered`,
     ...refused.map(({ text, why }) => `  "${text}": ${why}`),
   ].join('\n');
 }

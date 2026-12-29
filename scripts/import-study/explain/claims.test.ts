@@ -4,7 +4,7 @@ import type { Note } from '@/lesson/lesson';
 import { keyAfter, uci } from '@/lesson/lesson.fixture';
 
 import type { Answer } from '../convert/answer';
-import { MODELS, type Ask } from '../convert/claude';
+import { MODELS, type Ask } from '../convert/ask';
 import { at, testLesson } from '../fixture';
 import type { Explorer } from '../popularity';
 import { claimsReport, correctPlayClaims, type ClaimItem } from './claims';

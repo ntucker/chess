@@ -57,11 +57,12 @@ export function writeLines(file: string, lines: readonly string[]): void {
 /**
  * A committed answers file (JSON lines): the answers a lesson's last import
  * used, so the next one gets the same answers instead of asking again.
- * `get` and `add` mark an answer used; `add` appends it at once, so a stopped
+ * `rows` lists every answer; `get` and `add` mark one used; `add` appends it at once, so a stopped
  * run keeps it. `saveUsed` rewrites the file with only the used answers,
  * sorted by key, so a rerun that asks the same questions writes the same file.
  */
 export interface AnswersFile<Row> {
+  rows(): Row[];
   get(key: string): Row | undefined;
   add(row: Row): void;
   saveUsed(): void;
@@ -77,16 +78,17 @@ export function answersFile<Row>(
   for (const row of readJsonLines(file) as Row[]) if (keep(row)) rows.set(keyOf(row), row);
   const used = new Set<string>();
   return {
+    rows: () => [...rows.values()],
     get(key) {
       const row = rows.get(key);
       if (row !== undefined) used.add(key);
       return row;
     },
     add(row) {
+      appendJsonLine(file, row);
       const key = keyOf(row);
       rows.set(key, row);
       used.add(key);
-      appendJsonLine(file, row);
     },
     saveUsed() {
       writeLines(
