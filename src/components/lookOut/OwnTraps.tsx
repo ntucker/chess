@@ -23,13 +23,13 @@ export function OwnTraps({ profile }: { readonly profile: Profile }) {
           ? {
               label: 'Looking for traps',
               text: `${plural(left, 'opening')} left to look through`,
-              tip: "The traps the app's lessons teach the other side, in the openings your moves allow.",
+              tip: "The traps the app's lessons teach the other side to set, in the openings your moves allow.",
             }
           : undefined
       }
       unfinished="Some openings could not be looked through."
       failed={failed}
-      none="None: your moves rarely lead to a trap the app's lessons teach."
+      none="None: your moves rarely lead to a trap the app's lessons teach the other side to set."
     >
       {traps.map((trap) => (
         <OwnTrapCard key={trap.line.join(' ')} trap={trap} />

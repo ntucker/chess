@@ -1,7 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { moverAt } from '@/game/replay';
+import type { Lesson } from '@/lesson/lesson';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { lessonIndex } from '@/lesson/openings';
+import { lineKeys } from '@/lesson/select';
 import { atOnce } from '@/slices';
 
 import { lessonsAgainst, type OwnTrap, ownTraps, worstTraps } from './ownTraps';
@@ -13,10 +16,25 @@ const STAFFORD = readShippedLesson('stafford');
 const PIN = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5'];
 
 const times = (count: number, played: ProfileGame) => Array.from({ length: count }, () => played);
-const atPin = (games: readonly ProfileGame[]) =>
-  atOnce(ownTraps(STAFFORD, games, 1500)).find(
-    ({ line }) => line.join() === uciLine(...PIN).join(),
-  );
+const atPin = (games: readonly ProfileGame[], lesson = STAFFORD) =>
+  atOnce(ownTraps(lesson, games, 1500)).find(({ line }) => line.join() === uciLine(...PIN).join());
+
+/** `lesson` with the moves of `sans` in its guide too. */
+function withLine(lesson: Lesson, sans: readonly string[]): Lesson {
+  const line = uciLine(...sans);
+  const keys = lineKeys(line);
+  const positions = { ...lesson.positions };
+  for (const [ply, uci] of line.entries()) {
+    const here = positions[keys[ply]] ?? {
+      variation: lesson.positions[keys[0]].variation,
+      moves: [],
+    };
+    if (here.moves.some((move) => move.uci === uci)) continue;
+    const book = moverAt(ply) === lesson.side;
+    positions[keys[ply]] = { ...here, moves: [...here.moves, { uci, ...(book && { book }) }] };
+  }
+  return { ...lesson, positions };
+}
 
 describe('lessonsAgainst', () => {
   const index = lessonIndex([STAFFORD]);
@@ -54,6 +72,14 @@ describe('ownTraps', () => {
     ];
     // 4.Nxc6 once, and none of their games has a fifth move.
     expect(atPin(games)).toMatchObject({ knownPlies: 8, oncePly: 6, met: 0, fell: 0 });
+  });
+
+  it('counts their own games where these get there only by a longer way round', () => {
+    const opened = PIN.slice(0, 8);
+    const detour = ['Be2', 'Be7', 'd3', 'Bd6', 'Bf1', 'Bc5'];
+    const lesson = withLine(STAFFORD, [...opened, ...detour]);
+    const games = times(2, game('white', ...opened, ...detour, 'Bg5'));
+    expect(atPin(games, lesson)).toMatchObject({ reach: 1, met: 2, knownPlies: PIN.length });
   });
 
   it('leaves out a trap their moves keep clear of', () => {

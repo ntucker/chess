@@ -35,7 +35,7 @@ export interface OwnTrap {
   readonly fell: number;
   /** What it costs them a game, in expected score, against an opponent who plays for it. */
   readonly cost: number;
-  /** How many of `line`'s first moves their own games follow; past them, players at their level are counted. */
+  /** How many of `line`'s first moves count their own games; from there on, which none of them get to, players at their level are counted. */
   readonly knownPlies: number;
   /** The first of their moves on `line` they played only once, by its place in `line`: they may not repeat it. */
   readonly oncePly: number | undefined;
@@ -100,7 +100,7 @@ export function* ownTraps(
         met: gamesIn(here),
         fell: cues.reduce((sum, { move }) => sum + gamesOf(here, move.uci), 0),
         cost: score,
-        knownPlies: own.find((move) => !move.games)?.ply ?? line.length,
+        knownPlies: own.find((move) => !move.of)?.ply ?? line.length,
         oncePly: own.find((move) => move.games === 1)?.ply,
       },
     ];
