@@ -591,6 +591,18 @@ export const shownRows = ({
   readonly rareShown: boolean;
 }) => [...candidates, ...(engineBest ? [engineBest] : []), ...stepRows, ...(rareShown ? rare : [])];
 
+/**
+ * Whether the opponent's replies are listed: in Explore, where the moves pick
+ * the opening (a choice, not a quiz), and in Practice while the learner plays them.
+ */
+export const listsReplies = ({
+  mode,
+  picking,
+  switches,
+}: Pick<GuidanceInput, 'mode' | 'picking'> & {
+  readonly switches: Pick<GuidanceInput['switches'], 'auto'>;
+}) => mode === 'explore' || picking || !switches.auto;
+
 export function guidance(input: GuidanceInput): Guidance {
   const {
     view,
@@ -605,8 +617,7 @@ export function guidance(input: GuidanceInput): Guidance {
   } = input;
   const explore = mode === 'explore';
   const movesShown = switches.showMoves || !movesSwitchApplies(mode);
-  // Where the moves pick the opening they are a choice, not a quiz.
-  const choices = explore || picking || (!view.learnerToMove && !switches.auto);
+  const choices = view.learnerToMove ? explore || picking : listsReplies(input);
   // An opportunity row previews only where the opportunity list shows.
   const previewShown = previewedOpportunity(pointerPreview) ? listsOpportunities(mode) : choices;
   const preview = previewShown ? pointerPreview : undefined;

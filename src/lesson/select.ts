@@ -11,7 +11,7 @@ import type { AnalysisLine } from '@/evaluation/evaluation';
 import { keyPast, keyTurn, parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
-import { estimateSource, type ReplySource } from '@/opportunity/walk';
+import { estimateSource, type LiveShares, type ReplySource } from '@/opportunity/walk';
 import { gamesIn, type PlayedMove } from '@/profile/moves';
 import { listed } from '@/words';
 
@@ -71,6 +71,8 @@ export interface Candidate {
    * how many they played the move, 0 for a guide reply they never played.
    */
   readonly theirGames?: number;
+  /** With `theirGames`, how often players at the person's level play the move, to compare; none where nothing counts it. */
+  readonly atLevel?: LevelShare;
   /**
    * An opponent's move played under `RARE_SHARE` of the time, in a long list
    * (see `rareLast`): the list shows it only when asked, and the board's
@@ -80,6 +82,9 @@ export interface Candidate {
   /** A row of Stockfish's top moves (`engineCandidates`), not the guide's. */
   readonly engine?: true;
 }
+
+/** How often players in the opponent's band play a move, and whose replies estimate that where it isn't a count of their games. */
+export type LevelShare = Required<Pick<Candidate, 'share'>> & Pick<Candidate, 'sharedBy'>;
 
 /** Whether `row` is the guide's move, which alone has a variation (`Candidate.variation`), not one only a person's games add. */
 export const isGuideRow = ({ variation }: Candidate) => variation !== undefined;
@@ -130,36 +135,84 @@ export const mainCandidate = (candidates: readonly Candidate[]): Candidate | und
  * first, on the opponent's turn: where there are any they come first, the
  * guide's or not, inside the guide or past it, and every share is of their
  * games. Example: they answer with 4.Bc4 in 8 games of 9 and 4.Nc3 in one, and
- * the guide has 4.Nc3 and 4.Nxe5: the list is 4.Bc4, 4.Nc3, then 4.Nxe5.
+ * the guide has 4.Nc3 and 4.Nxe5: the list is 4.Bc4, 4.Nc3, then 4.Nxe5. Each
+ * keeps what players at their level do (`atLevel`), from the guide's counts or
+ * `level`, those asked for live, whose common moves (`COMMON_SHARE`) are listed
+ * too.
  */
 export function candidates(
   lesson: Lesson,
   key: PositionKey,
   band: number | undefined,
   theirs: readonly PlayedMove[] = [],
+  level?: LiveShares,
 ): Candidate[] {
   const pos = parsePositionKey(key);
   if (!pos) return [];
   const rows = guideCandidates(lesson, key, pos, band);
   if (pos.turn === lesson.side) return rows;
-  return rareLast(theirs.length ? theirsFirst(pos, theirs, rows) : rows);
+  return rareLast(theirs.length ? theirsFirst(pos, theirs, rows, level) : rows);
 }
 
-/** The guide's `rows` at `pos` with the moves `theirs` a person played there before those they never played. */
+/** A move players at the person's level choose at least this often is listed, whoever else plays it. */
+export const COMMON_SHARE = 0.1;
+
+/**
+ * The guide's `rows` at `pos` and the moves common at `level`, with the moves
+ * `theirs` a person played there first, then those they never played, the most
+ * common at their level first.
+ */
 function theirsFirst(
   pos: Chess,
   theirs: readonly PlayedMove[],
   rows: readonly Candidate[],
+  level: LiveShares | undefined,
 ): Candidate[] {
   const total = gamesIn(theirs);
-  const played = theirs.flatMap(({ uci, games }) => {
-    const row = rows.find(({ move }) => move.uci === uci) ?? candidateRow(pos, { uci });
-    return row ? [{ ...row, share: games / total, sharedBy: undefined, theirGames: games }] : [];
+  const counted = (row: Candidate, games: number): Candidate => ({
+    ...row,
+    share: games / total,
+    sharedBy: undefined,
+    theirGames: games,
+    atLevel: guideShare(row) ?? levelShare(row, level),
   });
-  const unplayed = rows
-    .filter(({ move }) => !theirs.some(({ uci }) => uci === move.uci))
-    .map((row) => ({ ...row, share: 0, sharedBy: undefined, theirGames: 0 }));
+  // The guide's count stands whatever is asked for, unlike where one source must rank a list (`levelShare`).
+  const guideShare = ({ share, sharedBy }: Candidate): LevelShare | undefined =>
+    share === undefined ? undefined : { share, sharedBy };
+  const rowOf = (uci: Uci): Candidate | undefined =>
+    rows.find(({ move }) => move.uci === uci) ?? candidateRow(pos, { uci });
+  const played = theirs.flatMap(({ uci, games }) => {
+    const row = rowOf(uci);
+    return row ? [counted(row, games)] : [];
+  });
+  const common = Object.entries(level?.shares ?? {}).flatMap(([uci, share]) =>
+    share >= COMMON_SHARE ? [uci] : [],
+  );
+  const unplayed = [...new Set([...rows.map(({ move }) => move.uci), ...common])]
+    .filter((uci) => !theirs.some((move) => move.uci === uci))
+    .flatMap((uci) => {
+      const row = rowOf(uci);
+      return row ? [counted(row, 0)] : [];
+    })
+    .sort((a, b) => (b.atLevel?.share ?? -1) - (a.atLevel?.share ?? -1));
   return [...played, ...unplayed];
+}
+
+/**
+ * How often `row`'s move is played at its position: the guide's count, or
+ * where it has none, the one of `live`, the shares asked for there (a move
+ * missing wasn't played: 0). Where too few games reach the position
+ * (`MIN_GAMES`), `live` is Maia's estimate and every row takes it, the
+ * guide's own too, so one source ranks them. Example: past the guide,
+ * Stockfish's rows take lichess's counts for the opponent's band.
+ */
+export function levelShare(
+  { move, share, sharedBy }: Pick<Candidate, 'move' | 'share' | 'sharedBy'>,
+  live: LiveShares | undefined,
+): LevelShare | undefined {
+  if (live && (share === undefined || live.source.from !== 'lichess'))
+    return { share: live.shares[move.uci] ?? 0, sharedBy: live.source };
+  return share === undefined ? undefined : { share, sharedBy };
 }
 
 /**
@@ -255,11 +308,15 @@ function candidateRow(
  * The opponent's `rows`, most played first, with the rare ones marked and
  * moved last. A row past the first `ALWAYS_LISTED` is rare under `RARE_SHARE`,
  * unless it has no counts or is a marked mistake (a trap to show), and only
- * when at least `FEWEST_RARE` are.
+ * when at least `FEWEST_RARE` are. Against a person, a move they rarely play is
+ * not rare where players at their level often do, which the list compares.
  */
 function rareLast(rows: readonly Candidate[]): Candidate[] {
-  const isRare = ({ move, share }: Candidate, n: number) =>
-    n >= ALWAYS_LISTED && share !== undefined && share < RARE_SHARE && !move.mistake;
+  const isRare = ({ move, share, atLevel }: Candidate, n: number) =>
+    n >= ALWAYS_LISTED &&
+    share !== undefined &&
+    Math.max(share, atLevel?.share ?? 0) < RARE_SHARE &&
+    !move.mistake;
   const marked = rows.map((row, n) => (isRare(row, n) ? { ...row, rare: true } : row));
   if (marked.filter(({ rare }) => rare).length < FEWEST_RARE) return [...rows];
   return [...marked.filter(({ rare }) => !rare), ...marked.filter(({ rare }) => rare)];

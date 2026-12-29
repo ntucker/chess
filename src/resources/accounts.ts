@@ -78,6 +78,8 @@ export interface LichessGrant {
 /**
  * Trades a sign-in's code for a token (OAuth with PKCE, which needs no
  * server), reads the account's name with it, and saves both on the device.
+ * A token it replaces is left to expire: two sign-ins can finish in either
+ * order, and a save can fail, so revoking one could take away the token in use.
  *
  * ```ts
  * await ctrl.fetch(signInLichess, { code, codeVerifier, redirectUri });

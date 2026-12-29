@@ -36,6 +36,7 @@ jest.mock('@/resources/opponent', () => ({
 let mockProfile: ProfileGames | undefined;
 jest.mock('@/resources/profiles', () => ({ useProfile: () => mockProfile }));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
+jest.mock('@/lichess/useLevelShares', () => ({ useLevelShares: () => undefined }));
 jest.mock('@/components/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@data-client/react', () => mockStandIns().dataClient(() => ({ fetch: async () => {} })));
 jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider(() => mockSettings));

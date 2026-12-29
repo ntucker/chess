@@ -425,7 +425,7 @@ describe('CandidateList', () => {
 
   describe('against a person', () => {
     const props = {
-      theirs: { name: 'Ned', games: 9 },
+      theirs: { name: 'Ned', games: 9, rated: '1800–1999' },
       candidates: [8, 1, 0].map((theirGames, n) => ({
         ...[COMMON, candidate('e2e4', 'e4'), candidate('d2d4', 'd4')][n],
         theirGames,
@@ -444,6 +444,24 @@ describe('CandidateList', () => {
         ],
         ['d4Never played it0 of 9', 'd4, played in none of their 9 games'],
       ]);
+    });
+
+    it('sets beside each how often players at their level play it', () => {
+      const atLevel = (share: number) => ({ atLevel: { share, sharedBy: undefined } });
+      const compared = {
+        ...props,
+        candidates: props.candidates.map((row, n) => ({ ...row, ...atLevel([0.3, 0.5, 0.2][n]!) })),
+      };
+      for (const density of ['comfortable', 'compact'] as const) {
+        expect(rows({ ...compared, density }).map(([, label]) => label)).toEqual([
+          'Nf3, Played in 8 of their 9 games, and by 30% of lichess players rated 1800–1999',
+          'e4, May not repeat it, Played in 1 of their 9 games, and by 50% of lichess players rated 1800–1999',
+          'd4, Played in none of their 9 games, and by 20% of lichess players rated 1800–1999',
+        ]);
+      }
+      const keyed = (list: Props) => render(list, (host) => host.textContent);
+      expect(keyed(compared)).toContain('Nedrated 1800–1999');
+      expect(keyed(props)).not.toContain('1800–1999');
     });
 
     it("says a saved guide's reply rests on one game, with nobody played against now", () => {
