@@ -34,6 +34,7 @@ import { REVIEW_ENGINE, useReview } from '@/review/useReview';
 import { useFontScale, useLayout } from '@/theme/Narrow';
 
 import { accuracyNamed, AccuracyMark } from './Accuracy';
+import { Explore } from './Explore';
 import { PhoneReview } from './PhoneReview';
 import { PlayOn } from './PlayOn';
 import { ReviewActionBar } from './ReviewActions';
@@ -153,10 +154,8 @@ function ReviewScreen({
   const scoresheetShown = page === 'scoresheet';
   const { place, eyebrow } = reviewNames(loaded.at(-1)?.lesson.title);
   const share = reviewHref(moves, learner, lesson, { ply, mode, ...origin });
-  // None on a retry: the board there lists the moves to find.
-  const explore = retrying
-    ? undefined
-    : exploreHref(moves, review.shownLine, learner, lesson, origin);
+  const explore =
+    review.exploreFrom && exploreHref(moves, review.exploreFrom, learner, lesson, origin);
   const link = gameLink(origin.from);
   const other = opposite(learner);
   const names = sideNames(learner, origin.players);
@@ -243,13 +242,13 @@ function ReviewScreen({
             learner={learner}
             review={review}
             playOn={playOn}
-            explore={explore}
             share={share}
             names={names}
             link={link}
           />
         )
       }
+      programHead={<Explore href={explore} size="sm" />}
       programFoot={<ReviewActionBar {...review} explore={explore} />}
     />
   );

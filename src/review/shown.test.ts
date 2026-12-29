@@ -51,6 +51,22 @@ describe('shownReview', () => {
     expect(view.side?.shown?.move).toMatchObject({ san: 'c5', status: 'waiting' });
   });
 
+  it('explores from the position the board shows, the start too, but not on a retry', () => {
+    const exploreFrom = (ply: number, screen = {}) =>
+      shownReview({
+        moves: ['e2e4', 'e7e5', 'd1h5'],
+        learner: 'white',
+        practice: true,
+        screen: { ...startReview('', ply), ...screen },
+        searches: { analysis: () => undefined, error: () => undefined },
+      }).view.exploreFrom;
+    expect(exploreFrom(0)).toEqual([]);
+    expect(exploreFrom(2)).toEqual(['e2e4', 'e7e5']);
+    const lines = new Map([[2, ['g1f3', 'b8c6']]]);
+    expect(exploreFrom(2, { lines, board: { side: 1 } })).toEqual(['e2e4', 'e7e5', 'g1f3']);
+    expect(exploreFrom(3, { board: 'retry' })).toBeUndefined();
+  });
+
   it('plays on from the position the board shows, but for the start, a retry or a finished game', () => {
     const playOnFrom = (moves: readonly string[], ply: number, screen = {}) =>
       shownReview({

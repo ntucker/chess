@@ -667,7 +667,7 @@ describe('PhoneReview', () => {
 });
 
 describe('ReviewActionBar', () => {
-  it('opens the board from any move by Explore, by its icon alone beside Retry, and not on a retry', () => {
+  it('opens the board by Explore, its icon alone beside Retry, disabled with nowhere to go', () => {
     const explore = '/lesson/caro-kann?moves=e2e4';
     for (const practice of [true, false]) {
       const view = review(1, [0, 1, 2, 3], {}, { practice });

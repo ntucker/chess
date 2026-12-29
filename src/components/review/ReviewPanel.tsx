@@ -1,5 +1,4 @@
 import { Inline, Separator, Stack } from '@reactive/silk-native';
-import type { Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,9 +9,7 @@ import { ShareLink } from '@/components/ShareLink';
 import type { PageHref } from '@/files/basePath';
 import type { Color } from '@/game/replay';
 import type { GameLinkTarget } from '@/game/origin';
-import { PROGRAM_ABOVE } from '@/theme/sideBySide';
 
-import { Explore } from './Explore';
 import { ReviewActions } from './ReviewActions';
 import { ReviewGraph } from './ReviewGraph';
 import { ReviewHeadline } from './ReviewHeadline';
@@ -27,8 +24,6 @@ interface Props {
   readonly review: ReviewView;
   /** The move card's "Play on from here" (`PlayOn`). */
   readonly playOn?: ReactNode;
-  /** Where Explore, above the panel, goes (`exploreHref`); without one it is disabled. */
-  readonly explore?: Href;
   /** The scoresheet's Share button: a link to the review at the move shown. */
   readonly share?: PageHref;
   /** What the review calls each side (`sideNames`). */
@@ -40,28 +35,15 @@ interface Props {
 /**
  * The review's panel beside the board on a wide page: the headline, the
  * graph of the game, the move card for the move shown, the three actions,
- * and the scoresheet. Explore sits above it, level with the opponent's bar,
- * so it stays put whatever the panel holds. A phone lays the same blocks out
- * in pages under the board instead (`PhoneReview`), Explore among its actions.
+ * and the scoresheet. A phone lays the same blocks out in pages under the
+ * board instead (`PhoneReview`).
  */
-export function ReviewPanel({
-  eyebrow,
-  learner,
-  review,
-  playOn,
-  explore,
-  share,
-  names,
-  link,
-}: Props) {
+export function ReviewPanel({ eyebrow, learner, review, playOn, share, names, link }: Props) {
   const labelled = useLabelled();
   const sections = useSections();
   const { plies, moves, ply, goto } = review;
   return (
     <Stack style={sections}>
-      <View style={styles.above}>
-        <Explore href={explore} size="sm" />
-      </View>
       <ReviewHeadline eyebrow={eyebrow} learner={learner} review={review} />
       <View style={styles.graph}>
         <ReviewGraph review={review} learner={learner} height={GRAPH_HEIGHT} />
@@ -93,14 +75,4 @@ export function ScoresheetLinks({ share, link }: Pick<Props, 'share' | 'link'>) 
 /** The graph's height on a wide page. */
 const GRAPH_HEIGHT = 72;
 
-const styles = StyleSheet.create({
-  graph: { marginVertical: 12 },
-  // Where the openings page has its Opportunities tab.
-  above: {
-    position: 'absolute',
-    right: 0,
-    top: -(PROGRAM_ABOVE.height + PROGRAM_ABOVE.gap),
-    height: PROGRAM_ABOVE.height,
-    justifyContent: 'center',
-  },
-});
+const styles = StyleSheet.create({ graph: { marginVertical: 12 } });
