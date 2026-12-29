@@ -306,9 +306,8 @@ export function readNetworkFile(bytes: ArrayBuffer | Uint8Array): NetworkFile {
   return { hasValue: version === 2, blocks: view.getUint16(6, true), tensors };
 }
 
-/** Its layers are two tensors each: the input's one, each block's two and the four of its dense layers, then the policy head's two. */
-const BLOCK_TENSORS = 8;
-const tensorsBeforeValue = (blocks: number) => 2 + blocks * BLOCK_TENSORS + 4;
+/** A layer is two tensors, its weights and its biases. The input has one layer, each block two convolutions and two dense ones, and the policy head two. */
+const tensorsBeforeValue = (blocks: number) => 2 * (1 + 4 * blocks + 2);
 
 /** `file` without its value head, if it has one. */
 export const withoutValue = ({ blocks, tensors }: NetworkFile): NetworkFile => ({

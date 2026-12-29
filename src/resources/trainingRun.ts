@@ -56,7 +56,8 @@ let running: { readonly person: PersonId; readonly stop: AbortController } | und
  */
 export async function trainOn(ctrl: Controller, person: PersonProfile) {
   if (running) return;
-  const { signal } = (running = { person, stop: new AbortController() }).stop;
+  const stop = new AbortController();
+  running = { person, stop };
   const report = (now: Partial<Pick<TrainingRun, 'percent' | 'failure'>>) =>
     ctrl.set(TrainingRun, RUN, {
       ...RUN,
@@ -84,16 +85,19 @@ export async function trainOn(ctrl: Controller, person: PersonProfile) {
         const percent = Math.floor(done * 100);
         if (percent > shown) report({ percent: (shown = percent) });
       },
-      signal,
+      stop.signal,
     );
     await saveTraining({ network: name, rating, games, accounts }, tuned);
     await ctrl.expireAll(getTraining);
     report({});
   } catch (error) {
+    if (stop.signal.aborted) {
+      report({});
+    } else {
+      console.error(error);
+      report({ failure: await failureOf(error) });
+    }
     await sweepTrainings();
-    if (signal.aborted) return report({});
-    console.error(error);
-    report({ failure: await failureOf(error) });
   } finally {
     running = undefined;
   }

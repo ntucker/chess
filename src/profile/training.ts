@@ -80,7 +80,7 @@ const learnedAccounts = (
 ): readonly LearnedAccount[] =>
   accounts.map(({ site, name, games: all }) => {
     const learned = all.filter((game) => games.has(game)).map(({ at }) => at);
-    // Of one whose games are all older than those learned from, none.
+    // As of one whose games are all older than the others' newest.
     if (!learned.length) return { site, name, since: 0, until: 0 };
     return { site, name, since: Math.min(...learned), until: Math.max(...learned) };
   });

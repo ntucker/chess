@@ -106,17 +106,18 @@ export const getTrainedShares = new Endpoint(
 /** The device has no room for a trained network, or the browser keeps no files for the app, as in a private window. */
 export class NoRoomError extends Error {}
 
-/** What starts the name of each trained network, which tells their files from others. */
-const NAMED = 'trained-';
+/** What the name of each trained network starts with, which tells their files from others. */
+const NAME_START = 'trained-';
 
 /**
  * Names a network about to be trained, and holds its room with a file of its
  * size, `like`: a device without any says so (`NoRoomError`) before minutes
- * of work, not after.
+ * of work, not after. It is held loosely: what clears another training meanwhile
+ * takes this file too, and `saveTraining` writes it again.
  */
 export async function holdTraining(like: ArrayBuffer): Promise<string> {
-  const network = `${NAMED}${Date.now()}`;
-  await keepFile(network, like);
+  const network = `${NAME_START}${Date.now()}`;
+  await changingProfiles(() => keepFile(network, like));
   return network;
 }
 
@@ -166,7 +167,7 @@ async function clearTrainings(which: (trained: Trained) => boolean) {
   for (const { network } of savedTrainings().filter(which)) clearStorage(`${TRAININGS}${network}`);
   const known = new Set(savedTrainings().map(({ network }) => network));
   const leftover = (await savedFiles()).filter(
-    (name) => name.startsWith(NAMED) && !known.has(name),
+    (name) => name.startsWith(NAME_START) && !known.has(name),
   );
   await Promise.all(leftover.map(removeSavedFile));
 }

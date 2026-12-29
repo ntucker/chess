@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { uciLine } from '@/lesson/lesson.fixture';
 
 import { moveShares, prepareInput, slotsPlayedFirst } from '../maia';
-import { forward, parseNetwork, readNetworkFile } from '../network';
+import { forward, networkFileBytes, parseNetwork, readNetworkFile } from '../network';
 import { type GradientNetwork, startGradient } from './gradient';
 import { tune } from './tune';
 
@@ -43,6 +43,10 @@ describe('the gradient network', () => {
       expect(network.learn(planes, slotsPlayedFirst(pos, played))).toBeCloseTo(share, 4);
     }
   });
+});
+
+it("writes a network's file as it read it", () => {
+  expect(Buffer.from(networkFileBytes(readNetworkFile(MAIA))).equals(MAIA)).toBe(true);
 });
 
 describe('tune', () => {
