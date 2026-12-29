@@ -21,7 +21,6 @@ interface PieceArt {
     readonly y2: number;
     readonly transform: string;
   };
-  // Each path of these starts with an absolute move, so they can be joined into one.
   /** Features drawn at full strength, such as the knight's eye; most pieces have none. */
   readonly lines: readonly string[];
   /** Fainter lines that model its form. */
@@ -57,7 +56,8 @@ export const pieceSvg = (role: Role, color: Color, options: PieceSvgOptions): st
 
 /**
  * The same for the `<defs>` of a drawing of a whole board, one unit to a
- * square: a `<use>` of `id` draws it in the top left square.
+ * square, outlined in `pieceOutlines`: a `<use>` of `id` draws it in the top left
+ * square.
  */
 export function pieceTemplate(id: string, role: Role, color: Color): string {
   const gradientId = `${id}-body`;
@@ -82,8 +82,9 @@ const inInk = (ink: string = pieceColors.black) =>
   ` fill="none" fill-rule="evenodd" stroke="${ink}" stroke-width="${lineWidth}" stroke-linecap="round" stroke-linejoin="round"`;
 
 /**
- * Its lines, and its shading, are one path each: on Android every element is a
- * view, and a group with an opacity takes a bitmap as large as the whole drawing.
+ * Its lines, and its shading, are one path each, joined from paths that all
+ * start with an absolute move (`M`): on Android every element is a view, and a
+ * group with an opacity takes a bitmap as large as the whole drawing.
  */
 function piecePaths(role: Role, gradientId: string): string {
   const { shape, lines, shading } = PIECE_ART[role];

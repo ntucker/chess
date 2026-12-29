@@ -25,7 +25,7 @@ describe('pieceSvg', () => {
   });
 });
 
-it('can join the lines of a piece, and its shading, into one path', () => {
+it('starts every line and shading with an absolute move, as joined paths must', () => {
   for (const { lines, shading } of Object.values(CELTIC.pieces))
     for (const path of [...lines, ...shading]) expect(path).toMatch(/^M/);
 });

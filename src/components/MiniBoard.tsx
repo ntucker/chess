@@ -2,7 +2,6 @@ import { SquareSet } from 'chessops/squareSet';
 import type { Color, Piece, Square, SquareName } from 'chessops/types';
 import { makeSquare } from 'chessops/util';
 import { StyleSheet, View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
 
 import { type Arrow, squareOffset } from '@/board/drawing';
 import { pieceTemplate } from '@/board/pieceArt';
@@ -11,6 +10,7 @@ import type { PositionKey } from '@/lesson/lesson';
 import { boardColors } from '@/theme/boardColors';
 import { toneColors } from '@/theme/drawingTones';
 
+import { SvgMarkup } from './SvgMarkup';
 import { useSvgId } from './useSvgId';
 
 interface Props {
@@ -58,13 +58,10 @@ export function MiniBoard({
     <View
       style={[styles.board, squareSize === undefined ? styles.full : { width: squareSize * 8 }]}
     >
-      {/* Without `override`, `SvgXml` passes on all its props, and the web writes `xml` into the page as an attribute. */}
-      <SvgXml xml={xml} override={FULL_SIZE} />
+      <SvgMarkup xml={xml} size="100%" />
     </View>
   );
 }
-
-const FULL_SIZE = { width: '100%', height: '100%' };
 
 interface Drawing extends Required<Pick<Props, 'orientation' | 'lit' | 'highlight' | 'arrows'>> {
   /** Unique on the page: its shapes' ids begin with it. */
