@@ -187,16 +187,13 @@ export const habitGuesses =
     );
   };
 
-/** How many of a person's positions, from 0 to 1, are read before a list shows guesses. */
-const ENOUGH_READ = 0.5;
-
 /**
  * How likely `profile` is to play each move where `line` leads (`guesses`),
  * from their habits as far as they are read, for a list to show while
  * `wanted`: none yet until Maia has answered, and undefined where nothing
- * tells, or Maia fails. It asks only while its screen is in front. The first
- * positions read tell too little (`ENOUGH_READ`), and every batch changes the
- * order, so the guesses stay as they first were after `line` until all are read.
+ * tells, or Maia fails. It asks only while its screen is in front. Every batch
+ * read changes the order, so the guesses stay as they first were after `line`
+ * until all are read.
  */
 export function useGuesses(
   profile: ProfileGames | undefined,
@@ -205,10 +202,7 @@ export function useGuesses(
 ): GuessedMoves | undefined {
   const habits = useDLE(getHabits, wanted && profile ? idOf(profile) : null).data;
   const read = habits && profile ? partRead(profile, habits) : 0;
-  const rating =
-    habits && profile && read >= ENOUGH_READ
-      ? guessRating(habits, profile, line.length)
-      : undefined;
+  const rating = habits && profile && guessRating(habits, profile, line.length);
   const here = useEstimate(rating, line);
   const fingerprint = here.data?.fingerprint;
   const alikeSoFar = useMemo(

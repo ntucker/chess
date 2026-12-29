@@ -49,6 +49,9 @@ const ALIKE = 0.85;
 /** How fast a position counts for less than the closest one: at this much less alike, about a third as much. */
 const FALLOFF = 0.03;
 
+/** How many of a person's positions, from 0 to 1, are read before anything is guessed: the first ones, their newest games', tell too little. */
+const ENOUGH_READ = 0.5;
+
 /** Added to the games counted and expected, so that a move of one game doesn't outweigh the level. */
 const PRIOR = 0.5;
 
@@ -132,15 +135,16 @@ export interface MovedIn {
 
 /**
  * The level whose reading of a position after `plies` moves tells what is
- * like it; undefined where nothing is guessed: before any of their positions
- * is read, late in a game, and while their games are gone, which may leave
- * what was read of them.
+ * like it; undefined where nothing is guessed: before enough of their
+ * positions are read (`ENOUGH_READ`), late in a game, and while their games
+ * are gone, which may leave what was read of them.
  */
 export const guessRating = (
-  { rating }: Habits,
-  { games }: ProfileGames,
+  habits: Habits,
+  person: ProfileGames,
   plies: number,
-): MaiaRating | undefined => (games.length && plies < GUESSED_PLIES ? rating : undefined);
+): MaiaRating | undefined =>
+  plies < GUESSED_PLIES && partRead(person, habits) >= ENOUGH_READ ? habits.rating : undefined;
 
 /** Every position they moved in, in the games that are read, the newest game's first. */
 const positionsIn = (games: readonly ProfileGame[]): ReadonlyMap<string, MovedIn> =>

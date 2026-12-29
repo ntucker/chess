@@ -5,6 +5,7 @@ import { positionHash } from '@/progress/progress';
 
 import {
   guesses,
+  guessRating,
   habitRating,
   type Habits,
   habitsText,
@@ -49,6 +50,25 @@ describe('unread', () => {
     expect(Object.keys(withReadings(read, ned, 1700, []).readings)).toEqual([]);
     // What left their games goes.
     expect(Object.keys(withReadings(read, profileOf(), 1500, []).readings)).toEqual([]);
+  });
+});
+
+describe('guessRating', () => {
+  const expected = { shares: { c7c5: 1 }, fingerprint: pointing(0) };
+  const ned = profileOf(...['e4', 'd4', 'c4', 'f4'].map((first) => game('black', first, 'g6')));
+  const withRead = (...firsts: string[]) =>
+    withReadings(
+      UNREAD,
+      ned,
+      1500,
+      firsts.map((first) => [at(first), expected]),
+    );
+
+  it('is none until half of their positions are read, or late in a game', () => {
+    expect(guessRating(withRead('e4'), ned, 5)).toBeUndefined();
+    expect(guessRating(withRead('e4', 'd4'), ned, 5)).toBe(1500);
+    expect(guessRating(withRead('e4', 'd4'), ned, 32)).toBeUndefined();
+    expect(guessRating(withRead('e4', 'd4'), profileOf(), 5)).toBeUndefined();
   });
 });
 

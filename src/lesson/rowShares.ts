@@ -118,7 +118,7 @@ function guessedShares(rows: readonly Candidate[], { name, guesses, rating, rate
   const shown = rows.map((candidate) => {
     const guess = guesses.find(({ uci }) => uci === candidate.move.uci);
     if (!guess) return { candidate, shareTip: undefined };
-    // A row that isn't a candidate, such as Stockfish's, has no guess of its own yet.
+    // Rows that join the list later, such as Stockfish's, come without their guess.
     const { share, atLevel, guessed } = guessedRow(candidate, guess, rating);
     return {
       candidate,
