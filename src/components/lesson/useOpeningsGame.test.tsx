@@ -390,7 +390,7 @@ describe('useOpeningsGame', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/lesson/caro-kann', AT_ONCE);
   });
 
-  it('keeps one entry for a game that comes back from a lesson to where one is picked', async () => {
+  it('adds one entry over the start, however often the game comes back to pick again', async () => {
     await render(undefined, undefined, '0.0', undefined, MEETING_INDEX);
     await act(() => latest().playAs('white'));
     await play('e2e4', 'e7e5', 'g1f3', 'g8f6');
@@ -400,9 +400,28 @@ describe('useOpeningsGame', () => {
     await play('f3g1', 'f6g8');
     expect(mockRouter.replace).toHaveBeenLastCalledWith('/', AT_ONCE);
     await render(undefined, undefined, '1.1', undefined, MEETING_INDEX);
+    // Another way from an earlier move, so the game no longer holds the lesson's moves.
+    await act(() => latest().store[1]({ type: 'goto', ply: 2 }));
     await play('g1f3', 'b8c6');
     expect(mockRouter.replace).toHaveBeenLastCalledWith('/lesson/italian', AT_ONCE);
     expect(mockRouter.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds an entry over a start opened by a link, whatever guides its moves went through', async () => {
+    const at = { moves: 'e2e4 e7e5 g1f3 g8f6 f3g1 f6g8 g1f3', side: 'white' };
+    await render(undefined, undefined, '0.0', at, MEETING_INDEX);
+    await act(() => latest().store[1]({ type: 'goto', ply: 6 }));
+    await play('g1f3', 'g8f6');
+    expect(mockRouter.push).toHaveBeenCalledWith('/lesson/boden-kieseritzky', AT_ONCE);
+  });
+
+  it('adds a start under the lesson picked after a linked lesson is left for it', async () => {
+    await show('caro-kann');
+    await act(() => latest().playAs('white'));
+    await replace();
+    await act(() => latest().playAs('black'));
+    await play('e2e4', 'c7c6');
+    expect(mockRouter.push).toHaveBeenCalledWith('/lesson/caro-kann', AT_ONCE);
   });
 
   it("replaces a lesson's address when another is picked from it", async () => {

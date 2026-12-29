@@ -100,6 +100,8 @@ interface Synced {
   readonly entry?: string;
   readonly at: Address;
   readonly sent: readonly Send[];
+  /** Whether the page added the entry it is in, or bound for, on top of the start's. */
+  readonly overStart: boolean;
 }
 
 /** Where a history entry was, and the game the page had there when it left, from its side. */
@@ -108,6 +110,7 @@ interface Visit {
   readonly game: GameState;
   readonly side: Color;
   readonly played?: PlayedGame;
+  readonly overStart: boolean;
 }
 
 /**
@@ -117,9 +120,9 @@ interface Visit {
  * to the history, so the browser's Back returns to the start (unless the
  * moves `/` names pick it, as an imported game's do: Back there would only
  * pick it again, so the lesson replaces it; and so it does an opportunity's
- * entry, whose Back returns to the game it was opened from, and one the game
- * came back to from a lesson, to pick again); from another
- * lesson it replaces that one, and so does `/` when a first move (or the
+ * entry, whose Back returns to the game it was opened from, and a `/` that took
+ * the place of a lesson picked from the start, whose Back returns there already);
+ * from another lesson it replaces that one, and so does `/` when a first move (or the
  * other side's start) picks no lesson, so no other entry's game is lost
  * (`dismissTo` would land on the entry underneath and take its game).
  * An address can also name one of its lesson's variations
@@ -178,7 +181,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   // stepping through the game leaves the address as it is.
   const picked = latestOpening(path);
   // Checked during render, so the page never shows the old game at the new address.
-  const [synced, setSynced] = useState<Synced>({ entry, at, sent: [] });
+  const [synced, setSynced] = useState<Synced>({ entry, at, sent: [], overStart: false });
   // Each history entry the page left, while the game was still at its address.
   const [left, setLeft] = useState<Partial<Record<string, Visit>>>({});
   if (entry !== synced.entry || !sameAddress(at, synced.at)) {
@@ -190,6 +193,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
     // One of the page's own sends arriving, maybe after the game has moved on.
     const arrivedAt = synced.sent.findIndex((sent) => sameAddress(sent, at));
     let sent: readonly Send[] = [];
+    let { overStart } = synced;
     if (arrivedAt >= 0) {
       sent = synced.sent.slice(arrivedAt + 1);
     } else if (synced.entry === undefined && sameAddress(synced.at, at)) {
@@ -203,7 +207,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
         latestOpening(pathOf(index, id === undefined ? side : index[id].side, game, synced.at)) ===
         id;
       if (isAt(synced.at.address)) {
-        setLeft({ ...left, [synced.entry]: { at: synced.at, game, side, played } });
+        setLeft({ ...left, [synced.entry]: { at: synced.at, game, side, played, overStart } });
       }
       const visit = entry === undefined ? undefined : left[entry];
       // A later push can reuse a key that Back left (keys follow the stack).
@@ -212,18 +216,22 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
       setPlayed(resumed ? resumed.played : addressPlayed(at));
       // The side the game was played from: at `/`, maybe not the setting's.
       if (resumed) setPageSide(resumed.side);
+      overStart = resumed?.overStart ?? false;
     } else {
       // A link to the page already open, such as an Android deep link.
       restart(startOf(index, at));
       setPlayed(addressPlayed(at));
     }
-    setSynced({ entry, at, sent });
+    setSynced({ entry, at, sent, overStart });
   } else if (at.opportunity !== synced.at.opportunity) {
     // The entry's opportunity changed in place (closed with nothing under it): the game stays.
     setSynced({ ...synced, at });
   } else {
     const next = nextSend(index, synced, side, picked, game, played);
-    if (next) setSynced({ ...synced, sent: [...synced.sent, next] });
+    if (next) {
+      const overStart = synced.overStart || next.how === 'push';
+      setSynced({ ...synced, sent: [...synced.sent, next], overStart });
+    }
   }
   // Saves the side whenever an address or a resumed game sets it, not on
   // each address: a lesson of the same side leaves the setting as it is.
@@ -329,7 +337,7 @@ const CLEARED_PARAMS = clearedParams([...START_PARAMS, 'opportunity']);
  */
 function nextSend(
   index: LessonIndex<LessonId>,
-  { at, sent }: Synced,
+  { at, sent, overStart }: Synced,
   side: Color,
   picked: LessonId | undefined,
   game: GameState,
@@ -363,11 +371,9 @@ function nextSend(
       return { ...bound, variation: undefined, address: picked, how: 'replace' };
     // Back from a pick returns to the start, unless the start's own moves
     // pick it: there Back would only pick it again, so the lesson takes its place.
+    // It does so too where the start is under this entry already.
     const startPicks = opens !== undefined && lessonOf(index, side, opens) === picked;
-    // Nor does it where the game came to `/` from a lesson, whose entry `/` took over.
-    const since = opens && startsWith(game.moves, opens) ? opens.length : 0;
-    const returned = pickedBefore(guidePath(index, side, game.moves), since);
-    return bound.address === undefined && picked !== undefined && !startPicks && !returned
+    return bound.address === undefined && picked !== undefined && !startPicks && !overStart
       ? { address: picked, how: 'push' }
       : { address: picked, how: 'replace' };
   }
@@ -378,15 +384,6 @@ function nextSend(
     ? { address: picked, how: 'set' }
     : undefined;
 }
-
-/** Whether the game, past its first `since` moves, was in a guide before it last got to where an opening is picked. */
-const pickedBefore = ({ steps }: GuidePath, since: number) =>
-  steps
-    .slice(
-      since,
-      steps.findLastIndex(({ picking }) => picking),
-    )
-    .some(({ opening }) => opening !== undefined);
 
 /**
  * An opportunity's address, in `lesson` or before one is picked, naming the
