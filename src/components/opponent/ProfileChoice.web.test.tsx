@@ -152,6 +152,8 @@ async function search(name: string, wait = 1000) {
   });
   await pass(wait);
 }
+/** A time format in the menu, which says how many games are at it. */
+const pace = (name: string) => named(new RegExp(`^${name}, \\d+ games?$`));
 /** Opens the menu of Ned, already chosen, or closes it. */
 const pressNed = () => press(/^Ned(, loading games)?$/);
 /** Opens the opponent's popover and picks Ned from lichess. */
@@ -203,28 +205,61 @@ describe('ProfileChoice', () => {
     expect(settings().profile).toEqual({ site: 'lichess', name: 'Ned' });
   });
 
+  it('leaves the menu closed for someone whom another tab chooses again', async () => {
+    pages = [() => answered(pgns(5).join(''))];
+    await pickNed();
+    await pressNed();
+    const chooseElsewhere = (profile: object | undefined) => {
+      const newValue = JSON.stringify({ ...settings(), profile });
+      localStorage.setItem('settings', newValue);
+      return act(async () =>
+        window.dispatchEvent(new StorageEvent('storage', { key: 'settings', newValue })),
+      );
+    };
+    const ned = settings().profile;
+    await chooseElsewhere(undefined);
+    expect(menu()).toBeNull();
+    await chooseElsewhere(ned);
+    expect(named('Ned')!.getAttribute('aria-checked')).toBe('true');
+    expect(menu()).toBeNull();
+  });
+
   it('counts the games at one pace alone, until all count again', async () => {
     const older = pgns(5, '600+0', 1520).slice(2);
     pages = [() => answered([...pgns(2), ...older].join(''))];
     await pickNed();
     await pressNed();
     expect(menu()!.textContent).toContain('1437 · 5 games');
-    expect(named('All')!.getAttribute('aria-checked')).toBe('true');
-    expect(named('Classical')!.getAttribute('aria-disabled')).toBe('true');
+    expect(pace('All')!.getAttribute('aria-checked')).toBe('true');
+    expect(pace('Classical')!.getAttribute('aria-disabled')).toBe('true');
 
-    await press('Rapid');
-    expect(named('Rapid')!.getAttribute('aria-checked')).toBe('true');
+    await press(/^Rapid, /);
+    expect(pace('Rapid')!.getAttribute('aria-checked')).toBe('true');
     expect(settings().people[0].speed).toBe('rapid');
     expect(menu()!.textContent).toContain('1520 · 3 games');
     expect(menu()!.textContent).toContain(
       'Their latest rapid rating here is 1520. 2 as White and 1 as Black.',
     );
+    // The arrow keys choose too, past a format with no games, and are taken from the board.
+    for (const [key, next] of [
+      ['ArrowRight', 'All'],
+      ['ArrowLeft', 'Rapid'],
+      ['Home', 'All'],
+      ['End', 'Rapid'],
+    ]) {
+      const down = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      await act(async () => pace(next === 'All' ? 'Rapid' : 'All')!.focus());
+      await act(async () => document.activeElement!.dispatchEvent(down));
+      expect(document.activeElement).toBe(pace(next));
+      expect(pace(next)!.getAttribute('aria-checked')).toBe('true');
+      expect(down.defaultPrevented).toBe(true);
+    }
     // Whoever else is played plays by all of theirs.
     await press('Anyone');
-    expect(named('Rapid')).toBeUndefined();
+    expect(pace('Rapid')).toBeUndefined();
     await press('Ned');
     await press('Ned, rapid games only');
-    await press('All');
+    await press(/^All, /);
     expect(settings().people[0].speed).toBeUndefined();
     expect(menu()!.textContent).toContain('1437 · 5 games');
   });
@@ -235,6 +270,7 @@ describe('ProfileChoice', () => {
       popover()!.querySelector('[role="slider"]')!.getAttribute('aria-valuetext');
     await pickNed();
     expect(strength()).toBe('1400');
+    expect(popover()!.textContent).toContain('Maia 1400');
     const thumb = () => popover()!.querySelector('[role="slider"]')!;
     const right = () => new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true });
     await act(async () => thumb().dispatchEvent(right()));
@@ -497,7 +533,7 @@ describe('ProfileChoice', () => {
     await pickNed();
     for (const end of [0, 1]) {
       await pressNed();
-      expect(document.activeElement).toBe(named('All'));
+      expect(document.activeElement).toBe(pace('All'));
       const ends = menu()!.querySelectorAll<HTMLElement>('[aria-hidden="true"][tabindex="0"]');
       expect(ends).toHaveLength(2);
       await act(async () => ends[end].focus());

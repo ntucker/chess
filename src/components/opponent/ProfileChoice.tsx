@@ -7,6 +7,7 @@ import { Eyebrow } from '@/components/Eyebrow';
 import { CHOSEN_RADIO, focusIn } from '@/components/focusIn';
 import { InnerScroll } from '@/components/InnerScroll';
 import { GAME_SITES } from '@/game/origin';
+import { groupBy } from '@/group';
 import { hasMouse } from '@/pointing';
 import { hasAccount, sitesOf, sitesWithout } from '@/profile/person';
 import {
@@ -55,6 +56,8 @@ export function ProfileChoice({ onHold }: Props) {
   const [first] = useState(whose);
   const isFirst = (person: ProfileId) => Number(profileKey(person) === first);
   const people = [...known].sort((a, b) => isFirst(b) - isFirst(a));
+  // Those with one name, whom their sites tell apart.
+  const namesakes = groupBy(people, nameKey);
   const person = usePerson(chosen);
   // Not while all that miss some failed: `LoadFailures` says so.
   const isLoading = usePersonLoading(person);
@@ -69,6 +72,8 @@ export function ProfileChoice({ onHold }: Props) {
   // Whose menu is open: it shows only while they are the one chosen.
   const [menuOf, setMenuOf] = useState<string>();
   const isMenuOpen = !!whose && menuOf === whose;
+  // Another tab chose someone else: it stays closed should it choose them again.
+  if (menuOf && !isMenuOpen) setMenuOf(undefined);
   const chosenChip = useRef<ComponentRef<typeof View>>(null);
 
   const chips = useRef<ComponentRef<typeof View>>(null);
@@ -122,7 +127,7 @@ export function ProfileChoice({ onHold }: Props) {
                   <PersonChip
                     key={id}
                     ref={isChosen ? chosenChip : undefined}
-                    sites={hasNamesake(one, people) ? sitesOf(one) : undefined}
+                    sites={namesakes.get(nameKey(one))!.length > 1 ? sitesOf(one) : undefined}
                     chosen={isChosen}
                     only={isChosen ? chosen?.speed : undefined}
                     menu={
@@ -226,6 +231,4 @@ const styles = StyleSheet.create({
   names: { flexShrink: 1 },
 });
 
-/** Whether another of `people` has the same name, so that their sites tell them apart. */
-const hasNamesake = ({ name }: ProfileId, people: readonly ProfileId[]) =>
-  people.filter((other) => other.name.toLowerCase() === name.toLowerCase()).length > 1;
+const nameKey = ({ name }: ProfileId) => name.toLowerCase();

@@ -11,7 +11,7 @@ import type { Speed } from '@/import/game';
 import { gameNoun } from '@/profile/person';
 import { useFontScale } from '@/theme/Narrow';
 import { lineHeightOf } from '@/theme/theme';
-import { touchOverlap, touchTarget } from '@/theme/touch';
+import { TOUCH_TARGET, touchOverlap, touchPadding, touchTarget } from '@/theme/touch';
 
 /** The people one is chosen from, each a `PersonChip`, in rows. */
 export function PersonChips({
@@ -83,7 +83,12 @@ export function PersonChip({
       {sites.map((site) => (
         <SiteMark key={site} site={site} />
       ))}
-      <Text role="label" tone={chosen ? 'primary' : 'secondary'} numberOfLines={1}>
+      <Text
+        role="label"
+        tone={chosen ? 'primary' : 'secondary'}
+        numberOfLines={1}
+        style={styles.name}
+      >
         {children}
       </Text>
       {only ? (
@@ -168,6 +173,10 @@ export const useChipHeight = () =>
 
 /** The space between two chips, and between two rows of them. */
 export const CHIP_GAP = 8;
+/** How far above the add button a press still reaches it. */
+const REACH_ABOVE = CHIP_GAP / 2;
+/** What `touchPadding`, which pads both sides alike, takes to add all that is left to a finger's height below. */
+const REST = 2 * (REACH_ABOVE + HEIGHT) - TOUCH_TARGET;
 
 const styles = StyleSheet.create({
   people: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: CHIP_GAP },
@@ -181,12 +190,14 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: BORDER,
   },
-  // Half the gap above and below: a full target would meet that of the switch above it in the settings.
+  name: { flexShrink: 1 },
+  // A finger's height, more of it below: above, it would meet that of the switch over it in the settings.
   addTarget: {
-    paddingVertical: CHIP_GAP / 2,
-    marginVertical: -CHIP_GAP / 2,
+    paddingTop: REACH_ABOVE,
+    marginTop: -REACH_ABOVE,
+    paddingBottom: touchPadding(REST),
+    marginBottom: touchOverlap(REST),
     alignItems: 'center',
-    justifyContent: 'center',
   },
   // A finger's width: what that adds on each side stays within the gap there.
   roundTarget: { minWidth: touchTarget, marginHorizontal: touchOverlap(HEIGHT) },

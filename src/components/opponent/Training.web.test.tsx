@@ -467,9 +467,9 @@ describe('Training', () => {
     await press('Train on ');
     await show(NED_K);
     expect(host.textContent).toContain('Training on Ned · 0%');
-    expect(isDisabled('Train on ')).toBe(true);
+    expect(isDisabled('Train on ned_k')).toBe(true);
     await press('Stop the training');
-    expect(isDisabled('Train on ')).toBe(false);
+    expect(isDisabled('Train on ned_k')).toBe(false);
   });
 
   it('offers a reload when a newer build took the files it needs', async () => {

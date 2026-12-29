@@ -533,6 +533,8 @@ async function checkOpponent(browser, origin) {
 
 /** A phone's widths for the settings sheet, where its switches come to wrap. */
 const SHEET_WIDTHS = Array.from({ length: 24 }, (_, step) => 320 + 4 * step);
+/** A finger's room: `TOUCH_TARGET` in src/theme/touch.ts. */
+const FINGER = 48;
 /** What takes a finger in the settings sheet, but the credits' links: their boxes span lines of other text. */
 const TAPPED = [
   'button',
@@ -545,7 +547,7 @@ const TAPPED = [
   'a[href="https://github.com/ntucker/chess"]',
 ].join();
 
-/** Checks that no two controls of the settings sheet share room for a finger, and returns what's wrong. */
+/** Checks that no two controls of the settings sheet share room for a finger, and that adding a person and their menu's controls have it, and returns what's wrong. */
 async function checkSheetTaps(browser, origin) {
   const context = await browser.newContext({
     viewport: { width: SHEET_WIDTHS[0], height: 940 },
@@ -587,6 +589,23 @@ async function checkSheetTaps(browser, origin) {
     for (const pair of shared) failures.push(`${width} settings: ${pair} share room for a finger`);
   }
   await page.screenshot({ path: join(shots, 'settings.png') });
+  await sheet.getByRole('radio', { name: 'Ned' }).click();
+  const menu = page.getByRole('dialog', { name: "Ned's games" });
+  await menu.waitFor();
+  for (const target of [
+    sheet.getByRole('button', { name: 'Add a player' }),
+    ...(await menu.getByRole('button').all()),
+    ...(await menu.getByRole('radio').all()),
+  ]) {
+    // Its layout, not its box, which the menu's opening scales.
+    const [name, width, height] = await target.evaluate((element) => [
+      element.ariaLabel || element.textContent,
+      element.offsetWidth,
+      element.offsetHeight,
+    ]);
+    if (Math.min(width, height) < FINGER - SLACK)
+      failures.push(`settings: "${name}" is ${width}x${height}, under a finger's ${FINGER}`);
+  }
   await context.close();
   return failures;
 }

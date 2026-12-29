@@ -100,7 +100,7 @@ function StrengthSlider({ isFallback, value, onChoose }: StrengthProps) {
   const [slid, setSlid] = useState<Opponent>();
   const shown = slid ?? value;
   const shownAt = steps.indexOf(shown);
-  const { name, level, preset } = describeOpponent(shown);
+  const { name, preset } = describeOpponent(shown);
   const about = aboutOf(shown);
   const tip = isFallback ? `${BEYOND_THEIR_GAMES}: ${about}` : about;
   const [hinted, hintText] = useSpokenHint(tip);
@@ -109,7 +109,7 @@ function StrengthSlider({ isFallback, value, onChoose }: StrengthProps) {
     <View style={styles.heading}>
       <View style={[styles.readout, fontScale > 1 ? undefined : styles.oneLine]}>
         <Text role="heading" numberOfLines={1}>
-          {preset ?? level}
+          {preset ?? `${name} ${ratingOf(shown)}`}
         </Text>
         {preset ? (
           <Text role="label" tone="secondary">
