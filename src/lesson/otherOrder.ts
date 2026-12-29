@@ -5,7 +5,7 @@
  * Anti-London notes 1.d4 Nf6 2.Bf4 d5 "White wants e3, c3, Nd2 and Bd3",
  * which holds as well after 1.d4 d5 2.Bf4 Nf6.
  */
-import { playUnchecked, positionKey, readPositionKey } from '@/game/replay';
+import { keyPast } from '@/game/replay';
 import { groupBy } from '@/group';
 
 import { cached } from './cache';
@@ -70,4 +70,4 @@ function untouched(key: PositionKey, uci: Uci): string {
 
 /** Whether the guide move `uci` leads from `before` to `after`. */
 const leadsTo = (before: PositionKey, uci: Uci, after: PositionKey) =>
-  positionKey(playUnchecked(readPositionKey(before)!, uci)) === after;
+  keyPast(before, uci) === after;

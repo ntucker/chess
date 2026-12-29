@@ -209,6 +209,10 @@ export const readPositionKey = (key: string) => parsePosition(`${key} 0 1`);
 /** The board of the position a key stands for: cheaper than `readPositionKey`, which also sets up the rest. */
 export const readBoardKey = (key: string): Board => parseBoardFen(key.split(' ', 1)[0]).unwrap();
 
+/** The key of the position after `uci`, a legal move, played at `key` (`readPositionKey`). */
+export const keyPast = (key: string, uci: string) =>
+  positionKey(playUnchecked(readPositionKey(key)!, uci));
+
 /** `uci` written as the scoresheet would, played at `key` (`readPositionKey`): "Nxe4". */
 export const sanAt = (key: string, uci: string) => playMove(readPositionKey(key)!, uci)!.san;
 
