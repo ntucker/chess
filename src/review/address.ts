@@ -183,7 +183,7 @@ export function positionHref(
     // None at the last move, which an address shows unless told.
     ...(ply < moves.length && { ply: String(ply) }),
     ...named,
-    ...(origin && !Object.keys(named).length && { held: '1' }),
+    ...(origin && !readOrigin(named) && { held: '1' }),
   };
   return lesson
     ? ({ pathname: lessonHref(lesson), params: at } as const)

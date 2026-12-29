@@ -132,6 +132,9 @@ describe('exploreHref', () => {
       const { params } = opportunityHref('cue', line, ply, 'white', 'bc4-system', held);
       expect(addressPlayed(params)).toEqual(held);
     }
+    // Ratings alone don't tell of a game played elsewhere.
+    const rated = exploreHref(line, line, 'white', undefined, { ratings: { white: 1612 } });
+    expect(addressPlayed(rated.params)).toEqual({ moves: line });
     // Play on's address is replied to.
     expect(addressPlayed(playOnHref(line, 'white', 'bc4-system').params)).toBeUndefined();
   });
