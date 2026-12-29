@@ -76,9 +76,10 @@ export function HeaderButton({ icon, iconSize, face, checked, style, ...pressabl
 export const HEADER_BUTTON_SIZE = narrowLength('header-button-size', 36);
 
 /**
- * The margin at each side of a button grown to a finger (`touchTarget`) that
- * leaves it `room` pixels of the layout, with a mouse and a finger alike. With
- * its icon's width, the icon ends where the text above and below it does.
+ * The margin at each end of a button grown to a finger (`touchTarget`) that
+ * leaves it `room` pixels of the layout there, with a mouse and a finger alike:
+ * as tall as the text beside it, or as wide as its icon, which then ends where
+ * the text above and below it does.
  */
 export const buttonOverlap = (room: number): number =>
   narrowCalc(

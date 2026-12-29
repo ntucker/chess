@@ -227,11 +227,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    marginRight: buttonOverlap(SEARCH_ICON),
   },
   // Reversed: side by side, the moves that cost them are on the left.
   lists: { flexDirection: 'row-reverse', flexWrap: 'wrap', columnGap: 48, rowGap: 32 },
   list: { flexGrow: 1, flexShrink: 1, flexBasis: LIST_MIN, minWidth: 0 },
   names: { flex: 1, minWidth: 0 },
-  button: { minWidth: touchTarget, minHeight: touchTarget },
+  button: {
+    minWidth: touchTarget,
+    minHeight: touchTarget,
+    marginRight: buttonOverlap(SEARCH_ICON),
+  },
 });

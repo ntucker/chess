@@ -94,8 +94,7 @@ export function ProfileChoice({ onHold }: Props) {
   };
   return (
     <Stack gap="2">
-      {/* Only its button takes taps, not the row, which would cover the edge of what is above. */}
-      <View pointerEvents="box-none" style={styles.heading}>
+      <View style={styles.heading}>
         <Eyebrow style={styles.title} numberOfLines={2}>
           {joining ? `${joining.name}'s ${listed(sitesWithout(joining))} account` : 'Who you play'}
         </Eyebrow>
@@ -193,19 +192,21 @@ export function ProfileChoice({ onHold }: Props) {
 }
 
 const SEARCH_ICON = 18;
-/** The space between the heading, the people and what is known of the one chosen (the Stack's `gap="2"`). */
-const GAP = 8;
 
 const styles = StyleSheet.create({
   heading: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    // Spaced by its text: its button reaches above that into the gap, and below it down to the people.
-    marginTop: buttonOverlap(lineHeightOf('caption')),
-    marginBottom: buttonOverlap(2 * GAP + lineHeightOf('caption')),
-    marginRight: buttonOverlap(SEARCH_ICON),
+    // With the Stack's gap, room for the button to reach down to the people.
+    marginBottom: 8,
   },
   title: { flexShrink: 1, minWidth: 0 },
-  button: { minWidth: touchTarget, minHeight: touchTarget },
+  button: {
+    minWidth: touchTarget,
+    minHeight: touchTarget,
+    // It takes a line of the heading's text, so that is what the heading is spaced by.
+    marginVertical: buttonOverlap(lineHeightOf('caption')),
+    marginRight: buttonOverlap(SEARCH_ICON),
+  },
 });
