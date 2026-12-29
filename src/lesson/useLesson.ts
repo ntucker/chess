@@ -14,13 +14,14 @@ import { type GameStore, useGame, useShownLine } from '@/game/useGame';
 import { useProfile } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 
-import { cueActs, guidance } from './guidance';
+import { cueActs, guidance, listsReplies } from './guidance';
 import { bookMoves, type LessonStretch, placesIn } from './guides';
 import { walkImpliedEnds } from './impliedEnds';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import type { OpportunityGuide, StepSources } from './opportunityGuide';
 import type { ScreenStore } from './screen';
 import type { Candidate } from './select';
+import { useAgainstPerson } from './useAgainstPerson';
 import { useEngineRows } from './useEngineRows';
 import { useLessonBoard } from './useLessonBoard';
 import { useLessonOpponent } from './useLessonOpponent';
@@ -32,7 +33,7 @@ import { usePracticeRun } from './usePracticeRun';
 import { useProgressMarks } from './useProgressMarks';
 import { useRowVerdicts } from './useRowVerdicts';
 import { useVerdictSearch } from './useVerdictSearch';
-import { againstPerson, lessonView } from './view';
+import { lessonView } from './view';
 
 /** How long one slice of working out where the lesson's lines end runs before a frame can draw. */
 const LINE_END_SLICE_MS = 8;
@@ -119,10 +120,12 @@ export function useLesson(
   // plays its own moves instead, and so does a cue for as long as its payoff takes.
   const profile = useProfile(walking ? undefined : settings.profile);
   const replier = acts?.payoff === 'playing' ? undefined : profile;
-  const view = useMemo(
-    () => (replier ? againstPerson(guideView, { lesson, opponent }, replier) : guideView),
-    [lesson, opponent, replier, guideView],
-  );
+  const view = useAgainstPerson(guideView, line, {
+    lesson,
+    opponent,
+    profile: replier,
+    listed: listsReplies({ mode, picking, switches: settings }),
+  });
   const places = useMemo(() => placesIn(guides, moves, view), [guides, moves, view]);
   const { progress, marks } = useProgressMarks({
     lesson,

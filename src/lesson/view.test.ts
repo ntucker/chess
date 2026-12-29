@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
+import type { LiveShares } from '@/opportunity/walk';
 import { game, profileOf } from '@/profile/profile.fixture';
 
 import type { Lesson, Note } from './lesson';
@@ -21,7 +22,14 @@ import {
 } from './lesson.fixture';
 import { guideLesson } from './openings.fixture';
 import { guideMove, lineKeys } from './select';
-import { lessonView, type Pointer, preview, type ShownNote } from './view';
+import {
+  againstPerson,
+  type LessonView,
+  lessonView,
+  type Pointer,
+  preview,
+  type ShownNote,
+} from './view';
 
 describe('lessonView', () => {
   it('places the position in the guide, and says whether the learner is to move', () => {
@@ -83,7 +91,11 @@ describe('lessonView', () => {
         ['exd5', 0, 0],
         ['Nd2', 0, 0],
       ]);
-      expect(view(MAIN, { profile: NED }).theirs).toEqual({ name: 'Ned', games: 4 });
+      expect(view(MAIN, { profile: NED }).theirs).toEqual({
+        name: 'Ned',
+        games: 4,
+        rated: expect.any(String),
+      });
     });
 
     it("lists their moves past the guide, and the band's where they have no game", () => {
@@ -94,6 +106,48 @@ describe('lessonView', () => {
       });
       const unmet = [...ADVANCE, 'Bf5'];
       expect(view(unmet, { profile: NED })).toEqual(view(unmet));
+    });
+
+    it("keeps what players at their level do beside their games: the guide's count, else the one asked for", () => {
+      const levels = (seen: LessonView) =>
+        seen.candidates.map(({ san, theirGames, atLevel }) => [san, theirGames, atLevel?.share]);
+      const alone = view(MAIN);
+      const guided = view(MAIN, { profile: NED });
+      const shareOf = (san: string) => alone.candidates.find((row) => row.san === san)!.share;
+      expect(levels(guided)).toEqual([
+        ['e5', 2, shareOf('e5')],
+        ['Nc3', 1, shareOf('Nc3')],
+        ['f3', 1, undefined],
+        ['exd5', 0, shareOf('exd5')],
+        ['Nd2', 0, shareOf('Nd2')],
+      ]);
+      // Maia, asked while signed out, fills in only what the guide doesn't count.
+      const maia: LiveShares = {
+        shares: { [uci(...MAIN, 'e5')]: 0.9, [uci(...MAIN, 'f3')]: 0.05 },
+        source: { from: 'maia', rating: 1500 },
+      };
+      const filled = againstPerson(alone, { lesson: SAMPLE, opponent: 1500 }, NED, maia);
+      expect(levels(filled)).toEqual(
+        levels(guided).map(([san, games, share]) => [san, games, share ?? 0.05]),
+      );
+
+      // Past the guide, the moves common at their level are listed too.
+      const line = [...ADVANCE, 'a6'];
+      const past = profileOf(game('white', ...line, 'f4'));
+      const level: LiveShares = {
+        shares: {
+          [uci(...line, 'Nf3')]: 0.5,
+          [uci(...line, 'f4')]: 0.07,
+          [uci(...line, 'h4')]: 0.02,
+        },
+        source: { from: 'lichess', band: 1400 },
+      };
+      const seen = againstPerson(view(line), { lesson: SAMPLE, opponent: 1500 }, past, level);
+      expect(levels(seen)).toEqual([
+        ['f4', 1, 0.07],
+        ['Nf3', 0, 0.5],
+      ]);
+      expect(seen.theirs?.level).toBe(level);
     });
 
     it("leaves the learner's own candidates as they are", () => {

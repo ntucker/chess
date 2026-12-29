@@ -7,12 +7,19 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { type Color, playMove, positionKey, readPositionKey, sanToUci } from '@/game/replay';
+import type { ProfileGames } from '@/profile/profile';
 
 import type { LessonStretch } from './guides';
 import { type Lesson, type LessonMove, type PositionKey, readLesson, type Uci } from './lesson';
 import { lineKeys } from './select';
 import type { SharedGuides } from './shared';
-import { lessonView, type LessonViewInput, type NotePlace, type ShownNote } from './view';
+import {
+  againstPerson,
+  lessonView,
+  type LessonViewInput,
+  type NotePlace,
+  type ShownNote,
+} from './view';
 
 /** A note shown at `place` that gives nothing away: it names no move, and none is next. */
 export const quietNote = (place: NotePlace): ShownNote => ({
@@ -101,15 +108,21 @@ export const uci = (...sans: string[]) => uciLine(...sans).at(-1)!;
 /** The key of the position after `sans`. */
 export const keyAfter = (...sans: string[]) => lineKeys(uciLine(...sans)).at(-1)!;
 
+type ViewInput = Partial<LessonViewInput> & {
+  /** The person played against (`againstPerson`). */
+  readonly profile?: ProfileGames;
+};
+
 /** `lesson`'s view after `sans`, against Maia 1500 unless `input` says otherwise. */
-export function viewAfter(lesson: Lesson, sans: string[], input: Partial<LessonViewInput> = {}) {
+export function viewAfter(lesson: Lesson, sans: string[], { profile, ...input }: ViewInput = {}) {
   const line = uciLine(...sans);
-  return lessonView({ lesson, line, ply: line.length, opponent: 1500, ...input });
+  const at = { lesson, line, ply: line.length, opponent: 1500, ...input } as const;
+  const view = lessonView(at);
+  return profile ? againstPerson(view, at, profile) : view;
 }
 
 /** The sample's view after `sans` (`viewAfter`). */
-export const sampleView = (sans: string[], input: Partial<LessonViewInput> = {}) =>
-  viewAfter(SAMPLE, sans, input);
+export const sampleView = (sans: string[], input: ViewInput = {}) => viewAfter(SAMPLE, sans, input);
 
 /** The Caro-Kann's first moves, to where White chooses a variation. */
 export const MAIN = ['e4', 'c6', 'd4', 'd5'];

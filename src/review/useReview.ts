@@ -14,6 +14,7 @@ import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { sideMarks } from '@/lesson/marks';
 import { type GuideStretch, isPicking } from '@/lesson/openings';
 import { type Candidate, opponentBand } from '@/lesson/select';
+import { useAgainstPerson } from '@/lesson/useAgainstPerson';
 import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
@@ -388,13 +389,14 @@ function useGuideList({
   // The position the move was played in, `plies[at]`, and the moves to it.
   const at = Math.max(ply - 1, 0);
   const line = useMemo(() => moves.slice(0, at), [moves, at]);
-  const view = useMemo(
+  const guideView = useMemo(
     () =>
       lesson && ply > 0
-        ? lessonView({ lesson, from, line, ply: line.length, opponent, profile })
+        ? lessonView({ lesson, from, line, ply: line.length, opponent })
         : undefined,
-    [lesson, from, ply, line, opponent, profile],
+    [lesson, from, ply, line, opponent],
   );
+  const view = useAgainstPerson(guideView, line, { lesson, opponent, profile, listed: true });
   const picking = !!lesson && isPicking(index, lesson.side, line);
   const counted = shipped && profile ? personLesson(shipped, profile.games) : shipped;
   const sources = useStepSources(counted, counted && opponentBand(counted, opponent), saved);
