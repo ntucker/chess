@@ -1,6 +1,8 @@
 import { Pressable, Text, useTheme } from '@reactive/silk-native';
 import { StyleSheet } from 'react-native';
 
+import { useFontScale } from '@/theme/Narrow';
+
 /** A person to pick: their name, over what is known of them. */
 export function PersonRow({
   name,
@@ -37,11 +39,17 @@ export function PersonRow({
   );
 }
 
-export const PERSON_ROW = 52;
+const HEIGHT = 52;
+/** The room its two lines of text take, and the space around them. */
+const LINES = { height: 40, around: 10 };
+
+/** A row's height at the learner's text size, while neither line wraps. */
+export const usePersonRowHeight = () =>
+  Math.max(HEIGHT, LINES.height * useFontScale() + LINES.around);
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: PERSON_ROW,
+    minHeight: HEIGHT,
     justifyContent: 'center',
     gap: 2,
     paddingHorizontal: 10,

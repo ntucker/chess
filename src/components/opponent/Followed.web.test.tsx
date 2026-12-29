@@ -45,6 +45,8 @@ let root: Root | undefined;
 let host: HTMLElement;
 /** How lichess answers who a token's owner follows; it refuses `lip_old`, from before the app asked for this. */
 let following: () => Response;
+/** How each request to lichess for or about a token was sent. */
+let tokenAsks: (string | undefined)[];
 
 const realFetch = globalThis.fetch;
 beforeEach(() => {
@@ -52,11 +54,15 @@ beforeEach(() => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
   localStorage.clear();
   mockScopes.length = 0;
+  tokenAsks = [];
   following = () => answered(200, [player('Zoe', 1720), player('ned', 1437)].join('\n'));
   globalThis.fetch = async (address, init) => {
     const { pathname } = new URL(String(address));
     const token = new Headers(init?.headers).get('Authorization')?.replace('Bearer ', '');
-    if (pathname === '/api/token') return answered(200, '{"access_token":"lip_new"}');
+    if (pathname === '/api/token') {
+      tokenAsks.push(init?.method);
+      return answered(200, '{"access_token":"lip_new"}');
+    }
     if (pathname === '/api/account') return answered(200, '{"username":"learner"}');
     if (pathname !== '/api/rel/following') return answered(404, '');
     return token === 'lip_old' ? answered(403, '{"error":"Missing scope"}') : following();
@@ -138,6 +144,8 @@ describe('Followed', () => {
     expect(mockScopes).toEqual([['follow:read']]);
     expect(followed()).toEqual(['ned1437', 'Zoe1720']);
     expect(account()?.token).toBe('lip_new');
+    // The replaced token isn't revoked (`signInLichess`).
+    expect(tokenAsks).toEqual(['POST']);
   });
 
   it('offers signing in, and the search by name, to a learner with no account', async () => {

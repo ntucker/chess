@@ -32,6 +32,7 @@ import {
 } from '@/resources/profiles';
 import { isPerson } from '@/settings/settings';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
+import { useFontScale } from '@/theme/Narrow';
 import { touchTarget } from '@/theme/touch';
 import { listed, plural } from '@/words';
 
@@ -61,6 +62,7 @@ export function ProfileChoice({ onSearch, style }: Props) {
   const people = [...known].sort((a, b) => isFirst(b) - isFirst(a));
   const profile = useProfile(chosen);
   const [searching, setSearching] = useState(false);
+  const chipHeight = Math.max(CHIP.height, CHIP.line * useFontScale() + 2 * CHIP.border);
   const { lichess } = useDLE(getAccounts).data ?? {};
 
   const chips = useRef<ComponentRef<typeof View>>(null);
@@ -102,7 +104,10 @@ export function ProfileChoice({ onSearch, style }: Props) {
           />
         </Tip>
       </View>
-      <InnerScroll style={styles.peopleBox}>
+      <InnerScroll
+        // Two rows of people and half of the next, which says there are more; then it scrolls.
+        style={[styles.peopleBox, { maxHeight: 2.5 * chipHeight + 2 * CHIP.gap }]}
+      >
         <View
           ref={chips}
           accessibilityRole="radiogroup"
@@ -264,13 +269,12 @@ function gamesTip(games: readonly ProfileGame[]) {
   return rating ? `Rated ${rating} in their latest game. ${counts}` : counts;
 }
 
-/** A chip's height, and the space between two. */
-const CHIP = { height: 34, gap: 8 };
+/** A chip's height, that of its line of text, and the space between two chips. */
+const CHIP = { height: 34, line: 17, gap: 8, border: 1.5 };
 
 const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  // Two rows of people and half of the next, which says there are more; then it scrolls.
-  peopleBox: { flexGrow: 0, maxHeight: 2.5 * CHIP.height + 2 * CHIP.gap },
+  peopleBox: { flexGrow: 0 },
   people: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: CHIP.gap },
   chip: {
     flexDirection: 'row',
@@ -280,7 +284,7 @@ const styles = StyleSheet.create({
     minHeight: CHIP.height,
     paddingHorizontal: 12,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: CHIP.border,
   },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },

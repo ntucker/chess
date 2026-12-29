@@ -11,7 +11,7 @@ import { PROFILE_SPEEDS } from '@/profile/profile';
 import { getFollowing } from '@/resources/following';
 import { listed } from '@/words';
 
-import { PERSON_ROW, PersonRow } from './PersonRow';
+import { PersonRow, usePersonRowHeight } from './PersonRow';
 import { SiteRow } from './SiteRow';
 
 /** The most people drawn at once: past these, typing part of a name finds the rest. */
@@ -50,6 +50,7 @@ function Players({
   onFound,
 }: Props & { readonly account: LichessAccount }) {
   const following = useSuspense(getFollowing, account);
+  const rowHeight = usePersonRowHeight();
   if (!following.allowed) return <SignInRow about="Sign in once more to pick from them" />;
   if (!following.players.length) return <Reason text="You follow nobody on lichess yet." />;
   const part = typed.toLowerCase();
@@ -66,7 +67,11 @@ function Players({
           You follow
         </Text>
       </View>
-      <InnerScroll accessibilityLabel="Players you follow on lichess" style={styles.players}>
+      <InnerScroll
+        accessibilityLabel="Players you follow on lichess"
+        // Three people and half of the next, which says there are more; then it scrolls.
+        style={[styles.players, { maxHeight: 3.5 * rowHeight }]}
+      >
         {matching.slice(0, SHOWN).map(({ name, rating }) => {
           const about = rating ? String(rating) : `No ${listed(PROFILE_SPEEDS, 'or')} rating`;
           return (
@@ -101,6 +106,5 @@ function SignInRow({ about }: { readonly about: string }) {
 
 const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4 },
-  // Three people and half of the next, which says there are more; then it scrolls.
-  players: { flexGrow: 0, maxHeight: 3.5 * PERSON_ROW },
+  players: { flexGrow: 0 },
 });
