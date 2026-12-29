@@ -1,21 +1,31 @@
 /// <reference lib="webworker" />
-import { forward, type MaiaNetwork, type NetworkOutput, parseNetwork } from './network';
+import { type PositionReading, readPosition } from './maia';
+import { type RunNetwork, startNetwork } from './network';
 
-/** Hands over the .bin file of a network, or asks for its output for `planes`. */
+// The web app starts it as Metro bundles it (runNetwork.web.ts). Android's web
+// view starts it as `yarn maia-workers` packs it, assets/maia/maia.worker.js.txt
+// (NetworkView.tsx).
+
+/** Hands over the .bin file of a network and what runs it (`startNetwork`), or asks what it makes of the position after `line`. */
 export type MaiaRequest =
-  | { readonly network: string; readonly file: ArrayBuffer }
-  | { readonly network: string; readonly id: number; readonly planes: Float32Array };
+  | {
+      readonly network: string;
+      readonly file: ArrayBuffer;
+      readonly compiled: WebAssembly.Module;
+    }
+  | { readonly id: number; readonly network: string; readonly line: readonly string[] };
 
+/** What the network made of the position request `id` asked about, or why it couldn't. */
 export type MaiaResponse =
-  | { readonly id: number; readonly output: NetworkOutput }
+  | { readonly id: number; readonly reading: PositionReading }
   | { readonly id: number; readonly error: string };
 
 /** The networks by name, or why one's file doesn't read, which only what asks for that one is told. */
-const networks = new Map<string, MaiaNetwork | { readonly error: unknown }>();
+const networks = new Map<string, RunNetwork | { readonly error: unknown }>();
 
-function read(file: ArrayBuffer) {
+function start(compiled: WebAssembly.Module, file: ArrayBuffer) {
   try {
-    return parseNetwork(file);
+    return startNetwork(compiled, file);
   } catch (error) {
     return { error };
   }
@@ -23,19 +33,17 @@ function read(file: ArrayBuffer) {
 
 self.onmessage = ({ data }: MessageEvent<MaiaRequest>) => {
   if ('file' in data) {
-    networks.set(data.network, read(data.file));
+    networks.set(data.network, start(data.compiled, data.file));
     return;
   }
-  const { id, network, planes } = data;
+  const { id, network, line } = data;
+  const respond = (response: MaiaResponse) => self.postMessage(response);
   try {
-    const loaded = networks.get(network);
-    if (!loaded) throw new Error(`The network ${network} isn't loaded`);
-    if ('error' in loaded) throw loaded.error;
-    const output = forward(loaded, planes);
-    const { policy, fingerprint, wdl } = output;
-    const buffers = [policy.buffer, fingerprint.buffer, wdl?.buffer].filter((b) => b !== undefined);
-    self.postMessage({ id, output } satisfies MaiaResponse, buffers);
+    const run = networks.get(network);
+    if (!run) throw new Error(`The network ${network} isn't loaded`);
+    if ('error' in run) throw run.error;
+    respond({ id, reading: readPosition(run, line) });
   } catch (error) {
-    self.postMessage({ id, error: String(error) } satisfies MaiaResponse);
+    respond({ id, error: String(error) });
   }
 };

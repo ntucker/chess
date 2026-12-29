@@ -11,7 +11,7 @@
  * PyTorch: the app's own code reached 61% after 500.
  */
 import { isObject, parseStoredObject } from '@/context/storage';
-import type { Expectation } from '@/maia/engine';
+import type { Expectation } from '@/maia/maia';
 import type { LearnedGame, Tuning } from '@/maia/tuning/tune';
 import { isMaiaRating, type MaiaRating } from '@/maia/ratings';
 import { shuffled } from '@/shuffled';

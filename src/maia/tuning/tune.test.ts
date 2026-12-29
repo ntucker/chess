@@ -6,19 +6,18 @@ import { join } from 'node:path';
 
 import { uciLine } from '@/lesson/lesson.fixture';
 
-import { moveShares, prepareInput, slotsPlayedFirst } from '../maia';
-import { forward, networkFileBytes, parseNetwork, readNetworkFile } from '../network';
+import { prepareInput, readPosition, slotsPlayedFirst } from '../maia';
+import { networkFileBytes, readNetworkFile, startNetwork } from '../network';
 import { type GradientNetwork, startGradient } from './gradient';
 import { tune } from './tune';
 
 const ROOT = join(__dirname, '../../..');
+const NETWORK = new WebAssembly.Module(readFileSync(join(ROOT, 'assets/maia/network.wasm')));
 const MAIA = readFileSync(join(ROOT, 'assets/maia/maia-1500.bin'));
 
 /** What the network in `file` expects after `line`. */
-function sharesOf(file: ArrayBuffer | Uint8Array, line: readonly string[]) {
-  const { pos, planes } = prepareInput(line);
-  return moveShares(pos, forward(parseNetwork(file), planes).policy);
-}
+const sharesOf = (file: ArrayBuffer | Uint8Array, line: readonly string[]) =>
+  readPosition(startNetwork(NETWORK, file), line).shares;
 
 let network: GradientNetwork;
 beforeAll(async () => {
@@ -75,7 +74,7 @@ describe('tune', () => {
     expect(readNetworkFile(tuned).hasValue).toBe(false);
   }, 60_000);
 
-  it('ships as the script last packed from it (else run `yarn tuner`)', () => {
-    execFileSync(process.execPath, ['scripts/build-tuner.mjs', '--check'], { cwd: ROOT });
+  it('ships as last built from its source (else run `yarn maia-workers --wasm`)', () => {
+    execFileSync(process.execPath, ['scripts/build-maia-workers.mjs', '--check'], { cwd: ROOT });
   });
 });

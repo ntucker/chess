@@ -7,7 +7,7 @@ import { legalMoves, playLine, recordedMove } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
 import type { MaiaRating } from './ratings';
-import { INPUT_PLANES, softmax } from './network';
+import { INPUT_PLANES, type RunNetwork, softmax } from './network';
 import { policySlot } from './policy';
 
 const HISTORY = 8;
@@ -31,6 +31,34 @@ export function prepareInput(line: readonly string[]): { pos: Chess; planes: Flo
   return { pos: history[history.length - 1].pos, planes: encodeInput(history) };
 }
 
+/** What Maia expects of people in a position. */
+export interface Expectation {
+  /** How often they play each legal move (`moveShares`). */
+  readonly shares: Readonly<Record<Uci, number>>;
+  /** What the position is like, to compare it with others (`NetworkOutput`). Only fingerprints of one network compare. */
+  readonly fingerprint: Float32Array;
+}
+
+/** What a network makes of a position. */
+export interface PositionReading extends Expectation {
+  /** The move it finds likeliest (`bestMove`); none where the game is over. */
+  readonly move?: string;
+  /** How the position stands (`evaluation`), from a network with a value head. */
+  readonly evaluation?: Evaluation;
+}
+
+/** What the network `run` makes of the position after `line` (UCI moves from the starting position). */
+export function readPosition(run: RunNetwork, line: readonly string[]): PositionReading {
+  const { pos, planes } = prepareInput(line);
+  const { policy, fingerprint, wdl } = run(planes);
+  return {
+    move: bestMove(pos, policy),
+    shares: moveShares(pos, policy),
+    fingerprint,
+    evaluation: wdl && evaluation(pos, wdl),
+  };
+}
+
 /** A legal move and where its score sits in the network's policy output (`policySlot`). */
 interface SlottedMove {
   readonly move: NormalMove;
@@ -49,15 +77,15 @@ function* legalSlots(pos: Chess): Generator<SlottedMove> {
  * The legal move in `pos` that the network's `policy` output rates highest,
  * in UCI with castling as the king taking its rook (`e1h1`). Like Maia on
  * lichess and maiachess.com, this plays the move the network thinks a person
- * of its rating most likely plays, without searching.
+ * of its rating most likely plays, without searching. None where the game is
+ * over.
  */
-export function bestMove(pos: Chess, policy: Float32Array): string {
+export function bestMove(pos: Chess, policy: Float32Array): string | undefined {
   let best: SlottedMove | undefined;
   for (const slotted of legalSlots(pos)) {
     if (!best || policy[slotted.slot] > policy[best.slot]) best = slotted;
   }
-  if (!best) throw new Error('Maia has no legal move');
-  return makeUci(best.move);
+  return best && makeUci(best.move);
 }
 
 /**

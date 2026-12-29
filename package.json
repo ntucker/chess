@@ -71,7 +71,7 @@
     "vendor:silk": "node ./scripts/vendor-silk.mjs",
     "brand": "node ./scripts/make-brand.mjs",
     "maia": "tsx scripts/convert-maia.mjs",
-    "tuner": "node ./scripts/build-tuner.mjs",
+    "maia-workers": "node ./scripts/build-maia-workers.mjs",
     "stockfish": "node ./scripts/copy-stockfish.mjs",
     "patricia": "node ./scripts/build-patricia.mjs",
     "licenses": "tsx scripts/make-licenses.ts",
@@ -131,7 +131,7 @@
           "/node_modules/@react-native/babel-preset/"
         ],
         "transform": {
-          "\\.(css|bin|txt)$": "jest-expo/src/preset/assetFileTransformer.js"
+          "\\.(css|bin|txt|wasm)$": "jest-expo/src/preset/assetFileTransformer.js"
         }
       }
     ]

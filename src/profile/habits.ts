@@ -19,7 +19,7 @@ import { isObject, parseStoredObject } from '@/context/storage';
 import { type Color, COLORS } from '@/game/replay';
 import { cached, joined, latest } from '@/lesson/cache';
 import type { Uci } from '@/lesson/lesson';
-import type { Expectation } from '@/maia/engine';
+import type { Expectation } from '@/maia/maia';
 import { FINGERPRINT, FINGERPRINT_VERSION, softmax } from '@/maia/network';
 import { isMaiaRating, type MaiaRating, nearestMaia } from '@/maia/ratings';
 

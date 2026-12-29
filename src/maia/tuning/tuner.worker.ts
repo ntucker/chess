@@ -3,7 +3,7 @@ import { startGradient } from './gradient';
 import gradientWasm from './gradient.wasm';
 import { tune, type Tuning } from './tune';
 
-// Runs outside Metro's bundles: `yarn tuner` packs it with all it imports into
+// Runs outside Metro's bundles: `yarn maia-workers` packs it with all it imports into
 // one script, assets/maia/tuner.js.txt, which startTuner.ts starts.
 
 /** What the worker is asked, once: to tune the network in a .bin file. */

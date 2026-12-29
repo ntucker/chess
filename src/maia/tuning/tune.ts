@@ -3,7 +3,7 @@ import type { Uci } from '@/lesson/lesson';
 import { shuffled } from '@/shuffled';
 
 import { prepareInput, slotsPlayedFirst } from '../maia';
-import { networkFileBytes, readNetworkFile, withoutValue } from '../network';
+import { layWeights, networkFileBytes, readNetworkFile, withoutValue } from '../network';
 import type { GradientNetwork } from './gradient';
 
 /** The moves to learn from a game: those of the player who had `side`. */
@@ -49,13 +49,7 @@ export function tune(
   { games, passes, rate }: Tuning,
   onProgress: (done: number) => void,
 ): ArrayBuffer {
-  const file = withoutValue(readNetworkFile(network));
-  let at = 0;
-  for (const tensor of file.tensors) {
-    weights.set(tensor, at);
-    at += tensor.length;
-  }
-  if (at !== weights.length) throw new Error("The network isn't of the shape the tuner knows");
+  const tuned = layWeights(withoutValue(readNetworkFile(network)), weights);
 
   const moves = games.flatMap(movesToLearn);
   // Each step takes a whole batch: the last one's rest begins another pass.
@@ -74,9 +68,7 @@ export function tune(
     onProgress((step + 1) / steps);
   }
 
-  at = 0;
-  const tensors = file.tensors.map(({ length }) => weights.slice(at, (at += length)));
-  return networkFileBytes({ ...file, tensors });
+  return networkFileBytes(tuned);
 }
 
 const movesToLearn = ({ side, moves }: LearnedGame): readonly LearnedMove[] =>

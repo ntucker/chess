@@ -4,4 +4,4 @@ scripts/import-study/answers/*.jsonl linguist-generated=true
 # Union: two branches' runs append answers; readers take the standing one from any copies, and --compact re-sorts shards.
 scripts/import-study/answers/store/**/*.jsonl linguist-generated=true merge=union
 scripts/patricia/browser.patch -text
-assets/maia/tuner.js.txt linguist-generated=true
+assets/maia/*.js.txt linguist-generated=true

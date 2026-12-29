@@ -13,7 +13,8 @@ import {
 } from '@/context/storage';
 import { moverAt } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
-import { type Expectation, maiaExpects } from '@/maia/engine';
+import { maiaExpects } from '@/maia/engine';
+import type { Expectation } from '@/maia/maia';
 import type { MaiaRating } from '@/maia/ratings';
 import {
   type AccountHabits,

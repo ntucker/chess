@@ -6,7 +6,7 @@ import type { MaiaRating } from './ratings';
 export interface NetworkSource {
   /** Names its weights, which never change: a network tuned further gets another. */
   readonly id: string;
-  /** Reads its .bin file (`parseNetwork`): new bytes at each call, which the caller may transfer to a worker. */
+  /** Reads its .bin file (`startNetwork`): new bytes at each call, which the caller may transfer to a worker. */
   readonly read: () => Promise<ArrayBuffer>;
 }
 
