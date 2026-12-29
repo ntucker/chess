@@ -178,7 +178,7 @@ interface PlayedReplies {
  */
 function atLevel(row: Candidate, level: LiveShares | undefined) {
   const own = ownShare(row);
-  if (own && !own.sharedBy && level?.source.from === 'maia') return own;
+  if (isLessonCount(own) && level?.source.from === 'maia') return own;
   return liveShare(row.move.uci, level) ?? own;
 }
 
@@ -254,6 +254,10 @@ const guessedRow = (row: Candidate, { share, level }: Guess, rating: MaiaRating)
   guessed: true as const,
   atLevel: { share: level, sharedBy: { from: 'maia', rating } } satisfies LevelShare,
 });
+
+/** Whether `share` counts the lesson's games, not another source's or an estimate's. */
+export const isLessonCount = (share: Pick<Candidate, 'sharedBy'> | undefined) =>
+  !!share && !share.sharedBy;
 
 /** The share the guide has for a row, and whose it is: none where it has none. */
 export const ownShare = ({ share, sharedBy }: Candidate): LevelShare | undefined =>

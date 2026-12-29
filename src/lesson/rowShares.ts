@@ -13,7 +13,7 @@ import { plural } from '@/words';
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
 import type { SharedReply } from './opportunityGuide';
-import { type Candidate, type LevelShare, liveShare, ownShare } from './select';
+import { type Candidate, isLessonCount, type LevelShare, liveShare, ownShare } from './select';
 import { type CountedShare, gameCountText, theirGamesText } from './share';
 import type { TheirGames, TheirGuesses } from './view';
 
@@ -80,13 +80,14 @@ export function rowShares({
 }
 
 /**
- * The shares the guides have for `rows`: the lesson's counts, where its rows
- * offer a choice of them (`offersChoice`, of the guide's `guided` rows) or a
- * trap's guide has them for its replies there (`TrapStep`), else the
- * estimates of whichever guide `coversMore`. Never some of two guides'
- * estimates, which can put the same move at different shares, each right only
- * beside its own. Example: in the Vienna Gambit after 4...Bb4, the lesson's
- * Ne7 is 13% and the trap's 5%, both of them Maia's.
+ * The shares the guides have for `rows`. The counts of the lesson's games come
+ * first, on each row that has one: its own, where the rows offer a choice of
+ * them (`offersChoice`, of the guide's `guided` rows), or a trap's guide's for
+ * its reply there (`TrapStep`). Without any, the shares of whichever guide
+ * `coversMore`. Never some of two guides' estimates, which can put the same
+ * move at different shares, each right only beside its own. Example: in the
+ * Vienna Gambit after 4...Bb4, the lesson's Ne7 is 13% and the trap's 6%, both
+ * of them Maia's.
  */
 function guideShares(rows: readonly Candidate[], steps: ListProps['steps'], guided = 0): Shares {
   const own: Shares = rows.map(ownShare);
@@ -96,9 +97,7 @@ function guideShares(rows: readonly Candidate[], steps: ListProps['steps'], guid
       step.kind === 'reply' ? [rows.map((row) => replyShare(row, step.among))] : [],
     ),
   ];
-  const counts = rows.map((_, n) =>
-    guides.map((shares) => shares[n]).find((shown) => shown && !shown.sharedBy),
-  );
+  const counts = rows.map((_, n) => guides.map((shares) => shares[n]).find(isLessonCount));
   return countOf(counts)
     ? counts
     : guides.reduce((most, shares) => (coversMore(shares, most) ? shares : most));
@@ -199,10 +198,7 @@ function comparedText(played: string, atLevel: LevelShare | undefined, rated: st
 export const asksShares = (
   rows: readonly Candidate[],
   { steps, theirs }: Partial<Pick<ListProps, 'steps' | 'theirs'>> = {},
-) =>
-  !theirs &&
-  offersChoice(rows.length) &&
-  !guideShares(rows, steps).every((share) => share && !share.sharedBy);
+) => !theirs && offersChoice(rows.length) && !guideShares(rows, steps).every(isLessonCount);
 
 /**
  * Rows' own shares show where they offer a choice: more than one row has

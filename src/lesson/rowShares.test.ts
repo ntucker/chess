@@ -30,6 +30,10 @@ const E5 = { move: { uci: 'e7e5', san: 'e5', ply: 4 }, share: 0.3 };
 const D5_REPLY = d5Reply(D5);
 /** Its guide has Maia's estimates, of ...Nf6 as well. */
 const D5_ESTIMATED = d5Reply({ ...D5, sharedBy: maia.source }, { ...NF6, sharedBy: maia.source });
+/** Its guide has Maia's estimates of all three. */
+const ALL_ESTIMATED = d5Reply(
+  ...[NF6, D5, E5].map((reply) => ({ ...reply, sharedBy: maia.source })),
+);
 
 describe('rowShares', () => {
   type Case = Partial<Parameters<typeof rowShares>[0]> & {
@@ -104,7 +108,7 @@ describe('rowShares', () => {
       {
         candidates: [counted(nf6, 0.6), counted(e5, 0.4)],
         stepRows: [d5],
-        steps: d5Reply(...[NF6, D5, E5].map((reply) => ({ ...reply, sharedBy: maia.source }))),
+        steps: ALL_ESTIMATED,
         shows: [[0.6, 'guide'], [0.4], []],
         heading: 'guide',
       },
@@ -114,7 +118,7 @@ describe('rowShares', () => {
       {
         candidates: [estimated(nf6, 0.7), estimated(e5, 0.3)],
         stepRows: [d5],
-        steps: d5Reply(...[NF6, D5, E5].map((reply) => ({ ...reply, sharedBy: maia.source }))),
+        steps: ALL_ESTIMATED,
         shows: [[0.55, MAIA], [0.3], [0.05]],
         heading: MAIA,
       },
