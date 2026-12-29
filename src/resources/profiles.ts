@@ -61,7 +61,7 @@ const update = (
   id: ProfileId,
   change: (now: ProfileGames | undefined) => ProfileGames | undefined,
 ) =>
-  changing(id, () => {
+  changing(() => {
     const now = saved(id);
     const next = change(now);
     if (next && next !== now) keep(id, profileText(next));
@@ -102,8 +102,8 @@ function keep(id: ProfileId, text: string) {
   writeStorage(keyOf(id), text);
 }
 
-const changing = <T>(id: ProfileId, work: () => T) =>
-  inTurn(`${keyOf(id)} change`, async () => work());
+/** `work` on what is saved, for everyone in one turn, since one person's games may take another's place. */
+const changing = <T>(work: () => T) => inTurn(`${PROFILES} change`, async () => work());
 
 /**
  * `id` with their games on the device: none at first, which starts keeping
@@ -121,7 +121,7 @@ export const getProfile = new Endpoint(
 /** Takes `id`'s games off the device. */
 export const forgetProfile = new Endpoint(
   async (id: ProfileId) => {
-    await changing(id, () => clearStorage(keyOf(id)));
+    await changing(() => clearStorage(keyOf(id)));
     return id;
   },
   { schema: new Invalidate(Profile), sideEffect: true, name: 'forgetProfile' },
