@@ -12,6 +12,7 @@ import { keyTurn, positionKey, readPositionKey } from '@/game/replay';
 import { positionHash } from '@/progress/progress';
 
 import {
+  type GuidePages,
   type Lesson,
   type LessonMove,
   type LessonPosition,
@@ -73,7 +74,7 @@ export function countedReplies(
  * opponent's without counts). Where only those are left, the line ends and
  * a trap starts.
  */
-function lineGoesOn(lesson: Lesson, key: PositionKey): boolean {
+export function lineGoesOn(lesson: GuidePages, key: PositionKey): boolean {
   const entry = entryWithMoves(lesson, key);
   if (!entry) return false;
   if (!entry.moves.every(({ mistake }) => mistake)) return true;

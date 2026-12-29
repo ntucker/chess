@@ -8,7 +8,7 @@ import type { BookLabel, BookLabels } from '@/analysis/quality';
 import { keyPast, keyTurn, numberedMove, sanAt } from '@/game/replay';
 import { groupBy } from '@/group';
 
-import { inCleanRun, linePlace } from './cleanRun';
+import { inCleanRun, lineGoesOn, linePlace } from './cleanRun';
 import { uniqueSources } from './credits';
 import { type Lesson, type LessonSource, type PositionKey, type Uci } from './lesson';
 import {
@@ -47,15 +47,10 @@ export interface GameGuides {
   readonly openings: Lesson;
   /** The lessons loaded, by id: at least those `neededGuides` names, unless a reader does without. */
   readonly lessons: LoadedLessons;
-  /** The side's shared file, where `neededGuides` asks for it. */
+  /** The side's shared file, where `neededGuides` asks for it, with the learner's set-ups as in `lessons`. */
   readonly shared?: SharedGuides;
   /** The index `path` was found in, which says where a move off it leads. None where the game stays in one guide (`guideAlone`). */
   readonly index?: LessonIndex;
-  /**
-   * Whether a set-up the learner saved in guide `id` carries its line on from `key`
-   * (`playedGuides`), told without its lesson.
-   */
-  readonly savedGoesOn?: (id: string, key: PositionKey) => boolean;
 }
 
 /** The guides `path` goes through, with the `lessons` and the `shared` file loaded of them. */
@@ -276,40 +271,21 @@ export function endedAt(guides: GameGuides, line: readonly Uci[], ply: number): 
   });
 }
 
-/** A line of a guide that the game played to its end (`endedAt`), and the position it ends at. */
-export interface PlayedEnd {
-  readonly lesson: string;
-  readonly key: PositionKey;
-}
-
-/** The lines that the moves of `line` after the first `from`, up to `to`, played to their end. */
-export const endsPlayed = (
-  guides: GameGuides,
-  line: readonly Uci[],
-  from: number,
-  to: number,
-): readonly PlayedEnd[] =>
-  guides.path.steps
-    .slice(0, to + 1)
-    .flatMap(({ key }, ply) =>
-      ply > from ? endedAt(guides, line, ply).map((lesson) => ({ lesson, key })) : [],
-    );
-
 /**
- * Whether a line of the guide `id` ends at `key`, where the table has one of each of `ends`. Its
- * lesson says so itself, as a set-up of the learner's own may end its line there or carry it on.
- * Until that has loaded, the set-ups alone tell (`savedGoesOn`), so that a line's end is passed, or
- * isn't, as the board gets there.
+ * Whether a line of the guide `id` ends at `key`, where the table has one of each of `ends`. What
+ * is loaded of the guide says so first, as a set-up of the learner's own may end its line there or
+ * carry it on.
  */
 function endsLineAt(
-  { lessons, savedGoesOn }: GameGuides,
+  guides: GameGuides,
   id: string,
   key: PositionKey,
   ends: readonly string[],
 ): boolean {
-  const lesson = lessons[id];
-  if (lesson) return linePlace(lesson, key) === 'end';
-  return ends.includes(id) && !savedGoesOn?.(id, key);
+  const source = sourceOf(guides, id);
+  if (!source) return ends.includes(id);
+  if (isLesson(source)) return linePlace(source, key) === 'end';
+  return !lineGoesOn(source, key) && (key in source.positions || ends.includes(id));
 }
 
 /** What the guides recommend where the learner played another move, and the opening the game goes on in. */

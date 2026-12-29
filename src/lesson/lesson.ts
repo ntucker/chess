@@ -351,7 +351,7 @@ export const bestPlayFor = (
 
 /** `lesson`'s positions with each move as `edit` makes it. */
 export function mapMoves(
-  lesson: Lesson,
+  lesson: GuidePages,
   edit: (move: LessonMove, key: PositionKey) => LessonMove,
 ): Record<PositionKey, LessonPosition> {
   return Object.fromEntries(

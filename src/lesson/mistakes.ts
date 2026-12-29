@@ -128,7 +128,7 @@ function guideOrderLine(lesson: GuidePages, key: PositionKey, uci: Uci): Uci[] {
 }
 
 /** Whether `line`, from `key`, is the one the guide's choice rule gives, so a mark stores none. */
-export const isGuideOrderLine = (lesson: Lesson, key: PositionKey, line: readonly Uci[]) =>
+export const isGuideOrderLine = (lesson: GuidePages, key: PositionKey, line: readonly Uci[]) =>
   sameLine(guideOrderLine(lesson, key, line[0]), line);
 
 /** A mark's id: the position its move is played in, and the move. */
@@ -223,7 +223,7 @@ const boardNotes = new WeakMap<GuidePages, WeakMap<Note, BoardNote>>();
  * guide's choice. Example: a mark whose line followed the only reply then
  * counted keeps it, stored, once another reply turns out more played.
  */
-export function keepMistakeLines(before: Lesson, after: Lesson): Lesson {
+export function keepMistakeLines<L extends GuidePages>(before: L, after: L): L {
   return withLinesOf(after, before);
 }
 
@@ -231,7 +231,7 @@ export function keepMistakeLines(before: Lesson, after: Lesson): Lesson {
  * `lesson` with each mark's line, as `intended` (the same marks on another
  * tree) reads it, stored only where the guide's choice rule doesn't give it.
  */
-export function withLinesOf(lesson: Lesson, intended: Lesson): Lesson {
+export function withLinesOf<L extends GuidePages>(lesson: L, intended: L): L {
   return {
     ...lesson,
     positions: mapMoves(lesson, (move, key) =>
@@ -266,7 +266,7 @@ export function withPlayedLines(lesson: Lesson): Lesson {
  * where the guide's choice rule doesn't give it.
  */
 function fitLine(
-  lesson: Lesson,
+  lesson: GuidePages,
   key: PositionKey,
   move: LessonMove,
   line: readonly Uci[],

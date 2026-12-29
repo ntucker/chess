@@ -350,7 +350,7 @@ describe('useLesson progress', () => {
     expect(saved()).toEqual([]);
   });
 
-  it("passes a line of the learner's own once its guide loads, the opponent having replied or not", async () => {
+  it("passes a line of the learner's own at once, its guide loaded or not", async () => {
     const line = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6'];
     // Saved in the Boden-Kieseritzky, which has this position by 2...Nf6 3.Bc4 Nc6.
     const setup: SavedSetup = {
@@ -386,11 +386,12 @@ describe('useLesson progress', () => {
     await act(async () => lesson().chooseMode('practice'));
     mockFetch.mockClear();
     await act(async () => lesson().board.onMove('f3', 'g5'));
-    await act(async () => lesson().board.onMove('d7', 'd5'));
     expect(clean()).toBe(true);
-    expect(saved()).toEqual([]);
+    const passed = [{ lesson: kieseritzky.id, mark: 'passed', key: keyAfter(...line, 'Ng5') }];
+    const writes = () => mockFetch.mock.calls.map(([, args]) => args);
+    expect(writes()).toMatchObject(passed);
+    await act(async () => lesson().board.onMove('d7', 'd5'));
     await show(kieseritzky);
-    expect(lesson().game.ply).toBe(8);
-    expect(saved()).toEqual([['passed', keyAfter(...line, 'Ng5')]]);
+    expect(writes()).toMatchObject(passed);
   });
 });

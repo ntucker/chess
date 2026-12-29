@@ -11,6 +11,7 @@ import { parsePosition, playMove, positionKey } from '@/game/replay';
 import { walkTo } from '@/opportunity/walk';
 
 import type {
+  GuidePages,
   Lesson,
   LessonMove,
   LessonPosition,
@@ -94,7 +95,7 @@ const booked = (move: LessonMove): LessonMove =>
  * the tree being written, so every find in one call that passes such a
  * position books its learner move there, whatever the finds' order.
  */
-const pastEnd = (lesson: Lesson, pos: Chess) => !entryWithMoves(lesson, positionKey(pos));
+const pastEnd = (lesson: GuidePages, pos: Chess) => !entryWithMoves(lesson, positionKey(pos));
 
 /**
  * Whether `find` plays from `start`: every move legal, and each other reply
@@ -135,8 +136,14 @@ export function findPlays(
  * Finds in one call are each judged against the lesson given. A later call,
  * on the lesson an earlier one wrote, leaves a learner move unbooked where
  * that earlier find booked another.
+ *
+ * `lesson` may be its part of the shared file (./shared.ts), which has all its moves at each
+ * position the lesson has with others: a learner's move past those counts as past the line's end.
  */
-export function writeFinds(lesson: Lesson, finds: readonly FindFragment[]): Lesson {
+export function writeFinds<L extends GuidePages & Pick<Lesson, 'start'>>(
+  lesson: L,
+  finds: readonly FindFragment[],
+): L {
   if (!finds.length) return lesson;
   const start = parsePosition(lesson.start)!;
   const positions: Record<PositionKey, Entry> = {};

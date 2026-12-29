@@ -482,13 +482,19 @@ describe('playedGuides', () => {
     expect(playedGuides(guideAlone(vienna, line), () => []).lessons[vienna.id]).toBe(vienna);
   });
 
-  /** The guides White's game of `sans` goes through, with every lesson of `ids` loaded and `saved` in the first. */
-  const throughWith = (saved: SavedSetup, ids: readonly string[], sans: readonly string[]) => {
+  /** The guides White's game of `sans` goes through, with `saved` in the first of `ids`, all of whose lessons have `loaded` unless told. */
+  const throughWith = (
+    saved: SavedSetup,
+    ids: readonly string[],
+    sans: readonly string[],
+    loaded = ids,
+  ) => {
     const line = uciLine(...sans);
     const guides = gameGuides(
       LESSON_INDEX,
       guidePath(LESSON_INDEX, 'white', line),
-      ids.map(readShippedLesson),
+      loaded.map(readShippedLesson),
+      readShippedShared('white'),
     );
     const played = playedGuides(guides, (id) => (id === ids[0] ? [saved] : []));
     return { played, ended: endedAt(played, line, line.length) };
@@ -504,7 +510,8 @@ describe('playedGuides', () => {
     };
     const ids = ['boden-kieseritzky', 'italian'];
     const { played } = throughWith(saved, ids, shared);
-    expect(guidesAt(played, shared.length).map(({ id }) => id)).toEqual(ids.toReversed());
+    // After the guides that have the position themselves.
+    expect(guidesAt(played, shared.length).at(-1)!.id).toBe(ids[0]);
     // 3...Nc6 no longer ends its line, as the set-up goes on there: 4.Ng5 does, and so does the
     // set-up's answer.
     const { played: before, ended } = throughWith(saved, ids, shared.slice(0, 6));
@@ -514,6 +521,18 @@ describe('playedGuides', () => {
     expect(goesOnIn(before, 5, key, ids[0])).toBeUndefined();
     expect(throughWith(saved, ids, shared).ended).toEqual(['boden-kieseritzky']);
     expect(throughWith(saved, ids, [...shared, 'h6', 'Nxf7']).ended).toEqual(['boden-kieseritzky']);
+    // The same before that guide has loaded, by the Italian's order too.
+    const byItalian = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5'];
+    for (const order of [shared, byItalian]) {
+      const sans = [...order, 'h6', 'Nxf7'];
+      const endsAt = (loaded: readonly string[]) =>
+        sans.flatMap((_, n) =>
+          throughWith(saved, ids, sans.slice(0, n + 1), loaded).ended.includes(ids[0])
+            ? [n + 1]
+            : [],
+        );
+      for (const loaded of [ids, ids.slice(1)]) expect(endsAt(loaded)).toEqual([7, 9]);
+    }
   });
 
   it('leaves each guide its line end where a set-up saved past it holds only a mistake', () => {

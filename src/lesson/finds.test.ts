@@ -83,7 +83,7 @@ describe('writeFinds', () => {
     };
     const base = lesson();
     const variation = base.positions[keyAfter()].variation;
-    const guided = {
+    const guided: Lesson = {
       ...base,
       positions: { ...base.positions, [afterReply]: { variation, moves: [often] } },
     };

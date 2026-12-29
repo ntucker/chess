@@ -177,8 +177,8 @@ export function useGuidesOnceLoaded(
 
 /**
  * `guides` with the lesson of every guide at a position of the game that the learner has `saved` a
- * set-up in, once they have loaded: its moves are the learner's own, which the shared file lacks,
- * and label those the game played wherever the board is stepped to.
+ * set-up in, once they have loaded: only a lesson tells of the learner's own moves what follows
+ * them, such as whether every line past one is passed.
  *
  * ```ts
  * const own = useSavedGuides(guides, (id) => savedIn(id).length > 0);

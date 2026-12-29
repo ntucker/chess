@@ -15,8 +15,8 @@ import { isObject, parseStoredObject } from '@/context/storage';
 import { lastStep, playMove } from '@/game/replay';
 import { cached, latest } from '@/lesson/cache';
 import { findPlays, thousandths, writeFinds } from '@/lesson/finds';
-import type { GameGuides } from '@/lesson/guides';
-import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
+import { type GameGuides, type GuideSource, isLesson } from '@/lesson/guides';
+import type { GuidePages, Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import {
   type GuideLine,
   type GuideLines,
@@ -29,6 +29,7 @@ import {
 } from '@/lesson/opportunityGuide';
 import type { GuidePath } from '@/lesson/openings';
 import { guideMove, lineKeys } from '@/lesson/select';
+import type { SharedGuide } from '@/lesson/shared';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { isMaiaRating } from '@/maia/ratings';
 import { accountsOf, isPersonId, personKey } from '@/profile/person';
@@ -483,7 +484,10 @@ function isSource(value: unknown): value is ReplySource {
  * and the finder runs for the lesson's side, so its mistakes are the other
  * side's.
  */
-export const withSavedSetups = (lesson: Lesson, saved: readonly SavedSetup[]): Lesson =>
+export const withSavedSetups = <L extends GuidePages & Pick<Lesson, 'start'>>(
+  lesson: L,
+  saved: readonly SavedSetup[],
+): L =>
   writeFinds(
     lesson,
     saved.flatMap((setup) => {
@@ -602,8 +606,6 @@ const SOURCES: readonly ReplySource['from'][] = ['person', 'lichess', 'maia'];
 interface SavedPlaces {
   readonly moves: ReadonlySet<PositionKey>;
   readonly ends: ReadonlySet<PositionKey>;
-  /** Those they go on from: all of `moves` but where the opponent makes the mistake. */
-  readonly goesOn: ReadonlySet<PositionKey>;
 }
 
 /** Where the marks `withSavedSetups` writes for `saved` go. */
@@ -611,17 +613,13 @@ const savedPlaces = (saved: readonly SavedSetup[]): SavedPlaces =>
   cached(placesFound, saved, '', () => {
     const moves = new Set<PositionKey>();
     const ends = new Set<PositionKey>();
-    const goesOn = new Set<PositionKey>();
     for (const setup of saved)
       for (const { uci, answer } of answeredMistakes(setup)) {
         const keys = lineKeys([...setup.line, uci, answer]);
         ends.add(keys.pop()!);
-        for (const [ply, key] of keys.entries()) {
-          moves.add(key);
-          if (ply !== setup.line.length) goesOn.add(key);
-        }
+        for (const key of keys) moves.add(key);
       }
-    return { moves, ends, goesOn };
+    return { moves, ends };
   });
 const placesFound = new WeakMap<readonly SavedSetup[], Map<string, SavedPlaces>>();
 
@@ -639,7 +637,7 @@ function throughSaved(path: GuidePath, places: ReadonlyMap<string, SavedPlaces>)
         at[part].has(step.key) && !listed.includes(id) ? [id] : [],
       );
     const guides = joining('moves', step.guides);
-    const ends = joining('ends', [...step.guides, ...guides, ...(step.ends ?? [])]);
+    const ends = joining('ends', step.ends ?? []);
     return guides.length || ends.length
       ? {
           ...step,
@@ -651,32 +649,47 @@ function throughSaved(path: GuidePath, places: ReadonlyMap<string, SavedPlaces>)
   return { ...path, steps };
 }
 
-/** Each lesson with the learner's saved set-ups marked in it (`playedGuides`). */
-const marked = new WeakMap<Lesson, { input: readonly SavedSetup[]; value: Lesson }>();
+/** Each guide with the learner's saved set-ups marked in it (`playedGuides`). */
+const marked = new WeakMap<GuideSource, { input: readonly SavedSetup[]; value: GuideSource }>();
+
+/** `guide` with the mistakes of the set-ups `saved` in it, the same object while they stay. */
+const withOwn = <G extends GuideSource>(guide: G, saved: readonly SavedSetup[]): G =>
+  // A guide is kept with one of its own kind.
+  latest(marked, guide, saved, () =>
+    isLesson(guide)
+      ? withSavedSetups(guide, saved)
+      : // Every lesson starts where a game does; the file's part leaves that out.
+        withSavedSetups({ ...guide, start: INITIAL_FEN }, saved),
+  ) as G;
 
 /**
- * `guides` as the board plays them: each lesson loaded with the mistakes the learner's
- * saved set-ups measured (`withSavedSetups`), and the game through it where they are
- * (`throughSaved`). The lesson screen and the review
- * list its moves alike. A lesson is the same object while what the learner saved
- * in it stays, since what is worked out of a lesson is kept by lesson.
+ * `guides` as the board plays them: each lesson loaded, and the shared file's part of each other,
+ * with the mistakes the learner's saved set-ups measured (`withSavedSetups`), and the game through
+ * it where they are (`throughSaved`). So a set-up ends its line, or carries another on, whether or
+ * not its lesson has loaded. The lesson screen and the review list its moves alike. A guide is the
+ * same object while what the learner saved in it stays, since what is worked out of a lesson is kept
+ * by lesson.
  */
 export const playedGuides = (
   guides: GameGuides,
   savedIn: (id: string) => readonly SavedSetup[],
 ): GameGuides => {
-  const lessons: Record<string, Lesson> = {};
+  const lessons: Record<string, Lesson | undefined> = { ...guides.lessons };
+  const shared: Record<string, SharedGuide> = { ...guides.shared };
   const places = new Map<string, SavedPlaces>();
-  for (const lesson of Object.values(guides.lessons)) {
-    if (!lesson) continue;
-    const saved = savedIn(lesson.id);
-    lessons[lesson.id] = latest(marked, lesson, saved, () => withSavedSetups(lesson, saved));
-    if (lessons[lesson.id] !== lesson) places.set(lesson.id, savedPlaces(saved));
+  for (const id of new Set([...Object.keys(lessons), ...Object.keys(shared)])) {
+    const saved = savedIn(id);
+    if (!saved.length) continue;
+    const guide = lessons[id] ?? shared[id];
+    const own = withOwn(guide, saved);
+    if (isLesson(own)) lessons[id] = own;
+    else shared[id] = own;
+    if (own.positions !== guide.positions) places.set(id, savedPlaces(saved));
   }
   return {
     ...guides,
     lessons,
+    shared: guides.shared && shared,
     path: throughSaved(guides.path, places),
-    savedGoesOn: (id, key) => savedPlaces(savedIn(id)).goesOn.has(key),
   };
 };

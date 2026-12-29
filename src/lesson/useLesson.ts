@@ -19,7 +19,6 @@ import {
   bookMoves,
   bookMovesAt,
   endedAt,
-  endsPlayed,
   type GameGuides,
   guideAlone,
   type GuideSource,
@@ -129,11 +128,7 @@ export function useLesson(
     profile: replier,
     listed: listsReplies({ mode, picking, switches: settings }),
   });
-  // Where the run has got to, past the moves that pick the opening: no run judges those.
-  const ended = useMemo(
-    () => endsPlayed(played, moves, Math.min(picks, shownPly - 1), shownPly),
-    [played, moves, picks, shownPly],
-  );
+  const ended = useMemo(() => endedAt(played, moves, shownPly), [played, moves, shownPly]);
   const { lineEnd } = view;
   const lineCompleted =
     lineEnd !== undefined && endedAt(played, moves, lineEnd).includes(lesson.id);
