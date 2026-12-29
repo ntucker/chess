@@ -122,19 +122,16 @@ describe('exploreHref', () => {
     expect(explore(['e2e4', 'c7c5', 'g1f3'])).toEqual({ moves: 'e2e4 c7c5 g1f3', held: '1' });
   });
 
-  it('is held as shown, imported or not, so no opponent replies to its last move', () => {
+  it('is held at any move, imported or not, so no opponent replies to its last', () => {
     const line = ['e2e4', 'c7c5', 'g1f3'];
     expect(addressPlayed(explore(line))).toEqual({ moves: line });
-    // At an earlier move too, so stepping on to the last finds no reply either.
-    for (const ply of [1, 3]) {
-      const { params } = exploreHref(line, line.slice(0, ply), 'white');
-      expect(addressPlayed(params)).toEqual({ moves: line });
+    for (const ply of [0, 1, 3]) {
+      const held = addressPlayed(exploreHref(line, line.slice(0, ply), 'white').params);
+      expect(held).toEqual({ moves: line });
+      // An opportunity opened from there keeps it so.
+      const { params } = opportunityHref('cue', line, ply, 'white', 'bc4-system', held);
+      expect(addressPlayed(params)).toEqual(held);
     }
-    // An opportunity opened from there keeps it so.
-    const held = addressPlayed(explore(line));
-    expect(
-      addressPlayed(opportunityHref('cue', line, 3, 'white', 'bc4-system', held).params),
-    ).toEqual({ moves: line });
     // Play on's address is replied to.
     expect(addressPlayed(playOnHref(line, 'white', 'bc4-system').params)).toBeUndefined();
   });
