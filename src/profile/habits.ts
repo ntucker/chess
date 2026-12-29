@@ -141,7 +141,7 @@ export const likelyAtLevel = ({ level }: Guess) => level >= LIKELY;
  * played less there can still come out likelier, as one they play everywhere.
  */
 export const isTheirOwn = ({ share, level, similar }: Guess) =>
-  share >= LIKELY && share >= THEIR_OWN * level && !(similar && similar.played <= similar.expected);
+  share >= LIKELY && share >= THEIR_OWN * level && (!similar || similar.played > similar.expected);
 
 /** Someone whose rating nobody knows plays as the middle of Maia's levels. */
 const UNRATED = 1500;

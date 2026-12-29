@@ -75,19 +75,19 @@ export async function trainOn(ctrl: Controller, person: PersonProfile) {
       habitRating(person),
       trained,
     );
-    const network = await (from ? trainedNetwork(from) : maiaNetwork(rating)).read();
+    const file = await (from ? trainedNetwork(from) : maiaNetwork(rating)).read();
     // As large as what comes of it.
-    const name = await holdTraining(network);
+    const network = await holdTraining(file);
     let shown = 0;
     const tuned = await tuneNetwork(
-      { ...tuning, network },
+      { ...tuning, network: file },
       (done) => {
         const percent = Math.floor(done * 100);
         if (percent > shown) report({ percent: (shown = percent) });
       },
       stop.signal,
     );
-    await saveTraining({ network: name, rating, games, accounts }, tuned);
+    await saveTraining({ network, rating, games, accounts }, tuned);
     await ctrl.expireAll(getTraining);
     report({});
   } catch (error) {
