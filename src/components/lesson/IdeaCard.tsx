@@ -357,6 +357,10 @@ export function NoteView({
   );
 }
 
+const MODEL_ICON = 14;
+const MODEL_PAD = 4;
+export const MODEL_MARK_WIDTH = MODEL_ICON + 2 * MODEL_PAD;
+
 /** What a `ModelMark` credits a model with, as its tooltip starts: a move's note, or a set-up's name, idea or both. */
 const CREDITS = {
   note: { wrote: 'Generated', about: 'move' },
@@ -379,7 +383,7 @@ export function ModelMark({
   const tip = `${wrote} by ${by}. No guide explains this ${about}.`;
   return (
     <Tip tip={tip} style={styles.model}>
-      <Icon name="sparkles" size={14} color={theme.semantic.color.textSecondary} />
+      <Icon name="sparkles" size={MODEL_ICON} color={theme.semantic.color.textSecondary} />
     </Tip>
   );
 }
@@ -517,7 +521,7 @@ const styles = StyleSheet.create({
   more: { paddingVertical: 4 },
   moreText: { textDecorationLine: 'underline' },
   // The model's mark keeps to the row's far end, after any buttons.
-  model: { marginLeft: 'auto', padding: 4 },
+  model: { marginLeft: 'auto', padding: MODEL_PAD },
   // A pane too narrow for one row puts the count and the way out under the stepper.
   playing: {
     flexDirection: 'row',

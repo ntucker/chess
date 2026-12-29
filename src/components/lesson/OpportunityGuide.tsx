@@ -37,7 +37,7 @@ import type { Mark } from '@/progress/progress';
 import { type Density, FadingScroll, useKeepInView } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
-import { ModelMark } from './IdeaCard';
+import { MODEL_MARK_WIDTH, ModelMark } from './IdeaCard';
 import { BEST_DEFENCE, MATE_MARK, Meters, spokenMeters } from './OpportunityMeters';
 import { DOUBT_TIPS, DoubtMark, OnceMark, playedText, spokenPlayed } from './PlayedCount';
 import { PointingArea } from './PointingArea';
@@ -358,6 +358,7 @@ export function GuideTitle({
 }: {
   readonly guide: Pick<Guide, 'name' | 'entering'>;
   readonly spoken?: readonly string[];
+  /** Each no wider than a `ModelMark`. */
   readonly marks?: readonly ReactNode[];
 }) {
   const name = guideName(guide);
@@ -368,7 +369,7 @@ export function GuideTitle({
         accessibilityRole="header"
         accessibilityLabel={['Opportunity', name, ...spoken].join(', ')}
       >
-        <Eyebrow numberOfLines={1} style={{ paddingRight: marks.length * MARK_ROOM }}>
+        <Eyebrow numberOfLines={1} style={{ paddingRight: marks.length * MODEL_MARK_WIDTH }}>
           Opportunity
         </Eyebrow>
         {/* A name of a few words wraps rather than cut off beside the meters. */}
@@ -880,8 +881,6 @@ export const spokenCause = ({ before, cause }: GuideOutline) =>
     .join(', ');
 
 const ROW_PAD = 7;
-/** What a mark takes on the title's first line: the widest, `ModelMark`, with its padding. */
-const MARK_ROOM = 22;
 
 /** A row's moves, set in the move font, shrinking to an ellipsis. */
 const moveText = { minWidth: 0, fontFamily: fonts.mono };

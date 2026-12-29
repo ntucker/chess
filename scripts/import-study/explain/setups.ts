@@ -125,9 +125,10 @@ export async function explainSetups(
     // the name and idea are judged apart, both about this one set-up.
     const before = first.get(item.id);
     const after = results.get(item.id);
-    const { name, writer } = { ...(after?.name ? after : before) };
+    const namer = [after, before].find((answer) => answer?.name);
+    const name = namer?.name;
     const idea = after?.idea ?? before?.idea;
-    const namedBy = name && !(idea && sameWriter(idea, writer)) ? writer : undefined;
+    const namedBy = namer && !(idea && sameWriter(idea, namer.writer)) ? namer.writer : undefined;
     if (name) named++;
     if (idea) explained++;
     if (!name && !idea) unanswered++;
@@ -150,8 +151,8 @@ export async function explainSetups(
 }
 
 /** Whether `writer` wrote `note`. */
-const sameWriter = (note: Note, writer?: AiWriter) =>
-  note.model === writer?.model && note.effort === writer?.effort;
+const sameWriter = (note: Note, writer: AiWriter) =>
+  note.model === writer.model && note.effort === writer.effort;
 
 /** `answer` for the set-up `item`, credited to `writer`: its name and note where they pass. */
 export function judgedSetup(answer: SetupAnswer, item: SetupItem, writer: AiWriter): NamedSetup {

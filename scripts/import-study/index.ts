@@ -246,7 +246,7 @@ async function main() {
   if (first === '--ideas') {
     const [file] = readCommand({ usage: USAGE, names: 1, flags: {} }, rest).names;
     if (!file) throw new UsageError(USAGE);
-    // Claude is the backup for when Codex fails, not for a machine where it was never set up.
+    // Throws where Codex isn't set up: Claude is only the backup for when it fails.
     cloudEnvironment();
     const read = readLessonFile(file);
     if (!read.popularity)
