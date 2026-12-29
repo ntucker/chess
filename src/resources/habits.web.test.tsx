@@ -130,6 +130,36 @@ it('gives a list every move, the same the opponent plays first', async () => {
   expect(listed.find((guessed) => guessed)).toEqual({ rating: 1500, guesses: [] });
 });
 
+it('gives a list guesses once half of their positions are read, then only when all are', async () => {
+  asked = { line: uciLine('Nf3'), wanted: true };
+  const expects = mockExpects.getMockImplementation()!;
+  // Their games take a while, and the list's own position doesn't.
+  mockExpects.mockImplementation(async (rating, line) => {
+    if (line.join() !== asked.line.join()) await new Promise((resolve) => setTimeout(resolve, 1));
+    return expects(rating, line);
+  });
+  const longer = profileOf(
+    ...FIRST.slice(2).flatMap((san) =>
+      ['h3', 'h4', 'Nh3', 'g4', 'b4'].map((second) =>
+        game('black', san, 'b5', second, 'Bb7', 'Na3', 'a6'),
+      ),
+    ),
+  );
+  await load(longer);
+  while (Object.keys(kept()!.readings).length < 110) await settled();
+  mockExpects.mockImplementation(expects);
+  const shown = new Set(listed.flatMap((each) => (each?.guesses.length ? [each.guesses] : [])));
+  const asks = mockExpects.mock.calls.findIndex(([, line]) => line.join() === asked.line.join());
+  expect(asks).toBeGreaterThanOrEqual(50);
+  expect(shown.size).toBe(2);
+  // The last is what a list that starts now shows.
+  const last = listed.at(-1);
+  await act(async () => root.unmount());
+  root = createRoot(document.createElement('div'));
+  await load(longer);
+  expect(listed.at(-1)).toEqual(last);
+});
+
 it('gives a list no guesses where Maia fails', async () => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
   await load(NED);
