@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { INITIAL_FEN } from 'chessops/fen';
 
-import { sanToUci } from '@/game/replay';
+import { positionKey, sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
 import { LIMITS } from './limits';
@@ -12,6 +12,7 @@ import {
   legalChild,
   maiaReplies,
   type Node,
+  openingAt,
   reachOf,
   repliesAt,
   repliesFrom,
@@ -45,6 +46,26 @@ describe('repliesFrom', () => {
     expect(() => repliesFrom('not a key', { counts: { e2e4: 30 }, total: 30 })).toThrow(
       'Not a position key',
     );
+  });
+});
+
+describe('openingAt', () => {
+  it('plays each move from the last opening once, and changes no position it gave', () => {
+    const opening = openingAt(INITIAL_FEN, ['e2e4']);
+    const { key, pos } = legalChild(opening, 'e7e5', 1);
+    legalChild(legalChild(opening, 'e7e5', 1), 'g1f3', 1);
+    expect(legalChild(openingAt(INITIAL_FEN, ['e2e4']), 'e7e5', 0.5)).toMatchObject({ key });
+    expect(legalChild(openingAt(INITIAL_FEN, ['e2e4']), 'e7e5', 0.5).pos).toBe(pos);
+    expect(positionKey(pos)).toBe(key);
+  });
+
+  it('throws on an illegal line or move every time, and still opens elsewhere', () => {
+    const opening = openingAt(INITIAL_FEN, []);
+    for (let time = 0; time < 2; time++) {
+      expect(() => openingAt(INITIAL_FEN, ['e2e5'])).toThrow("isn't legal");
+      expect(() => legalChild(opening, 'e2e5', 1)).toThrow('is illegal');
+    }
+    expect(openingAt(INITIAL_FEN, ['d2d4']).line).toEqual(['d2d4']);
   });
 });
 

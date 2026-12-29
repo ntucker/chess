@@ -8,6 +8,7 @@ import { parseUci } from 'chessops/util';
 import { type MoveLoss, moveLoss } from '@/analysis/quality';
 import { type Analysis, type FinalAnalysis, isFinal } from '@/evaluation/evaluation';
 import {
+  afterMove,
   type Color,
   gameResult,
   parsePosition,
@@ -16,6 +17,7 @@ import {
   recordedMove,
 } from '@/game/replay';
 import { groupBy } from '@/group';
+import { cached, remember } from '@/lesson/cache';
 import { circlesFrom } from '@/lesson/circles';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { LikeliestFirst } from '@/lesson/likeliestFirst';
@@ -23,7 +25,7 @@ import { reachable } from '@/lesson/reachable';
 import { moveShare, playedOnce, thinBy } from '@/lesson/share';
 import { maiaForBand, type MaiaRating } from '@/maia/ratings';
 import { gamesIn, type PlayedMove } from '@/profile/moves';
-import type { PersonId } from '@/profile/person';
+import type { PersonChoice } from '@/profile/person';
 
 import { flowsInto } from './flows';
 import type { Limits } from './limits';
@@ -70,8 +72,8 @@ export type LevelSource =
   | { readonly from: 'lichess'; readonly band: number }
   | { readonly from: 'maia'; readonly rating: MaiaRating };
 
-/** One person's own games, and Maia's estimate at `rating`, their level, where they have none. */
-interface PersonSource extends PersonId {
+/** One person's own games, those that count, and Maia's estimate at `rating`, their level, where they have none. */
+interface PersonSource extends PersonChoice {
   readonly from: 'person';
   readonly rating: MaiaRating;
 }
@@ -121,6 +123,12 @@ export interface Answers {
    */
   patricia?(spot: Spot, ranks: number): Analysis | undefined;
   /**
+   * Stockfish's analysis of the position's piece sacrifices alone, ranking
+   * the best `ranks`: the deepest the host has. No line where there are none
+   * (`sacrificesOnly`). A walk asks a host without it for none.
+   */
+  sacrifices?(spot: Spot, ranks: number): Analysis | undefined;
+  /**
    * A lesson's moves here, chosen and ordered by the guide's rule (`guideOrder`
    * in src/lesson/mistakes.ts: the opponent's most played first, the
    * learner's in the file's order), where the host has some. The finder
@@ -133,11 +141,12 @@ export interface Answers {
 /**
  * An answer the finder needs: a position's replies, Stockfish's sketch (a
  * search that reached `SKETCH_DEPTH`, `src/evaluation/evaluation.ts`) or full
- * search (a final analysis), or Patricia's final analysis; a search ranking
- * at least `ranks` moves where it says (`Answers.analysis`).
+ * search (a final analysis), Patricia's final analysis, or Stockfish's of
+ * the sacrifices alone; a search ranking at least `ranks` moves where it says
+ * (`Answers.analysis`).
  */
 export interface Request {
-  readonly kind: 'replies' | 'estimate' | 'sketch' | 'full' | 'patricia';
+  readonly kind: 'replies' | 'estimate' | 'sketch' | 'full' | 'patricia' | 'sacrifices';
   readonly spot: Spot;
   readonly ranks?: number;
 }
@@ -148,6 +157,7 @@ export const isRepliesRequest = (kind: Request['kind']): kind is 'replies' | 'es
 
 /** A position the walk reached, and the share of games that reach it by the move order the walk took (finds report `reachOf`). */
 export interface Node extends Spot {
+  /** Shared by every walk that comes here (`playedFrom`), so clone it to play on it (`afterMove`). */
   readonly pos: Chess;
   readonly reach: number;
 }
@@ -207,12 +217,27 @@ export function punishingLoss(
  * the walk never reads.
  */
 function child(node: Node, uci: Uci, reach: number): Node | undefined {
-  const move = parseUci(uci);
-  if (!move || !node.pos.isLegal(move)) return undefined;
-  const pos = node.pos.clone();
-  pos.play(move);
-  return { pos, key: positionKey(pos), line: [...node.line, uci], reach };
+  const after = positionAfter(node.pos, uci);
+  return after && { ...after, line: [...node.line, uci], reach };
 }
+
+type Position = Pick<Node, 'pos' | 'key'>;
+
+/**
+ * The positions played on from each position, which no walk changes: a walk
+ * plays the same moves again at every step that reads them, a set-up
+ * estimate walks twice (`estimateSetups`), and a host walks again after every
+ * answer, from the same `lastOpening`. They go when that does.
+ */
+const playedFrom = new WeakMap<Chess, Map<string, Position | undefined>>();
+
+const positionAfter = (from: Chess, uci: Uci) =>
+  cached(playedFrom, from, uci, (): Position | undefined => {
+    const move = parseUci(uci);
+    if (!move || !from.isLegal(move)) return undefined;
+    const pos = afterMove(from, move);
+    return { pos, key: positionKey(pos) };
+  });
 
 /**
  * The node a move the finder has chosen to play leads to. Every source of one
@@ -246,11 +271,17 @@ export function walkTo(start: string, line: readonly Uci[]): Node | undefined {
   return node;
 }
 
+/** The last opening asked for, kept so that the next walk from it finds the positions played from it (`playedFrom`). */
+const lastOpening = new Map<string, Node>();
+
 /** Where a finder opens: the node `line` reaches from `start` (`walkTo`), which must be legal. */
 export function openingAt(start: string, line: readonly Uci[]): Node {
-  const opening = walkTo(start, line);
-  if (!opening) throw new Error(`The start line isn't legal: ${start} ${line.join(' ')}`);
-  return opening;
+  const from = `${start} ${line.join(' ')}`;
+  return remember(lastOpening, from, 1, () => {
+    const opening = walkTo(start, line);
+    if (!opening) throw new Error(`The start line isn't legal: ${from}`);
+    return opening;
+  });
 }
 
 /**

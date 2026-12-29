@@ -8,6 +8,7 @@ import { chanceText, shareText } from '@/analysis/quality';
 import { sourceShares } from '@/opportunity/saved';
 import type { LiveShares } from '@/opportunity/walk';
 import { type Guess, isTheirOwn } from '@/profile/habits';
+import { gameNoun } from '@/profile/person';
 import { plural } from '@/words';
 
 import { shownRows } from './guidance';
@@ -90,15 +91,16 @@ export function rowShares({
 /** Each of `rows` with the games `theirs` have of its move: all they played are candidates, so any other row has none. */
 function theirShares(
   rows: readonly Candidate[],
-  { name, games: ofGames, rated, level }: TheirGames,
+  { name, speed, games: ofGames, rated, level }: TheirGames,
 ) {
+  const noun = gameNoun({ speed });
   const shown = rows.map((candidate) => {
     // A row they are counted in holds their share, so its level's is only `atLevel`.
     const [share, atLevel] =
       candidate.theirGames === undefined
         ? [0, liveShare(candidate.move.uci, level)]
         : [candidate.share, candidate.atLevel];
-    const played = gameCountText({ games: candidate.theirGames ?? 0, of: ofGames });
+    const played = gameCountText({ games: candidate.theirGames ?? 0, of: ofGames }, noun);
     return {
       candidate,
       share,
@@ -109,12 +111,12 @@ function theirShares(
   });
   return {
     rows: shown,
-    headingTip: `How often ${name} played each move, in ${theirGamesText(ofGames)} from here. The ticks: how often players at their level do.`,
+    headingTip: `How often ${name} played each move, in ${theirGamesText(ofGames, noun)} from here. The ticks: how often players at their level do.`,
   };
 }
 
 /** Each of `rows` with how likely the person is to play its move, which every legal move has once the guesses are in. */
-function guessedShares(rows: readonly Candidate[], { name, guesses, rated }: TheirGuesses) {
+function guessedShares(rows: readonly Candidate[], { name, speed, guesses, rated }: TheirGuesses) {
   const shown = rows.map((candidate) => {
     const guess = guesses.find(({ uci }) => uci === candidate.move.uci);
     if (!guess) return { candidate, shareTip: undefined };
@@ -131,7 +133,7 @@ function guessedShares(rows: readonly Candidate[], { name, guesses, rated }: The
   });
   return {
     rows: shown,
-    headingTip: `${name} has no game from here. The bars guess how likely each move is, from what ${name} played in similar positions. The ticks: how often players at their level play it, as Maia estimates.`,
+    headingTip: `${name} has no ${gameNoun({ speed })} from here. The bars guess how likely each move is, from what ${name} played in similar positions. The ticks: how often players at their level play it, as Maia estimates.`,
   };
 }
 

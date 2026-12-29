@@ -1014,3 +1014,121 @@ describe("Patricia's candidates at the board", () => {
     expect(estimate(deepening).setups).toEqual([]);
   });
 });
+
+describe('the best sacrifices as candidates', () => {
+  const NO_SACRIFICE: Analysis = { lines: [], depth: 0, final: true };
+  // The position after 5.d3 again, one of ours past the board: Stockfish lists 5...Be7 alone.
+  const OURS = `${OPENING} d3`;
+  const spot = { line: at(OURS).line, key: at(OURS).key };
+  const onlyBe7 = search(OURS, [['Be7', 0.6]], true);
+  /** `known` with `found` the search of the sacrifices there, and none elsewhere. */
+  const answers = (found?: Analysis): Answers => ({
+    ...known,
+    analysis: (asked) => (asked.key === spot.key ? onlyBe7 : known.analysis(asked)),
+    sacrifices: ({ key }) => (key === spot.key ? found : NO_SACRIFICE),
+  });
+  const estimate = (from: Answers, sacrifices = 2, sketches = Infinity) =>
+    estimateSetups({
+      start: START,
+      line: at(OPENING).line,
+      side: 'black',
+      answers: from,
+      limits: { sacrifices, sketches },
+    });
+  const names = (score: number, final = true) => search(OURS, [['Bc5', score]], final);
+
+  it("tries one Stockfish's top moves leave out, past the board too, judged by a sketch after it", () => {
+    expect(estimate(answers(search(OURS, [], true))).setups).toEqual([]);
+    const { setups, requests } = estimate(answers(names(0.65)));
+    expect(requests).toEqual([]);
+    expect(setups.map(({ line }) => line)).toEqual([at(`${OURS} Bc5`).line.slice(-2)]);
+    // The sketch after it says what it gives away, not the search that named it (0.65).
+    expect(setups[0].entering).toBe(0);
+  });
+
+  it('asks for them only where its side moves, once that position is sketched, and waits for the search to be final', () => {
+    const asked = (from: Answers) =>
+      estimate(from).requests.filter(({ kind }) => kind === 'sacrifices');
+    const request = { kind: 'sacrifices', spot, ranks: 2 };
+    expect(asked(answers())).toEqual([request]);
+    expect(asked(answers(names(0.65, false)))).toEqual([request]);
+    expect(asked({ ...answers(), analysis: () => undefined })).toEqual([]);
+    expect(estimate(answers(), 0).requests).toEqual([]);
+  });
+
+  it('takes no place in the budget from the rest', () => {
+    // Stockfish lists 5...Bc5, a set-up; 5...Nxe4 gives up the knight, and its sketch comes before 5...Bc5's lines.
+    const run = (sacrifices: number, sketches: number) => {
+      const read = new Set<string>();
+      const from: Answers = {
+        ...known,
+        analysis: (asked) => {
+          read.add(asked.key);
+          return known.analysis(asked);
+        },
+        sacrifices: ({ key }) =>
+          key === spot.key ? search(OURS, [['Nxe4', 0.6]], true) : NO_SACRIFICE,
+      };
+      return { ...estimate(from, sacrifices, sketches), read: [...read] };
+    };
+    const rows: number[] = [];
+    for (const sketches of [1, 2, 3, 4, 5, 6, 8]) {
+      const without = run(0, sketches);
+      const tried = run(2, sketches);
+      expect(tried.read).toEqual(expect.arrayContaining(without.read));
+      for (const { line, score } of without.setups) {
+        expect(tried.setups.find((kept) => `${kept.line}` === `${line}`)?.score).toBe(score);
+      }
+      rows.push(without.setups.length);
+    }
+    expect(Math.max(...rows)).toBeGreaterThan(0);
+    // The sacrifice is searched beside the rest.
+    expect(run(2, 8).read).toContain(at(`${OURS} Nxe4`).key);
+  });
+
+  it('asks by each line the two walks reach a position by', () => {
+    // 3.Bc4 and 4.Nxe5 meet 3.Nxe5 and 4.Bc4, the likelier way, which only the sacrifices open.
+    const board = 'e4 e5 Nf3 Nc6';
+    const [usual, sacrificed] = [`${board} Bc4 a6 Nxe5`, `${board} Nxe5 a6 Bc4`];
+    const { games, lines, answers: from } = answering();
+    lines(board, [['Bc4', 0.55]]);
+    games(`${board} Bc4`, { a6: 200, h6: 800 });
+    lines(`${board} Bc4 a6`, [['Nxe5', 0.55]]);
+    lines(`${board} Nxe5`, [['a6', 0.4]]);
+    games(`${board} Nxe5`, { a6: 600, h6: 400 });
+    lines(`${board} Nxe5 a6`, [['Bc4', 0.55]]);
+    const meets = at(usual).key;
+    const { requests } = estimateSetups({
+      start: START,
+      line: at(board).line,
+      side: 'white',
+      answers: {
+        ...from,
+        analysis: (asked) => (asked.key === meets ? undefined : from.analysis(asked)),
+        sacrifices: ({ key }) =>
+          key === at(board).key ? search(board, [['Nxe5', 0.4]], true) : NO_SACRIFICE,
+      },
+      limits: { sacrifices: 2 },
+    });
+    expect(at(sacrificed).key).toBe(meets);
+    expect(requests.map(({ kind, spot }) => [kind, spot.line])).toEqual([
+      ['sketch', at(sacrificed).line],
+      ['sketch', at(usual).line],
+    ]);
+  });
+
+  it('sketches none that gives away too much', () => {
+    // 5...Bc5 leaving Black 25%: under the gambit floor.
+    const read = new Set<string>();
+    const from = answers(names(0.75));
+    estimate({
+      ...from,
+      analysis: (asked) => {
+        read.add(asked.key);
+        return from.analysis(asked);
+      },
+    });
+    expect(read).toContain(spot.key);
+    expect(read).not.toContain(at(`${OURS} Bc5`).key);
+  });
+});

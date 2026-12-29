@@ -100,9 +100,15 @@ export function positionCommand(line: readonly string[]): string {
   return line.length ? `position startpos moves ${line.join(' ')}` : 'position startpos';
 }
 
-/** The command that searches `nodes` positions, from `only` those first moves where given. */
-export const goCommand = (nodes: number, only?: readonly string[]) =>
-  `go nodes ${nodes}${only ? ` searchmoves ${only.join(' ')}` : ''}`;
+/** The command that searches `nodes` positions, or to `depth` where that comes sooner, from `only` those first moves where given. */
+export const goCommand = (nodes: number, only?: readonly string[], depth?: number) =>
+  // UCI reads every word after `searchmoves` as a move, so it goes last.
+  [
+    'go nodes',
+    nodes,
+    ...(depth ? ['depth', depth] : []),
+    ...(only ? ['searchmoves', ...only] : []),
+  ].join(' ');
 
 /**
  * `score` as an evaluation from White's side, for the position after `plies`

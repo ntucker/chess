@@ -54,6 +54,7 @@ import type { LineReply, OurTurn } from '@/opportunity/lines';
 import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
+import type { PersonChoice } from '@/profile/person';
 import { game, NED, profileOf } from '@/profile/profile.fixture';
 import { newProfile, type ProfileGames, type ProfileId } from '@/profile/profile';
 import { addMark } from '@/resources/progress';
@@ -114,7 +115,7 @@ const mockFetch = jest.fn(async (..._args: unknown[]) => {});
 let mockSignedIn = false;
 let mockSaved: SavedSetups | undefined;
 // The one person whose games the device has (`getPerson`): nobody unless a test plays against one (`playAgainst`).
-let mockPerson: ProfileGames | undefined;
+let mockPerson: (ProfileGames & Pick<PersonChoice, 'speed'>) | undefined;
 // The learner's marks (`getProgress`), which `addMark` adds to in the test that plays for them.
 let mockProgress: SavedProgress = {};
 jest.mock('@data-client/react', () => ({
@@ -123,20 +124,24 @@ jest.mock('@data-client/react', () => ({
   useDLE: (endpoint: { name: string }, args?: unknown) => {
     if (endpoint.name === 'getSavedSetups') return { data: { lessons: mockSaved } };
     if (endpoint.name === 'getLesson') return mockHome(args as LessonId | null);
-    if (endpoint.name === 'getPerson') {
-      const asked = args as ProfileId | null;
-      const { isPerson } = jest.requireActual<typeof SettingsModule>('@/settings/settings');
-      const isMet = asked && mockPerson && isPerson(asked)(mockPerson);
-      return { data: isMet ? { ...mockPerson, accounts: [mockPerson] } : undefined };
-    }
+    if (endpoint.name === 'getPerson') return { data: mockMet(args as ProfileId | null) };
     if (endpoint.name === 'getLessons')
       return { data: args ? mockBeside(args as LessonId[]) : undefined };
     return { data: mockSignedIn };
   },
+  // The one derived view read here: the person's games that count (`usePlayedPerson`).
+  useQuery: (query: { process: (data: object, args: unknown) => unknown }, id: ProfileId | null) =>
+    id ? query.process({ person: mockMet(id) }, id) : undefined,
 }));
 // The other guides' lessons at the board's position (`getLessons`): never loaded, unless a test
 // says.
 const mockBeside = jest.fn((_ids: readonly LessonId[]): readonly Lesson[] | undefined => undefined);
+/** `mockPerson`, if `asked` is them. */
+const mockMet = (asked: ProfileId | null) => {
+  const { isPerson } = jest.requireActual<typeof SettingsModule>('@/settings/settings');
+  const isMet = asked && mockPerson && isPerson(asked)(mockPerson);
+  return isMet ? { ...mockPerson, accounts: [mockPerson] } : undefined;
+};
 // The lesson an opened set-up was saved or found in (`getLesson`): a sample's, loaded, unless a test says.
 type Home = { readonly data?: Lesson; readonly loading: boolean };
 let mockHome: (id: LessonId | null) => Home;
@@ -150,9 +155,9 @@ beforeEach(() => {
 const mockSettings = { ...DEFAULT_SETTINGS, auto: false };
 jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider(() => mockSettings));
 /** Picks `person`, whose games the device has, as who the learner plays against. */
-const playAgainst = (person: ProfileGames) => {
+const playAgainst = (person: NonNullable<typeof mockPerson>) => {
   mockPerson = person;
-  mockSettings.profile = { site: person.site, name: person.name };
+  mockSettings.profile = { site: person.site, name: person.name, speed: person.speed };
 };
 
 const CARO_KANN = FIXTURE_LESSONS['caro-kann'] as Lesson;
@@ -895,18 +900,27 @@ describe('useLessonScreen', () => {
     it('names whose replies its guide lists: who it was saved against, not who is played now', async () => {
       const named = async (source: ReplySource) => {
         await open({ ...SEED, source, measured: true });
-        return shown().opportunities!.opened!.person;
+        return shown().opportunities!.opened!.person?.name;
       };
       expect(await named(NED)).toBe('Ned');
       playAgainst(newProfile({ site: 'lichess', name: 'Ann' }));
       expect(await named(NED)).toBe('Ned');
+      // The same person too, by the games it was measured with.
+      playAgainst({ ...newProfile(NED), speed: 'blitz' });
+      await mount(
+        <Screen picked={GUIDED} start={uciLine(...BC5)} opportunity={keyAfter(...BC5)} />,
+      );
+      expect(shown().opportunities!.opened!.person).toMatchObject({ name: 'Ned', speed: 'blitz' });
+      await named({ ...NED, speed: 'rapid' });
+      expect(shown().opportunities!.opened!.person).toMatchObject({ name: 'Ned', speed: 'rapid' });
+      playAgainst(newProfile({ site: 'lichess', name: 'Ann' }));
       expect(await named({ from: 'maia', rating: 1500 })).toBeUndefined();
       expect(await named({ from: 'lichess', band: 1400 })).toBeUndefined();
       // A lesson's own counts the games of who is played now.
       await mount(
         <Screen picked={GUIDED} start={uciLine(...BC5)} opportunity={keyAfter(...BC5)} />,
       );
-      expect(shown().opportunities!.opened!.person).toBe('Ann');
+      expect(shown().opportunities!.opened!.person?.name).toBe('Ann');
     });
 
     it('asks no measure once measured', async () => {

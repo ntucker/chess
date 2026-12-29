@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 
 import { useLevelShares } from '@/lichess/useLevelShares';
-import type { PersonGames } from '@/profile/person';
+import type { PlayedPerson } from '@/profile/person';
 import { useGuesses } from '@/resources/habits';
 
 import type { Uci } from './lesson';
@@ -24,7 +24,7 @@ export function useAgainstPerson<View extends LessonView | undefined>(
     profile,
     listed,
   }: Pick<LessonViewInput, 'opponent'> & {
-    readonly profile: PersonGames | undefined;
+    readonly profile: PlayedPerson | undefined;
     readonly listed: boolean;
   },
 ): View | LessonView {
@@ -36,7 +36,7 @@ export function useAgainstPerson<View extends LessonView | undefined>(
   // opportunities' moves join the list later, and compare too.
   const level = useLevelShares(line, opponent, listed && !!counted?.theirs);
   const guessed = useGuesses(
-    profile,
+    profile?.whole,
     line,
     listed && !!counted && !counted.learnerToMove && !counted.theirs,
   );

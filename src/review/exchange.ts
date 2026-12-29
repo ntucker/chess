@@ -7,12 +7,21 @@
  * Captures are the legal ones, so a pinned piece doesn't capture and a king
  * never takes a defended piece. Brilliant and Great read this (`refine.ts`).
  */
-import type { Chess } from 'chessops/chess';
+import { Chess } from 'chessops/chess';
 import type { NormalMove, Role, Square } from 'chessops/types';
 import { SquareSet } from 'chessops/squareSet';
+import { makeUci } from 'chessops/util';
 
 import { VALUES } from '@/game/material';
-import { afterMove, opposite, takenRole, withTurn } from '@/game/replay';
+import {
+  afterMove,
+  legalMoves,
+  opposite,
+  playUnchecked,
+  recordedMove,
+  takenRole,
+  withTurn,
+} from '@/game/replay';
 
 /** A piece's value in pawns (`VALUES`); the king is never taken. */
 const value = (role: Role) => (role === 'king' ? 0 : VALUES[role]);
@@ -56,6 +65,17 @@ export function materialGivenUp(before: Chess, move: NormalMove): number {
     given = Math.max(given, now - atStake(before, stood));
   }
   return Math.max(0, given - moveGain(before, move));
+}
+
+/** Whether `move`, legal in `before`, sacrifices a piece: it gives up material (`materialGivenUp`). */
+export const isSacrifice = (before: Chess, move: NormalMove) => materialGivenUp(before, move) > 0;
+
+/** The legal moves in the position after `line`, itself legal, that sacrifice a piece, as a line records them. */
+export function sacrificesAfter(line: readonly string[]): string[] {
+  const pos = playUnchecked(Chess.default(), ...line);
+  return legalMoves(pos)
+    .filter((move) => isSacrifice(pos, move))
+    .map((move) => recordedMove(pos, makeUci(move))!);
 }
 
 /**

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 
 import type { GameOpponent, GameState } from '@/game/game';
 import { leastMet, profileOpponent } from '@/profile/opponent';
-import type { PersonGames } from '@/profile/person';
+import type { PlayedPerson } from '@/profile/person';
 import type { MarkedPositions } from '@/progress/progress';
 import { habitGuesses } from '@/resources/habits';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
@@ -48,7 +48,7 @@ export function useLessonOpponent({
   readonly marks: MarkedPositions;
   readonly acts: Acts | undefined;
   /** The person who replies, where the guide's own moves aren't what the board is for. */
-  readonly replier: PersonGames | undefined;
+  readonly replier: PlayedPerson | undefined;
   /** Whether anybody may reply: not from the end of an imported game. */
   readonly replies: boolean;
 }): GameOpponent | undefined {
@@ -68,7 +68,7 @@ export function useLessonOpponent({
   const engine = gameOpponent(ctrl, opponent);
   if (replier) {
     const pick = mode.mode === 'practice' ? pickFor(replier) : undefined;
-    return profileOpponent(replier, habitGuesses(ctrl, replier), engine, pick);
+    return profileOpponent(replier, habitGuesses(ctrl, replier.whole), engine, pick);
   }
   const steered = steering(guides.path.side, marks, mode, walk);
   return lessonOpponent(guides, opponent, engine, steered ?? payoff);
