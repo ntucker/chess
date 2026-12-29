@@ -103,6 +103,26 @@ export function finalAnalysis(watch: (watcher: Watcher) => unknown): Promise<Fin
 }
 
 /**
+ * Tells `watcher` the final analysis a watch that searches nothing answers
+ * with, once `answer` settles and never before the caller has the function
+ * this returns, which stops watching.
+ */
+export function watchAnswer(answer: Promise<FinalAnalysis>, watcher: Watcher): () => void {
+  let watching = true;
+  answer.then(
+    (analysis) => {
+      if (watching) watcher.update(analysis);
+    },
+    (error: Error) => {
+      if (watching) watcher.fail(error);
+    },
+  );
+  return () => {
+    watching = false;
+  };
+}
+
+/**
  * `side`'s expected score (0 to 1) in a position scored `evaluation`, which
  * is White's. Not for a difference of two scores near a limit: `1 - score`
  * rounds, so move labels negate instead (`forSide`).

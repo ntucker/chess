@@ -16,8 +16,6 @@ import { legalChild, type Node } from './walk';
 export interface Candidate {
   readonly uci: Uci;
   readonly cost: number;
-  /** A sacrifice no other search named (`Node.pastSacrifice`). */
-  readonly pastSacrifice?: boolean;
 }
 
 /**
@@ -32,15 +30,10 @@ export function ourCandidates(
 ): Candidate[] {
   const analysis = context.sketch(node);
   if (!analysis) return [];
-  const added = bestSacrifices(node, context).filter((uci) => !others.includes(uci));
-  const pastSacrifice = true;
+  const tried = [...new Set([...others, ...bestSacrifices(node, context)])];
   return [
     ...topCandidates(node, analysis, context),
-    ...otherCandidates(node, analysis, others, context),
-    ...otherCandidates({ ...node, pastSacrifice }, analysis, added, context).map((candidate) => ({
-      ...candidate,
-      pastSacrifice,
-    })),
+    ...otherCandidates(node, analysis, tried, context),
   ];
 }
 

@@ -1026,13 +1026,13 @@ describe('the best sacrifices as candidates', () => {
     analysis: (asked) => (asked.key === spot.key ? onlyBe7 : known.analysis(asked)),
     sacrifices: ({ key }) => (key === spot.key ? found : { lines: [], depth: 0, final: true }),
   });
-  const estimate = (from: Answers, sacrifices = 2) =>
+  const estimate = (from: Answers, sacrifices = 2, sketches = Infinity) =>
     estimateSetups({
       start: START,
       line: at(OPENING).line,
       side: 'black',
       answers: from,
-      limits: { sacrifices },
+      limits: { sacrifices, sketches },
     });
   const names = (score: number, final = true) => search(OURS, [['Bc5', score]], final);
 
@@ -1055,34 +1055,22 @@ describe('the best sacrifices as candidates', () => {
     expect(estimate(answers(), 0).requests).toEqual([]);
   });
 
-  it('takes nothing from the budget of the rest, and as much again at most', () => {
-    const run = (sacrifices: number, sketches: number, found: Analysis) => {
-      const read = { usual: new Set<string>(), past: new Set<string>() };
-      const from = answers(found);
-      const past = at(`${OURS} Bc5`).line;
-      const result = estimateSetups({
-        start: START,
-        line: at(OPENING).line,
-        side: 'black',
-        answers: {
-          ...from,
-          analysis: (asked) => {
-            const isPast = past.every((uci, ply) => asked.line[ply] === uci);
-            read[isPast ? 'past' : 'usual'].add(asked.key);
-            return from.analysis(asked);
-          },
-        },
-        limits: { sacrifices, sketches },
-      });
-      return { ...result, read };
+  it('takes no place in the budget from the rest', () => {
+    const from = answers(names(0.65));
+    const run = (sacrifices: number, sketches: number) => {
+      const read = new Set<string>();
+      const analysis: Answers['analysis'] = (asked) => {
+        read.add(asked.key);
+        return from.analysis(asked);
+      };
+      return { ...estimate({ ...from, analysis }, sacrifices, sketches), read: [...read] };
     };
     for (const sketches of [1, 2, 3, 4, 5, 6, 8]) {
-      const without = run(0, sketches, names(0.65));
-      const tried = run(2, sketches, names(0.65));
-      expect(tried.read.usual).toEqual(without.read.usual);
-      expect(tried.read.past.size).toBeLessThanOrEqual(sketches);
-      const lines = tried.setups.map(({ line }) => line);
-      for (const { line } of without.setups) expect(lines).toContainEqual(line);
+      const without = run(0, sketches);
+      const tried = run(2, sketches);
+      expect(tried.read).toEqual(expect.arrayContaining(without.read));
+      expect(tried.setups).toEqual(expect.arrayContaining([...without.setups]));
+      expect(tried.requests).toEqual([]);
     }
   });
 

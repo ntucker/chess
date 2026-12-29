@@ -280,9 +280,7 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   }, [ask, ctrl, state, walk]);
 
   const asking = worked?.asking ?? NO_REQUESTS;
-  const stockfish = asking.find(
-    ({ kind }) => kind === 'sketch' || kind === 'full' || kind === 'sacrifices',
-  );
+  const stockfish = asking.find(({ kind }) => !isRepliesRequest(kind) && kind !== 'patricia');
   const patricia = asking.find(({ kind }) => kind === 'patricia');
   useNeedsStockfish(stockfish !== undefined);
   useNeedsPatricia(patricia !== undefined);

@@ -3,6 +3,7 @@ import {
   type AnalysisLine,
   finalAnalysis,
   type FinalAnalysis,
+  watchAnswer,
   type Watcher,
 } from '@/evaluation/evaluation';
 import { legalMoveCount } from '@/game/replay';
@@ -114,8 +115,8 @@ export interface WatchOptions {
    * one of them unless `ranks` says how many: a separate search of the same
    * position too. Each must be legal there, since the engine skips one that
    * isn't and the search then never prints a whole depth. Where there are
-   * none, the watcher is told so without a search, a final analysis with no
-   * line: the engine would look at every move.
+   * none, the engine would look at every move, so the watcher is told a final
+   * analysis with no line instead, and the running search goes on.
    */
   readonly only?: readonly string[];
 }
@@ -177,19 +178,8 @@ const analysisLine =
     evaluation: evaluationFromScore(score, line.length),
   });
 
-/**
- * Tells `watcher` that a search of no moves found none, once the caller has
- * the function this returns, which stops it.
- */
-function tellNone(watcher: Watcher): () => void {
-  let watching = true;
-  queueMicrotask(() => {
-    if (watching) watcher.update({ lines: [], depth: 0, final: true });
-  });
-  return () => {
-    watching = false;
-  };
-}
+/** What a search of no moves finds (`WatchOptions.only`). */
+const NONE_FOUND = { lines: [], depth: 0, final: true } as const;
 
 /**
  * One UCI engine as the app sees it: the host that runs it attaches it, and
@@ -294,7 +284,7 @@ export function createUciEngine(
 
   function watch(line: readonly string[], watcher: Watcher, options?: WatchOptions): () => void {
     const { nodes, depth, only } = options ?? {};
-    if (only && !only.length) return tellNone(watcher);
+    if (only && !only.length) return watchAnswer(Promise.resolve(NONE_FOUND), watcher);
     // Unless told how many, it ranks every one of the moves alone, so each has a line to be judged by.
     const ranks = options?.ranks ?? only?.length;
     const key = [

@@ -157,8 +157,6 @@ export const isRepliesRequest = (kind: Request['kind']): kind is 'replies' | 'es
 export interface Node extends Spot {
   readonly pos: Chess;
   readonly reach: number;
-  /** The walk came to it through a sacrifice that only `Limits.sacrifices` made a candidate, or tries one there. */
-  readonly pastSacrifice?: boolean;
 }
 
 /** The requests a run makes, each once: `ask` adds one unless it was asked already. */
@@ -220,13 +218,7 @@ function child(node: Node, uci: Uci, reach: number): Node | undefined {
   if (!move || !node.pos.isLegal(move)) return undefined;
   const pos = node.pos.clone();
   pos.play(move);
-  return {
-    pos,
-    key: positionKey(pos),
-    line: [...node.line, uci],
-    reach,
-    pastSacrifice: node.pastSacrifice,
-  };
+  return { pos, key: positionKey(pos), line: [...node.line, uci], reach };
 }
 
 /**
@@ -422,11 +414,10 @@ export class Walk implements Iterable<Node> {
   /**
    * Plays the punishing side's `uci` at `node` and walks on from it, `guided`
    * where it is the guide's move (`Move.guided`). The position it returns is
-   * walked only while the walk `holds` it, and is `pastSacrifice` where the
-   * move is one (`Node.pastSacrifice`) or `node` was.
+   * walked only while the walk `holds` it.
    */
-  play(node: Node, uci: Uci, guided: boolean, pastSacrifice = node.pastSacrifice): Node {
-    const next = legalChild({ ...node, pastSacrifice }, uci, node.reach);
+  play(node: Node, uci: Uci, guided: boolean): Node {
+    const next = legalChild(node, uci, node.reach);
     this.take(node, next, { share: 1, guided, chosen: true }, this.gamesAt(node.key), true);
     return next;
   }

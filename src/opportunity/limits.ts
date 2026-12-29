@@ -74,9 +74,7 @@ export interface Limits {
    * Set-ups: the most positions the walk sketches, in its order; past it, it
    * asks for no more and reports itself cut short (`SetupResult.cut`). It
    * grows with the board's candidates past `ourMoves`: an estimate walks
-   * nearest first, so each first move takes its share of every ply. The
-   * positions past an added sacrifice (`sacrifices`) don't count here: they
-   * have as many of their own.
+   * nearest first, so each first move takes its share of every ply.
    */
   readonly sketches: number;
 }
@@ -152,9 +150,9 @@ export const LIVE_SETUP_SKETCHES = 100;
  * the top 5 everywhere the first 300 sketches from the Italian board found 1
  * set-up, against 16 with the top 3. The two best sacrifices are tried at
  * every one of our turns, since few are worth trying: over 8 boards the
- * engine searched 19% longer, from 2% in quiet openings to 85% in a
- * middlegame full of sacrifices, and no set-up was lost. To be set again, with the budget, after timing
- * it on a phone (piece M).
+ * engine searched 16% longer, from 2% in quiet openings to 41% in a
+ * middlegame full of sacrifices. To be set again, with the budget, after
+ * timing it on a phone (piece M).
  */
 export const LIVE_SETUP_LIMITS: Partial<Limits> = {
   maxPlies: 6,

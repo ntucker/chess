@@ -23,6 +23,7 @@ import {
   isFinal,
   resultEvaluation,
   settledAnalysis,
+  watchAnswer,
   type Watcher,
 } from '@/evaluation/evaluation';
 import { lastPosition } from '@/game/replay';
@@ -194,18 +195,10 @@ function watchAnalysis(
     return liteStockfish.watch(line, watcher, own.only ? { ...asked, nodes: MOVES_NODES } : asked);
   if (engine === 'patricia' && !result)
     return patricia.watch(line, watcher, { ...asked, nodes: CANDIDATE_NODES });
-  let watching = true;
-  (result ? Promise.resolve(resultEvaluation(result)) : maiaEvaluation(JUDGE_RATING, line)).then(
-    (evaluation) => {
-      if (watching) watcher.update(settledAnalysis(evaluation));
-    },
-    (error: Error) => {
-      if (watching) watcher.fail(error);
-    },
-  );
-  return () => {
-    watching = false;
-  };
+  const judged = result
+    ? Promise.resolve(resultEvaluation(result))
+    : maiaEvaluation(JUDGE_RATING, line);
+  return watchAnswer(judged.then(settledAnalysis), watcher);
 }
 
 /**
