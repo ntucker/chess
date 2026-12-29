@@ -4,6 +4,7 @@
  * for an opponent are by theirs (`personLesson`). Pure functions of the
  * lessons and the games.
  */
+import { ROUNDING } from '@/analysis/quality';
 import { type Color, moverAt, opposite } from '@/game/replay';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { type LessonIndex, startsWith } from '@/lesson/openings';
@@ -36,7 +37,7 @@ export interface OwnTrap {
   readonly share: number;
   /** `share` is Maia's estimate, too few players of `band` having been there. */
   readonly estimated: boolean;
-  /** Who counts where they have no games: lichess players of this band (`bandRatings`), the lesson's nearest to their level. */
+  /** Who counts where they have no games: lichess players of the band from this rating (`bandRatings`), as `opponentBand` picks it for their level. */
   readonly band: number;
   /** In how many of their games they were there, and in how many they played `mistake`. */
   readonly met: number;
@@ -62,7 +63,9 @@ export function lessonsAgainst<Id extends string>(
 ): readonly Id[] {
   return (Object.keys(index) as Id[]).filter((id) => {
     const { side, lines } = index[id];
-    return lines.some(({ moves }) => chanceOf(games, opposite(side), moves) >= MET_OFTEN);
+    return lines.some(
+      ({ moves }) => chanceOf(games, opposite(side), moves) >= MET_OFTEN - ROUNDING,
+    );
   });
 }
 

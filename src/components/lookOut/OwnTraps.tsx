@@ -41,8 +41,8 @@ export function OwnTraps({ profile }: { readonly profile: Profile }) {
 }
 
 function OwnTrapCard({ trap }: { readonly trap: OwnTrap }) {
-  const { line, side, mistake, name, reach, share, estimated, met, played, once } = trap;
-  // Not "your level": the lessons' counts can stop short of the learner's rating, or no game of theirs is rated.
+  const { line, side, mistake, name, reach, share, estimated, met, played, unmetPly, once } = trap;
+  // Named, since the band can be far from the learner's rating, past the lessons' counts, or stand for none.
   const rated = bandRatings(trap.band);
   const players = `lichess players rated ${rated}`;
   const maia = `Maia ${estimateSource({ from: 'lichess', band: trap.band }).rating}'s guess`;
@@ -96,7 +96,6 @@ function OwnTrapCard({ trap }: { readonly trap: OwnTrap }) {
    */
   function reachTip() {
     const rival = colorName(opposite(side));
-    const { unmetPly } = trap;
     const example = unmetPly === undefined ? '' : `, as at ${moveAt(trap, unmetPly)}`;
     return `How often your moves lead here while ${rival} plays for the trap. Where none of your games go${example}, it counts ${players}, or ${maia} where few of those go.`;
   }

@@ -46,6 +46,23 @@ describe('lessonsAgainst', () => {
     // Their games as the other side say nothing of it.
     expect(lessonsAgainst(index, [game('black', 'e4', 'e5', 'Nf3')])).toEqual([]);
   });
+
+  it('count one they meet in just a fifth of games, however its shares multiply', () => {
+    // Another opening after 2.Nf3 makes the Stafford's line go on to 2...Nf6.
+    const parted = lessonIndex([
+      STAFFORD,
+      guideLesson('sicilian', 'black', ['e4', 'e5', 'Nf3', 'Nc6']),
+    ]);
+    // e4 in three of five, then Nf3 in one of three.
+    const fifth = [
+      game('white', 'e4', 'e5', 'Nf3'),
+      game('white', 'e4', 'e5', 'Nc3'),
+      game('white', 'e4', 'e5', 'Bc4'),
+      ...times(2, game('white', 'd4', 'd5', 'Nf3')),
+    ];
+    expect(lessonsAgainst(parted, fifth)).toContain('stafford');
+    expect(lessonsAgainst(parted, [...fifth, game('white', 'c4')])).not.toContain('stafford');
+  });
 });
 
 describe('ownTraps', () => {

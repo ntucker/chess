@@ -691,7 +691,8 @@ describe('traps opponents could set', () => {
 
   /** What the card says that offers to practice a better move than `mistake`. */
   const card = (mistake: string) => {
-    let box = button(new RegExp(`^Practice a better move than ${mistake}`))!.parentElement!;
+    const practice = `[aria-label="Practice a better move than ${mistake}"]`;
+    let box = host.querySelector(practice)!.parentElement!;
     while (!box.textContent!.includes('You allow it')) box = box.parentElement!;
     return box.textContent!;
   };
