@@ -237,8 +237,13 @@ describe('withSaved, withoutSaved and withMeasured', () => {
     const once = withSaved({}, 'stafford', OFF_GUIDE);
     const again = withSaved(once, 'stafford', COUNTED);
     expect(again).toEqual({ stafford: [COUNTED] });
-    expect(withoutSaved(again, 'stafford', savedKey(OFF_GUIDE))).toEqual({});
-    expect(withoutSaved(again, 'slav', savedKey(OFF_GUIDE))).toEqual(again);
+    expect(withoutSaved(again, savedKey(OFF_GUIDE))).toEqual({});
+    expect(withoutSaved(again, 'elsewhere')).toEqual(again);
+  });
+
+  it('forgets a set-up in each lesson that has it', () => {
+    const both = withSaved(withSaved({}, 'stafford', OFF_GUIDE), 'slav', COUNTED);
+    expect(withoutSaved(both, savedKey(OFF_GUIDE))).toEqual({});
   });
 
   it('puts a measure only in place of the same set-up from the same source that needs one', () => {

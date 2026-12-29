@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { AT_ONCE } from '@/components/navigation';
 import type { Color } from '@/game/replay';
-import { uciLine } from '@/lesson/lesson.fixture';
+import { uci, uciLine } from '@/lesson/lesson.fixture';
 import { needsOf } from '@/lesson/guides';
 import {
   type LessonIndex,
@@ -582,6 +582,11 @@ describe('useOpeningsGame', () => {
     await open('cue');
     expect([opening(), moves()]).toEqual([id, line]);
     expect(mockRouter.replace).not.toHaveBeenCalled();
+    // Until the game leaves it: 6.e3 is the Slav's alone.
+    play(...uciLine('d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3', 'e6').slice(5));
+    expect(opening()).toBe(id);
+    play(uci('d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3', 'e6', 'e3'));
+    expect(opening()).toBe('slav');
     await open();
     expect(opening()).toBe('slav');
   });

@@ -86,5 +86,6 @@ const STYLES = narrowStyles((px) => ({
 
 const STATIC = StyleSheet.create({
   /** As silk's controls show they do nothing now. */
-  disabled: { opacity: 0.4 },
+  // Touched, it leaves the tap to the tooltip around it, which says why it's off.
+  disabled: { opacity: 0.4, pointerEvents: 'none' },
 });

@@ -10,7 +10,8 @@ import { useCountedLessons, useStepSources } from './useListSteps';
 
 it('never gives the last band’s sources while the new one’s are worked out', async () => {
   const seen: (readonly [band: number, sources: number | undefined])[] = [];
-  const guides = guideAlone(SAMPLE, []);
+  const alone = guideAlone(SAMPLE, []);
+  const guides = { shipped: alone, played: alone };
   function Screen({ band }: { readonly band: number }) {
     const opponent = OPPONENTS[band];
     const lessons = useCountedLessons({

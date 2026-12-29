@@ -7,7 +7,7 @@
 import { useDeferredValue, useMemo } from 'react';
 
 import type { Opponent } from '@/opponent/opponent';
-import { ownSetups, type SavedSetup, savedGuide, type SetupsIn } from '@/opportunity/saved';
+import { ownSetups, savedGuide, type SetupsIn } from '@/opportunity/saved';
 import { personLesson } from '@/profile/lesson';
 import type { PersonGames } from '@/profile/person';
 
@@ -18,7 +18,7 @@ import {
   stepRows,
   withoutAnswersAt,
 } from './guidance';
-import { type GameGuides, lessonsAt } from './guides';
+import { type GuidesPlayed, lessonsAt } from './guides';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import { type CountedLesson, keptOpportunities, lessonOpportunities } from './opportunities';
 import {
@@ -38,8 +38,6 @@ import type { LessonView } from './view';
 const NO_STEPS: ReadonlyMap<Uci, TrapStep> = new Map();
 /** No rows, the same each render. */
 const NO_ROWS: readonly Candidate[] = [];
-/** No set-ups found, the same each render. */
-const NO_SETUPS: readonly SavedSetup[] = [];
 
 /**
  * The steps of the list at `view`'s position, which `line` reaches, each
@@ -115,8 +113,7 @@ export function useCountedLessons({
   person,
   opponent,
 }: {
-  /** The guides the game goes through, as shipped. */
-  readonly guides: GameGuides;
+  readonly guides: GuidesPlayed;
   readonly ply: number;
   readonly home: Lesson;
   readonly person: PersonGames | undefined;
@@ -137,24 +134,23 @@ export function useCountedLessons({
 /**
  * Where the candidate list's steps come from besides an opened guide (`opportunitySteps`):
  * each of `lessons` (`useCountedLessons`), with the guides of the learner's `saved` set-ups and of
- * the set-up estimate's (`found`) in `home`, each once, as the opportunity list has them (`ownSetups`).
+ * the set-up estimate's (`found`), each once, as the opportunity list has them (`ownSetups`).
  * Undefined until after the screen shows, on its first render too, since a big lesson's routes
  * (`opportunityRoutes`) take a moment the first time.
  */
 export function useStepSources(
   lessons: readonly CountedLesson[],
   saved: readonly SetupsIn[],
-  home?: Lesson,
-  found: readonly SavedSetup[] = NO_SETUPS,
+  found?: SetupsIn,
 ): readonly StepSources[] | undefined {
   const sources = useMemo(() => {
-    const own = [...ownSetups(saved, home && { lesson: home, setups: found }).values()];
+    const own = [...ownSetups(saved, found).values()];
     return lessons.map(({ shipped: { id }, lesson, band }): StepSources => ({
       lesson,
       band,
       guides: own.flatMap((each) => (each.lesson.id === id ? savedGuide(each.setup) : [])),
     }));
-  }, [lessons, saved, home, found]);
+  }, [lessons, saved, found]);
   // From null: React doesn't defer to an undefined start.
   const deferred = useDeferredValue(sources, null);
   // Never the last lesson's or band's, whose shares the list would show, while the new one's are

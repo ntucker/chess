@@ -15,7 +15,6 @@ import { type Lesson, type LessonSource, type PositionKey, type Uci } from './le
 import {
   type GuidePath,
   homeAt,
-  inGuideOrder,
   knownPath,
   type LessonIndex,
   type LoadedLessons,
@@ -29,7 +28,7 @@ import {
   stepAfter,
 } from './openings';
 import { nextMoves } from './named';
-import { bookLabel, guideMove } from './select';
+import { bookLabel, entryWithMoves, guideMove } from './select';
 import type { SharedGuide, SharedGuides } from './shared';
 
 /** What one guide says of the positions a game gets to: its lesson, or its part of the shared file. */
@@ -245,20 +244,32 @@ export function bookMovesAt(guides: GameGuides, ply: number): ReadonlyMap<Uci, B
 export const bookMoves = (guides: GameGuides, line: readonly Uci[]): BookLabels =>
   line.map((uci, n) => bookMovesAt(guides, n).get(uci));
 
+/** The guides of a game in both forms its readers take, along the path the learner's set-ups give it. */
+export interface GuidesPlayed {
+  /** Its lessons as they ship, along `played`'s path. */
+  readonly shipped: GameGuides;
+  /** Its lessons with the learner's set-ups in them (`playedGuides`). */
+  readonly played: GameGuides;
+}
+
 /**
- * The lessons whose opportunities the page lists after `ply` moves: those loaded of the guides at
- * the position, whichever loaded first; and before them `home`, the one the page names, which may
- * have no moves there. The first speaks for a set-up that several have. While an opening is picked,
- * `home` alone.
+ * The lessons, as shipped, whose opportunities the page lists after `ply` moves: `home`, the one the
+ * page names, then the others loaded that go on from the position, by a set-up saved in them too, in
+ * the order of `PathStep.guides`. The first speaks for a set-up that several have. While an opening
+ * is picked, `home` alone.
  */
-export function lessonsAt(guides: GameGuides, ply: number, home: Lesson): readonly Lesson[] {
-  const { index, lessons, path } = guides;
-  const beside = path.steps[ply].guides.flatMap((id) =>
-    id === home.id ? [] : (lessons[id] ?? []),
-  );
+export function lessonsAt(
+  { shipped, played }: GuidesPlayed,
+  ply: number,
+  home: Lesson,
+): readonly Lesson[] {
+  const { key, guides } = played.path.steps[ply];
+  const beside = guides.flatMap((id) => {
+    const own = played.lessons[id];
+    return id !== home.id && own && entryWithMoves(own, key) ? (shipped.lessons[id] ?? []) : [];
+  });
   // The same list from move to move, so what is worked out from it stays.
-  if (!beside.length) return cached(alone, home, '', () => [home]);
-  return [home, ...(index ? inGuideOrder(index, beside) : beside)];
+  return beside.length ? [home, ...beside] : cached(alone, home, '', () => [home]);
 }
 const alone = new WeakMap<Lesson, Map<string, readonly Lesson[]>>();
 

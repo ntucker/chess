@@ -18,7 +18,7 @@ import {
   readPositionKey,
   sanAt,
 } from '@/game/replay';
-import { groupBy } from '@/group';
+import { firstOfEach } from '@/group';
 import { findScore, rankBy, setupsBestFirst } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import { setupPayoff, setupTrapped, setupWorth } from '@/opportunity/setups';
@@ -34,7 +34,7 @@ import {
   type Uci,
 } from './lesson';
 import { cached, remember } from './cache';
-import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
+import { guideMoves, type MarkedMove, markedMoves, markId, mistakeLine } from './mistakes';
 import { guideMove, type LineLeft, lineLeft, type LineStep } from './select';
 import { bandShares, byShare, type CountedShare, measuredIn, playedOnce } from './share';
 import { type OddsMove, type TrapOdds, trapOdds } from './trapOdds';
@@ -329,12 +329,6 @@ function rankOpportunities(
   };
 }
 
-/** One of the opportunities of several lessons, with the lesson that lists it. */
-interface Listed<Opportunity> {
-  readonly of: CountedLesson;
-  readonly opportunity: Opportunity;
-}
-
 /**
  * The opportunities of all of `lessons` still ahead after `line`, in the two parts each has
  * (`lessonOpportunities`), ranked together. Each is listed once, by the first lesson that lists it,
@@ -342,24 +336,20 @@ interface Listed<Opportunity> {
  */
 export function allOpportunities(lessons: readonly CountedLesson[], line: readonly Uci[]) {
   const lists = lessons.map((of) => ({ of, ...lessonOpportunities(of.lesson, of.band, line) }));
-  const setups = eachOnce(
+  const setups = firstOfEach(
     lists.flatMap(({ of, setups }) => setups.map((opportunity) => ({ of, opportunity }))),
-    ({ key }) => key,
+    ({ opportunity }) => opportunity.key,
   );
   const held = new Set(setups.map(({ opportunity: { key } }) => key));
-  const mistakes = eachOnce(
+  const mistakes = firstOfEach(
     lists.flatMap(({ of, mistakes }) => mistakes.map((opportunity) => ({ of, opportunity }))),
-    ({ key, move }) => `${key} ${move.uci}`,
+    ({ opportunity: { key, move } }) => markId(key, move.uci),
   ).filter(({ opportunity: { key } }) => !held.has(key));
   return {
     setups: setups.sort((a, b) => setupsBestFirst(a.opportunity, b.opportunity)),
     mistakes: mistakes.sort((a, b) => mistakesBestFirst(a.opportunity, b.opportunity)),
   };
 }
-
-/** The first of `listed` with each `id`. */
-const eachOnce = <T>(listed: readonly Listed<T>[], id: (opportunity: T) => string): Listed<T>[] =>
-  [...groupBy(listed, ({ opportunity }) => id(opportunity)).values()].map(([first]) => first);
 
 /** `lesson`'s marked mistake `mark` as a cue, its share in `band` where counted. */
 const cueAt = (lesson: Lesson, band: number | undefined, mark: MarkedMove): MistakeCue => {

@@ -62,7 +62,7 @@ describe('saved set-ups on the device', () => {
     await settled(controller.fetch(saveSetup, { lesson: 'stafford', setup: SETUP }));
     expect(shown()).toEqual([SETUP]);
     expect(stored()).toBe(savedSetupsText({ stafford: [SETUP] }));
-    await settled(controller.fetch(unsaveSetup, { lesson: 'stafford', key: savedKey(SETUP) }));
+    await settled(controller.fetch(unsaveSetup, { key: savedKey(SETUP) }));
     expect(shown()).toBeUndefined();
     expect(stored()).toBe(savedSetupsText({}));
   });

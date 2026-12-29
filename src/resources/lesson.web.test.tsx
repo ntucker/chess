@@ -46,9 +46,9 @@ const LESSONS = {
 const INDEX = lessonIndex(Object.values(LESSONS));
 
 /** What `useGuides` makes of the guides of `line`, with the Boden-Kieseritzky's lesson loaded for the game. */
-function loaded(line: readonly Uci[], useGuides: (guides: GameGuides) => GameGuides): GameGuides {
+function loaded<T>(line: readonly Uci[], useGuides: (guides: GameGuides) => T): T {
   const guides = guidesThrough(INDEX, 'white', line, [LESSONS['boden-kieseritzky']]);
-  let given = guides;
+  let given!: T;
   function Beside() {
     given = useGuides(guides);
     return null;
@@ -61,25 +61,26 @@ function loaded(line: readonly Uci[], useGuides: (guides: GameGuides) => GameGui
 
 describe('useGuidesBeside', () => {
   const beside = (line: readonly Uci[]) =>
-    loaded(line, (guides) => useGuidesBeside(guides, line.length));
+    loaded(line, (guides) => useGuidesBeside(guides, guides.path.steps[line.length].guides));
 
   it('loads the other guides at the position behind the screen, where one is no longer picked', () => {
-    expect(Object.keys(beside(LINE).lessons)).toEqual(['boden-kieseritzky']);
+    expect(Object.keys(beside(LINE).guides.lessons)).toEqual(['boden-kieseritzky']);
     expect(mockAsked).toEqual(['italian']);
     mockLoaded = true;
-    expect(beside(LINE).lessons).toEqual(LESSONS);
+    expect(beside(LINE).guides.lessons).toEqual(LESSONS);
     beside(LINE.slice(0, 2));
     expect(mockAsked).toBeNull();
     beside(LINE.slice(0, 5));
     expect(mockAsked).toBeNull();
   });
 
-  it('asks for none on a device that holds them, and has those something else loaded', () => {
+  it('asks for none on a device that holds them, says which are missing, and has those something else loaded', () => {
     mockDownload = false;
-    expect(Object.keys(beside(LINE).lessons)).toEqual(['boden-kieseritzky']);
+    const { guides, missing } = beside(LINE);
+    expect([Object.keys(guides.lessons), missing]).toEqual([['boden-kieseritzky'], ['italian']]);
     expect(mockAsked).toBeNull();
     mockLoaded = true;
-    expect(beside(LINE).lessons).toEqual(LESSONS);
+    expect(beside(LINE)).toMatchObject({ guides: { lessons: LESSONS }, missing: [] });
     expect(mockAsked).toBeNull();
   });
 });

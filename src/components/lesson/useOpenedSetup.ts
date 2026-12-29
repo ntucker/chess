@@ -168,7 +168,7 @@ export function useOpenedSetup({
       (each) => savedKey(each) === key && sourceId(each.source) === sourceId(shown.source),
     );
     if (listed) onRename(opportunityName({ key, from: 'found', lesson: shipped.id }));
-    void ctrl.fetch(unsaveSetup, { lesson: at.lesson, key });
+    void ctrl.fetch(unsaveSetup, { key });
   };
   return {
     guide,

@@ -68,7 +68,7 @@ it.each([
     async (ctrl: Controller) => {
       const lesson = 'caro-kann';
       for (const setup of [KEPT, REMOVED]) await ctrl.fetch(saveSetup, { lesson, setup });
-      await ctrl.fetch(unsaveSetup, { lesson, key: savedKey(REMOVED) });
+      await ctrl.fetch(unsaveSetup, { key: savedKey(REMOVED) });
     },
     [savedKey(KEPT)],
   ],

@@ -68,7 +68,7 @@ import {
 import { useListShares } from '@/lichess/useListShares';
 import { rowFamily } from '@/opportunity/families';
 import { MAIA_RATINGS } from '@/maia/ratings';
-import { estimatedSetup, savedAmong, savedKey } from '@/opportunity/saved';
+import { estimatedSetup, savedAmong } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
@@ -78,13 +78,7 @@ import type { NamedPerson, PersonChoice, PersonGames } from '@/profile/person';
 import { profileKey } from '@/profile/profile';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
-import {
-  getLessons,
-  getShared,
-  LessonIndexContext,
-  type LessonId,
-  missingLessons,
-} from '@/resources/lesson';
+import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
 import { usePlayedPerson } from '@/resources/profiles';
 import { saveSetup, unsaveSetup, useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
@@ -199,9 +193,9 @@ export interface LessonScreenModel {
   /** In Practice, whether the learner's move at a cue punished the mistake. */
   readonly opportunity: ComponentProps<typeof OpportunityCard> | null;
   /**
-   * The list of the lesson's opportunities and the finder's, in Explore, as
+   * The list of the guides' opportunities and the finder's, in Explore, as
    * its inputs (before a lesson is picked, the finder's alone): the list
-   * works the lesson's rows out itself, once it shows, since a big lesson's
+   * works the guides' rows out itself, once it shows, since a big lesson's
    * walk takes a moment. Null in Practice, unless an open guide
    * can be played (`opportunitiesShown`).
    * Not `opportunity`, the Practice card after the learner's move at a cue.
@@ -240,32 +234,29 @@ export function useLessonScreen({
   const index = use(LessonIndexContext);
   const [{ ply: shownPly }] = store;
   const savedIn = useSavedIn();
-  const { shipped: shippedGuides, played: guides } = useGuidesPlayed(
-    loadedGuides,
-    savedIn,
-    shownPly,
-  );
+  const both = useGuidesPlayed(loadedGuides, savedIn, shownPly);
+  const { shipped: shippedGuides, played: guides } = both;
   const { path: guidesPath } = shippedGuides;
-  // The lesson whose opportunities the page lists, also stepped back to where it is picked.
+  // The lesson the page names, also stepped back to where it is picked.
   const picked = homeLesson(shippedGuides, shownPly);
   // `getLessons` loads by `LessonId`.
   const id = picked?.id as LessonId | undefined;
   // The lesson the whole game leads to, whichever the move shown is in: what a link to it names.
   const led = latestOpening(guidesPath) as LessonId | undefined;
-  // What the opportunities read: the lesson's file; before one is picked, the openings alone.
+  // As it ships; before one is picked, the openings.
   const shipped = picked ?? shippedGuides.openings;
   const { auto, opponent, profile: whom } = useSettings();
   // Whom the learner plays against: the opportunities' numbers count their games where they have some.
   const person = usePlayedPerson(whom);
-  // Every lesson whose opportunities the page lists, and the one it names among them.
+  // Every lesson whose opportunities the page lists, the one it names first.
   const lessons = useCountedLessons({
-    guides: shippedGuides,
+    guides: both,
     ply: shownPly,
     home: shipped,
     person,
     opponent,
   });
-  const { lesson: counted, band } = lessons.find((each) => each.shipped === shipped)!;
+  const [{ lesson: counted, band }] = lessons;
   const [filtered, setGuideFilter] = useGuideFilter(lessons, shipped);
   const players = bandPlayers(shipped, opponent);
   const screen = useReducer(screenReducer, initialScreen);
@@ -275,17 +266,12 @@ export function useLessonScreen({
   const listing = listsOpportunities(mode);
   const shownLine = useShownLine(store);
   const finder = useLessonFinder({ id, shipped, opponent, whom, shownLine, listing });
+  const { found } = finder;
+  const foundSetups = useMemo(() => ({ lesson: shipped, setups: found }), [shipped, found]);
   const savedSetups = useMemo(() => savedAmong(lessons, savedIn), [lessons, savedIn]);
-  const filteredSaves = useMemo(() => savedAmong(filtered, savedIn), [filtered, savedIn]);
   const saved: SavedProps = {
     setups: savedSetups,
-    // In each guide that has it, or the next one's would take its row.
-    onUnsave: (key) => {
-      for (const { lesson, setups } of savedSetups) {
-        if (setups.some((setup) => savedKey(setup) === key))
-          void ctrl.fetch(unsaveSetup, { lesson: lesson.id, key });
-      }
-    },
+    onUnsave: (key) => void ctrl.fetch(unsaveSetup, { key }),
   };
   // The set-up the address opened, as its guide: the lesson's, a saved one's or the finder's.
   // Its first measure goes on in Practice, whose run plays its walk once measured.
@@ -306,7 +292,7 @@ export function useLessonScreen({
   // The screen waits for each lesson its guides name (`useLoadedGuides`).
   const lesson =
     (walk && mode === 'practice' && homeLesson(guides, shownPly)) || shownLesson(guides, shownPly)!;
-  const stepSources = useStepSources(lessons, savedSetups, shipped, finder.found);
+  const stepSources = useStepSources(lessons, savedSetups, foundSetups);
   const {
     game,
     profile,
@@ -619,7 +605,7 @@ export function useLessonScreen({
             onChange: setGuideFilter,
             picking: guidesPath.steps[shownPly].picking,
           },
-          loading: missingLessons(shippedGuides, guidesPath.steps[shownPly].guides),
+          loading: both.missing,
           line: shownLine,
           progress,
           players,
@@ -671,7 +657,7 @@ export function useLessonScreen({
           previewed: previewedSetup(guidance.preview),
           onPreview: pointOpportunity,
           onPreviewEnd: leave,
-          saved: { ...saved, setups: filteredSaves },
+          saved,
           finder,
         }
       : null,

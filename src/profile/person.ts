@@ -5,7 +5,7 @@
  */
 import { isObject, oneOf } from '@/context/storage';
 import { GAME_SITES, type GameSite } from '@/game/origin';
-import { groupBy } from '@/group';
+import { firstOfEach } from '@/group';
 import type { Speed } from '@/import/game';
 import { cached, joined } from '@/lesson/cache';
 
@@ -140,8 +140,7 @@ export const sitesWithout = (person: PersonId): readonly GameSite[] =>
   GAME_SITES.filter((site) => !sitesOf(person).includes(site));
 
 /** `accounts`, each once: the games of one that repeats would count twice. */
-const eachOnce = (accounts: readonly ProfileId[]) =>
-  [...groupBy(accounts, profileKey).values()].map(([first]) => first);
+const eachOnce = (accounts: readonly ProfileId[]) => firstOfEach(accounts, profileKey);
 
 /** A person as saved, without any other account that is damaged or repeats. */
 export function parsePersonId(saved: unknown): PersonId | undefined {

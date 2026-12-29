@@ -372,6 +372,21 @@ describe('opportunityRows', () => {
     expect(row.press).toEqual({ opens: 'guide', lesson: 'stafford' });
   });
 
+  it('lists none saved in a guide the list is filtered from, but says what it shows is saved', () => {
+    const list = (saved: SavedSetup, guides: readonly string[]) =>
+      opportunityRows(
+        rowsOf(GUIDED),
+        [{ lesson: GUIDED, setups: [saved] }],
+        { lesson: GUIDED, setups: [QD4] },
+        guides,
+      );
+    expect(list(BD6, [GUIDED.id]).saved).toHaveLength(1);
+    expect(list(BD6, ['slav']).saved).toEqual([]);
+    const { lesson, found } = list(LISTED, ['slav']);
+    expect(at(lesson, BC5_KEY).own).toEqual({ from: 'saved', lesson: GUIDED, setup: LISTED });
+    expect(found.map(brief)).toHaveLength(1);
+  });
+
   it("leaves one to the lesson's row for the mistake it sets up", () => {
     const board = uciLine('e4', 'e5');
     const [mistake] = lessonOpportunities(UNGUIDED, BAND, board).mistakes;

@@ -98,17 +98,26 @@ export interface OpportunityRows {
  * The whole list: the rows `ofLesson` (`lessonRows`), then those of the
  * `saved` and `found` set-ups no lesson row lists. A lesson row that lists
  * one forgets or saves it, and opens its guide where the lesson stores none.
+ * With `guides`, the ids of those the list is filtered to, saved set-ups of the
+ * others get no row of their own.
  */
 export function opportunityRows(
   ofLesson: readonly LessonRow[],
   saved: readonly SetupsIn[],
   found: SetupsIn,
+  guides?: readonly string[],
 ): OpportunityRows {
   const listed = new Set(
     ofLesson.flatMap((row) => [row, ...row.nested]).map((row) => row.setup.at),
   );
   const own = ownSetups(saved, found);
-  const unlisted = [...own.values()].filter(({ setup }) => !listed.has(savedKey(setup)));
+  const here = guides
+    ? ownSetups(
+        saved.filter(({ lesson }) => guides.includes(lesson.id)),
+        found,
+      )
+    : own;
+  const unlisted = [...here.values()].filter(({ setup }) => !listed.has(savedKey(setup)));
   const withOwn = <Row extends OpportunityRow>(row: Row): Row =>
     listing(row, own.get(row.setup.at));
   const unlistedSaves = unlisted.filter(({ from }) => from === 'saved').map(({ setup }) => setup);
@@ -116,9 +125,12 @@ export function opportunityRows(
     lesson: ofLesson.map((row) => ({ ...withOwn(row), nested: row.nested.map(withOwn) })),
     saved: bySource(unlistedSaves).map(({ source, setups }) => ({
       source,
-      rows: setups.map((setup) => ownRow(own.get(savedKey(setup))!)),
+      rows: setups.map((setup) => ownRow(here.get(savedKey(setup))!)),
     })),
-    found: unlisted.filter(({ from }) => from === 'found').map(ownRow),
+    // One saved in a guide filtered out is still saved.
+    found: unlisted
+      .filter(({ from }) => from === 'found')
+      .map(({ setup }) => ownRow(own.get(savedKey(setup))!)),
   };
 }
 

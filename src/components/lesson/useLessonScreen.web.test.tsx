@@ -663,16 +663,10 @@ describe('useLessonScreen', () => {
     expect(shown().opportunities).toMatchObject({
       lessons: [{ shipped: { id: 'slav' } }],
       filter: { lessons: [{ shipped: { id: 'slav' } }, { shipped: { id } }] },
-      saved: { setups: [{ lesson: { id: 'slav' } }] },
     });
-    // Forgotten in one alone, it would be listed again as the other's.
-    mockFetch.mockClear();
     const key = savedKey(saved);
     opportunities!.saved.onUnsave(key);
-    expect(mockFetch.mock.calls).toEqual([
-      [unsaveSetup, { lesson: 'slav', key }],
-      [unsaveSetup, { lesson: id, key }],
-    ]);
+    expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { key });
     mockSaved = undefined;
   });
 
@@ -939,7 +933,7 @@ describe('useLessonScreen', () => {
         mockRename.mockClear();
         await open({ ...SEED, source: { from: 'maia', rating }, measured: true });
         shown().opportunities!.opened!.bookmark!.onPress!();
-        expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'stafford', key });
+        expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { key });
         expect(mockRename.mock.calls).toEqual(renamed);
       }
       mockUseFinder.mockReturnValue({ line: [], setups: [], running: false });
@@ -1162,7 +1156,7 @@ describe('useLessonScreen', () => {
       const { guide, bookmark } = shown().opportunities!.opened!;
       expect([guide.key, bookmark!.tip]).toEqual([at, 'Remove from saved']);
       bookmark!.onPress!();
-      expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'slav', key: at });
+      expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { key: at });
     });
 
     it.each([
@@ -1446,7 +1440,7 @@ describe('useLessonScreen', () => {
         expect(shown().header.place).toMatchObject({ name: 'anti-london' });
         expect(practicedUcis()).toEqual([c4]);
         shown().opportunities!.opened!.bookmark!.onPress!();
-        expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'slav', key: at });
+        expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { key: at });
         // Forgotten, it closes: the other save doesn't take its place.
         const others = { 'anti-london': saves['anti-london'] };
         const lines = [{ uci: bf4, share: 1, cost: 0.3 }];

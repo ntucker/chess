@@ -263,7 +263,7 @@ describe('OpportunityList', () => {
     const empty = text({ ...listing(antiLondon) });
     for (const column of columns) expect(empty).not.toContain(column);
     // Its saved or found set-ups alone are rows too.
-    const saved = savedIn(STAFFORD, SAVED);
+    const saved = savedIn(antiLondon, SAVED);
     expect(text({ ...listing(antiLondon), saved })).toContain(columns[0]);
     expect(text({ ...listing(antiLondon), finder: foundHere(SETUP) })).toContain(columns[0]);
   });
@@ -813,6 +813,13 @@ describe('of several guides', () => {
     const [only] = choices({ filter, lessons: both.lessons.slice(0, 1) }, 'All guides');
     expect(only).toBe(`Guides: ${EVANS.title}`);
     expect(onChange).toHaveBeenLastCalledWith('all');
+  });
+
+  it("doesn't name on its rows the only guide it is filtered to", () => {
+    const both = listing(ITALIAN, EVANS);
+    const said = labels({ ...both, line, lessons: both.lessons.slice(1) });
+    expect(said.length).toBeGreaterThan(0);
+    expect(said.filter((label) => label!.endsWith(IN_EVANS))).toEqual([]);
   });
 
   it('offers no choice where one guide has the position', () => {

@@ -369,7 +369,8 @@ function useGuideList({
   const { opponent } = settings;
   // The position the move was played in, `plies[at]`, and the moves to it.
   const at = Math.max(ply - 1, 0);
-  const { shipped: beside, played } = useGuidesPlayed(gameGuides, savedIn, at);
+  const both = useGuidesPlayed(gameGuides, savedIn, at);
+  const { shipped: beside, played } = both;
   const guides = hidden ? undefined : played;
   const lesson = guides && shownLesson(guides, at);
   const shipped = shownLesson(beside, at) ?? beside.openings;
@@ -383,7 +384,7 @@ function useGuideList({
   const view = useAgainstPerson(guideView, line, { opponent, profile, listed: true });
   const picking = !!guides?.path.steps[at].picking;
   const counted = useCountedLessons({
-    guides: beside,
+    guides: both,
     ply: at,
     home: shipped,
     person: profile,

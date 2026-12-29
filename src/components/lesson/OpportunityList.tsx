@@ -16,7 +16,7 @@ import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
 import { CountMenu } from '@/components/CountMenu';
-import { HeaderButton } from '@/components/HeaderButton';
+import { IconButton } from '@/components/IconButton';
 import { useSpokenHint } from '@/components/SpokenHint';
 import { HEADING_INFO_SIZE, HeadingTip, InfoMark, Tip } from '@/components/Tip';
 import type { GuideFilter } from '@/lesson/guides';
@@ -208,7 +208,8 @@ export function OpportunityList({
     onPreviewEnd,
     onSave: finder.onSave,
     onUnsave: saved.onUnsave,
-    home: home.id,
+    // Filtered to one guide, the button names it.
+    unnamed: lessons.length === 1 ? lessons[0].shipped.id : home.id,
   };
   // Each row reads its line: once per list, not per preview.
   const ofLesson = useMemo(() => (shown ? lessonRows(shown) : NONE), [shown]);
@@ -223,8 +224,14 @@ export function OpportunityList({
   );
   // Once per run's answer and change of the saved set-ups, not per render.
   const rows = useMemo(
-    () => opportunityRows(ofLesson, saved.setups, { lesson: home, setups: finder.found }),
-    [ofLesson, saved.setups, home, finder.found],
+    () =>
+      opportunityRows(
+        ofLesson,
+        saved.setups,
+        { lesson: home, setups: finder.found },
+        lessons.map(({ shipped }) => shipped.id),
+      ),
+    [ofLesson, saved.setups, home, finder.found, lessons],
   );
   // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
   const list = (
@@ -323,7 +330,6 @@ function GuideChoice({
   loading,
 }: Props['filter'] &
   Pick<Props, 'home' | 'line'> & { readonly listed: Props['lessons']; readonly loading: boolean }) {
-  const { accent } = useTheme().theme.semantic.color.tones;
   const only = listed.length < lessons.length ? listed[0].shipped : undefined;
   const alone = lessons.length === 1;
   const aloneTip = picking ? PICKING_TIP : loading ? LOADING_TIP : ONE_GUIDE_TIP;
@@ -347,24 +353,18 @@ function GuideChoice({
       }
     >
       {({ ref, expanded, toggle }) => (
-        <Tip tip={alone ? aloneTip : only ? `Only ${only.title}'s` : FILTER_TIP} focusable={alone}>
-          <HeaderButton
-            ref={ref}
-            face={(ink) => (
-              <Icon
-                name={only ? 'funnel' : 'funnel-outline'}
-                size={HEADING_INFO_SIZE}
-                color={only ? accent.text : ink}
-              />
-            )}
-            accessibilityRole="button"
-            accessibilityLabel={`Guides: ${only?.title ?? 'all'}`}
-            aria-expanded={expanded}
-            disabled={alone}
-            style={STATIC.filter}
-            onPress={toggle}
-          />
-        </Tip>
+        <IconButton
+          ref={ref}
+          icon={only ? 'funnel' : 'funnel-outline'}
+          iconSize={HEADING_INFO_SIZE}
+          label={`Guides: ${only?.title ?? 'all'}`}
+          tip={alone ? aloneTip : only ? `Showing only ${only.title}` : FILTER_TIP}
+          on={!!only}
+          expanded={expanded}
+          disabled={alone}
+          style={STATIC.filter}
+          onPress={toggle}
+        />
       )}
     </CountMenu>
   );
@@ -376,7 +376,7 @@ const ALL = 'all';
 const GUIDE_MENU_WIDTH = 260;
 const FILTER_TIP = "Show one guide's alone";
 // Why there is one guide alone to list, so none to choose.
-const PICKING_TIP = "Only this guide's traps, until the moves settle on an opening";
+const PICKING_TIP = 'Choose a guide once the moves settle on an opening';
 const LOADING_TIP = 'Loading the other guides that have this position';
 const ONE_GUIDE_TIP = 'Only one guide has this position';
 
@@ -583,8 +583,8 @@ type RowActions = Pick<
   Pick<SavedProps, 'onUnsave'> &
   Pick<FinderProps, 'onSave'> & {
     readonly styles: Styles;
-    /** The id of the lesson the page names (`Props.home`). */
-    readonly home: string;
+    /** The id of the guide whose rows don't name it: the one the page does, or the only one listed. */
+    readonly unnamed: string;
   };
 
 /**
@@ -612,7 +612,7 @@ function Row({
     onPreviewEnd,
     onSave,
     onUnsave,
-    home,
+    unnamed,
   },
   parent,
 }: {
@@ -624,8 +624,8 @@ function Row({
   const { color } = useTheme().theme.semantic;
   const { key, move, name, leadIn, meters, mistake, left, doubt } = row;
   const { mark, setup, outline, own, press, guide } = row;
-  // The page's header, or the row above, already names its own.
-  const from = guide.id === (parent?.guide.id ?? home) ? undefined : guide.title;
+  // What is above the row already names the one it is of.
+  const from = guide.id === (parent?.guide.id ?? unnamed) ? undefined : guide.title;
   const { mates } = setup;
   const bookmark =
     own &&

@@ -217,9 +217,12 @@ const roundedLines = (lines: GuideLines): GuideLines =>
 export const withSaved = (saved: SavedSetups, lesson: string, setup: SavedSetup): SavedSetups =>
   withLesson(saved, lesson, (setups) => [...without(setups, savedKey(setup)), setup]);
 
-/** `saved` without the lesson `lesson`'s set-up at `key`: the inverse of `withSaved`. */
-export const withoutSaved = (saved: SavedSetups, lesson: string, key: PositionKey): SavedSetups =>
-  withLesson(saved, lesson, (setups) => without(setups, key));
+/** `saved` without the set-up at `key`, in whichever lessons have it: the inverse of `withSaved`. */
+export const withoutSaved = (saved: SavedSetups, key: PositionKey): SavedSetups =>
+  Object.keys(saved).reduce(
+    (left, lesson) => withLesson(left, lesson, (setups) => without(setups, key)),
+    saved,
+  );
 
 /**
  * `saved` with `measured` in place of the lesson `lesson`'s set-up of the

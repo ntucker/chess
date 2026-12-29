@@ -333,12 +333,6 @@ function firstPositions(lesson: Lesson): ReadonlySet<PositionKey> {
 const hostsFirst = <L extends { readonly branchOf?: unknown }>(lessons: readonly L[]) =>
   [...lessons].sort((a, b) => Number(!!a.branchOf) - Number(!!b.branchOf));
 
-/** `lessons` in the order a game goes on in them (`hostsFirst`), whichever of them loaded first. */
-export function inGuideOrder(index: LessonIndex, lessons: readonly Lesson[]): readonly Lesson[] {
-  const ids = Object.keys(index);
-  return hostsFirst([...lessons].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)));
-}
-
 /** The position after each legal move at `key`. */
 export function nextPositions(key: PositionKey): PositionKey[] {
   const pos = readPositionKey(key)!;
@@ -610,7 +604,7 @@ export interface GuidePath<Id extends string = string> {
   readonly side: Color;
   /** After each number of moves, from none. */
   readonly steps: readonly PathStep<Id>[];
-  /** The lesson of `namedPath`, whose opportunities the page lists at every step, also those before it is named. */
+  /** The lesson of `namedPath`, which the page names at every step, also those before it is named. */
   readonly named?: Id;
 }
 
@@ -799,13 +793,14 @@ export function plyOf<Id extends string>({ steps }: GuidePath<Id>, id: Id): numb
 }
 
 /**
- * The first ply at which lesson `id` is among the guides of the game of `path`, though the game is
- * in another there; undefined where it never is. Example: 1.e4 e5 2.Bc4 Nc6 3.Nf3 is in the
- * Italian, and the Evans Gambit has the position too.
+ * The first ply from which lesson `id` is among the guides of the game of `path` at every position,
+ * though the game is in another there; undefined where it isn't at one since, or never is. Example:
+ * 1.e4 e5 2.Bc4 Nc6 3.Nf3 is in the Italian, and the Evans Gambit has the position too.
  */
 export function guidePly<Id extends string>({ steps }: GuidePath<Id>, id: Id): number | undefined {
-  const ply = steps.findIndex(({ opening, guides }) => opening === id || guides.includes(id));
-  return ply === -1 ? undefined : ply;
+  const ply = steps.findIndex(({ guides }) => guides.includes(id));
+  const left = steps.slice(ply).some(({ picking, guides }) => !picking && !guides.includes(id));
+  return ply === -1 || left ? undefined : ply;
 }
 
 /** Whether `path` goes through lesson `id`: the game is in it at one of its positions. */
@@ -837,7 +832,7 @@ export function pickedFrom({ steps }: GuidePath, ply: number): number | undefine
 }
 
 /**
- * The lesson whose opportunities and set-ups the page lists after `ply` moves of
+ * The lesson the page names, whose opened guide it shows, after `ply` moves of
  * `path`: the one named, whose opened guide stays wherever the game is stepped
  * to, else `openingFrom`.
  */
