@@ -23,7 +23,8 @@ export class StorageSync implements Manager {
   };
 
   // What is saved now, not the event's value: this tab may have saved
-  // something newer since the other tab's save queued the event.
+  // something newer since the other tab's save queued the event. That it was
+  // taken away in between is only in the event.
   private loadSaved = (changed: string, removed: boolean) => {
     if (this.controller) this.load(this.controller, changed, removed);
   };

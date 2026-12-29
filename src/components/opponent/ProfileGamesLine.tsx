@@ -56,7 +56,7 @@ export function ProfileGamesLine({
   return (
     <View>
       <View style={styles.line}>
-        <View style={[styles.accounts, several && { flexBasis: MARKED_WIDTH * fontScale }]}>
+        <View style={[styles.accounts, { flexBasis: ACCOUNT_WIDTH * fontScale }]}>
           {accounts.map((account) => (
             <AccountGames key={profileKey(account)} account={account} marked={several} />
           ))}
@@ -193,8 +193,8 @@ function gamesTip({ games, complete }: ProfileGames) {
   return rating ? `Rated ${rating} in their latest game. ${counts}` : counts;
 }
 
-/** What an account's line needs after its mark, "1996 · 1000 games": where there is less, the buttons go under it. */
-const MARKED_WIDTH = 150;
+/** What an account's line needs, its site's mark and "1996 · 1000 games": where there is less, the buttons go under it. */
+const ACCOUNT_WIDTH = 150;
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, minHeight: 36 },

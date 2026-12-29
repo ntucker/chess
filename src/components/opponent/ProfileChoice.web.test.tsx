@@ -111,6 +111,13 @@ const pass = (ms: number) => act(async () => jest.advanceTimersByTimeAsync(ms));
 const settings = () => JSON.parse(localStorage.getItem('settings') ?? '{}');
 const saved = (site = 'lichess') => parseProfile(localStorage.getItem(`profile/${site}/ned`) ?? '');
 
+/** Has another tab save `text` as Ned's games on `site`. */
+async function savedElsewhere(text: string, site = 'lichess') {
+  const key = `profile/${site}/ned`;
+  localStorage.setItem(key, text);
+  await act(async () => window.dispatchEvent(new StorageEvent('storage', { key, newValue: text })));
+}
+
 /** Types a name into the search and waits for the sites. */
 async function search(name: string, wait = 1000) {
   await press('Add a player');
@@ -213,10 +220,7 @@ describe('ProfileChoice', () => {
     await pickNed();
     const ned = saved()!;
     const older = ned.games.map((game) => ({ ...game, at: game.at - 100 }));
-    const text = profileText({ ...ned, games: [...ned.games, ...older] });
-    localStorage.setItem('profile/lichess/ned', text);
-    const event = new StorageEvent('storage', { key: 'profile/lichess/ned' });
-    await act(async () => window.dispatchEvent(event));
+    await savedElsewhere(profileText({ ...ned, games: [...ned.games, ...older] }));
     expect(popover()!.textContent).toContain('10 games');
   });
 
@@ -297,8 +301,7 @@ describe('ProfileChoice', () => {
       await pass(100);
       const ned = saved()!;
       const older = ned.games.map((game) => ({ ...game, at: game.at - 100 }));
-      localStorage.setItem(KEY, profileText({ ...ned, games: [...ned.games, ...older] }));
-      await act(async () => window.dispatchEvent(new StorageEvent('storage', { key: KEY })));
+      await savedElsewhere(profileText({ ...ned, games: [...ned.games, ...older] }));
       await act(async () => done());
       await pass(100);
       expect(popover()!.textContent).toContain('1437 · 10 games');
@@ -380,9 +383,7 @@ describe('ProfileChoice', () => {
     expect(popover()!.textContent).toContain('8 games');
     // The site that answers can go on.
     const theirs = profileText({ ...saved('chess.com')!, complete: false, wanted: 8 });
-    localStorage.setItem('profile/chess.com/ned', theirs);
-    const event = new StorageEvent('storage', { key: 'profile/chess.com/ned' });
-    await act(async () => window.dispatchEvent(event));
+    await savedElsewhere(theirs, 'chess.com');
     expect(named('Load older games')!.getAttribute('aria-disabled')).not.toBe('true');
   });
 

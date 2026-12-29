@@ -55,9 +55,11 @@ describe('storage', () => {
     localStorage.setItem('test', 'theirs');
     window.dispatchEvent(new StorageEvent('storage', { key: 'other' }));
     expect(onChange).not.toHaveBeenCalled();
-    window.dispatchEvent(new StorageEvent('storage', { key: 'test' }));
-    expect(onChange).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new StorageEvent('storage', { key: 'test', newValue: 'theirs' }));
+    expect(onChange.mock.calls).toEqual([['test', false]]);
     expect(readStorage('test')).toBe('theirs');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'test', newValue: null }));
+    expect(onChange).toHaveBeenLastCalledWith('test', true);
     unsubscribe();
   });
 });
