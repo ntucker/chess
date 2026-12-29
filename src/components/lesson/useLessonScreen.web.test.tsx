@@ -109,7 +109,7 @@ const mockFetch = jest.fn(async (..._args: unknown[]) => {});
 // Whether lichess is signed in (`getLichessSignedIn`), and the saved set-ups: neither unless a test signs in or saves.
 let mockSignedIn = false;
 let mockSaved: SavedSetups | undefined;
-// The one person whose games the device has (`getProfile`): nobody unless a test plays against one (`playAgainst`).
+// The one person whose games the device has (`getPerson`): nobody unless a test plays against one (`playAgainst`).
 let mockPerson: ProfileGames | undefined;
 // The learner's marks (`getProgress`), which `addMark` adds to in the test that plays for them.
 let mockProgress: SavedProgress = {};
@@ -119,10 +119,11 @@ jest.mock('@data-client/react', () => ({
   useDLE: (endpoint: { name: string }, args?: unknown) => {
     if (endpoint.name === 'getSavedSetups') return { data: { lessons: mockSaved } };
     if (endpoint.name === 'getLesson') return mockHome(args as LessonId | null);
-    if (endpoint.name === 'getProfile') {
+    if (endpoint.name === 'getPerson') {
       const asked = args as ProfileId | null;
       const { isPerson } = jest.requireActual<typeof SettingsModule>('@/settings/settings');
-      return { data: asked && mockPerson && isPerson(asked)(mockPerson) ? mockPerson : undefined };
+      const isMet = asked && mockPerson && isPerson(asked)(mockPerson);
+      return { data: isMet ? { ...mockPerson, accounts: [mockPerson] } : undefined };
     }
     if (endpoint.name === 'getLessons')
       return { data: args ? mockBeside(args as LessonId[]) : undefined };

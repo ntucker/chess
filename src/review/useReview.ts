@@ -30,7 +30,7 @@ import {
   useSearch,
 } from '@/resources/analysis';
 import { type LessonId, LessonIndexContext, useGuidesOnceLoaded } from '@/resources/lesson';
-import { useProfile } from '@/resources/profiles';
+import { usePerson } from '@/resources/profiles';
 import { getProgress } from '@/resources/progress';
 import { useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
 import { useSettings } from '@/settings/SettingsProvider';
@@ -374,7 +374,7 @@ function useGuideList({
   const lesson = guides && shownLesson(guides, at);
   const shipped = shownLesson(beside, at) ?? beside.openings;
   // The person played against is no rival of the other side's lesson: its rivals are the learner.
-  const profile = useProfile(lesson?.side === learner ? settings.profile : undefined);
+  const profile = usePerson(lesson?.side === learner ? settings.profile : undefined);
   const line = useMemo(() => moves.slice(0, at), [moves, at]);
   const guideView = useMemo(() => {
     if (!guides || !lesson || ply === 0) return undefined;

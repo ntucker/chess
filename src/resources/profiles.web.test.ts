@@ -13,7 +13,14 @@ const lichess = (name: string) => ({ site: 'lichess', name }) as const;
 /** Keeps a person last played at `checked`, whose `count` games take about `share` of the room there is for games. */
 const keep = (name: string, checked: number, share: number, count = 1) => {
   const opening = 'x'.repeat((ROOM_FOR_GAMES * share) / count);
-  const game = { side: 'white', moves: ['e2e4'], movedIn: ['start'], opening } as const;
+  const game = {
+    site: 'lichess',
+    speed: 'blitz',
+    side: 'white',
+    moves: ['e2e4'],
+    movedIn: ['start'],
+    opening,
+  } as const;
   localStorage.setItem(
     `${PEOPLE}lichess/${name}`,
     profileText({
@@ -67,5 +74,17 @@ describe("the room for people's games", () => {
     localStorage.setItem(`${PEOPLE}lichess/old`, 'x'.repeat(ROOM_FOR_GAMES * 0.5));
     await getProfile(lichess('new'));
     expect(kept()).toEqual(['anna']);
+  });
+
+  it('is made by the save of an earlier version before anyone, which wants as many games again', async () => {
+    keep('anna', 1, 0.6);
+    keep('old', 2, 0.5);
+    const key = `${PEOPLE}lichess/old`;
+    const before = { ...JSON.parse(localStorage.getItem(key)!), version: 2, wanted: 1500 };
+    localStorage.setItem(key, JSON.stringify(before));
+    await getProfile(lichess('new'));
+    expect(kept()).toEqual(['anna']);
+    expect(localStorage.getItem(key)!.length).toBeLessThan(1000);
+    expect(parseProfile(localStorage.getItem(key)!)!.wanted).toBe(1500);
   });
 });

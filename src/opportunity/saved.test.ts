@@ -28,6 +28,8 @@ import {
   savedSetupsText,
   savedKey,
   savedOutline,
+  sourceId,
+  sourceShares,
   withMeasure,
   withMeasured,
   withoutSaved,
@@ -453,6 +455,16 @@ describe('bySource', () => {
       { source: COUNTED.source, setups: [COUNTED] },
       { source: OFF_GUIDE.source, setups: [better, OFF_GUIDE] },
     ]);
+  });
+});
+
+describe('sourceShares', () => {
+  it('tells apart two saves of one person with different accounts', () => {
+    const joined = (name: string) => ({ ...NED, also: [{ site: 'chess.com', name }] }) as const;
+    expect(sourceShares(NED)).toContain('in their own games on lichess.');
+    expect(sourceShares(joined('ned_k'))).toContain('on lichess (Ned) and chess.com (ned_k).');
+    expect(sourceShares(joined('ned2'))).toContain('on lichess (Ned) and chess.com (ned2).');
+    expect(new Set([NED, joined('ned_k'), joined('ned2')].map(sourceId)).size).toBe(3);
   });
 });
 

@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 
 import { useLevelShares } from '@/lichess/useLevelShares';
-import type { ProfileGames } from '@/profile/profile';
+import type { PersonGames } from '@/profile/person';
 
 import type { Uci } from './lesson';
 import { againstPerson, type LessonView, type LessonViewInput } from './view';
@@ -21,7 +21,7 @@ export function useAgainstPerson<View extends LessonView | undefined>(
     profile,
     listed,
   }: Pick<LessonViewInput, 'opponent'> & {
-    readonly profile: ProfileGames | undefined;
+    readonly profile: PersonGames | undefined;
     readonly listed: boolean;
   },
 ): View | LessonView {

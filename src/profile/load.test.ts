@@ -159,6 +159,8 @@ describe('loading from lichess', () => {
     expect(games).toEqual([
       {
         at: 9,
+        site: 'lichess',
+        speed: 'blitz',
         side: 'white',
         moves: ['e2e4', 'e7e5', 'g1f3'],
         movedIn: [positionHash(keyAfter()), expect.any(String)],

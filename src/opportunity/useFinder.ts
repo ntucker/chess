@@ -7,7 +7,8 @@ import { useNeedsPatricia, useNeedsStockfish } from '@/engine/demand';
 import type { Color } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
-import { hasWanted } from '@/profile/load';
+import { accountsOf, hasAccount, hasAllWanted } from '@/profile/person';
+import { hasWanted } from '@/profile/profile';
 import {
   analysisError,
   analysisKey,
@@ -16,7 +17,7 @@ import {
   useSearch,
   type WholeSearch,
 } from '@/resources/analysis';
-import { Profile, useProfile, useProfileLoading } from '@/resources/profiles';
+import { PersonProfile, usePerson, useProfileLoading } from '@/resources/profiles';
 import {
   forgetRepliesError,
   type RepliesAsk,
@@ -24,7 +25,6 @@ import {
   storedReplies,
   useAskReplies,
 } from '@/resources/replies';
-import { isPerson } from '@/settings/settings';
 import { useSettings } from '@/settings/SettingsProvider';
 import { widerRanks } from '@/stockfish/engine';
 
@@ -185,8 +185,8 @@ export function useSetupMeasure(ask: FinderAsk | undefined): SetupMeasureRun {
  * load, whoever is played now. It asks the store the walk reads
  * (`useHeldState`), since games that come while the screen is behind another
  * aren't in that one yet. Never whole once the learner has removed that
- * person: asking for their games would keep them on the device again
- * (`getProfile`). Any other source has none to load: it is asked position by
+ * person, or an account of theirs: asking for its games would keep them on the device again
+ * (`getPerson`). Any other source has none to load: it is asked position by
  * position.
  */
 function useSourceGames(
@@ -196,13 +196,15 @@ function useSourceGames(
   const held = useHeldState();
   const { people } = useSettings();
   const person = source?.from === 'person' ? source : undefined;
-  const kept = person && people.find(isPerson(person));
-  const id = kept && { site: kept.site, name: kept.name };
-  const profile = useProfile(id);
-  const heldProfile = id && ctrl.get(Profile, id, held);
-  const whole = !person || (!!heldProfile && hasWanted(heldProfile));
+  const isKept = !!person && accountsOf(person).every((id) => people.some(hasAccount(id)));
+  const id = isKept ? person : undefined;
+  const accounts = usePerson(id)?.accounts;
+  const whole =
+    !person || (!!id && hasAllWanted(ctrl.get(PersonProfile, id, held)?.accounts ?? []));
   const loads = useInFront() && !whole;
-  const { loading, error, retry } = useProfileLoading(loads ? profile : undefined);
+  // One account after the other.
+  const missing = loads ? accounts?.find((account) => !hasWanted(account)) : undefined;
+  const { loading, error, retry } = useProfileLoading(missing);
   const [askAgain, asking] = useLoading(retry);
   return {
     whole,

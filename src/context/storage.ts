@@ -17,7 +17,8 @@ export const storageKey = (name: string) => `${PREFIX}${name}`;
 
 /**
  * The key for `name`, which the app can work out again: when storage is full,
- * everything saved under such keys makes room for the rest.
+ * everything saved under such keys makes room for the next save, and lasts
+ * only this visit.
  */
 export const remakeableKey = (name: string) => `${REMAKEABLE}${name}`;
 const REMAKEABLE = storageKey('remakeable/');
@@ -31,7 +32,8 @@ export const readStorageScript = (key: string) =>
   `localStorage.getItem(${JSON.stringify(key).replace(/</g, '\\u003c')})`;
 
 // What could not be saved (storage blocked, for example in a private window,
-// or full), kept for this visit so later reads still see it.
+// or full), or made room for something else, kept for this visit so later
+// reads still see it.
 const unsaved = new Map<string, string>();
 
 /** The text saved under `key`, or null (or undefined) when there is none. */
@@ -47,25 +49,34 @@ export function readStorage(key: string) {
 /**
  * Calls `onChange` whenever another tab saves under `key`, or under any key
  * that starts with it where it ends in `/`, with the key saved under (the
- * web's `storage` event; native has one window), and returns how to stop.
+ * web's `storage` event; native has one window) and whether that took it away,
+ * though there may be something under it again by now, and returns how to stop.
  * What that tab saved replaces anything this visit could not save there.
  */
-export function subscribeStorage(key: string, onChange: (changed: string) => void) {
+export function subscribeStorage(
+  key: string,
+  onChange: (changed: string, removed: boolean) => void,
+) {
   if (process.env.EXPO_OS !== 'web') return () => {};
   const covers = (changed: string) =>
     key.endsWith('/') ? changed.startsWith(key) : changed === key;
-  const onStorage = ({ key: changed }: StorageEvent) => {
+  const onStorage = ({ key: changed, newValue }: StorageEvent) => {
     if (changed === null || !covers(changed)) return;
     unsaved.delete(changed);
-    onChange(changed);
+    onChange(changed, newValue === null);
   };
   window.addEventListener('storage', onStorage);
   return () => window.removeEventListener('storage', onStorage);
 }
 
+/** Forgets what only this visit has under `key`, and leaves what is on the device. */
+export function clearUnsaved(key: string) {
+  unsaved.delete(key);
+}
+
 /** Forgets what is saved under `key`. */
 export function clearStorage(key: string) {
-  unsaved.delete(key);
+  clearUnsaved(key);
   try {
     globalThis.localStorage?.removeItem(key);
   } catch {
@@ -99,10 +110,18 @@ function save(key: string, text: string): boolean {
   }
 }
 
-/** Forgets everything under a `remakeableKey`, and says whether there was any. */
+/**
+ * Takes everything under a `remakeableKey` off the device, and says whether
+ * there was any. This visit keeps it: two saves without room for both would
+ * otherwise have each other made again without end.
+ */
 function makeRoom(): boolean {
   const remakeable = storedKeys(REMAKEABLE);
-  remakeable.forEach(clearStorage);
+  for (const key of remakeable) {
+    const text = readStorage(key);
+    clearStorage(key);
+    if (text) unsaved.set(key, text);
+  }
   return remakeable.length > 0;
 }
 

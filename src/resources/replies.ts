@@ -13,11 +13,11 @@ import {
   type Spot,
 } from '@/opportunity/walk';
 import { playedAt } from '@/profile/moves';
-import type { ProfileId } from '@/profile/profile';
+import type { PersonId } from '@/profile/person';
 
 import { countsKey, ExplorerCounts, getExplorerCounts } from './explorer';
 import { estimateKey, getMaiaShares, MaiaEstimate } from './maia';
-import { getProfile, Profile } from './profiles';
+import { getPerson, PersonProfile } from './profiles';
 
 // How a position is replied to, from lichess's counts (`explorer.ts`), Maia's
 // estimate (`maia.ts`) or one person's games (`profiles.ts`): the finder reads
@@ -79,9 +79,9 @@ const maiaLive = ({ shares, rating }: MaiaEstimate): LiveShares => ({
 
 /** The replies a person's own games give (`personReplies`) at `position`. */
 const queryPersonReplies = new Query(
-  { profile: Profile },
-  ({ profile }, { position }: ProfileId & { readonly position: PositionKey }) =>
-    profile && personReplies(playedAt(profile.games, position)),
+  { person: PersonProfile },
+  ({ person }, { position }: PersonId & { readonly position: PositionKey }) =>
+    person && personReplies(playedAt(person.games, position)),
 );
 
 /** Where the store keeps `source`'s replies at `spot`: the endpoint that asks for them, its key, and how they are read. */
@@ -104,15 +104,13 @@ function recordAt(source: ReplySource, { line, key: position }: Spot) {
           ctrl.get(queryExplorerReplies, key, state),
       };
     }
-    case 'person': {
-      const key = { site: source.site, name: source.name };
+    case 'person':
       return {
-        endpoint: getProfile,
-        key,
+        endpoint: getPerson,
+        key: source,
         read: (ctrl: Controller, state: State<unknown>) =>
-          ctrl.get(queryPersonReplies, { ...key, position }, state),
+          ctrl.get(queryPersonReplies, { ...source, position }, state),
       };
-    }
   }
 }
 

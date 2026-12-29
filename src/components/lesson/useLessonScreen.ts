@@ -72,12 +72,12 @@ import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { describePerson, noneCounted } from '@/components/opponent/words';
 import { personLesson } from '@/profile/lesson';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
-import type { ProfileGames, ProfileId } from '@/profile/profile';
+import type { PersonGames, PersonId } from '@/profile/person';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
-import { useProfile } from '@/resources/profiles';
+import { usePerson } from '@/resources/profiles';
 import { saveSetup, unsaveSetup, useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
 import {
   opportunityHref,
@@ -249,7 +249,7 @@ export function useLessonScreen({
   const shipped = picked ?? shippedGuides.openings;
   const { auto, opponent, profile: whom } = useSettings();
   // Whom the learner plays against: the opportunities' numbers count their games where they have some.
-  const person = useProfile(whom);
+  const person = usePerson(whom);
   const counted = person ? personLesson(shipped, person.games) : shipped;
   const players = bandPlayers(shipped, opponent);
   // The opponent's band in the file's own counts.
@@ -709,7 +709,7 @@ function useLessonFinder({
   readonly shipped: Lesson;
   readonly opponent: Opponent;
   /** The person played against, whose replies the run then reads. */
-  readonly whom: ProfileId | undefined;
+  readonly whom: PersonId | undefined;
   readonly shownLine: readonly Uci[];
   readonly listing: boolean;
 }): FinderProps {
@@ -720,7 +720,10 @@ function useLessonFinder({
   const signedIn = !!useDLE(getLichessSignedIn).data;
   const source = useMemo((): ReplySource => {
     const rating = isMaia(opponent) ? opponent : MAIA_RATINGS.at(-1)!;
-    if (whom) return { from: 'person', site: whom.site, name: whom.name, rating };
+    if (whom) {
+      const { site, name, also } = whom;
+      return { from: 'person', site, name, also, rating };
+    }
     return signedIn ? { from: 'lichess', band: explorerBand(opponent) } : { from: 'maia', rating };
   }, [signedIn, opponent, whom]);
   const ask = useMemo(() => from && { ...from, side: from.lesson.side, source }, [from, source]);
@@ -756,7 +759,7 @@ const guidePerson = (chosen: string | undefined, source: ReplySource | undefined
 function useCueFacts(
   cue: ReachedCue | undefined,
   opponent: Opponent,
-  person: ProfileGames | undefined,
+  person: PersonGames | undefined,
 ) {
   return useMemo(() => {
     if (!cue) return undefined;

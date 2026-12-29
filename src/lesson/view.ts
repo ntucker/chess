@@ -18,7 +18,7 @@ import { bandRatings } from '@/lichess/explorer';
 import type { Opponent } from '@/opponent/opponent';
 import type { LiveShares } from '@/opportunity/walk';
 import { gamesIn, playedAt } from '@/profile/moves';
-import type { ProfileGames } from '@/profile/profile';
+import type { PersonGames } from '@/profile/person';
 
 import { type LinePlace, linePlace } from './cleanRun';
 import { type GuidedLine, lineCue, type ReachedCue } from './cue';
@@ -179,7 +179,7 @@ export interface LessonView {
 export function againstPerson(
   view: LessonView,
   opponent: Opponent,
-  { name, games }: ProfileGames,
+  { name, games }: PersonGames,
   level?: LiveShares,
 ): LessonView {
   const played = view.learnerToMove ? [] : playedAt(games, view.key);

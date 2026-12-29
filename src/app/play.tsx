@@ -20,7 +20,7 @@ import { describeOpponent } from '@/opponent/opponent';
 import { profileOpponent } from '@/profile/opponent';
 import { habitGuesses } from '@/resources/habits';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
-import { useProfile } from '@/resources/profiles';
+import { usePerson } from '@/resources/profiles';
 import { reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 import { Icon } from '@/components/Icon';
@@ -33,7 +33,7 @@ import { Icon } from '@/components/Icon';
 export default function PlayScreen() {
   const ctrl = useController();
   const { opponent, profile: chosen, evaluationEngine } = useSettings();
-  const profile = useProfile(chosen);
+  const profile = usePerson(chosen);
   const opponentDownload = useOpponentDownload();
   const labelled = useLabelled();
   const { store, side: playerColor, setSide: setPlayerColor } = usePlayAddress();

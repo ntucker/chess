@@ -9,7 +9,7 @@ import { useDeferredValue, useMemo } from 'react';
 import type { Opponent } from '@/opponent/opponent';
 import { ownSetups, type SavedSetup, savedGuide } from '@/opportunity/saved';
 import { personLesson } from '@/profile/lesson';
-import type { ProfileGames } from '@/profile/profile';
+import type { PersonGames } from '@/profile/person';
 
 import {
   type LessonMode,
@@ -126,7 +126,7 @@ export function useStepSources({
   /** The guides the game goes through, as shipped. */
   readonly guides: GameGuides;
   readonly ply: number;
-  readonly person: ProfileGames | undefined;
+  readonly person: PersonGames | undefined;
   readonly opponent: Opponent;
   readonly savedIn: (id: string) => readonly SavedSetup[];
   readonly found?: readonly SavedSetup[];
