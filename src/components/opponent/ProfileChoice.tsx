@@ -1,4 +1,4 @@
-import { useController } from '@data-client/react';
+import { useController, useDLE } from '@data-client/react';
 import { a11yState, Pressable, Spinner, Stack, Text, useTheme } from '@reactive/silk-native';
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -9,6 +9,7 @@ import { HeaderButton } from '@/components/HeaderButton';
 import { LookupFailure } from '@/components/sites/SiteAnswer';
 import { SiteMark } from '@/components/sites/SiteMark';
 import { InfoMark, Tip } from '@/components/Tip';
+import { hasMouse } from '@/pointing';
 import {
   GAMES_STEP,
   levelFor,
@@ -19,6 +20,7 @@ import {
   profileKey,
   profileRating,
 } from '@/profile/profile';
+import { getAccounts } from '@/resources/accounts';
 import {
   forgetProfile,
   getProfile,
@@ -27,10 +29,12 @@ import {
   useProfileLoading,
   wantMoreGames,
 } from '@/resources/profiles';
+import { isPerson } from '@/settings/settings';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { touchTarget } from '@/theme/touch';
 import { listed, plural } from '@/words';
 
+import { Followed } from './Followed';
 import { ProfileSearch } from './ProfileSearch';
 
 interface Props {
@@ -41,8 +45,9 @@ interface Props {
 
 /**
  * Who the opponent plays as: anyone, or a person from lichess or chess.com
- * whose games the device keeps, and a search to add one. Under the choice,
- * what is known of the person chosen.
+ * whose games the device keeps, and a search to add one, by name or from those
+ * the learner follows on lichess. Under the choice, what is known of the person
+ * chosen.
  */
 export function ProfileChoice({ onSearch, style }: Props) {
   const { profile: chosen, people: known } = useSettings();
@@ -55,6 +60,7 @@ export function ProfileChoice({ onSearch, style }: Props) {
   const people = [...known].sort((a, b) => isFirst(b) - isFirst(a));
   const profile = useProfile(chosen);
   const [searching, setSearching] = useState(false);
+  const { lichess } = useDLE(getAccounts).data ?? {};
 
   const chips = useRef<ComponentRef<typeof View>>(null);
   // Choosing took away what had the focus: a row found, or the button that removed them.
@@ -68,6 +74,14 @@ export function ProfileChoice({ onSearch, style }: Props) {
   const choose = (id: ProfileId | undefined) => {
     setSearching(false);
     dispatch({ type: 'chosen', choice: { profile: id } });
+  };
+  const add = (id: ProfileId, rating: number | undefined) => {
+    refocus.current = true;
+    setSearching(false);
+    const level = rating ? levelFor(id.site, rating) : undefined;
+    dispatch({ type: 'personAdded', id, level });
+    // This tab may still hold them from before another removed them.
+    void ctrl.fetch(getProfile, id);
   };
   return (
     <Stack gap="2" style={style}>
@@ -111,14 +125,17 @@ export function ProfileChoice({ onSearch, style }: Props) {
       </ScrollView>
       {searching ? (
         <ProfileSearch
-          onFound={(id, rating) => {
-            refocus.current = true;
-            setSearching(false);
-            const level = rating ? levelFor(id.site, rating) : undefined;
-            dispatch({ type: 'personAdded', id, level });
-            // This tab may still hold them from before another removed them.
-            void ctrl.fetch(getProfile, id);
-          }}
+          // The people followed are there to pick, and a phone's keyboard would cover them.
+          autoFocus={!lichess || hasMouse()}
+          people={(typed) => (
+            <Followed
+              account={lichess}
+              typed={typed}
+              isKnown={(name) => people.some(isPerson({ site: 'lichess', name }))}
+              onFound={(name, rating) => add({ site: 'lichess', name }, rating)}
+            />
+          )}
+          onFound={add}
         />
       ) : profile ? (
         <ProfileGamesLine

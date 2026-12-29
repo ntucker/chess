@@ -8,6 +8,7 @@ import {
   ACCESS_DENIED,
   LICHESS_CLIENT_ID,
   LICHESS_DISCOVERY,
+  LICHESS_SCOPES,
   lichessRedirectUri,
   savePendingSignIn,
 } from './oauth';
@@ -45,7 +46,7 @@ export function useLichessSignIn() {
       state: oauthState,
       redirectUri: lichessRedirectUri(),
       responseType: ResponseType.Code,
-      scopes: [],
+      scopes: LICHESS_SCOPES,
       usePKCE: true,
     },
     LICHESS_DISCOVERY,

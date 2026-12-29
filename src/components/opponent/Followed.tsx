@@ -1,0 +1,108 @@
+import { useSuspense } from '@data-client/react';
+import { Stack, Text } from '@reactive/silk-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+
+import type { LichessAccount } from '@/accounts/accounts';
+import { Reason, SiteAnswer } from '@/components/sites/SiteAnswer';
+import { SiteMark } from '@/components/sites/SiteMark';
+import { useLichessSignIn } from '@/lichess/useLichessSignIn';
+import { getFollowing } from '@/resources/following';
+
+import { PERSON_ROW, PersonRow } from './PersonRow';
+
+/** The most people drawn at once: past these, typing part of a name finds the rest. */
+const SHOWN = 50;
+
+interface Props {
+  /** Only people with this in their name; all of them, when empty. */
+  readonly typed: string;
+  /** Whether a player can be picked elsewhere already, so the list leaves them out. */
+  readonly isKnown: (name: string) => boolean;
+  readonly onFound: (name: string, rating: number | undefined) => void;
+}
+
+/**
+ * The players `account` follows on lichess, to pick one without typing a
+ * name, or a row that signs in where the app may not ask lichess for them:
+ * signed out, or signed in before it asked for that.
+ */
+export function Followed({
+  account,
+  ...props
+}: Props & { readonly account: LichessAccount | undefined }) {
+  if (!account) return <SignInRow about="Sign in to pick from them" />;
+  return (
+    <SiteAnswer site="lichess" ask={getFollowing} arg={account}>
+      <Players account={account} {...props} />
+    </SiteAnswer>
+  );
+}
+
+function Players({
+  account,
+  typed,
+  isKnown,
+  onFound,
+}: Props & { readonly account: LichessAccount }) {
+  const following = useSuspense(getFollowing, account);
+  if (!following.allowed) return <SignInRow about="Sign in once more to pick from them" />;
+  if (!following.players.length) return <Reason text="You follow nobody on lichess yet." />;
+  const part = typed.toLowerCase();
+  const matching = following.players.filter(
+    ({ name }) => name.toLowerCase().includes(part) && !isKnown(name),
+  );
+  if (!matching.length) return null;
+  const more = matching.length - SHOWN;
+  return (
+    <Stack gap="1">
+      <View style={styles.heading}>
+        <SiteMark site="lichess" />
+        <Text role="caption" tone="secondary">
+          You follow
+        </Text>
+      </View>
+      <ScrollView
+        nestedScrollEnabled
+        keyboardShouldPersistTaps="handled"
+        accessibilityLabel="Players you follow on lichess"
+        style={styles.players}
+      >
+        {matching.slice(0, SHOWN).map(({ name, rating }) => (
+          <PersonRow
+            key={name}
+            name={name}
+            about={rating ? String(rating) : 'No rated games'}
+            accessibilityLabel={`Practise against ${name}, whom you follow on lichess`}
+            onPress={() => onFound(name, rating)}
+          />
+        ))}
+        {more > 0 ? <Reason text={`${more} more: type part of a name.`} /> : null}
+      </ScrollView>
+    </Stack>
+  );
+}
+
+function SignInRow({ about }: { readonly about: string }) {
+  const { signIn, state } = useLichessSignIn();
+  return (
+    <View style={styles.signIn}>
+      <SiteMark site="lichess" />
+      <View style={styles.grow}>
+        <PersonRow
+          name="People you follow on lichess"
+          about={state === 'failed' ? 'Signing in failed. Press to try again.' : about}
+          disabled={!signIn || state === 'signing-in'}
+          onPress={() => void signIn?.()}
+        />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4 },
+  // Three people and half of the next, which says there are more; then it scrolls.
+  players: { flexGrow: 0, maxHeight: 3.5 * PERSON_ROW },
+  signIn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 4 },
+  grow: { flex: 1, minWidth: 0 },
+});

@@ -1,6 +1,6 @@
 import { useSuspense } from '@data-client/react';
-import { Pressable, Stack, Text, useTheme } from '@reactive/silk-native';
-import { useState } from 'react';
+import { Stack } from '@reactive/silk-native';
+import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { NameInput, SETTLE_MS } from '@/components/sites/NameInput';
@@ -14,7 +14,13 @@ import { PROFILE_SPEEDS, type ProfileId } from '@/profile/profile';
 import { PLAYER_GAMES } from '@/resources/imported';
 import { useAppearInView } from '@/theme/Narrow';
 
+import { PersonRow } from './PersonRow';
+
 interface Props {
+  /** Whether the box takes the focus as it opens, which brings up a phone's keyboard. */
+  readonly autoFocus: boolean;
+  /** People to pick without asking the sites, under the box: those whose name has what is typed in it. */
+  readonly people: (typed: string) => ReactNode;
   /** Someone was picked: with their latest rating, when a game gives one. */
   readonly onFound: (id: ProfileId, rating: number | undefined) => void;
 }
@@ -23,7 +29,7 @@ interface Props {
  * A box for a player's name and, once typing stops, who has it on lichess and
  * on chess.com, each a row that picks them: one name is often two people.
  */
-export function ProfileSearch({ onFound }: Props) {
+export function ProfileSearch({ autoFocus, people, onFound }: Props) {
   const [typed, setTyped] = useState('');
   const name = typed.trim();
   const settled = useSettled(name, SETTLE_MS) === name;
@@ -31,7 +37,7 @@ export function ProfileSearch({ onFound }: Props) {
     <Stack gap="1">
       <View style={styles.box}>
         <NameInput
-          autoFocus
+          autoFocus={autoFocus}
           value={typed}
           onChangeText={setTyped}
           invalid={settled && !blankOrUsername(typed)}
@@ -39,6 +45,7 @@ export function ProfileSearch({ onFound }: Props) {
           accessibilityLabel="Player to practise against"
         />
       </View>
+      {people(name)}
       {settled && USERNAME.test(name) ? (
         <Answers key={name.toLowerCase()} name={name} onFound={onFound} />
       ) : null}
@@ -47,7 +54,7 @@ export function ProfileSearch({ onFound }: Props) {
 }
 
 /** Each site's answer for `name`, all scrolled into view: a phone's keyboard leaves little room under the box. */
-function Answers({ name, onFound }: Props & { readonly name: string }) {
+function Answers({ name, onFound }: Pick<Props, 'onFound'> & { readonly name: string }) {
   const [rows, onLayout] = useAppearInView();
   return (
     <Stack ref={rows} onLayout={onLayout} gap="1">
@@ -70,8 +77,7 @@ function Found({
   site,
   typed,
   onFound,
-}: Props & { readonly site: GameSite; readonly typed: string }) {
-  const { color } = useTheme().theme.semantic;
+}: Pick<Props, 'onFound'> & { readonly site: GameSite; readonly typed: string }) {
   const games = useSuspense(PLAYER_GAMES[site], typed);
   const [latest] = games;
   if (!latest) return <Reason text="No games yet." />;
@@ -80,22 +86,12 @@ function Found({
   const rating = latestRating(games, typed);
   const about = [rating, latest.date && `last game: ${dayLabel(latest.date, new Date())}`];
   return (
-    <Pressable
-      accessibilityRole="button"
+    <PersonRow
+      name={name}
+      about={about.filter(Boolean).join(' · ')}
       accessibilityLabel={`Practise against ${name} from ${site}`}
       onPress={() => onFound({ site, name }, rating)}
-      style={({ hovered, pressed }) => [
-        styles.found,
-        (hovered || pressed) && { backgroundColor: color.tones.neutral.subtle },
-      ]}
-    >
-      <Text role="body" numberOfLines={1} style={styles.name}>
-        {name}
-      </Text>
-      <Text role="caption" tone="secondary" numberOfLines={1}>
-        {about.filter(Boolean).join(' · ')}
-      </Text>
-    </Pressable>
+    />
   );
 }
 
@@ -115,12 +111,4 @@ const styles = StyleSheet.create({
   box: { flexDirection: 'row' },
   site: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 4 },
   answer: { flex: 1, minWidth: 0 },
-  found: {
-    minHeight: 52,
-    justifyContent: 'center',
-    gap: 2,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-  },
-  name: { fontWeight: '600' },
 });
