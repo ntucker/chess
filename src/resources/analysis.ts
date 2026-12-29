@@ -30,6 +30,7 @@ import { maiaEvaluation } from '@/maia/engine';
 import { JUDGE_RATING } from '@/maia/maia';
 import { CANDIDATE_NODES, patricia } from '@/patricia/engine';
 import { liteStockfish, MOVES_NODES } from '@/stockfish/engine';
+import { watchSacrifices } from '@/stockfish/sacrifices';
 
 /**
  * The engines whose analyses the store keeps: those that judge positions
@@ -39,10 +40,14 @@ import { liteStockfish, MOVES_NODES } from '@/stockfish/engine';
 export type AnalysisEngine = EvaluationEngine | 'patricia';
 
 /**
- * A search `getAnalysis` runs: one of a whole position (`WholeSearch`), or of
- * some of its moves alone (`MovesSearch`).
+ * A search `getAnalysis` runs: one that keeps one analysis of the position
+ * (`SingleSearch`), or one of some moves alone that keeps one for each
+ * (`MovesSearch`).
  */
-export type AnalysisSearch = WholeSearch | MovesSearch;
+export type AnalysisSearch = SingleSearch | MovesSearch;
+
+/** A search kept in one `PositionAnalysis`: of every move of a position, or of its sacrifices. */
+export type SingleSearch = WholeSearch | SacrificeSearch;
 
 /**
  * A search of every move of a position, kept in a `PositionAnalysis` of its
@@ -56,6 +61,17 @@ export type WholeSearch = AnalysisEngine | RankedSearch;
 interface RankedSearch {
   readonly engine: AnalysisEngine;
   readonly ranks: number;
+}
+
+/**
+ * Stockfish's search of a position's piece sacrifices alone (`sacrificesAfter`),
+ * ranking the best `ranks`: the set-up finder's, which tries them as
+ * candidates (`Limits.sacrifices`). It names no move where there are none.
+ */
+interface SacrificeSearch {
+  readonly engine: 'stockfish';
+  readonly ranks: number;
+  readonly among: 'sacrifices';
 }
 
 /**
@@ -86,8 +102,12 @@ export interface PositionSearch {
 /** `search`'s engine, and its ranks or its moves where it has its own. */
 const searchParts = (
   search: AnalysisSearch,
-): { engine: AnalysisEngine; ranks?: number; only?: readonly string[] } =>
-  typeof search === 'string' ? { engine: search } : search;
+): {
+  engine: AnalysisEngine;
+  ranks?: number;
+  among?: SacrificeSearch['among'];
+  only?: readonly string[];
+} => (typeof search === 'string' ? { engine: search } : search);
 
 /**
  * How `engine` judges the position after `moves` (UCI, space-separated), or
@@ -101,6 +121,8 @@ export class PositionAnalysis extends Entity implements Analysis {
   readonly moves: string = '';
   /** How many moves its search ranks, where not the engine's own number (`WatchOptions.ranks`). */
   readonly ranks?: number;
+  /** Which of the position's moves its search looks at, where not all of them (`SacrificeSearch`). */
+  readonly among?: SacrificeSearch['among'];
   /** The one move its line judges (UCI), where a search of only some moves did (`MovesSearch`). */
   readonly only?: string;
   readonly lines: readonly AnalysisLine[] = [];
@@ -109,8 +131,9 @@ export class PositionAnalysis extends Entity implements Analysis {
 
   pk() {
     const ranks = this.ranks ? ` x${this.ranks}` : '';
+    const among = this.among ? ` ${this.among}` : '';
     const only = this.only ? ` only ${this.only}` : '';
-    return `${this.engine}${ranks}${only} ${this.moves}`;
+    return `${this.engine}${ranks}${among}${only} ${this.moves}`;
   }
 
   static key = 'PositionAnalysis';
@@ -129,9 +152,9 @@ export class PositionAnalysis extends Entity implements Analysis {
 const ofMoves = (search: AnalysisSearch): search is MovesSearch => !!searchParts(search).only;
 
 /** Which `PositionAnalysis` holds `search`'s analysis of the position after `line`. */
-export function analysisKey(search: WholeSearch, line: readonly string[]) {
-  const { engine, ranks } = searchParts(search);
-  return { engine, moves: line.join(' '), ...(ranks && { ranks }) };
+export function analysisKey(search: SingleSearch, line: readonly string[]) {
+  const { engine, ranks, among } = searchParts(search);
+  return { engine, moves: line.join(' '), ...(ranks && { ranks }), ...(among && { among }) };
 }
 
 /** Which `PositionAnalysis` holds how a `MovesSearch` judges `uci` in the position after `line`. */
@@ -163,9 +186,13 @@ function watchAnalysis(
   watcher: Watcher,
   options?: WatchOptions,
 ): () => void {
-  const { result } = lastPosition(line);
-  const { engine, ...own } = searchParts(search);
+  const { engine, among, ...own } = searchParts(search);
   const asked = { ...options, ...own };
+  if (among)
+    return watchSacrifices(line, watcher, (only) =>
+      liteStockfish.watch(line, watcher, { ...asked, only }),
+    );
+  const { result } = lastPosition(line);
   if (engine === 'stockfish' && (!result || own.only))
     return liteStockfish.watch(line, watcher, own.only ? { ...asked, nodes: MOVES_NODES } : asked);
   if (engine === 'patricia' && !result)
@@ -199,9 +226,10 @@ function watchAnalysis(
  * - `patricia`: Patricia's best moves for the set-up finder, from
  *   `CANDIDATE_NODES` positions. It needs PatriciaHost mounted (`useNeedsPatricia`).
  *
- * A `RankedSearch` ranks its own number of moves (`AnalysisSearch`). A
- * `MovesSearch` has no one analysis to answer with, so fetching it fails:
- * search it with `useSearch`, and read each move's with `useMoveAnalyses`.
+ * A `RankedSearch` ranks its own number of moves, and a `SacrificeSearch`
+ * looks at the sacrifices alone. A `MovesSearch` has no one analysis to
+ * answer with, so fetching it fails: search it with `useSearch`, and read
+ * each move's with `useMoveAnalyses`.
  *
  * Screens that show an analysis as it deepens read it with `useAnalysis`;
  * this is for what needs the final one, like the Stockfish opponent's move.

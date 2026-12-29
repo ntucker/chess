@@ -57,6 +57,13 @@ export interface Limits {
    * 0 for none.
    */
   readonly patriciaMoves: number;
+  /**
+   * Set-ups: at each of the punishing side's positions, how many of its
+   * piece sacrifices, the best by a short search of them alone, are
+   * candidates too, judged as `boardMoves`'s are: Stockfish ranks most below
+   * its top moves, even one that few opponents answer well. 0 for none.
+   */
+  readonly sacrifices: number;
   /** Set-ups: a line still open after this many of the punishing side's moves past the entering move gains nothing. */
   readonly setupMoves: number;
   /** Set-ups: a line rarer than this, from the set-up, counts as open (not converted). */
@@ -111,6 +118,7 @@ export const LIMITS: Limits = {
   ourMoves: 3,
   boardMoves: 3,
   patriciaMoves: 0,
+  sacrifices: 0,
   setupMoves: 10,
   lineFloor: 0.02,
   // The live list's floor: one point.
@@ -140,12 +148,16 @@ export const LIVE_SETUP_SKETCHES = 100;
  * board. Past the board it stays at the top 3: our candidates multiply the
  * positions to sketch, since our moves don't thin a route's reach, and with
  * the top 5 everywhere the first 300 sketches from the Italian board found 1
- * set-up, against 16 with the top 3. To be set again, with the budget, after
- * timing it on a phone (piece M).
+ * set-up, against 16 with the top 3. Its two best sacrifices are tried
+ * everywhere, since few of them are worth trying: from 8 boards they added 3%
+ * to 8% to the time the engine searched, and a third where two were worth
+ * trying at the board itself. To be set again, with the budget, after timing
+ * it on a phone (piece M).
  */
 export const LIVE_SETUP_LIMITS: Partial<Limits> = {
   maxPlies: 6,
   boardMoves: 5,
   ourMoves: 3,
   patriciaMoves: 5,
+  sacrifices: 2,
 };

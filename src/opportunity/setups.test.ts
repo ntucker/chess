@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { type Analysis, SKETCH_DEPTH } from '@/evaluation/evaluation';
 import { keyTurn, lineSans, sanToUci } from '@/game/replay';
 import type { SetupEnds } from '@/lesson/lesson';
+import { SACRIFICES_DEPTH } from '@/stockfish/sacrifices';
 
 import type { OurTurn, TheirTurn } from './lines';
 import { at, emptyEstimate, type Lines, search, START } from './opportunity.fixture';
@@ -1012,5 +1013,64 @@ describe("Patricia's candidates at the board", () => {
       patricia: () => search(BOARD, [['Bc5', 0.5]]),
     };
     expect(estimate(deepening).setups).toEqual([]);
+  });
+});
+
+describe('the best sacrifices as candidates', () => {
+  // The position after 5.d3 again, one of ours past the board: Stockfish lists 5...Be7 alone.
+  const OURS = `${OPENING} d3`;
+  const spot = { line: at(OURS).line, key: at(OURS).key };
+  const onlyBe7 = search(OURS, [['Be7', 0.6]], true);
+  /** `known` with `found` the search of the sacrifices there, and none elsewhere. */
+  const answers = (found?: Analysis): Answers => ({
+    ...known,
+    analysis: (asked) => (asked.key === spot.key ? onlyBe7 : known.analysis(asked)),
+    sacrifices: ({ key }) => (key === spot.key ? found : { lines: [], depth: 0, final: true }),
+  });
+  const estimate = (from: Answers, sacrifices = 2) =>
+    estimateSetups({
+      start: START,
+      line: at(OPENING).line,
+      side: 'black',
+      answers: from,
+      limits: { sacrifices },
+    });
+  const names = (score: number, depth = SACRIFICES_DEPTH): Analysis => ({
+    ...search(OURS, [['Bc5', score]]),
+    depth,
+  });
+
+  it("tries one Stockfish's top moves leave out, past the board too, judged by a sketch after it", () => {
+    expect(estimate(answers(search(OURS, [], true))).setups).toEqual([]);
+    const { setups, requests } = estimate(answers(names(0.65)));
+    expect(requests).toEqual([]);
+    expect(setups.map(({ line }) => line)).toEqual([at(`${OURS} Bc5`).line.slice(-2)]);
+    // The sketch after it says what it gives away, not the search that named it (0.65).
+    expect(setups[0].entering).toBe(0);
+  });
+
+  it('asks for them only where its side moves, once that position is sketched, and waits for their depth', () => {
+    const asked = (from: Answers) =>
+      estimate(from).requests.filter(({ kind }) => kind === 'sacrifices');
+    const request = { kind: 'sacrifices', spot, ranks: 2 };
+    expect(asked(answers())).toEqual([request]);
+    expect(asked(answers(names(0.65, SACRIFICES_DEPTH - 1)))).toEqual([request]);
+    expect(asked({ ...answers(), analysis: () => undefined })).toEqual([]);
+    expect(estimate(answers(), 0).requests).toEqual([]);
+  });
+
+  it('sketches none that gives away too much', () => {
+    // 5...Bc5 leaving Black 25%: under the gambit floor.
+    const read = new Set<string>();
+    const from = answers(names(0.75));
+    estimate({
+      ...from,
+      analysis: (asked) => {
+        read.add(asked.key);
+        return from.analysis(asked);
+      },
+    });
+    expect(read).toContain(spot.key);
+    expect(read).not.toContain(at(`${OURS} Bc5`).key);
   });
 });

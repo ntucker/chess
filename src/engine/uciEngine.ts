@@ -104,7 +104,7 @@ export interface WatchOptions {
   readonly ranks?: number;
   /**
    * The only moves its search looks at (UCI's `searchmoves`), ranking every
-   * one of them, whatever `ranks` says: a separate search of the same
+   * one of them unless `ranks` says how many: a separate search of the same
    * position too. Each must be legal there, since the engine skips one that
    * isn't and the search then never prints a whole depth.
    */
@@ -134,7 +134,7 @@ interface Wanted {
 /** The search the engine is running. */
 interface Search {
   readonly wanted: Wanted;
-  /** How many lines each of its depths prints: its own ranks or the budget's, or fewer when fewer moves are legal. */
+  /** How many lines each of its depths prints: its own ranks or the budget's, or fewer when it has fewer moves to look at. */
   readonly ranks: number;
   /** How many positions it visits. */
   readonly nodes: number;
@@ -270,8 +270,8 @@ export function createUciEngine(
   function watch(line: readonly string[], watcher: Watcher, options?: WatchOptions): () => void {
     const nodes = options?.nodes;
     const only = options?.only;
-    // Every one of the moves alone is ranked, so each has a line to be judged by.
-    const ranks = only?.length ?? options?.ranks;
+    // Unless told how many, it ranks every one of the moves alone, so each has a line to be judged by.
+    const ranks = options?.ranks ?? only?.length;
     const key = [
       line.join(' '),
       ...(nodes === undefined ? [] : [`@${nodes}`]),
@@ -360,7 +360,7 @@ export function createUciEngine(
     running = {
       wanted: next,
       // A finished game still gets one line: its score, with no move.
-      ranks: Math.max(1, Math.min(ranks, legalMoveCount(next.line))),
+      ranks: Math.max(1, Math.min(ranks, next.only?.length ?? legalMoveCount(next.line))),
       nodes: next.nodes ?? connected.budget.nodes,
       printing: [],
       stopping: false,

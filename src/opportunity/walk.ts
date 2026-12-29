@@ -121,6 +121,12 @@ export interface Answers {
    */
   patricia?(spot: Spot, ranks: number): Analysis | undefined;
   /**
+   * Stockfish's analysis of the position's piece sacrifices alone, ranking
+   * the best `ranks`: the deepest the host has. No line where there are none.
+   * A walk asks a host without it for none.
+   */
+  sacrifices?(spot: Spot, ranks: number): Analysis | undefined;
+  /**
    * A lesson's moves here, chosen and ordered by the guide's rule (`guideOrder`
    * in src/lesson/mistakes.ts: the opponent's most played first, the
    * learner's in the file's order), where the host has some. The finder
@@ -133,11 +139,13 @@ export interface Answers {
 /**
  * An answer the finder needs: a position's replies, Stockfish's sketch (a
  * search that reached `SKETCH_DEPTH`, `src/evaluation/evaluation.ts`) or full
- * search (a final analysis), or Patricia's final analysis; a search ranking
- * at least `ranks` moves where it says (`Answers.analysis`).
+ * search (a final analysis), Patricia's final analysis, or Stockfish's of
+ * the sacrifices alone, as deep as `SACRIFICES_DEPTH`
+ * (`src/stockfish/sacrifices.ts`); a search ranking at least `ranks` moves
+ * where it says (`Answers.analysis`).
  */
 export interface Request {
-  readonly kind: 'replies' | 'estimate' | 'sketch' | 'full' | 'patricia';
+  readonly kind: 'replies' | 'estimate' | 'sketch' | 'full' | 'patricia' | 'sacrifices';
   readonly spot: Spot;
   readonly ranks?: number;
 }

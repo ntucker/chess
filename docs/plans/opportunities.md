@@ -133,8 +133,8 @@ band's games reach a position, Maia's shares at the band's rating stand in (Nath
 **Our moves.** We choose our route, so every route of ours counts as certain, and our moves need not
 be the best: a worse move can pay if it leads the opponent into mistakes (the Stafford's 3...Nc6,
 the London's 6.Qa4). At each of our turns the candidates are the guide's and the study's moves plus
-Stockfish's top three (the live list tries more first moves at the board, Patricia's among them:
-`LIVE_SETUP_LIMITS`), each judged by Stockfish and kept only while our score against best defence
+Stockfish's top three (the live list also tries more first moves at the board, Patricia's among
+them, and the two best piece sacrifices at each of our turns: `LIVE_SETUP_LIMITS`), each judged by Stockfish and kept only while our score against best defence
 stays at `GAMBIT_FLOOR` (30%) or more; the best move always qualifies, even below it, and our own
 forced mate always does. `GAMBIT_FLOOR` moves from `scripts/import-study/engineCheck.ts` to
 `limits.ts`. Each set-up has one route: the guide's move, unless another candidate's expected result

@@ -9,6 +9,7 @@ import { liteStockfish } from '@/stockfish/engine';
 import {
   AnalysisManager,
   analysisError,
+  analysisKey,
   getAnalysis,
   getAnalysisBehind,
   movesSearch,
@@ -238,6 +239,33 @@ describe('AnalysisManager', () => {
     expect(state('a7a6', 'b7b6')).toBe('started');
     expect(stored('e2e4')).toBeUndefined();
     controller.unsubscribe(getAnalysis, search, ['e2e4']);
+    engine.detach();
+  });
+
+  it("searches a position's sacrifices alone into one record of its own", async () => {
+    const { controller, sent, engine, stored } = setUp();
+    const search = { engine: 'stockfish', ranks: 2, among: 'sacrifices' } as const;
+    const line = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
+    controller.subscribe(getAnalysisBehind, search, line);
+    await waitForSearch(sent, line.join(' '));
+    expect(sent).toContain('setoption name MultiPV value 2');
+    expect(sent.at(-1)).toMatch(/ searchmoves .*f3e5/);
+    ['f3e5', 'f3g5'].forEach((move, i) =>
+      engine.receive(`info depth 10 multipv ${i + 1} score cp ${-90 - i} nodes 9000 pv ${move}`),
+    );
+    const found = controller.get(
+      PositionAnalysis,
+      analysisKey(search, line),
+      controller.getState(),
+    );
+    expect(found?.lines.map(({ uci }) => uci)).toEqual(['f3e5', 'f3g5']);
+    expect(stored(line.join(' '))).toBeUndefined();
+    controller.unsubscribe(getAnalysisBehind, search, line);
+    // The starting position has none.
+    expect(await controller.fetch(getAnalysisBehind, search, [])).toMatchObject({
+      lines: [],
+      final: true,
+    });
     engine.detach();
   });
 

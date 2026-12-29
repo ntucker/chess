@@ -15,16 +15,16 @@
  * first whole depth of `SKETCH_DEPTH` (ranking more moves where a request
  * needs more than the app's search: `widerRanks`), full searches are the
  * app's (`APP_SEARCH`). Node has no Patricia, so a walk here tries none of
- * its moves (`Limits.patriciaMoves`). Every lichess and Stockfish answer goes
- * into the stores at once, so a rerun asks only about positions none has seen
+ * its moves (`Limits.patriciaMoves`). Every lichess and Stockfish answer but
+ * the short searches of the sacrifices goes into the stores at once, so a rerun asks only about positions none has seen
  * and a stopped run resumes: a lesson's run uses the committed stores every
  * lesson shares; a run from a position with no lesson (`positionHost`) keeps
  * its own under .cache/answers, which git ignores, since no lesson is rebuilt
  * from it.
  */
 
-import { type Analysis, sketched } from '@/evaluation/evaluation';
-import type { Lesson, Uci } from '@/lesson/lesson';
+import { type Analysis, sketched, type Watcher } from '@/evaluation/evaluation';
+import type { Lesson } from '@/lesson/lesson';
 import { guideOrder } from '@/lesson/mistakes';
 import { findOpportunities, type FinderInput, type FinderResult } from '@/opportunity/finder';
 import {
@@ -41,36 +41,33 @@ import {
   type Spot,
 } from '@/opportunity/walk';
 import { APP_SEARCH, widerRanks } from '@/stockfish/engine';
+import { SACRIFICES_DEPTH, watchSacrifices } from '@/stockfish/sacrifices';
 
 import { LOCAL_STORE_ROOT } from './answerStore';
 import type { Evaluate } from './engineCheck';
 import { shareRunning } from './shareRunning';
 import { type MaiaThreads, maiaThreads } from './maia';
 import { type Explorer, type LichessExplorer, lichessExplorer } from './popularity';
-import { nodeStockfish, type NodeStockfish, sketchId, sketchStore } from './stockfish';
+import { nodeStockfish, sketchId, sketchStore } from './stockfish';
 
 /** The rating band the finder's limits (`LIMITS`) were tuned at: the report's default, and the band the importer's finds come from. */
 export const FIND_BAND = 1400;
 
-/** The first whole depth of at least `SKETCH_DEPTH` on `watch`'s engine, ranking `ranks` moves where set, or the final analysis if the search ends sooner. */
-const sketch = (watch: NodeStockfish['watch'], line: readonly Uci[], ranks: number | undefined) =>
+/** The first analysis `watch` tells that is a sketch, or as deep as `depth` where given (`sketched`), stopping its search there. */
+const firstOf = (watch: (watcher: Watcher) => () => void, depth?: number) =>
   new Promise<Analysis>((resolve, reject) => {
     let stop: (() => void) | undefined;
     let done = false;
-    stop = watch(
-      line,
-      {
-        update(analysis) {
-          if (done || !sketched(analysis)) return;
-          done = true;
-          resolve(analysis);
-          // The watch may answer before it returns its stop.
-          queueMicrotask(() => stop?.());
-        },
-        fail: reject,
+    stop = watch({
+      update(analysis) {
+        if (done || !sketched(analysis, depth)) return;
+        done = true;
+        resolve(analysis);
+        // The watch may answer before it returns its stop.
+        queueMicrotask(() => stop?.());
       },
-      { ranks },
-    );
+      fail: reject,
+    });
   });
 
 export interface FinderHost {
@@ -180,16 +177,29 @@ async function hosts(
   };
   // The sketches being searched, by `sketchId`: a host asking for one waits for it.
   const sketching = shareRunning<void>();
+  // The best sacrifices found, by `sketchId`: the search is short enough to run again next time.
+  const sacrifices = new Map<string, Analysis>();
   let searched = 0;
   /** Sketches `spot` to `ranks` moves, unless the store has it or it is being sketched. */
   const sketchOnce = async (spot: Spot, ranks: number | undefined) => {
     const id = sketchId(spot.key, ranks);
     if (sketches.get(id)) return;
     await sketching(id, async () => {
-      const { lines, depth, final } = await sketch(engine.watch, spot.line, ranks);
+      const { lines, depth, final } = await firstOf((watcher) =>
+        engine.watch(spot.line, watcher, { ranks }),
+      );
       sketches.add(id, { line: spot.line.join(' '), lines, depth, final });
     });
   };
+  const findSacrifices = async ({ line, key }: Spot, ranks: number) =>
+    void sacrifices.set(
+      sketchId(key, ranks),
+      await firstOf(
+        (watcher) =>
+          watchSacrifices(line, watcher, (only) => engine.watch(line, watcher, { ranks, only })),
+        SACRIFICES_DEPTH,
+      ),
+    );
 
   /** A set of hosts, each knowing what it was asked for. */
   const hostSet = (lichess: Explorer, signal?: AbortSignal): FinderHost[] => {
@@ -207,6 +217,7 @@ async function hosts(
       signal?.throwIfAborted();
       if (kind === 'patricia') throw new Error('Node has no Patricia');
       if (kind === 'full') fulls.set(spot.key, await engine.evaluate(spot.line, spot.key));
+      else if (kind === 'sacrifices') await findSacrifices(spot, asked!);
       else await sketchOnce(spot, widerRanks(asked));
       if (++searched % 50 === 0) console.log(`${searched} searches`);
     };
@@ -246,6 +257,7 @@ async function hosts(
           replies: ({ key }) => replies.get(key),
           estimate: ({ key }) => estimates.get(key),
           analysis,
+          sacrifices: ({ key }, ranks) => sacrifices.get(sketchId(key, ranks)),
           guideMoves,
         },
         answer,

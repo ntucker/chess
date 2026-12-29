@@ -5,9 +5,16 @@
 import { parseUci } from 'chessops/util';
 
 import { INACCURACY_LOSS, listedLoss, type MoveLoss, moveLoss } from '@/analysis/quality';
-import { type Analysis, finalOnly, scoreFor } from '@/evaluation/evaluation';
+import {
+  type Analysis,
+  type AnalysisLine,
+  finalOnly,
+  scoreFor,
+  sketchOnly,
+} from '@/evaluation/evaluation';
 import type { Uci } from '@/lesson/lesson';
-import { materialGivenUp } from '@/review/exchange';
+import { isSacrifice } from '@/review/exchange';
+import { SACRIFICES_DEPTH } from '@/stockfish/sacrifices';
 
 import type { SetupContext } from './setupSearches';
 import { legalChild, type Node } from './walk';
@@ -20,12 +27,11 @@ export interface Candidate {
 
 /**
  * The candidates at `node`, once it is sketched: of Stockfish's top
- * `ourMoves`, the best and those worth trying (`worthTrying`).
+ * `ourMoves`, the best and those worth trying (`worthTrying`), and of the
+ * best sacrifices (`bestSacrifices`), those worth trying.
  */
-export function ourCandidates(node: Node, context: SetupContext): Candidate[] {
-  const analysis = context.sketch(node);
-  return analysis ? topCandidates(node, analysis, context) : [];
-}
+export const ourCandidates = (node: Node, context: SetupContext): Candidate[] =>
+  candidatesAmong(node, [], context);
 
 /**
  * The candidates at `board`, where the finder opens: `ourCandidates`, and the
@@ -34,13 +40,18 @@ export function ourCandidates(node: Node, context: SetupContext): Candidate[] {
 export function boardCandidates(board: Node, context: SetupContext): Candidate[] {
   // Asked first, so Patricia searches beside Stockfish.
   const others = otherMoves(board, context);
-  const analysis = context.sketch(board);
-  return analysis
-    ? [
-        ...topCandidates(board, analysis, context),
-        ...otherCandidates(board, analysis, others, context),
-      ]
-    : [];
+  return candidatesAmong(board, others, context);
+}
+
+/** The candidates at `node`, once it is sketched: among Stockfish's top moves, the best sacrifices there and `others`. */
+function candidatesAmong(node: Node, others: readonly Uci[], context: SetupContext): Candidate[] {
+  const analysis = context.sketch(node);
+  if (!analysis) return [];
+  const tried = new Set([...others, ...bestSacrifices(node, context)]);
+  return [
+    ...topCandidates(node, analysis, context),
+    ...otherCandidates(node, analysis, [...tried], context),
+  ];
 }
 
 function topCandidates(node: Node, analysis: Analysis, context: SetupContext): Candidate[] {
@@ -60,7 +71,7 @@ function topCandidates(node: Node, analysis: Analysis, context: SetupContext): C
 function otherMoves(board: Node, context: SetupContext): Uci[] {
   const { ourMoves, boardMoves } = context.limits;
   const wide = boardMoves > ourMoves ? context.sketch(board, boardMoves) : undefined;
-  return [...new Set([...movesOf(wide), ...patriciaMoves(board, context)])];
+  return [...new Set([...movesOf(wide?.lines), ...patriciaMoves(board, context)])];
 }
 
 /**
@@ -71,16 +82,31 @@ function patriciaMoves(board: Node, { answers, limits, ask }: SetupContext): Uci
   if (!limits.patriciaMoves || !answers.patricia) return [];
   const found = finalOnly(answers.patricia(board, limits.patriciaMoves));
   if (!found) ask('patricia', board, limits.patriciaMoves);
-  return movesOf(found);
+  return movesOf(found?.lines);
 }
 
 /**
- * Of `moves`, those not in Stockfish's top `ourMoves` at `board`, each a
+ * The best `sacrifices` of the piece sacrifices at `node`, by a search of
+ * them alone, that keep the score at `gambitFloor` there. That search is
+ * short, so it only names them (`otherCandidates` judges each); the floor
+ * saves a sketch after each of the many that just lose the piece.
+ */
+function bestSacrifices(node: Node, { answers, limits, side, ask }: SetupContext): Uci[] {
+  if (!limits.sacrifices || !answers.sacrifices) return [];
+  const found = sketchOnly(answers.sacrifices(node, limits.sacrifices), SACRIFICES_DEPTH);
+  if (!found) ask('sacrifices', node, limits.sacrifices);
+  return movesOf(
+    found?.lines.filter(({ evaluation }) => scoreFor(evaluation, side) >= limits.gambitFloor),
+  );
+}
+
+/**
+ * Of `moves`, those not in Stockfish's top `ourMoves` at `node`, each a
  * candidate where it is worth trying (`worthTrying`): judged by `analysis`
  * where it lists the move, else by a sketch after it.
  */
 function otherCandidates(
-  board: Node,
+  node: Node,
   analysis: Analysis,
   moves: readonly Uci[],
   context: SetupContext,
@@ -89,12 +115,12 @@ function otherCandidates(
   const judged = (uci: Uci) => {
     const listed = listedLoss(analysis, uci, context.side);
     if (listed) return listed;
-    const after = context.sketch(legalChild(board, uci, 0));
+    const after = context.sketch(legalChild(node, uci, 0));
     return after && moveLoss(analysis, after, uci, context.side);
   };
   return moves
     .filter((uci) => !top.includes(uci))
-    .flatMap((uci) => asCandidate(board, uci, judged(uci), context));
+    .flatMap((uci) => asCandidate(node, uci, judged(uci), context));
 }
 
 /** `uci` as a candidate where it is judged (`judged`) and is the best (`best`) or worth trying. */
@@ -111,7 +137,7 @@ const asCandidate = (
  * Whether the punishing side's `uci` at `node` is worth trying, by what it
  * gives away beside the best (`loss`) and the evaluation that judges it: a
  * good move (under the inaccuracy limit, `INACCURACY_LOSS`), or a sacrifice
- * (it gives up a piece, `materialGivenUp`) that keeps the score at
+ * (it gives up a piece, `isSacrifice`) that keeps the score at
  * `gambitFloor` or more. A worse move that sacrifices nothing sets no trap
  * worth its cost.
  */
@@ -127,7 +153,7 @@ function worthTrying(
     scoreFor(evaluation, side) >= limits.gambitFloor &&
     !!move &&
     'from' in move &&
-    materialGivenUp(node.pos, move) > 0
+    isSacrifice(node.pos, move)
   );
 }
 
@@ -135,6 +161,6 @@ function worthTrying(
 const topMoves = (analysis: Analysis, { limits }: SetupContext) =>
   analysis.lines.slice(0, limits.ourMoves).map(({ uci }) => uci);
 
-/** The moves `analysis` lists, best first. */
-const movesOf = (analysis: Analysis | undefined): Uci[] =>
-  (analysis?.lines ?? []).flatMap(({ uci }) => uci ?? []);
+/** The moves `lines` name, in their order. */
+const movesOf = (lines: readonly AnalysisLine[] = []): Uci[] =>
+  lines.flatMap(({ uci }) => uci ?? []);

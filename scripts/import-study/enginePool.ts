@@ -9,12 +9,12 @@ import { cpuTurns } from './cpuGate';
 
 /**
  * Watches the position after `line` as `UciEngine.watch` does, with only its
- * `ranks` option: which position goes first is the pool's queue, not the engine's.
+ * `ranks` and `only` options: which position goes first is the pool's queue, not the engine's.
  */
 export type PoolWatch = (
   line: readonly string[],
   watcher: Watcher,
-  options?: Pick<WatchOptions, 'ranks'>,
+  options?: Pick<WatchOptions, 'ranks' | 'only'>,
 ) => () => void;
 
 /** One engine: its watch (its own `UciEngine`, not the app's `liteStockfish`, so engines search side by side), and what stops it. */

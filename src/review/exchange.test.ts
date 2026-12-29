@@ -4,7 +4,7 @@ import { parseSquare, parseUci } from 'chessops/util';
 
 import { parsePosition } from '@/game/replay';
 
-import { exchangeGain, hanging, materialGivenUp, winsMaterial } from './exchange';
+import { exchangeGain, hanging, materialGivenUp, sacrificesAfter, winsMaterial } from './exchange';
 
 const at = (fen: string) => parsePosition(fen)!;
 const square = (name: string) => parseSquare(name)!;
@@ -76,5 +76,14 @@ describe('hanging', () => {
     const pos = at('4k3/8/3p4/4N3/8/8/8/4K3 w - - 0 1');
     expect(hanging(pos, square('e5'))).toBe(true);
     expect(hanging(at('4k3/8/8/4N3/8/8/8/4K3 w - - 0 1'), square('e5'))).toBe(false);
+  });
+});
+
+describe('sacrificesAfter', () => {
+  it('is the legal moves that leave a piece to be taken', () => {
+    // 1.e4 e5 2.Nf3 Nc6: Bb5 leaves nothing to take, but a pawn takes on a6, a knight on d4 and e5, the queen on g5 and h4.
+    const found = sacrificesAfter(['e2e4', 'e7e5', 'g1f3', 'b8c6']);
+    expect([...found].sort()).toEqual(['f1a6', 'f3d4', 'f3e5', 'f3g5', 'f3h4']);
+    expect(sacrificesAfter([])).toEqual([]);
   });
 });
