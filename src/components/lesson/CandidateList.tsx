@@ -810,7 +810,7 @@ function guidesPart({ named }: RowFacts) {
   return {
     key: 'guides',
     shows: (
-      <Text role="caption" tone="secondary" numberOfLines={2} style={STATIC.shrinks}>
+      <Text role="caption" tone="secondary" style={STATIC.shrinks}>
         {titles}
       </Text>
     ),
