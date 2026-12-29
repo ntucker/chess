@@ -528,6 +528,28 @@ describe('useLessonScreen', () => {
     expect(shown().headline.title).not.toBe('Line complete.');
   });
 
+  it.each([
+    { by: "the guide's own move", sans: ['e4', 'd5', 'Nf3', 'e5'], completes: true },
+    { by: "a move the guide doesn't have", sans: ['e4', 'e5', 'Nf3', 'd5'], completes: false },
+  ])('tells and passes a line a clean run ends by $by: $completes', async ({ sans, completes }) => {
+    const lessons = {
+      'tennison-gambit': guideLesson('tennison-gambit', 'white', ['e4', 'd5', 'Nf3', 'e5']),
+      italian: MEETING_LESSONS.italian,
+    };
+    const index = lessonIndex(Object.values(lessons)) as LessonIndex<LessonId>;
+    await mount(<Following start={[]} side="white" lessons={lessons} />, index);
+    await act(async () => shown().settings.onMode('practice'));
+    mockFetch.mockClear();
+    for (const uci of uciLine(...sans))
+      await act(async () => followed.at(-1)![1]({ type: 'move', uci }));
+    expect(shown().header.place).toMatchObject({ name: 'tennison-gambit' });
+    expect(shown().headline.title).toBe(completes ? 'Line complete.' : 'End of this line.');
+    const passes = mockFetch.mock.calls.filter(
+      ([endpoint, args]) => endpoint === addMark && (args as { mark: string }).mark === 'passed',
+    );
+    expect(passes).toHaveLength(completes ? 1 : 0);
+  });
+
   it('names and marks a position stepped back to in the lesson the game was in there', async () => {
     const line = uciLine(...MEETING_LINE);
     mockFetch.mockClear();

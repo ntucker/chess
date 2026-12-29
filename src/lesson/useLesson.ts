@@ -119,6 +119,9 @@ export function useLesson(
     [lesson, opponent, replier, guideView],
   );
   const ended = useMemo(() => endedAt(played, moves, shownPly), [played, moves, shownPly]);
+  const { lineEnd } = view;
+  const lineCompleted =
+    lineEnd !== undefined && endedAt(played, moves, lineEnd).includes(lesson.id);
   const { progress, marks } = useProgressMarks({
     lesson,
     walk,
@@ -262,6 +265,8 @@ export function useLesson(
     place,
     view,
     guidance: shown,
+    /** The last move to an end of the lesson's line (`LessonView.lineEnd`) is its guide's own, so a clean run passes it. */
+    lineCompleted,
     board,
     playback,
     /** Whether the learner may play the side to move's candidates now. */

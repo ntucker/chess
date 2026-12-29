@@ -290,6 +290,7 @@ export function useLessonScreen({
     place,
     view,
     guidance,
+    lineCompleted,
     board,
     playback,
     canPlay,
@@ -456,6 +457,7 @@ export function useLessonScreen({
     auto,
     canPlay,
     lineEnded: guidance.lineEnded,
+    lineCompleted,
     wentOnFrom: wentOn?.title,
     startsRun,
     practice:

@@ -16,6 +16,7 @@ const INPUT = {
   auto: true,
   canPlay: true,
   lineEnded: false,
+  lineCompleted: false,
   startsRun: false,
 };
 
@@ -31,6 +32,23 @@ describe('describeStatus', () => {
       title: 'End of this line.',
       pastGuide: 'End of this line',
     });
+  });
+
+  it("tells a clean run that its line is done where the guide's own move ended it", () => {
+    const ended = (lineCompleted: boolean, clean: boolean) =>
+      describeStatus(view('end'), {
+        ...INPUT,
+        lineEnded: true,
+        lineCompleted,
+        practice: { clean },
+      });
+    expect(ended(true, true)).toMatchObject({ title: 'Line complete.' });
+    // Another way there passes nothing, and is no slip either.
+    expect(ended(false, true)).toMatchObject({
+      title: 'End of this line.',
+      detail: expect.stringMatching(/^The guide stops here/),
+    });
+    expect(ended(true, false).detail).toMatch(/^This run wasn’t clean/);
   });
 
   it('tells a clean run that its line is done where the game goes on in another lesson', () => {

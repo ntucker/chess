@@ -25,6 +25,7 @@ import {
   readShippedShared,
   SAMPLE,
   shippedIds,
+  uci,
   uciLine,
   withMoves,
 } from './lesson.fixture';
@@ -197,6 +198,26 @@ describe('endedAt', () => {
     expect(ended('e4', 'd5', 'Nf3', 'e5')).toEqual(['tennison-gambit']);
     expect(ended('e4', 'e5', 'Nf3', 'd5')).toEqual([]);
   });
+
+  it("is not a guide that names the move as another opening's, whether or not its lesson is loaded", () => {
+    const evans = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'b4');
+    const needed = shippedGuides('white', evans);
+    const all = { ...needed, lessons: { ...needed.lessons, italian: LESSONS.italian } };
+    for (const through of [needed, all]) expect(endedAt(through, evans, evans.length)).toEqual([]);
+  });
+
+  it("is not the lesson shown where a set-up of the learner's own carries its line on", () => {
+    const sans = ['e4', 'e5', 'Nf3', 'f6'];
+    const played = uciLine(...sans);
+    const through = shippedGuides('white', played);
+    const ruy = LESSONS['ruy-lopez'];
+    const on = {
+      variation: ruy.positions[keyAfter()].variation,
+      moves: [{ uci: uci(...sans, 'Bc4') }],
+    };
+    const longer = { ...ruy, positions: { ...ruy.positions, [keyAfter(...sans)]: on } };
+    expect(endedAt({ ...through, lessons: { 'ruy-lopez': longer } }, played, 4)).toEqual([]);
+  });
 });
 
 describe('bookMoves', () => {
@@ -315,6 +336,7 @@ describe('the shipped guides', () => {
     (side) => {
       const shared = new Set(Object.values(SHARED[side]).flatMap((g) => Object.keys(g.positions)));
       const orders = everyLineTo(side, shared);
+      expect([...orders].flatMap(([key, lines]) => (lines.length ? [] : [key]))).toEqual([]);
       // The first line of each opening passed, so its rows have marks.
       const saved = Object.entries(INDEX).map(([id, { lines }]) => [
         id,

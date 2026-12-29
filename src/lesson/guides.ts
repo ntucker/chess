@@ -5,8 +5,9 @@
  * Boden-Kieseritzky, whose book move it is, and 4.Ng5 in the Italian.
  */
 import type { BookLabel, BookLabels } from '@/analysis/quality';
+import { keyTurn } from '@/game/replay';
 
-import { linePlace } from './cleanRun';
+import { inCleanRun, linePlace } from './cleanRun';
 import { uniqueSources } from './credits';
 import type { Lesson, LessonMove, LessonSource, PositionKey, Uci } from './lesson';
 import {
@@ -52,10 +53,12 @@ export const gameGuides = (
 
 /**
  * What has to load before `path` can be shown: the lesson the page names, if one
- * is `named`, and at each position that of the opening the game is in and those of
- * the other guides there. Where several guides have moves, the side's shared file
- * says what the others do. Where the opening is picked needs nothing, and a
- * position the table of guides doesn't list only the lesson the game is in.
+ * is `named`, and at each position that of the opening the game is in. Where
+ * several guides have moves, the side's shared file says what the others do;
+ * where one has, its lesson loads too, though the game is in another that ends
+ * there. A guide that only ends there loads nothing of its own. Where the
+ * opening is picked needs nothing, and a position the table of guides doesn't
+ * list only the lesson the game is in.
  */
 export function neededGuides<Id extends string>({
   steps,
@@ -130,16 +133,14 @@ export const lessonsAlong = (
     );
 
 /**
- * What each guide at the position after `ply` moves lists there, first guide
- * first (`movesOf`). The openings alone where one is picked, whose book moves are every guide's.
+ * The moves the guides at the position after `ply` moves list there, the first
+ * guide's first (`movesOf`). The openings' alone where one is picked, whose
+ * book moves are every guide's.
  */
-function movesAt(
-  { path, openings, lessons, shared }: GameGuides,
-  ply: number,
-): readonly { readonly id: string; readonly moves: readonly LessonMove[] }[] {
+function movesAt({ path, openings, lessons, shared }: GameGuides, ply: number) {
   const { key, picking, guides } = path.steps[ply];
-  if (picking) return [{ id: openings.id, moves: openings.positions[key].moves }];
-  return guides.map((id) => ({ id, moves: movesOf({ lessons, shared }, id, key) }));
+  if (picking) return openings.positions[key].moves;
+  return guides.flatMap((id) => movesOf({ lessons, shared }, id, key));
 }
 
 /** What guide `id` lists at `key`: from its lesson where that is loaded, else from the shared file. */
@@ -155,7 +156,7 @@ const movesOf = (
  */
 export function bookMovesAt(guides: GameGuides, ply: number): ReadonlyMap<Uci, BookLabel> {
   const book = new Map<Uci, BookLabel>();
-  for (const move of movesAt(guides, ply).flatMap(({ moves }) => moves)) {
+  for (const move of movesAt(guides, ply)) {
     const label = bookLabel(move);
     if (label && book.get(move.uci) !== 'book') book.set(move.uci, label);
   }
@@ -168,8 +169,9 @@ export const bookMoves = (guides: GameGuides, line: readonly Uci[]): BookLabels 
 
 /**
  * The guides, by id, whose line the last of the first `ply` moves of `line` played
- * to its end: each lists that move, and ends where it led, though another
- * guide may go on from there.
+ * to its end: a clean Practice run of each plays that move (`inCleanRun`), and
+ * it ends where it led, though another guide may go on from there. So the Italian's isn't after
+ * 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.b4, a move it only names as the Evans Gambit's.
  */
 export function endedAt(guides: GameGuides, line: readonly Uci[], ply: number): readonly string[] {
   if (ply === 0) return [];
@@ -177,13 +179,16 @@ export function endedAt(guides: GameGuides, line: readonly Uci[], ply: number): 
   const { key, ends, guides: here } = steps[ply];
   const lesson = shownLesson(guides, ply);
   const shownEnds = lesson !== undefined && linePlace(lesson, key) === 'end';
-  // The table lists every position where the guides change. So at one it doesn't list, all the guides
-  // the game is in end where the lesson shown does; at one it lists, a set-up of the learner's own,
-  // which no table has, may end that lesson too.
-  const ending = shownEnds ? new Set([...(ends ?? here), lesson.id]) : new Set(ends);
+  // The lesson shown says so itself, as a set-up of the learner's own may end it there or carry it
+  // on. The table says it of the others; at a position it doesn't list, they end where that one does.
+  const others = (ends ?? (shownEnds ? here : [])).filter((id) => id !== lesson?.id);
+  const ending = shownEnds ? [lesson.id, ...others] : others;
   const from = steps[ply - 1].key;
-  return [...ending].filter((id) =>
-    movesOf(guides, id, from).some(({ uci }) => uci === line[ply - 1]),
+  const learner = keyTurn(from) === guides.path.side;
+  return ending.filter((id) =>
+    movesOf(guides, id, from).some(
+      (move) => move.uci === line[ply - 1] && inCleanRun(move, learner),
+    ),
   );
 }
 
