@@ -39,7 +39,7 @@ export function OwnTraps({ profile }: { readonly profile: Profile }) {
 }
 
 function OwnTrapCard({ trap }: { readonly trap: OwnTrap }) {
-  const { line, side, mistake, name, reach, share, met, played, knownPlies, once } = trap;
+  const { line, side, mistake, name, reach, share, met, played, unmetPly, once } = trap;
   return (
     <LookOutCard
       line={line}
@@ -77,9 +77,9 @@ function OwnTrapCard({ trap }: { readonly trap: OwnTrap }) {
   function reachTip() {
     const rival = colorName(opposite(side));
     const counts = `How often your moves lead here while ${rival} plays for the trap.`;
-    return knownPlies === line.length
+    return unmetPly === undefined
       ? counts
-      : `${counts} From ${moveAt(trap, knownPlies)} on it counts players at your level, since none of your games go there.`;
+      : `${counts} Where none of your games go, as at ${moveAt(trap, unmetPly)}, it counts players at your level.`;
   }
 }
 

@@ -25,7 +25,7 @@ export interface OwnTrap {
   readonly name: string | undefined;
   /** The learner's side. */
   readonly side: Color;
-  /** The moves that lead there most often. */
+  /** The fewest moves there that games play; where none do, those their games take most often. */
   readonly line: readonly Uci[];
   /** The mistake they are likeliest to make there. */
   readonly mistake: Uci;
@@ -38,11 +38,8 @@ export interface OwnTrap {
   readonly played: number;
   /** What it costs them a game, in expected score, against an opponent who plays for it. */
   readonly cost: number;
-  /**
-   * How many of `line`'s first moves count their own games. None of their games
-   * get further, so from there on players at their level are counted.
-   */
-  readonly knownPlies: number;
+  /** The first of their moves on `line`, by its place there, that none of their games got to choose: players at their level are counted for it. */
+  readonly unmetPly: number | undefined;
   /** It rests on a move they played in only one game, which they may not repeat. */
   readonly once: boolean;
 }
@@ -96,9 +93,6 @@ export function* ownTraps(
     const [{ move, share }] = cues;
     if (!score || !reach || !share || score < LEAST_COST) return [];
     const here = playedAt(games, key);
-    const met = gamesIn(here);
-    const own = playedAlong(games, side, line);
-    const unmet = own[own.findLastIndex(({ of }) => of) + 1];
     return [
       {
         key,
@@ -108,10 +102,10 @@ export function* ownTraps(
         mistake: move.uci,
         reach,
         share,
-        met,
+        met: gamesIn(here),
         played: gamesOf(here, move.uci),
         cost: score,
-        knownPlies: met ? line.length : (unmet?.ply ?? line.length),
+        unmetPly: playedAlong(games, side, line).find(({ of }) => !of)?.ply,
         once: !!reachOnce || trappedOnce(theirs, key, band),
       },
     ];

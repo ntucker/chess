@@ -245,11 +245,13 @@ function fromSetup<Built extends GuideOutline>(
   const setup = lesson.positions[key]?.setup;
   const lines = setupTree(lesson, key);
   if (!setup || !lines) return undefined;
-  // The line in, without a band: whether it is listed doesn't depend on the band's numbers.
-  const row = lessonOpportunities(lesson, undefined, []).setups.find((setup) => setup.key === key);
-  if (!row) return undefined;
-  const { line } = row;
-  const played = playedLines(lines, band);
+  const rowIn = (band: number | undefined) =>
+    lessonOpportunities(lesson, band, []).setups.find((row) => row.key === key);
+  // The line in is its list row's; one that traps too little in the band to be listed still has a guide.
+  const line = (rowIn(band) ?? rowIn(undefined))?.line;
+  if (!line) return undefined;
+  const defence = lines.moves.find(isBestDefence)?.uci;
+  const played = withDefence(bandLines(lines, band), defence);
   return {
     ...build(lesson.start, line, played, beforeShare(lesson, line, band), {
       estimated: estimatedBy(lesson, band),
@@ -264,12 +266,8 @@ function fromSetup<Built extends GuideOutline>(
 /** Whether every line of `lesson`'s set-up at `key` that traps in `band` goes through one move a person played once (`trapOnce`). */
 export function trappedOnce(lesson: Lesson, key: PositionKey, band: number | undefined): boolean {
   const lines = setupTree(lesson, key);
-  return !!lines && !!trapOnce(playedLines(lines, band));
+  return !!lines && !!trapOnce(bandLines(lines, band));
 }
-
-/** A set-up's lines from `node` as `band` plays them, the best defence marked. */
-const playedLines = (node: SetupNode, band: number | undefined) =>
-  withDefence(bandLines(node, band), node.moves.find(isBestDefence)?.uci);
 
 /** The share in `band` of the opponent's move before `line`'s last (the entering move): none where the lesson lacks it. */
 function beforeShare(lesson: Lesson, line: readonly Uci[], band: number | undefined) {

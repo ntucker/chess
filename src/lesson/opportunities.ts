@@ -133,7 +133,7 @@ export interface MistakeOpportunity extends MistakeCue, Reached {
   readonly key: PositionKey;
   /**
    * Act I, then the mistake: the moves from the lesson's start, through the
-   * board's position the list is from (`weighGuide`).
+   * board's position the list is from.
    */
   readonly line: readonly Uci[];
   /** What knowing the punishment is worth per game at the cue in the band (`Mistake.gain`), where measured. */
@@ -303,8 +303,9 @@ export function* rankOpportunities(
   for (const mark of marks) {
     yield;
     const { key, move } = mark;
+    if (setupRows.has(key)) continue;
     const into = wayInto(key);
-    if (!into || setupRows.has(key)) continue;
+    if (!into) continue;
     const cue = cueAt(lesson, band, mark);
     const gain = band === undefined ? undefined : move.mistake?.gain?.[band];
     const at = reached(key, into);

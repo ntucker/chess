@@ -5,10 +5,12 @@ import type { Lesson, PositionKey } from '@/lesson/lesson';
 import { keyAfter, readShippedLesson, uci, uciLine, withMoves } from '@/lesson/lesson.fixture';
 import { lessonIndex } from '@/lesson/openings';
 import { guideLesson } from '@/lesson/openings.fixture';
+import { opportunityGuide } from '@/lesson/opportunityGuide';
 import { opponentBand } from '@/lesson/select';
 import { bandShares } from '@/lesson/share';
 import { atOnce } from '@/slices';
 
+import { personLesson } from './lesson';
 import { lessonsAgainst, type OwnTrap, ownTraps, worstTraps } from './ownTraps';
 import type { ProfileGame } from './profile';
 import { game } from './profile.fixture';
@@ -61,7 +63,7 @@ describe('ownTraps', () => {
       share: 0.75,
       met: 4,
       played: 3,
-      knownPlies: PIN.length,
+      unmetPly: undefined,
       once: false,
     });
   });
@@ -69,7 +71,7 @@ describe('ownTraps', () => {
   it('counts players at their level where their games end', () => {
     const games = times(2, game('white', ...PIN.slice(0, 8)));
     const trap = atPin(games)!;
-    expect(trap).toMatchObject({ knownPlies: 8, met: 0, played: 0, once: false });
+    expect(trap).toMatchObject({ unmetPly: 8, met: 0, played: 0, once: false });
     const { moves } = STAFFORD.positions[keyAfter(...PIN)];
     const band = opponentBand(STAFFORD, 1500);
     const mistake = moves.find((move) => move.uci === uci(...PIN, 'Bg5'))!;
@@ -83,39 +85,36 @@ describe('ownTraps', () => {
   it('leads there by moves they play, even if fewer would do', () => {
     const opened = PIN.slice(0, 8);
     const line = [...opened, 'Be2', 'Be7', 'd3', 'Bd6', 'Bf1', 'Bc5'];
+    const lesson = withDetour(opened, line);
     const games = times(2, game('white', ...line, 'Bg5'));
-    expect(atPin(games, withDetour(opened, line))).toMatchObject({
+    expect(atPin(games, lesson)).toMatchObject({
       line: uciLine(...line),
       reach: 1,
       met: 2,
-      knownPlies: line.length,
+      unmetPly: undefined,
     });
+    // As an opponent's opened trap says it too.
+    const band = opponentBand(lesson, 1500);
+    const guide = opportunityGuide(personLesson(lesson, games), keyAfter(...PIN), band);
+    expect(guide?.line).toEqual(uciLine(...line));
   });
 
-  it('counts nobody else where their games come back to it', () => {
-    const opened = PIN.slice(0, 4);
-    const line = [
-      ...opened,
-      'Be2',
-      'Be7',
-      'Nxe5',
-      'Nc6',
-      'Nxc6',
-      'dxc6',
-      'd3',
-      'Bd6',
-      'Bf1',
-      'Bc5',
+  it('counts players at their level where its line leaves their games, though these come back to it', () => {
+    const toFifth = PIN.slice(0, 8);
+    const games = [
+      ...times(2, game('white', ...toFifth, 'Nc3', 'Bc5', 'd3', 'Ng4', 'f3')),
+      ...times(30, game('white', ...toFifth, 'd3', 'Be6', 'Nc3')),
     ];
-    const games = times(2, game('white', ...line, 'Bg5'));
-    const trap = atPin(games, withDetour(opened, line))!;
-    expect(trap).toMatchObject({ reach: 1, met: 2, knownPlies: trap.line.length });
+    const line = [...toFifth, 'd3', 'Bc5', 'Nc3', 'Ng4'];
+    const trap = trapAt(games, keyAfter(...line))!;
+    expect(trap).toMatchObject({ line: uciLine(...line), met: 2, unmetPly: 10 });
+    expect(trap.reach).toBeGreaterThan(2 / 32);
   });
 
   it('says it rests on one game only where no other gets there', () => {
-    const AT_NG4 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6'];
-    const viaD3 = [...AT_NG4, 'd3', 'Bc5', 'Nc3', 'Ng4'];
-    const viaNc3 = [...AT_NG4, 'Nc3', 'Bc5', 'd3', 'Ng4'];
+    const toFifth = PIN.slice(0, 8);
+    const viaD3 = [...toFifth, 'd3', 'Bc5', 'Nc3', 'Ng4'];
+    const viaNc3 = [...toFifth, 'Nc3', 'Bc5', 'd3', 'Ng4'];
     const at = (games: readonly ProfileGame[]) => trapAt(games, keyAfter(...viaD3));
     const [d3, nc3] = [viaD3, viaNc3].map((line) => game('white', ...line));
     expect(at([d3])).toMatchObject({ once: true });
@@ -145,7 +144,7 @@ describe('worstTraps', () => {
     met: 1,
     played: 1,
     cost,
-    knownPlies: sans.length,
+    unmetPly: undefined,
     once: false,
   });
 
