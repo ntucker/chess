@@ -204,8 +204,8 @@ function useHome(shipped: Lesson, at: OpportunityName | undefined) {
  * another its line picks, goes through (`guidesOf`) or still leads to, or at
  * the start, which leads to every lesson of its side. In a lesson its line
  * doesn't lead to, it could be saved as that lesson's. A saved one's measure
- * stays the same through Practice, though another tab puts a new one in its
- * place: new lines would start the run again.
+ * stays the same through Practice while it is open, though another tab puts a
+ * new one in its place: new lines would start the run again.
  */
 function useLearnersSetup({
   id,
@@ -221,8 +221,13 @@ function useLearnersSetup({
   const save = useSavedSetup(at?.from === 'saved' ? at : undefined);
   // What the game had here before it left that lesson, or the finder's run stopped listing it.
   const [last, setLast] = useState<{ readonly opened: string; readonly setup: SavedSetup }>();
+  /** None open: a measured one, which is a saved one, opens as it is saved next time. */
+  const none = () => {
+    if (last?.setup.measured) setLast(undefined);
+    return undefined;
+  };
   // The learner's move enters it: the other side is to move there.
-  if (!at?.from || keyTurn(at.key) === shipped.side) return undefined;
+  if (!at?.from || keyTurn(at.key) === shipped.side) return none();
   const opened = opportunityName(at);
   const before = last?.opened === opened ? last : undefined;
   const inIts = at.lesson === shipped.id;
@@ -232,9 +237,12 @@ function useLearnersSetup({
       ? save
       : ((inIts ? found.find((each) => savedKey(each) === at.key) : undefined) ?? had);
   const keeps =
-    practicing && current && had?.measured && sourceId(had.source) === sourceId(current.source);
+    practicing &&
+    current?.measured &&
+    had?.measured &&
+    sourceId(had.source) === sourceId(current.source);
   const setup = keeps ? had : current;
-  if (!setup) return undefined;
+  if (!setup) return none();
   // Past the set-up, by whichever order, the game's own moves say which lessons it got to:
   // 1.d4 c6, then 2.e4.
   const line = lineKeys(board).includes(at.key) ? board : setup.line;

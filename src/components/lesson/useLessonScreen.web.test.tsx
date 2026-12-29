@@ -1293,9 +1293,19 @@ describe('useLessonScreen', () => {
         shown().opportunities!.opened!.bookmark!.onPress!();
         expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'slav', key: at });
         // Forgotten, it closes: the other save doesn't take its place.
-        mockSaved = { 'anti-london': saves['anti-london'] };
-        await show(savedIn('slav', at));
-        expect(shown().opportunities).toBeNull();
+        const others = { 'anti-london': saves['anti-london'] };
+        for (const again of [false, true]) {
+          mockSaved = others;
+          await show(savedIn('slav', at));
+          expect(shown().opportunities).toBeNull();
+          // Another tab saves it again: the new save opens, not the one forgotten.
+          const lines = [{ uci: bf4, share: 1, cost: 0.3 }];
+          mockSaved = { ...others, slav: [{ ...saves.slav[0], lines, measured: again }] };
+          mockUseMeasure.mockClear();
+          await show(savedIn('slav', at));
+          if (again) expect(practicedUcis()).toEqual([bf4]);
+          else expect(mockUseMeasure).toHaveBeenLastCalledWith(expect.objectContaining({ line }));
+        }
       },
     );
 

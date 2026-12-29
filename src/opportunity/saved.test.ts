@@ -118,6 +118,7 @@ describe('parseSavedSetups', () => {
     const written = JSON.parse(savedSetupsText({ stafford: [measured] }));
     // Such a tab takes any version but 2 for no saves, and drops the fields it doesn't know.
     expect(written.version).toBe(2);
+    expect(written.lessons.stafford[0].revision).toBe(MEASURE_REVISION);
     delete written.lessons.stafford[0].revision;
     written.lessons.slav = [OFF_GUIDE];
     const read = parseSavedSetups(JSON.stringify(written));
