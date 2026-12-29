@@ -80,21 +80,28 @@ export function rowShares({
 }
 
 /**
- * The shares the guides have for `rows`: the rows' own where they offer a
- * choice (`offersChoice`, of the guide's `guided` rows), or those a trap's
- * guide has for its replies there (`TrapStep`), whichever `coversMore`.
- * Never some of each: the two can put the same move at different shares, each
- * right only beside its own. Example: in the Vienna Gambit after 4...Bb4, the
- * guide's Ne7 is 13% and the trap's 5%, both of them Maia's estimates.
+ * The shares the guides have for `rows`: the lesson's counts, where its rows
+ * offer a choice of them (`offersChoice`, of the guide's `guided` rows) or a
+ * trap's guide has them for its replies there (`TrapStep`), else the
+ * estimates of whichever guide `coversMore`. Never some of two guides'
+ * estimates, which can put the same move at different shares, each right only
+ * beside its own. Example: in the Vienna Gambit after 4...Bb4, the lesson's
+ * Ne7 is 13% and the trap's 5%, both of them Maia's.
  */
 function guideShares(rows: readonly Candidate[], steps: ListProps['steps'], guided = 0): Shares {
   const own: Shares = rows.map(ownShare);
-  const shown = offersChoice(countOf(own), guided) ? own : rows.map(() => undefined);
-  return [...(steps?.values() ?? [])]
-    .flatMap((step) =>
+  const guides = [
+    offersChoice(countOf(own), guided) ? own : rows.map(() => undefined),
+    ...[...(steps?.values() ?? [])].flatMap((step) =>
       step.kind === 'reply' ? [rows.map((row) => replyShare(row, step.among))] : [],
-    )
-    .reduce<Shares>((most, shares) => (coversMore(shares, most) ? shares : most), shown);
+    ),
+  ];
+  const counts = rows.map((_, n) =>
+    guides.map((shares) => shares[n]).find((shown) => shown && !shown.sharedBy),
+  );
+  return countOf(counts)
+    ? counts
+    : guides.reduce((most, shares) => (coversMore(shares, most) ? shares : most));
 }
 
 /** Whether `shares` give more rows one than `most`, or as many that make up more of the games. */
