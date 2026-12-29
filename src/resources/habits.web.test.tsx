@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
+import type { Color } from '@/game/replay';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { parseHabits } from '@/profile/habits';
 import type { PersonGames } from '@/profile/person';
@@ -254,10 +255,12 @@ it('gives a list guesses once half of their positions are read, then only when a
       game('black', san, 'b5', second, 'Bb7', 'Na3', 'a6'),
     ),
   );
-  // 200 games, as many as are read.
-  const longer = profileOf(...once, ...once, ...once, ...once);
   const older = Array<ProfileGame>(50).fill(game('black', 'c3', 'e5'));
-  const withOlder = { ...longer, games: [...longer.games, ...older] };
+  const withOlder = profileOf(
+    ...[...once, ...once, ...once, ...once, ...older].map((played, i) => ({ ...played, at: -i })),
+  );
+  // As many as are read.
+  const longer = { ...withOlder, games: withOlder.games.slice(0, 200) };
   await load(longer);
   const at: Record<number, ReturnType<typeof useGuesses>> = {};
   for (const read of [25, 50, 75, 100, 110]) {
@@ -300,6 +303,33 @@ it('starts the guesses of a list anew once the games they rest on change', async
   read();
   await settled();
   expect(played()).toBeCloseTo(2, 5);
+});
+
+it('gives a list nothing of the player before, whose games were against this one', async () => {
+  asked = { line: uciLine('Nf3'), wanted: true };
+  const expects = mockExpects.getMockImplementation()!;
+  let read = () => {};
+  const held = new Promise<void>((resolve) => (read = resolve));
+  mockExpects.mockImplementation(async (rating, line) => {
+    if (line.join() === uciLine('c4', 'b5').join()) await held;
+    return expects(rating, line);
+  });
+  const games = (side: Color, ...sans: string[]) =>
+    sans.map((san) => ({ ...game(side, san, 'b5', 'h3'), from: san }));
+  const ned = profileOf(...games('black', 'c4', 'a4', 'a3'));
+  await load(ned);
+  const other = newProfile({ site: 'lichess', name: 'Other' });
+  await load({ ...other, games: games('white', 'a4', 'a3') });
+  // Three of their four positions are read.
+  const partlyRead = { ...other, games: games('white', 'c4', 'a4', 'a3') };
+  await load(partlyRead);
+  await load(ned);
+  expect(listed.at(-1)!.guesses[0].uci).toBe('b7b5');
+  await load(partlyRead);
+  expect(listed.at(-1)).toBeUndefined();
+  read();
+  await settled();
+  mockExpects.mockImplementation(expects);
 });
 
 it('gives a list no guesses where Maia fails', async () => {

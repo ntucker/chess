@@ -244,8 +244,12 @@ export function useGuesses(
       positionsLike(habits, profile, moverAt(line.length), fingerprint),
     [habits, profile, fingerprint, line.length],
   );
-  // By their names, as their list is a new one with each page of older games, and each look for newer ones.
-  const sample = useMemo(() => profile && habitGames(profile.games).map(gameKey).join(), [profile]);
+  // The games by their names, as their list is a new one with each page of older games, and each look for
+  // newer ones; and the person, as whoever they played has the same games.
+  const sample = useMemo(
+    () => profile && [personKey(profile), ...habitGames(profile.games).map(gameKey)].join(),
+    [profile],
+  );
   const first = useFirstWhile(
     !readAll,
     [sample, rating, line.join(' ')].join(' '),
