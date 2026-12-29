@@ -3,13 +3,13 @@
 A position shows the moves of every guide of the learner's side that has it, whatever order the
 moves came in, grouped by guide, so the learner sees where each move leads and how openings
 transpose. Example: after 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5, 4.b4 is under Evans Gambit and 4.c3 under
-Italian Game. Mockup: https://claude.ai/artifact/6EsWKc6rUHY5kVFPs1XZAZ.
+Italian Game. Mockup, whose list order is older than Groups below:
+https://claude.ai/artifact/6EsWKc6rUHY5kVFPs1XZAZ.
 
 ## Decisions
 
-Nathaniel, 2026-12-28: one state for everything, with moves grouped by guide. The rest is this
-plan's, but where it says so. "First guide" means the index's order with branches last
-(`hostsFirst`).
+Nathaniel, 2026-12-28: moves are grouped by guide. The rest is this plan's, except where a rule
+names Nathaniel. "First guide" means the index's order with branches last (`hostsFirst`).
 
 - **Groups** (Nathaniel, 2026-12-29; #544). Moves of several guides come first, under "Shared", then
   those of the guide the page is on, then each other guide's under its name. A shared move names its
@@ -30,31 +30,29 @@ plan's, but where it says so. "First guide" means the index's order with branche
   still picking, as 1.e4 e5 2.Nf3 Nc6 is. It ends once one opening and its branches are left: 3.Bc4
   leaves the Italian and its Evans Gambit. An opening already picked goes on where its own guide
   knows the position, so that its opponent still replies: 1.e4 e5 2.Bc4 Bc5 3.Nf3 Nc6 stays in the
-  Open Game.
+  Open Game. A game back at a position it picked at picks again.
 - **Practice** accepts a move any guide at the position recommends. Any other leaves the line, even
   into another guide, and the card says both: after 1.e4 e5 2.Nc3 Nf6 3.Bc4, "The Vienna Gambit
-  plays 3.f4. This goes on in Bishop's System." The opponent may play any reply that counts in at
-  least one guide.
-- **Passed.** Which moves count toward passing comes from each guide alone, never from merged
-  counts, which would leave some line ends out of reach.
+  plays 3.f4. This goes on in Bishop's System (Bowdler)." The opponent may play any reply that
+  counts in at least one guide.
+- **Passed.** A reply counts toward passing by its own guide's counts (`countedReplies`), not by the
+  share the list shows.
 - **One opening is named** in the header, address and links: the one picked at the position, else
-  the one the game came through, else the first guide there. The header follows the position shown,
-  the address and links the game's latest move.
+  the one the game came through if its guide is there too, else the first guide there. While
+  picking, none is. The header follows the position shown, the address and links the game's latest
+  move.
 - **Credits** list the sources of every guide the page shows or the game came through.
-- A row whose move ends its guide's line where another guide goes on says so: "goes on in Italian
+- A row whose move ends its guide's line where another guide goes on says so: "Goes on in Italian
   Game".
 
 ## Shape
 
-- **Lesson files stay as they are**, one per opening. Only 82 of 54,699 positions are in more than
-  one guide of a side, so one store for all would save almost nothing, and every import would
-  rewrite parts other lessons use. `yarn index-lessons` derives the rest, with no new import.
-- **The table of guides** in the index (`GuidePlaces`) says which guides a game is in at each
-  position, before any lesson loads.
-- **One shared file per side** (`src/lesson/shared.ts`) holds what each guide says of the shared
-  positions, so rows, notes, marks and steering there need no second lesson.
-- **One lookup** (`src/lesson/guides.ts`) merges what the guides say of a position, for the list,
-  notes, move labels, review and Practice. Walks over one guide's own lines keep taking one
+- **Lesson files stay as they are**, one per opening: a side's guides share about one position in
+  500. `yarn index-lessons` derives the rest, with no new import.
+- **A game finds its guides before their lessons load** (`guidePath`), from a table in the index of
+  the positions where they can change (`GuidePlaces`). One small file per side
+  (`src/lesson/shared.ts`) then shows the moves of guides whose lessons aren't loaded.
+- **Only `src/lesson/guides.ts` merges guides.** Walks over one guide's own lines keep taking one
   `Lesson`.
 - **Loading.** The screen waits only for what `neededGuides` names. The web then loads the
   position's other guides behind it. Android doesn't, since loading a lesson stalls the app, except
@@ -85,15 +83,21 @@ Done: #538.
 
 ### Piece E: Opportunities and transpositions
 
-The opportunity list takes those of every guide at the position, saved and found ones too, each
-set-up once, and rows say where another guide goes on. Where two guides have the same set-up, the
-first guide gives its numbers, note and tree, whichever loaded first: the Queen's Gambit and the
-Blackmar-Diemer both have "Bishop sacrifice on f7", with different numbers.
+One list of the opportunities of every guide at the position, best first; a row from a guide other
+than the page's names it. A filter button's menu shows one guide's alone (Nathaniel, 2026-12-29).
+
+- Saved set-ups come from every guide there, found ones only from the page's, which the finder
+  searches. While picking, the list stays as it is.
+- Set-ups at the same position are one row, with the numbers, note and tree of the page's guide,
+  else of the first guide that has it. The Queen's Gambit and the Blackmar-Diemer share one, with
+  different numbers.
+- A guide's opportunities join once its lesson has loaded. On Android that starts when the list
+  opens.
 
 ## Limits
 
 - A game that has left its guide is found in another only at a position in the table. Listing every
-  position would add about 55,000 entries to the index.
-- At a position the table doesn't list, the header names the opening that has it once its lesson
-  has loaded, but the address keeps the one before: 1.e4 e6 2.d4 c5 3.e5 d5 4.Nf3 as Black is headed
+  position would put all the lessons' positions in the index.
+- At a position the table doesn't list, the header names the opening that has it once its lesson has
+  loaded, but the address keeps the one before: 1.e4 e6 2.d4 c5 3.e5 d5 4.Nf3 as Black is headed
   French at `/lesson/sicilian`. The link opens the same game.
