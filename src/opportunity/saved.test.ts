@@ -537,6 +537,7 @@ describe('playedGuides', () => {
       line: uciLine(...sans, 'Ng1', 'Bf5', 'Bf4', 'Ng8'),
       lines: [{ uci: 'g1f3', share: 0.05, cost: 0.3, answer: 'g8f6' }],
     };
+    // One in another line of the Albin's leaves this end.
     const elsewhere = { ...goesOn, line: uciLine('d4', 'd5', 'c4', 'e5', 'dxe5', 'd4') };
     const ended = (saved: readonly SavedSetup[], ...loaded: string[]) => {
       const guides = gameGuides(

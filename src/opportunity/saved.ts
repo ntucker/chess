@@ -671,6 +671,6 @@ export const playedGuides = (
     ...guides,
     lessons,
     path: throughSaved(guides.path, places),
-    savedIn: (id) => savedIn(id).length > 0,
+    hasSaved: (id) => savedIn(id).length > 0,
   };
 };

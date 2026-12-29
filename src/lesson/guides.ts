@@ -55,7 +55,7 @@ export interface GameGuides {
    * Whether the learner saved a set-up in guide `id` (`playedGuides`): its line may go on past an
    * end the table has, so where its lines end waits for its lesson.
    */
-  readonly savedIn?: (id: string) => boolean;
+  readonly hasSaved?: (id: string) => boolean;
 }
 
 /** The guides `path` goes through, with the `lessons` and the `shared` file loaded of them. */
@@ -282,14 +282,14 @@ export function endedAt(guides: GameGuides, line: readonly Uci[], ply: number): 
  * one saved, none ends until the lesson has loaded.
  */
 function endsLineAt(
-  { lessons, savedIn }: GameGuides,
+  { lessons, hasSaved }: GameGuides,
   id: string,
   key: PositionKey,
   ends: readonly string[],
 ): boolean {
   const lesson = lessons[id];
   if (lesson) return linePlace(lesson, key) === 'end';
-  return ends.includes(id) && !savedIn?.(id);
+  return ends.includes(id) && !hasSaved?.(id);
 }
 
 /** What the guides recommend where the learner played another move, and the opening the game goes on in. */
