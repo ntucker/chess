@@ -437,7 +437,7 @@ describe('CandidateList', () => {
       leadsTo: () => undefined,
     } satisfies Props;
 
-    it('says in how many of their games they played each move, of how many once, and which is no habit', () => {
+    it('counts the games they played each move in, and says which is no habit', () => {
       expect(rows(props)).toEqual([
         [expect.stringMatching(/^Nf38(?!\/)/), 'Nf3, Played in 8 of their 9 games'],
         [
@@ -534,7 +534,7 @@ describe('CandidateList', () => {
       expect(best[1]).toBe('g3, top engine move, Played in none of their 9 games');
     });
 
-    it('leaves never playing a move to its count on a compact row', () => {
+    it('shows only the count of a move they never played on a compact row', () => {
       const texts = rows({ ...props, density: 'compact' }).map(([text]) => text);
       expect(texts[0]).toMatch(/^Nf38(?!\/)/);
       expect(texts[1]).toMatch(/^e41(?!\/).*May not repeat it/);

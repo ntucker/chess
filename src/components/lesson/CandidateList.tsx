@@ -187,9 +187,10 @@ export function CandidateList({
     shareTip,
     theirs,
   });
+  const compared = theirs !== undefined;
   // Every row keeps room for a share once one has one, so the columns line up.
-  const shareSlot = !!theirs || rows.some(({ share }) => share !== undefined);
-  const guesses = !!theirs && 'guesses' in theirs;
+  const shareSlot = compared || rows.some(({ share }) => share !== undefined);
+  const guesses = compared && 'guesses' in theirs;
   const compact = density === 'compact';
   // Counts are as wide as the longest there could be, so the bars line up too. Larger text gets
   // them no more room than that, as the moves need it: they shrink to it (`COUNT_TO_LINE`).
@@ -197,7 +198,7 @@ export function CandidateList({
     0,
     ...rows.map(({ ofGames, guessed, share }) => {
       const longest = ofGames
-        ? countText({ games: ofGames, of: ofGames }, !!theirs)
+        ? countText({ games: ofGames, of: ofGames }, compared)
         : guessed && playedText({ guessed, share });
       return longest?.length ?? 0;
     }),
@@ -255,7 +256,7 @@ export function CandidateList({
               guessed={guessed}
               guessedFrom={guessedFrom}
               shareSlot={shareSlot}
-              compared={theirs !== undefined}
+              compared={compared}
               countWidth={countWidth}
               shareTip={rowTip(tip)}
               playable={playable}
@@ -547,9 +548,8 @@ function Row({
       <HabitNote icon={habit.icon} shows={habit.shows} size={styles.badgeSize - 2} />
     </MaybeTip>
   ) : null;
-  // Where the move leads, or the trap's step, under it, then whether it is a person's habit;
-  // running under its numbers too. A row that opens has them under it instead
-  // (`footLines`), since a button can't hold another.
+  // Where the move leads, or the trap's step, then whether it is a person's habit: a line under
+  // the row's. A row that opens has them in `footLines` instead, since a button can't hold another.
   const caption =
     !odds && (stepText || leads || habitNote) ? (
       // What the line has no room for goes under the rest.
@@ -1424,7 +1424,7 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     toggle: { paddingLeft: inset + dot + gap },
     // Off the web, too long a move shrinks to its line (`SHRINK_TO_LINE`) rather than push its badge over the share.
     san: { fontFamily: fonts.mono, fontSize: san, flexShrink: 1 },
-    // A row's caption runs under its numbers as well as its move, whose column is too narrow for it.
+    // A row's caption lines up with its move, and runs on under its numbers.
     under: { paddingLeft: dot + gap },
     // A compact row's numbers, over the bar where one compares them. Where the move needs their
     // room, they give it first, but never narrower than the wider of them, a score or a person's count.
