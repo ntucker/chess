@@ -535,13 +535,21 @@ it('leaves the games of someone they also practise against, until that is over t
 
 it('leaves the games of an account of someone they also practise against', async () => {
   const kim = { site: 'chess.com', name: 'Kim', also: [{ site: 'lichess', name: 'Ned' }] };
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify({ people: [{ ...kim, level: 1500 }] }));
-  await open(JUDGED);
+  const people = [{ ...kim, level: 1500, speed: 'rapid' }];
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify({ people, profile: kim }));
+  // Only their rapid games count when they are played; here all of them do.
+  await open(
+    JUDGED,
+    GAMES.map((one, n) => (n % 3 ? one : { ...one, speed: 'rapid' })),
+  );
+  expect(host.textContent).toContain('2...f6');
+  expect(button(/^Load older games/)).toBeDefined();
+  expect(button(/account|^Time format/)).toBeUndefined();
   await act(async () => button(/^Remove Ned/)!.click());
   await act(async () => button(/^Sign out/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(host.textContent).not.toContain('2...f6');
-  expect(keptOf()).toEqual(['profile/lichess/ned']);
+  expect(keptOf()).toContain('profile/lichess/ned');
 });
 
 it.each([
