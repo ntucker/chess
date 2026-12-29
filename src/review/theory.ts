@@ -7,7 +7,7 @@
  */
 import type { BookLabels } from '@/analysis/quality';
 import { type Color, keyTurn, moverAt, opposite } from '@/game/replay';
-import { type GameGuides, homeLesson } from '@/lesson/guides';
+import { bookMoves, type GameGuides, homeLesson } from '@/lesson/guides';
 import { type Lesson, playsAsBook, type PositionKey, type Uci } from '@/lesson/lesson';
 import {
   firstGuidePly,
@@ -44,10 +44,11 @@ export function judgingGuides<Id extends string>(
 }
 
 /**
- * Where a move stands against the guide: one of the guide's moves, or on the
- * way into a guide (`in`), not one of them in a position the guide covers
- * (`left`), or played where the guide has no moves (`out`). Where the guide recommends a move for the
- * lesson's side, its moves are the book moves; elsewhere, the moves it lists.
+ * Where a move stands against the guide: one of the guide's moves, a book move
+ * of another at the position, or on the way into a guide (`in`); none of those
+ * in a position the guide covers (`left`); or played where the guide has no
+ * moves (`out`). Where the guide recommends a move for the lesson's side, its
+ * moves are the book moves; elsewhere, the moves it lists.
  */
 export type GuideStep = 'in' | 'left' | 'out';
 
@@ -74,9 +75,10 @@ export interface Theory {
  * it goes through, each move against the one it was played in, or undefined
  * where the first has no moves when the game gets to it, so there is nothing
  * to compare with. The moves before the first guide leave none: 1.d4 e6 2.e4
- * is the French. Nor does one that leads from a guide into the next, unless
- * the guide it was played in recommends another: 3.Bc4 leaves the Vienna's
- * 3.f4, whichever lesson has the position after it.
+ * is the French. A move another guide at its position recommends doesn't either.
+ * Nor does one that leads from a guide into the next, unless the guide it was
+ * played in recommends another: 3.Bc4 leaves the Vienna's 3.f4, whichever
+ * lesson has the position after it.
  */
 export function gameTheory(guides: GameGuides, moves: readonly Uci[]): Theory | undefined {
   const { path } = guides;
@@ -87,9 +89,11 @@ export function gameTheory(guides: GameGuides, moves: readonly Uci[]): Theory | 
   const first = lessonAt(from);
   if (from < moves.length && !(first && entryWithMoves(first, keys[from]))) return undefined;
   const recommends = moves.map((_, n) => n >= from && recommended(lessonAt(n), keys[n]));
+  // A named lesson the game doesn't lead to judges it alone.
+  const book = path.named === undefined ? bookMoves(guides, moves) : [];
   const leadsOn = (n: number) => !recommends[n] && homeAt(path, n) !== homeAt(path, n + 1);
   const steps = moves.map((uci, n) =>
-    n < from || leadsOn(n) ? 'in' : guideStep(lessonAt(n), keys[n], uci, recommends[n]),
+    n < from || book[n] || leadsOn(n) ? 'in' : guideStep(lessonAt(n), keys[n], uci, recommends[n]),
   );
   const stopped = steps.findIndex((step) => step !== 'in');
   const departure: Departure =

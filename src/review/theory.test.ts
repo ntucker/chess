@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { BookLabels } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
-import { guideAlone } from '@/lesson/guides';
+import { gameGuides, guideAlone } from '@/lesson/guides';
 import { ADVANCE, SAMPLE, TRAP, uciLine, withMoves } from '@/lesson/lesson.fixture';
 import {
   guideLesson,
@@ -100,6 +100,30 @@ describe('gameTheory', () => {
     const theory = gameTheory(guidesThrough(lessonIndex(lessons), 'white', moves, lessons), moves)!;
     expect(theory.steps).toEqual(['in', 'in', 'in', 'in', 'left', 'in']);
     expect(learnerLeft(theory, 'white', [], () => true)).toBe(4);
+  });
+
+  it("follows another guide's book move at a position both have", () => {
+    // By 2.Bc4 the game is in the Open Game's guide, whose move is 4...d6; the Lucchini's is 4...f5.
+    const moves = uciLine('e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6', 'd3', 'f5');
+    const lessons = [
+      guideLesson('open-game', 'black', ['e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6', 'd3', 'd6']),
+      guideLesson('lucchini', 'black', ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3', 'f5']),
+    ];
+    const theory = gameTheory(guidesThrough(lessonIndex(lessons), 'black', moves, lessons), moves)!;
+    expect(theory.recommends[7]).toBe(true);
+    expect(theory.departure).toEqual({ kind: 'followed' });
+    expect(learnerLeft(theory, 'black', [], () => true)).toBeUndefined();
+  });
+
+  it("leaves a named lesson the game doesn't lead to by another opening's book move", () => {
+    const moves = uciLine('d4');
+    const lessons = [
+      guideLesson('italian', 'white', ['e4', 'e5']),
+      guideLesson('london', 'white', ['d4', 'd5']),
+    ];
+    const index = lessonIndex(lessons);
+    const guides = gameGuides(index, judgingGuides(index, 'white', 'italian', moves), lessons);
+    expect(gameTheory(guides, moves)?.departure).toEqual({ kind: 'left', ply: 0 });
   });
 
   it('has nothing to compare with where the guide has no moves at the start', () => {
