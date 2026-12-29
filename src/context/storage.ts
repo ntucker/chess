@@ -6,8 +6,10 @@
 // (src/lichess/oauth.ts), saved set-ups (src/resources/savedSetups.ts), the
 // games of the learner and of each person they practise against
 // (src/resources/profiles.ts), with what Maia made of that person's positions
-// (src/resources/habits.ts), and what Stockfish made of the learner's moves
-// (src/resources/judgements.ts) are kept here.
+// (src/resources/habits.ts) and which networks are trained on them
+// (src/resources/training.ts), and what Stockfish made of the learner's moves
+// (src/resources/judgements.ts) are kept here. A network itself is a file
+// (src/files/savedFile.ts).
 
 // Pull request previews share the live site's origin, so their builds set a
 // prefix (.github/workflows/web.yml) to keep their own saves.

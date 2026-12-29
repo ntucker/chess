@@ -148,12 +148,12 @@ describe('guesses', () => {
     const [own, ...rest] = guessed;
     expect(own.level).toBeCloseTo(level.c7c5, 5);
     // The other position is nothing like this one, so it hardly counts.
-    expect(own.played).toBeCloseTo(6, 5);
-    expect(own.expected).toBeCloseTo(6 * level.c7c5, 5);
+    expect(own.similar?.played).toBeCloseTo(6, 5);
+    expect(own.similar?.expected).toBeCloseTo(6 * level.c7c5, 5);
     expect(isTheirOwn(own)).toBe(true);
     expect(rest.some(isTheirOwn)).toBe(false);
     // As likely, but only since they play it elsewhere.
-    expect(isTheirOwn({ ...own, played: 0, expected: 1 })).toBe(false);
+    expect(isTheirOwn({ ...own, similar: { played: 0, expected: 1 } })).toBe(false);
     expect(guessed.map(({ uci }) => uci)).toContain('a7a6');
     expect(likely(guessed).map(({ uci }) => uci)).not.toContain('a7a6');
   });
@@ -161,8 +161,13 @@ describe('guesses', () => {
   it('counts as played in positions like this one only what they played in similar ones', () => {
     // Near 1.d4, where neither they nor their level ever play 1...c5, which is their habit after 1.e4.
     const own = guessAt(pointing(1)).find(({ uci }) => uci === 'c7c5')!;
-    expect(own).toMatchObject({ played: 0, expected: 0 });
+    expect(own).toMatchObject({ similar: { played: 0, expected: 0 } });
     expect(isTheirOwn({ ...own, share: 0.9 })).toBe(false);
+  });
+
+  it('takes a trained network at its word, which has no positions to tell by', () => {
+    expect(isTheirOwn({ uci: 'c7c5', share: 0.5, level: 0.25 })).toBe(true);
+    expect(isTheirOwn({ uci: 'c7c5', share: 0.5, level: 0.26 })).toBe(false);
   });
 
   it('counts the likeliest as likely, however little', () => {

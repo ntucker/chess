@@ -15,6 +15,7 @@ import { ScreenFailure } from '@/components/NewVersion';
 import { ProfileLoader } from '@/components/opponent/ProfileLoader';
 import { ScreenStack } from '@/components/ScreenStack';
 import { EnginesWhileNeeded } from '@/engine/demand';
+import { TunerHost } from '@/maia/tuning/TunerHost';
 import { PatriciaHost } from '@/patricia/PatriciaHost';
 import { AccountsSync } from '@/resources/accounts';
 import { AnalysisManager } from '@/resources/analysis';
@@ -23,6 +24,7 @@ import { LichessTokens } from '@/resources/lichessTokens';
 import { ProfilesSync } from '@/resources/profiles';
 import { ProgressSync } from '@/resources/progress';
 import { SavedSetupsSync } from '@/resources/savedSetups';
+import { TrainingSync } from '@/resources/training';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { FullStockfishHost } from '@/stockfish/FullStockfishHost';
 import { StockfishHost } from '@/stockfish/StockfishHost';
@@ -34,6 +36,7 @@ const managers = () => [
   new AccountsSync(),
   new SavedSetupsSync(),
   new ProfilesSync(),
+  new TrainingSync(),
   new LichessTokens(),
   new AnalysisManager(),
   new AppUpdates(),
@@ -66,6 +69,7 @@ export default function RootLayout() {
           <ScreenStack />
           <CutTextReveal />
           <ProfileLoader />
+          <TunerHost />
         </EnginesWhileNeeded>
       </Providers>
     </GestureHandlerRootView>

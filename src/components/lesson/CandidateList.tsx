@@ -27,7 +27,7 @@ import type { ListProps } from '@/lesson/guideList';
 import { shownRows } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
 import { isWayToTrap, type TrapStep } from '@/lesson/opportunityGuide';
-import { replyShare, rowShares } from '@/lesson/rowShares';
+import { type GuessBasis, replyShare, rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate, neverPlayed } from '@/lesson/select';
 import { type CountedShare, playedOnce } from '@/lesson/share';
 import type { TrapChance, TrapOdds, TrapOption } from '@/lesson/trapOdds';
@@ -60,6 +60,7 @@ import {
   DoubtIcon,
   DoubtMark,
   GUESSED_HABIT,
+  HABIT_ICON,
   guessText,
   OnceMark,
   PLAYED_ONCE,
@@ -136,7 +137,7 @@ interface Props extends ListProps {
  * (`ShareBar`); a comfortable list's key says how many games they have, and a compact one leaves
  * that to each count's tooltip. A move they played once says that it is no habit yet. Where they
  * have no game and their moves are guessed, the bars are striped, and a move they play more than
- * their level in similar positions says so. The moves at a position of several guides are grouped
+ * their level says what tells so. The moves at a position of several guides are grouped
  * by guide, under its name, or as shared (`Candidate.under`). A row's progress mark ends it, and a
  * comfortable list's key beside the heading names the marks it shows (a compact one's rows still
  * say theirs to screen readers).
@@ -416,7 +417,7 @@ interface RowFacts extends CountedShare {
   /** The share guesses how likely a person is to play the move. */
   readonly guessed?: true;
   /** What such a guess rests on, where the person plays the move more than others (`rowShares`). */
-  readonly guessedFrom?: string;
+  readonly guessedFrom?: GuessBasis;
   /** Where the move leads, where the list says so at its density. */
   readonly leadsTo?: string;
   /** The titles of the guides it names (`Candidate.named`). */
@@ -857,9 +858,9 @@ const oddsOf = (step: TrapStep | undefined) => (step && isWayToTrap(step) ? step
  */
 function habitPart({ candidate, compared, step, guessedFrom, styles, ...played }: RowFacts) {
   if (guessedFrom) {
-    const { icon, text, short } = GUESSED_HABIT;
+    const { text, short } = GUESSED_HABIT[guessedFrom.from];
     const shows = styles.compact ? short : text;
-    return { key: 'habit', icon, shows, spoken: text, tip: guessedFrom };
+    return { key: 'habit', icon: HABIT_ICON, shows, spoken: text, tip: guessedFrom.tip };
   }
   const reply = !compared && step?.kind === 'reply' ? replyShare(candidate, step.among) : undefined;
   if (playedOnce(played) || (reply && playedOnce(reply))) {

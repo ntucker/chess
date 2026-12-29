@@ -13,6 +13,7 @@ import type { Candidate } from '@/lesson/select';
 import type { TrapChance, TrapOdds } from '@/lesson/trapOdds';
 import type { NamedPerson } from '@/profile/person';
 import { sourceShares } from '@/opportunity/saved';
+import type { Guess } from '@/profile/habits';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
@@ -556,12 +557,11 @@ describe('CandidateList', () => {
     });
 
     it('marks a guess of their moves as one, and why it is likelier than for their level', () => {
-      const guess = (n: number, share: number, level: number, played: number) => ({
+      const guess = (n: number, share: number, level: number, played: number): Guess => ({
         uci: props.candidates[n].move.uci,
         share,
         level,
-        played,
-        expected: 1,
+        similar: { played, expected: 1 },
       });
       const guessed = {
         ...props,

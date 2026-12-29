@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
+import { hiddenWebView } from '@/components/hiddenWebView';
 import { replaceGoneWebView } from '@/components/webViewGone';
 import { type Needs, NewVersionError } from '@/files/newVersion';
 import type { ReportDownload } from '@/resources/download';
@@ -31,7 +32,7 @@ interface HostProps {
 export function HiddenHost(props: HostProps) {
   const [running, supervisor] = useRestarts();
   return (
-    <View pointerEvents="none" style={styles.hidden}>
+    <View pointerEvents="none" style={hiddenWebView}>
       {running ? <Engine {...props} supervisor={supervisor} /> : null}
     </View>
   );
@@ -117,12 +118,7 @@ function Engine({
       onError={onError}
       onDownload={onDownload}
       onStarted={onStarted}
-      dom={{ style: styles.hidden, onRenderProcessGone }}
+      dom={{ style: hiddenWebView, onRenderProcessGone }}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  // Kept on screen but invisible: a web view that's laid out keeps running.
-  hidden: { position: 'absolute', width: 1, height: 1, opacity: 0 },
-});
