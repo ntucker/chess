@@ -23,7 +23,7 @@ import { getAccounts } from '@/resources/accounts';
 import { takeInProfile, usePerson } from '@/resources/profiles';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { lineHeightOf } from '@/theme/theme';
-import { touchTarget } from '@/theme/touch';
+import { TOUCH_TARGET, touchTarget } from '@/theme/touch';
 import { listed } from '@/words';
 
 import { Followed } from './Followed';
@@ -192,6 +192,11 @@ export function ProfileChoice({ onHold }: Props) {
 }
 
 const SEARCH_ICON = 18;
+/**
+ * How far in from its right end its search takes a finger, also just above it:
+ * what is above keeps its own controls clear of there.
+ */
+export const SEARCH_ROOM = (TOUCH_TARGET + SEARCH_ICON) / 2;
 
 const styles = StyleSheet.create({
   heading: {
