@@ -49,6 +49,7 @@ describe('settings', () => {
         },
         { site: 'chess.com', name: 'Erik', level: 1100 },
       ],
+      mine: [{ site: 'lichess', name: 'Me' }],
       evaluationEngine: 'maia',
       auto: false,
       showMoves: false,

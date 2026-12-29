@@ -311,7 +311,7 @@ describe('opportunityGuide', () => {
   it('reads as reached where the lines of its set-up lead back to it', () => {
     const checks = ['h3', 'Bxf2+', 'Kxf2', 'Nxe4+', 'Kg1', 'Qd4+', 'Kh2', 'Qe5+'];
     const guide = lessonGuide(SHIPPED, [...BC5, ...checks], BAND_1400);
-    // 10.Kg1 lets Black repeat 9...Qd4+ 10.Kh2 Qe5+, so the list has a row for it again.
+    // 10.Kg1 lets Black repeat it, 10...Qd4+ 11.Kh2 Qe5+, so the list has a row for it again.
     const board = uciLine(...BC5, ...checks, 'Kg1');
     const { setups } = lessonOpportunities(SHIPPED, BAND_1400, board);
     expect(setups.find(({ key }) => key === guide.key)!.reach).toBeLessThan(1);
@@ -606,7 +606,7 @@ describe('guidePlace', () => {
     expect(bg5.share).toBeGreaterThan(0);
     expect(replies.get(bg5.move.uci)).toEqual({
       kind: 'reply',
-      share: bg5.share,
+      among: guide.replies,
       cost: bg5.cost,
       mates: false,
       best: false,
@@ -922,7 +922,7 @@ describe('opportunitySteps', () => {
     expect(stepsAfter(NXF7.slice(0, 6), { guides: [found] }).get(uci(...NXF7.slice(0, 7)))).toEqual(
       {
         kind: 'reply',
-        share: 0.05,
+        among: [expect.objectContaining({ share: 0.05 })],
         cost: 0.3,
         mates: false,
         best: false,

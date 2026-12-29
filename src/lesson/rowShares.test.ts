@@ -6,24 +6,41 @@ import type { LiveShares } from '@/opportunity/walk';
 import type { Guess } from '@/profile/habits';
 
 import { keyAfter } from './lesson.fixture';
-import type { TrapStep } from './opportunityGuide';
+import type { SharedReply, TrapStep } from './opportunityGuide';
 import { asksShares, rowShares } from './rowShares';
 import { type Candidate, type LevelShare, moveCandidates } from './select';
 
 const [nf6, d5, e5] = moveCandidates(keyAfter('e4', 'c6', 'Qh5'), ['g8f6', 'd7d5', 'e7e5']);
 const counted = (row: Candidate, share: number): Candidate => ({ ...row, share });
+const estimated = (row: Candidate, share: number) => ({
+  ...counted(row, share),
+  sharedBy: maia.source,
+});
 const lichess: LiveShares = { shares: { g8f6: 0.3 }, source: { from: 'lichess', band: 1400 } };
 const maia: LiveShares = { shares: { g8f6: 0.2 }, source: { from: 'maia', rating: 1500 } };
 const LICHESS = sourceShares(lichess.source);
 const MAIA = sourceShares(maia.source);
-/** d5 as an opened guide's reply, which its guide counts in 5% of games. */
-const reply = { kind: 'reply', share: 0.05, mates: false, best: false } as const;
-const D5_REPLY = new Map<string, TrapStep>([['d7d5', reply]]);
+/** d5 as a trap's reply, whose guide has `among` for the position. */
+const d5Reply = (...among: SharedReply[]) =>
+  new Map<string, TrapStep>([['d7d5', { kind: 'reply', among, mates: false, best: false }]]);
+const D5 = { move: { uci: 'd7d5', san: 'd5', ply: 4 }, share: 0.05 };
+const NF6 = { move: { uci: 'g8f6', san: 'Nf6', ply: 4 }, share: 0.55 };
+const E5 = { move: { uci: 'e7e5', san: 'e5', ply: 4 }, share: 0.3 };
+/** Its guide counts d5 in 5% of games. */
+const D5_REPLY = d5Reply(D5);
+/** Its guide counts all three. */
+const ALL_COUNTED = d5Reply(NF6, D5, E5);
+/** Its guide has Maia's estimates, of ...Nf6 as well. */
+const D5_ESTIMATED = d5Reply({ ...D5, sharedBy: maia.source }, { ...NF6, sharedBy: maia.source });
+/** Its guide has Maia's estimates of all three. */
+const ALL_ESTIMATED = d5Reply(
+  ...[NF6, D5, E5].map((reply) => ({ ...reply, sharedBy: maia.source })),
+);
 
 describe('rowShares', () => {
   type Case = Partial<Parameters<typeof rowShares>[0]> & {
     readonly candidates: readonly Candidate[];
-    /** Each row's share, with whose it is where its row is the first to show one of theirs. */
+    /** Each row's share, with whose they are on the first row that shows one. */
     readonly shows: readonly (readonly [share?: number, tip?: string])[];
     readonly heading?: string;
   };
@@ -50,13 +67,13 @@ describe('rowShares', () => {
       { candidates: [nf6, d5], live: lichess, shows: [[0.3, LICHESS], [0]], heading: LICHESS },
     ],
     [
-      "the guide's counts beside lichess's",
+      "lichess's shares on the guide's rows too, once they are in",
       {
         candidates: [counted(nf6, 0.6), counted(d5, 0.4)],
         engineBest: e5,
         live: lichess,
-        shows: [[0.6, 'guide'], [0.4], [0, LICHESS]],
-        heading: 'guide',
+        shows: [[0.3, LICHESS], [0], [0]],
+        heading: LICHESS,
       },
     ],
     [
@@ -69,41 +86,92 @@ describe('rowShares', () => {
       },
     ],
     [
-      "a trap reply's own share over a live one, its source on its row and not the heading",
+      "lichess's share on a trap's reply too, which its guide estimates",
       {
         candidates: [d5, nf6],
         live: lichess,
-        steps: new Map([['d7d5', { ...reply, sharedBy: maia.source }]]),
-        shows: [
-          [0.05, MAIA],
-          [0.3, LICHESS],
-        ],
+        steps: D5_ESTIMATED,
+        shows: [[0, LICHESS], [0.3]],
         heading: LICHESS,
+      },
+    ],
+    [
+      "a trap's reply beside the guide's rows, all counted in the lesson's games",
+      {
+        candidates: [counted(nf6, 0.6), counted(e5, 0.3)],
+        stepRows: [d5],
+        steps: D5_REPLY,
+        shows: [[0.6, 'guide'], [0.3], [0.05]],
+        heading: 'guide',
+      },
+    ],
+    [
+      "a lone guide row's count beside a trap's counted reply",
+      {
+        candidates: [counted(nf6, 0.6)],
+        stepRows: [d5],
+        steps: D5_REPLY,
+        shows: [[0.6, 'guide'], [0.05]],
+        heading: 'guide',
+      },
+    ],
+    [
+      "a trap's guide's counts alone, where they cover every row and the lesson's don't",
+      {
+        candidates: [counted(nf6, 0.6)],
+        stepRows: [d5],
+        steps: ALL_COUNTED,
+        shows: [[0.55, 'guide'], [0.05]],
+        heading: 'guide',
+      },
+    ],
+    [
+      "a trap's guide's estimates, where a lone count would compare with nothing",
+      {
+        candidates: [counted(nf6, 0.6)],
+        stepRows: [d5],
+        steps: D5_ESTIMATED,
+        shows: [[0.55, MAIA], [0.05]],
+        heading: MAIA,
+      },
+    ],
+    [
+      "the lesson's counts alone, where a trap's guide estimates more rows",
+      {
+        candidates: [counted(nf6, 0.6), counted(e5, 0.4)],
+        stepRows: [d5],
+        steps: ALL_ESTIMATED,
+        shows: [[0.6, 'guide'], [0.4], []],
+        heading: 'guide',
+      },
+    ],
+    [
+      "one guide's estimates, those of the more rows",
+      {
+        candidates: [estimated(nf6, 0.7), estimated(e5, 0.3)],
+        stepRows: [d5],
+        steps: ALL_ESTIMATED,
+        shows: [[0.55, MAIA], [0.3], [0.05]],
+        heading: MAIA,
+      },
+    ],
+    [
+      "one guide's estimates, those of the most games where the guides have as many",
+      {
+        candidates: [estimated(nf6, 0.06), estimated(e5, 0.02)],
+        stepRows: [d5],
+        steps: D5_ESTIMATED,
+        shows: [[0.55, MAIA], [], [0.05]],
+        heading: MAIA,
       },
     ],
     [
       "Maia's name on the guide's shares it estimates, where too few games reach the position",
       {
-        candidates: [counted(nf6, 0.6), counted(d5, 0.4)].map((row) => ({
-          ...row,
-          sharedBy: maia.source,
-        })),
+        candidates: [estimated(nf6, 0.6), estimated(d5, 0.4)],
         engineBest: e5,
-        live: lichess,
-        shows: [[0.6, MAIA], [0.4], [0, LICHESS]],
+        shows: [[0.6, MAIA], [0.4], []],
         heading: MAIA,
-      },
-    ],
-    [
-      "lichess's name on a move the guide has no share for, though Maia is credited there",
-      {
-        candidates: [counted(nf6, 0.6), { ...d5, sharedBy: maia.source }],
-        live: lichess,
-        shows: [
-          [0.6, 'guide'],
-          [0, LICHESS],
-        ],
-        heading: 'guide',
       },
     ],
     [
@@ -148,7 +216,7 @@ describe('a person’s games', () => {
       stepRows: [],
       rare: [],
       rareShown: false,
-      steps: new Map([['d7d5', { ...reply, share: 1, ofGames: 1, sharedBy: NED }]]),
+      steps: d5Reply({ ...D5, share: 1, ofGames: 1, sharedBy: NED }),
       shareTip: 'guide',
       theirs: undefined,
     });
@@ -169,7 +237,9 @@ describe('a person’s games', () => {
       [1 / 9, 9],
       [0, 9],
     ]);
-    expect(headingTip).toMatch(/^How often Ned played each move, in their 9 games from here\./);
+    expect(headingTip).toBe(
+      'How often Ned played each move, in their 9 games from here. The ticks: how often players at their level do.',
+    );
     expect(rows.map(({ shareTip }) => shareTip)).toEqual([
       'Played in 8 of their 9 games',
       'Played in 1 of their 9 games',
@@ -328,19 +398,31 @@ describe('asksShares', () => {
       }).rows.map(({ share }) => share);
     expect(asksShares(rows)).toBe(true);
     expect(shares()).toEqual([undefined, undefined]);
-    expect(shares(lichess)).toEqual([0.6, 0]);
+    expect(shares(lichess)).toEqual([0.3, 0]);
   });
 
-  it('asks nothing for a lone row, or where every row has a share', () => {
+  it('asks nothing for a lone row, or where every row is counted', () => {
     expect(asksShares([nf6])).toBe(false);
     expect(asksShares([counted(nf6, 0.6), counted(d5, 0.4)])).toBe(false);
   });
 
-  it("asks nothing for a trap's reply, which shows the share its guide counts", () => {
-    const rows = [counted(nf6, 0.6), d5];
+  it("asks nothing where its guide counts a trap's reply beside counted rows", () => {
+    const rows = [counted(nf6, 0.6), counted(e5, 0.3), d5];
     expect(asksShares(rows, { steps: D5_REPLY })).toBe(false);
-    expect(asksShares(rows, { steps: new Map([['d7d5', { ...reply, share: undefined }]]) })).toBe(
-      true,
-    );
+    expect(asksShares(rows, { steps: d5Reply({ ...D5, share: undefined }) })).toBe(true);
+  });
+
+  it("asks where a trap's guide only estimates its reply beside counted rows", () => {
+    const rows = [counted(nf6, 0.6), counted(e5, 0.3), d5];
+    expect(asksShares(rows, { steps: D5_ESTIMATED })).toBe(true);
+  });
+
+  it('asks where the guides only estimate shares, though each row has one', () => {
+    expect(asksShares([d5, nf6], { steps: D5_ESTIMATED })).toBe(true);
+    expect(asksShares([estimated(nf6, 0.6), estimated(d5, 0.4)])).toBe(true);
+  });
+
+  it("asks nothing where a lone guide row is counted beside a trap's counted reply", () => {
+    expect(asksShares([counted(nf6, 0.6), d5], { steps: D5_REPLY })).toBe(false);
   });
 });

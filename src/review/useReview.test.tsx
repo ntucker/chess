@@ -36,7 +36,14 @@ import { type Review, useReview } from './useReview';
 
 // Every position the review has Stockfish search, by the moves before it; none answers.
 jest.mock('@/stockfish/engine', () => jest.requireActual('@/stockfish/engine.fixture'));
-jest.mock('@/maia/engine', () => ({ maiaEvaluation: jest.fn() }));
+const mockShares = jest.fn(async (..._args: unknown[]) => ({}));
+jest.mock('@/maia/engine', () => ({
+  maiaEvaluation: jest.fn(),
+  maiaExpects: async (rating: number, line: readonly string[]) => ({
+    shares: await mockShares(rating, line),
+    fingerprint: new Float32Array(64),
+  }),
+}));
 jest.mock('@/engine/demand', () => ({ useNeedsStockfish: () => {} }));
 /** The person chosen in the settings, with their games. */
 let mockProfile: PlayedPerson | undefined;
@@ -406,7 +413,9 @@ describe('useReview', () => {
       await controllers[0].fetch(saveSetup, { lesson: 'stafford', setup });
     });
     const { list } = reviews.at(-1)!.guideList!;
-    expect(list.steps?.get(moves[6])).toMatchObject({ share: 0.05, sharedBy: setup.source });
+    expect(list.steps?.get(moves[6])).toMatchObject({
+      among: [{ share: 0.05, sharedBy: setup.source }],
+    });
     expect([...list.opportunities]).toEqual([moves[6]]);
   });
 
@@ -556,6 +565,8 @@ describe('useReview', () => {
       person: ['Ned', 'rapid'],
       theirs: expect.objectContaining({ games: 1 }),
     });
+    // Players at their level, beside them: Maia's estimate, signed out.
+    expect(mockShares.mock.lastCall).toEqual([expect.any(Number), moves.slice(0, -1)]);
     // Judged by Black's lesson, White's moves are the learner's own.
     expect(await listed('white')).toEqual({
       owner: 'White',

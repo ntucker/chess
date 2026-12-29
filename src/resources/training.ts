@@ -10,6 +10,7 @@ import { accountsOf, hasAccount, type PersonId, personKey } from '@/profile/pers
 import { type ProfileId, profileKey } from '@/profile/profile';
 import { parseTrained, type Trained, trainedText, type TrainingPlan } from '@/profile/training';
 
+import { KeptEntity } from './keptEntity';
 import { changingProfiles, savedProfile } from './savedProfile';
 import { StorageSync } from './storageSync';
 
@@ -31,7 +32,7 @@ const savedTrained = (under: string): readonly Trained[] =>
  * theirs alone. So it stays theirs as they get another account, whose games
  * are then new to it, and rests while an account it learned from is split off.
  */
-export class Training extends Entity {
+export class Training extends KeptEntity {
   readonly person: string = '';
   readonly trained: Trained | undefined = undefined;
 

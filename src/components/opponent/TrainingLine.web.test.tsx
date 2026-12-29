@@ -8,7 +8,7 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import { uciLine } from '@/lesson/lesson.fixture';
 import type { TunerRequest } from '@/maia/tuning/tuner.worker';
-import type { PersonId } from '@/profile/person';
+import { accountsOf, type PersonId } from '@/profile/person';
 import {
   GAMES_STEP,
   newProfile,
@@ -18,7 +18,7 @@ import {
 } from '@/profile/profile';
 import { game } from '@/profile/profile.fixture';
 import { personGuesses, useGuesses } from '@/resources/guesses';
-import { forgetPerson, ProfilesSync, usePerson } from '@/resources/profiles';
+import { forgetAccount, ProfilesSync, usePerson } from '@/resources/profiles';
 import { forgetTraining, TrainingSync } from '@/resources/training';
 import { themes } from '@/theme/theme';
 
@@ -178,7 +178,7 @@ const isDisabled = (name: string) =>
   button(name)!.getAttribute('aria-disabled') === 'true' || button(name)!.hasAttribute('disabled');
 
 async function forget(id: PersonId) {
-  await act(async () => void forgetPerson(ctrl(), id));
+  await act(async () => accountsOf(id).forEach((account) => void forgetAccount(ctrl(), account)));
   await settled();
 }
 

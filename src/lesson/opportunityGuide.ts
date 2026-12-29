@@ -621,8 +621,7 @@ export function likeliestLine(reply: GuideReply): GuideReply[] {
  * the candidate list: either side's move on the way to a set-up leads there
  * (`RouteStep`) and the learner's entering move sets it up, each with how
  * often the opponent then falls into a trap (`withOdds`); each of the
- * opponent's replies has its share of the band's games (where the band
- * counts it), its cost where it is a mistake, mates where the
+ * opponent's replies has its cost where it is a mistake, mates where the
  * learner's answer does, is the best defence, or none, and the learner's
  * answer after it; the learner's answer after a reply punishes it where it
  * was a mistake, and mates where it does.
@@ -631,16 +630,19 @@ export type TrapStep =
   // With how often the opponent falls into a trap once the move is played (`withOdds`), where
   // the band counts it.
   | (RouteStep & { readonly odds?: TrapOdds })
-  | (CountedShare & {
+  | {
       readonly kind: 'reply';
-      /** Whose replies `share` counts or estimates, where not the lesson's games (`ShareSources`). */
-      readonly sharedBy?: ReplySource;
+      /** Every reply its guide has at the position, this one too, their shares counted together. */
+      readonly among: readonly SharedReply[];
       readonly cost?: number;
       readonly mates: boolean;
       readonly best: boolean;
       readonly answer?: GuideMove;
-    })
+    }
   | { readonly kind: 'answer'; readonly punishes?: GuideMove; readonly mates: boolean };
+
+/** One of the opponent's replies with its share, where counted. */
+export type SharedReply = Pick<GuideReply, 'move' | 'share' | 'ofGames' | 'sharedBy'>;
 
 /** Whether `step`'s move leads to a trap or sets one, so what follows can be counted (`withOdds`). */
 export const isWayToTrap = (step: TrapStep): step is Extract<TrapStep, RouteStep> =>
@@ -692,18 +694,9 @@ export function guidePlace(
     if (!steps.has(uci)) steps.set(uci, value);
   };
   const replyStep = (rows: readonly GuideReply[]) => {
-    for (const { move, share, ofGames, sharedBy, cost, end, best, answer } of rows) {
+    for (const { move, cost, end, best, answer } of rows) {
       const mates = end === 'mate';
-      keepFirst(move.uci, {
-        kind: 'reply',
-        share,
-        ofGames,
-        sharedBy,
-        cost,
-        mates,
-        best,
-        answer,
-      });
+      keepFirst(move.uci, { kind: 'reply', among: rows, cost, mates, best, answer });
     }
   };
   if (here === guide.enteringAt && guide.cause) {
@@ -931,8 +924,7 @@ export function guideSetup(
 ): SetupOpportunity | undefined {
   const listFrom = (moves: readonly Uci[]) => lessonOpportunities(lesson, band, moves);
   // Not only at the set-up: its lines can lead back to it, by checks that repeat.
-  const been = lineKeys(board).includes(key);
-  const onTheWay = !been && listFrom(board).ahead.traps.has(key);
-  const list = listFrom(onTheWay ? board : line.slice(0, -1));
+  const here = lineKeys(board).includes(key) ? undefined : listFrom(board);
+  const list = here?.ahead.traps.has(key) ? here : listFrom(line.slice(0, -1));
   return list.setups.find((setup) => setup.key === key);
 }

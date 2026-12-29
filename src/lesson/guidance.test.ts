@@ -276,7 +276,7 @@ describe('guidance', () => {
     });
 
     it("points out the mistakes the list's steps count too, on the picking moves as well", () => {
-      const reply = { kind: 'reply', mates: false, best: false } as const;
+      const reply = { kind: 'reply', among: [], mates: false, best: false } as const;
       const [nc3, exd5] = [uci(...MAIN, 'Nc3'), uci(...MAIN, 'exd5')];
       const steps = new Map<string, TrapStep>([
         [nc3, { ...reply, cost: 0.3 }],
@@ -1632,7 +1632,7 @@ describe('markedTrap', () => {
     // ...Qa5+ punishes (a step made up for the test, as an opportunity tree would hold it).
     const QA5 = { uci: 'd8a5', san: 'Qa5+', ply: 7 };
     const reply = new Map<string, TrapStep>([
-      ['d4c5', { kind: 'reply', cost: 0.2, mates: false, best: false, answer: QA5 }],
+      ['d4c5', { kind: 'reply', among: [], cost: 0.2, mates: false, best: false, answer: QA5 }],
     ]);
     const replied = shown(c5, 'explore', {}, { pointer: { at: 'row', uci: 'd4c5' }, steps: reply });
     expect(replied.markedTrap).toEqual({ board: keyAfter(...c5, 'dxc5'), answer: 'd8a5' });

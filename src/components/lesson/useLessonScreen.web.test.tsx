@@ -803,8 +803,7 @@ describe('useLessonScreen', () => {
       expect(shown().moves).toMatchObject({ owner: 'White' });
       // Its share is the save's own source's guess, not the lesson's games, and it is pointed out.
       expect(shown().moves!.steps!.get(NXF7[6])).toMatchObject({
-        share: 0.05,
-        sharedBy: SEED.source,
+        among: [{ share: 0.05, sharedBy: SEED.source }],
       });
       expect([...shown().moves!.opportunities]).toEqual([NXF7[6]]);
       // So is one whose answer isn't measured yet, which the lesson the board plays doesn't mark.

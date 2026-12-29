@@ -142,9 +142,9 @@ export const mainCandidate = (candidates: readonly Candidate[]): Candidate | und
  * guide's or not, inside the guide or past it, and every share is of their
  * games. Example: they answer with 4.Bc4 in 8 games of 9 and 4.Nc3 in one, and
  * the guide has 4.Nc3 and 4.Nxe5: the list is 4.Bc4, 4.Nc3, then 4.Nxe5. Each
- * keeps what players at their level do (`atLevel`), from the guide's counts or
- * `level`, those asked for live, whose common moves (`COMMON_SHARE`) are listed
- * too. Where they played none, `theirs` can be `guesses` (`likelyFirst`).
+ * keeps what players at their level do (`atLevel`), and once that is asked for
+ * live (`level`), their common moves (`COMMON_SHARE`) are listed too. Where they
+ * played none, `theirs` can be `guesses` (`likelyFirst`).
  */
 export function candidates(
   lesson: Lesson,
@@ -171,6 +171,18 @@ interface PlayedReplies {
   readonly level?: LiveShares;
 }
 
+/**
+ * How often players at the person's level play `row`'s move: as `level` says,
+ * so that every row's comes from one source, else as the guide does. Only
+ * Maia's estimate, all there is while signed out or where few lichess games
+ * reach the position, never replaces a count.
+ */
+function atLevel(row: Candidate, level: LiveShares | undefined) {
+  const own = ownShare(row);
+  if (isLessonCount(own) && level?.source.from === 'maia') return own;
+  return liveShare(row.move.uci, level) ?? own;
+}
+
 /** A move players at the person's level choose at least this often is listed, whoever else plays it. */
 const COMMON_SHARE = 0.1;
 
@@ -190,11 +202,7 @@ function theirsFirst(
     share: games / total,
     sharedBy: undefined,
     theirGames: games,
-    // The guide's count stands whatever is asked for.
-    atLevel:
-      row.share === undefined
-        ? liveShare(row.move.uci, level)
-        : { share: row.share, sharedBy: row.sharedBy },
+    atLevel: atLevel(row, level),
   });
   const theirs = played.flatMap(({ uci, games }) => {
     const row = rowOf(pos, uci, rows);
@@ -247,6 +255,14 @@ const guessedRow = (row: Candidate, { share, level }: Guess, rating: MaiaRating)
   guessed: true as const,
   atLevel: { share: level, sharedBy: { from: 'maia', rating } } satisfies LevelShare,
 });
+
+/** Whether `share` counts the lesson's games, not another source's or an estimate's. */
+export const isLessonCount = (share: Pick<Candidate, 'sharedBy'> | undefined) =>
+  !!share && !share.sharedBy;
+
+/** The share the guide has for a row, and whose it is: none where it has none. */
+export const ownShare = ({ share, sharedBy }: Candidate): LevelShare | undefined =>
+  share === undefined ? undefined : { share, sharedBy };
 
 /** How often `uci` is played by `live`, the shares asked for at a position: a move missing wasn't played, 0. */
 export const liveShare = (uci: Uci, live: LiveShares | undefined): LevelShare | undefined =>

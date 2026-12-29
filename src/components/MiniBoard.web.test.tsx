@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { moveArrow } from '@/board/drawing';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { lineKeys } from '@/lesson/select';
 import { boardColors } from '@/theme/boardColors';
@@ -87,6 +88,34 @@ describe('MiniBoard', () => {
     const board = squares('white', undefined);
     expect(board).toHaveLength(64);
     expect(board.every((square) => square.piece === '')).toBe(true);
+  });
+
+  it.each([
+    // e2 and e4, in squares from the board's top left as each side sees it.
+    ['white', '4.500 6.500', '4.500 4.500'],
+    ['black', '3.500 1.500', '3.500 3.500'],
+  ] as const)('draws an arrow from square to square as %s sees them', (side, from, to) => {
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    act(() =>
+      root.render(
+        <MiniBoard
+          position={AFTER_E4}
+          orientation={side}
+          lit={[]}
+          highlight="lastMove"
+          arrows={[moveArrow('e2e4', 'danger')]}
+        />,
+      ),
+    );
+    const outline = host.querySelector('path')!.getAttribute('d')!.slice(1, -1).split('L');
+    const [first, last] = [outline[0], outline.at(-1)!].map((point) =>
+      point.split(' ').map(Number),
+    );
+    // The shaft starts across the first square's middle, and the head's tip is the second's.
+    expect(first.map((x, n) => ((x + last[n]) / 2).toFixed(3)).join(' ')).toBe(from);
+    expect(outline[3]).toBe(to);
+    act(() => root.unmount());
   });
 
   it('draws nothing for a key that is not a position', () => {

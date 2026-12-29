@@ -139,7 +139,9 @@ describe('guideList', () => {
     // 3...h6 leaves the guide; 4.Nf3 there.
     const line = uciLine(...ADVANCE, 'h6');
     const nf3 = uci(...ADVANCE, 'h6', 'Nf3');
-    const steps = new Map<string, TrapStep>([[nf3, { kind: 'reply', mates: false, best: false }]]);
+    const steps = new Map<string, TrapStep>([
+      [nf3, { kind: 'reply', among: [], mates: false, best: false }],
+    ]);
     const rows = stepRows(viewAt(line).key, steps, []);
     const list = listAt(line, { steps, stepRows: rows });
     expect(list.candidates).toEqual([]);
@@ -245,7 +247,9 @@ describe('listProps', () => {
   });
 
   it("heads the opportunities' rows alone with `stepsHeading`, and lists nothing without any", () => {
-    const steps = new Map<string, TrapStep>([[NF3, { kind: 'reply', mates: false, best: false }]]);
+    const steps = new Map<string, TrapStep>([
+      [NF3, { kind: 'reply', among: [], mates: false, best: false }],
+    ]);
     const rows = stepRows(viewAt(OFF).key, steps, []);
     expect(propsAt(OFF, [], { steps, stepRows: rows })).toMatchObject({
       ...stepsHeading,
