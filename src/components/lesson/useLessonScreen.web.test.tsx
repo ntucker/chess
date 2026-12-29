@@ -850,6 +850,17 @@ describe('useLessonScreen', () => {
       },
     );
 
+    it("goes on with an outdated save's old measure where its lesson fails to load", async () => {
+      mockHome = () => ({ loading: false });
+      mockUseMeasure.mockImplementation((ask) => (ask ? measureOf(MEASURED) : mockUnmeasured));
+      mockSaved = { slav: [{ ...SEED, trapped: 0.05, gain: 0, measured: true }] };
+      await mount(<Following start={[]} opportunity={savedIn('slav', key)} />);
+      expect(openedAs('all')).toMatchObject({ meters: { share: 0.05 }, measure: undefined });
+      await act(async () => shown().settings.onMode('practice'));
+      expect(practiced().map(({ san }) => san)).toEqual(['Nxf7']);
+      expect(mockFetch).not.toHaveBeenCalledWith(keepMeasure, expect.anything());
+    });
+
     it('practices inside its guide once measured: the replies its source plays 10% or more', async () => {
       const [nf3, qe2] = [uci(...SAN.slice(0, 6), 'Nf3'), uci(...SAN.slice(0, 6), 'Qe2')];
       await open({
@@ -1294,7 +1305,7 @@ describe('useLessonScreen', () => {
         expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'slav', key: at });
         // Forgotten, it closes: the other save doesn't take its place.
         const others = { 'anti-london': saves['anti-london'] };
-        for (const again of [false, true]) {
+        for (const again of [true, false]) {
           mockSaved = others;
           await show(savedIn('slav', at));
           expect(shown().opportunities).toBeNull();
@@ -1307,14 +1318,15 @@ describe('useLessonScreen', () => {
           else expect(mockUseMeasure).toHaveBeenLastCalledWith(expect.objectContaining({ line }));
         }
         // Nor where another tab does while the game is in a lesson it doesn't lead to.
-        const play = (...moves: typeof line) =>
+        const replay = (...moves: typeof line) =>
           act(async () => {
             followed.at(-1)![1]({ type: 'goto', ply: 0 });
             for (const move of moves) followed.at(-1)![1]({ type: 'move', uci: move });
           });
-        await play(...uciLine('e4', 'c6', 'd4', 'd5'));
+        await replay(...uciLine('e4', 'c6', 'd4', 'd5'));
+        expect(shown().opportunities).toBeNull();
         mockSaved = { ...others, slav: [saves.slav[0]] };
-        await play(...line);
+        await replay(...line);
         expect(practicedUcis()).toEqual([c4]);
       },
     );

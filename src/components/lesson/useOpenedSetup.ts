@@ -95,8 +95,10 @@ export function useOpenedSetup({
   const at = opened === undefined ? undefined : readOpportunity(opened);
   const seed = useLearnersSetup({ id, shipped, at, board, practicing, found });
   const { home, loading } = useHome(shipped, seed && at);
-  // Not one with an old measure in Practice: new lines would start the run again, no longer clean.
-  const measuring = !!seed && needsMeasure(seed) && !(practicing && seed.measured);
+  // An old measure stays in Practice, where new lines would start the run again, no longer clean,
+  // and where its lesson fails to load: a new one couldn't be kept, so Practice would undo it.
+  const stays = !!seed?.measured && (practicing || !(home || loading));
+  const measuring = !!seed && needsMeasure(seed) && !stays;
   const { setup, walked, whole, running, retry } = useSetupMeasure(
     measuring && !loading
       ? {
