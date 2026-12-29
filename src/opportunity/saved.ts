@@ -31,6 +31,7 @@ import { type LessonIndex, openingsLesson, withOpenings } from '@/lesson/opening
 import { guideMove } from '@/lesson/select';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { isMaiaRating } from '@/maia/ratings';
+import { parseProfileId, profileKey } from '@/profile/profile';
 
 import { findScore, rankBy } from './finder';
 import { LIMITS } from './limits';
@@ -45,8 +46,12 @@ export interface SavedSetup {
   readonly source: ReplySource;
   /** Set up: how often the source's games reached it from where it was found. */
   readonly reach: number;
+  /** `reach` rests on one game of the person it was found against (`Setup.reachOnce`). */
+  readonly reachOnce?: true;
   /** Trapped: how often its lines end in the learner's favor (the estimate's: how often a mistake is played). */
   readonly trapped: number;
+  /** `trapped` rests on a move that person played in one game (`Setup.trappedOnce`). */
+  readonly trappedOnce?: true;
   /** Gain: what each of those adds to the learner's winning chances. */
   readonly gain: number;
   /**
@@ -93,9 +98,12 @@ const outlines = new WeakMap<SavedSetup, Map<string, GuideOutline>>();
 const isCleared = ({ measured, trapped }: Pick<SavedSetup, 'measured' | 'trapped'>) =>
   measured && !trapped;
 
-/** `guide`, `setup`'s, with no `cause` where its measure cleared it. */
-const withTrap = <T extends GuideOutline>(setup: SavedSetup, guide: T): T =>
-  isCleared(setup) ? { ...guide, cause: undefined } : guide;
+/** `guide`, `setup`'s, with no `cause` where its measure cleared it, and whether its trap rests on one game. */
+const withTrap = <T extends GuideOutline>(setup: SavedSetup, guide: T): T => ({
+  ...guide,
+  ...(isCleared(setup) && { cause: undefined }),
+  ...(setup.trappedOnce && { once: true }),
+});
 
 /**
  * The set-up estimate's `setup` (`estimateSetups`, run from `from`, the moves
@@ -104,16 +112,24 @@ const withTrap = <T extends GuideOutline>(setup: SavedSetup, guide: T): T =>
  */
 export const estimatedSetup = (
   from: readonly Uci[],
-  { line, reach, trapped, gain, mistakes }: Setup,
+  { line, reach, reachOnce, trapped, trappedOnce, gain, mistakes }: Setup,
   source: ReplySource,
 ): SavedSetup =>
   rounded({
     line: [...from, ...line],
     source,
     reach,
+    ...(reachOnce && { reachOnce }),
     trapped,
+    ...(trappedOnce && { trappedOnce }),
     gain,
-    lines: mistakes.map(({ uci, share, estimated, cost }) => ({ uci, share, estimated, cost })),
+    lines: mistakes.map(({ uci, share, ofGames, estimated, cost }) => ({
+      uci,
+      share,
+      ofGames,
+      estimated,
+      cost,
+    })),
     measured: false,
   });
 
@@ -136,8 +152,8 @@ export function withMeasure(
   if (seed.measured) return seed;
   const lines = walked ? walkedLines(walked.lines, walked.defence) : [];
   if (whole) {
-    const { trapped, gain } = setup ?? { trapped: 0, gain: 0 };
-    return rounded({ ...seed, trapped, gain, lines, measured: true });
+    const { trapped, trappedOnce, gain } = setup ?? { trapped: 0, trappedOnce: undefined, gain: 0 };
+    return rounded({ ...seed, trapped, trappedOnce, gain, lines, measured: true });
   }
   // Lines with no mistake yet (only the best defence searched) keep the seed's, so the guide
   // keeps its cause and a save keeps the mistake `parseSavedSetups` asks of it.
@@ -156,7 +172,8 @@ const rounded = (setup: SavedSetup): SavedSetup => ({
 const roundedLines = (lines: GuideLines): GuideLines =>
   lines.map(({ share, cost, then, ...line }) => ({
     ...line,
-    ...(share !== undefined && { share: thousandths(share) }),
+    // One person's stays whole, as its count is read from it (`personCount`): a rounded 1 of 1,600 games would read 2.
+    ...(share !== undefined && { share: line.ofGames ? share : thousandths(share) }),
     ...(cost !== undefined && { cost: thousandths(cost) }),
     ...(then && { then: roundedLines(then) }),
   }));
@@ -266,13 +283,15 @@ function onePerSetup(setups: readonly SavedSetup[]): SavedSetup[] {
 /** `value` as a saved set-up, in a list for `flatMap`: empty where it isn't one. */
 function readSetup(value: unknown): SavedSetup[] {
   if (!isObject(value)) return [];
-  const { line, source, reach, trapped, gain, lines, measured } = value;
+  const { line, source, reach, reachOnce, trapped, trappedOnce, gain, lines, measured } = value;
   if (
     !isMoves(line) ||
     !line.length ||
     !isSource(source) ||
     !isNumber(reach) ||
+    !isMark(reachOnce) ||
     !isNumber(trapped) ||
+    !isMark(trappedOnce) ||
     !isNumber(gain) ||
     typeof measured !== 'boolean'
   )
@@ -282,8 +301,26 @@ function readSetup(value: unknown): SavedSetup[] {
   const read = readLines(lines, pos, 0);
   // Only a measure that cleared it leaves none (`withMeasure`), and it gains nothing.
   if (!read || !(holdsMistake(read) || (isCleared({ measured, trapped }) && !gain))) return [];
-  return [{ line, source, reach, trapped, gain, lines: read, measured }];
+  // Only one person's games are counted, so only they can have played a move once.
+  if (source.from !== 'person' && (reachOnce || trappedOnce || countGames(read))) return [];
+  return [
+    {
+      line,
+      source,
+      reach,
+      reachOnce,
+      trapped,
+      trappedOnce,
+      gain,
+      lines: read,
+      measured,
+    },
+  ];
 }
+
+/** Whether any of `lines` counts one person's games (`CountedShare.ofGames`). */
+const countGames = (lines: GuideLines): boolean =>
+  lines.some(({ ofGames, then }) => ofGames !== undefined || (then && countGames(then)));
 
 /** How deep saved lines may go: each of the learner's moves past the entering one, with the reply before it, and room for the last. */
 const MAX_DEPTH = LIMITS.setupMoves + 2;
@@ -301,16 +338,18 @@ function readLines(value: unknown, pos: Chess, depth: number): GuideLines | unde
 }
 
 function readLine(
-  { uci, share, estimated, cost, best, answer, end, then }: Record<string, unknown>,
+  { uci, share, ofGames, estimated, cost, best, answer, end, then }: Record<string, unknown>,
   pos: Chess,
   depth: number,
 ): GuideLine | undefined {
   if (typeof uci !== 'string' || !playMove(pos, uci)) return undefined;
   if (!isOptionalNumber(share) || !isOptionalNumber(cost)) return undefined;
-  if (best !== undefined && best !== true) return undefined;
-  if (estimated !== undefined && estimated !== true) return undefined;
+  if (!isMark(best) || !isMark(estimated)) return undefined;
+  if (ofGames !== undefined && !isGames(ofGames)) return undefined;
+  // A person's count is a share of their games, never Maia's estimate.
+  if (ofGames !== undefined && (!isShare(share) || estimated)) return undefined;
   if (end !== undefined && end !== 'mate' && end !== 'won') return undefined;
-  const reply: GuideLine = { uci, share, estimated, cost, best, end };
+  const reply: GuideLine = { uci, share, ofGames, estimated, cost, best, end };
   if (answer === undefined) return then === undefined ? reply : undefined;
   if (typeof answer !== 'string' || !playMove(pos, answer)) return undefined;
   const after = then === undefined ? undefined : readLines(then, pos, depth + 1);
@@ -372,13 +411,22 @@ const isNumber = (value: unknown): value is number =>
 const isOptionalNumber = (value: unknown): value is number | undefined =>
   value === undefined || isNumber(value);
 
+/** Whether `value` is a mark: `true`, or left out. */
+const isMark = (value: unknown): value is true | undefined => value === undefined || value === true;
+
+const isShare = (value: number | undefined) => value !== undefined && value >= 0 && value <= 1;
+
+/** How many games a share is of: at least one. */
+const isGames = (value: unknown): value is number => Number.isInteger(value) && Number(value) > 0;
+
 const isMoves = (value: unknown): value is Uci[] =>
   Array.isArray(value) && value.every((uci) => typeof uci === 'string');
 
 function isSource(value: unknown): value is ReplySource {
   if (!isObject(value)) return false;
   if (value.from === 'lichess') return (RATING_BANDS as readonly unknown[]).includes(value.band);
-  return value.from === 'maia' && isMaiaRating(value.rating);
+  if (!isMaiaRating(value.rating)) return false;
+  return value.from === 'maia' || (value.from === 'person' && parseProfileId(value) !== undefined);
 }
 
 /**
@@ -454,8 +502,8 @@ export function ownSetups(
 
 /**
  * `setups` in one group per source, so no score ranks beside another
- * source's: lichess's bands first, lowest first, then Maia's estimates by
- * rating; each group best first.
+ * source's: the people's first, then lichess's bands, lowest first, then
+ * Maia's estimates by rating; each group best first.
  */
 export function bySource(setups: readonly SavedSetup[]): SavedGroup[] {
   const groups = new Map<string, { source: ReplySource; setups: SavedSetup[] }>();
@@ -471,20 +519,31 @@ export function bySource(setups: readonly SavedSetup[]): SavedGroup[] {
 }
 
 /** One source's id, the same for each of its saves. */
-export const sourceId = (source: ReplySource) =>
-  source.from === 'lichess' ? `lichess ${source.band}` : `maia ${source.rating}`;
+export function sourceId(source: ReplySource) {
+  switch (source.from) {
+    case 'lichess':
+      return `lichess ${source.band}`;
+    case 'maia':
+      return `maia ${source.rating}`;
+    case 'person':
+      return `person ${profileKey(source)} ${source.rating}`;
+  }
+}
 
 /** Whose replies `source` counts or estimates, in a tooltip's words. */
 export function sourceShares(source: ReplySource) {
   if (source.from === 'lichess') {
     return `Counted: how often lichess players rated ${bandRatings(source.band)} play each move, from lichess's opening explorer with your account.`;
   }
+  if (source.from === 'person')
+    return `Counted: how often ${source.name} played each move, in their own games on ${source.site}.`;
   return `Estimates: how often players rated about ${source.rating} play each move is Maia ${source.rating}'s guess, not counted games.`;
 }
 
-/** Lichess's counted games before Maia's estimates, each by rating. */
+/** A person's games, then lichess's, then Maia's estimates, each by rating. */
 const sourceOrder = (source: ReplySource) =>
-  source.from === 'lichess' ? source.band : 10_000 + source.rating;
+  SOURCES.indexOf(source.from) * 10_000 + (source.from === 'lichess' ? source.band : source.rating);
+const SOURCES: readonly ReplySource['from'][] = ['person', 'lichess', 'maia'];
 
 /** What `playedGuides` makes of each lesson: marked by the learner's set-ups, then with the openings it is picked among. */
 const marked = new WeakMap<Lesson, { input: readonly SavedSetup[]; value: Lesson }>();

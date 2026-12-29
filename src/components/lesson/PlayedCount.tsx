@@ -1,0 +1,84 @@
+import { useTheme } from '@reactive/silk-native';
+import type { ComponentProps } from 'react';
+
+import { shareText } from '@/analysis/quality';
+import { Icon } from '@/components/Icon';
+import { Tip } from '@/components/Tip';
+import type { Doubt } from '@/lesson/doubt';
+import {
+  type CountedShare,
+  type GameCount,
+  gameCountText,
+  personCount,
+  playedOnce,
+} from '@/lesson/share';
+
+/** In how many of a person's games they played a move: "8 of 9", or "8/9" where there is little room (`compact`). */
+export const countText = ({ games, of }: GameCount, compact: boolean) =>
+  compact ? `${games}/${of}` : `${games} of ${of}`;
+
+/** Said of a move a person played once: it may not be their habit. */
+export const PLAYED_ONCE = {
+  // Short, since the count beside it says "1 of 9" and a phone's row is narrow.
+  text: 'May not repeat it',
+  tip: 'Played in only one of their games, so next time they may play something else',
+  /** Of a chance whose every trap rests on such a move (`Trapped.once`). */
+  chanceTip:
+    'Each trap behind it rests on a move they played in only one of their games, so next time they may play something else',
+} as const;
+
+/** Why an opportunity is in doubt, as its mark says. */
+export const DOUBT_TIPS: Readonly<Record<Doubt, string>> = {
+  restsOnce:
+    'Rests on a move they played in only one of their games, so next time they may play something else',
+  playedOnce: PLAYED_ONCE.tip,
+  passedOnce:
+    'They played something else in their only game from there, so next time they may play into this',
+};
+
+/** `text`, read aloud with what a move played once means. */
+export const spokenOnce = (text: string) => `${text}, ${PLAYED_ONCE.text.toLowerCase()}`;
+
+/** How often a move is played, as a row shows it: "36%" of a band's games, "3/9" of a person's, or "3 of 9" where there is room for it. */
+export function playedText(played: CountedShare, compact = true): string | undefined {
+  const count = personCount(played);
+  if (count) return countText(count, compact);
+  return played.share === undefined ? undefined : shareText(played.share);
+}
+
+/** `playedText` as a screen reader says it: "36% of games", "3 of their 9 games". */
+export function spokenGames(played: CountedShare): string | undefined {
+  const count = personCount(played);
+  if (count) return gameCountText(count);
+  return played.share === undefined ? undefined : `${shareText(played.share)} of games`;
+}
+
+/** `spokenGames`, with what a move played once means. */
+export function spokenPlayed(played: CountedShare): string | undefined {
+  const text = spokenGames(played);
+  return text && playedOnce(played) ? spokenOnce(text) : text;
+}
+
+/** The mark of a move `played` once by the person played against, its tooltip saying why; none for any other. */
+export const OnceMark = ({ played }: { readonly played?: CountedShare }) =>
+  played && playedOnce(played) ? <DoubtMark tip={PLAYED_ONCE.tip} /> : null;
+
+/** How large `DoubtMark` is. */
+export const DOUBT_SIZE = 14;
+
+/** The mark of what rests on a single game of a person's, `tip` saying what. */
+export function DoubtMark({ tip }: { readonly tip: string }) {
+  return (
+    <Tip tip={tip}>
+      <DoubtIcon size={DOUBT_SIZE} />
+    </Tip>
+  );
+}
+
+/** `DoubtMark` for a caller with a tooltip of its own. */
+export function DoubtIcon({ size, style }: Pick<ComponentProps<typeof Icon>, 'size' | 'style'>) {
+  const { color } = useTheme().theme.semantic;
+  return (
+    <Icon name="help-circle-outline" size={size} color={color.tones.accent.text} style={style} />
+  );
+}

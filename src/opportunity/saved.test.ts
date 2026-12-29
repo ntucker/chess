@@ -1,13 +1,15 @@
 import { describe, expect, it } from '@jest/globals';
+import { NED } from '@/profile/profile.fixture';
 
 import { checkLesson } from '@/lesson/check';
 import { thousandths } from '@/lesson/finds';
+import { personCount } from '@/lesson/share';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
 import { guidesOf, lessonIndex } from '@/lesson/openings';
 import { lessonOpportunities } from '@/lesson/opportunities';
-import { guideRows } from '@/lesson/opportunityGuide';
-import { candidates } from '@/lesson/select';
+import { guidePlace, guideRows } from '@/lesson/opportunityGuide';
+import { candidates, lineKeys } from '@/lesson/select';
 
 import { at, START } from './opportunity.fixture';
 import {
@@ -85,6 +87,18 @@ describe('parseSavedSetups', () => {
     expect(parseSavedSetups(savedSetupsText(saved))).toEqual(saved);
   });
 
+  it("reads back a set-up found in a person's games, with how many each share is of", () => {
+    const found: SavedSetup = {
+      ...OFF_GUIDE,
+      source: NED,
+      lines: [{ ...OFF_GUIDE.lines[0], share: 1, ofGames: 1 }],
+    };
+    expect(parseSavedSetups(savedSetupsText({ stafford: [found] }))).toEqual({ stafford: [found] });
+    // Its guide's candidate rows count them too, with nobody played against.
+    const { steps } = guidePlace(savedGuide(found), lineKeys(found.line));
+    expect(steps.get(NXF7[6])).toMatchObject({ share: 1, ofGames: 1, sharedBy: NED });
+  });
+
   it('reads a version-1 find as the set-up its line enters, to be measured again', () => {
     expect(parseSavedSetups(text(1, VERSION_1))).toEqual({ stafford: [OFF_GUIDE] });
   });
@@ -143,6 +157,37 @@ describe('parseSavedSetups', () => {
     ]);
     // Trapped adds Maia's shares alone: 0.05 from the first save, 0.1 from e5c4.
     expect(joined.trapped).toBeCloseTo(0.15);
+  });
+
+  it("drops a set-up counting a person's games as no count could, and keeps the rest", () => {
+    const [mistake] = OFF_GUIDE.lines;
+    const counted = (line: object) => ({
+      ...OFF_GUIDE,
+      source: NED,
+      lines: [{ ...mistake, ...line }],
+    });
+    const ofNone = counted({ ofGames: 0 });
+    const ofPart = counted({ ofGames: 2.5 });
+    const shareless = counted({ ofGames: 4, share: undefined });
+    const guessed = counted({ ofGames: 4, estimated: true });
+    const over = counted({ ofGames: 4, share: 1.25 });
+    const once = counted({ ofGames: 4, share: 0.25 });
+    expect(parseSavedSetups(text(2, ofNone, ofPart, shareless, guessed, over, once))).toEqual({
+      stafford: [once],
+    });
+  });
+
+  it("drops a set-up that counts a person's games under another source", () => {
+    const once = { ...OFF_GUIDE.lines[0], ofGames: 4, share: 0.25 };
+    const theirs = [
+      { lines: [once] },
+      { lines: [{ ...OFF_GUIDE.lines[0], then: [{ ...once, uci: NXF7[8], answer: NXF7[9] }] }] },
+      { reachOnce: true },
+      { trappedOnce: true },
+    ].map((damaged) => ({ ...OFF_GUIDE, ...damaged }));
+    expect(parseSavedSetups(text(2, ...theirs, OFF_GUIDE))).toEqual({ stafford: [OFF_GUIDE] });
+    const ofNed = theirs.map((setup) => ({ ...setup, source: NED }));
+    expect(parseSavedSetups(text(2, ...ofNed))).toEqual({ stafford: ofNed });
   });
 
   it('reads another version, or damaged text, as none', () => {
@@ -227,6 +272,74 @@ describe('estimatedSetup and withMeasure', () => {
     // Its best defence searched, its mistakes not yet judged: the seed's mistakes stay.
     const defence = at(`${OPENING} d3 Bc5 Be2`).line.at(-1)!;
     expect(withMeasure(seed, { walked: { lines: pending, defence }, whole: false })).toBe(seed);
+  });
+
+  it('keeps that how often a person gets there rests on one of their games', () => {
+    const once = estimatedSetup(from, { ...setup!, reachOnce: true }, NED);
+    const kept = (saved: SavedSetup) =>
+      parseSavedSetups(savedSetupsText({ stafford: [saved] })).stafford?.[0].reachOnce;
+    expect([once, withMeasure(once, measure)].map(kept)).toEqual([true, true]);
+    expect(kept(estimatedSetup(from, setup!, NED))).toBeUndefined();
+  });
+
+  it("says whether its trap rests on one of a person's games, as its number does", () => {
+    const [bg5] = setup!.mistakes;
+    const played = (n: number) => ({ ...bg5, share: n / 3, ofGames: 3 });
+    /** A set-up's Trapped, its Gain and the mark its guide and row have, also once the device kept it. */
+    const says = (saved: SavedSetup) => {
+      const [read] = parseSavedSetups(savedSetupsText({ stafford: [saved] })).stafford;
+      const all = [saved, read].map((each) => [
+        each.trapped,
+        each.gain,
+        savedOutline(each).once,
+        savedGuide(each).once,
+      ]);
+      expect(all[1]).toEqual(all[0]);
+      expect(all[0][2]).toBe(all[0][3]);
+      return all[0].slice(0, 3);
+    };
+    const [once, twice] = [
+      { ...setup!, trapped: 0.333, trappedOnce: true as const, gain: 0.4, mistakes: [played(1)] },
+      { ...setup!, trapped: 0.667, gain: 0.5 },
+    ];
+    // The full searches find 6.h3 a mistake too: until they are done, Trapped is the estimate's.
+    const reply = { ...bg5, weight: 0.5, then: { end: { kind: 'won', score: 0.9 } } } as const;
+    const walked = { lines: { replies: [reply, { ...reply, uci: 'h2h3' }] } };
+    const seed = estimatedSetup(from, once, NED);
+    const walking = withMeasure(seed, { walked, whole: false });
+    expect(walking.lines).toHaveLength(2);
+    expect([seed, walking].map(says)).toEqual([
+      [0.333, 0.4, true],
+      [0.333, 0.4, true],
+    ]);
+    expect(says(withMeasure(walking, { setup: twice, walked, whole: true }))).toEqual([
+      0.667,
+      0.5,
+      undefined,
+    ]);
+    const other = estimatedSetup(from, twice, NED);
+    expect(says(other)).toEqual([0.667, 0.5, undefined]);
+    expect(says(withMeasure(other, { setup: once, walked, whole: true }))).toEqual([
+      0.333,
+      0.4,
+      true,
+    ]);
+  });
+
+  it("keeps the count behind a person's share", () => {
+    const [mistake] = setup!.mistakes;
+    const once = { ...mistake, share: 1 / 1600, ofGames: 1600 };
+    const { lines } = estimatedSetup(from, { ...setup!, reach: 0.6, mistakes: [once] }, NED);
+    expect(personCount(lines[0])).toEqual({ games: 1, of: 1600 });
+    const lineOnce = { ...once, weight: 1, then: { end: { kind: 'won', score: 0.9 } } } as const;
+    const walked = { lines: { replies: [lineOnce] } };
+    const seed = estimatedSetup(from, setup!, NED);
+    for (const whole of [false, true]) {
+      const measured = withMeasure(seed, { walked, whole });
+      expect(personCount(measured.lines[0])).toEqual({ games: 1, of: 1600 });
+      const [reply] = savedGuide(measured).replies;
+      expect([personCount(reply), reply.sharedBy]).toEqual([{ games: 1, of: 1600 }, NED]);
+    }
   });
 
   it("keeps which shares Maia estimated, in the estimate's mistakes and the measure's lines", () => {

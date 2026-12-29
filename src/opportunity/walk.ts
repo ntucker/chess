@@ -15,12 +15,16 @@ import {
   positionKey,
   recordedMove,
 } from '@/game/replay';
+import { groupBy } from '@/group';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { LikeliestFirst } from '@/lesson/likeliestFirst';
 import { reachable } from '@/lesson/reachable';
-import { moveShare, thinBy } from '@/lesson/share';
+import { moveShare, playedOnce, thinBy } from '@/lesson/share';
 import { maiaForBand, type MaiaRating } from '@/maia/ratings';
+import { gamesIn, type PlayedMove } from '@/profile/moves';
+import type { ProfileId } from '@/profile/profile';
 
+import { flowsInto } from './flows';
 import type { Limits } from './limits';
 
 /** Games per move in one position, in the band the host answers for; a move missing was not played. */
@@ -35,6 +39,11 @@ export interface Replies {
   readonly shares: Readonly<Record<Uci, number>>;
   /** The games that reach the position, where the source counts them (lichess); a move's share of them is the games that play it. */
   readonly games?: number;
+  /**
+   * How many games `shares` are of, where they are one person's (`CountedShare`).
+   * Not `games`, whose few would say the positions after it are thin.
+   */
+  readonly ofGames?: number;
   /** `shares` are the estimate standing in for counts of too few games (`repliesAt`), not the run's source's. */
   readonly estimated?: true;
 }
@@ -55,14 +64,19 @@ export interface Spot {
   readonly key: PositionKey;
 }
 
-/**
- * Where a run's replies come from, for the whole run (a score never mixes
- * sources): lichess's games in a rating band (`RATING_BANDS`), or Maia's
- * estimate at a rating.
- */
-export type ReplySource =
+/** Many players' replies: lichess's games in a rating band (`RATING_BANDS`), or Maia's estimate at a rating. */
+export type LevelSource =
   | { readonly from: 'lichess'; readonly band: number }
   | { readonly from: 'maia'; readonly rating: MaiaRating };
+
+/** One person's own games, and Maia's estimate at `rating`, their level, where they have none. */
+interface PersonSource extends ProfileId {
+  readonly from: 'person';
+  readonly rating: MaiaRating;
+}
+
+/** Where a run's replies come from, for the whole run: a score never mixes sources. */
+export type ReplySource = LevelSource | PersonSource;
 
 /** A position's replies asked for live, for a list to show (`rowShares`), and where they come from. */
 export interface LiveShares extends Pick<Replies, 'shares'> {
@@ -72,10 +86,16 @@ export interface LiveShares extends Pick<Replies, 'shares'> {
 /**
  * The source that estimates `source`'s replies where too few games reach a
  * position (`Answers.estimate`): for lichess's counts, Maia's network for the
- * band (`maiaForBand`); for Maia, itself, which is never thin, so never asked.
+ * band (`maiaForBand`); for a person, Maia at their level; for Maia, itself,
+ * which is never thin, so never asked.
  */
-export const estimateSource = (source: ReplySource): ReplySource =>
-  source.from === 'lichess' ? { from: 'maia', rating: maiaForBand(source.band) } : source;
+export const estimateSource = (source: ReplySource): Extract<LevelSource, { from: 'maia' }> =>
+  source.from === 'maia'
+    ? source
+    : {
+        from: 'maia',
+        rating: source.from === 'lichess' ? maiaForBand(source.band) : source.rating,
+      };
 
 /** What the host knows so far. Each lookup is undefined until the host has the answer. */
 export interface Answers {
@@ -267,6 +287,8 @@ export interface Move {
   readonly guided: boolean;
   /** The punishing side's move: chosen, not a share of games, so its position takes its most reached move, not their sum. */
   readonly chosen: boolean;
+  /** `share` is of one person's games (`Replies.ofGames`), and they played it in one of them, so they may not repeat it (`playedOnce`). */
+  readonly once?: boolean;
 }
 
 /** A reply of the erring side's that the walk can follow (`Walk.replies`): its share of the games, and its node. */
@@ -276,6 +298,8 @@ export interface Reply {
   readonly next: Node;
   /** The games that play it: its share of the games the position's count holds. */
   readonly games?: number;
+  /** A person played it once (`Move.once`). */
+  readonly once?: boolean;
 }
 
 /**
@@ -403,15 +427,16 @@ export class Walk implements Iterable<Node> {
       .flatMap(([uci, share]) => {
         const next = legalChild(node, uci, node.reach * share);
         const games = played.games && played.games * share;
-        return resultAt(next) ? [] : [{ uci, share, next, games }];
+        const once = playedOnce({ share, ofGames: played.ofGames });
+        return resultAt(next) ? [] : [{ uci, share, next, games, once }];
       });
   }
 
   /** Takes the erring side's `reply` at `node`, and walks on from it unless it `ends` the line (a find). */
   follow(node: Node, reply: Reply, ends = false) {
-    const { next, share, games } = reply;
+    const { next, share, games, once } = reply;
     const walkOn = !ends && next.reach >= this.context.limits.reachFloor;
-    this.take(node, next, { share, guided: true, chosen: false }, games, walkOn);
+    this.take(node, next, { share, once, guided: true, chosen: false }, games, walkOn);
   }
 
   /**
@@ -423,7 +448,7 @@ export class Walk implements Iterable<Node> {
   private take(
     node: Node,
     next: Node,
-    move: Pick<Move, 'share' | 'guided' | 'chosen'>,
+    move: Omit<Move, 'from' | 'to'>,
     games: number | undefined,
     walkOn: boolean,
   ) {
@@ -544,6 +569,19 @@ export const maiaReplies = (shares: Readonly<Record<Uci, number>>): SourceReplie
 });
 
 /**
+ * The moves a person `played` at a position as replies: thin where they have no
+ * game there, and only there, since one is enough to go by.
+ */
+export function personReplies(played: readonly PlayedMove[]): SourceReplies {
+  const total = gamesIn(played);
+  return {
+    shares: Object.fromEntries(played.map(({ uci, games }) => [uci, games / total])),
+    ofGames: total,
+    thin: !total,
+  };
+}
+
+/**
  * Each walked position's reach: the share of games that get there within
  * `plies` moves when the punishing side steers toward it. Every move order
  * counts: erring-side replies add up, weighted by share, so the games of two
@@ -553,7 +591,9 @@ export const maiaReplies = (shares: Readonly<Record<Uci, number>>): SourceReplie
  * the start stays 1 and each game counts once. With `onGuide`, only guided
  * moves count (`Move.guided`). Given several positions, the share of games
  * that get to any of them, steering toward any. Reach stays derived: nothing
- * stores it.
+ * stores it. `once` tells whether a reach rests on a single game of the person
+ * the moves count: every way there goes through a move they played once
+ * (`Move.once`).
  */
 export function reachOf(start: PositionKey, moves: readonly Move[], plies: number) {
   // Each laid out by ply the first time it is asked for, since a lesson asks only on the guide.
@@ -570,8 +610,11 @@ export function reachOf(start: PositionKey, moves: readonly Move[], plies: numbe
           ),
         ))
       : (all ??= reachOver(start, movesByPly(start, moves, plies)));
-  return (keys: Targets, onGuide: boolean) =>
-    over(onGuide)(typeof keys === 'string' ? [keys] : keys);
+  const listed = (keys: Targets) => (typeof keys === 'string' ? [keys] : keys);
+  return {
+    reach: (keys: Targets, onGuide: boolean) => over(onGuide)(listed(keys)).reach,
+    once: (keys: Targets, onGuide: boolean) => over(onGuide)(listed(keys)).once,
+  };
 }
 
 /** One position whose reach is asked for, or several, reached when any is. */
@@ -583,31 +626,41 @@ interface PlyMove<M extends Move = Move> {
   readonly ply: number;
 }
 
-/** The reach of each set of positions over `steps` (`movesByPly`), worked out the first time it is asked for. */
+/** The reach of each set of positions over `steps` (`movesByPly`), and whether it rests on one game, worked out the first time it is asked for. */
 function reachOver(start: PositionKey, steps: readonly PlyMove[]) {
-  const known = new Map<string, number>();
+  // Most walks count no person's games, so most look for no single one.
+  const played = steps.some(({ move }) => move.once)
+    ? groupBy([...new Set(steps.map(({ move }) => move))], ({ from }) => from)
+    : undefined;
+  const measure = (targets: ReadonlySet<PositionKey>) => {
+    // A game that reaches a target is counted there, so the start counts whole where it is one.
+    if (targets.has(start)) return { reach: 1, once: false };
+    const { chanceAt, worth } = steeredChances(steps, ({ to }) => targets.has(to));
+    const into =
+      played &&
+      flowsInto(
+        start,
+        0,
+        (key) => played.get(key) ?? [],
+        worth,
+        ({ to }) => targets.has(to) || undefined,
+      ).get(true);
+    return { reach: chanceAt(start, 0), once: !!into?.once.length };
+  };
+  const known = new Map<string, ReturnType<typeof measure>>();
   return (targets: readonly PositionKey[]) => {
     const id = targets.join(' ');
-    let reach = known.get(id);
-    if (reach === undefined) {
-      reach = steeredReach(start, new Set(targets), steps);
-      known.set(id, reach);
-    }
-    return reach;
+    let reached = known.get(id);
+    if (!reached) known.set(id, (reached = measure(new Set(targets))));
+    return reached;
   };
 }
 
-/**
- * The share of games that reach one of `targets` from `start` when the
- * punishing side steers toward them (`steeredChances`): a game that reaches a
- * target is counted there, so the start counts whole where it is one.
- */
-const steeredReach = (
-  start: PositionKey,
-  targets: ReadonlySet<PositionKey>,
-  steps: readonly PlyMove[],
-) =>
-  targets.has(start) ? 1 : steeredChances(steps, ({ to }) => targets.has(to)).chanceAt(start, 0);
+/** What `steeredChances` works out. */
+export interface SteeredChances<M extends Move> {
+  readonly chanceAt: (key: PositionKey, ply: number) => number;
+  readonly worth: (move: M, ply: number) => number;
+}
 
 /**
  * How often games from a position, `ply` moves in, go on to play a move that
@@ -623,10 +676,7 @@ const steeredReach = (
 export function steeredChances<M extends Move>(
   steps: readonly PlyMove<M>[],
   counts: (move: M) => boolean,
-): {
-  chanceAt: (key: PositionKey, ply: number) => number;
-  worth: (move: M, ply: number) => number;
-} {
+): SteeredChances<M> {
   const byPly: Map<PositionKey, number>[] = [];
   const chanceAt = (key: PositionKey, ply: number) => byPly[ply]?.get(key) ?? 0;
   const worth = (move: M, ply: number) => (counts(move) ? 1 : chanceAt(move.to, ply + 1));

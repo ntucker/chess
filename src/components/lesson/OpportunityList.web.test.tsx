@@ -16,6 +16,8 @@ import { BC5, START, withoutStoredLines } from '@/lesson/opportunityGuide.fixtur
 import { rowFamily } from '@/opportunity/families';
 import { estimatedSetup, type SavedSetup } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
+import { personLesson } from '@/profile/lesson';
+import { game } from '@/profile/profile.fixture';
 import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
@@ -150,6 +152,7 @@ function mount(props: Partial<Props>) {
           <SettingsProvider>
             <OpportunityPanel
               lesson={STAFFORD}
+              shipped={STAFFORD}
               band={BAND}
               line={BOARD}
               progress={UNTOUCHED}
@@ -265,6 +268,115 @@ describe('OpportunityList', () => {
     expect(titles[0]).toMatch(/^5\.\.\.Bc5 #/);
     expect(titles[2]).not.toContain('#');
     expect(worth({ lesson: unmeasured(readShippedLesson('london')), line: [] })).toMatch(/\u2013$/);
+  });
+
+  it('dims what the person played against never plays into, and nothing without one', () => {
+    // Ned has only ever played 5.d3 there, so no other fifth move leads him to a trap.
+    const toTrap = game('white', ...BC5);
+    const lesson = personLesson(STAFFORD, [toTrap, toTrap]);
+    const names = (props: Partial<Props>) =>
+      render(props, (host) =>
+        rowsIn(host).map((row) => {
+          // A row starts with its name, a move's pieces nested in it.
+          const name = row.querySelector<HTMLElement>('[dir="auto"]')!;
+          const never = row.getAttribute('aria-label')!.includes('set up in 0% of games');
+          return { never, color: getComputedStyle(name).color };
+        }),
+      );
+    const his = names({ lesson, person: 'Ned' });
+    const colors = (rows: typeof his, never: boolean) =>
+      new Set(rows.filter((row) => row.never === never).map(({ color }) => color));
+    expect([colors(his, true).size, colors(his, false).size]).toEqual([1, 1]);
+    expect(colors(his, true)).not.toEqual(colors(his, false));
+    expect(new Set(names({}).map(({ color }) => color)).size).toBe(1);
+  });
+
+  it('keeps what a single game of theirs passed by in doubt', () => {
+    const lesson = personLesson(STAFFORD, [game('white', ...BC5)]);
+    const doubt = 'only game from there';
+    const never = (props: Partial<Props>) =>
+      labels(props).filter((label) => label!.includes('set up in 0% of games'));
+    const once = never({ lesson, person: 'Ned' });
+    expect(once.length).toBeGreaterThan(0);
+    for (const label of once) expect(label).toContain(doubt);
+    const toTrap = game('white', ...BC5);
+    const twice = never({ lesson: personLesson(STAFFORD, [toTrap, toTrap]), person: 'Ned' });
+    for (const label of twice) expect(label).not.toContain(doubt);
+  });
+
+  it("says the count of a move their only game played before the board's set-up", () => {
+    const said = (...games: ReturnType<typeof game>[]) =>
+      labels({
+        lesson: personLesson(SHIPPED, games),
+        line: uciLine(...BC5.slice(0, -1)),
+        person: 'Ned',
+      }).find((label) => label!.includes('5...Bc5, '));
+    const there = game('white', ...BC5);
+    expect(said(there)).toContain('after 5.d3, played in their one game, may not repeat it');
+    expect(said(there, there)).not.toContain('may not repeat it');
+  });
+
+  it('keeps in doubt a trap they got to once by another order of moves, and dims it', () => {
+    // Ned answers 1.e4 e5 with 2.Nc3, and got to the trap only by 1.Nf3 e5 2.e4.
+    const other = game('white', 'e4', 'e5', 'Nc3');
+    const there = (reply: string) => game('white', 'Nf3', 'e5', 'e4', ...BC5.slice(3), reply);
+    const row = (...games: ReturnType<typeof game>[]) =>
+      render(
+        {
+          lesson: personLesson(STAFFORD, [other, other, ...games]),
+          line: uciLine('e4', 'e5'),
+          person: 'Ned',
+        },
+        (host) => {
+          const found = rowsIn(host).find((each) =>
+            each.getAttribute('aria-label')!.startsWith('5...Bc5, after 4...dxc6 5.d3'),
+          )!;
+          const name = found.querySelector<HTMLElement>('[dir="auto"]')!;
+          return {
+            said: found.getAttribute('aria-label')!,
+            shown: found.textContent!,
+            color: getComputedStyle(name).color,
+          };
+        },
+      );
+    const fell = 'in only one of their games';
+    const passed = 'only game from there';
+    const once = row(there('Bg5'));
+    expect(once.said).toContain('set up in 0% of games');
+    expect(once.said).toContain('may not repeat it');
+    expect(once.shown).toContain(fell);
+    expect(row(there('Bg5'), there('Bg5')).shown).not.toContain(fell);
+    expect(row(there('Be2')).shown).toContain(passed);
+    expect(row(there('Be2'), there('Be2')).shown).not.toContain(passed);
+    // It is still a trap their games never go towards, unlike with no games of theirs.
+    const [everyone] = render({ line: uciLine('e4', 'e5') }, (host) =>
+      rowsIn(host).map(
+        (each) => getComputedStyle(each.querySelector<HTMLElement>('[dir="auto"]')!).color,
+      ),
+    );
+    expect(once.color).not.toBe(everyone);
+  });
+
+  it("names the person's games in its tip, or says why none counts from the board on", () => {
+    expect(text({ person: 'Ned' })).toContain(
+      'against Ned, by their own games and, where they have none, Lichess players rated 1400–1599',
+    );
+    const unmet = text({ person: 'Ned', unmet: 'Ned plays 1...e5 in none of their 12 games.' });
+    expect(unmet).toContain('Ned plays 1...e5');
+    expect(unmet).not.toContain('by their own games');
+  });
+
+  it("still names the person's games on a board they never had, where they count further on", () => {
+    // Ned gets to the same trap by 1.Nf3 e5 2.e4 Nf6, never through 1.e4 e5.
+    const games = [game('white', 'Nf3', 'e5', 'e4', ...BC5.slice(3), 'Bg5')];
+    const said = text({
+      lesson: personLesson(STAFFORD, games),
+      line: uciLine('e4', 'e5'),
+      person: 'Ned',
+      unmet: 'Ned plays 1.e4 in none of their one game.',
+    });
+    expect(said).toContain('by their own games');
+    expect(said).not.toContain('Ned plays 1.e4');
   });
 
   it("opens a row's opportunity, its line, when it is pressed", () => {

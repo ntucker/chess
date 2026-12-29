@@ -245,7 +245,7 @@ function buildWalk(
 }
 
 /** What Practice may know of a guide's reply: not its cost, its answer or the lines after it, which give the trap away. */
-export interface Branch extends Pick<GuideReply, 'id' | 'move' | 'share'> {
+export interface Branch extends Pick<GuideReply, 'id' | 'move' | 'share' | 'ofGames'> {
   /** Its progress mark, if any. */
   readonly mark?: Mark;
 }
@@ -264,7 +264,7 @@ export function countedBranches(
   const counted = new Set(countedReplies(walk.positions[guide.key]).map(({ uci }) => uci));
   return guide.replies
     .filter(({ move }) => counted.has(move.uci))
-    .map(({ id, move, share }) => ({ id, move, share, mark: marks.get(id) }));
+    .map(({ id, move, share, ofGames }) => ({ id, move, share, ofGames, mark: marks.get(id) }));
 }
 
 /**

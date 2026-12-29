@@ -145,7 +145,7 @@ describe('Walk', () => {
     const { walk } = walked();
     const ids = walk.moves.map(({ from, to }) => `${from} ${to}`);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(walk.reachOf()(NF6, false)).toBeCloseTo(0.9 * 0.5 + 0.1);
+    expect(walk.reachOf().reach(NF6, false)).toBeCloseTo(0.9 * 0.5 + 0.1);
   });
 
   /**
@@ -328,7 +328,7 @@ describe('reachOf', () => {
       reply('A', 'C', 0.4),
       reply('B', 'C', 0.5, false),
     ];
-    const reach = reachOf('S', moves, 10);
+    const { reach } = reachOf('S', moves, 10);
     expect(reach('C', false)).toBeCloseTo(0.5 * 0.4 + 0.2 * 0.5);
     expect(reach('C', true)).toBeCloseTo(0.5 * 0.4);
   });
@@ -343,7 +343,7 @@ describe('reachOf', () => {
       reply('C', 'D', 0.3),
       reply('C', 'E', 0.2),
     ];
-    const reach = reachOf('S', moves, 10);
+    const { reach } = reachOf('S', moves, 10);
     expect(reach(['A', 'B', 'D'], false)).toBeCloseTo(0.05 + 0.1 + 0.23 * 0.3);
     // Two targets after one move add up.
     expect(reach(['D', 'E'], false)).toBeCloseTo(0.23 * (0.3 + 0.2));
@@ -358,7 +358,7 @@ describe('reachOf', () => {
       reply('A', 'Y', 0.4),
       reply('B', 'X', 0.8),
     ];
-    const reach = reachOf('P', moves, 10);
+    const { reach } = reachOf('P', moves, 10);
     expect(reach('X', false)).toBeCloseTo(0.8);
     expect(reach('Y', false)).toBeCloseTo(0.4);
     expect(['P', 'A', 'B', 'X', 'Y'].every((key) => reach(key, false) <= 1)).toBe(true);
@@ -372,7 +372,7 @@ describe('reachOf', () => {
       reply('B', 'C', 0.5),
       reply('S', 'C', 0.1, false),
     ];
-    const reach = reachOf('S', moves, 10);
+    const { reach } = reachOf('S', moves, 10);
     expect(reach('C', false)).toBeCloseTo(0.1 + 0.25);
     expect(reach('C', true)).toBeCloseTo(0.25);
   });
@@ -386,7 +386,7 @@ describe('reachOf', () => {
       reply('Z', 'X', 0.5),
       reply('Z', 'S', 0.5),
     ];
-    const reach = reachOf('S', moves, 10);
+    const { reach } = reachOf('S', moves, 10);
     expect(['S', 'X', 'Y', 'Z'].map((key) => reach(key, false))).toEqual([1, 0.5, 0.5, 0.25]);
   });
 
@@ -399,7 +399,7 @@ describe('reachOf', () => {
       reply('S', 'Y', 0.5),
     ];
     for (const listed of [moves, [...moves].reverse()]) {
-      const reach = reachOf('S', listed, 10);
+      const { reach } = reachOf('S', listed, 10);
       expect(reach('X', false)).toBeCloseTo(0.5 + 0.5 * 0.5);
       expect(reach('Y', false)).toBeCloseTo(0.5 + 0.5 * 0.5);
     }
@@ -407,14 +407,43 @@ describe('reachOf', () => {
 
   it('counts only move orders within the plies the walk went', () => {
     const moves = [reply('S', 'A', 0.5), reply('A', 'B', 0.5), reply('S', 'B', 0.1)];
-    expect(reachOf('S', moves, 1)('B', false)).toBeCloseTo(0.1);
-    expect(reachOf('S', moves, 2)('B', false)).toBeCloseTo(0.35);
+    expect(reachOf('S', moves, 1).reach('B', false)).toBeCloseTo(0.1);
+    expect(reachOf('S', moves, 2).reach('B', false)).toBeCloseTo(0.35);
+  });
+
+  it('says whether every way there goes through a move played once', () => {
+    const once = (from: string, to: string) => ({ ...reply(from, to, 0.5), once: true });
+    /** Whether getting to `keys` rests on one game, by the moves in either order. */
+    const rests = (keys: string | string[], ...moves: (typeof choices)[number][]) => {
+      const [listed, reversed] = [moves, [...moves].reverse()].map((order) =>
+        reachOf('S', order, 10).once(keys, false),
+      );
+      expect(listed).toBe(reversed);
+      return listed;
+    };
+    const choices = [choice('S', 'A'), choice('S', 'B')];
+    expect(rests('X', once('S', 'A'), choice('A', 'B'), reply('B', 'X', 0.5))).toBe(true);
+    expect(rests('X', reply('S', 'A', 0.5), reply('A', 'X', 0.5))).toBe(false);
+    // Two games, each by its own way; one game, by either order.
+    expect(rests('X', once('S', 'A'), once('S', 'B'), choice('A', 'X'), choice('B', 'X'))).toBe(
+      false,
+    );
+    expect(rests('X', ...choices, reply('A', 'C', 0.5), reply('B', 'C', 0.5), once('C', 'X'))).toBe(
+      true,
+    );
+    // The learner takes the likelier way, which their games play often.
+    expect(rests('X', ...choices, once('A', 'X'), reply('B', 'X', 0.9))).toBe(false);
+    // Two moves as good, one of them to a reply they play often.
+    expect(rests('X', ...choices, { ...once('A', 'X'), share: 1 }, reply('B', 'X', 1))).toBe(false);
+    // Nobody gets there, and everybody is there.
+    expect(rests('Y', once('S', 'A'))).toBe(false);
+    expect(rests(['S', 'A'], once('S', 'A'))).toBe(false);
   });
 
   it('counts the games that reach any of several positions once, steering toward any', () => {
     // S -> X -> Y, and S -> Y directly: a game through X to Y counts at X.
     const moves = [reply('S', 'X', 0.5), reply('X', 'Y', 0.5), reply('S', 'Y', 0.2)];
-    const reach = reachOf('S', moves, 10);
+    const { reach } = reachOf('S', moves, 10);
     expect(reach(['X', 'Y'], false)).toBeCloseTo(0.5 + 0.2);
     expect(reach('Y', false)).toBeCloseTo(0.25 + 0.2);
   });

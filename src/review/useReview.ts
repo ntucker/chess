@@ -18,6 +18,7 @@ import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
 import { useListShares } from '@/lichess/useListShares';
 import { playedGuides, type SavedSetup } from '@/opportunity/saved';
+import { personLesson } from '@/profile/lesson';
 import { touched, type SavedProgress } from '@/progress/progress';
 import {
   analysisError,
@@ -394,7 +395,8 @@ function useGuideList({
     [lesson, from, ply, line, opponent, profile],
   );
   const picking = !!lesson && isPicking(index, lesson.side, line);
-  const sources = useStepSources(shipped, shipped && opponentBand(shipped, opponent), saved);
+  const counted = shipped && profile ? personLesson(shipped, profile.games) : shipped;
+  const sources = useStepSources(counted, counted && opponentBand(counted, opponent), saved);
   const { steps, stepRows } = useListSteps({
     view,
     line,
@@ -427,6 +429,7 @@ function useGuideList({
             played: moves[at],
             steps,
             stepRows,
+            person: profile?.name,
           })
         : undefined,
     [
@@ -444,6 +447,7 @@ function useGuideList({
       at,
       steps,
       stepRows,
+      profile,
     ],
   );
   const rareShown = list !== undefined && list.position === rareAt;

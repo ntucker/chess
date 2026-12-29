@@ -37,6 +37,7 @@ import {
 } from '@/review/address';
 import { type SavedProgress, withMark } from '@/progress/progress';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
+import type * as SettingsModule from '@/settings/settings';
 
 import { shownRows } from '@/lesson/guidance';
 import { guideList } from '@/lesson/guideList';
@@ -49,6 +50,9 @@ import { playedGuides, type SavedSetup, type SavedSetups } from '@/opportunity/s
 import type { LineReply, OurTurn } from '@/opportunity/lines';
 import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
+import type { ReplySource } from '@/opportunity/walk';
+import { game, NED, profileOf } from '@/profile/profile.fixture';
+import { newProfile, type ProfileGames, type ProfileId } from '@/profile/profile';
 import { addMark } from '@/resources/progress';
 import { keepMeasure, saveSetup, unsaveSetup } from '@/resources/savedSetups';
 
@@ -101,6 +105,8 @@ const mockFetch = jest.fn(async (..._args: unknown[]) => {});
 // Whether lichess is signed in (`getLichessSignedIn`), and the saved set-ups: neither unless a test signs in or saves.
 let mockSignedIn = false;
 let mockSaved: SavedSetups | undefined;
+// The one person whose games the device has (`getProfile`): nobody unless a test plays against one (`playAgainst`).
+let mockPerson: ProfileGames | undefined;
 // The learner's marks (`getProgress`), which `addMark` adds to in the test that plays for them.
 let mockProgress: SavedProgress = {};
 jest.mock('@data-client/react', () => ({
@@ -109,8 +115,11 @@ jest.mock('@data-client/react', () => ({
   useDLE: (endpoint: { name: string }, args?: unknown) => {
     if (endpoint.name === 'getSavedSetups') return { data: { lessons: mockSaved } };
     if (endpoint.name === 'getLesson') return mockHome(args as LessonId | null);
-    // Nobody is chosen to play as.
-    if (endpoint.name === 'getProfile') return { data: undefined };
+    if (endpoint.name === 'getProfile') {
+      const asked = args as ProfileId | null;
+      const { isPerson } = jest.requireActual<typeof SettingsModule>('@/settings/settings');
+      return { data: asked && mockPerson && isPerson(asked)(mockPerson) ? mockPerson : undefined };
+    }
     return { data: mockSignedIn };
   },
 }));
@@ -126,6 +135,11 @@ beforeEach(() => {
 });
 const mockSettings = { ...DEFAULT_SETTINGS, auto: false };
 jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider(() => mockSettings));
+/** Picks `person`, whose games the device has, as who the learner plays against. */
+const playAgainst = (person: ProfileGames) => {
+  mockPerson = person;
+  mockSettings.profile = { site: person.site, name: person.name };
+};
 
 const CARO_KANN = FIXTURE_LESSONS['caro-kann'] as Lesson;
 /** The Stafford as shipped, its set-ups storing their lines. */
@@ -259,6 +273,8 @@ afterEach(async () => {
   mockUseFinder.mockClear();
   mockPush.mockClear();
   mockSignedIn = false;
+  mockPerson = undefined;
+  mockSettings.profile = undefined;
   mockProgress = {};
   mockFetch.mockImplementation(async () => {});
   mockLichessShares.mockReset();
@@ -438,6 +454,25 @@ describe('useLessonScreen', () => {
     expect(shown().header.place).toMatchObject({ name: 'boden-kieseritzky' });
     // A link names the lesson the whole game leads to, whose address keeps its moves.
     expect(shown().share.href).toEqual(positionHref(line, 5, 'white', 'italian'));
+  });
+
+  it("goes on counting a person's games in the guide the game goes on in", async () => {
+    playAgainst(profileOf(game('black', ...MEETING_LINE)));
+    const line = uciLine(...MEETING_LINE);
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <LessonIndexContext value={MEETING_INDEX}>
+          <Following start={line.slice(0, 7)} side="white" lessons={MEETING_LESSONS} />
+        </LessonIndexContext>,
+      );
+    });
+    const first = () => shown().moves!.candidates[0];
+    expect(shown().header.place).toMatchObject({ name: 'italian' });
+    expect(first()).toMatchObject({ move: { uci: line[7] }, theirGames: 1 });
+    await act(async () => followed.at(-1)![1]({ type: 'goto', ply: 5 }));
+    expect(shown().header.place).toMatchObject({ name: 'boden-kieseritzky' });
+    expect(first()).toMatchObject({ move: { uci: line[5] }, theirGames: 1 });
   });
 
   it('tells a clean run its line is complete where the game goes on in another lesson', async () => {
@@ -777,6 +812,23 @@ describe('useLessonScreen', () => {
         expect(mockRename.mock.calls).toEqual(renamed);
       }
       mockUseFinder.mockReturnValue({ line: [], setups: [], running: false });
+    });
+
+    it('names whose replies its guide lists: who it was saved against, not who is played now', async () => {
+      const named = async (source: ReplySource) => {
+        await open({ ...SEED, source, measured: true });
+        return shown().opportunities!.opened!.person;
+      };
+      expect(await named(NED)).toBe('Ned');
+      playAgainst(newProfile({ site: 'lichess', name: 'Ann' }));
+      expect(await named(NED)).toBe('Ned');
+      expect(await named({ from: 'maia', rating: 1500 })).toBeUndefined();
+      expect(await named({ from: 'lichess', band: 1400 })).toBeUndefined();
+      // A lesson's own counts the games of who is played now.
+      await mount(
+        <Screen picked={GUIDED} start={uciLine(...BC5)} opportunity={keyAfter(...BC5)} />,
+      );
+      expect(shown().opportunities!.opened!.person).toBe('Ann');
     });
 
     it('asks no measure once measured', async () => {
@@ -1297,7 +1349,7 @@ describe('useLessonScreen', () => {
     const { guide, replies } = openedAs('branches');
     expect(Object.keys(guide)).toEqual(['key', 'entering']);
     for (const reply of replies)
-      expect(Object.keys(reply)).toEqual(['id', 'move', 'share', 'mark']);
+      expect(Object.keys(reply)).toEqual(['id', 'move', 'share', 'ofGames', 'mark']);
     await act(async () => shown().header.onRestart!());
     const picked = uciLine(...BC5).slice(0, pickingMoves(FIXTURE_INDEX, 'black', uciLine(...BC5)));
     expect(picked.length).toBeGreaterThan(0);
@@ -1417,6 +1469,7 @@ describe('useLessonScreen', () => {
       verdicts: new Map(),
       steps: moves.steps,
       stepRows: moves.stepRows,
+      person: undefined,
     })!;
     expect(list.candidates.length).toBeGreaterThan(1);
     expect(moves).toMatchObject(list);

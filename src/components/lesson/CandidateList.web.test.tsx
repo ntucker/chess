@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { NED } from '@/profile/profile.fixture';
 
 import type { EngineVerdict } from '@/analysis/quality';
 import { NO_CHANGE } from '@/evaluation/evaluation';
@@ -75,6 +76,7 @@ const DEFAULTS: Parameters<typeof CandidateList>[0] = {
   steps: undefined,
   stepRows: [],
   trapsBy: undefined,
+  person: undefined,
   shareTip: undefined,
   theirs: undefined,
   rare: [RARE],
@@ -440,8 +442,15 @@ describe('CandidateList', () => {
           expect.stringMatching(/^e4May not repeat it.*1 of 9$/),
           'e4, May not repeat it, played in 1 of their 9 games',
         ],
-        ['d4Never played it0 of 9', 'd4, Never played it, played in none of their 9 games'],
+        ['d4Never played it0 of 9', 'd4, played in none of their 9 games'],
       ]);
+    });
+
+    it("says a saved guide's reply rests on one game, with nobody played against now", () => {
+      const once = { kind: 'reply', share: 1, ofGames: 1, mates: false, best: false } as const;
+      const steps = new Map([['g1f3', { ...once, sharedBy: NED }]]);
+      const [[, label]] = rows({ ...props, theirs: undefined, candidates: [COMMON], steps });
+      expect(label).toContain('May not repeat it, played in their one game');
     });
 
     it("says nothing of a habit on Stockfish's best, which is no reply of the guide's or theirs", () => {
@@ -957,6 +966,49 @@ describe('CandidateList', () => {
         // One it had no room for, and two too rare to tell apart.
         '3 more replies',
       ]);
+    });
+
+    it("marks the outermost chance that rests on one of a person's games", () => {
+      const marks = (opens: TrapOdds) =>
+        opened(opens)
+          .join(' ')
+          .match(/only one of their games/g)?.length ?? 0;
+      const one = { ...A, once: true } as const;
+      const option = { ...BC5, traps: [one, { ...B, once: true }] } as const;
+      // The row's own mark covers all it opens to.
+      const whole = { ...odds(0.12, '...Bc5', [one]), once: true } as const;
+      const [[, label]] = rows({ rare: [], steps: stepsOf(whole) });
+      expect(label).toContain('in 12% of games, may not repeat it');
+      expect(marks(whole)).toBe(0);
+      // Two games, each its own trap; then an option that is one of them.
+      expect(marks(odds(0.21, '...Bc5', option.traps))).toBe(2);
+      // The two past the first five share a line, marked where both would be.
+      const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+      const seven = (once: readonly string[]) =>
+        names.map((name) =>
+          once.includes(name)
+            ? ({ name, chance: 0.1, once: true } as const)
+            : { name, chance: 0.1 },
+        );
+      expect(marks(odds(0.7, undefined, seven(['F', 'G'])))).toBe(1);
+      expect(marks(odds(0.7, undefined, seven(['F'])))).toBe(0);
+      const single = { ...option, traps: [one], once: true } as const;
+      expect(marks(odds(0.21, undefined, [A, B], [{ options: [single, H5] }]))).toBe(1);
+      // A reply played once, whose options count from there on.
+      const reply = { move: 'Be2', share: 1 / 3, ofGames: 3 };
+      const split = odds(0.1, undefined, [A, B], [{ reply, options: [single] }]);
+      expect(marks(split)).toBe(1);
+      expect(marks({ ...split, once: true })).toBe(0);
+      // Under it, an option not marked itself leaves its traps unmarked too.
+      const further = odds(0.1, undefined, [A, B], [{ reply, options: [option] }]);
+      expect(marks(further)).toBe(1);
+      expect(marks({ ...further, once: true })).toBe(0);
+    });
+
+    it("heads a person's reply with its count in their games", () => {
+      const reply = { move: 'Be2', share: 2 / 3, ofGames: 3 };
+      const after = odds(0.1, undefined, [A, B], [{ reply, options: [BC5, H5] }]);
+      expect(opened(after)[0]).toContain('After Be2 (played in 2 of their 3 games) If you play');
     });
 
     it('scrolls an opened row into view, but not one the list comes back with', () => {

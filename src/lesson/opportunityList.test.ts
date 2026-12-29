@@ -2,8 +2,11 @@ import { describe, expect, it } from '@jest/globals';
 
 import { lineSans } from '@/game/replay';
 import { type SavedSetup, savedKey } from '@/opportunity/saved';
+import { personLesson } from '@/profile/lesson';
+import { game } from '@/profile/profile.fixture';
 import { positionHash, UNTOUCHED } from '@/progress/progress';
 
+import { cleanLineEnds } from './cleanRun';
 import type { Lesson } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { lessonOpportunities } from './opportunities';
@@ -23,7 +26,8 @@ const BAND = 2;
 const BOARD = uciLine(...START);
 const BC5_KEY = keyAfter(...BC5);
 
-const rowsOf = (lesson = UNGUIDED, line = BOARD) => lessonRows(lesson, BAND, line, UNTOUCHED);
+const rowsOf = (lesson = UNGUIDED, line = BOARD) =>
+  lessonRows({ lesson, shipped: lesson, band: BAND, line, progress: UNTOUCHED });
 
 const MAIA = { from: 'maia', rating: 1500 } as const;
 const LICHESS = { from: 'lichess', band: 1400 } as const;
@@ -64,6 +68,42 @@ const played = ({ move, press }: OpportunityRow) => [
 const at = (rows: readonly LessonRow[], key: string) => rows.find((row) => row.key === key)!;
 
 describe('lessonRows', () => {
+  it("lists what a person's games never get to last", () => {
+    const rows = rowsOf(personLesson(GUIDED, [game('white', ...BC5)]));
+    const left = rows.map(({ move, left }) => [move, left?.games]);
+    // His one game got to 5...Bc5. It never plays on to 6...Ng4 or 8.d3.
+    expect(left[0]).toEqual(['5...Bc5', undefined]);
+    expect(left).toContainEqual(['6...Ng4', 1]);
+    expect(left.at(-1)).toEqual(['8.d3', 1]);
+    const first = left.findIndex(([, games]) => games);
+    expect(left.slice(first).every(([, games]) => games === 1)).toBe(true);
+  });
+
+  it("doubts a row whose numbers or counts rest on one of a person's games", () => {
+    const doubtAt = (lesson: Lesson, ...games: ReturnType<typeof game>[]) =>
+      at(rowsOf(personLesson(lesson, games)), BC5_KEY).doubt;
+    const there = game('white', ...BC5);
+    const fell = game('white', ...BC5, 'Bg5');
+    const other = game('white', ...START, 'Nc3');
+    for (const lesson of [GUIDED, UNGUIDED]) {
+      // How often they get there, though they never moved from it.
+      expect(doubtAt(lesson, there)).toBe('restsOnce');
+      expect(doubtAt(lesson, there, other, other, other, other)).toBe('restsOnce');
+      expect(doubtAt(lesson, there, there)).toBeUndefined();
+      expect(doubtAt(lesson, fell, fell)).toBeUndefined();
+      // They got there twice, and moved from it in one of those games, past every trap.
+      expect(doubtAt(lesson, there, game('white', ...BC5, 'a3'))).toBe('passedOnce');
+      // Their only game from the board went another way.
+      expect(doubtAt(lesson, other)).toBe('passedOnce');
+      expect(doubtAt(lesson, other, other)).toBeUndefined();
+      // Two mistakes, once each: its chance rests on both games, the count it shows on one.
+      expect(doubtAt(lesson, fell, game('white', ...BC5, 'Nc3'))).toBe('playedOnce');
+    }
+    // How often they fall for it, which only its lines tell.
+    expect(doubtAt(GUIDED, there, fell)).toBe('restsOnce');
+    expect(doubtAt(UNGUIDED, there, fell)).toBe('playedOnce');
+  });
+
   it('lists the set-ups, then the mistakes no set-up holds, in the order they rank', () => {
     const board = uciLine('e4', 'e5');
     const { setups, mistakes } = lessonOpportunities(UNGUIDED, BAND, board);
@@ -129,12 +169,29 @@ describe('lessonRows', () => {
     expect(guided.find((row) => row.key === key)!.setup.mistake).toBe(cause);
   });
 
+  it("marks what is left to practice of the lesson, whoever's games count", () => {
+    // Ned plays one of the replies, and Practice plays the others too.
+    const his = personLesson(GUIDED, [game('white', ...BC5, 'Bg5')]);
+    const passed = cleanLineEnds(his, BC5_KEY).map(positionHash);
+    const progress = { ...UNTOUCHED, passed };
+    const marked = (lesson: Lesson, shipped: Lesson) =>
+      at(lessonRows({ lesson, shipped, band: BAND, line: BOARD, progress }), BC5_KEY).mark;
+    expect(marked(his, his)).toBe('passed');
+    expect(marked(his, GUIDED)).toBeUndefined();
+  });
+
   it('marks its set-ups and its mistakes', () => {
     const board = uciLine('e4', 'e5');
     const { setups, mistakes } = lessonOpportunities(UNGUIDED, BAND, board);
     const [[setup], [mistake]] = [setups, mistakes];
     const seen = [setup.key, mistake.next].map(positionHash);
-    const rows = lessonRows(UNGUIDED, BAND, board, { ...UNTOUCHED, seen });
+    const rows = lessonRows({
+      lesson: UNGUIDED,
+      shipped: UNGUIDED,
+      band: BAND,
+      line: board,
+      progress: { ...UNTOUCHED, seen },
+    });
     expect([at(rows, setup.key), at(rows, mistake.next)].map(({ mark }) => mark)).toEqual([
       'seen',
       'seen',

@@ -34,6 +34,8 @@ export interface WayIn {
   readonly cost: number;
   /** The chance the erring side's moves lead from the board to `from`. */
   readonly reach: number;
+  /** `reach` rests on one game of the person the walk counts (`reachOf`). */
+  readonly reachOnce: boolean;
 }
 
 /** A punishing move into a position: where it's played from and to, and what it gives away beside the best. */
@@ -89,9 +91,9 @@ function enter(entered: Map<PositionKey, Ways>, way: Way) {
 
 /** Each position of `entered` the walk still holds: a lift may have forgotten some ways in, or all (`Walk.holds`). */
 function entriesOf(walk: Walk, entered: ReadonlyMap<PositionKey, Ways>): Entry[] {
-  const reachOf = walk.reachOf();
+  const all = walk.reachOf();
   // Read off the guide (`onGuide` false), so whether a move is `guided` doesn't count.
-  const reach = ({ from }: Way) => reachOf(from.key, false);
+  const reach = ({ from }: Way) => all.reach(from.key, false);
   return [...entered.values()].flatMap((ways) => {
     const held = [...ways.values()].filter(({ to }) => walk.holds(to));
     if (!held.length) return [];
@@ -100,7 +102,8 @@ function entriesOf(walk: Walk, entered: ReadonlyMap<PositionKey, Ways>): Entry[]
     const wayIn = () => {
       const way = held.reduce((most, other) => (reach(other) > reach(most) ? other : most));
       const line = [...way.from.line.slice(walk.opening.line.length), way.uci];
-      return { from: way.from, line, cost: way.cost, reach: reach(way) };
+      const reachOnce = all.once(way.from.key, false);
+      return { from: way.from, line, cost: way.cost, reach: reach(way), reachOnce };
     };
     return [{ to, games: walk.gamesAt(to.key), wayIn }];
   });

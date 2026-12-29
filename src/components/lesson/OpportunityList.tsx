@@ -19,7 +19,9 @@ import { useSpokenHint } from '@/components/SpokenHint';
 import { HEADING_INFO_SIZE, HeadingTip, InfoMark, Tip } from '@/components/Tip';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { markId } from '@/lesson/mistakes';
+import { personAhead } from '@/lesson/opportunities';
 import {
+  countsOnce,
   type LessonRow,
   lessonRows,
   type OpportunityRow,
@@ -41,6 +43,7 @@ import { plural } from '@/words';
 import { GuideCaption, spokenCause, STOPPED_SHORT } from './OpportunityGuide';
 import { COLUMNS, MATE_MARK, Meters, metersRow, spokenMeters } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
+import { DOUBT_TIPS, DoubtMark, spokenPlayed } from './PlayedCount';
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
@@ -48,6 +51,8 @@ import { Icon } from '@/components/Icon';
 
 interface Props {
   readonly lesson: Lesson;
+  /** The lesson as its file has it, whose lines Practice plays: the rows' marks are of them. */
+  readonly shipped: Lesson;
   /** The opponent's rating band (`opponentBand`), which ranks the rows. */
   readonly band: number | undefined;
   /** The board's moves from the lesson's start: the rows are the mistakes still ahead, reached from there. */
@@ -56,6 +61,10 @@ interface Props {
   readonly progress: MarkedPositions;
   /** Whose games the counts are (`bandPlayers`), for the heading's tooltip. */
   readonly players: string | undefined;
+  /** The person played against, whose games count first (`personLesson`). */
+  readonly person?: string;
+  /** Why the board is in none of the person's games, where it isn't: said while none counts further on either (`personAhead`). */
+  readonly unmet?: string;
   /** The learner picks a row: the game opens it. */
   readonly onOpen: OpenOpportunity;
   /**
@@ -143,10 +152,13 @@ export interface FinderProps {
  */
 export function OpportunityList({
   lesson,
+  shipped,
   band,
   line,
   progress,
   players,
+  person,
+  unmet,
   onOpen,
   onGuide,
   previewed,
@@ -157,8 +169,11 @@ export function OpportunityList({
   density,
 }: Props) {
   // Worked out after the screen shows, and again after a change of lesson,
-  // band, the board's position or progress, since a big lesson's walk takes a moment.
-  const asked = useMemo(() => ({ lesson, band, line, progress }), [lesson, band, line, progress]);
+  // band, person, the board's position or progress, since a big lesson's walk takes a moment.
+  const asked = useMemo(
+    () => ({ lesson, shipped, band, line, progress, unmet, person, players }),
+    [lesson, shipped, band, line, progress, unmet, person, players],
+  );
   const shown = useDeferredValue<typeof asked | undefined>(asked, undefined);
   const labelled = useLabelled();
   const compact = density === 'compact';
@@ -176,9 +191,12 @@ export function OpportunityList({
     onUnsave: saved.onUnsave,
   };
   // Each row reads its line: once per list, not per preview.
-  const ofLesson = useMemo(
-    () => (shown ? lessonRows(shown.lesson, shown.band, shown.line, shown.progress) : NONE),
-    [shown],
+  const ofLesson = useMemo(() => (shown ? lessonRows(shown) : NONE), [shown]);
+  // Until the list is worked out, the board alone says whether the person's games count.
+  const listed = shown ?? asked;
+  const doubt = useMemo(
+    () => (shown?.unmet && personAhead(shown.lesson, shown.line) ? undefined : listed.unmet),
+    [shown, listed.unmet],
   );
   // Once per run's answer and change of the saved set-ups, not per render.
   const rows = useMemo(
@@ -207,7 +225,8 @@ export function OpportunityList({
     <PointingArea onLeave={onPreviewEnd} style={compact ? undefined : STATIC.fill}>
       <Stack style={compact ? STATIC.compact : [labelled, STATIC.fill]}>
         <View style={[STATIC.line, STATIC.headWrap]}>
-          <ListHeading players={players} />
+          <ListHeading players={listed.players} person={doubt ? undefined : listed.person} />
+          {doubt ? <DoubtMark tip={doubt} /> : null}
           {anyRow ? <ColumnHeads styles={styles} /> : null}
         </View>
         {compact ? (
@@ -247,9 +266,9 @@ export function OpportunityPlaceholder() {
 }
 
 /** The list's heading, its tip saying what the list holds. */
-function ListHeading({ players }: { readonly players?: string }) {
+function ListHeading({ players, person }: Partial<Pick<Props, 'players' | 'person'>>) {
   return (
-    <HeadingTip tip={listTip(players)} style={STATIC.heading}>
+    <HeadingTip tip={listTip(countedPlayers(players, person))} style={STATIC.heading}>
       <Eyebrow>Opportunities</Eyebrow>
     </HeadingTip>
   );
@@ -361,7 +380,7 @@ const SEARCHING_TIP =
   'Searching on this device: the likeliest set-ups show within seconds, and the numbers sharpen as Stockfish looks deeper.';
 
 const FINDER_TIP =
-  "Looks for set-ups from the board's position, on this device: moves of yours after which players at this level often go wrong. Each is estimated from Stockfish's quick look at the replies players are likely to make, nearest first.";
+  "Looks for set-ups from the board's position, on this device: moves of yours after which the other side often goes wrong. Each is estimated from Stockfish's quick look at the replies players are likely to make, nearest first.";
 
 /** Names the source of a run's numbers, explained in its tooltip (`sourceChip`). */
 function SourceChip({ source }: { readonly source: ReplySource }) {
@@ -384,11 +403,25 @@ function sourceChip(source: ReplySource): { readonly label: string; readonly tip
       tip: `${tip} Where too few games reach a position, ${sourceChip(estimateSource(source)).label} estimates them.`,
     };
   }
+  if (source.from === 'person') {
+    return {
+      label: source.name,
+      tip: `${tip} Where they have no game, ${sourceChip(estimateSource(source)).label} estimates what they play.`,
+    };
+  }
   return {
     label: `Maia ${source.rating}`,
     tip: `${tip} Sign in with lichess to count real games.`,
   };
 }
+
+/** Whose games the list counts, in words: `players`, or the `person`'s first. */
+const countedPlayers = (players: string | undefined, person: string | undefined) =>
+  person === undefined
+    ? players
+    : [`${person}, by their own games`, players]
+        .filter(Boolean)
+        .join(' and, where they have none, ');
 
 /** What the list ranks, against `players` where counted; each meter's column says what it shows (`COLUMNS`). */
 const listTip = (players: string | undefined) =>
@@ -421,6 +454,9 @@ function ColumnHeads({ styles }: { readonly styles: Styles }) {
 /** No rows, the same each render. */
 const NONE: readonly LessonRow[] = [];
 
+/** Whether a row's line leaves the person's games at a position only one of them was in. */
+const leftOnce = (left: OpportunityRow['left']) => left?.games === 1;
+
 /** What pressing a row that opens a guide does, for screen readers. */
 const OPENS_GUIDE = 'Opens its lines';
 
@@ -446,7 +482,9 @@ type RowActions = Pick<
  * lifts; a hold plays nothing. A set-up that changes while previewed is
  * previewed anew. A saved or found set-up's bookmark, beside it, forgets or
  * saves it; every row keeps the bookmark's room, so the meters line up down
- * the list.
+ * the list. An opportunity the person played against never plays into is dimmed,
+ * like a move they never play in the candidate list, unless only one game says
+ * so (`leftOnce`).
  */
 function Row({
   row,
@@ -469,7 +507,8 @@ function Row({
   readonly indented?: boolean;
 }) {
   const { color } = useTheme().theme.semantic;
-  const { key, move, name, leadIn, meters, mark, setup, outline, own, press } = row;
+  const { key, move, name, leadIn, meters, mistake, left, doubt } = row;
+  const { mark, setup, outline, own, press } = row;
   const { mates } = setup;
   const bookmark =
     own &&
@@ -502,6 +541,9 @@ function Row({
           move,
           outline ? spokenCause(outline) : leadIn,
           ...spokenMeters(meters),
+          mistake?.ofGames !== undefined && `mistake played in ${spokenPlayed(mistake)}`,
+          // A move played once says so with its count (`spokenPlayed`).
+          doubt && !countsOnce(mistake, outline) && DOUBT_TIPS[doubt],
           mates && 'punished with mate',
           mark && SPOKEN_MARKS[mark],
         ]
@@ -525,7 +567,12 @@ function Row({
             {/* The mark beside the name, never cut off with it. */}
             <View style={STATIC.title}>
               {/* A name of a few words wraps rather than cut off beside the meters. */}
-              <Text role="body" numberOfLines={2} style={STATIC.shrink}>
+              <Text
+                role="body"
+                numberOfLines={2}
+                tone={left && !leftOnce(left) ? 'secondary' : undefined}
+                style={STATIC.shrink}
+              >
                 {name ?? <Notation>{move}</Notation>}
               </Text>
               {/* A guided row's caption marks its mate. */}
@@ -549,6 +596,7 @@ function Row({
                 </Text>
               ) : null}
             </View>
+            {doubt ? <DoubtMark tip={DOUBT_TIPS[doubt]} /> : null}
           </View>
         </View>
       </Pressable>

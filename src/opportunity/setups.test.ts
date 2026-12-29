@@ -5,7 +5,7 @@ import { keyTurn, lineSans, sanToUci } from '@/game/replay';
 import type { SetupEnds } from '@/lesson/lesson';
 
 import type { OurTurn, TheirTurn } from './lines';
-import { at, type Lines, search, START } from './opportunity.fixture';
+import { at, emptyEstimate, type Lines, search, START } from './opportunity.fixture';
 import {
   estimateSetups,
   findSetups,
@@ -16,7 +16,7 @@ import {
   setupWorth,
 } from './setups';
 import { answering, BE2, deeper, known, OPENING, stafford } from './setups.fixture';
-import { type Answers, type Request, type Spot } from './walk';
+import { type Answers, maiaReplies, personReplies, type Request, type Spot } from './walk';
 
 /** The ends `lines` sum to, as `SetupEnds`: each line's chance is the product of the replies' weights on it. */
 function endsOfLines(lines: TheirTurn): SetupEnds {
@@ -381,6 +381,73 @@ describe('measureSetup', () => {
     // 5...Be7's one reply, 6.Be2, gives nothing away; 5...h6 enters a position no one has played.
     expect(measure(`${OPENING} d3 Be7`).setup).toBeUndefined();
     expect(measure(`${OPENING} d3 h6`)).toEqual({ setup: undefined, whole: true, requests: [] });
+  });
+
+  describe("with one person's games", () => {
+    const BC5 = `${OPENING} d3 Bc5`;
+    const { lines, answers } = answering(stafford);
+    // 6.h3 h5 7.Bg5 and 6.Be2 h5 7.O-O get mated too, 7.c3 doesn't.
+    for (const [sixth, score, falls] of [
+      ['h3', 0.35, 'Bg5'],
+      ['Be2', 0.55, 'O-O'],
+    ] as const) {
+      lines(`${BC5} ${sixth}`, [['h5', score]]);
+      lines(`${BC5} ${sixth} h5`, [['c3', score]]);
+      lines(`${BC5} ${sixth} h5 ${falls}`, [['Ng4', '#-4']]);
+    }
+    /** The set-up's Trapped and whether it rests on one game, by `theirs`, their games by line, and past them Maia's `guess`. */
+    const trapped = (
+      theirs: Record<string, Record<string, number>>,
+      guess: Record<string, Record<string, number>> = {},
+      walk: 'measured' | 'estimated' = 'measured',
+    ) => {
+      const { games, counts } = answering();
+      for (const [sans, played] of Object.entries(theirs)) games(sans, played);
+      const maia = new Map(
+        Object.entries(guess).map(([sans, shares]) => {
+          const { pos, key } = at(sans);
+          const entries = Object.entries(shares).map(([san, n]) => [sanToUci(pos, san)!, n]);
+          return [key, maiaReplies(Object.fromEntries(entries))];
+        }),
+      );
+      const person: Answers = {
+        ...answers,
+        replies: ({ key }) =>
+          personReplies(
+            Object.entries(counts.get(key) ?? {}).map(([uci, n]) => ({ uci, games: n })),
+          ),
+        estimate: ({ key }) => maia.get(key) ?? emptyEstimate(),
+      };
+      const input = { start: START, side: 'black', answers: person } as const;
+      const setup =
+        walk === 'measured'
+          ? measureSetup({ ...input, line: at(BC5).line }).setup
+          : estimateSetups({ ...input, line: at(`${OPENING} d3`).line }).setups[0];
+      return [Math.round(setup!.trapped * 1000) / 1000, setup!.trappedOnce];
+    };
+
+    it('says whether what they fall for rests on one of them', () => {
+      for (const walk of ['measured', 'estimated'] as const) {
+        expect(trapped({ [BC5]: { Bg5: 1, Nc3: 3 } }, {}, walk)).toEqual([0.25, true]);
+        expect(trapped({ [BC5]: { Bg5: 2, Nc3: 2 } }, {}, walk)).toEqual([0.5, undefined]);
+      }
+      // Two mistakes, once each: 6.h3's line traps nobody unless they play 7.Bg5.
+      const both = { [BC5]: { Bg5: 1, h3: 1, Nc3: 2 } };
+      expect(trapped(both, {}, 'estimated')).toEqual([0.5, undefined]);
+      expect(trapped(both)).toEqual([0.25, true]);
+      expect(trapped({ ...both, [`${BC5} h3 h5`]: { Bg5: 1 } })).toEqual([0.5, undefined]);
+    });
+
+    it('counts what the best defence stands for, where they never played it', () => {
+      // 6.Be2 has the weight of the two replies too rare to walk: 2 of 25 games.
+      const theirs = {
+        [BC5]: { Nc3: 21, h3: 2, a3: 1, a4: 1 },
+        [`${BC5} h3 h5`]: { Bg5: 1, c3: 1 },
+      };
+      expect(trapped(theirs)).toEqual([0.04, true]);
+      const castles = { [`${BC5} Be2 h5`]: { 'O-O': 0.5, c3: 0.5 } };
+      expect(trapped(theirs, castles)).toEqual([0.08, undefined]);
+    });
   });
 
   it('finds none after a move that ends the game, or from a position where it is over', () => {

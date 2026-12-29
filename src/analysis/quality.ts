@@ -74,9 +74,12 @@ const floored = (format: (share: number) => string, least: string) => (share: nu
 /** A share as a whole percent, and under 1% as "<1%", so a counted move never reads 0%. */
 export const shareText = floored(percent, '1%');
 
+/** What a sum of shares can be off by, as numbers are stored: 1/6 + 4/6 + 1/6 comes to less than 1. */
+export const ROUNDING = 1e-9;
+
 /** A chance of getting somewhere as `shareText` shows it, but short of certain never "100%". */
 export const chanceText = (chance: number) =>
-  shareText(chance < 1 ? Math.min(chance, 0.99) : chance);
+  shareText(chance < 1 - ROUNDING ? Math.min(chance, 0.99) : chance);
 
 /** A share as `percent` shows it, but to a tenth under 10% ("3.5%"), so small shares that differ read apart. */
 export function finePercent(share: number): string {
@@ -85,8 +88,10 @@ export function finePercent(share: number): string {
   return tenths < 100 ? `${(tenths / 10).toFixed(1)}%` : percent(share);
 }
 
-/** A share of games as `finePercent` shows it, and under 0.05% as "<0.1%", so counted games never read 0.0%. */
-export const fineShare = floored(finePercent, '0.1%');
+const flooredShare = floored(finePercent, '0.1%');
+
+/** A share of games as `finePercent` shows it: under 0.05% as "<0.1%", so counted games never read 0, and none as "0%". */
+export const fineShare = (share: number) => (share === 0 ? percent(0) : flooredShare(share));
 
 /**
  * The expected score a move gave away (0 to 1) as `percent` shows it, when

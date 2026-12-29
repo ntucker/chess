@@ -17,8 +17,9 @@
 import { type Analysis, bestScore } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { SetupEnds, Uci } from '@/lesson/lesson';
+import { playedOnce } from '@/lesson/share';
 
-import { rankBy } from './finder';
+import { setupsBestFirst } from './finder';
 import { type Limits, LIMITS } from './limits';
 import { linesFrom, type TheirTurn } from './lines';
 import { fullAnalysis } from './payoff';
@@ -39,10 +40,14 @@ export interface Setup {
   readonly mistakes: readonly SetupMistake[];
   /** The chance the erring side's moves lead from the board to the position before the entering move. */
   readonly reach: number;
+  /** `reach` rests on a move the person whose games it counts played in one of them, who may not repeat it. */
+  readonly reachOnce?: true;
   /** The expected score where the lines end, less the higher of the board's and the before position's best-play score. */
   readonly payoff: number;
   /** The share of lines that end above that baseline. */
   readonly trapped: number;
+  /** `trapped` rests on a move that person played in one game. */
+  readonly trappedOnce?: true;
   /** `payoff` ÷ `trapped`. */
   readonly gain: number;
   /** `reach` × `payoff`. */
@@ -154,7 +159,7 @@ export function findSetups(input: SetupInput): SetupResult {
   const entries = walkSetups(input, searches, mistakesAt);
   const measure = measuring(context, mistakesAt, board);
   const setups = entries.flatMap((entry) => measure(entry).setup ?? []);
-  return { setups: setups.sort(BEST_FIRST), board, ...searches.asked() };
+  return { setups: setups.sort(setupsBestFirst), board, ...searches.asked() };
 }
 
 /**
@@ -180,7 +185,7 @@ export function estimateSetups(input: SetupInput): SetupResult {
   const setups = entries.flatMap(
     (entry) => estimatedSetup(entry, mistakesAt(entry.to, entry.games), board, context) ?? [],
   );
-  return { setups: setups.sort(BEST_FIRST), board, ...searches.asked() };
+  return { setups: setups.sort(setupsBestFirst), board, ...searches.asked() };
 }
 
 /**
@@ -218,7 +223,7 @@ export function measureSetup(input: SetupInput): {
     : measure({
         to: legalChild(from, entering, 1),
         games: undefined,
-        wayIn: () => ({ from, line: [entering], reach: 1 }),
+        wayIn: () => ({ from, line: [entering], reach: 1, reachOnce: false }),
       });
   const { requests, cut } = searches.asked();
   return { ...measured, whole: !requests.length && !cut, requests };
@@ -230,8 +235,6 @@ const searchesFor = ({ side, answers, limits }: SetupInput) =>
 /** The punishing side's best-play score by `analysis`, once there is one. */
 const scoreIn = (analysis: Analysis | undefined, { side }: SetupContext) =>
   analysis && bestScore(analysis, side);
-
-const BEST_FIRST = rankBy<Setup>(({ line }) => line);
 
 /**
  * Measures one entered position after another, for one run, in this order:
@@ -257,7 +260,7 @@ function measuring(context: SetupContext, mistakesAt: MistakesAt, board: number 
     const before = scoreIn(fullAnalysis(way.from, context), context);
     const atSetup = fullAnalysis(to, context);
     const setup = scoreIn(atSetup, context);
-    const { lines, ends } = linesAt(to, games);
+    const { lines, ends, wonOnce } = linesAt(to, games);
     const defence = atSetup?.lines[0]?.uci;
     const walked = { lines, ...(defence && { defence }) };
     if (before === undefined || setup === undefined || !ends || board === undefined)
@@ -268,6 +271,7 @@ function measuring(context: SetupContext, mistakesAt: MistakesAt, board: number 
       entering: Math.max(0, before - setup),
       payoff: setupPayoff(ends, scores),
       trapped: setupTrapped(ends, scores),
+      trappedOnce: wonOnce,
       ends,
       lines,
     });
@@ -297,20 +301,33 @@ function estimatedSetup(
     entering: way.cost,
     payoff: before - way.cost + gained - setupBaseline({ board, before }),
     trapped: mistakes.reduce((total, { share }) => total + share, 0),
+    trappedOnce: mistakes.length === 1 && playedOnce(mistakes[0]) ? true : undefined,
   });
 }
 
 /** The set-up entered this way, from its measured numbers, if its payoff clears `minPayoff`. */
 function setupOf(
-  { line, reach }: Pick<WayIn, 'line' | 'reach'>,
+  { line, reach, reachOnce }: Omit<WayIn, 'from' | 'cost'>,
   mistakes: readonly SetupMistake[],
   { limits }: SetupContext,
   {
     payoff,
     trapped,
+    trappedOnce,
     ...rest
-  }: Pick<Setup, 'before' | 'entering' | 'payoff' | 'trapped' | 'ends' | 'lines'>,
+  }: Pick<Setup, 'before' | 'entering' | 'payoff' | 'trapped' | 'trappedOnce' | 'ends' | 'lines'>,
 ): Setup | undefined {
   const worth = setupWorth({ payoff, trapped }, limits.minPayoff);
-  return worth && { line, mistakes, reach, ...worth, score: reach * payoff, ...rest };
+  return (
+    worth && {
+      line,
+      mistakes,
+      reach,
+      ...(reachOnce && { reachOnce }),
+      ...worth,
+      ...(trappedOnce && { trappedOnce }),
+      score: reach * payoff,
+      ...rest,
+    }
+  );
 }

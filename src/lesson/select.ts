@@ -8,11 +8,19 @@ import type { SquareName } from 'chessops/types';
 
 import type { BookLabel } from '@/analysis/quality';
 import type { AnalysisLine } from '@/evaluation/evaluation';
-import { parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
+import {
+  keyTurn,
+  parsePositionKey,
+  playLine,
+  playMove,
+  playUnchecked,
+  positionKey,
+  readPositionKey,
+} from '@/game/replay';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { estimateSource, type ReplySource } from '@/opportunity/walk';
-import type { PlayedMove } from '@/profile/moves';
+import { gamesIn, type PlayedMove } from '@/profile/moves';
 import { listed } from '@/words';
 
 import {
@@ -29,7 +37,7 @@ import {
   type VariationId,
 } from './lesson';
 import { guideKnows, impliedEnds } from './impliedEnds';
-import { bandShare, bandShares } from './share';
+import { bandShare, bandShares, moveGames, positionGames } from './share';
 
 /**
  * The guide's entry at `key` when it has moves there (the position is inside
@@ -162,10 +170,6 @@ function theirsFirst(
   return [...played, ...unplayed];
 }
 
-/** How many games `played` counts: those a person has from the position. */
-export const gamesIn = (played: readonly PlayedMove[]) =>
-  played.reduce((sum, { games }) => sum + games, 0);
-
 /**
  * Each move's place by risk where a position offers a choice of book moves
  * and the study rates them all: safest first, then the moves that aren't book
@@ -290,6 +294,44 @@ export function offGuide(lesson: Lesson, pos: Chess, moves: readonly Uci[]): num
 export function bookLabel(move: LessonMove | undefined): BookLabel | undefined {
   if (move?.book) return move.found ? 'opportunity' : 'book';
   return move?.guided ? 'opportunity' : undefined;
+}
+
+/** Where a line leaves a person's games: they moved there, and never as the line does. */
+export interface LineLeft {
+  /** How many of their games were in the position. */
+  readonly games: number;
+}
+
+/** A move of a line, and the position it is played in. */
+export interface LineStep {
+  readonly from: PositionKey;
+  readonly uci: Uci;
+}
+
+/**
+ * Where a line of `steps` first leaves the games of the person whose counts
+ * `lesson` has (`personLesson`), if it does.
+ */
+export function lineLeft(lesson: Lesson, steps: readonly LineStep[]): LineLeft | undefined {
+  for (const { from, uci } of steps) {
+    const entry = lesson.positions[from];
+    if (!entry?.byPerson) continue;
+    const move = guideMove(lesson, from, uci);
+    // Their games count alike in every band.
+    if (!move || !moveGames(move, 0)) return { games: positionGames(entry, 0)! };
+  }
+  return undefined;
+}
+
+/**
+ * Whether the person whose counts `lesson` has (`personLesson`) has games from
+ * `key`: there, or on the learner's turn after one of the guide's moves.
+ */
+export function personPlaysFrom(lesson: Lesson, key: PositionKey): boolean {
+  if (keyTurn(key) !== lesson.side) return !!lesson.positions[key]?.byPerson;
+  return !!lesson.positions[key]?.moves.some(
+    ({ uci }) => lesson.positions[positionKey(playUnchecked(readPositionKey(key)!, uci))]?.byPerson,
+  );
 }
 
 /** The guide's book moves at `key`, each with its `bookLabel`. */

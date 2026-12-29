@@ -62,6 +62,25 @@ describe('describeStatus', () => {
     });
   });
 
+  it('says how often the person played against made the mistake, and that once may not be a habit', () => {
+    const tip = (games: number, of: number) => {
+      const person = { name: 'Ned', games, of };
+      const cue = { mistake: 'Nxe5', reply: 'c6', share: 0.31, person } as const;
+      return describeStatus(view('inside'), {
+        ...INPUT,
+        cue: { ...cue, replied: false, payoff: 'ahead' },
+      }).titleTip;
+    };
+    expect(tip(8, 9)).toBe('Ned made this mistake in 8 of their 9 games from here.');
+    expect(tip(1, 9)).toBe(
+      'Ned made this mistake in 1 of their 9 games from here, so next time they may play something else.',
+    );
+    expect(tip(1, 1)).toBe(
+      'Ned made this mistake in their one game from here, so next time they may play something else.',
+    );
+    expect(tip(0, 9)).toBe('Ned never made this mistake in their 9 games from here.');
+  });
+
   it('leaves it out inside the guide', () => {
     expect(describeStatus(view('inside'), INPUT).pastGuide).toBeUndefined();
   });

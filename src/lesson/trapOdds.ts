@@ -8,28 +8,34 @@
  */
 import { keyTurn, sanAt, unnumberedMove } from '@/game/replay';
 import { groupBy } from '@/group';
+import { type Flow, flowsInto, join, meet, through } from '@/opportunity/flows';
 import { type Move, movesByPly, steeredChances } from '@/opportunity/walk';
 
 import type { PositionKey, Uci } from './lesson';
+import type { CountedShare } from './share';
 
 /** A guide move a game may play, the learner's (`chosen`) or the opponent's. */
-export interface OddsMove extends Move {
+export interface OddsMove extends Move, Pick<CountedShare, 'ofGames'> {
   readonly uci: Uci;
   /** The name of the trap the opponent falls into by playing it: only on a marked mistake. */
   readonly trap?: string;
 }
 
-/** The traps the opponent falls into, each game counted at the first. */
-export interface Trapped {
-  /** How often they fall into any. */
+/** How often something happens. */
+interface Chance {
   readonly chance: number;
+  /** It rests on a move the person played against played in one game, who may not repeat it. */
+  readonly once?: true;
+}
+
+/** How often the opponent falls into any of `traps`, each game counted at the first. */
+export interface Trapped extends Chance {
   /** Each, likeliest first, whose chances add up to `chance`. */
   readonly traps: readonly TrapChance[];
 }
 
-export interface TrapChance {
+export interface TrapChance extends Chance {
   readonly name: string;
-  readonly chance: number;
 }
 
 /** What follows a move at the board, the learner playing best for a trap. */
@@ -45,7 +51,7 @@ export interface TrapOdds extends Trapped {
 /** The learner's options at their next turn, or the traps sprung before it: a single option that names no move. */
 export interface TrapBranch {
   /** The opponent's reply that leads to the turn, as text names it, and its share of the games: none where the board's move does. */
-  readonly reply?: { readonly move: string; readonly share: number };
+  readonly reply?: CountedShare & { readonly move: string; readonly share: number };
   /** Counted from the turn, most often trapping first. */
   readonly options: readonly TrapOption[];
 }
@@ -98,23 +104,8 @@ export function trapOdds(
       .sort((a, b) => worth(b, ply) - worth(a, ply));
 
   /** What games at `from`, `depth` moves in, fall into, the learner playing best. */
-  const trappedFrom = (from: PositionKey, depth: number): Trapped => {
-    const trapped = new Map<string, number>();
-    let games = new Map([[from, 1]]);
-    for (let ply = depth; games.size; ply++) {
-      const next = new Map<PositionKey, number>();
-      for (const [at, share] of games) {
-        const here = movesAt(at);
-        for (const move of isLearners(here) ? choicesAt({ at, ply }).slice(0, 1) : here) {
-          const through = share * move.share;
-          if (move.trap !== undefined) add(trapped, move.trap, through);
-          else if (worth(move, ply) > 0) add(next, move.to, through);
-        }
-      }
-      games = next;
-    }
-    return addedUp(trapped);
-  };
+  const trappedFrom = (from: PositionKey, depth: number): Trapped =>
+    addedUp(flowsInto(from, depth, movesAt, worth, ({ trap }) => trap));
 
   const optionsAt = (turn: Turn): TrapOption[] =>
     choicesAt(turn)
@@ -127,9 +118,9 @@ export function trapOdds(
       .filter((turn) => trapping(turn) > 0)
       .sort((a, b) => trapping(b) - trapping(a));
     // Traps sprung before the learner's next move are no choice's.
-    const sprung = new Map<string, number>();
-    for (const { trap, share } of movesAt(to))
-      if (trap !== undefined && share > 0) add(sprung, trap, share);
+    const sprung = new Map<string, Flow>();
+    for (const move of movesAt(to))
+      if (move.trap !== undefined && move.share > 0) join(sprung, move.trap, through(move));
     const now: readonly TrapBranch[] = sprung.size ? [{ options: [addedUp(sprung)] }] : [];
     const [next, ...others] = new Set(turns.map((turn) => named(turn.at, choicesAt(turn)[0].uci)));
     const oneNext = !now.length && !others.length;
@@ -137,7 +128,11 @@ export function trapOdds(
     // Where no reply traps often, all are told, or none beside a trap sprung now: one list says it all.
     const told = often.length || now.length ? often : turns;
     const later = told.map((turn) => ({
-      reply: turn.reply && { move: named(to, turn.reply.uci), share: turn.share },
+      reply: turn.reply && {
+        move: named(to, turn.reply.uci),
+        share: turn.share,
+        ofGames: turn.reply.ofGames,
+      },
       options: optionsAt(turn),
     }));
     const chooses = later.some(({ options }) => options.length > 1);
@@ -165,20 +160,25 @@ function nextTurns(moves: readonly OddsMove[], to: PositionKey): Turn[] {
     .map((reply) => ({ at: reply.to, ply: 2, share: reply.share, reply }));
 }
 
-/** `trapped`, the chance of each trap by name, as a whole. */
-function addedUp(trapped: ReadonlyMap<string, number>): Trapped {
-  const traps = [...trapped]
-    .map(([name, chance]) => ({ name, chance }))
-    .filter(({ chance }) => chance > 0)
-    .sort((a, b) => b.chance - a.chance);
-  return { chance: traps.reduce((sum, { chance }) => sum + chance, 0), traps };
+/** `trapped`, the games that fall into each trap by name, some into one, as a whole. */
+function addedUp(trapped: ReadonlyMap<string, Flow>): Trapped {
+  const falling = [...trapped]
+    .filter(([, { share }]) => share > 0)
+    .sort(([, a], [, b]) => b.share - a.share);
+  return {
+    // With what the learner's equally good moves lead to, of no share.
+    ...chanceOf([...trapped.values()].reduce(meet)),
+    traps: falling.map(([name, flow]) => ({ name, ...chanceOf(flow) })),
+  };
 }
+
+const chanceOf = ({ share, once }: Flow): Chance => ({
+  chance: share,
+  ...(once.length > 0 && { once: true }),
+});
 
 /** Whether `moves`, all those of one position, are the learner's: one side moves there. */
 const isLearners = (moves: readonly OddsMove[]) => moves[0]?.chosen ?? false;
 
 /** `uci`, played at `at`, as text names it: "...Bc5". */
 const named = (at: PositionKey, uci: Uci) => unnumberedMove(sanAt(at, uci), keyTurn(at));
-
-const add = <K>(map: Map<K, number>, key: K, value: number) =>
-  map.set(key, (map.get(key) ?? 0) + value);
