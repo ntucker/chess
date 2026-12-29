@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { haptic } from '@/components/haptics';
 import { useNeedsStockfish } from '@/engine/demand';
 import { type GameStore, useGame, useShownLine } from '@/game/useGame';
-import { usePerson } from '@/resources/profiles';
+import { usePlayedPerson } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { cueActs, guidance, listsReplies } from './guidance';
@@ -120,7 +120,7 @@ export function useLesson(
   const acts = useMemo(() => cueActs(guideView, mode, picking), [guideView, mode, picking]);
   // The person who plays, and whose own replies are listed. An opened guide that is practised
   // plays its own moves instead, and so does a cue for as long as its payoff takes.
-  const profile = usePerson(walking ? undefined : settings.profile);
+  const profile = usePlayedPerson(walking ? undefined : settings.profile);
   const replier = acts?.payoff === 'playing' ? undefined : profile;
   const view = useAgainstPerson(guideView, line, {
     lesson,

@@ -461,7 +461,9 @@ describe('sourceShares', () => {
     expect(sourceShares(NED)).toContain('in their own games on lichess.');
     expect(sourceShares(joined('ned_k'))).toContain('on lichess (Ned) and chess.com (ned_k).');
     expect(sourceShares(joined('ned2'))).toContain('on lichess (Ned) and chess.com (ned2).');
-    expect(new Set([NED, joined('ned_k'), joined('ned2')].map(sourceId)).size).toBe(3);
+    const atRapid = { ...NED, speed: 'rapid' } as const;
+    expect(new Set([NED, atRapid, joined('ned_k'), joined('ned2')].map(sourceId)).size).toBe(4);
+    expect(sourceShares(atRapid)).toContain('in their own rapid games on lichess');
   });
 });
 

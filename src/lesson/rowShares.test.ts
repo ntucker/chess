@@ -235,7 +235,7 @@ describe('a person’s games', () => {
         rareShown: false,
         steps: D5_REPLY,
         shareTip: 'guide',
-        theirs: { name: 'Ned', rated: 'about 1800', rating: 1800, guesses },
+        theirs: { name: 'Ned', speed: 'rapid', rated: 'about 1800', rating: 1800, guesses },
       });
 
     it("guesses how likely every row's move is, beside players at their level", () => {
@@ -252,7 +252,7 @@ describe('a person’s games', () => {
       expect(rows[0].shareTip).toBe(
         'A guess: Ned plays this 34% of the time, against 7% for players rated about 1800, as Maia estimates',
       );
-      expect(headingTip).toMatch(/^Ned has no game from here\. The bars guess/);
+      expect(headingTip).toMatch(/^Ned has no rapid game from here\. The bars guess/);
     });
 
     it('keeps the rows without a share until the guesses are in', () => {

@@ -19,7 +19,7 @@ import type { Opponent } from '@/opponent/opponent';
 import type { LiveShares } from '@/opportunity/walk';
 import type { GuessedMoves } from '@/profile/habits';
 import { gamesIn, playedAt } from '@/profile/moves';
-import type { PersonGames } from '@/profile/person';
+import type { NamedPerson, PersonGames } from '@/profile/person';
 
 import { type LinePlace, linePlace } from './cleanRun';
 import { type GuidedLine, lineCue, type ReachedCue } from './cue';
@@ -120,8 +120,7 @@ export interface LessonViewInput {
 export type TheirMoves = TheirGames | TheirGuesses;
 
 /** Whose moves are compared, and with whom. */
-interface Compared {
-  readonly name: string;
+interface Compared extends NamedPerson {
   /** The ratings of the players at their level that their moves are compared with: the lichess band's, "1800–1999", or Maia's, "about 1800". */
   readonly rated: string;
 }
@@ -194,7 +193,7 @@ export interface LessonView {
 export function againstPerson(
   view: LessonView,
   { lesson, opponent }: Pick<LessonViewInput, 'lesson' | 'opponent'>,
-  { name, games }: PersonGames,
+  { name, speed, games }: PersonGames,
   { level, guessed }: { readonly level?: LiveShares; readonly guessed?: GuessedMoves } = {},
 ): LessonView {
   if (view.learnerToMove) return view;
@@ -206,10 +205,10 @@ export function againstPerson(
   const played = playedAt(games, view.key);
   if (played.length) {
     const rated = bandRatings(explorerBand(opponent));
-    return against({ played, level }, { name, games: gamesIn(played), rated, level });
+    return against({ played, level }, { name, speed, games: gamesIn(played), rated, level });
   }
   if (!guessed) return view;
-  const theirs = { ...guessed, name, rated: `about ${guessed.rating}` };
+  const theirs = { ...guessed, name, speed, rated: `about ${guessed.rating}` };
   if (guessed.guesses.length) return against(guessed, theirs);
   // Until the guesses are in, the rows wait for them: another share there would pass for theirs.
   return { ...view, theirs };

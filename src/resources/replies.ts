@@ -13,7 +13,7 @@ import {
   type Spot,
 } from '@/opportunity/walk';
 import { playedAt } from '@/profile/moves';
-import type { PersonId } from '@/profile/person';
+import { gamesAt, type PersonChoice } from '@/profile/person';
 
 import { countsKey, ExplorerCounts, getExplorerCounts } from './explorer';
 import { estimateKey, getMaiaShares, MaiaEstimate } from './maia';
@@ -77,11 +77,11 @@ const maiaLive = ({ shares, rating }: MaiaEstimate): LiveShares => ({
   source: { from: 'maia', rating },
 });
 
-/** The replies a person's own games give (`personReplies`) at `position`. */
+/** The replies that a person's own games, those that count, give (`personReplies`) at `position`. */
 const queryPersonReplies = new Query(
   { person: PersonProfile },
-  ({ person }, { position }: PersonId & { readonly position: PositionKey }) =>
-    person && personReplies(playedAt(person.games, position)),
+  ({ person }, { speed, position }: PersonChoice & { readonly position: PositionKey }) =>
+    person && personReplies(playedAt(gamesAt(person.games, speed), position)),
 );
 
 /** Where the store keeps `source`'s replies at `spot`: the endpoint that asks for them, its key, and how they are read. */

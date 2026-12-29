@@ -26,6 +26,7 @@ import { getLessons, type LessonId } from '@/resources/lesson';
 import { addMark } from '@/resources/progress';
 import { saveSetup } from '@/resources/savedSetups';
 import { giveUp, storeAnalysis } from '@/resources/analysis.fixture';
+import { type PlayedPerson, playedPerson } from '@/profile/person';
 import { game, profileOf } from '@/profile/profile.fixture';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { searched, searchedAs } from '@/stockfish/engine.fixture';
@@ -38,8 +39,8 @@ jest.mock('@/stockfish/engine', () => jest.requireActual('@/stockfish/engine.fix
 jest.mock('@/maia/engine', () => ({ maiaEvaluation: jest.fn() }));
 jest.mock('@/engine/demand', () => ({ useNeedsStockfish: () => {} }));
 /** The person chosen in the settings, with their games. */
-let mockProfile: ReturnType<typeof profileOf> | undefined;
-jest.mock('@/resources/profiles', () => ({ usePerson: (id?: object) => id && mockProfile }));
+let mockProfile: PlayedPerson | undefined;
+jest.mock('@/resources/profiles', () => ({ usePlayedPerson: (id?: object) => id && mockProfile }));
 jest.mock('@/settings/SettingsProvider', () => {
   const actual = jest.requireActual<typeof import('@/settings/SettingsProvider')>(
     '@/settings/SettingsProvider',
@@ -542,16 +543,25 @@ describe('useReview', () => {
   it("counts the chosen person's games for the replies to the learner's lesson, not to the other side's", async () => {
     const lesson = readShippedLesson('stafford');
     const moves = uciLine(...BC5, 'Be2');
-    mockProfile = profileOf(game('white', ...BC5, 'Be2'));
+    const blitz = game('white', ...BC5, 'Be2');
+    mockProfile = playedPerson(profileOf({ ...blitz, speed: 'rapid' }, blitz, blitz), 'rapid');
     const listed = async (learner: 'white' | 'black') => {
       await render(true, moves, { lesson, opensAt: moves.length, learner, practice: false });
-      const { owner, person } = reviews.at(-1)!.guideList!.list;
-      return { owner, person };
+      const { owner, person, theirs } = reviews.at(-1)!.guideList!.list;
+      return { owner, person: person && [person.name, person.speed], theirs };
     };
-    // `person`: whose games the traps' chances count.
-    expect(await listed('black')).toEqual({ owner: 'Ned', person: 'Ned' });
+    // `person`: whose games the traps' chances count, only those at the format chosen.
+    expect(await listed('black')).toEqual({
+      owner: 'Ned',
+      person: ['Ned', 'rapid'],
+      theirs: expect.objectContaining({ games: 1 }),
+    });
     // Judged by Black's lesson, White's moves are the learner's own.
-    expect(await listed('white')).toEqual({ owner: 'White', person: undefined });
+    expect(await listed('white')).toEqual({
+      owner: 'White',
+      person: undefined,
+      theirs: undefined,
+    });
   });
 
   it("tries a move other than the game's at the position before a moment still hidden", async () => {

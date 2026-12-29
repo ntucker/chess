@@ -47,12 +47,16 @@ describe('measuredIn', () => {
 
 describe('gameCountText', () => {
   it('counts a move in one person’s games in words', () => {
-    const text = (games: number, of: number) => gameCountText({ games, of });
+    const text = (games: number, of: number) => gameCountText({ games, of }, 'game');
     expect([text(8, 9), text(0, 9), text(1, 1), text(0, 1)]).toEqual([
       '8 of their 9 games',
       'none of their 9 games',
       'their one game',
       'none of their one game',
     ]);
+    expect(gameCountText({ games: 1, of: 1 }, 'rapid game')).toBe('their one rapid game');
+    expect(gameCountText({ games: 0, of: 9 }, 'rapid game')).toBe('none of their 9 rapid games');
+    // Without the format, they may have more games than those counted.
+    expect(gameCountText({ games: 3, of: 9 })).toBe('3 of their 9 counted games');
   });
 });
