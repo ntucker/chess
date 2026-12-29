@@ -426,7 +426,7 @@ describe('CandidateList', () => {
 
   describe('against a person', () => {
     const props = {
-      theirs: { name: 'Ned', games: 9 },
+      theirs: { name: 'Ned', games: 9, rated: '1800–1999' },
       candidates: [8, 1, 0].map((theirGames, n) => ({
         ...[COMMON, candidate('e2e4', 'e4'), candidate('d2d4', 'd4')][n],
         theirGames,
@@ -438,13 +438,48 @@ describe('CandidateList', () => {
 
     it('says in how many of their games they played each move, and which is no habit', () => {
       expect(rows(props)).toEqual([
-        ['Nf38 of 9', 'Nf3, played in 8 of their 9 games'],
+        [expect.stringMatching(/^Nf38 of 9/), 'Nf3, Played in 8 of their 9 games'],
         [
-          expect.stringMatching(/^e4May not repeat it.*1 of 9$/),
-          'e4, May not repeat it, played in 1 of their 9 games',
+          expect.stringMatching(/^e4May not repeat it.*1 of 9/),
+          'e4, May not repeat it, Played in 1 of their 9 games',
         ],
-        ['d4Never played it0 of 9', 'd4, played in none of their 9 games'],
+        [expect.stringMatching(/^d4Never played it0 of 9/), 'd4, Played in none of their 9 games'],
       ]);
+    });
+
+    it('sets beside each how often players at their level play it', () => {
+      const atLevel = (share: number) => ({ atLevel: { share, sharedBy: undefined } });
+      const compared = {
+        ...props,
+        candidates: props.candidates.map((row, n) => ({ ...row, ...atLevel([0.3, 0.5, 0.2][n]!) })),
+      };
+      for (const density of ['comfortable', 'compact'] as const) {
+        expect(rows({ ...compared, density }).map(([, label]) => label)).toEqual([
+          'Nf3, Played in 8 of their 9 games, and in 30% of lichess games at 1800–1999',
+          'e4, May not repeat it, Played in 1 of their 9 games, and in 50% of lichess games at 1800–1999',
+          'd4, Played in none of their 9 games, and in 20% of lichess games at 1800–1999',
+        ]);
+      }
+      // One nothing counts at their level says so little once, not in its hint again.
+      const uncounted = [...compared.candidates.slice(0, 2), props.candidates[2]!];
+      const list = { ...compared, candidates: uncounted };
+      expect(rows(list).at(-1)![1]).toBe('d4, Played in none of their 9 games');
+      expect(hints(list).at(-1)).toBe('Shows this move on the board');
+    });
+
+    it("draws every row's bar and the key before its level's shares arrive, so those move nothing", () => {
+      const bars = (density: Props['density'], theirs: Props['theirs']) =>
+        render(
+          { ...props, theirs, density },
+          (host) =>
+            [...host.querySelectorAll('[role="button"] div')].filter(
+              (div) => getComputedStyle(div).height === '4px',
+            ).length,
+        );
+      expect(bars('compact', props.theirs)).toBe(3);
+      expect(bars('comfortable', props.theirs)).toBe(3);
+      expect(bars('compact', undefined)).toBe(0);
+      expect(render(props, (host) => host.textContent)).toContain('Nedrated 1800–1999');
     });
 
     it("says a saved guide's reply rests on one game, with nobody played against now", () => {
@@ -456,14 +491,14 @@ describe('CandidateList', () => {
 
     it("says nothing of a habit on Stockfish's best, which is no reply of the guide's or theirs", () => {
       const [, , , best] = rows({ ...props, engineBest: candidate('g2g3', 'g3') });
-      expect(best[1]).toBe('g3, top engine move, played in none of their 9 games');
+      expect(best[1]).toBe('g3, top engine move, Played in none of their 9 games');
     });
 
     it('shortens the counts on a compact row, which leaves never to them', () => {
       const texts = rows({ ...props, density: 'compact' }).map(([text]) => text);
       expect(texts[0]).toMatch(/^Nf38\/9/);
-      expect(texts[1]).toMatch(/^e41\/9May not repeat it/);
-      expect(texts[2]).toBe('d40/9');
+      expect(texts[1]).toMatch(/^e41\/9.*May not repeat it/);
+      expect(texts[2]).toMatch(/^d40\/9(?!.*Never)/);
     });
 
     it('says how often each move traps them, and under it which is no habit, dimming one never played', () => {
@@ -483,7 +518,7 @@ describe('CandidateList', () => {
       const [, , once] = rows({ ...props, steps, density: 'compact' });
       expect(once[0]).toMatch(/^e41\/9/);
       expect(once[1]).toBe(
-        'e4, Traps with ...Bc5, in 21% of games, May not repeat it, played in 1 of their 9 games',
+        'e4, Traps with ...Bc5, in 21% of games, May not repeat it, Played in 1 of their 9 games',
       );
     });
   });

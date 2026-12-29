@@ -61,13 +61,21 @@ export const queryBandShares = new Query(
     if (!thin) return { thin, live: { shares, source: { from: 'lichess', band: counts.band } } };
     return {
       thin,
-      live: estimate && {
-        shares: estimate.shares,
-        source: { from: 'maia', rating: estimate.rating },
-      },
+      live: estimate && maiaLive(estimate),
     };
   },
 );
+
+/** How often players at a rating play each move, by Maia's estimate alone, for one signed out of lichess. An object, as `queryExplorerReplies`'s schema. */
+export const queryMaiaShares = new Query(
+  { estimate: MaiaEstimate },
+  ({ estimate }): LiveShares | undefined => estimate && maiaLive(estimate),
+);
+
+const maiaLive = ({ shares, rating }: MaiaEstimate): LiveShares => ({
+  shares,
+  source: { from: 'maia', rating },
+});
 
 /** The replies a person's own games give (`personReplies`) at `position`. */
 const queryPersonReplies = new Query(

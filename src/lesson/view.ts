@@ -14,7 +14,9 @@ import type { SquareName } from 'chessops/types';
 
 import type { Drag } from '@/board/pointer';
 import { dropMove, keyTurn, sanAt, shownMove } from '@/game/replay';
+import { bandRatings } from '@/lichess/explorer';
 import type { Opponent } from '@/opponent/opponent';
+import type { LiveShares } from '@/opportunity/walk';
 import { gamesIn, playedAt } from '@/profile/moves';
 import type { ProfileGames } from '@/profile/profile';
 
@@ -25,6 +27,7 @@ import { type BoardNote, boardNote, followedMoves, type Trap } from './mistakes'
 import { namedMoves, type Names, namesAny, nextMoves } from './named';
 import { isDrawn, playedLastElsewhere } from './otherOrder';
 import {
+  explorerBand,
   type Candidate,
   candidates,
   guideMove,
@@ -109,14 +112,16 @@ export interface LessonViewInput {
   readonly ply: number;
   /** Who plays the opponent: picks the popularity band. */
   readonly opponent: Opponent;
-  /** The person played against, whose own moves the opponent's candidates count. */
-  readonly profile?: ProfileGames;
 }
 
-/** A person's games from a position: whose, and how many. */
+/** A person's games from a position: whose, how many, and the players at their level to compare them with. */
 export interface TheirGames {
   readonly name: string;
   readonly games: number;
+  /** The ratings of the players at their level that their moves are compared with, the lichess band's: "1800–1999". */
+  readonly rated: string;
+  /** How often players at their level play each move there, as asked for beside the guide's own counts (`useLevelShares`). */
+  readonly level?: LiveShares;
 }
 
 export interface LessonView {
@@ -166,38 +171,40 @@ export interface LessonView {
   readonly keys: readonly PositionKey[];
 }
 
-export function lessonView({ profile, ...input }: LessonViewInput): LessonView {
-  const view = guideView(input);
-  return profile ? againstPerson(view, input, profile) : view;
-}
-
 /**
  * `view`, the guide's, with the moves `profile` played on the board first
- * among the candidates; `view` itself on the learner's turn, or where they
- * have no game.
+ * among the candidates, each beside how often players at their level play it
+ * (`level` where the guide doesn't count it); `view` itself on the learner's
+ * turn, or where they have no game.
  */
 export function againstPerson(
   view: LessonView,
   { lesson, opponent }: Pick<LessonViewInput, 'lesson' | 'opponent'>,
   { name, games }: ProfileGames,
+  level?: LiveShares,
 ): LessonView {
   const played = view.learnerToMove ? [] : playedAt(games, view.key);
   if (!played.length) return view;
   return {
     ...view,
-    candidates: candidates(lesson, view.key, opponentBand(lesson, opponent), played),
-    theirs: { name, games: gamesIn(played) },
+    candidates: candidates(lesson, view.key, opponentBand(lesson, opponent), played, level),
+    theirs: {
+      name,
+      games: gamesIn(played),
+      rated: bandRatings(explorerBand(opponent)),
+      level,
+    },
   };
 }
 
-/** The view of the guide alone. */
-function guideView({
+/** The view of the guide alone; against a person, `againstPerson` adds theirs. */
+export function lessonView({
   lesson,
   line,
   lessons = line.map(() => lesson).concat(lesson),
   ply,
   opponent,
-}: Omit<LessonViewInput, 'profile'>): LessonView {
+}: LessonViewInput): LessonView {
   const keys = lineKeys(line);
   const key = keys[ply];
   const guided: GuidedLine = {

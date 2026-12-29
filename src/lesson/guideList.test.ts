@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { ADVANCE, MAIN, SAMPLE, uci, uciLine, WITH_RARE } from '@/lesson/lesson.fixture';
 import { lessonIndex } from '@/lesson/openings';
+import type { ProfileGames } from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
 import { positionHash, UNTOUCHED } from '@/progress/progress';
 
@@ -11,15 +12,17 @@ import { guideList, listProps } from './guideList';
 import { rowMarks } from './marks';
 import type { TrapStep } from './opportunityGuide';
 import { engineCandidates, shareSource } from './select';
-import { lessonView } from './view';
+import { againstPerson, lessonView } from './view';
 
 const EVEN = { score: 0.5, pawns: 0 };
 const SWITCHES = { auto: false, showMoves: true, showTraps: true } as const;
 const index = lessonIndex([SAMPLE]);
 /** After 3.e5, where the learner picks Black's move. */
 const ADVANCE_LINE = uciLine(...ADVANCE);
-const viewAt = (line: string[], lesson = SAMPLE, profile?: ReturnType<typeof profileOf>) =>
-  lessonView({ lesson, line, ply: line.length, opponent: 1500, profile });
+const viewAt = (line: string[], lesson = SAMPLE, profile?: ProfileGames) => {
+  const at = { lesson, line, ply: line.length, opponent: 1500 } as const;
+  return profile ? againstPerson(lessonView(at), at, profile) : lessonView(at);
+};
 const guideListAt = (
   line: string[],
   {

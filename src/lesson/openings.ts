@@ -779,7 +779,7 @@ export function namedSince(path: GuidePath, ply: number): number {
   return since;
 }
 
-/** The lesson of `side` that `line` has got to; none before one is picked. */
+/** The lesson of `side` that `line` has got to; none while one is still, or again, to pick. */
 export const lessonOf = <Id extends string>(
   index: LessonIndex<Id>,
   side: Color,

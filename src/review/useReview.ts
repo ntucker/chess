@@ -13,6 +13,7 @@ import { shownRows, verdictSearch } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { sideMarks } from '@/lesson/marks';
 import { type Candidate, opponentBand } from '@/lesson/select';
+import { useAgainstPerson } from '@/lesson/useAgainstPerson';
 import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
@@ -378,11 +379,12 @@ function useGuideList({
   // The person played against is no rival of the other side's lesson: its rivals are the learner.
   const profile = useProfile(lesson?.side === learner ? settings.profile : undefined);
   const line = useMemo(() => moves.slice(0, at), [moves, at]);
-  const view = useMemo(() => {
+  const guideView = useMemo(() => {
     if (!guides || !lesson || ply === 0) return undefined;
     const lessons = lessonsAlong(guides, lesson, line, at);
-    return lessonView({ lesson, lessons, line, ply: at, opponent, profile });
-  }, [guides, lesson, ply, line, at, opponent, profile]);
+    return lessonView({ lesson, lessons, line, ply: at, opponent });
+  }, [guides, lesson, ply, line, at, opponent]);
+  const view = useAgainstPerson(guideView, line, { lesson, opponent, profile, listed: true });
   const picking = !!guides?.path.steps[at].picking;
   const counted = profile ? personLesson(shipped, profile.games) : shipped;
   const sources = useStepSources(counted, opponentBand(counted, opponent), savedIn(shipped.id));
