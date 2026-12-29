@@ -222,6 +222,12 @@ describe('modelRunner', () => {
     expect(asking.unanswered()).toBe(0);
   });
 
+  it('counts what the file has no answer for in a run that calls no model', async () => {
+    const fromFile = runner(await answersFile([comments[0]]), { callModel: false });
+    await fromFile.ask(MODELS.convert, comments);
+    expect(fromFile.unanswered()).toBe(1);
+  });
+
   it('throws when it cannot store an answer, which stays unanswered', async () => {
     const cacheFile = await answersFile();
     const asking = runner(cacheFile);

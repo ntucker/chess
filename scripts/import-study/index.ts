@@ -41,13 +41,17 @@
  * after an import, writes in the lesson file what no earlier run did: the
  * ideas and names no guide gives, and the notes to reword over a play claim.
  * It searches nothing the import hasn't stored, so it can run on another
- * machine.
+ * machine. Until it has run, a lesson lacks the ideas and names that have no
+ * stored answer. It refuses a lesson without popularity, which has none of the
+ * set-ups whose answers it would drop.
  *
  * Both run the Claude Code CLI (`claude`, signed in, or
- * CLAUDE_CODE_OAUTH_TOKEN set), and for ideas and names Codex's cloud where it
- * is set up (`codex`, signed in, and CODEX_CLOUD_ENV, the cloud environment's
- * id), else Claude (`IDEA_WRITERS` in ./convert/writers.ts). Their answers are
- * committed, in scripts/import-study/answers/: the comments' in <name>.jsonl
+ * CLAUDE_CODE_OAUTH_TOKEN set), and `--ideas` needs Codex's cloud too
+ * (`codex`, signed in, and CODEX_CLOUD_ENV, the cloud environment's id), which
+ * writes the ideas and names, or Claude where it fails (`IDEA_WRITERS` in
+ * ./convert/writers.ts). A command whose questions don't all get an answer
+ * fails, keeping those it got, so run it again. Their answers are committed,
+ * in scripts/import-study/answers/: the comments' in <name>.jsonl
  * (all asked again after a prompt.ts edit: about 190 requests and an hour for
  * the Caro-Kann), the ideas' in <name>-explain.jsonl, the set-ups' in
  * <name>-setups.jsonl and the reworded claims in <name>-claims.jsonl. Each
@@ -133,7 +137,8 @@ import { APP_SEARCH } from '@/stockfish/engine';
 
 import { countIn, readCommand, runScript, UsageError } from './cli';
 import { convertChapters, convertReport, convertRunner } from './convert';
-import type { Ask, Run } from './convert/ask';
+import type { Ask, ModelRunner, Run } from './convert/ask';
+import { cloudEnvironment } from './convert/codex';
 import { withoutEmptyVariations } from './emptyVariations';
 import { engineCheck, ENGINES_OWN, fillBook, type Evaluate } from './engineCheck';
 import { explainBookMoves, explainReport, explainRunner, withoutIdeas } from './explain';
@@ -240,10 +245,15 @@ async function main() {
   if (first === '--ideas') {
     const [file] = readCommand({ usage: USAGE, names: 1, flags: {} }, rest).names;
     if (!file) throw new UsageError(USAGE);
+    // Claude is the backup for when Codex fails, so a machine without Codex doesn't start.
+    cloudEnvironment();
+    const read = readLessonFile(file);
+    if (!read.popularity)
+      throw new Error(`${file} was built without popularity, so without set-ups: import it again`);
     const stockfish = await nodeStockfish();
     try {
       const written = await withIdeas(
-        withoutIdeas(readLessonFile(file)),
+        withoutIdeas(read),
         stockfish.evaluate,
         lichessExplorer({ asks: 'none' }),
         { callModel: true },
@@ -526,7 +536,8 @@ async function buildWithEngines(
       `book filled past the finds and set-ups: ${pastReplies.report.filled.length} moves picked, ${pastReplies.report.ended.length} lines ended`,
     );
   }
-  ({ lesson } = await withIdeas(lesson, stockfish.evaluate, explorer, { callModel: false }));
+  const written = await withIdeas(lesson, stockfish.evaluate, explorer, { callModel: false });
+  lesson = written.lesson;
   const named = withoutEmptyVariations(lesson);
   lesson = named.lesson;
   console.log(`variations dropped for naming no position: ${named.dropped.join(', ') || 'none'}`);
@@ -534,7 +545,7 @@ async function buildWithEngines(
     lesson = await addPathCounts(lesson, finds, explorer.ask);
     lesson = await withPopularity(lesson, explorer);
   }
-  return { lesson, chapters, extracted, unmarked, verdicts };
+  return { lesson, chapters, extracted, unmarked, verdicts, unanswered: written.unanswered };
 }
 
 /**
@@ -568,8 +579,11 @@ async function convertedGuides(study: (typeof STUDIES)[string], asking: Asking) 
     converter.ask,
   );
   console.log(convertReport(conversion.report));
-  if (!asking.callModel && conversion.report.unconverted > 0)
-    console.log(`to have them converted, first run: yarn import-study --comments ${info.id}`);
+  if (asking.callModel) refuseUnanswered(converter);
+  else if (converter.unanswered() > 0)
+    console.log(
+      `${converter.unanswered()} of the comments' questions have no stored answer: to have them converted, first run yarn import-study --comments ${info.id}`,
+    );
   converter.saveUsed();
   return { info, chapters, extracted: conversion.extracted };
 }
@@ -581,6 +595,7 @@ function writeBuilt({
   extracted,
   unmarked,
   verdicts,
+  unanswered,
 }: Awaited<ReturnType<typeof buildLesson>>) {
   // The checker, the index and the registry each refuse a lesson by throwing, so all come before any
   // write: a lesson file written without its registry entry or index line fails lesson.test.ts.
@@ -598,9 +613,10 @@ function writeBuilt({
   writeFileSync(registryFile, registry);
   writeIndex(INDEX_FILE, index);
   console.log(report(lesson, chapters, extracted));
-  console.log(
-    `to write what is unanswered above: yarn import-study --ideas ${lessonFile(lesson.id)}`,
-  );
+  if (lesson.popularity && unanswered > 0)
+    console.log(
+      `${unanswered} questions about ideas, set-up names and play claims have no stored answer, so the lesson lacks them: yarn import-study --ideas ${lessonFile(lesson.id)}`,
+    );
 }
 
 /**
@@ -652,9 +668,10 @@ const runOf = (
  * set-up, and the notes whose claims about how often a move is played
  * `explorer` contradicts reworded. The guides' notes are reworded first, so
  * the ideas are asked beside the notes the lesson file shows, and `--ideas`
- * asks what an import does. Throws after a step that leaves questions
- * unanswered: written without them, the lesson would lose notes it has, and
- * the next step would ask beside notes a later run changes. `saveUsed` drops
+ * asks what an import does. Where `asking` calls the model, throws after a step
+ * that leaves questions unanswered: written without them, the lesson would lose
+ * notes it has, and the next step would ask beside notes a later run changes.
+ * `unanswered` counts them where it doesn't. `saveUsed` drops
  * the answers for ideas the lesson no longer has; not those for claims, since
  * a note reworded before doesn't ask for its answer again.
  */
@@ -667,19 +684,23 @@ async function withIdeas(
   const claims = claimsRunner(runOf(lesson, '-claims', asking));
   const explainer = explainRunner(runOf(lesson, '-explain', asking));
   const setupNamer = setupRunner(runOf(lesson, '-setups', asking));
+  const settled = (runner: Answering) => {
+    if (asking.callModel) refuseUnanswered(runner);
+  };
   const guides = await withPlayClaims(lesson, explorer, claims.ask);
-  refuseUnanswered(claims);
+  settled(claims);
   const explained = await explainBookMoves(guides, explainer.ask, evaluate);
   console.log(explainReport(explained.report));
-  refuseUnanswered(explainer);
+  settled(explainer);
   // After the book moves' notes, so a set-up's idea is asked with the note its entering move shows.
   const named = await explainSetups(explained.lesson, setupNamer.ask);
   console.log(setupsReport(named.report));
-  refuseUnanswered(setupNamer);
+  settled(setupNamer);
   const written = await withPlayClaims(named.lesson, explorer, claims.ask);
-  refuseUnanswered(claims);
+  settled(claims);
   return {
     lesson: written,
+    unanswered: claims.unanswered() + explainer.unanswered() + setupNamer.unanswered(),
     saveUsed: () => {
       explainer.saveUsed();
       setupNamer.saveUsed();
@@ -687,12 +708,15 @@ async function withIdeas(
   };
 }
 
+/** What tells how many of a run's questions have no answer. */
+type Answering = Pick<ModelRunner<never>, 'unanswered'>;
+
 /** Throws if questions `runner` asked have no answer; those it got are stored. */
-function refuseUnanswered(runner: { unanswered(): number }) {
+function refuseUnanswered(runner: Answering) {
   const left = runner.unanswered();
   if (left > 0)
     throw new Error(
-      `questions left without an answer: ${left}. The lesson file stays as it was: run this again to go on from there`,
+      `questions left without an answer: ${left}. The others are stored: run this again to go on from there`,
     );
 }
 

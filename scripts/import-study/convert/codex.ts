@@ -12,6 +12,13 @@ import type { AiEffort, AiModel } from '@/lesson/lesson';
 
 import { runCommand, type ModelOutput } from './command';
 
+/** The id of the cloud environment; throws where none is set. */
+export function cloudEnvironment(): string {
+  const environment = process.env.CODEX_CLOUD_ENV;
+  if (!environment) throw new Error('CODEX_CLOUD_ENV names no Codex cloud environment');
+  return environment;
+}
+
 /**
  * One `codex exec --cloud` run, whose prompt is `system` and then `message`.
  * Resolves to the answer that `schema` (a JSON schema) shapes, as far as the
@@ -24,8 +31,7 @@ export async function codexJson(
   schema: object,
   effort?: AiEffort,
 ): Promise<ModelOutput> {
-  const environment = process.env.CODEX_CLOUD_ENV;
-  if (!environment) throw new Error('CODEX_CLOUD_ENV names no Codex cloud environment');
+  const environment = cloudEnvironment();
   const dir = mkdtempSync(join(tmpdir(), 'codex-'));
   const answer = join(dir, 'answer.json');
   try {

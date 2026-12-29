@@ -87,7 +87,7 @@ interface Step<T, A extends Answer> {
 
 export interface ModelRunner<T, A extends Answer = Answer> {
   readonly ask: Ask<T, A>;
-  /** How many of the questions asked of the model this run still have no answer: their requests failed, or the replies left them out. */
+  /** How many of this run's questions still have no answer: the file has none, and the model wasn't called, its requests failed or its replies left them out. */
   readonly unanswered: () => number;
   /**
    * Rewrites the answers file with only the answers this run used, so stale
@@ -150,7 +150,7 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
     return { answers, missing, kept };
   };
 
-  /** The keys the model was asked about. */
+  /** The keys the file had no answer for. */
   const questions = new Set<string>();
   const ask: Ask<T, A> = async (model, items, addendum = '') => {
     const system = prompt + addendum;
@@ -158,13 +158,13 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
       answerKey(model, system, itemKey(item)),
     );
     const found = `${answers.size} answered from ${cacheFile}${kept ? ` (${kept} kept from before the lesson changed around them)` : ''}`;
+    for (const key of missing.keys()) questions.add(key);
     if (!callModel) {
       log(
         `${step}: ${found}; ${items.length - answers.size} missing there, which stay as the importer left them`,
       );
       return answers;
     }
-    for (const key of missing.keys()) questions.add(key);
     const asked = writers ?? [{ model }];
     /** The item asked about for each key, and that key by its id. */
     const first = [...missing.values()].map(([item]) => item);
