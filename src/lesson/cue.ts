@@ -23,10 +23,7 @@ export interface GuidedLine {
 }
 
 /** Move `n` of `guided`'s line as a guide there has it (`guideMoveAt`), undefined where none does. */
-export const guidedMove = (
-  { line, keys, guides }: GuidedLine,
-  n: number,
-): GuideMoveOf | undefined =>
+const guidedMove = ({ line, keys, guides }: GuidedLine, n: number): GuideMoveOf | undefined =>
   n < line.length ? guideMoveAt(guides[n], keys[n], line[n]) : undefined;
 
 /**

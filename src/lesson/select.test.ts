@@ -222,6 +222,7 @@ describe('candidates', () => {
     const guide = (id: string, moves: readonly LessonMove[]): Lesson => ({
       ...withMoves(SAMPLE, keyAfter(...MAIN), () => [...moves]),
       id,
+      title: id,
     });
     const counted = (san: string, games: number, extra: Partial<LessonMove> = {}): LessonMove => ({
       uci: uciLine(...MAIN, san).at(-1)!,

@@ -9,7 +9,7 @@ import type { Opponent } from '@/opponent/opponent';
 import { type GameGuides, guidesAt, type GuideSource } from './guides';
 import type { PositionKey } from './lesson';
 import { latestOpening } from './openings';
-import { type Candidate, candidates, guidesBand, lineKeys } from './select';
+import { type Candidate, candidatesAgainst, lineKeys } from './select';
 
 /**
  * Picks the guides' reply from their moves, most played first, at the last of
@@ -64,7 +64,7 @@ export function lessonOpponent(
     reply: async (line) => {
       const keys = lineKeys(line);
       const here = guidesAt(guides, line.length);
-      const replies = candidates(here, keys.at(-1)!, guidesBand(here, opponent));
+      const replies = candidatesAgainst(opponent, here, keys.at(-1)!);
       const guide = choose ? choose(replies, keys, here) : freshReply(replies, keys);
       return guide?.move.uci ?? beyond.reply(line);
     },

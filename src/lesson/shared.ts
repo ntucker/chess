@@ -51,10 +51,7 @@ export function sharedGuides(
   const ofSide = lessons.filter((lesson) => lesson.side === side);
   const having = lessonsHaving(ofSide);
   const shared = sharedPositions(having);
-  const picking = pickingPositions(
-    ofSide.flatMap(({ id }) => index[id].lines.map(({ moves }) => moves)),
-    having,
-  );
+  const picking = pickingPositions(index, side, having);
   return Object.fromEntries(
     ofSide.map((lesson) => [lesson.id, sharedGuide(lesson, shared, picking)]),
   );

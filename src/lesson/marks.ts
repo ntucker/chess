@@ -28,7 +28,7 @@ import { freshReply, type ReplyChoice } from './opponent';
 import type { LessonOpportunities } from './opportunities';
 import { guideRows, type OpportunityGuide } from './opportunityGuide';
 import type { ModeState } from './practice';
-import { type Candidate, entryWithMoves, guideMove } from './select';
+import { type Candidate, entryWithMoves, guideMovesOf } from './select';
 import type { LessonView } from './view';
 
 /**
@@ -68,11 +68,11 @@ export function rowMarks(
 ): ReadonlyMap<Uci, Mark> {
   const { seen, passed } = markSets(progress, side);
   return marksBy({ candidates }, ({ move: { uci }, next }) => {
-    const listing = guides.filter((guide) => guideMove(guide, key, uci));
+    const listing = guideMovesOf(guides, key, uci);
     // A row that is no guide's, as one only a person played against plays, has the marks of where
     // it leads.
     const playing = listing.length
-      ? listing.filter((guide) => inCleanRun(guideMove(guide, key, uci)!, learnerToMove))
+      ? listing.flatMap(({ guide, move }) => (inCleanRun(move, learnerToMove) ? [guide] : []))
       : guides.filter(isLesson);
     const ends = playing.map((guide) => endsPast(guide, passed, { key, uci, next }));
     return ends.includes('passed') && (!listing.length || !ends.includes('open'))
@@ -91,10 +91,12 @@ function endsPast(
   { key, uci, next }: { readonly key: PositionKey; readonly uci: Uci; readonly next: PositionKey },
 ): Ends {
   if (isLesson(guide)) return cleanEnds(guide, passed, next);
-  const ends = guide.lineEnds[key]?.[uci] ?? [];
-  if (!ends.length) return 'none';
-  return ends.every((hash) => passed.has(hash)) ? 'passed' : 'open';
+  return endsOf(guide.lineEnds[key]?.[uci] ?? [], passed);
 }
+
+/** Where line ends stand, by their `hashes`. */
+const endsOf = (hashes: readonly string[], passed: ReadonlySet<string>): Ends =>
+  !hashes.length ? 'none' : hashes.every((hash) => passed.has(hash)) ? 'passed' : 'open';
 
 /**
  * Each opportunity's mark (src/lesson/opportunities.ts), in the list's
@@ -176,9 +178,8 @@ export function openingMarks(
   const { seen, passed } = markSets(progress, side);
   return marksBy(view, ({ move: { uci } }) => {
     const lines = linesThrough(index, side, view.key, uci);
-    const done = ({ line: { lineEnds } }: (typeof lines)[number]) =>
-      lineEnds.length > 0 && lineEnds.every((hash) => passed.has(hash));
-    if (lines.length > 0 && lines.every(done)) return 'passed';
+    const done = lines.every(({ line }) => endsOf(line.lineEnds, passed) === 'passed');
+    if (lines.length > 0 && done) return 'passed';
     return lines.some(({ line: { picked } }) => seen.has(picked)) ? 'seen' : undefined;
   });
 }

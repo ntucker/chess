@@ -387,13 +387,7 @@ const pickedBefore = (side: Color, line: readonly Uci[]) =>
   (firstGuidePly(guidePath(INDEX, side, line)) ?? line.length) < line.length;
 
 /** The positions `side`'s openings are picked from. */
-const pickedFrom = (side: Color) =>
-  pickingPositions(
-    Object.values(INDEX).flatMap((entry) =>
-      entry.side === side ? entry.lines.map(({ moves }) => moves) : [],
-    ),
-    lessonsHaving(sideGuides(side)),
-  );
+const pickedFrom = (side: Color) => pickingPositions(INDEX, side, lessonsHaving(sideGuides(side)));
 
 describe('the shipped guides', () => {
   // Every line to a position several share, or where the opening is picked, by the guides' moves, and
@@ -471,11 +465,11 @@ describe('the shipped guides', () => {
   it('list the moves of each guide at a position under its name, the fewest first', () => {
     const { view } = played('Nf3', 'Nc6', 'e4', 'e5', 'Bc4', 'Bc5');
     const groups = Object.entries(Object.groupBy(view.candidates, ({ under }) => under ?? '')).map(
-      ([id, rows]) => [id, rows!.map(({ san }) => san)],
+      ([title, rows]) => [title, rows!.map(({ san }) => san)],
     );
     expect(groups).toEqual([
-      ['evans-gambit', ['b4']],
-      ['italian', expect.arrayContaining(['c3', 'd3', 'O-O'])],
+      ['Evans Gambit', ['b4']],
+      ['Italian Game', expect.arrayContaining(['c3', 'd3', 'O-O'])],
     ]);
   });
 
@@ -484,8 +478,8 @@ describe('the shipped guides', () => {
     const named = view.candidates.map(({ san, named }) => [san, named]);
     expect(named.slice(0, 3)).toEqual([
       ['Nf6', undefined],
-      ['Bc5', ['vienna-gambit']],
-      ['d6', ['vienna-gambit']],
+      ['Bc5', ['Vienna Gambit']],
+      ['d6', ['Vienna Gambit']],
     ]);
   });
 

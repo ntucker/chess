@@ -30,8 +30,6 @@ export interface CandidateWords<Id extends string = string> {
   readonly inGuide: Leads;
   /** Where the rows of a list without them lead: back into a guide. */
   readonly offGuide: Leads;
-  /** The title of a guide at the position, by its lesson's id. */
-  readonly guideTitle: (id: string) => string;
 }
 
 /** Where a list's rows lead (`CandidateList`). */
@@ -52,6 +50,8 @@ export interface Leads {
  * candidates by colour. `picking`: the moves there pick the opening
  * (`PathStep.picking`).
  */
+const goesOnText = (opening: string | undefined) => opening && `Goes on in ${opening}`;
+
 export function candidateWords<Id extends string>({
   lesson,
   index,
@@ -70,8 +70,8 @@ export function candidateWords<Id extends string>({
     picking ? lessonsAfter(index, lesson.side, view.key, uci) : [];
   const { through, guides, ply, key } = view;
   const guideOf = (id: string) => guides.find((guide) => guide.id === id);
-  // The guide a row's caption reads: of a row under no guide's name, the page's where that has the
-  // move.
+  // The guide a guide row's caption reads: the one it goes under, else the page's where that has
+  // the move, else the row's own.
   const speaker = ({ guide, under, move: { uci } }: Candidate): GuidePages => {
     const own = guide !== undefined && (under !== undefined || !guideMove(lesson, key, uci));
     return (own && guideOf(guide)) || lesson;
@@ -84,23 +84,24 @@ export function candidateWords<Id extends string>({
     captionName(guide.variations[variation].name, picking ? [] : pathIn(guide));
   const variationOf = (candidate: Candidate) =>
     rowVariation(lesson, view.variation.at(-1)?.id, candidate);
+  /** None for the variation the board is in. */
+  const caption = (guide: GuidePages, variation: VariationId) =>
+    variation === pathIn(guide).at(-1)?.id ? undefined : shortName(guide, variation);
   const leadsTo = (candidate: Candidate) => {
     const into = openings(candidate.move.uci);
     if (into.length) return into.map((id) => index[id].title).join(' or ');
+    if (!isGuideRow(candidate)) {
+      const variation = variationOf(candidate);
+      return variation === undefined
+        ? (goesOnText(goesOnIn(through, ply, candidate.next)) ?? 'Leaves the guide')
+        : caption(lesson, variation);
+    }
     const guide = speaker(candidate);
-    const { [key]: entry } = guide.positions;
-    const variation =
-      isGuideRow(candidate) && entry
-        ? guideMoveVariation(guide, entry, candidate.next)
-        : variationOf(candidate);
-    // The guide's line may end with its own move, and another guide's go on there.
-    const goesOn =
-      isGuideRow(candidate) || variation === undefined
-        ? goesOnIn(through, ply, candidate.next, isGuideRow(candidate) ? guide.id : undefined)
-        : undefined;
-    if (goesOn) return `Goes on in ${goesOn}`;
-    if (variation === undefined) return 'Leaves the guide';
-    return variation === pathIn(guide).at(-1)?.id ? undefined : shortName(guide, variation);
+    // Its line may end with the move, and another guide's go on there.
+    return (
+      goesOnText(goesOnIn(through, ply, candidate.next, guide.id)) ??
+      caption(guide, guideMoveVariation(guide, guide.positions[key], candidate.next))
+    );
   };
   const rejoins = (candidate: Candidate) => {
     const variation = variationOf(candidate);
@@ -122,6 +123,5 @@ export function candidateWords<Id extends string>({
       leadsAlways: (row) => picking || (!!row.theirGames && !isGuideRow(row)),
     },
     offGuide: { leadsTo: rejoins, leadsAlways: () => true },
-    guideTitle: (id) => guideOf(id)?.title ?? '',
   };
 }

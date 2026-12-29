@@ -1680,7 +1680,6 @@ describe('useLessonScreen', () => {
     const {
       leadsTo,
       leadsAlways: _always,
-      guideTitle: _title,
       played: _,
       ...list
     } = guideList({

@@ -80,8 +80,6 @@ export interface ListProps extends Leads {
   readonly theirs: TheirGames | undefined;
   /** Each row's progress mark, by its move (`rowMarks`). */
   readonly marks: ReadonlyMap<Uci, Mark>;
-  /** The title of a guide the rows name or go under, by its lesson's id. */
-  readonly guideTitle: CandidateWords['guideTitle'];
 }
 
 /**
@@ -146,7 +144,6 @@ export function listProps({
     shareTip: shareSource(lesson, opponent),
     theirs: view.theirs,
     marks,
-    guideTitle: words.guideTitle,
   };
 }
 

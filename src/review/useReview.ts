@@ -29,15 +29,10 @@ import {
   storedAnalyses,
   useSearch,
 } from '@/resources/analysis';
-import {
-  type LessonId,
-  LessonIndexContext,
-  useGuidesBeside,
-  useGuidesOnceLoaded,
-} from '@/resources/lesson';
+import { type LessonId, LessonIndexContext, useGuidesOnceLoaded } from '@/resources/lesson';
 import { useProfile } from '@/resources/profiles';
 import { getProgress } from '@/resources/progress';
-import { useSavedIn } from '@/resources/savedSetups';
+import { useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { type JudgedLine, type Searches, sideLineOf } from './line';
@@ -377,8 +372,7 @@ function useGuideList({
   const { opponent } = settings;
   // The position the move was played in, `plies[at]`, and the moves to it.
   const at = Math.max(ply - 1, 0);
-  const beside = useGuidesBeside(shippedGuides, at, (id) => savedIn(id).length > 0);
-  const played = useMemo(() => playedGuides(beside, savedIn), [beside, savedIn]);
+  const { shipped: beside, played } = useGuidesPlayed(shippedGuides, at, savedIn);
   const guides = hidden ? undefined : played;
   const lesson = guides && shownLesson(guides, at);
   const shipped = shownLesson(shippedGuides, at) ?? shippedGuides.openings;

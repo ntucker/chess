@@ -1,11 +1,13 @@
 import { useDLE } from '@data-client/react';
 import { Endpoint, Entity } from '@data-client/rest';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { readStorage, storageKey, writeStorage } from '@/context/storage';
+import type { GameGuides } from '@/lesson/guides';
 import type { PositionKey } from '@/lesson/lesson';
 import {
   parseSavedSetups,
+  playedGuides,
   savedKey,
   type SavedSetup,
   type SavedSetups,
@@ -15,6 +17,7 @@ import {
   withSaved,
 } from '@/opportunity/saved';
 
+import { useGuidesBeside } from './lesson';
 import { StorageSync } from './storageSync';
 
 /** Where the saved set-ups are kept (`savedSetupsText`), under the name the first saved finds took. */
@@ -70,6 +73,25 @@ const NO_SETUPS: readonly SavedSetup[] = [];
 export function useSavedIn(): (id: string | undefined) => readonly SavedSetup[] {
   const lessons = useDLE(getSavedSetups).data?.lessons;
   return useCallback((id) => (id && lessons?.[id]) || NO_SETUPS, [lessons]);
+}
+
+/**
+ * The game's guides `loaded` for the board after `ply` moves, with those of the others there once
+ * they load (`useGuidesBeside`): as `shipped`, and as `played`, with the learner's set-ups in them
+ * (`playedGuides`). The lesson screen and the review list a position's moves alike by it.
+ *
+ * ```ts
+ * const { played } = useGuidesPlayed(guides, ply, useSavedIn());
+ * ```
+ */
+export function useGuidesPlayed(
+  loaded: GameGuides,
+  ply: number,
+  savedIn: (id: string) => readonly SavedSetup[],
+): { readonly shipped: GameGuides; readonly played: GameGuides } {
+  const shipped = useGuidesBeside(loaded, ply, (id) => savedIn(id).length > 0);
+  const played = useMemo(() => playedGuides(shipped, savedIn), [shipped, savedIn]);
+  return { shipped, played };
 }
 
 /**

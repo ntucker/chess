@@ -166,7 +166,6 @@ export function CandidateList({
   onPoint,
   onTabOut,
   leadsAlways,
-  guideTitle,
   density,
 }: Props) {
   const { rows, headingTip } = rowShares({
@@ -212,11 +211,7 @@ export function CandidateList({
       {rows.flatMap(({ candidate, share, ofGames, level, shareTip: tip }, index) => [
         startsGroup(rows[index - 1]?.candidate, candidate) ? (
           <MotionView key={`guide ${candidate.under}`} id={`guide ${candidate.under}`}>
-            <GroupHead
-              guide={candidate.under && guideTitle(candidate.under)}
-              divided={index > 0}
-              styles={styles}
-            />
+            <GroupHead guide={candidate.under} divided={index > 0} styles={styles} />
           </MotionView>
         ) : null,
         <MotionView key={candidate.move.uci} id={candidate.move.uci}>
@@ -240,7 +235,7 @@ export function CandidateList({
             // Every row keeps room for a mark once one has one, so their shares line up.
             markSlot={shownMarks.size > 0}
             leadsTo={compact && !leadsAlways(candidate) ? undefined : leadsTo(candidate)}
-            named={candidate.named?.map(guideTitle)}
+            named={candidate.named}
             styles={styles}
             share={share}
             ofGames={ofGames}
@@ -757,9 +752,9 @@ function describeRow(facts: RowFacts) {
     facts;
   // One name fits beside a wide panel's move; more, or a phone's, go under it.
   const oneLine = !styles.compact && facts.named?.length === 1;
-  const named = guidesPart(facts, oneLine ? 1 : 2);
-  const beside = [...partsBeside(facts), ...(named && oneLine ? [named] : [])];
-  const guides = oneLine ? undefined : named;
+  const naming = guidesPart(facts, oneLine ? 1 : 2);
+  const beside = [...partsBeside(facts), ...(naming && oneLine ? [naming] : [])];
+  const guides = oneLine ? undefined : naming;
   const stepped = step && stepCaption(step, words, styles.compact);
   const caption = stepped ? { key: 'step', shows: stepped, spoken: stepped } : undefined;
   // The step says more than where the move leads, so it takes its place.
@@ -1548,7 +1543,9 @@ export function comfortableFloor(list: Omit<Props, 'density'>, rows: number) {
   return (
     36 +
     shown.length * 59 +
-    heads * (DIVIDER_GAP + GUIDE_GAP + lineHeightOf('bodySm')) +
+    heads * (GUIDE_GAP + lineHeightOf('bodySm')) +
+    // The list's first head has no rule over it.
+    Math.max(heads - 1, 0) * DIVIDER_GAP +
     NARROW_PX.fade
   );
 }

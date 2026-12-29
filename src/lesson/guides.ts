@@ -5,7 +5,7 @@
  * Boden-Kieseritzky, whose book move it is, and 4.Ng5 in the Italian.
  */
 import type { BookLabel, BookLabels } from '@/analysis/quality';
-import { keyPast, keyTurn, numberedLine, sanAt } from '@/game/replay';
+import { keyPast, keyTurn, numberedMove, sanAt } from '@/game/replay';
 
 import { inCleanRun, linePlace } from './cleanRun';
 import { uniqueSources } from './credits';
@@ -17,8 +17,9 @@ import {
   namedSince,
   openingAt,
   openingsLesson,
-  type PathStep,
   pathAlone,
+  type PathStep,
+  pickedFrom,
   stepAfter,
 } from './openings';
 import { bookLabel, guideMove } from './select';
@@ -149,8 +150,8 @@ export function guidesAlong(guides: GameGuides, ply: number): readonly (readonly
   const { steps } = guides.path;
   if (steps[ply].picking) return steps.map((step) => guidesIn(guides, step));
   return steps.map((step, n) => {
-    const past = step.picking ? steps.slice(n).find(({ picking }) => !picking) : undefined;
-    return guidesIn(guides, past ?? step);
+    const picked = pickedFrom(guides.path, n);
+    return guidesIn(guides, picked === undefined ? step : steps[picked]);
   });
 }
 
@@ -168,10 +169,10 @@ export const guidesAfter = (
 };
 
 /**
- * The opening, by title, that the game would be in after a move to `key` from the position after
- * `ply` moves, and `from`, the guide of the move if it is one's, isn't what it goes on in. None
- * where the move is that guide's own or leads out of every guide. Example: 3...Nc6 in the
- * Boden-Kieseritzky, whose line it ends, goes on in the Italian Game.
+ * The title of the opening a game would go on in after a move to `key` from the position after
+ * `ply` moves; undefined where it leaves every guide. Of a move of guide `from`, only where that
+ * guide's line ends with it. Example: 3...Nc6 in the Boden-Kieseritzky ends its line, and goes on
+ * in the Italian Game.
  */
 export function goesOnIn(
   { index, path }: GameGuides,
@@ -206,11 +207,11 @@ export function bookMovesAt(guides: GameGuides, ply: number): ReadonlyMap<Uci, B
 export const bookMoves = (guides: GameGuides, line: readonly Uci[]): BookLabels =>
   line.map((uci, n) => bookMovesAt(guides, n).get(uci));
 
-/** The lessons loaded of the guides at the position after `ply` moves but for `home`, the one whose opportunities the page lists; the same array while there are none. */
+/** The lessons loaded of the guides at the position after `ply` moves but for `home`, the one whose opportunities the page lists; the same array while there are none, as while an opening is picked. */
 export function lessonsBeside(guides: GameGuides, ply: number, home: string): readonly Lesson[] {
-  const { picking, guides: here } = guides.path.steps[ply];
-  if (picking) return NO_LESSONS;
-  const beside = here.flatMap((id) => (id === home ? [] : (guides.lessons[id] ?? [])));
+  const beside = guides.path.steps[ply].guides.flatMap((id) =>
+    id === home ? [] : (guides.lessons[id] ?? []),
+  );
   return beside.length ? beside : NO_LESSONS;
 }
 const NO_LESSONS: readonly Lesson[] = [];
@@ -259,17 +260,16 @@ export function leftGuidesAt(
   const { steps, side } = guides.path;
   const from = steps[ply - 1];
   if (!from || from.picking || keyTurn(from.key) !== side) return undefined;
-  const { opening } = steps[ply];
-  const title = opening !== undefined && guides.index?.[opening]?.title;
-  if (!title || !steps[ply].ends || from.opening === opening) return undefined;
+  const into = goesOnIn(guides, ply - 1, steps[ply].key);
+  if (!into || from.opening === steps[ply].opening) return undefined;
   if (bookMovesAt(guides, ply - 1).has(line[ply - 1])) return undefined;
   const recommended = guidesAt(guides, ply - 1).flatMap(({ title, positions }) => {
     const moves = (positions[from.key]?.moves ?? [])
       .filter(playsAsBook)
-      .map(({ uci }) => numberedLine([sanAt(from.key, uci)], ply));
+      .map(({ uci }) => numberedMove(sanAt(from.key, uci), ply));
     return moves.length ? [{ title, moves }] : [];
   });
-  return recommended.length ? { recommended, goesOnIn: title } : undefined;
+  return recommended.length ? { recommended, goesOnIn: into } : undefined;
 }
 
 /**

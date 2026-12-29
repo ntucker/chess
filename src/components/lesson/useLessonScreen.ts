@@ -47,9 +47,8 @@ import {
 import { cueGuide, rowLine, type OpportunityGuide } from '@/lesson/opportunityGuide';
 import {
   bandPlayers,
-  candidates,
+  candidatesAgainst,
   explorerBand,
-  guidesBand,
   isGuideRow,
   opponentBand,
   pathNames,
@@ -66,7 +65,7 @@ import {
 import { useListShares } from '@/lichess/useListShares';
 import { rowFamily } from '@/opportunity/families';
 import { MAIA_RATINGS } from '@/maia/ratings';
-import { estimatedSetup, playedGuides } from '@/opportunity/saved';
+import { estimatedSetup } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
@@ -76,16 +75,10 @@ import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import type { ProfileGames, ProfileId } from '@/profile/profile';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
-import {
-  getLessons,
-  getShared,
-  LessonIndexContext,
-  type LessonId,
-  useGuidesBeside,
-} from '@/resources/lesson';
+import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
 import { useProfile } from '@/resources/profiles';
-import { saveSetup, unsaveSetup, useSavedIn } from '@/resources/savedSetups';
+import { saveSetup, unsaveSetup, useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
 import {
   opportunityHref,
   opportunityName,
@@ -240,10 +233,10 @@ export function useLessonScreen({
   const { path: guidesPath } = loadedGuides;
   const [{ ply: shownPly }] = store;
   const savedIn = useSavedIn();
-  const shippedGuides = useGuidesBeside(
+  const { shipped: shippedGuides, played: guides } = useGuidesPlayed(
     loadedGuides,
     shownPly,
-    (lessonId) => savedIn(lessonId).length > 0,
+    savedIn,
   );
   // The lesson whose opportunities the page lists, also stepped back to where it is picked.
   const picked = homeLesson(shippedGuides, shownPly);
@@ -254,8 +247,6 @@ export function useLessonScreen({
   const led = latestOpening(guidesPath) as LessonId | undefined;
   // What the opportunities read: the lesson's file; before one is picked, the openings alone.
   const shipped = picked ?? shippedGuides.openings;
-  // The mistakes the learner's saved set-ups measured play as the lesson's own marks.
-  const guides = useMemo(() => playedGuides(shippedGuides, savedIn), [shippedGuides, savedIn]);
   const { auto, opponent, profile: whom } = useSettings();
   // Whom the learner plays against: the opportunities' numbers count their games where they have some.
   const person = useProfile(whom);
@@ -774,7 +765,7 @@ function useCueFacts(
     return {
       mistake: sanAt(cue.before, mistake),
       reply: sanAt(cue.key, reply),
-      share: candidates(cue.guides, cue.before, guidesBand(cue.guides, opponent)).find(
+      share: candidatesAgainst(opponent, cue.guides, cue.before).find(
         ({ move }) => move.uci === mistake,
       )?.share,
       person:

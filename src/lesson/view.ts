@@ -17,7 +17,7 @@ import { dropMove, keyTurn, sanAt, shownMove } from '@/game/replay';
 import { bandRatings } from '@/lichess/explorer';
 import type { Opponent } from '@/opponent/opponent';
 import type { LiveShares } from '@/opportunity/walk';
-import { gamesIn, type PlayedMove, playedAt } from '@/profile/moves';
+import { gamesIn, playedAt } from '@/profile/moves';
 import type { ProfileGames } from '@/profile/profile';
 
 import { type LinePlace, linePlace } from './cleanRun';
@@ -28,11 +28,10 @@ import { type BoardNote, boardNote, followedMoves, type Trap } from './mistakes'
 import { namedMoves, type Names, namesAny, nextMoves } from './named';
 import { isDrawn, playedLastElsewhere } from './otherOrder';
 import {
-  explorerBand,
   type Candidate,
-  candidates,
+  candidatesAgainst,
+  explorerBand,
   guideMove,
-  guidesBand,
   lineKeys,
   lineVariation,
   type VariationOf,
@@ -187,7 +186,7 @@ export function againstPerson(
   if (!played.length) return view;
   return {
     ...view,
-    candidates: listed(view.guides, view.key, opponent, played, level),
+    candidates: candidatesAgainst(opponent, view.guides, view.key, played, level),
     theirs: {
       name,
       games: gamesIn(played),
@@ -196,15 +195,6 @@ export function againstPerson(
     },
   };
 }
-
-/** The rows of `guides` at `key` in `opponent`'s band (`candidates`). */
-const listed = (
-  guides: readonly GuidePages[],
-  key: PositionKey,
-  opponent: Opponent,
-  theirs?: readonly PlayedMove[],
-  level?: LiveShares,
-) => candidates(guides, key, guidesBand(guides, opponent), theirs, level);
 
 /** The view of the guides alone; against a person, `againstPerson` adds theirs. */
 export function lessonView({
@@ -243,7 +233,7 @@ export function lessonView({
       lesson,
       keys.filter((_, n) => places[n]),
     ),
-    candidates: listed(guides[ply], key, opponent),
+    candidates: candidatesAgainst(opponent, guides[ply], key),
     notes,
     playedFrom,
     card: practiceCard(guided, ply, notes, playedFrom),

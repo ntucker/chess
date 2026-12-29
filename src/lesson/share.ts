@@ -87,6 +87,16 @@ export const personCount = ({ share, ofGames }: CountedShare): GameCount | undef
 /** Whether a person played a move in one game only, which they may not repeat. */
 export const playedOnce = (share: CountedShare) => personCount(share)?.games === 1;
 
+/** The games `band` counts of `entry`'s moves together. */
+export const listedGames = (
+  { moves }: { readonly moves: readonly (LessonMove | SetupMove)[] },
+  band: number,
+) => moves.reduce((sum, move) => sum + (moveGames(move, band) ?? 0), 0);
+
+/** The most played first, those without a share last; Array.sort is stable, so equal ones keep their order. */
+export const byShare = (a: { readonly share?: number }, b: { readonly share?: number }) =>
+  (b.share ?? -1) - (a.share ?? -1);
+
 /**
  * Each of `entry`'s moves' share in `band` (`moveShare`), by move: none
  * for a move without counts there, and for every move without a band.
@@ -100,7 +110,7 @@ export function bandShares<M extends LessonMove | SetupMove>(
   band: number | undefined,
 ): (move: M) => BandShare {
   if (band === undefined) return () => ({});
-  const listed = entry.moves.reduce((sum, move) => sum + (moveGames(move, band) ?? 0), 0);
+  const listed = listedGames(entry, band);
   const total = positionGames(entry, band);
   const thin = !entry.byPerson && thinBy(total);
   const counted = entry.byPerson && { ofGames: total };

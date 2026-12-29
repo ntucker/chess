@@ -31,7 +31,7 @@ import {
   type VariationId,
 } from './lesson';
 import { guideKnows, impliedEnds } from './impliedEnds';
-import { bandShare, bandShares, moveGames, positionGames } from './share';
+import { bandShare, bandShares, byShare, listedGames, moveGames, positionGames } from './share';
 
 /**
  * The guide's entry at `key` when it has moves there (the position is inside
@@ -62,11 +62,11 @@ export interface Candidate {
   readonly variation?: VariationId;
   /** The guide, by its lesson's id, that `move` and `variation` are from (`guideMoveAt`). None on a row that is no guide's. */
   readonly guide?: string;
-  /** Where the list groups the moves of several guides, the one whose name this row goes under (`byGuide`). */
+  /** Where the list groups the moves of several guides, the title of the one this row goes under (`byGuide`). */
   readonly under?: string;
   /**
-   * The guides a row names beside its move, by their lessons' ids: on the learner's turn those that
-   * all recommend it, on the opponent's those that list it where another guide there doesn't.
+   * The titles of the guides a row names beside its move: on the learner's turn those that all
+   * recommend it, on the opponent's those that list it where another guide there doesn't.
    */
   readonly named?: readonly string[];
   /**
@@ -177,11 +177,29 @@ export function candidates(
   if (!pos || !guides.length) return [];
   const having = guides.filter((guide) => entryWithMoves(guide, key));
   const lists = having.map((guide) => guideCandidates(guide, key, pos, band));
-  const rows = lists.length > 1 ? mergedRows(having, lists, key, band) : lists.flat();
-  if (pos.turn === guides[0].side) return lists.length > 1 ? byGuide(having, rows, key) : rows;
-  const replies = lists.length > 1 ? namedWhereSome(having, mostPlayed(rows), key) : rows;
-  return rareLast(theirs.length ? theirsFirst(pos, theirs, replies, level) : replies);
+  const learner = pos.turn === guides[0].side;
+  const arranged = learner ? byGuide : namedWhereSome;
+  const rows =
+    lists.length > 1 ? arranged(having, mergedRows(having, lists, key, band), key) : lists.flat();
+  if (learner) return rows;
+  return rareLast(theirs.length ? theirsFirst(pos, theirs, rows, level) : rows);
 }
+
+/** `candidates` of `guides` in the band that counts for `opponent` (`opponentBand`): every lesson counts the same ones. */
+export const candidatesAgainst = (
+  opponent: Opponent,
+  guides: readonly GuidePages[],
+  key: PositionKey,
+  theirs?: readonly PlayedMove[],
+  level?: LiveShares,
+): Candidate[] =>
+  candidates(
+    guides,
+    key,
+    guides.length ? opponentBand(guides[0], opponent) : undefined,
+    theirs,
+    level,
+  );
 
 /**
  * The rows of `lists`, those of each of the guides `having` moves at `key`, with
@@ -195,7 +213,9 @@ function mergedRows(
   band: number | undefined,
 ): Candidate[] {
   const played = having.map(({ positions }) =>
-    band === undefined ? 0 : listedGames(positions[key], band),
+    band === undefined
+      ? 0
+      : (positionGames(positions[key], band) ?? listedGames(positions[key], band)),
   );
   const mostFirst = having.map((_, n) => n).sort((a, b) => played[b] - played[a]);
   const rowOf = (n: number, uci: Uci) => lists[n].find(({ move }) => move.uci === uci);
@@ -206,15 +226,6 @@ function mergedRows(
     return { ...rowOf(having.indexOf(guide), uci)!, share, sharedBy };
   });
 }
-
-/** The games `entry` counts in `band`: those that reached it, or where that isn't measured those of its moves. */
-const listedGames = (entry: LessonPosition, band: number) =>
-  positionGames(entry, band) ??
-  entry.moves.reduce((sum, move) => sum + (moveGames(move, band) ?? 0), 0);
-
-/** `rows` with the most played first. Array.sort is stable, so equal shares keep their order. */
-const mostPlayed = (rows: readonly Candidate[]) =>
-  [...rows].sort((a, b) => (b.share ?? -1) - (a.share ?? -1));
 
 /**
  * The learner's `rows` at `key`, where the guides `having` moves are several, each move once: those
@@ -229,21 +240,23 @@ function byGuide(
   rows: readonly Candidate[],
   key: PositionKey,
 ): Candidate[] {
-  const recommending = (uci: Uci) =>
-    having.flatMap((guide) => {
-      const move = guideMove(guide, key, uci);
-      return move && playsAsBook(move) ? [guide.id] : [];
-    });
   const shared: Candidate[] = [];
-  const groups = having.map(({ id }) => ({ id, own: false, rows: [] as Candidate[] }));
+  const groups = having.map(({ id, title }) => ({
+    id,
+    title,
+    own: false,
+    rows: [] as Candidate[],
+  }));
   for (const row of rows) {
-    const named = recommending(row.move.uci);
+    const named = guideMovesOf(having, key, row.move.uci).flatMap(({ guide, move }) =>
+      playsAsBook(move) ? [guide.title] : [],
+    );
     if (named.length > 1) {
       shared.push({ ...row, named });
       continue;
     }
     const group = groups.find(({ id }) => id === row.guide)!;
-    group.rows.push({ ...row, under: group.id });
+    group.rows.push({ ...row, under: group.title });
     group.own ||= named.length > 0;
   }
   // Array.sort is stable, so ties stay in the guides' order.
@@ -253,15 +266,17 @@ function byGuide(
   return [...shared, ...groups.flatMap((group) => group.rows)];
 }
 
-/** The opponent's `rows` at `key`, each naming the guides that list it where not all of those `having` moves do. */
+/** The opponent's `rows` at `key`, the most played first, each naming the guides that list it where not all of those `having` moves do. */
 const namedWhereSome = (
   having: readonly GuidePages[],
   rows: readonly Candidate[],
   key: PositionKey,
 ): Candidate[] =>
-  rows.map((row) => {
-    const listing = having.filter((guide) => guideMove(guide, key, row.move.uci));
-    return listing.length < having.length ? { ...row, named: listing.map(({ id }) => id) } : row;
+  [...rows].sort(byShare).map((row) => {
+    const listing = guideMovesOf(having, key, row.move.uci);
+    return listing.length < having.length
+      ? { ...row, named: listing.map(({ guide }) => guide.title) }
+      : row;
   });
 
 /** A move players at the person's level choose at least this often is listed, whoever else plays it. */
@@ -353,7 +368,7 @@ function guideCandidates(
   const byRisk = riskOrder(entry);
   // Shares at one position share a denominator, so this is by count. Array.sort is stable, so
   // equal counts keep the file's order.
-  return rows.sort((a, b) => byRisk(a.move) - byRisk(b.move) || (b.share ?? -1) - (a.share ?? -1));
+  return rows.sort((a, b) => byRisk(a.move) - byRisk(b.move) || byShare(a, b));
 }
 
 /**
@@ -426,10 +441,21 @@ export const guideMove = (lesson: GuidePages, key: PositionKey, uci: Uci): Lesso
   lesson.positions[key]?.moves.find((move) => move.uci === uci);
 
 /** A guide's move, with that guide. */
-export interface GuideMoveOf {
-  readonly guide: GuidePages;
+export interface GuideMoveOf<Guide extends GuidePages = GuidePages> {
+  readonly guide: Guide;
   readonly move: LessonMove;
 }
+
+/** `uci` at `key` as each of `guides` that lists it has it. */
+export const guideMovesOf = <Guide extends GuidePages>(
+  guides: readonly Guide[],
+  key: PositionKey,
+  uci: Uci,
+): readonly GuideMoveOf<Guide>[] =>
+  guides.flatMap((guide) => {
+    const move = guideMove(guide, key, uci);
+    return move ? [{ guide, move }] : [];
+  });
 
 /**
  * `uci` at `key` as one of `guides` has it: the first that recommends it, else the first
@@ -440,10 +466,7 @@ export function guideMoveAt(
   key: PositionKey,
   uci: Uci,
 ): GuideMoveOf | undefined {
-  const listing = guides.flatMap((guide) => {
-    const move = guideMove(guide, key, uci);
-    return move ? [{ guide, move }] : [];
-  });
+  const listing = guideMovesOf(guides, key, uci);
   return (
     listing.find(({ move }) => playsAsBook(move)) ??
     listing.find(({ move }) => move.mistake) ??
@@ -524,10 +547,6 @@ export function opponentBand(
   if (!lesson.popularity) return undefined;
   return ratingBandIndex(lesson.popularity.ratingBands, describeOpponent(opponent).rating);
 }
-
-/** `opponentBand` of `guides`, those of one position: every lesson counts the same bands. */
-export const guidesBand = (guides: readonly GuidePages[], opponent: Opponent) =>
-  guides.length ? opponentBand(guides[0], opponent) : undefined;
 
 /**
  * Whose estimate stands in where too few of `band`'s games reach a position

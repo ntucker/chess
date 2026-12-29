@@ -157,7 +157,7 @@ describe('shipped lessons', () => {
       const picks = ofSide.flatMap(({ id }) =>
         LESSON_INDEX[id as LessonId].lines.map(({ moves }) => moves),
       );
-      const picking = pickingPositions(picks, lessonsHaving(ofSide));
+      const picking = pickingPositions(LESSON_INDEX, side, lessonsHaving(ofSide));
       const before = new Set(picks.flatMap((moves) => lineKeys(moves).slice(0, -1)));
       expect(ofSide.flatMap((lesson) => unindexedEnds(lesson, picking, before))).toEqual([]);
     },

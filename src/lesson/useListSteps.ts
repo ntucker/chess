@@ -174,15 +174,13 @@ function useOdds(
   );
   // Walk only once the deferred value catches up with the board: until then it is another position's.
   const ready = kept || shown === asked ? asked : undefined;
-  return useMemo(
-    () =>
-      ready
-        ? ready.sources.reduce(
-            (told, { lesson, band }) =>
-              withOdds(told, lessonOpportunities(lesson, band, ready.line).ahead),
-            steps,
-          )
-        : steps,
-    [ready, steps],
-  );
+  return useMemo(() => {
+    let told = steps;
+    for (const { lesson, band } of ready?.sources ?? []) {
+      // A lesson's walk is long, so none for odds that all are told.
+      if (![...told.values()].some((step) => isWayToTrap(step) && !step.odds)) break;
+      told = withOdds(told, lessonOpportunities(lesson, band, ready!.line).ahead);
+    }
+    return told;
+  }, [ready, steps]);
 }

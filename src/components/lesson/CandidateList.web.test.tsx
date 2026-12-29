@@ -90,7 +90,6 @@ const DEFAULTS: Parameters<typeof CandidateList>[0] = {
   onPoint: () => {},
   onTabOut: () => {},
   leadsAlways: () => false,
-  guideTitle: (id) => `The ${id} Guide`,
   density: 'comfortable',
 };
 
@@ -412,28 +411,22 @@ describe('CandidateList', () => {
 
     it('puts each guide over its own moves, at either density', () => {
       for (const density of ['comfortable', 'compact'] as const) {
-        const candidates = [under(NF3, 'evans'), under(E4, 'italian'), under(D4, 'italian')];
-        expect(order({ candidates }, density)).toEqual([
-          'The evans Guide',
-          'Nf3',
-          'The italian Guide',
-          'e4',
-          'd4',
-        ]);
+        const candidates = [under(NF3, 'Evans'), under(E4, 'Italian'), under(D4, 'Italian')];
+        expect(order({ candidates }, density)).toEqual(['Evans', 'Nf3', 'Italian', 'e4', 'd4']);
         // A move all of them play comes before any of their names, and one no guide has after its
         // own rule.
         const mixed = {
-          candidates: [NF3, under(E4, 'evans')],
+          candidates: [NF3, under(E4, 'Evans')],
           stepRows: [D4],
         };
-        expect(order(mixed, density)).toEqual(['Nf3', 'The evans Guide', 'e4', 'd4']);
+        expect(order(mixed, density)).toEqual(['Nf3', 'Evans', 'e4', 'd4']);
       }
     });
 
     it('names the guides of a move, beside it where one fits and else under it', () => {
       const candidates = [
-        { ...NF3, named: ['vienna'] },
-        { ...E4, named: ['evans', 'italian'] },
+        { ...NF3, named: ['Vienna'] },
+        { ...E4, named: ['Evans', 'Italian'] },
         D4,
       ];
       const lines = (density: Density) =>
@@ -444,18 +437,14 @@ describe('CandidateList', () => {
             return [beside.textContent, row.getAttribute('aria-label')];
           }),
         );
-      const both = 'The evans Guide, The italian Guide';
-      const labels = ['Nf3, The vienna Guide', `e4, ${both}`, 'd4'];
+      const both = 'Evans, Italian';
+      const labels = ['Nf3, Vienna', `e4, ${both}`, 'd4'];
       expect(lines('compact')).toEqual([
         ['Nf3', labels[0]],
         ['e4', labels[1]],
         ['d4', labels[2]],
       ]);
-      expect(lines('comfortable').map(([beside]) => beside)).toEqual([
-        'Nf3The vienna Guide',
-        'e4',
-        'd4',
-      ]);
+      expect(lines('comfortable').map(([beside]) => beside)).toEqual(['Nf3Vienna', 'e4', 'd4']);
     });
   });
 

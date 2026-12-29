@@ -231,18 +231,19 @@ const beforePicks = (picks: readonly (readonly Uci[])[]) =>
   new Set(picks.flatMap((line) => lineKeys(line).slice(0, -1)));
 
 /**
- * The positions where an opening of one side is picked: those on the lines that pick
- * its lessons (`picks`), before their last move, while more than one opening has moves
+ * The positions where an opening of `side` is picked: those on the lines that pick
+ * its lessons (`linesOf` its index), before their last move, while more than one opening has moves
  * there (`having`, from `lessonsHaving`); the start always. A lesson that branches from another
  * counts as that one, so the opening is picked once only they go on: after 1.e4 e5
  * 2.Nf3 Nc6 3.Bc4 the Italian is, though a later move picks its Evans Gambit.
  */
 export const pickingPositions = (
-  picks: readonly (readonly Uci[])[],
+  index: LessonIndex,
+  side: Color,
   having: ReadonlyMap<PositionKey, readonly Lesson[]>,
 ): ReadonlySet<PositionKey> =>
   new Set(
-    [...beforePicks(picks)].filter(
+    [...beforePicks(linesOf(index, side).map(({ line }) => line.moves))].filter(
       (key, n) =>
         n === 0 ||
         severalOpenings((having.get(key) ?? []).map(({ id, branchOf }) => branchOf ?? id)),
@@ -792,10 +793,15 @@ export const latestOpening = <Id extends string>(path: GuidePath<Id>) =>
   path.named ?? openingAt(path, path.steps.length - 1);
 
 /** The opening the page names after `ply` moves of `path` or, where one is picked there, the one the game's next moves pick. */
-export function openingFrom<Id extends string>(path: GuidePath<Id>, ply: number): Id | undefined {
-  let next = ply;
-  while (path.steps[next]?.picking) next++;
-  return next < path.steps.length ? openingAt(path, next) : undefined;
+const openingFrom = <Id extends string>(path: GuidePath<Id>, ply: number): Id | undefined => {
+  const picked = pickedFrom(path, ply);
+  return picked === undefined ? undefined : openingAt(path, picked);
+};
+
+/** The first ply from `ply` on where no opening is picked any more; none where `path` ends before. */
+export function pickedFrom({ steps }: GuidePath, ply: number): number | undefined {
+  const picked = steps.findIndex(({ picking }, n) => n >= ply && !picking);
+  return picked === -1 ? undefined : picked;
 }
 
 /**

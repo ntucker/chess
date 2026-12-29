@@ -92,10 +92,7 @@ export function shownReview({
       leftAt,
       book: bookBefore(game, view.ply),
       // The guide's move is the answer only where the learner left it.
-      guide:
-        left && leftAt !== undefined && view.ply - 1 === leftAt
-          ? guideAnswer(left, game.lines[leftAt])
-          : undefined,
+      guide: left && view.ply - 1 === leftAt ? guideAnswer(left, game.lines[leftAt]) : undefined,
       screen: view,
       answered: shown,
       tryAnalyses: tried.map((line) => finalOnly(searches.analysis(line))),

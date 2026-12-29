@@ -486,14 +486,20 @@ export const withSavedSetups = (lesson: Lesson, saved: readonly SavedSetup[]): L
   writeFinds(
     lesson,
     saved.flatMap((setup) => {
-      const { line, lines } = setup;
+      const { line } = setup;
       const key = savedKey(setup);
-      return lines.flatMap(({ uci, cost, answer }) =>
-        cost === undefined || answer === undefined || guideMove(lesson, key, uci)?.mistake
+      return answeredMistakes(setup).flatMap(({ uci, cost, answer }) =>
+        guideMove(lesson, key, uci)?.mistake
           ? []
           : [{ line, mistake: uci, replies: [answer], payoff: [], cost }],
       );
     }),
+  );
+
+/** The mistakes of `setup`'s position that were measured with an answer: those marked in a lesson. */
+const answeredMistakes = ({ lines }: SavedSetup) =>
+  lines.flatMap(({ uci, cost, answer }) =>
+    cost === undefined || answer === undefined ? [] : [{ uci, cost, answer }],
   );
 
 /** One source's saved set-ups best first (`rankBy`), by the score their three numbers multiply to (`findScore`), which nothing stores. */
@@ -597,10 +603,9 @@ const savedPlaces = (saved: readonly SavedSetup[]): SavedPlaces =>
   cached(placesFound, saved, '', () => {
     const moves = new Set<PositionKey>();
     const ends = new Set<PositionKey>();
-    for (const { line, lines } of saved)
-      for (const { uci, cost, answer } of lines) {
-        if (cost === undefined || answer === undefined) continue;
-        const keys = lineKeys([...line, uci, answer]);
+    for (const setup of saved)
+      for (const { uci, answer } of answeredMistakes(setup)) {
+        const keys = lineKeys([...setup.line, uci, answer]);
         ends.add(keys.pop()!);
         for (const key of keys) moves.add(key);
       }

@@ -1,3 +1,4 @@
+import { listed } from '@/words';
 import { type MoveQuality, percent } from '@/analysis/quality';
 import type { HeadlineProps, News } from '@/components/StatusHeadline';
 import { endingHeadline, resultVerdict, type Verdict } from '@/game/ending';
@@ -197,11 +198,11 @@ export function describeStatus(
  * Example: "The Vienna Gambit plays 3.f4. This goes on in Bishop's System."
  */
 function leftText({ recommended, goesOnIn }: LeftGuides): string {
-  const [first, ...others] = recommended.map(
-    ({ title, moves }, n) => `${title}${n === 0 ? ' plays' : ''} ${moves.join(' or ')}`,
+  const plays = recommended.map(
+    ({ title, moves }, n) =>
+      `${n ? 'the' : 'The'} ${title}${n ? '' : ' plays'} ${listed(moves, 'or')}`,
   );
-  const plays = [`The ${first}`, ...others.map((other) => `the ${other}`)].join(' and ');
-  return `${plays}. This goes on in ${goesOnIn}.`;
+  return `${listed(plays)}. This goes on in ${goesOnIn}.`;
 }
 
 /**
