@@ -20,14 +20,16 @@ import { PersonAction } from './PersonAction';
  * Trains the guesses at a person's moves on their games, at a press: how far
  * that is while it runs, then how many games it learned from, with a press to
  * tune it further once there are games it hasn't learned, and one to forget it.
+ * Without a person it is only the training that runs, whoever that is on.
  */
-export function TrainingLine({ person }: { readonly person: PersonProfile }) {
+export function TrainingLine({ person }: { readonly person: PersonProfile | undefined }) {
   const run = useTrainingRun();
   const isRunning = run?.percent !== undefined;
-  const isTheirs = !!run?.isOf(person);
+  const isTheirs = !!person && !!run?.isOf(person);
+  if (!person && !isRunning) return null;
   return (
     <View style={styles.lines}>
-      {isRunning && isTheirs ? null : (
+      {!person || (isRunning && isTheirs) ? null : (
         <Trained person={person} waitsFor={isRunning ? run.name : undefined} />
       )}
       {isRunning ? <Running name={run.name} percent={run.percent} /> : null}

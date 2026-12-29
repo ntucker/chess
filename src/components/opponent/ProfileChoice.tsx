@@ -163,34 +163,33 @@ export function ProfileChoice({ onHold, style }: Props) {
           onFound={add}
         />
       ) : person ? (
-        <>
-          <ProfileGamesLine
-            key={profileKey(person)}
-            person={person}
-            against={{
-              speed: chosen?.speed,
-              onChoosing: onHold,
-              onJoin: () => {
-                refocus.current = !hasMouse();
-                openSearch('account');
-              },
-              onSplit: () => {
-                const levels = person.accounts.map((account) => [
-                  profileKey(account),
-                  levelFor(account.site, profileRating(account.games)),
-                ]);
-                dispatch({ type: 'accountsSplit', id: person, levels: Object.fromEntries(levels) });
-              },
-            }}
-            onRemove={() => {
-              refocus.current = true;
-              // Their games go with them (`ProfileLoader`).
-              dispatch({ type: 'personRemoved', id: person });
-            }}
-          />
-          <TrainingLine person={person} />
-        </>
+        <ProfileGamesLine
+          key={profileKey(person)}
+          person={person}
+          against={{
+            speed: chosen?.speed,
+            onChoosing: onHold,
+            onJoin: () => {
+              refocus.current = !hasMouse();
+              openSearch('account');
+            },
+            onSplit: () => {
+              const levels = person.accounts.map((account) => [
+                profileKey(account),
+                levelFor(account.site, profileRating(account.games)),
+              ]);
+              dispatch({ type: 'accountsSplit', id: person, levels: Object.fromEntries(levels) });
+            },
+          }}
+          onRemove={() => {
+            refocus.current = true;
+            // Their games go with them, unless they are the learner's own too (`ProfileLoader`).
+            dispatch({ type: 'personRemoved', id: person });
+          }}
+        />
       ) : null}
+      {/* Shows the training that runs, to stop it, whoever is chosen or searched for. */}
+      <TrainingLine person={searching ? undefined : person} />
     </Stack>
   );
 }
