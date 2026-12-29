@@ -10,15 +10,16 @@ afterEach(() => localStorage.clear());
 const PEOPLE = storageKey('profile/');
 const lichess = (name: string) => ({ site: 'lichess', name }) as const;
 
-/** Keeps a person last played at `checked`, whose games take about `share` of the room there is for games. */
-const keep = (name: string, checked: number, share: number) => {
-  const opening = 'x'.repeat(ROOM_FOR_GAMES * share);
+/** Keeps a person last played at `checked`, whose `count` games take about `share` of the room there is for games. */
+const keep = (name: string, checked: number, share: number, count = 1) => {
+  const opening = 'x'.repeat((ROOM_FOR_GAMES * share) / count);
+  const game = { side: 'white', moves: ['e2e4'], movedIn: ['start'], opening } as const;
   localStorage.setItem(
     `${PEOPLE}lichess/${name}`,
     profileText({
       ...newProfile(lichess(name)),
       checked,
-      games: [{ at: 1, side: 'white', moves: ['e2e4'], movedIn: ['start'], opening }],
+      games: Array.from({ length: count }, (_, at) => ({ ...game, at })),
     }),
   );
 };
@@ -52,11 +53,12 @@ describe("the room for people's games", () => {
 
   it('leaves whoever made it able to load as many games again, and more', async () => {
     keep('anna', 2, 0.6);
-    keep('erik', 1, 0.6);
+    // More than were wanted, as a month of games brings.
+    keep('erik', 1, 0.6, GAMES_STEP + 100);
     await getProfile(lichess('new'));
     expect(kept()).toEqual(['anna']);
     expect(await wantMoreGames(lichess('erik'))).toEqual([
-      { ...newProfile(lichess('erik')), wanted: 2 * GAMES_STEP },
+      { ...newProfile(lichess('erik')), wanted: 2 * GAMES_STEP + 100 },
     ]);
   });
 

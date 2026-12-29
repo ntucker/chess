@@ -77,7 +77,7 @@ export const ROOM_FOR_GAMES = 4_000_000;
 /**
  * Saves `id`'s games as `text`, in the place of the games of whoever was
  * played longest ago when there is no room for both. They stay, with no games,
- * so as many as were wanted load again when they are next played or asked for.
+ * so as many load again when they are next played or asked for.
  */
 function keep(id: ProfileId, text: string) {
   const others = storedKeys(PROFILES)
@@ -94,13 +94,20 @@ function keep(id: ProfileId, text: string) {
       .sort((a, b) => (a.person?.checked ?? 0) - (b.person?.checked ?? 0));
     for (const { key, size, person } of oldestFirst) {
       if (over <= 0) break;
-      over -= size;
-      if (person) writeStorage(key, profileText({ ...newProfile(person), wanted: person.wanted }));
+      const emptied = person && profileText(withoutGames(person));
+      over -= size - (emptied?.length ?? 0);
+      if (emptied) writeStorage(key, emptied);
       else clearStorage(key);
     }
   }
   writeStorage(keyOf(id), text);
 }
+
+/** `person` with none of their games, wanting as many again: a page can bring more than were wanted. */
+const withoutGames = (person: ProfileGames): ProfileGames => ({
+  ...newProfile(person),
+  wanted: Math.max(person.wanted, person.games.length),
+});
 
 /** `work` on what is saved, for everyone in one turn, since one person's games may take another's place. */
 const changing = <T>(work: () => T) => inTurn(`${PROFILES} change`, async () => work());
@@ -137,7 +144,7 @@ export const wantMoreGames = new Endpoint(
       await update(
         id,
         (now) =>
-          // More than wanted before, where theirs made room (`keep`) and this tab still shows them.
+          // Counted on from what was wanted where their games made room (`withoutGames`), since this tab may still show them.
           now && {
             ...now,
             wanted: Math.min(Math.max(now.games.length, now.wanted) + GAMES_STEP, MOST_GAMES),
