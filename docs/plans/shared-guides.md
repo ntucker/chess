@@ -33,8 +33,9 @@ plan's:
   index's order. Each move is listed once. With one guide the list looks as it does now. So it does
   while an opening is being picked and no guide lists a move it doesn't recommend, and at the
   start, which goes on leaving such moves out (the Tennison's 1.Nf3).
-- **Opponent's turn.** One list, the most played first, since their replies are one set of shares.
-  A reply only some of the guides answer names them.
+- **Opponent's turn.** One list, the most played first, since their replies are one set of shares,
+  each from the guide that has the reply and counts the most games there. A reply only some of the
+  guides answer names them.
 - **Notes** of every guide show, each under its guide's name where more than one speaks. While an
   opening is being picked, only those of the move pointed at. A drawn note stays on its move, and
   another order leads it with "If 2…d5 came last:", as now.
@@ -45,8 +46,8 @@ plan's:
   says both: "The Vienna Gambit plays 3.f4. This goes on in Bishop's System." The opponent may play
   any reply that counts in at least one guide (`countedReplies` on that guide's own entry),
   steering to line ends not passed as now. Against a chosen person, their own counts apply once, to
-  the list grouped by move: a reply no guide has can still come, and one they never played shows
-  0%.
+  the list grouped by move: a reply no guide has can still come, and one they never played shows "0
+  of 9".
 - **Passed.** A clean run that reaches a guide's line end passes it, also where another guide goes
   on from there. A row is passed when every end below it is, in each guide that recommends the
   move, or on the opponent's turn answers it.
@@ -67,7 +68,10 @@ plan's:
 - **One shared file per side**: for each of its 41 positions, and the one picking position that
   only one guide has moves at (1.d4 d5 2.Nf3 Nf6), every guide's entry exactly as in its lesson,
   and the line ends below each of that guide's moves, so rows are marked and Practice steers
-  without loading the lesson. Merging happens on reading, in one place.
+  without loading the lesson. It also holds the drawn notes on the moves into those positions, each
+  with the position it is played from, which can be one only that guide has: the Bishop's System
+  draws 3.Nc3 after 1.e4 e5 2.Bc4 Nc6, and a game by 2.Nc3 Nc6 3.Bc4 shows it too. Merging happens
+  on reading, in one place.
 - **Reading.** One lookup answers for a position with what each guide says of it: from the lesson
   where it is loaded, which also holds the learner's saved set-ups, else from the shared file. The
   list, notes, move labels, review and Practice read it. Walks over a guide's own lines (clean
@@ -112,10 +116,10 @@ book label; the line ends where another guide goes on are still earned, the Albi
 ### Piece D: Moves grouped by guide
 
 The list, notes, review and Practice across guides, as in the mockup, with loading timed on
-Android. Tests: same rows, notes, marks and replies by any order; 1.Nf3 Nc6 2.e4 e5 3.Bc4 Bc5 lists
-the Italian; a steered clean run still reaches every line end it does now; opening rows are passed
-by the same line ends as now, which count more than steering reaches (the Ruy Lopez's after 2…f6);
-3.Bc4 leaves the Vienna.
+Android. Tests: same rows, notes, marks and replies by any order, before another guide loads too;
+1.Nf3 Nc6 2.e4 e5 3.Bc4 Bc5 lists the Italian; a steered clean run still reaches every line end it
+does now; opening rows are passed by the same line ends as now, which count more than steering
+reaches (the Ruy Lopez's after 2…f6); 3.Bc4 leaves the Vienna.
 
 ### Piece E: Opportunities and transpositions
 
