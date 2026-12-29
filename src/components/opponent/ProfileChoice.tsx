@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
 import { focusIn } from '@/components/focusIn';
-import { HEADER_BUTTON_SIZE, HeaderButton, iconToEdge } from '@/components/HeaderButton';
+import { HeaderButton, iconToEdge } from '@/components/HeaderButton';
 import { InnerScroll } from '@/components/InnerScroll';
 import { SiteMark } from '@/components/sites/SiteMark';
 import { Tip } from '@/components/Tip';
@@ -237,15 +237,16 @@ function Chip({
 
 /** A chip's height and border, and the space between two. */
 const CHIP = { height: 34, border: 1.5, gap: 8 };
-/** The search's icon. */
+/** The search's icon, and the height its button takes in the heading: the rest of a finger's room reaches past it. */
 const SEARCH_ICON = 18;
+const HEADING_HEIGHT = 28;
 
 const styles = StyleSheet.create({
   heading: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginVertical: touchOverlap(HEADER_BUTTON_SIZE.narrow),
+    marginVertical: touchOverlap(HEADING_HEIGHT),
     marginRight: iconToEdge(SEARCH_ICON),
   },
   title: { flexShrink: 1, minWidth: 0 },

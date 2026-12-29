@@ -4,7 +4,7 @@ import { type StyleProp, StyleSheet, type View, type ViewStyle } from 'react-nat
 
 import { narrowLength, narrowStyles } from '@/theme/narrow';
 import { useNarrowStyles } from '@/theme/Narrow';
-import { negated, touchPadding } from '@/theme/touch';
+import { TOUCH_TARGET, touchTarget } from '@/theme/touch';
 import { Icon, type IconName } from '@/components/Icon';
 
 type Props = Base &
@@ -78,8 +78,10 @@ export const HEADER_BUTTON_SIZE = narrowLength('header-button-size', 36);
  * The margin beside a button grown to a finger (`touchTarget`) that puts its
  * icon, `iconSize` wide, at the edge the text above and below it keeps to.
  */
-export const iconToEdge = (iconSize: number) =>
-  negated(touchPadding(iconSize, (HEADER_BUTTON_SIZE.wide - iconSize) / 2));
+export const iconToEdge = (iconSize: number): number =>
+  process.env.EXPO_OS === 'web'
+    ? (`calc((${iconSize}px - max(${touchTarget}, ${HEADER_BUTTON_SIZE.css})) / 2)` as unknown as number)
+    : (iconSize - TOUCH_TARGET) / 2;
 
 const STYLES = narrowStyles((px) => ({
   button: {
