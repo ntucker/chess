@@ -1305,12 +1305,12 @@ describe('useLessonScreen', () => {
         expect(mockFetch).toHaveBeenLastCalledWith(unsaveSetup, { lesson: 'slav', key: at });
         // Forgotten, it closes: the other save doesn't take its place.
         const others = { 'anti-london': saves['anti-london'] };
+        const lines = [{ uci: bf4, share: 1, cost: 0.3 }];
         for (const again of [true, false]) {
           mockSaved = others;
           await show(savedIn('slav', at));
           expect(shown().opportunities).toBeNull();
           // Another tab saves it again: the new save opens, not the one forgotten.
-          const lines = [{ uci: bf4, share: 1, cost: 0.3 }];
           mockSaved = { ...others, slav: [{ ...saves.slav[0], lines, measured: again }] };
           mockUseMeasure.mockClear();
           await show(savedIn('slav', at));
@@ -1318,6 +1318,9 @@ describe('useLessonScreen', () => {
           else expect(mockUseMeasure).toHaveBeenLastCalledWith(expect.objectContaining({ line }));
         }
         // Nor where another tab does while the game is in a lesson it doesn't lead to.
+        mockSaved = { ...others, slav: [{ ...saves.slav[0], lines }] };
+        await show(savedIn('slav', at));
+        expect(practicedUcis()).toEqual([bf4]);
         const replay = (...moves: typeof line) =>
           act(async () => {
             followed.at(-1)![1]({ type: 'goto', ply: 0 });

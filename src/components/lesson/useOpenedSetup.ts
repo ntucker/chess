@@ -75,7 +75,7 @@ export interface OpenedSetup {
  * a saved one's measure, once whole, is kept on the device (`keepMeasure`),
  * so it is measured once. One whose measure is outdated opens at once too, and
  * is measured again outside Practice, the new measure taking its place once
- * whole. One saved against a person the learner has removed since isn't
+ * whole, unless its lesson fails to load. One saved against a person the learner has removed since isn't
  * measured: it stays as saved. Practice plays its walk once its lines are
  * whole. None where the name is none of these: the list shows.
  */
@@ -95,8 +95,9 @@ export function useOpenedSetup({
   const at = opened === undefined ? undefined : readOpportunity(opened);
   const seed = useLearnersSetup({ id, shipped, at, board, practicing, found });
   const { home, loading } = useHome(shipped, seed && at);
-  // An old measure stays in Practice, where new lines would start the run again, no longer clean,
-  // and where its lesson fails to load: a new one couldn't be kept, so Practice would undo it.
+  // An old measure stays in Practice, where new lines would start the run again, no longer clean.
+  // It stays in Explore too where its lesson fails to load: a new one couldn't be kept, so Practice
+  // would show the old one again.
   const stays = !!seed?.measured && (practicing || !(home || loading));
   const measuring = !!seed && needsMeasure(seed) && !stays;
   const { setup, walked, whole, running, retry } = useSetupMeasure(
