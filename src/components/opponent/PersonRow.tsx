@@ -27,10 +27,10 @@ export function PersonRow({
         (hovered || pressed) && { backgroundColor: color.tones.neutral.subtle },
       ]}
     >
-      <Text role="body" numberOfLines={1} style={styles.name}>
+      <Text role="body" style={styles.name}>
         {name}
       </Text>
-      <Text role="caption" tone="secondary" numberOfLines={1}>
+      <Text role="caption" tone="secondary">
         {about}
       </Text>
     </Pressable>
@@ -45,6 +45,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 2,
     paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: 12,
   },
   name: { fontWeight: '600' },

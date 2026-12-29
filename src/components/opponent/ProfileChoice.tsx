@@ -1,11 +1,12 @@
 import { useController, useDLE } from '@data-client/react';
 import { a11yState, Pressable, Spinner, Stack, Text, useTheme } from '@reactive/silk-native';
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
-import { ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
 import { focusIn } from '@/components/focusIn';
 import { HeaderButton } from '@/components/HeaderButton';
+import { InnerScroll } from '@/components/InnerScroll';
 import { LookupFailure } from '@/components/sites/SiteAnswer';
 import { SiteMark } from '@/components/sites/SiteMark';
 import { InfoMark, Tip } from '@/components/Tip';
@@ -101,7 +102,7 @@ export function ProfileChoice({ onSearch, style }: Props) {
           />
         </Tip>
       </View>
-      <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={styles.peopleBox}>
+      <InnerScroll style={styles.peopleBox}>
         <View
           ref={chips}
           accessibilityRole="radiogroup"
@@ -122,7 +123,7 @@ export function ProfileChoice({ onSearch, style }: Props) {
             </Chip>
           ))}
         </View>
-      </ScrollView>
+      </InnerScroll>
       {searching ? (
         <ProfileSearch
           // The people followed are there to pick, and a phone's keyboard would cover them.

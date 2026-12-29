@@ -1,8 +1,9 @@
 import { useSuspense } from '@data-client/react';
 import { Stack, Text } from '@reactive/silk-native';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { LichessAccount } from '@/accounts/accounts';
+import { InnerScroll } from '@/components/InnerScroll';
 import { Reason, SiteAnswer } from '@/components/sites/SiteAnswer';
 import { SiteMark } from '@/components/sites/SiteMark';
 import { useLichessSignIn } from '@/lichess/useLichessSignIn';
@@ -65,12 +66,7 @@ function Players({
           You follow
         </Text>
       </View>
-      <ScrollView
-        nestedScrollEnabled
-        keyboardShouldPersistTaps="handled"
-        accessibilityLabel="Players you follow on lichess"
-        style={styles.players}
-      >
+      <InnerScroll accessibilityLabel="Players you follow on lichess" style={styles.players}>
         {matching.slice(0, SHOWN).map(({ name, rating }) => {
           const about = rating ? String(rating) : `No ${listed(PROFILE_SPEEDS, 'or')} rating`;
           return (
@@ -84,7 +80,7 @@ function Players({
           );
         })}
         {more > 0 ? <Reason text={`${more} more: type part of a name.`} /> : null}
-      </ScrollView>
+      </InnerScroll>
     </Stack>
   );
 }
