@@ -37,7 +37,7 @@ const ALL_ESTIMATED = d5Reply(
   ...[NF6, D5, E5].map((reply) => ({ ...reply, sharedBy: maia.source })),
 );
 
-/** A list of the guide's alone, whose case sets what it's about. */
+/** What every case leaves out unless it's about it: a list of the guide's rows alone. */
 const LIST = {
   stepRows: [],
   rare: [],
@@ -45,7 +45,6 @@ const LIST = {
   steps: undefined,
   shareTip: 'guide',
   theirs: undefined,
-  opportunities: new Set<string>(),
 };
 
 describe('rowShares', () => {
@@ -201,23 +200,45 @@ describe('rowShares', () => {
   });
 });
 
-describe('live shares of a mistake', () => {
-  const live: LiveShares = { ...maia, shares: { g8f6: 0.6, d7d5: 0.2 }, mistakesMade: 0.75 };
-  const sharesOf = (shown: LiveShares, ...opportunities: string[]) =>
-    rowShares({
-      ...LIST,
-      candidates: [nf6, d5],
-      live: shown,
-      opportunities: new Set(opportunities),
-    }).rows.map(({ share }) => share);
+describe("a mistake's share", () => {
+  /** Its trap counts d5 at three quarters of Maia's share. */
+  const trap = (cost?: number, sharedBy: SharedReply['sharedBy'] = maia.source) =>
+    new Map<string, TrapStep>([
+      [
+        'd7d5',
+        {
+          kind: 'reply',
+          among: [
+            { ...NF6, share: 0.6, sharedBy },
+            { ...D5, share: 0.15, sharedBy },
+          ],
+          cost,
+          mates: false,
+          best: false,
+        },
+      ],
+    ]);
+  const live: LiveShares = { ...maia, shares: { g8f6: 0.6, d7d5: 0.2 } };
+  const sharesOf = (list: Partial<Parameters<typeof rowShares>[0]>) =>
+    rowShares({ ...LIST, candidates: [nf6, d5], ...list }).rows.map(({ share }) => share);
 
-  it("shows the part of Maia's share its players make, on the opportunity's row alone", () => {
-    expect(sharesOf(live, 'd7d5')).toEqual([0.6, 0.2 * 0.75]);
-    expect(sharesOf(live)).toEqual([0.6, 0.2]);
+  it('is what its trap counts, by the same estimate as the live shares', () => {
+    expect(sharesOf({ live, steps: trap(0.3) })).toEqual([0.6, 0.15]);
+    expect(sharesOf({ live, steps: trap() })).toEqual([0.6, 0.2]);
   });
 
-  it("leaves lichess's counts as they are", () => {
-    expect(sharesOf({ shares: live.shares, source: lichess.source }, 'd7d5')).toEqual([0.6, 0.2]);
+  it("is what its trap counts beside the guide's own estimates", () => {
+    const candidates = [estimated(nf6, 0.6), estimated(d5, 0.2)];
+    expect(sharesOf({ candidates, steps: trap(0.3) })).toEqual([0.6, 0.15]);
+  });
+
+  it('stays as asked for where its trap counts by another source', () => {
+    expect(sharesOf({ live: { ...live, source: lichess.source }, steps: trap(0.3) })).toEqual([
+      0.6, 0.2,
+    ]);
+    expect(sharesOf({ live, steps: trap(0.3, { from: 'maia', rating: 1700 }) })).toEqual([
+      0.6, 0.2,
+    ]);
   });
 });
 

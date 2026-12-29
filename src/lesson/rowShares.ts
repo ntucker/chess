@@ -6,7 +6,7 @@
  * though two guides' may be of different days.
  */
 import { chanceText, shareText } from '@/analysis/quality';
-import { sourceShares } from '@/opportunity/saved';
+import { sourceId, sourceShares } from '@/opportunity/saved';
 import type { LiveShares } from '@/opportunity/walk';
 import { type Guess, isTheirOwn, type SimilarPlay } from '@/profile/habits';
 import { gameNoun } from '@/profile/person';
@@ -14,7 +14,7 @@ import { plural } from '@/words';
 
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
-import type { SharedReply } from './opportunityGuide';
+import { isCountedMistake, type SharedReply, type TrapStep } from './opportunityGuide';
 import { type Candidate, isLessonCount, type LevelShare, liveShare, ownShare } from './select';
 import { type CountedShare, gameCountText, theirGamesText } from './share';
 import type { TheirGames, TheirGuesses } from './view';
@@ -44,8 +44,8 @@ interface SharedRow extends CountedShare {
 /**
  * The rows a list shows (`shownRows`), each with its share, and the one source
  * of them all, which the list's heading names (`headingTip`): `live`, the
- * shares asked for, once they are in, a mistake's (`opportunities`) as the
- * finder counts it; until then the guide's (`guideShares`).
+ * shares asked for, once they are in; until then the guide's (`guideShares`);
+ * a mistake's as its trap counts it (`mistakeShare`).
  * `shareTip` says whose games a share counts that names no other source
  * (`sharedBy`). Where the person played against has games from the position
  * (`theirs`), every row says in how many of them they played its move, a lone
@@ -57,10 +57,9 @@ export function rowShares({
   steps,
   shareTip,
   theirs,
-  opportunities,
   ...list
 }: Parameters<typeof shownRows>[0] &
-  Pick<ListProps, 'steps' | 'shareTip' | 'theirs' | 'opportunities'> & {
+  Pick<ListProps, 'steps' | 'shareTip' | 'theirs'> & {
     readonly live?: LiveShares;
   }): {
   readonly rows: readonly SharedRow[];
@@ -72,9 +71,12 @@ export function rowShares({
   }
   // The list's candidates, whose shares are of the games at the position.
   const guided = list.candidates.length + (list.rareShown ? list.rare.length : 0);
-  const shares: Shares = live
-    ? rows.map(({ move }) => liveShare(move.uci, live, opportunities.has(move.uci)))
+  const asked: Shares = live
+    ? rows.map(({ move }) => liveShare(move.uci, live))
     : guideShares(rows, steps, guided);
+  const shares = asked.map(
+    (shown, n) => mistakeShare(rows[n], steps?.get(rows[n].move.uci), shown) ?? shown,
+  );
   const first = shares.findIndex((shown) => shown !== undefined);
   const source = shares[first]?.sharedBy;
   const headingTip = first < 0 ? undefined : source ? sourceShares(source) : shareTip;
@@ -115,6 +117,19 @@ function guideShares(rows: readonly Candidate[], steps: ListProps['steps'], guid
     (most, shares) => (coversMore(shares, most) ? shares : most),
     offered(own) ? own : rows.map(() => undefined),
   );
+}
+
+/**
+ * The share `row`'s trap counts its mistake at (`step`), where the same source
+ * gave the one `shown`: the finder counts only part of Maia's share of a
+ * mistake (`Replies.mistakesMade`), and the row says the number its guide does.
+ */
+function mistakeShare(row: Candidate, step: TrapStep | undefined, shown: Shares[number]) {
+  if (!shown?.sharedBy || !isCountedMistake(step)) return undefined;
+  const counted = replyShare(row, step.among);
+  return counted?.sharedBy && sourceId(counted.sharedBy) === sourceId(shown.sharedBy)
+    ? counted
+    : undefined;
 }
 
 /** Whether `shares` give more rows one than `most`, or as many that make up more of the games. */

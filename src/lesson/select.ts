@@ -390,20 +390,9 @@ export const isLessonCount = (share: Pick<Candidate, 'sharedBy'> | undefined) =>
 export const ownShare = ({ share, sharedBy }: Candidate): LevelShare | undefined =>
   share === undefined ? undefined : { share, sharedBy };
 
-/**
- * How often `uci` is played by `live`, the shares asked for at a position: a
- * move missing wasn't played, 0. A known `mistake` counts at the part of the
- * share that `live.mistakesMade` says, as the finder counts it.
- */
-export function liveShare(
-  uci: Uci,
-  live: LiveShares | undefined,
-  mistake = false,
-): LevelShare | undefined {
-  if (!live) return undefined;
-  const { shares, mistakesMade = 1, source } = live;
-  return { share: (shares[uci] ?? 0) * (mistake ? mistakesMade : 1), sharedBy: source };
-}
+/** How often `uci` is played by `live`, the shares asked for at a position: a move missing wasn't played, 0. */
+export const liveShare = (uci: Uci, live: LiveShares | undefined): LevelShare | undefined =>
+  live && { share: live.shares[uci] ?? 0, sharedBy: live.source };
 
 /**
  * Each move's place by risk where a position offers a choice of book moves

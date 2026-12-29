@@ -185,7 +185,6 @@ export function CandidateList({
     steps,
     shareTip,
     theirs,
-    opportunities,
   });
   // Every row keeps room for a share once one has one, so the columns line up.
   const shareSlot = !!theirs || rows.some(({ share }) => share !== undefined);

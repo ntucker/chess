@@ -127,7 +127,6 @@ describe('useLichessShares', () => {
     await render();
     expect(shown.at(-1)).toEqual({
       shares: { a7a6: 0.7, h7h6: 0.3 },
-      mistakesMade: 0.75,
       source: { from: 'maia', rating: 1500 },
     });
     // The 1400–1599 band's network.
@@ -172,11 +171,7 @@ describe('useLichessShares', () => {
       ctrl.setResponse(getMaiaShares, key, { ...key, shares: { a7a6: 1 } });
     });
     await render();
-    expect(shown.at(-1)).toEqual({
-      shares: { a7a6: 1 },
-      mistakesMade: 0.75,
-      source: { from: 'maia', rating: 1500 },
-    });
+    expect(shown.at(-1)).toEqual({ shares: { a7a6: 1 }, source: { from: 'maia', rating: 1500 } });
     expect(asked).toEqual([]);
     expect(mockShares).not.toHaveBeenCalled();
   });

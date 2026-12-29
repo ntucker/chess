@@ -3,7 +3,6 @@ import { Query } from '@data-client/rest';
 
 import { useInFront } from '@/context/inFront';
 import type { PositionKey } from '@/lesson/lesson';
-import { mistakesMade } from '@/maia/ratings';
 import {
   type LiveShares,
   maiaReplies,
@@ -77,7 +76,6 @@ export const queryMaiaShares = new Query(
 
 const maiaLive = ({ shares, rating }: MaiaEstimate): LiveShares => ({
   shares,
-  mistakesMade: mistakesMade(rating),
   source: { from: 'maia', rating },
 });
 
