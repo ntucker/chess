@@ -1,5 +1,5 @@
 // Maia's network, one position at a time: the tower and the policy head.
-// scripts/build-maia-workers.mjs builds it alone into assets/maia/network.wasm, which
+// scripts/build-maia-workers.mjs builds it alone into src/maia/network.wasm, which
 // src/maia/network.ts drives, and as part of gradient.c.
 //
 // In C for WebAssembly's 128-bit vectors, which JavaScript has no access to:

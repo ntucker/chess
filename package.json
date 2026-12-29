@@ -131,7 +131,7 @@
           "/node_modules/@react-native/babel-preset/"
         ],
         "transform": {
-          "\\.(css|bin|txt|wasm)$": "jest-expo/src/preset/assetFileTransformer.js"
+          "\\.(css|bin|txt)$": "jest-expo/src/preset/assetFileTransformer.js"
         }
       }
     ]

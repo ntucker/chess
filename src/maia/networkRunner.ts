@@ -1,0 +1,60 @@
+import { loadOnce } from './loadOnce';
+import type { PositionReading } from './maia';
+import type { MaiaRequest, MaiaResponse } from './maia.worker';
+import type { NetworkSource } from './models';
+
+/** One worker that runs Maia's networks (maia.worker.ts), wherever it is. */
+export interface NetworkRunner {
+  /** What `network` makes of the position after `line`. It is sent the network's file once. */
+  read(network: NetworkSource, line: readonly string[]): Promise<PositionReading>;
+  /** Hands over what the worker answers. */
+  answered(response: MaiaResponse): void;
+  /** The worker is gone: everything asked of it, now or later, fails with `error`. */
+  stop(error: Error): void;
+}
+
+interface Pending {
+  resolve(reading?: PositionReading): void;
+  reject(error: Error): void;
+}
+
+/** Counted across workers, so that a late answer of one can't be taken for another's. */
+let nextId = 0;
+
+/** A worker's runner, which sends it requests through `post`. */
+export function networkRunner(post: (request: MaiaRequest) => void): NetworkRunner {
+  const pending = new Map<number, Pending>();
+  let stopped: Error | undefined;
+  const ask = (send: (id: number) => void) =>
+    new Promise<PositionReading | undefined>((resolve, reject) => {
+      if (stopped) return reject(stopped);
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      send(id);
+    });
+  const load = loadOnce(
+    async ({ id: network, read }: NetworkSource) => {
+      const file = await read();
+      await ask((id) => post({ id, network, file }));
+    },
+    ({ id }) => id,
+  );
+  return {
+    async read(network, line) {
+      await load(network);
+      const reading = await ask((id) => post({ id, network: network.id, line }));
+      return reading!;
+    },
+    answered(response) {
+      const request = pending.get(response.id);
+      pending.delete(response.id);
+      if ('error' in response) request?.reject(new Error(response.error));
+      else request?.resolve(response.reading);
+    },
+    stop(error) {
+      stopped = error;
+      for (const request of pending.values()) request.reject(error);
+      pending.clear();
+    },
+  };
+}

@@ -7,11 +7,11 @@
 //   yarn maia-workers --check    fails while one of them is older than its source
 //                                (tune.test.ts)
 //
-// - scripts/maia/network.c becomes assets/maia/network.wasm, and gradient.c,
+// - scripts/maia/network.c becomes src/maia/network.wasm, and gradient.c,
 //   which includes it, src/maia/tuning/gradient.wasm.
-// - A worker, with all it imports, becomes one script in assets/maia/, since
-//   Android's web view has to be sent it as text (NetworkView.tsx,
-//   startTuner.ts); .txt, so that Metro ships it as an asset.
+// - A worker, with all it imports, its WebAssembly too, becomes one script in
+//   assets/maia/, since Android's web view has to be sent it as text
+//   (scriptWorker.ts); .txt, so that Metro ships it as an asset.
 import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -24,7 +24,7 @@ import { build } from 'esbuild';
 const CLANG = '18.1';
 const NETWORK = {
   from: 'scripts/maia/network.c',
-  to: 'assets/maia/network.wasm',
+  to: 'src/maia/network.wasm',
   exports: ['forward', 'weightsAt', 'weightCount', 'planesAt', 'topAt', 'headAt', 'scoresAt'],
 };
 const GRADIENT = {
@@ -33,7 +33,15 @@ const GRADIENT = {
   exports: ['learn', 'weightsAt', 'gradientAt', 'weightCount', 'planesAt', 'slotsAt'],
 };
 
-const FLAGS = ['--target=wasm32', '-O3', '-msimd128', '-ffast-math', '-nostdlib', '-Wall'];
+const FLAGS = [
+  '--target=wasm32',
+  '-O3',
+  '-msimd128',
+  '-ffast-math',
+  '-nostdlib',
+  '-Wall',
+  '-Wl,--no-entry',
+];
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -52,12 +60,7 @@ function buildWasm(target) {
     throw new Error(`Needs clang ${CLANG}; clang says: ${version.split('\n')[0]}`);
   execFileSync(
     'clang',
-    [
-      ...FLAGS,
-      '-Wl,--no-entry',
-      ...exports.map((name) => `-Wl,--export=${name}`),
-      ...['-o', to, from],
-    ],
+    [...FLAGS, ...exports.map((name) => `-Wl,--export=${name}`), ...['-o', to, from]],
     { cwd: root, stdio: 'inherit' },
   );
   // A custom section: its kind (0), its length, its name's length, its name, its bytes.

@@ -13,7 +13,7 @@ import { POLICY_SLOTS, policySlot } from './policy';
 import REFERENCE from './reference-moves.json';
 
 const asset = (name: string) => readFileSync(join(__dirname, '../../assets/maia', name));
-const compiled = new WebAssembly.Module(asset('network.wasm'));
+const compiled = new WebAssembly.Module(readFileSync(join(__dirname, 'network.wasm')));
 const load = (rating: number) => startNetwork(compiled, asset(`maia-${rating}.bin`));
 const networks = new Map([1100, 1900].map((rating) => [rating, load(rating)]));
 const maia1100 = networks.get(1100)!;

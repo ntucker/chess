@@ -1,24 +1,23 @@
 import { useSyncExternalStore } from 'react';
 
-import { encodeBase64 } from '@/files/base64';
-
-import { loadOnce } from './loadOnce';
 import type { PositionReading } from './maia';
+import type { MaiaRequest, MaiaResponse } from './maia.worker';
 import type { NetworkSource } from './models';
-import type { NetworkViewRef, SentReading } from './NetworkView';
+import { type NetworkRunner, networkRunner } from './networkRunner';
 
-/** A position asked about and not answered yet. */
-interface Request {
-  readonly network: NetworkSource;
-  readonly line: readonly string[];
-  resolve(reading: PositionReading): void;
-  reject(error: Error): void;
-}
-const waiting = new Map<number, Request>();
-let nextId = 0;
+/** The runner of the web view that runs now; none does while `NetworkHost` starts one. */
+let runner: NetworkRunner | undefined;
+/** Who waits for the next. */
+const waiting: { resolve(runner: NetworkRunner): void; reject(error: Error): void }[] = [];
 
-/** Asks the web view that runs now about a request; none runs while `NetworkHost` starts one. */
-let send: ((id: number, request: Request) => void) | undefined;
+const nextRunner = () =>
+  new Promise<NetworkRunner>((resolve, reject) => {
+    if (runner) resolve(runner);
+    else waiting.push({ resolve, reject });
+  });
+
+/** Why a web view's requests fail when it goes, for `runNetwork` to ask the next one. */
+const GONE = new Error('The web view went');
 
 let needed = false;
 const listeners = new Set<() => void>();
@@ -42,59 +41,45 @@ export const useNetworksNeeded = (): boolean =>
  * starting position), worked out in `NetworkHost`'s web view, off every thread
  * the app draws with. The web needs no host (runNetwork.web.ts).
  */
-export const runNetwork = (
+export async function runNetwork(
   network: NetworkSource,
   line: readonly string[],
-): Promise<PositionReading> =>
-  new Promise((resolve, reject) => {
-    const id = nextId++;
-    const request = { network, line, resolve, reject };
-    waiting.set(id, request);
-    send?.(id, request);
-    if (needed) return;
+): Promise<PositionReading> {
+  if (!needed) {
     needed = true;
     for (const listener of listeners) listener();
-  });
-
-/** Takes a request off the list, unless an earlier answer to it has. */
-function settle(id: number): Request | undefined {
-  const request = waiting.get(id);
-  waiting.delete(id);
-  return request;
+  }
+  for (;;) {
+    const asked = await nextRunner();
+    try {
+      return await asked.read(network, line);
+    } catch (error) {
+      if (error !== GONE) throw error;
+    }
+  }
 }
 
 /** How `NetworkHost` tells what its web view does. */
 export const networkEvents = {
-  /** `view` is ready: it's asked everything that waits, and what comes. */
-  started(view: NetworkViewRef) {
-    const load = loadOnce(
-      async ({ id, read }: NetworkSource) => view.load(id, encodeBase64(await read())),
-      ({ id }) => id,
-    );
-    const ask = (id: number, { network, line }: Request) =>
-      load(network).then(
-        () => {
-          // The next web view asks for itself.
-          if (send === ask) view.read(id, network.id, line);
-        },
-        (error: Error) => settle(id)?.reject(error),
-      );
-    send = ask;
-    waiting.forEach((request, id) => ask(id, request));
+  /** A web view's page is ready for requests through `post`; it may be the same one's, loaded again. */
+  started(post: (request: MaiaRequest) => void) {
+    runner?.stop(GONE);
+    const started = (runner = networkRunner(post));
+    for (const { resolve } of waiting.splice(0)) resolve(started);
   },
-  read(id: number, { fingerprint, ...reading }: SentReading) {
-    settle(id)?.resolve({ ...reading, fingerprint: Float32Array.from(fingerprint) });
-  },
-  unread(id: number, message: string) {
-    settle(id)?.reject(new Error(message));
+  answered(response: MaiaResponse) {
+    runner?.answered(response);
   },
   /** The web view went: what it was asked waits for the next one. */
   gone() {
-    send = undefined;
+    runner?.stop(GONE);
+    runner = undefined;
   },
-  /** What runs the networks failed, as it may in the next web view too: every request fails. */
+  /** The worker failed, as it may in the next web view too: every request fails. */
   failed(message: string) {
-    send = undefined;
-    for (const id of [...waiting.keys()]) settle(id)?.reject(new Error(message));
+    const error = new Error(message);
+    runner?.stop(error);
+    runner = undefined;
+    for (const { reject } of waiting.splice(0)) reject(error);
   },
 };

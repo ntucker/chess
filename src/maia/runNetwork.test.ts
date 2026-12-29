@@ -1,61 +1,86 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
-import type { NetworkViewRef } from './NetworkView';
+import type { PositionReading } from './maia';
+import type { MaiaRequest } from './maia.worker';
 import type { NetworkSource } from './models';
 import { networkEvents, runNetwork } from './runNetwork';
 
-const network = (id: string): NetworkSource => ({
-  id,
-  read: async () => Uint8Array.from([1, 2]).buffer,
-});
-const view = () => ({
-  load: jest.fn<NetworkViewRef['load']>(),
-  read: jest.fn<NetworkViewRef['read']>(),
-});
-const READING = { move: 'e2e4', shares: { e2e4: 1 }, fingerprint: [1, -2] };
-/** Lets a network's file be read. */
+const FILE = new ArrayBuffer(2);
+const network = (id: string): NetworkSource => ({ id, read: async () => FILE });
+const READING: PositionReading = {
+  move: 'e2e4',
+  shares: { e2e4: 1 },
+  fingerprint: Float32Array.from([1, -2]),
+};
+
+/** A web view that keeps what it's asked, and answers when told to. */
+function page() {
+  const asked: MaiaRequest[] = [];
+  return { asked, post: (request: MaiaRequest) => void asked.push(request) };
+}
+type Answer = { readonly reading?: PositionReading } | { readonly error: string };
+const answer = ({ id }: MaiaRequest, what: Answer) => networkEvents.answered({ id, ...what });
+/** Lets what was answered or read be taken in. */
 const settled = () => new Promise((resolve) => setTimeout(resolve));
 
 afterEach(() => networkEvents.failed('The test ended'));
 
 describe('runNetwork', () => {
   it('waits for the web view, sends it each network once, and gives its answers', async () => {
-    const page = view();
+    const { asked, post } = page();
     const first = runNetwork(network('a'), []);
-    networkEvents.started(page);
+    networkEvents.started(post);
     const second = runNetwork(network('a'), ['e2e4']);
     await settled();
-    expect(page.load.mock.calls).toEqual([['a', 'AQI=']]);
-    const [[firstId], [secondId]] = page.read.mock.calls;
-    expect(page.read.mock.calls).toEqual([
-      [firstId, 'a', []],
-      [secondId, 'a', ['e2e4']],
-    ]);
-    networkEvents.unread(secondId, 'Illegal move');
-    networkEvents.read(firstId, READING);
-    await expect(first).resolves.toEqual({ ...READING, fingerprint: Float32Array.from([1, -2]) });
+    expect(asked).toEqual([{ id: expect.any(Number), network: 'a', file: FILE }]);
+    answer(asked[0], {});
+    await settled();
+    const [, one, two] = asked;
+    expect([one, two]).toMatchObject([{ line: [] }, { line: ['e2e4'] }]);
+    answer(two, { error: 'Illegal move' });
+    answer(one, { reading: READING });
+    await expect(first).resolves.toBe(READING);
     await expect(second).rejects.toThrow('Illegal move');
   });
 
   it('asks the next web view when Android stopped the one it asked', async () => {
-    const [stopped, next] = [view(), view()];
-    networkEvents.started(stopped);
+    const [stopped, next] = [page(), page()];
+    networkEvents.started(stopped.post);
     const reading = runNetwork(network('a'), []);
     await settled();
     networkEvents.gone();
-    networkEvents.started(next);
     await settled();
-    expect(next.load).toHaveBeenCalledTimes(1);
-    networkEvents.read(next.read.mock.calls[0][0], READING);
-    await expect(reading).resolves.toMatchObject({ move: 'e2e4' });
+    networkEvents.started(next.post);
+    await settled();
+    answer(next.asked[0], {});
+    await settled();
+    answer(next.asked[1], { reading: READING });
+    await expect(reading).resolves.toBe(READING);
   });
 
-  it('fails what waits when the worker fails, and a network whose file is gone', async () => {
-    const waiting = runNetwork(network('a'), []);
+  it('fails what waits when the worker fails', async () => {
+    const early = runNetwork(network('a'), []);
     networkEvents.failed('No WebAssembly');
-    await expect(waiting).rejects.toThrow('No WebAssembly');
-    networkEvents.started(view());
-    const gone = { id: 'gone', read: () => Promise.reject(new Error('No such file')) };
-    await expect(runNetwork(gone, [])).rejects.toThrow('No such file');
+    await expect(early).rejects.toThrow('No WebAssembly');
+    networkEvents.started(page().post);
+    const asked = runNetwork(network('a'), []);
+    await settled();
+    networkEvents.failed('Crashed');
+    await expect(asked).rejects.toThrow('Crashed');
+  });
+
+  it('tries a network again that did not load', async () => {
+    const { asked, post } = page();
+    networkEvents.started(post);
+    const read = jest.fn(network('a').read).mockRejectedValueOnce(new Error('No such file'));
+    await expect(runNetwork({ id: 'a', read }, [])).rejects.toThrow('No such file');
+    const damaged = runNetwork({ id: 'a', read }, []);
+    await settled();
+    answer(asked[0], { error: 'Not a network' });
+    await expect(damaged).rejects.toThrow('Not a network');
+    void runNetwork({ id: 'a', read }, []).catch(() => {});
+    await settled();
+    expect(asked).toHaveLength(2);
+    expect(read).toHaveBeenCalledTimes(3);
   });
 });

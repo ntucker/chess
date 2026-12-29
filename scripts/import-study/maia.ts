@@ -18,7 +18,7 @@ import { maiaReplies, type SourceReplies } from '@/opportunity/walk';
 import { cpuTurns } from './cpuGate';
 import { ROOT } from './paths';
 
-const NETWORK_WASM = join(ROOT, 'assets/maia/network.wasm');
+const NETWORK_WASM = join(ROOT, 'src/maia/network.wasm');
 const networkFile = (rating: MaiaRating) => join(ROOT, `assets/maia/maia-${rating}.bin`);
 
 /** Maia `rating`'s shares (`moveShares`) after a line of UCI moves from the starting position. */

@@ -12,7 +12,7 @@ import { type GradientNetwork, startGradient } from './gradient';
 import { tune } from './tune';
 
 const ROOT = join(__dirname, '../../..');
-const NETWORK = new WebAssembly.Module(readFileSync(join(ROOT, 'assets/maia/network.wasm')));
+const NETWORK = new WebAssembly.Module(readFileSync(join(ROOT, 'src/maia/network.wasm')));
 const MAIA = readFileSync(join(ROOT, 'assets/maia/maia-1500.bin'));
 
 /** What the network in `file` expects after `line`. */
