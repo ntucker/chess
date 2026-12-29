@@ -5,16 +5,9 @@
 import { parseUci } from 'chessops/util';
 
 import { INACCURACY_LOSS, listedLoss, type MoveLoss, moveLoss } from '@/analysis/quality';
-import {
-  type Analysis,
-  type AnalysisLine,
-  finalOnly,
-  scoreFor,
-  sketchOnly,
-} from '@/evaluation/evaluation';
+import { type Analysis, type AnalysisLine, finalOnly, scoreFor } from '@/evaluation/evaluation';
 import type { Uci } from '@/lesson/lesson';
 import { isSacrifice } from '@/review/exchange';
-import { SACRIFICES_DEPTH } from '@/stockfish/sacrifices';
 
 import type { SetupContext } from './setupSearches';
 import { legalChild, type Node } from './walk';
@@ -23,36 +16,41 @@ import { legalChild, type Node } from './walk';
 export interface Candidate {
   readonly uci: Uci;
   readonly cost: number;
+  /** A sacrifice no other search named (`Node.pastSacrifice`). */
+  readonly pastSacrifice?: boolean;
 }
 
 /**
  * The candidates at `node`, once it is sketched: of Stockfish's top
- * `ourMoves`, the best and those worth trying (`worthTrying`), and of the
- * best sacrifices (`bestSacrifices`), those worth trying.
+ * `ourMoves`, the best and those worth trying (`worthTrying`), and of
+ * `others` and the best sacrifices (`bestSacrifices`), those worth trying.
  */
-export const ourCandidates = (node: Node, context: SetupContext): Candidate[] =>
-  candidatesAmong(node, [], context);
+export function ourCandidates(
+  node: Node,
+  context: SetupContext,
+  others: readonly Uci[] = [],
+): Candidate[] {
+  const analysis = context.sketch(node);
+  if (!analysis) return [];
+  const added = bestSacrifices(node, context).filter((uci) => !others.includes(uci));
+  const pastSacrifice = true;
+  return [
+    ...topCandidates(node, analysis, context),
+    ...otherCandidates(node, analysis, others, context),
+    ...otherCandidates({ ...node, pastSacrifice }, analysis, added, context).map((candidate) => ({
+      ...candidate,
+      pastSacrifice,
+    })),
+  ];
+}
 
 /**
  * The candidates at `board`, where the finder opens: `ourCandidates`, and the
  * other moves named there (`otherMoves`) that are worth trying.
  */
-export function boardCandidates(board: Node, context: SetupContext): Candidate[] {
-  // Asked first, so Patricia searches beside Stockfish.
-  const others = otherMoves(board, context);
-  return candidatesAmong(board, others, context);
-}
-
-/** The candidates at `node`, once it is sketched: among Stockfish's top moves, the best sacrifices there and `others`. */
-function candidatesAmong(node: Node, others: readonly Uci[], context: SetupContext): Candidate[] {
-  const analysis = context.sketch(node);
-  if (!analysis) return [];
-  const tried = new Set([...others, ...bestSacrifices(node, context)]);
-  return [
-    ...topCandidates(node, analysis, context),
-    ...otherCandidates(node, analysis, [...tried], context),
-  ];
-}
+export const boardCandidates = (board: Node, context: SetupContext): Candidate[] =>
+  // The others are asked for first, so Patricia searches beside Stockfish.
+  ourCandidates(board, context, otherMoves(board, context));
 
 function topCandidates(node: Node, analysis: Analysis, context: SetupContext): Candidate[] {
   return topMoves(analysis, context).flatMap((uci, rank) =>
@@ -93,7 +91,7 @@ function patriciaMoves(board: Node, { answers, limits, ask }: SetupContext): Uci
  */
 function bestSacrifices(node: Node, { answers, limits, side, ask }: SetupContext): Uci[] {
   if (!limits.sacrifices || !answers.sacrifices) return [];
-  const found = sketchOnly(answers.sacrifices(node, limits.sacrifices), SACRIFICES_DEPTH);
+  const found = finalOnly(answers.sacrifices(node, limits.sacrifices));
   if (!found) ask('sacrifices', node, limits.sacrifices);
   return movesOf(
     found?.lines.filter(({ evaluation }) => scoreFor(evaluation, side) >= limits.gambitFloor),

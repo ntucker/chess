@@ -249,16 +249,17 @@ describe('AnalysisManager', () => {
     controller.subscribe(getAnalysisBehind, search, line);
     await waitForSearch(sent, line.join(' '));
     expect(sent).toContain('setoption name MultiPV value 2');
-    expect(sent.at(-1)).toMatch(/ searchmoves .*f3e5/);
+    expect(sent.at(-1)).toMatch(/ depth 10 searchmoves .*f3e5/);
     ['f3e5', 'f3g5'].forEach((move, i) =>
       engine.receive(`info depth 10 multipv ${i + 1} score cp ${-90 - i} nodes 9000 pv ${move}`),
     );
+    engine.receive('bestmove f3e5');
     const found = controller.get(
       PositionAnalysis,
       analysisKey(search, line),
       controller.getState(),
     );
-    expect(found?.lines.map(({ uci }) => uci)).toEqual(['f3e5', 'f3g5']);
+    expect(found).toMatchObject({ final: true, lines: [{ uci: 'f3e5' }, { uci: 'f3g5' }] });
     expect(stored(line.join(' '))).toBeUndefined();
     controller.unsubscribe(getAnalysisBehind, search, line);
     // The starting position has none.

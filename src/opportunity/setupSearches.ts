@@ -26,14 +26,19 @@ export interface SetupContext extends Context {
  * One run's searches. Its budget counts the positions sketched, in the order
  * the steps first read them. The run is cut at the first one past it: from
  * there it asks for nothing, so a cut run ends as soon as what it asked for
- * arrives.
+ * arrives. The positions past an added sacrifice (`Node.pastSacrifice`) have a
+ * budget of their own, as large, so trying sacrifices takes more searches but
+ * never costs the run a position it sketched without them; past that budget
+ * they alone are left out, and the rest goes on.
  */
 export class SetupSearches {
   readonly context: SetupContext;
   private readonly requests: readonly Request[];
   private readonly sketched = new Set<PositionKey>();
+  private readonly sketchedPastSacrifices = new Set<PositionKey>();
   private budget: number;
   private stopped = false;
+  private leftOut = false;
 
   constructor({ side, answers, limits }: Omit<Context, 'ask'>) {
     const { requests, ask } = requestLog();
@@ -50,7 +55,7 @@ export class SetupSearches {
     this.context = {
       ...context,
       sketch: (node, ranks = node.pos.turn === side ? limits.ourMoves : undefined) => {
-        if (!this.affords(node.key)) return undefined;
+        if (!this.affords(node)) return undefined;
         const analysis = sketchOnly(answers.analysis(node, ranks));
         if (!analysis) context.ask('sketch', node, ranks);
         return analysis;
@@ -60,10 +65,11 @@ export class SetupSearches {
 
   /**
    * What the run asked for, once its last step has read what it needs: every
-   * answer it lacks, each once, in the order it asked, and whether it was cut.
+   * answer it lacks, each once, in the order it asked, and whether a budget
+   * held any position back.
    */
   asked(): { readonly requests: readonly Request[]; readonly cut: boolean } {
-    return { requests: this.requests, cut: this.cut };
+    return { requests: this.requests, cut: this.stopped || this.leftOut };
   }
 
   /** Whether the run has stopped at its budget, with positions left to search: any step can cut it. */
@@ -72,22 +78,25 @@ export class SetupSearches {
   }
 
   /**
-   * Grows the budget to the board's `candidates`: each first move past
-   * `ourMoves` adds a first move's share of it.
+   * Grows the budgets to the board's `candidates`, added sacrifices aside:
+   * each first move past `ourMoves` adds a first move's share.
    */
   growFor(candidates: number) {
     const { sketches, ourMoves } = this.context.limits;
     this.budget = sketches * Math.max(1, candidates / Math.max(1, ourMoves));
   }
 
-  /** Counts the position `key` in the budget, unless it is counted already; the first it has no room for cuts the run. */
-  private affords(key: PositionKey) {
-    if (this.sketched.has(key)) return true;
-    if (this.sketched.size >= this.budget) {
-      this.stopped = true;
+  /** Counts the position in its budget, unless it is counted already; the first the main one has no room for cuts the run. */
+  private affords({ key, pastSacrifice }: Node) {
+    if (this.sketched.has(key) || this.sketchedPastSacrifices.has(key)) return true;
+    if (this.stopped) return false;
+    const counted = pastSacrifice ? this.sketchedPastSacrifices : this.sketched;
+    if (counted.size >= this.budget) {
+      if (pastSacrifice) this.leftOut = true;
+      else this.stopped = true;
       return false;
     }
-    this.sketched.add(key);
+    counted.add(key);
     return true;
   }
 }

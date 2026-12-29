@@ -122,8 +122,8 @@ export interface Answers {
   patricia?(spot: Spot, ranks: number): Analysis | undefined;
   /**
    * Stockfish's analysis of the position's piece sacrifices alone, ranking
-   * the best `ranks`: the deepest the host has. No line where there are none.
-   * A walk asks a host without it for none.
+   * the best `ranks`: the deepest the host has. No line where there are none
+   * (`sacrificesOnly`). A walk asks a host without it for none.
    */
   sacrifices?(spot: Spot, ranks: number): Analysis | undefined;
   /**
@@ -140,9 +140,8 @@ export interface Answers {
  * An answer the finder needs: a position's replies, Stockfish's sketch (a
  * search that reached `SKETCH_DEPTH`, `src/evaluation/evaluation.ts`) or full
  * search (a final analysis), Patricia's final analysis, or Stockfish's of
- * the sacrifices alone, as deep as `SACRIFICES_DEPTH`
- * (`src/stockfish/sacrifices.ts`); a search ranking at least `ranks` moves
- * where it says (`Answers.analysis`).
+ * the sacrifices alone; a search ranking at least `ranks` moves where it says
+ * (`Answers.analysis`).
  */
 export interface Request {
   readonly kind: 'replies' | 'estimate' | 'sketch' | 'full' | 'patricia' | 'sacrifices';
@@ -158,6 +157,8 @@ export const isRepliesRequest = (kind: Request['kind']): kind is 'replies' | 'es
 export interface Node extends Spot {
   readonly pos: Chess;
   readonly reach: number;
+  /** The walk came to it through a sacrifice that only `Limits.sacrifices` made a candidate, or tries one there. */
+  readonly pastSacrifice?: boolean;
 }
 
 /** The requests a run makes, each once: `ask` adds one unless it was asked already. */
@@ -219,7 +220,13 @@ function child(node: Node, uci: Uci, reach: number): Node | undefined {
   if (!move || !node.pos.isLegal(move)) return undefined;
   const pos = node.pos.clone();
   pos.play(move);
-  return { pos, key: positionKey(pos), line: [...node.line, uci], reach };
+  return {
+    pos,
+    key: positionKey(pos),
+    line: [...node.line, uci],
+    reach,
+    pastSacrifice: node.pastSacrifice,
+  };
 }
 
 /**
@@ -415,10 +422,11 @@ export class Walk implements Iterable<Node> {
   /**
    * Plays the punishing side's `uci` at `node` and walks on from it, `guided`
    * where it is the guide's move (`Move.guided`). The position it returns is
-   * walked only while the walk `holds` it.
+   * walked only while the walk `holds` it, and is `pastSacrifice` where the
+   * move is one (`Node.pastSacrifice`) or `node` was.
    */
-  play(node: Node, uci: Uci, guided: boolean): Node {
-    const next = legalChild(node, uci, node.reach);
+  play(node: Node, uci: Uci, guided: boolean, pastSacrifice = node.pastSacrifice): Node {
+    const next = legalChild({ ...node, pastSacrifice }, uci, node.reach);
     this.take(node, next, { share: 1, guided, chosen: true }, this.gamesAt(node.key), true);
     return next;
   }

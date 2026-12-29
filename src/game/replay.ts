@@ -326,13 +326,10 @@ export function lastPosition(line: readonly string[]): Position {
  * How many moves are legal in the position after `line`, as an engine counts
  * them: a pawn's promotion is four moves, one for each piece.
  */
-export const legalMoveCount = (line: readonly string[]) => legalMoves(lastPlayed(line)).length;
-
-/** The position after `line`, to work its moves out from; `lastPosition` is the board's. */
-export function lastPlayed(line: readonly string[]): Chess {
+export function legalMoveCount(line: readonly string[]): number {
   let last: Chess | undefined;
   for (const { pos } of playLine(line)) last = pos;
-  return last!;
+  return legalMoves(last!).length;
 }
 
 /**

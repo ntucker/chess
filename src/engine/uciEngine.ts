@@ -97,6 +97,13 @@ export interface WatchOptions {
    */
   readonly nodes?: number;
   /**
+   * The depth its search ends at, where that comes before its `nodes`: a
+   * separate search of the same position too, for a look that needs no more.
+   * The app's engines tell no depth before `FIRST_FORWARDED_DEPTH`
+   * (`src/engine/uci.ts`), so one that ends sooner fails.
+   */
+  readonly depth?: number;
+  /**
    * How many moves its search ranks, instead of the connected engine's
    * budget: a separate search of the same position too, as with the set-up
    * finder's, which ranks more of the side it plays for (`Limits.boardMoves`).
@@ -106,18 +113,22 @@ export interface WatchOptions {
    * The only moves its search looks at (UCI's `searchmoves`), ranking every
    * one of them unless `ranks` says how many: a separate search of the same
    * position too. Each must be legal there, since the engine skips one that
-   * isn't and the search then never prints a whole depth.
+   * isn't and the search then never prints a whole depth. Where there are
+   * none, the watcher is told so without a search, a final analysis with no
+   * line: the engine would look at every move.
    */
   readonly only?: readonly string[];
 }
 
 /** A position someone is watching, at one search size. */
 interface Wanted {
-  /** Its place in `wanted`: its moves, and its `nodes`, `ranks` and `only` if it has its own. */
+  /** Its place in `wanted`: its moves, and its `nodes`, `depth`, `ranks` and `only` if it has its own. */
   readonly key: string;
   readonly line: readonly string[];
   /** How many positions its search visits, if not the engine's budget (`WatchOptions.nodes`). */
   readonly nodes?: number;
+  /** The depth its search ends at, if it has one (`WatchOptions.depth`). */
+  readonly depth?: number;
   /** How many moves its search ranks, if not the engine's budget (`WatchOptions.ranks`). */
   readonly ranks?: number;
   /** The only moves its search looks at, if not all (`WatchOptions.only`). */
@@ -165,6 +176,20 @@ const analysisLine =
     ...(move && { uci: move }),
     evaluation: evaluationFromScore(score, line.length),
   });
+
+/**
+ * Tells `watcher` that a search of no moves found none, once the caller has
+ * the function this returns, which stops it.
+ */
+function tellNone(watcher: Watcher): () => void {
+  let watching = true;
+  queueMicrotask(() => {
+    if (watching) watcher.update({ lines: [], depth: 0, final: true });
+  });
+  return () => {
+    watching = false;
+  };
+}
 
 /**
  * One UCI engine as the app sees it: the host that runs it attaches it, and
@@ -268,13 +293,14 @@ export function createUciEngine(
   }
 
   function watch(line: readonly string[], watcher: Watcher, options?: WatchOptions): () => void {
-    const nodes = options?.nodes;
-    const only = options?.only;
+    const { nodes, depth, only } = options ?? {};
+    if (only && !only.length) return tellNone(watcher);
     // Unless told how many, it ranks every one of the moves alone, so each has a line to be judged by.
     const ranks = options?.ranks ?? only?.length;
     const key = [
       line.join(' '),
       ...(nodes === undefined ? [] : [`@${nodes}`]),
+      ...(depth === undefined ? [] : [`d${depth}`]),
       ...(ranks === undefined ? [] : [`x${ranks}`]),
       ...(only === undefined ? [] : ['only', ...only]),
     ].join(' ');
@@ -283,6 +309,7 @@ export function createUciEngine(
       key,
       line,
       nodes,
+      depth,
       ranks,
       only,
       watchers: new Set(),
@@ -373,7 +400,7 @@ export function createUciEngine(
     // lines whatever came before it.
     connected.send('ucinewgame');
     connected.send(positionCommand(next.line));
-    connected.send(goCommand(running.nodes, next.only));
+    connected.send(goCommand(running.nodes, next.only, next.depth));
     awaitAnswer(connected);
   }
 

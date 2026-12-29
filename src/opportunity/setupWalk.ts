@@ -67,9 +67,9 @@ export function walkSetups(
     if (node.pos.turn === context.side) {
       const board = node === walk.opening;
       const candidates = (board ? boardCandidates : ourCandidates)(node, context);
-      if (board) searches.growFor(candidates.length);
-      for (const { uci, cost } of candidates) {
-        enter(entered, { from: node, to: walk.play(node, uci, false), uci, cost });
+      if (board) searches.growFor(candidates.filter(({ pastSacrifice }) => !pastSacrifice).length);
+      for (const { uci, cost, pastSacrifice } of candidates) {
+        enter(entered, { from: node, to: walk.play(node, uci, false, pastSacrifice), uci, cost });
       }
       continue;
     }

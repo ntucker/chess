@@ -3,7 +3,6 @@ import { describe, expect, it } from '@jest/globals';
 import { type Analysis, SKETCH_DEPTH } from '@/evaluation/evaluation';
 import { keyTurn, lineSans, sanToUci } from '@/game/replay';
 import type { SetupEnds } from '@/lesson/lesson';
-import { SACRIFICES_DEPTH } from '@/stockfish/sacrifices';
 
 import type { OurTurn, TheirTurn } from './lines';
 import { at, emptyEstimate, type Lines, search, START } from './opportunity.fixture';
@@ -1035,10 +1034,7 @@ describe('the best sacrifices as candidates', () => {
       answers: from,
       limits: { sacrifices },
     });
-  const names = (score: number, depth = SACRIFICES_DEPTH): Analysis => ({
-    ...search(OURS, [['Bc5', score]]),
-    depth,
-  });
+  const names = (score: number, final = true) => search(OURS, [['Bc5', score]], final);
 
   it("tries one Stockfish's top moves leave out, past the board too, judged by a sketch after it", () => {
     expect(estimate(answers(search(OURS, [], true))).setups).toEqual([]);
@@ -1049,14 +1045,45 @@ describe('the best sacrifices as candidates', () => {
     expect(setups[0].entering).toBe(0);
   });
 
-  it('asks for them only where its side moves, once that position is sketched, and waits for their depth', () => {
+  it('asks for them only where its side moves, once that position is sketched, and waits for the search to be final', () => {
     const asked = (from: Answers) =>
       estimate(from).requests.filter(({ kind }) => kind === 'sacrifices');
     const request = { kind: 'sacrifices', spot, ranks: 2 };
     expect(asked(answers())).toEqual([request]);
-    expect(asked(answers(names(0.65, SACRIFICES_DEPTH - 1)))).toEqual([request]);
+    expect(asked(answers(names(0.65, false)))).toEqual([request]);
     expect(asked({ ...answers(), analysis: () => undefined })).toEqual([]);
     expect(estimate(answers(), 0).requests).toEqual([]);
+  });
+
+  it('takes nothing from the budget of the rest, and as much again at most', () => {
+    const run = (sacrifices: number, sketches: number, found: Analysis) => {
+      const read = { usual: new Set<string>(), past: new Set<string>() };
+      const from = answers(found);
+      const past = at(`${OURS} Bc5`).line;
+      const result = estimateSetups({
+        start: START,
+        line: at(OPENING).line,
+        side: 'black',
+        answers: {
+          ...from,
+          analysis: (asked) => {
+            const isPast = past.every((uci, ply) => asked.line[ply] === uci);
+            read[isPast ? 'past' : 'usual'].add(asked.key);
+            return from.analysis(asked);
+          },
+        },
+        limits: { sacrifices, sketches },
+      });
+      return { ...result, read };
+    };
+    for (const sketches of [1, 2, 3, 4, 5, 6, 8]) {
+      const without = run(0, sketches, names(0.65));
+      const tried = run(2, sketches, names(0.65));
+      expect(tried.read.usual).toEqual(without.read.usual);
+      expect(tried.read.past.size).toBeLessThanOrEqual(sketches);
+      const lines = tried.setups.map(({ line }) => line);
+      for (const { line } of without.setups) expect(lines).toContainEqual(line);
+    }
   });
 
   it('sketches none that gives away too much', () => {

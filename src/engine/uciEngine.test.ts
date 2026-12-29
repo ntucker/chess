@@ -199,6 +199,36 @@ describe('the engine lifecycle', () => {
     expect(one.told()).toContainEqual([10, ['a7a6'], true]);
   });
 
+  it('answers a watch of no moves with no line, without a search, unless it is stopped first', async () => {
+    const { print, sent } = scripted();
+    print('uciok');
+    await decided();
+    const before = sent.length;
+    const none = watch(['e2e4'], { only: [] });
+    expect(none.told()).toEqual([]);
+    await decided();
+    expect(none.told()).toEqual([[0, [], true]]);
+    const stopped = watch(['e2e4'], { only: [] });
+    stopped.release();
+    await decided();
+    expect(stopped.told()).toEqual([]);
+    expect(sent.length).toBe(before);
+  });
+
+  it('ends a search at the depth a watch sets, apart from the search of the position', async () => {
+    const { print, depth, sent } = scripted();
+    print('uciok');
+    const usual = watch(['e2e4']);
+    const short = watch(['e2e4'], { depth: 10 });
+    await decided();
+    expect(sent.at(-1)).toBe('go nodes 2000000 depth 10');
+    depth(10, 9_000, REPLIES);
+    print('bestmove e7e5');
+    expect(short.told()).toContainEqual([10, REPLIES, true]);
+    expect(usual.told()).toEqual([]);
+    expect(sent.at(-1)).toBe('go nodes 2000000');
+  });
+
   it('ranks only the legal moves where fewer than three are', async () => {
     const { print, depth } = scripted();
     print('uciok');

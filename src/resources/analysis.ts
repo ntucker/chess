@@ -30,7 +30,7 @@ import { maiaEvaluation } from '@/maia/engine';
 import { JUDGE_RATING } from '@/maia/maia';
 import { CANDIDATE_NODES, patricia } from '@/patricia/engine';
 import { liteStockfish, MOVES_NODES } from '@/stockfish/engine';
-import { watchSacrifices } from '@/stockfish/sacrifices';
+import { sacrificesOnly } from '@/stockfish/sacrifices';
 
 /**
  * The engines whose analyses the store keeps: those that judge positions
@@ -68,9 +68,8 @@ interface RankedSearch {
  * ranking the best `ranks`: the set-up finder's, which tries them as
  * candidates (`Limits.sacrifices`). It names no move where there are none.
  */
-interface SacrificeSearch {
+interface SacrificeSearch extends RankedSearch {
   readonly engine: 'stockfish';
-  readonly ranks: number;
   readonly among: 'sacrifices';
 }
 
@@ -189,9 +188,7 @@ function watchAnalysis(
   const { engine, among, ...own } = searchParts(search);
   const asked = { ...options, ...own };
   if (among)
-    return watchSacrifices(line, watcher, (only) =>
-      liteStockfish.watch(line, watcher, { ...asked, only }),
-    );
+    return liteStockfish.watch(line, watcher, { ...options, ...sacrificesOnly(line, own.ranks!) });
   const { result } = lastPosition(line);
   if (engine === 'stockfish' && (!result || own.only))
     return liteStockfish.watch(line, watcher, own.only ? { ...asked, nodes: MOVES_NODES } : asked);
