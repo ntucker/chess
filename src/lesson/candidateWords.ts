@@ -36,29 +36,27 @@ export interface Leads {
 }
 
 /**
- * `lesson`'s words for its list at `view`'s position, which `line` (its
- * moves) reaches, for the `learner`: "Your" means theirs, so a review judged
- * by the other side's lesson names its candidates by colour. `picking`: the
- * moves there pick the opening (`isPicking`).
+ * `lesson`'s words for its list at `view`'s position, for the `learner`: "Your"
+ * means theirs, so a review judged by the other side's lesson names its
+ * candidates by colour. `picking`: the moves there pick the opening
+ * (`PathStep.picking`).
  */
 export function candidateWords<Id extends string>({
   lesson,
   index,
   view,
-  line,
   learner,
   picking,
 }: {
   readonly lesson: Lesson;
   readonly index: LessonIndex<Id>;
   readonly view: LessonView;
-  readonly line: readonly Uci[];
   readonly learner: Color;
   readonly picking: boolean;
 }): CandidateWords<Id> {
   const rivalMoves = !picking ? 'likely replies' : view.ply ? 'next move' : 'first move';
   const openings = (uci: Uci): Id[] =>
-    picking ? lessonsAfter(index, lesson.side, [...line, uci]) : [];
+    picking ? lessonsAfter(index, lesson.side, view.key, uci) : [];
   const within = view.variation.at(-1);
   // While picking, the header names no line, so a caption keeps its groups.
   const shortName = (variation: VariationId) =>

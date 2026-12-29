@@ -10,7 +10,8 @@ import type { Analysis, FinalAnalysis } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { GuideList } from '@/lesson/guideList';
 import type { Lesson, LessonMove } from '@/lesson/lesson';
-import { keyAfter, SAMPLE, throughout, uciLine, withMoves } from '@/lesson/lesson.fixture';
+import { guideAlone } from '@/lesson/guides';
+import { keyAfter, SAMPLE, uciLine, withMoves } from '@/lesson/lesson.fixture';
 import { startsWith } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
 import type { Candidate } from '@/lesson/select';
@@ -112,7 +113,7 @@ function review(
       moves: LINE,
       learner,
       practice,
-      guides: throughout(lesson),
+      guides: lesson && guideAlone(lesson, LINE),
       studied: () => true,
       screen: at,
       searches,
@@ -518,6 +519,7 @@ describe('ReviewPanel against the guide', () => {
     rare: [],
     engineBest: undefined,
     main: candidates[0],
+    book: new Map(),
     verdicts: undefined,
     opportunities: new Set(),
     steps: undefined,

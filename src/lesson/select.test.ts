@@ -22,7 +22,6 @@ import {
 import { BC5 } from './opportunityGuide.fixture';
 import {
   bookLabel,
-  bookMovesAt,
   candidates,
   captionName,
   engineCandidates,
@@ -398,17 +397,6 @@ describe('bookLabel', () => {
   it("labels an opened opportunity's move the book doesn't play as the opportunity's", () => {
     expect(bookLabel({ uci: 'e2e4', guided: true })).toBe('opportunity');
     expect(bookLabel({ uci: 'e2e4' })).toBeUndefined();
-  });
-});
-
-describe('bookMovesAt', () => {
-  it("lists a position's book moves with their labels, an opportunity's as its own", () => {
-    const key = keyAfter('e4');
-    expect(bookMovesAt(SAMPLE, key)).toEqual(new Map([['c7c6', 'book']]));
-    const found = withMoves(SAMPLE, key, (moves) =>
-      moves.map((move) => ({ ...move, found: move.book })),
-    );
-    expect(bookMovesAt(found, key)).toEqual(new Map([['c7c6', 'opportunity']]));
   });
 });
 

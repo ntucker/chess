@@ -371,16 +371,6 @@ export function personPlaysFrom(lesson: Lesson, key: PositionKey): boolean {
   );
 }
 
-/** The guide's book moves at `key`, each with its `bookLabel`. */
-export function bookMovesAt(lesson: Lesson, key: PositionKey): ReadonlyMap<Uci, BookLabel> {
-  return new Map(
-    (lesson.positions[key]?.moves ?? []).flatMap((move) => {
-      const quality = bookLabel(move);
-      return quality ? [[move.uci, quality] as const] : [];
-    }),
-  );
-}
-
 /** The lichess explorer's band (`RATING_BANDS`) for `opponent`, as `opponentBand` picks a lesson's. */
 export const explorerBand = (opponent: Opponent) =>
   RATING_BANDS[ratingBandIndex(RATING_BANDS, describeOpponent(opponent).rating)];

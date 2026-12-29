@@ -71,6 +71,7 @@ const DEFAULTS: Parameters<typeof CandidateList>[0] = {
   candidates: [COMMON],
   engineBest: undefined,
   main: undefined,
+  book: new Map(),
   verdicts: undefined,
   opportunities: new Set(),
   steps: undefined,
@@ -716,6 +717,16 @@ describe('CandidateList', () => {
         /^Shows this move on the board\. Book move: the guide's own move\. After this move: .*\. Percentages: who plays each move$/,
       ),
     });
+  });
+
+  it('labels a book move also where only another guide at the position calls it one', () => {
+    const read = (host: HTMLElement) =>
+      host.querySelector('[role="button"]')!.getAttribute('aria-label');
+    const props = { candidates: [COMMON], rare: [] } as const;
+    expect(render(props, read)).toBe('Nf3, the Nf3 line');
+    expect(render({ ...props, book: new Map([['g1f3', 'book']]) }, read)).toMatch(
+      /^Nf3, Book move/,
+    );
   });
 
   it('shows a row its explanations as keyboard focus lands on it, and not as a click focuses it', () => {

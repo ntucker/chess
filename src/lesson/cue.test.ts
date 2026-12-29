@@ -39,6 +39,16 @@ describe('lineCue', () => {
     expect(cue.before).toBe(lineKeys(moves(9))[8]);
   });
 
+  it('reads each move in the guide it was played in, and names the one with the mistake', () => {
+    // The game goes on in another guide, which has nothing of the mistake, after 5...c6.
+    const other: Lesson = { ...BERLIN, id: 'other', positions: {} };
+    const line = moves(10);
+    const lessons = lineKeys(line).map((_, n) => (n < 10 ? BERLIN : other));
+    const { cue } = lessonView({ lesson: other, lessons, line, ply: 10, opponent: 1500 });
+    expect(cue).toEqual(cueAt(line));
+    expect(cue!.lesson).toBe(BERLIN);
+  });
+
   it('counts the moves the game plays along its line', () => {
     expect(cueAt(moves(12), AFTER_REPLY).followed).toBe(4);
     const offLine = [...moves(9), played(cueAt(moves(9)).key, 'a6')];
@@ -120,7 +130,8 @@ describe('every shipped cue', () => {
     for (const { id, lesson, key, move } of cues) {
       const line = mistakeLine(lesson, key, move);
       const keys = Array.from(playLine(line, readPositionKey(key)), (step) => step.key);
-      const cue = lineCue(lesson, line, keys, [move], 1)!;
+      const guided = { line, keys, lessons: keys.map(() => lesson), guideMoves: [move] };
+      const cue = lineCue(guided, 1)!;
       expect([id, cue.line, cue.found]).toEqual([id, line, true]);
       const choose = payoffReplies(cue);
       line.forEach((uci, n) => {

@@ -12,7 +12,7 @@ import { useLichessShares } from './useLichessShares';
  * that the lesson counts no games for (Stockfish's, the opportunities', a
  * lone guide move's), where the list would show them (`asksShares`). The
  * openings being picked (`picking`) list without counts, in the index's order
- * (`withOpenings`), so none is asked there; nor before the deferred step
+ * (`openingsLesson`), so none is asked there; nor before the deferred step
  * sources are in (`stepsReady`), which say which rows are traps' counted replies.
  */
 export function useListShares({

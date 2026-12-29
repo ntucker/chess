@@ -119,7 +119,7 @@ export const unsaveSetup = new Endpoint(
 
 /**
  * Keeps `measured`, a saved set-up with its whole measure (`withMeasure`), in place of
- * the unmeasured one saved at its set-up from the same source; a set-up
+ * the one that needed it saved at its set-up from the same source; a set-up
  * forgotten meanwhile stays forgotten (`withMeasured`).
  *
  * ```ts

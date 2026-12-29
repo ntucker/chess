@@ -9,12 +9,24 @@ import { opposite } from 'chessops/util';
 import { isDeepStrictEqual } from 'node:util';
 
 import { sanToUci, withTurn } from '@/game/replay';
-import { MAX_NOTE_WORDS, type AiModel, type StructureFeature, type Uci } from '@/lesson/lesson';
+import {
+  MAX_NOTE_WORDS,
+  type AiModel,
+  type AiWriter,
+  type StructureFeature,
+  type Uci,
+} from '@/lesson/lesson';
 
 import { checkStudyIdea, type StudyIdea, type StudyNote } from '../mistakes';
 import { played } from '../lessonWalk';
 import { condemnedMoves, direction, nextMoves, NUMBER_SLACK, shorten } from '../text';
-import type { Answer, AnswerFeature, AnswerIdea, NoteAbout } from './answer';
+import {
+  writerOf,
+  type Answer,
+  type AnswerFeature,
+  type AnswerIdea,
+  type NoteAbout,
+} from './answer';
 import type { Comment } from './comments';
 
 export interface Converted {
@@ -39,7 +51,7 @@ export const notesOf = (result: Converted): readonly StudyNote[] => [
 ];
 
 /**
- * `answer` for `comment` as notes credited to `model`, which wrote it, checked
+ * `answer` for `comment` as notes credited to who wrote it (`asked`, unless the answer says otherwise), checked
  * in `positions`, its trap notes only where `positions` has `trap`. `own` is
  * the importer's ideas on the move's note: they join the model's first note on
  * the move. Ideas repeating anything in
@@ -50,11 +62,12 @@ export const notesOf = (result: Converted): readonly StudyNote[] => [
 export function convertedNotes(
   comment: Comment,
   answer: Answer,
-  model: AiModel,
+  asked: AiModel,
   positions: { readonly before: Chess; readonly after: Chess; readonly trap?: Chess },
   own: readonly StudyIdea[],
   learner: Color,
 ): Converted {
+  const writer = answer.writerUnknown ? undefined : writerOf(answer, asked);
   const rejected: { idea: AnswerIdea; why: string }[] = [];
   const extractedEvaluation = comment.extracted.some((idea) => idea.type === 'evaluation');
   let kept = 0;
@@ -85,7 +98,7 @@ export function convertedNotes(
           kept++;
           return [result];
         });
-        return lessonNote(shown(note.text), comment.comment, ideas, model);
+        return lessonNote(shown(note.text), comment.comment, ideas, writer);
       })
       .filter((note) => note.text);
   };
@@ -103,7 +116,7 @@ export function convertedNotes(
             first?.text ?? shown(comment.comment),
             comment.comment,
             [...own, ...(first?.ideas ?? [])],
-            first ? model : undefined,
+            first ? writer : undefined,
           ),
           ...rest,
         ];
@@ -137,12 +150,12 @@ function lessonNote(
   text: string,
   original: string,
   ideas: readonly StudyIdea[],
-  model: AiModel | undefined,
+  writer: AiWriter | undefined,
 ): StudyNote {
   return {
     text,
     ...(text !== original && { original }),
-    ...(model && { model }),
+    ...writer,
     ...(ideas.length > 0 && { ideas }),
   };
 }

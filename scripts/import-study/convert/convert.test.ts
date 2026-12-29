@@ -155,6 +155,28 @@ describe('convertChapters', () => {
     });
   });
 
+  it.each([
+    {
+      which: 'the writer it names',
+      says: { model: 'gpt-6.3-astra', effort: 'medium' },
+      credit: { model: 'gpt-6.3-astra', effort: 'medium' },
+    },
+    { which: 'no model where its writer is unknown', says: { writerUnknown: true }, credit: {} },
+    { which: 'the model asked otherwise', says: {}, credit: { model: MODELS.convert } },
+  ] as const)('credits a stored answer to $which', async ({ says, credit }) => {
+    const text = 'White gets ready to castle.';
+    const { ask } = fakeAsk({
+      [MODELS.convert]: { Be2: [{ about: 'move', text, ideas: [] }] },
+    });
+    const stored: Ask<Comment> = async (...question) =>
+      new Map([...(await ask(...question))].map(([id, answer]) => [id, { ...answer, ...says }]));
+    const {
+      extracted: [chapter],
+    } = await convertChapters(extracted, stored);
+    const { model, effort } = notesOn(chapter, 'Be2')[0];
+    expect({ model, effort }).toEqual(credit);
+  });
+
   describe('a note written in notation', () => {
     const notation: AnswerNote[] = [
       { about: 'move', text: 'You follow up with e6 Nf3 c5 Be2 next.', ideas: [] },
