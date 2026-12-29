@@ -143,6 +143,14 @@ const playAgainst = (person: ProfileGames) => {
 };
 
 const CARO_KANN = FIXTURE_LESSONS['caro-kann'] as Lesson;
+/** The Italian, and a Boden-Kieseritzky that gets to its 2...Nc6 too, the knights going out and back. */
+const MEETING_AT_FIRST = [
+  MEETING_LESSONS.italian,
+  guideLesson('boden-kieseritzky', 'white', [
+    ...MEETING_LINE.slice(0, 4),
+    ...['Nc3', 'Nc6', 'Nb1', 'Ng8', 'Bc4'],
+  ]),
+];
 /** The Stafford as shipped, its set-ups storing their lines. */
 const GUIDED = readShippedLesson('stafford');
 /** The names of a set-up saved, or found, in a lesson. */
@@ -333,6 +341,14 @@ describe('useLessonScreen', () => {
       expect(await askedBy(() => board.board.onDrag!(null))).toEqual([]);
     },
   );
+
+  it('loads the shared file with a pointed lesson whose first position other guides have', async () => {
+    const index = lessonIndex(MEETING_AT_FIRST) as LessonIndex<LessonId>;
+    await mount(<Screen side="white" start={uciLine('e4', 'e5', 'Nf3')} />, index);
+    mockFetchIfStale.mockClear();
+    await act(async () => shown().moves!.onPoint('b8c6'));
+    expect(mockFetchIfStale.mock.calls.map(([, asked]) => asked)).toEqual([['italian'], 'white']);
+  });
 
   it("shows the lesson's line once picked, leaving where rows lead to the idea, with no swap", async () => {
     await showAfter(CARO_KANN, 'e4', 'c6', 'd4');

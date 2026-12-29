@@ -370,9 +370,9 @@ export function useLessonScreen({
     if (!LESSONS_DOWNLOAD) return;
     const ids = lessons();
     ids.forEach((lessonId) => ctrl.fetchIfStale(getLessons, [lessonId]));
-    // The shared file too, for a lesson whose first position other guides have.
-    const picks = ids.flatMap((lessonId) => index[lessonId].lines);
-    if (picks.some(({ moves }) => neededGuides(guidePath(index, learner, moves)).shared))
+    // The shared file too, where a line that picks one of them gets to a position of other guides.
+    const lines = ids.flatMap((lessonId) => index[lessonId].lines);
+    if (lines.some((picking) => neededGuides(guidePath(index, learner, picking.moves)).shared))
       ctrl.fetchIfStale(getShared, learner);
   };
   const pointOpening: typeof pointRow = (uci, time) => {

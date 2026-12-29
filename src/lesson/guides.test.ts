@@ -150,6 +150,9 @@ describe('creditsAt', () => {
     const through = meetingGuides(line, { ...MEETING_LESSONS, italian });
     expect(creditsAt(through, 6)).toEqual([own, ...SAMPLE.sources]);
     expect(creditsAt(through, 5)).toEqual(SAMPLE.sources);
+    // Also under a lesson named all along.
+    const named = { ...through, path: namedPath(through.path, 'boden-kieseritzky') };
+    expect(creditsAt(named, 7)).toEqual([...SAMPLE.sources, own]);
     const usual = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bc4');
     expect(creditsAt(meetingGuides(usual, { italian }), 5)).toEqual([own]);
   });

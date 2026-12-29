@@ -52,10 +52,10 @@ export const gameGuides = (
 
 /**
  * What has to load before `path` can be shown: the lesson of each opening the
- * page names along it and of each guide that has moves played in it, but at a
+ * game is in along it, of the one the page names and of each guide that has moves played in it, but at a
  * position several guides have, where the side's shared file has what the others
  * say. Where the opening is picked needs nothing, and a position the table of
- * guides doesn't list only the lesson the page names there.
+ * guides doesn't list only the lesson the game is in there.
  */
 export function neededGuides<Id extends string>({
   steps,
@@ -67,7 +67,8 @@ export function neededGuides<Id extends string>({
   const lessons = new Set<Id>(
     steps.flatMap(({ opening, guides, ends, shared }) => [
       ...(opening === undefined ? [] : [opening]),
-      // Unlisted, the guides are those of an earlier step, which needs what they say.
+      // Unlisted, another guide has moves only where the game left them all and came back to it,
+      // too rare to wait for.
       ...(shared || !ends ? [] : guides),
     ]),
   );
@@ -171,7 +172,8 @@ export function endedAt(guides: GameGuides, line: readonly Uci[], ply: number): 
   const listing = movesAt(guides, ply - 1).filter(({ moves }) =>
     moves.some(({ uci }) => uci === line[ply - 1]),
   );
-  // At a position the table doesn't list its guides end together, or one of the learner's set-ups does.
+  // At a position the table doesn't list, all of its guides end where one does, unless it is one of the
+  // learner's set-ups that ends there.
   const lesson = shownLesson(guides, ply);
   const ending = ends ?? (lesson && linePlace(lesson, key) === 'end' ? here : []);
   return listing.flatMap(({ id }) => (ending.includes(id) ? [id] : []));
