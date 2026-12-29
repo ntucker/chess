@@ -67,7 +67,7 @@ function* countGames(lesson: Lesson, games: readonly ProfileGame[]): Steps<Lesso
     if (keyTurn(key) === lesson.side) continue;
     yield;
     const stored = entry.setup?.lines;
-    const lines = stored && countedLines(stored, linePositions(stored, key), counted);
+    const lines = stored && countedLines(stored, linePositions(lesson, key), counted);
     const own = counted(entry, positionHash(key));
     if (own === entry && lines === stored) continue;
     onLines ||= lines !== stored;
@@ -124,11 +124,11 @@ function countedLines(
 
 /**
  * The `positionHash` of each of the opponent's turns on a set-up's stored
- * `lines`, from the set-up at `key`. Kept with the lines: playing them out is
+ * lines, from the set-up of `lesson` at `key`. Kept with the lesson: playing them out is
  * most of what `personLesson` costs, and a person's games load a page at a time.
  */
-const linePositions = (lines: SetupNode, key: PositionKey): ReadonlyMap<SetupNode, string> =>
-  cached(positionsOf, lines, '', () => {
+const linePositions = (lesson: Lesson, key: PositionKey): ReadonlyMap<SetupNode, string> =>
+  cached(positionsOf, lesson, key, () => {
     const positions = new Map<SetupNode, string>();
     const walk = (node: SetupNode, pos: Chess) => {
       positions.set(node, positionHash(positionKey(pos)));
@@ -137,10 +137,10 @@ const linePositions = (lines: SetupNode, key: PositionKey): ReadonlyMap<SetupNod
         if (answer?.then) walk(answer.then, playUnchecked(pos.clone(), uci, answer.uci));
       }
     };
-    walk(lines, readPositionKey(key)!);
+    walk(lesson.positions[key].setup!.lines!, readPositionKey(key)!);
     return positions;
   });
-const positionsOf = new WeakMap<SetupNode, Map<string, ReadonlyMap<SetupNode, string>>>();
+const positionsOf = new WeakMap<Lesson, Map<string, ReadonlyMap<SetupNode, string>>>();
 
 /**
  * `setup`, stored at `key`, with its trapped share (`SetupEnds.won`) changed to
