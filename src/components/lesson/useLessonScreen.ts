@@ -477,8 +477,8 @@ export function useLessonScreen({
     board: {
       game,
       rival: {
-        // A game played elsewhere has its players' moves, not the guide's: the bar names them as its review does.
-        ...(played
+        // An imported game's moves are its players', not the guide's: the bar names them as its review does.
+        ...(played?.players
           ? { name: sideNames(learner, played.players)[rival], detail: colorName(rival) }
           : {
               name: profile?.name ?? colorName(rival),

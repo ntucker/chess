@@ -53,7 +53,7 @@ export const START_PARAMS = [
   // The moves (UCI, separated by spaces) the game starts having played: "Play on from here".
   'moves',
   // The move of `moves` the game is shown at, their last without one: a shared position. Naming
-  // the last holds the line as it is, with no reply to it (`addressPlayed`): Explore's.
+  // the last says the game was played elsewhere, so nobody replies to it (`addressPlayed`).
   'ply',
   // The side the game is played from, at the start (a lesson's address has its own).
   'side',
@@ -150,7 +150,7 @@ export type PlayedGame = GameOrigin & { readonly moves: readonly Uci[] };
 /**
  * The game played elsewhere that an address starts, if it names a legal move
  * and either an origin (an imported game) or its last move as the one shown
- * (`exploreHref`).
+ * (`positionHref`).
  */
 export function addressPlayed(
   address: OriginParams & { readonly moves?: string; readonly ply?: string },
@@ -167,7 +167,8 @@ export function addressPlayed(
  * or at the start, which names the side (`/?moves=e2e4 g7g6&side=black`).
  * It keeps the whole game, so the moves after the position are there to
  * step through, and at an earlier move no opponent replies. A game played
- * elsewhere names where it came from (`origin`).
+ * elsewhere names where it came from (`origin`, empty when nothing says),
+ * and has no reply at its last move either (`addressPlayed`).
  */
 export function positionHref(
   moves: readonly Uci[],
@@ -178,8 +179,8 @@ export function positionHref(
 ) {
   const at = {
     moves: moves.join(' '),
-    // None at the last move, which an address shows unless told.
-    ...(ply < moves.length && { ply: String(ply) }),
+    // None at the last move, which an address shows unless told; naming it says the game was played elsewhere.
+    ...((ply < moves.length || origin) && { ply: String(ply) }),
     ...originParams(origin),
   };
   return lesson
@@ -221,9 +222,8 @@ export const playOnHref = (moves: readonly Uci[], side: Color, lesson?: LessonId
  * The review's Explore: the openings page at the position after `shown`, the
  * moves to the review's board (`positionHref`). On the reviewed game's own
  * moves it keeps the whole of `game` and its `origin`; the learner's own
- * line goes alone, as it isn't the game its players played. It always names
- * the move shown, so that no opponent replies before the learner has looked
- * around (`addressPlayed`).
+ * line goes alone, as it isn't the game its players played. Either was played
+ * elsewhere, so no opponent replies until the learner plays on.
  */
 export const exploreHref = (
   game: readonly Uci[],
@@ -231,12 +231,10 @@ export const exploreHref = (
   side: Color,
   lesson?: LessonId,
   origin?: GameOrigin,
-) => {
-  const { pathname, params } = startsWith(game, shown)
-    ? positionHref(game, shown.length, side, lesson, origin)
-    : positionHref(shown, shown.length, side, lesson);
-  return { pathname, params: { ...params, ply: String(shown.length) } };
-};
+) =>
+  startsWith(game, shown)
+    ? positionHref(game, shown.length, side, lesson, origin ?? {})
+    : positionHref(shown, shown.length, side, lesson, {});
 
 /**
  * An opportunity as its address names it: its set-up's position, and which

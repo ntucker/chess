@@ -126,6 +126,11 @@ describe('exploreHref', () => {
     const line = ['e2e4', 'c7c5', 'g1f3'];
     expect(addressPlayed(explore(line))).toEqual({ moves: line });
     expect(addressPlayed(exploreHref(line, line, 'white').params)).toEqual({ moves: line });
+    // An opportunity opened from there keeps it so.
+    const held = addressPlayed(explore(line));
+    expect(
+      addressPlayed(opportunityHref('cue', line, 3, 'white', 'bc4-system', held).params),
+    ).toEqual({ moves: line });
     // Play on's address is replied to.
     expect(addressPlayed(playOnHref(line, 'white', 'bc4-system').params)).toBeUndefined();
   });
