@@ -607,6 +607,7 @@ it('loads every page when they open again right after two came and were removed'
     await act(async () => jest.advanceTimersByTimeAsync(100));
     const saved = parseProfile(localStorage.getItem('profile/lichess/ned') ?? '');
     expect(saved?.games).toHaveLength(1);
+    expect(host.querySelector('[aria-label^="Loading Ned\'s games"]')).toBeNull();
   };
   await open(JUDGED);
   await removeAndOpenAgain();
