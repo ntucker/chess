@@ -6,7 +6,7 @@ import { game } from '@/profile/profile.fixture';
 import { newProfile } from '@/profile/profile';
 
 import { ExplorerCounts } from './explorer';
-import { Profile } from './profiles';
+import { getPerson } from './profiles';
 import { storedReplies } from './replies';
 import { newController } from './testing';
 
@@ -48,7 +48,8 @@ it("reads a person's own games, one of them enough, and leaves the rest to the e
     );
 
   expect(read([])).toBeUndefined();
-  await ctrl.set(Profile, ned, { ...newProfile(ned), games: [game('white', 'e4', 'e5')] });
+  const games = [game('white', 'e4', 'e5')];
+  await ctrl.setResponse(getPerson, ned, { ...ned, accounts: [{ ...newProfile(ned), games }] });
   expect(read([])).toEqual({ shares: { e2e4: 1 }, ofGames: 1, thin: false });
   expect(read(['d2d4', 'd7d5'])).toMatchObject({ shares: {}, thin: true });
 });

@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent } from 'react';
 
+import { profileKey } from '@/profile/profile';
 import { useHabitsLoading } from '@/resources/habits';
-import { useProfile, useProfileLoading } from '@/resources/profiles';
+import { type Profile, usePerson, useProfileLoading } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 import { RETRY_AFTER_MS } from '@/sites/answer';
 
@@ -12,9 +13,16 @@ import { RETRY_AFTER_MS } from '@/sites/answer';
  * goes). What fails is asked for again after a minute. Draws nothing.
  */
 export function ProfileLoader() {
-  const profile = useProfile(useSettings().profile);
-  useRetry(useProfileLoading(profile));
-  useRetry(useHabitsLoading(profile));
+  const person = usePerson(useSettings().profile);
+  useRetry(useHabitsLoading(person));
+  return person?.accounts.map((account) => (
+    <AccountLoader key={profileKey(account)} account={account} />
+  ));
+}
+
+/** Loads one account's games: beside the others', so a site that is down holds back only its own. */
+function AccountLoader({ account }: { readonly account: Profile }) {
+  useRetry(useProfileLoading(account));
   return null;
 }
 

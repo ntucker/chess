@@ -42,3 +42,11 @@ export function latest<O extends object, I, T>(
   kept.set(owner, { input, value });
   return value;
 }
+
+/** `first` and each of `rest` made one by `join`, and kept: the same objects give the same one again. */
+export const joined = <T extends object>(
+  kept: WeakMap<T, { readonly input: T; readonly value: T }>,
+  first: T,
+  rest: readonly T[],
+  join: (all: T, next: T) => T,
+): T => rest.reduce((all, next) => latest(kept, all, next, () => join(all, next)), first);

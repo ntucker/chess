@@ -1,7 +1,7 @@
 import { useController } from '@data-client/react';
 
 import { levelFor, type MetPlayer } from '@/profile/profile';
-import { getProfile } from '@/resources/profiles';
+import { takeInProfile } from '@/resources/profiles';
 import { useSettingsDispatch } from '@/settings/SettingsProvider';
 
 /**
@@ -14,9 +14,7 @@ export function usePlayAgainst() {
   const ctrl = useController();
   const dispatch = useSettingsDispatch();
   return ({ id, rating }: MetPlayer) => {
-    const level = rating ? levelFor(id.site, rating) : undefined;
-    dispatch({ type: 'personAdded', id, level });
-    // This tab may still hold them from before another removed them.
-    void ctrl.fetch(getProfile, id);
+    dispatch({ type: 'personAdded', id, level: levelFor(id.site, rating) });
+    void takeInProfile(ctrl, id);
   };
 }
