@@ -568,19 +568,11 @@ describe('CandidateList', () => {
     ]);
     // The guide's own shares are the lesson's counts.
     expect(tipped({ candidates: SHARED })).toEqual([counted]);
-    // Beside them, the reply's share says its own source, on its row, in either density;
-    // a comfortable list's heading names the guide's.
+    // Beside them, a reply another source estimates shows no share: they wouldn't compare.
     const added = candidate('h2h4', 'h4');
     const mixed = { candidates: SHARED, stepRows: [added], steps: new Map([['h2h4', reply]]) };
-    expect(tipped(mixed)).toEqual([counted, estimated]);
-    expect(rowTips(mixed)).toEqual([[], [], [estimated]]);
-    expect(rowTips({ ...mixed, density: 'compact' })).toEqual([[counted], [], [estimated]]);
-    // The heading names the guide's source even when a reply's share comes first.
-    const replyFirst = {
-      candidates: [COMMON, { ...candidate('e2e4', 'e4'), share: 0.4 }],
-      steps: new Map([['g1f3', reply]]),
-    };
-    expect(rowTips(replyFirst)).toEqual([[estimated], []]);
+    expect(tipped(mixed)).toEqual([counted]);
+    expect(rowTips({ ...mixed, density: 'compact' })).toEqual([[counted], [], []]);
   });
 
   it('names where a share asked for live comes from, beside the guide and past it', () => {
@@ -602,11 +594,11 @@ describe('CandidateList', () => {
         [...host.querySelectorAll('[role="button"]')].map(tipsIn),
       );
     const best = engineRow('f8b4', 'Bb4+');
-    // Stockfish's best beside the guide's rows: its live share says its own source.
+    // Stockfish's best beside the guide's rows: every row takes its live share.
     expect(rowTips({ candidates: SHARED, engineBest: best, live: lichess })).toEqual([
-      'lesson',
-      '',
       'live',
+      '',
+      '',
     ]);
     // A guide's lone move, which it counts no games for, takes a live share beside Stockfish's best.
     expect(rowTips({ candidates: [COMMON], engineBest: best, live: lichess })).toEqual([
@@ -620,7 +612,7 @@ describe('CandidateList', () => {
     const top = [best, candidate('d7d5', 'd5')];
     const heading = render({ shareTip: counted, rare: [], candidates: top, live: lichess }, tipsIn);
     expect(heading).toEqual('live');
-    // A trap's reply keeps its set-up's share over the live one, as its guide says it.
+    // A trap's reply takes its live share too, not its guide's, so the rows compare.
     const reply = { kind: 'reply', share: 0.05, mates: false, best: false } as const;
     const replies = render(
       {
@@ -632,23 +624,8 @@ describe('CandidateList', () => {
       },
       (host) => host.textContent,
     );
-    expect(replies).toContain('5%');
-    expect(replies).not.toContain('50%');
-    // The heading still names lichess, whose shares the other rows show, though the reply comes
-    // first: in a comfortable list, the reply's row says its own source and Stockfish's says none.
-    const replyFirst = {
-      candidates: [candidate('d7d5', 'd5'), best],
-      live: lichess,
-      steps: new Map([['d7d5', reply]]),
-      density: 'comfortable',
-    } as const;
-    expect(rowTips(replyFirst)).toEqual(['lesson', '']);
-    const headingOf = (host: HTMLElement) => {
-      const outside = host.cloneNode(true) as HTMLElement;
-      outside.querySelectorAll('[role="button"]').forEach((row) => row.remove());
-      return tipsIn(outside);
-    };
-    expect(render({ shareTip: counted, rare: [], ...replyFirst }, headingOf)).toEqual('live');
+    expect(replies).toContain('50%');
+    expect(replies).not.toMatch(/\b5%/);
   });
 
   it('says whose games the shares count once, on the top share, in a compact list', () => {

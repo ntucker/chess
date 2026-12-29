@@ -395,9 +395,9 @@ export function withoutAnswersAt(
  * Rows for the moves of `steps` at `key` that `listed` (the guide's
  * candidates, rare ones too, and Stockfish's rows the list shows) lacks, so
  * a move that serves an opportunity is always listed, in `steps`' order.
- * They carry no share of their own: `rowShares` gives a set-up's reply the
- * share its guide counts, and any other row the one asked for live
- * (`useLichessShares`).
+ * They carry no share of their own: `rowShares` gives them the one asked for
+ * live (`useLichessShares`), and until then a set-up's reply the one its guide
+ * counts.
  * Example: past the Stafford's guide, a found set-up's entering move that
  * isn't among Stockfish's top three.
  */
