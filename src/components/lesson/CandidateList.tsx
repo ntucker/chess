@@ -56,7 +56,6 @@ import {
   trapWords,
 } from './OpportunityMeters';
 import {
-  countText,
   DOUBT_ICON,
   DoubtIcon,
   DoubtMark,
@@ -198,7 +197,7 @@ export function CandidateList({
     0,
     ...rows.map(({ ofGames, guessed, share }) => {
       const longest = ofGames
-        ? countText({ games: ofGames, of: ofGames }, compared)
+        ? playedText({ share: 1, ofGames }, compared)
         : guessed && playedText({ guessed, share });
       return longest?.length ?? 0;
     }),
@@ -1429,8 +1428,8 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     // A compact row's numbers, over the bar where one compares them. Where the move needs their
     // room, they give it first, but never narrower than the wider of them, a score or a person's count.
     numbersOverBar: { flexShrink: 100, minWidth: COMPACT_SCORE },
-    // With the caption under them, a compact row's numbers sit side by side as
-    // columns; narrowed (`numbersOverBar`), the share goes over the score (`wrap-reverse`).
+    // A compact row's numbers sit side by side as columns; narrowed
+    // (`numbersOverBar`), the share goes over the score (`wrap-reverse`).
     numbers: compact
       ? {
           flexDirection: 'row',
