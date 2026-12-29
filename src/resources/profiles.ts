@@ -1,7 +1,7 @@
 import { useController, useDLE } from '@data-client/react';
 import { Endpoint, Entity, Invalidate } from '@data-client/rest';
 
-import { clearStorage, readStorage, storageKey, writeStorage } from '@/context/storage';
+import { clearStorage, readStorage, storageKey, storedKeys, writeStorage } from '@/context/storage';
 import { type Ask, askGames, askKey, nextAsk, withPage } from '@/profile/load';
 import {
   GAMES_STEP,
@@ -23,7 +23,7 @@ import { StorageSync } from './storageSync';
 /** What each person's games are kept under. */
 const PROFILES = storageKey('profile/');
 
-/** Where a person's games are kept (`profileText`): a page of one's leaves the others' alone. */
+/** Where a person's games are kept (`profileText`). */
 const keyOf = (id: ProfileId) => `${PROFILES}${profileKey(id)}`;
 
 /** When the app opened: each visit looks once for a person's newer games (`nextAsk`). */
@@ -61,15 +61,56 @@ const update = (
   id: ProfileId,
   change: (now: ProfileGames | undefined) => ProfileGames | undefined,
 ) =>
-  changing(id, () => {
+  changing(() => {
     const now = saved(id);
     const next = change(now);
-    if (next && next !== now) writeStorage(keyOf(id), profileText(next));
+    if (next && next !== now) keep(id, profileText(next));
     return next;
   });
 
-const changing = <T>(id: ProfileId, work: () => T) =>
-  inTurn(`${keyOf(id)} change`, async () => work());
+/**
+ * How much of the 5 million characters the web gives the app everyone's games
+ * may take together: the rest is for the settings, progress and saved set-ups.
+ */
+export const ROOM_FOR_GAMES = 4_000_000;
+
+/**
+ * Saves `id`'s games as `text`, in the place of the games of whoever was
+ * played longest ago when there is no room for both. They stay, with no games,
+ * so as many load again when they are next played or asked for.
+ */
+function keep(id: ProfileId, text: string) {
+  const others = storedKeys(PROFILES)
+    .filter((key) => key !== keyOf(id))
+    .map((key) => ({ key, size: readStorage(key)?.length ?? 0 }));
+  let over = others.reduce((sum, { size }) => sum + size, text.length) - ROOM_FOR_GAMES;
+  if (over > 0) {
+    // Each visit checks for the newer games of whoever is played (`nextAsk`). A
+    // save that no longer reads goes first; a person never checked has no games
+    // yet, so emptying theirs would free nothing.
+    const oldestFirst = others
+      .map((other) => ({ ...other, person: savedUnder(other.key) }))
+      .filter(({ person }) => person?.checked !== 0)
+      .sort((a, b) => (a.person?.checked ?? 0) - (b.person?.checked ?? 0));
+    for (const { key, size, person } of oldestFirst) {
+      if (over <= 0) break;
+      const emptied = person && profileText(withoutGames(person));
+      over -= size - (emptied?.length ?? 0);
+      if (emptied) writeStorage(key, emptied);
+      else clearStorage(key);
+    }
+  }
+  writeStorage(keyOf(id), text);
+}
+
+/** `person` with none of their games, wanting as many again: a page can bring more than were wanted. */
+const withoutGames = (person: ProfileGames): ProfileGames => ({
+  ...newProfile(person),
+  wanted: Math.max(person.wanted, person.games.length),
+});
+
+/** `work` on what is saved, for everyone in one turn, since one person's games may take another's place. */
+const changing = <T>(work: () => T) => inTurn(`${PROFILES} change`, async () => work());
 
 /**
  * `id` with their games on the device: none at first, which starts keeping
@@ -87,7 +128,7 @@ export const getProfile = new Endpoint(
 /** Takes `id`'s games off the device. */
 export const forgetProfile = new Endpoint(
   async (id: ProfileId) => {
-    await changing(id, () => clearStorage(keyOf(id)));
+    await changing(() => clearStorage(keyOf(id)));
     return id;
   },
   { schema: new Invalidate(Profile), sideEffect: true, name: 'forgetProfile' },
@@ -102,7 +143,12 @@ export const wantMoreGames = new Endpoint(
     listOf(
       await update(
         id,
-        (now) => now && { ...now, wanted: Math.min(now.games.length + GAMES_STEP, MOST_GAMES) },
+        (now) =>
+          // Counted on from what was wanted where their games made room (`withoutGames`), since this tab may still show them.
+          now && {
+            ...now,
+            wanted: Math.min(Math.max(now.games.length, now.wanted) + GAMES_STEP, MOST_GAMES),
+          },
       ),
     ),
   { schema: [Profile], sideEffect: true, name: 'wantMoreGames' },

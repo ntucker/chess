@@ -139,7 +139,7 @@ describe('useOpeningsGame', () => {
   });
 
   it('keeps a game played elsewhere into the lesson it picks, while the moves are its own', async () => {
-    const origin = { white: 'Lance5500', black: 'TryingHard87', result: '0-1' };
+    const origin = { white: 'Lance5500', black: 'TryingHard87', whiteElo: '1612', result: '0-1' };
     await render(undefined, undefined, '0.0', {
       moves: 'e2e4 c7c6 d2d4',
       side: 'black',
@@ -148,6 +148,7 @@ describe('useOpeningsGame', () => {
     const played = {
       moves: uciLine('e4', 'c6', 'd4'),
       players: { white: 'Lance5500', black: 'TryingHard87' },
+      ratings: { white: 1612, black: undefined },
       from: undefined,
       result: '0-1',
     };

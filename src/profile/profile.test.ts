@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { levelFor, newProfile, parseProfile, profileKey, profileText } from './profile';
+import { levelFor, newProfile, parseProfile, playerOf, profileKey, profileText } from './profile';
 
 const PERSON = {
   ...newProfile({ site: 'lichess', name: 'Erik' }),
@@ -45,6 +45,39 @@ describe('a person kept on the device', () => {
   it('is one person however the name is typed, and another on the other site', () => {
     expect(profileKey({ site: 'lichess', name: 'ERIK' })).toBe(profileKey(PERSON));
     expect(profileKey({ site: 'chess.com', name: 'Erik' })).not.toBe(profileKey(PERSON));
+  });
+});
+
+describe('playerOf', () => {
+  const game = {
+    from: 'https://lichess.org/q7ZvsdUF',
+    players: { white: 'Anonymous', black: 'Erik' },
+    ratings: { black: 1437 },
+  } as const;
+
+  it("is the player of a side, by their name and rating on the game's site", () => {
+    expect(playerOf(game, 'black')).toEqual({
+      id: { site: 'lichess', name: 'Erik' },
+      rating: 1437,
+    });
+  });
+
+  it('is nobody without a site to load their games from, or a name an account can have', () => {
+    expect(playerOf({ ...game, from: undefined }, 'black')).toBeUndefined();
+    expect(playerOf(game, 'white')).toBeUndefined();
+    expect(playerOf({ ...game, players: { white: 'anonymous' } }, 'white')).toBeUndefined();
+    const machine = { ...game, players: { black: 'lichess AI level 3' } };
+    expect(playerOf(machine, 'black')).toBeUndefined();
+    expect(playerOf(machine, 'white')).toBeUndefined();
+  });
+
+  it("is nobody for chess.com's computer players, named like anyone", () => {
+    const on = (page: string) =>
+      playerOf({ players: { black: 'Sven-BOT' }, from: `https://www.chess.com/${page}` }, 'black');
+    expect(on('game/live/186299800014')?.id).toEqual({ site: 'chess.com', name: 'Sven-BOT' });
+    expect(on('game/daily/1067252730')).toBeDefined();
+    expect(on('game/computer/1234567')).toBeUndefined();
+    expect(on('analysis/game/computer/1234567')).toBeUndefined();
   });
 });
 
