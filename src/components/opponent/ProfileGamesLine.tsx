@@ -5,7 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import { LookupFailure } from '@/components/sites/SiteAnswer';
 import { SiteMark } from '@/components/sites/SiteMark';
 import { InfoMark, Tip } from '@/components/Tip';
-import { sitesWithout } from '@/profile/person';
+import type { Speed } from '@/import/game';
+import { gameNoun, gamesAt, pacesOf, sitesWithout } from '@/profile/person';
 import {
   GAMES_STEP,
   hasWanted,
@@ -23,22 +24,30 @@ import {
   wantMoreGames,
 } from '@/resources/profiles';
 import { useFontScale } from '@/theme/Narrow';
+import { TOUCH_TARGET } from '@/theme/touch';
 import { listed, plural } from '@/words';
 
-import { LineAction } from './LineAction';
+import { PersonAction } from './PersonAction';
+import { SpeedChoice } from './SpeedChoice';
 
 /**
  * What is known of a person: each account's rating and how many of its games
- * are here, with more to load, and a way to forget them. One with an account
- * on one site can get another on the other, and one with both be split again.
+ * are here, of those at `speed` alone where only they count, with that to
+ * choose, more to load, and a way to forget them. One with an account on one
+ * site can get another on the other, and one with both be split again.
  */
 export function ProfileGamesLine({
   person,
+  speed,
+  onChoosing,
   onJoin,
   onSplit,
   onRemove,
 }: {
   readonly person: PersonProfile;
+  readonly speed: Speed | undefined;
+  /** The paces to choose from open, over this and what holds it. */
+  readonly onChoosing: (() => void) | undefined;
   /** The learner wants to add an account of theirs on a site they have none on. */
   readonly onJoin: () => void;
   readonly onSplit: () => void;
@@ -57,26 +66,32 @@ export function ProfileGamesLine({
       <View style={styles.line}>
         <View style={[styles.accounts, { flexBasis: ACCOUNT_WIDTH * fontScale }]}>
           {accounts.map((account) => (
-            <AccountGames key={profileKey(account)} account={account} marked={several} />
+            <AccountGames
+              key={profileKey(account)}
+              account={account}
+              speed={speed}
+              marked={several}
+            />
           ))}
         </View>
         <View style={styles.actions}>
+          <SpeedChoice person={person} speed={speed} onOpen={onChoosing} />
           {missing.length ? (
-            <LineAction
+            <PersonAction
               icon="link-outline"
               label={`Add ${name}'s ${listed(missing)} account`}
               tip={`Add ${name}'s ${listed(missing)} account, so the games from both count.`}
               onPress={onJoin}
             />
           ) : (
-            <LineAction
+            <PersonAction
               icon="unlink-outline"
               label={`Split ${name}'s accounts`}
               tip={`Split into ${listed(accounts.map((id) => `${id.name} on ${id.site}`))}.`}
               onPress={onSplit}
             />
           )}
-          <LineAction
+          <PersonAction
             icon="download-outline"
             label="Load older games"
             tip={olderTip(person, (ready.length ? ready : unfinished).length)}
@@ -85,7 +100,7 @@ export function ProfileGamesLine({
               for (const account of ready) void ctrl.fetch(wantMoreGames, idOf(account));
             }}
           />
-          <LineAction
+          <PersonAction
             icon="trash-outline"
             label={`Remove ${name}`}
             tip={`Remove ${name} and their games from this device.`}
@@ -103,21 +118,28 @@ export function ProfileGamesLine({
 /** An account's rating and games, after its site's mark where it is one of several (`marked`). */
 function AccountGames({
   account,
+  speed,
   marked,
 }: {
   readonly account: Profile;
+  readonly speed: Speed | undefined;
   readonly marked: boolean;
 }) {
-  const { site, name, games, complete } = account;
+  const { site, name, complete } = account;
+  const games = gamesAt(account.games, speed);
+  const rating = profileRating(games);
   const { loading } = useProfileLoading(account);
   const known =
     complete && !games.length
-      ? [`No ${listed(PROFILE_SPEEDS, 'or')} games`]
-      : [profileRating(games), plural(games.length, 'game')];
+      ? [`No ${speed ?? listed(PROFILE_SPEEDS, 'or')} games`]
+      : [rating, plural(games.length, 'game')];
   return (
     <View style={styles.account}>
       {marked ? <SiteMark site={site} /> : null}
-      <Tip tip={`${name} on ${site}. ${gamesTip(account)}`} style={styles.count}>
+      <Tip
+        tip={`${name} on ${site}. ${gamesTip({ games, rating, complete, speed })}`}
+        style={styles.count}
+      >
         <Text role="label" tone="secondary" style={styles.known}>
           {known.filter(Boolean).join(' · ')}
         </Text>
@@ -150,18 +172,28 @@ function olderTip({ accounts, complete }: PersonProfile, older: number) {
     : `Their newest ${MOST_GAMES} games${accounts.length > 1 ? ' on a site' : ''} are here, the most the app keeps.`;
 }
 
-/** An account's games by side and by pace: "65 as White and 65 as Black: 100 blitz and 30 rapid." */
-function gamesTip({ games, complete }: ProfileGames) {
-  if (!games.length)
-    return complete ? `Only ${listed(PROFILE_SPEEDS)} games count.` : 'No games here yet.';
-  const rating = profileRating(games);
+/** An account's `games` by side and by pace: "65 as White and 65 as Black: 100 blitz and 30 rapid." By side alone where they are those at one `speed`. */
+function gamesTip({
+  games,
+  rating,
+  complete,
+  speed,
+}: Pick<ProfileGames, 'games' | 'complete'> & {
+  readonly rating: number | undefined;
+  readonly speed: Speed | undefined;
+}) {
+  const noun = gameNoun({ speed });
+  if (!games.length) {
+    return complete && !speed
+      ? `Only ${listed(PROFILE_SPEEDS)} games count.`
+      : `No ${noun}s here${complete ? '' : ' yet'}.`;
+  }
   const white = games.filter(({ side }) => side === 'white').length;
-  const paces = PROFILE_SPEEDS.flatMap((speed) => {
-    const count = games.filter((game) => game.speed === speed).length;
-    return count ? [`${count} ${speed}`] : [];
-  });
-  const counts = `${white} as White and ${games.length - white} as Black: ${listed(paces)}.`;
-  return rating ? `Rated ${rating} in their latest game. ${counts}` : counts;
+  const sides = `${white} as White and ${games.length - white} as Black`;
+  const counts = speed ? `${sides}.` : `${sides}: ${listed(pacesOf(games))}.`;
+  return rating
+    ? `Their latest ${speed ? `${speed} ` : ''}rating here is ${rating}. ${counts}`
+    : counts;
 }
 
 /**
@@ -169,6 +201,9 @@ function gamesTip({ games, complete }: ProfileGames) {
  * less, the buttons go under it. On most phones the panel has just this much beside them.
  */
 const ACCOUNT_WIDTH = 160;
+/** How many buttons are beside the accounts, and the least width of each: a finger's target takes more where there is some. */
+const ACTIONS = 4;
+const ACTION_WIDTH = 36;
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, minHeight: 36 },
@@ -176,5 +211,12 @@ const styles = StyleSheet.create({
   account: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
   known: { flexShrink: 1 },
-  actions: { flexDirection: 'row', marginLeft: 'auto' },
+  actions: {
+    flexDirection: 'row',
+    marginLeft: 'auto',
+    // Before the accounts do, whose own share of the room is 1.
+    flexGrow: 1000,
+    flexBasis: ACTIONS * ACTION_WIDTH,
+    maxWidth: ACTIONS * TOUCH_TARGET,
+  },
 });

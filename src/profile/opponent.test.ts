@@ -4,6 +4,7 @@ import type { GameOpponent } from '@/game/game';
 import { keyAfter, uciLine } from '@/lesson/lesson.fixture';
 
 import { playedAt } from './moves';
+import { type PlayedPerson, playedPerson } from './person';
 import { leastMet, pastTheirGames, profileOpponent } from './opponent';
 import type { ProfileGame } from './profile';
 import { game, profileOf } from './profile.fixture';
@@ -17,6 +18,9 @@ function engine(uci = 'a7a6') {
 const none = async () => [];
 
 const E4 = uciLine('e4');
+
+/** Ned with `games`, all of which count. */
+const played = (...games: ProfileGame[]) => playedPerson(profileOf(...games));
 
 describe('playedAt', () => {
   it('counts their own moves, most played first, a tie by the latest game', () => {
@@ -52,7 +56,7 @@ describe('profileOpponent', () => {
   it('plays their most played move, even one played once, then the engine past their games', async () => {
     const beyond = engine();
     const ned = profileOpponent(
-      profileOf(game('black', 'e4', 'c5', 'Nf3', 'e6'), game('black', 'e4', 'c5')),
+      played(game('black', 'e4', 'c5', 'Nf3', 'e6'), game('black', 'e4', 'c5')),
       none,
       beyond,
     );
@@ -68,13 +72,13 @@ describe('profileOpponent', () => {
     const back = game('black', ...shuffle, 'Ng8');
     const line = uciLine(...shuffle);
     const reply = (...games: ProfileGame[]) =>
-      profileOpponent(profileOf(...games), none, engine()).reply(line);
+      profileOpponent(played(...games), none, engine()).reply(line);
     expect(await reply(back, back, game('black', ...shuffle, 'd5'))).toBe('d7d5');
     expect(await reply(back)).toBe('f6g8');
   });
 
   it('meets each of their moves in turn in practice, the most played first', async () => {
-    const games = profileOf(
+    const games = played(
       game('black', 'e4', 'e5'),
       game('black', 'e4', 'c5'),
       game('black', 'e4', 'c5'),
@@ -93,7 +97,7 @@ describe('profileOpponent', () => {
 
   it('meets each of their moves, also where two of them lead to one position', async () => {
     const start = ['e4', 'c6', 'd4', 'd5', 'e5', 'Bf5', 'Nf3'];
-    const games = profileOf(
+    const games = played(
       ...Array.from({ length: 4 }, () => game('black', ...start, 'e6', 'Be2', 'c5')),
       ...Array.from({ length: 2 }, () => game('black', ...start, 'c5', 'Be2', 'e6')),
       game('black', ...start, 'c5', 'Be2', 'Nc6'),
@@ -111,7 +115,7 @@ describe('profileOpponent', () => {
   });
 
   it('plays the likeliest guess past their games, and in practice each in turn', async () => {
-    const ned = profileOf(game('black', 'e4', 'c5'));
+    const ned = played(game('black', 'e4', 'c5'));
     const guess = async () => [{ uci: 'd7d5' }, { uci: 'g8f6' }];
     const D4 = uciLine('d4');
     const d5 = { uci: 'd7d5', guessed: 'lichess/ned' };
@@ -124,11 +128,11 @@ describe('profileOpponent', () => {
   });
 
   it('asked the same again in practice, forgets a pick that is no longer among their moves', async () => {
-    const pick = leastMet()(profileOf());
+    const pick = leastMet()(played());
     const D4 = uciLine('d4');
     const guess = async () => [{ uci: 'd7d5' }];
     const reply = (games: ProfileGame[], guessing = guess) =>
-      profileOpponent(profileOf(...games), guessing, engine(), pick).reply(D4);
+      profileOpponent(played(...games), guessing, engine(), pick).reply(D4);
     expect(await reply([])).toEqual({ uci: 'd7d5', guessed: 'lichess/ned' });
     expect(await reply([], none)).toBe('a7a6');
     // Their games came meanwhile.
@@ -137,32 +141,52 @@ describe('profileOpponent', () => {
 
   it('leaves the move to the engine where the guess fails', async () => {
     const guess = () => Promise.reject(new Error('no network'));
-    expect(await profileOpponent(profileOf(), guess, engine()).reply(E4)).toBe('a7a6');
+    expect(await profileOpponent(played(), guess, engine()).reply(E4)).toBe('a7a6');
   });
 
   it('is asked again as Practice starts, which picks another way', () => {
-    const ned = profileOf(game('black', 'e4', 'e5'));
+    const ned = played(game('black', 'e4', 'e5'));
     const id = (pick?: ReturnType<ReturnType<typeof leastMet>>) =>
       profileOpponent(ned, none, engine(), pick).id;
     expect(id(leastMet()(ned))).not.toBe(id());
   });
 
   it('is asked again as their first games load, and not for more', () => {
-    const id = (...games: ProfileGame[]) => profileOpponent(profileOf(...games), none, engine()).id;
+    const id = (...games: ProfileGame[]) => profileOpponent(played(...games), none, engine()).id;
     const e5 = game('black', 'e4', 'e5');
     expect(id(e5)).not.toBe(id());
     expect(id(e5, e5)).toBe(id(e5));
+    // The first at any pace, which guesses learn from, then the first at the one chosen.
+    const rapid = (...games: ProfileGame[]) =>
+      profileOpponent(playedPerson(profileOf(...games), 'rapid'), none, engine()).id;
+    const counted = { ...e5, speed: 'rapid' as const };
+    expect(new Set([rapid(), rapid(e5), rapid(e5, counted)]).size).toBe(3);
+    expect(rapid(e5, counted, counted)).toBe(rapid(e5, counted));
   });
 
   it("answers the same turn by the new person's moves once another is chosen", async () => {
     const pickFor = leastMet();
-    const ned = profileOf(game('black', 'e4', 'c5'));
-    const anna = { ...profileOf(game('black', 'e4', 'e5')), name: 'anna' };
-    const run = (person: typeof ned) =>
+    const ned = played(game('black', 'e4', 'c5'));
+    const anna = playedPerson({ ...profileOf(game('black', 'e4', 'e5')), name: 'anna' });
+    const run = (person: PlayedPerson) =>
       profileOpponent(person, none, engine(), pickFor(person)).reply(E4);
     expect(await run(ned)).toBe('c7c5');
     expect(await run(anna)).toBe('e7e5');
     expect(await run(ned)).toBe('c7c5');
+  });
+
+  it('meets their moves in practice apart at each pace', async () => {
+    const pickFor = leastMet();
+    const e5 = game('black', 'e4', 'e5');
+    const c5 = game('black', 'e4', 'c5');
+    const all = profileOf(c5, c5, e5);
+    // The most played move first at each, though the other has met it.
+    for (const move of ['c7c5', 'e7e5']) {
+      for (const person of [playedPerson(all), playedPerson(all, 'blitz')]) {
+        const opponent = profileOpponent(person, none, engine(), pickFor(person));
+        expect(await opponent.reply([...E4])).toBe(move);
+      }
+    }
   });
 });
 
@@ -180,5 +204,7 @@ describe('pastTheirGames', () => {
 
   it('is so everywhere with no game that counts', () => {
     expect(pastTheirGames(profileOf(), 'black', E4)).toBe(true);
+    // Before their first turn too.
+    expect(pastTheirGames(profileOf(), 'black', [])).toBe(true);
   });
 });

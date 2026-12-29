@@ -34,6 +34,7 @@ import { type OwnSetup, type SavedSetup, sourceId, sourceShares } from '@/opport
 import { bandRatings } from '@/lichess/explorer';
 import type { SetupRun } from '@/opportunity/useFinder';
 import { estimateSource, type ReplySource } from '@/opportunity/walk';
+import { gameNoun, type NamedPerson } from '@/profile/person';
 import type { MarkedPositions } from '@/progress/progress';
 import { type Density, FadingScroll } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
@@ -62,7 +63,7 @@ interface Props {
   /** Whose games the counts are (`bandPlayers`), for the heading's tooltip. */
   readonly players: string | undefined;
   /** The person played against, whose games count first (`personLesson`). */
-  readonly person?: string;
+  readonly person?: NamedPerson;
   /** Why the board is in none of the person's games, where it isn't: said while none counts further on either (`personAhead`). */
   readonly unmet?: string;
   /** The learner picks a row: the game opens it. */
@@ -405,7 +406,7 @@ function sourceChip(source: ReplySource): { readonly label: string; readonly tip
   }
   if (source.from === 'person') {
     return {
-      label: source.name,
+      label: source.speed ? `${source.name} · ${source.speed}` : source.name,
       tip: `${tip} Where they have no game, ${sourceChip(estimateSource(source)).label} estimates what they play.`,
     };
   }
@@ -416,10 +417,10 @@ function sourceChip(source: ReplySource): { readonly label: string; readonly tip
 }
 
 /** Whose games the list counts, in words: `players`, or the `person`'s first. */
-const countedPlayers = (players: string | undefined, person: string | undefined) =>
+const countedPlayers = (players: string | undefined, person: NamedPerson | undefined) =>
   person === undefined
     ? players
-    : [`${person}, by their own games`, players]
+    : [`${person.name}, by their own ${gameNoun(person)}s`, players]
         .filter(Boolean)
         .join(' and, where they have none, ');
 

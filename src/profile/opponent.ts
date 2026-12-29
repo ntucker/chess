@@ -7,8 +7,8 @@ import { lineKeys } from '@/lesson/select';
 
 import type { Guess } from './habits';
 import { playedAt } from './moves';
-import { type PersonGames, personKey } from './person';
-import { type ProfileId, profileKey } from './profile';
+import { choiceKey, type PersonChoice, type PersonGames, type PlayedPerson } from './person';
+import { profileKey } from './profile';
 
 /** A move of theirs, with the position it leads to. */
 interface TheirReply {
@@ -37,18 +37,25 @@ type GuessMoves = (line: readonly string[]) => Promise<readonly Pick<Guess, 'uci
  * a position the game has been in while there is another (`freshReply`).
  *
  * ```ts
- * profileOpponent(profile, personGuesses(ctrl, profile), gameOpponent(ctrl, opponent));
+ * profileOpponent(profile, personGuesses(ctrl, profile.whole), gameOpponent(ctrl, opponent));
  * ```
  */
 export const profileOpponent = (
-  profile: PersonGames,
+  profile: PlayedPerson,
   guess: GuessMoves,
   beyond: GameOpponent,
   pick?: PickReply,
 ): GameOpponent => ({
-  // Another once their first games load, or as Practice starts or ends, so a
-  // reply still on its way is asked for again; more games don't ask again.
-  id: [personKey(profile), !profile.games.length && 'no games', pick && 'picked', beyond.id]
+  // Another at another pace, once their first games load, which guesses learn from, and the first
+  // that count, or as Practice starts or ends, so a reply still on its way is asked for again;
+  // more games don't ask again.
+  id: [
+    choiceKey(profile),
+    !profile.whole.games.length && 'no games',
+    !profile.games.length && 'none that count',
+    pick && 'picked',
+    beyond.id,
+  ]
     .filter(Boolean)
     .join(':'),
   name: profile.name,
@@ -72,8 +79,10 @@ export const profileOpponent = (
 /**
  * Whether `profile`, playing `side`, has no game from the position they last
  * replied in, or reply in next, after `line`: a guess or the engine plays there.
+ * With no game at all, that is so before their first turn too.
  */
 export function pastTheirGames({ games }: PersonGames, side: Color, line: readonly string[]) {
+  if (!games.length) return true;
   const key = lineKeys(line).findLast((at) => keyTurn(at) === side);
   return key !== undefined && !playedAt(games, key).length;
 }
@@ -83,13 +92,13 @@ export function pastTheirGames({ games }: PersonGames, side: Color, line: readon
  * would likely play: the likeliest of the moves met least so far. Example: they answer 1.e4 with
  * 1...c5 in 8 games and 1...e5 in 2. The first run meets 1...c5, the second
  * 1...e5, the third 1...c5 again. It remembers while the caller keeps it, each
- * person's moves apart; the same `line` array asked again (a retry) gives the
- * same move, while it is still among theirs.
+ * person's moves apart, and those at each pace; the same `line` array asked
+ * again (a retry) gives the same move, while it is still among theirs.
  */
-export function leastMet(): (person: ProfileId) => PickReply {
+export function leastMet(): (person: PersonChoice) => PickReply {
   const picks = new Map<string, PickReply>();
   return (person) => {
-    const key = profileKey(person);
+    const key = choiceKey(person);
     const pick = picks.get(key) ?? leastMetOf();
     picks.set(key, pick);
     return pick;

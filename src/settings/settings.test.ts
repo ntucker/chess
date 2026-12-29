@@ -152,6 +152,33 @@ describe('settings', () => {
       expect(toAnna({ ...annaK, also: [ned], level: 1300 })).toEqual([nedToo, both]);
     });
 
+    it('count at the pace chosen for the person, also once one joins or is split off', () => {
+      const atRapid = settingsReducer(from(both, nedToo), {
+        type: 'speedChosen',
+        id: anna,
+        speed: 'rapid',
+      });
+      expect(atRapid.people).toEqual([{ ...both, speed: 'rapid' }, nedToo]);
+      expect(settingsNow({ ...atRapid, profile: anna }).profile).toEqual({
+        ...both,
+        speed: 'rapid',
+      });
+      expect(parseSettings(JSON.stringify(atRapid)).people).toEqual(atRapid.people);
+      const bullet = JSON.stringify({ people: [{ ...anna, speed: 'bullet' }] });
+      expect(parseSettings(bullet).people[0].speed).toBe(undefined);
+
+      const split = settingsReducer(atRapid, { type: 'accountsSplit', id: anna, levels: {} });
+      expect(split.people.map(({ name, speed }) => [name, speed])).toEqual([
+        [anna.name, 'rapid'],
+        [annaK.name, undefined],
+        [ned.name, undefined],
+      ]);
+      const taken = settingsReducer(atRapid, { type: 'accountJoined', id: ned, account: annaK });
+      expect(taken.people[0]).toEqual({ ...anna, level: 1800, speed: 'rapid' });
+      const all = settingsReducer(atRapid, { type: 'speedChosen', id: anna, speed: undefined });
+      expect(all.people).toEqual([both, nedToo]);
+    });
+
     it('each find the person, and all go with them', () => {
       const found = settingsReducer(from(both, nedToo), {
         type: 'personAdded',

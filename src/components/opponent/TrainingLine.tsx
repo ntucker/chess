@@ -11,9 +11,10 @@ import { FEWEST_GAMES, newGames } from '@/profile/training';
 import type { PersonProfile } from '@/resources/profiles';
 import { forgetTraining, getTraining } from '@/resources/training';
 import { stopTraining, trainOn, type TrainingRun, useTrainingRun } from '@/resources/trainingRun';
+import { touchTarget } from '@/theme/touch';
 import { plural } from '@/words';
 
-import { LineAction } from './LineAction';
+import { PersonAction } from './PersonAction';
 
 /**
  * Trains the guesses at a person's moves on their games, at a press: how far
@@ -65,12 +66,14 @@ function Trained({
             </Text>
             <InfoMark size={14} />
           </Tip>
-          <LineAction
-            icon="arrow-undo"
-            label="Forget the training"
-            tip={`Forget all that was learned from ${name}'s games, and guess their moves from positions like theirs again.`}
-            onPress={() => void forgetTraining(ctrl, person)}
-          />
+          <View style={styles.action}>
+            <PersonAction
+              icon="arrow-undo"
+              label="Forget the training"
+              tip={`Forget all that was learned from ${name}'s games, and guess their moves from positions like theirs again.`}
+              onPress={() => void forgetTraining(ctrl, person)}
+            />
+          </View>
         </View>
       ) : null}
       <Tip
@@ -112,12 +115,14 @@ function Running({ name, percent }: { readonly name: string; readonly percent: n
           label={`Training on ${name}'s games`}
         />
       </View>
-      <LineAction
-        icon="close"
-        label="Stop the training"
-        tip="Stop the training. What it learned so far is lost."
-        onPress={stopTraining}
-      />
+      <View style={styles.action}>
+        <PersonAction
+          icon="close"
+          label="Stop the training"
+          tip="Stop the training. What it learned so far is lost."
+          onPress={stopTraining}
+        />
+      </View>
     </View>
   );
 }
@@ -158,6 +163,8 @@ const styles = StyleSheet.create({
   failure: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   known: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
   text: { flexShrink: 1 },
+  // As wide as one of the buttons beside the games, to stand under the last.
+  action: { flexDirection: 'row', width: 36, minWidth: touchTarget },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   progress: { flex: 1, gap: 6 },
 });
