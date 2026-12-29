@@ -83,6 +83,8 @@ export async function trainOn(
       stop.signal,
     );
     await ctrl.expireAll(getTraining);
+    // Known before the run ends, or a press right after it would train anew.
+    await ctrl.fetch(getTraining, person);
     report({});
   } catch (error) {
     if (stop.signal.aborted) {
