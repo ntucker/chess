@@ -158,14 +158,6 @@ export function candidates(
 const COMMON_SHARE = 0.1;
 
 /**
- * Whether `rows`, listed against a person, may leave out what players at
- * their level often play: a move nothing counts, or a common one not listed.
- */
-export const missesLevel = (rows: readonly Candidate[]) =>
-  rows.some(({ atLevel }) => !atLevel) ||
-  1 - rows.reduce((sum, { atLevel }) => sum + (atLevel?.share ?? 0), 0) >= COMMON_SHARE;
-
-/**
  * The guide's `rows` at `pos` and the moves common at `level`, with the moves
  * `theirs` a person played there first, then those they never played, the most
  * common at their level first.
@@ -182,7 +174,7 @@ function theirsFirst(
     share: games / total,
     sharedBy: undefined,
     theirGames: games,
-    // The guide's count stands whatever is asked for: only the ticks show it, and no source ranks the list.
+    // The guide's count stands whatever is asked for: these rank by the person's games first, not by one source (`ownShare`).
     atLevel:
       row.share === undefined
         ? liveShare(row.move.uci, level)

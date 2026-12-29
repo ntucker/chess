@@ -31,7 +31,9 @@ export function useAgainstPerson<View extends LessonView | undefined>(
     () => (view && lesson && profile ? againstPerson(view, { lesson, opponent }, profile) : view),
     [view, lesson, opponent, profile],
   );
-  const level = useLevelShares(listed ? counted : undefined, line, opponent);
+  // Asked for even where the guide counts every move of its own: Stockfish's best and the
+  // opportunities' moves join the list later, and compare too.
+  const level = useLevelShares(line, opponent, listed && !!counted?.theirs);
   return useMemo(
     () =>
       view && lesson && profile && level

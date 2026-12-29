@@ -5,10 +5,8 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
 import type { Uci } from '@/lesson/lesson';
-import { sampleView, uciLine } from '@/lesson/lesson.fixture';
-import type { LessonView } from '@/lesson/view';
+import { uciLine } from '@/lesson/lesson.fixture';
 import type { LiveShares } from '@/opportunity/walk';
-import { game, profileOf } from '@/profile/profile.fixture';
 import * as accounts from '@/resources/accounts';
 import { getBoardCounts } from '@/resources/explorer';
 import { LichessTokens } from '@/resources/lichessTokens';
@@ -21,10 +19,7 @@ jest.mock('@/maia/engine', () => ({
   maiaShares: (rating: number, line: readonly string[]) => mockShares(rating, line),
 }));
 
-/** Past the sample guide, where the person played 4.f4 once. */
-const PAST = ['e4', 'c6', 'd4', 'd5', 'e5', 'a6'];
-const LINE = uciLine(...PAST);
-const PROFILE = profileOf(game('white', ...PAST, 'f4'));
+const LINE = uciLine('e4', 'c6', 'd4', 'd5', 'e5', 'a6');
 const ACCOUNT = { username: 'player', token: 'token' };
 const FROM_MAIA = { shares: MAIA, source: { from: 'maia', rating: 1500 } };
 
@@ -32,18 +27,18 @@ let root: Root | undefined;
 const answers: (LiveShares | undefined)[] = [];
 const shown = () => answers.at(-1);
 
-function Level({ view, line }: { view: LessonView | undefined; line: readonly Uci[] }) {
-  answers.push(useLevelShares(view, line, 1500));
+function Level({ line, wanted }: { line: readonly Uci[]; wanted: boolean }) {
+  answers.push(useLevelShares(line, 1500, wanted));
   return null;
 }
 
-const render = (view: LessonView | undefined, line: readonly Uci[] = LINE, inFront = true) =>
+const render = ({ line = LINE as readonly Uci[], wanted = true, inFront = true } = {}) =>
   act(async () => {
     root ??= createRoot();
     root.render(
       <DataProvider managers={() => [new LichessTokens(), ...getDefaultManagers()]}>
         <InFront value={inFront}>
-          <Level view={view} line={line} />
+          <Level line={line} wanted={wanted} />
         </InFront>
       </DataProvider>,
     );
@@ -68,16 +63,14 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root?.unmount());
   root = undefined;
-  mockShares.mockClear();
+  mockShares.mockReset().mockResolvedValue(MAIA);
   jest.restoreAllMocks();
 });
 
 describe('useLevelShares', () => {
-  const against = sampleView(PAST, { profile: PROFILE });
-
-  it("asks lichess for the level's shares where the guide counts none", async () => {
+  it("asks lichess for the level's shares", async () => {
     signIn(ACCOUNT);
-    await render(against);
+    await render();
     expect(shown()).toEqual({
       shares: { f2f4: 0.25, g1f3: 0.6 },
       source: { from: 'lichess', band: 1400 },
@@ -87,38 +80,35 @@ describe('useLevelShares', () => {
 
   it('asks Maia while signed out, and keeps its answer behind another screen', async () => {
     signIn(undefined);
-    await render(against);
+    await render();
     expect(shown()).toEqual(FROM_MAIA);
     expect(mockShares.mock.calls).toEqual([[1500, LINE]]);
     expect(counts).not.toHaveBeenCalled();
-    await render(against, LINE, false);
+    await render({ inFront: false });
     expect(shown()).toEqual(FROM_MAIA);
     expect(mockShares).toHaveBeenCalledTimes(1);
   });
 
   it.each([
-    ['with nobody played against', sampleView(PAST), true],
-    ['where no list shows', undefined, true],
-    ['behind another screen', against, false],
-  ])('asks nothing %s', async (_case, view, inFront) => {
+    ['unless wanted', { wanted: false }],
+    ['behind another screen', { inFront: false }],
+  ])('asks nothing %s', async (_case, props) => {
     signIn(undefined);
-    await render(view, LINE, inFront);
+    await render(props);
     expect(shown()).toBeUndefined();
     expect(mockShares).not.toHaveBeenCalled();
   });
 
-  it('asks where the guide counts every listed move but leaves out a common one', async () => {
+  it("shows none of one position's shares at the next, whichever answers last", async () => {
     signIn(undefined);
-    const listing = (...shares: number[]): LessonView => ({
-      ...against,
-      candidates: shares.map((share) => ({
-        ...against.candidates[0],
-        atLevel: { share, sharedBy: undefined },
-      })),
-    });
-    await render(listing(0.6, 0.35));
-    expect(mockShares).not.toHaveBeenCalled();
-    await render(listing(0.6, 0.25));
-    expect(shown()).toEqual(FROM_MAIA);
+    const answer: ((shares: typeof MAIA) => void)[] = [];
+    mockShares.mockImplementation(() => new Promise((resolve) => answer.push(resolve)));
+    await render();
+    await render({ line: LINE.slice(0, -1) });
+    await act(async () => answer[0](MAIA));
+    expect(shown()).toBeUndefined();
+    const next = { f2f4: 0.2, g1f3: 0.8 };
+    await act(async () => answer[1](next));
+    expect(shown()).toEqual({ ...FROM_MAIA, shares: next });
   });
 });

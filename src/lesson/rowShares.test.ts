@@ -205,11 +205,11 @@ describe('a person’s games', () => {
     it('gives both numbers on every row, and says when one is an estimate', () => {
       const tips = (atLevel: LevelShare) => listed(atLevel).rows.map(({ shareTip }) => shareTip);
       expect(tips({ share: 0.3, sharedBy: undefined }).slice(0, 2)).toEqual([
-        'Played in 8 of their 9 games, and by 30% of lichess players rated 1800–1999',
-        'Played in 1 of their 9 games, and by 30% of lichess players rated 1800–1999',
+        'Played in 8 of their 9 games, and in 30% of lichess games at 1800–1999',
+        'Played in 1 of their 9 games, and in 30% of lichess games at 1800–1999',
       ]);
       expect(tips({ share: 0.3, sharedBy: maia.source })[0]).toBe(
-        'Played in 8 of their 9 games, and by about 30% of players rated 1500, as Maia estimates',
+        'Played in 8 of their 9 games, and in about 30% of games at 1500, as Maia estimates',
       );
     });
   });

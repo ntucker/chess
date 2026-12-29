@@ -114,7 +114,7 @@ function theirShares(
 
 /**
  * How a person's games of a move (`played`) compare with players' at their level: "Played
- * in 6 of their 9 games, and by 7% of lichess players rated 1800–1999". Only
+ * in 6 of their 9 games, and in 7% of lichess games at 1800–1999". Only
  * theirs where nothing counts the level's yet.
  */
 function comparedText(played: string, atLevel: LevelShare | undefined, rated: string) {
@@ -122,8 +122,8 @@ function comparedText(played: string, atLevel: LevelShare | undefined, rated: st
   if (!atLevel) return theirs;
   const { share, sharedBy } = atLevel;
   return sharedBy?.from === 'maia'
-    ? `${theirs}, and by about ${shareText(share)} of players rated ${sharedBy.rating}, as Maia estimates`
-    : `${theirs}, and by ${shareText(share)} of lichess players rated ${rated}`;
+    ? `${theirs}, and in about ${shareText(share)} of games at ${sharedBy.rating}, as Maia estimates`
+    : `${theirs}, and in ${shareText(share)} of lichess games at ${rated}`;
 }
 
 /**

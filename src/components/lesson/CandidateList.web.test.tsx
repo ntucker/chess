@@ -454,9 +454,9 @@ describe('CandidateList', () => {
       };
       for (const density of ['comfortable', 'compact'] as const) {
         expect(rows({ ...compared, density }).map(([, label]) => label)).toEqual([
-          'Nf3, Played in 8 of their 9 games, and by 30% of lichess players rated 1800–1999',
-          'e4, May not repeat it, Played in 1 of their 9 games, and by 50% of lichess players rated 1800–1999',
-          'd4, Played in none of their 9 games, and by 20% of lichess players rated 1800–1999',
+          'Nf3, Played in 8 of their 9 games, and in 30% of lichess games at 1800–1999',
+          'e4, May not repeat it, Played in 1 of their 9 games, and in 50% of lichess games at 1800–1999',
+          'd4, Played in none of their 9 games, and in 20% of lichess games at 1800–1999',
         ]);
       }
       // One nothing counts at their level says so little once, not in its hint again.
