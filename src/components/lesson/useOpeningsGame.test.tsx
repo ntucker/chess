@@ -170,6 +170,21 @@ describe('useOpeningsGame', () => {
     expect(latest().played).toBeUndefined();
   });
 
+  it('drops the moves it kept only once their address has arrived, for a move made before', async () => {
+    const line = { moves: 'h2h3', held: '1' };
+    await render('caro-kann', undefined, '0.0', line);
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+    await play('e7e5');
+    // A set now would land on the address being left.
+    expect(mockRouter.setParams).not.toHaveBeenCalled();
+    await render(undefined, undefined, '0.1', { ...line, side: 'black' });
+    expect(moves()).toEqual(uciLine('h3', 'e5'));
+    expect(mockRouter.setParams).toHaveBeenCalledTimes(1);
+    expect(mockRouter.setParams).toHaveBeenCalledWith(
+      clearedParams([...START_PARAMS, 'opportunity']),
+    );
+  });
+
   it("opens a shared position in a lesson at its move, from the lesson's side", async () => {
     await render('caro-kann', undefined, '0.0', { moves: 'e2e4 c7c6 d2d4 d7d5', ply: '2' });
     expect(latest().store[0]).toEqual({

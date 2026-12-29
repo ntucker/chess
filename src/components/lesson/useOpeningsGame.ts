@@ -363,9 +363,7 @@ function nextSend(
         ? shownAddress(opportunity, game, side, picked, played)
         : { address: picked };
     if (picked !== bound.address) return { ...shows, how: 'replace' };
-    return inFlight?.how === 'set' || sameAddress(bound, shows)
-      ? undefined
-      : { ...shows, how: 'set' };
+    return inFlight || sameAddress(bound, shows) ? undefined : { ...shows, how: 'set' };
   }
   const opens = opensAt(index, bound);
   if (picked !== bound.address) {
@@ -382,9 +380,9 @@ function nextSend(
       ? { address: picked, how: 'push' }
       : { address: picked, how: 'replace' };
   }
-  // Within the lesson, every send is a set, one on its way at a time: once it
-  // arrives, the next names the game as it is then.
-  if (inFlight?.how === 'set') return undefined;
+  // Within the lesson, every send is a set. It waits for any send on its way, as it would land
+  // on the address being left; once that arrives, the set names the game as it is then.
+  if (inFlight) return undefined;
   return opens !== undefined && !sameLine(game.moves, opens)
     ? { address: picked, how: 'set' }
     : undefined;
