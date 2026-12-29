@@ -1,5 +1,6 @@
 import { type Controller, useController, useDLE } from '@data-client/react';
 import { Endpoint, Entity, Invalidate } from '@data-client/rest';
+import { useEffect, useEffectEvent } from 'react';
 
 import { clearStorage, readStorage, storedKeys, writeStorage } from '@/context/storage';
 import { type Ask, askGames, askKey, nextAsk, withPage } from '@/profile/load';
@@ -208,7 +209,7 @@ export const forgetProfile = new Endpoint(
 
 /**
  * Asks for `GAMES_STEP` more of `id`'s older games, up to `MOST_GAMES`, which
- * `useProfileLoading` then brings (`loadOlderGames`). Where another tab took their games off the
+ * `useProfileLoading` then brings. Where another tab took their games off the
  * device, this one can still show them, and they load again from the newest.
  */
 export const wantMoreGames = new Endpoint(
@@ -259,8 +260,8 @@ interface ProfilePage extends ProfileId {
 
 /**
  * A page of an account's games, from its site, saved with the others as it
- * comes. Two tabs take turns, and one whose page the other has brought by
- * then asks for nothing.
+ * comes; it answers with none where the account is no longer kept. Two tabs
+ * take turns, and one whose page the other has brought by then asks for nothing.
  */
 const loadProfilePage = new Endpoint(
   ({ ask, ...id }: ProfilePage) =>
@@ -304,18 +305,6 @@ export const takeInProfile = (ctrl: Controller, id: ProfileId) =>
   // The keys of a person's games, habits and pages name each account (`profileKey`) between spaces.
   ctrl.expireAll({ testKey: (key) => key.split(' ').includes(profileKey(id)) });
 
-/**
- * Loads `GAMES_STEP` more of `id`'s older games (`wantMoreGames`). Their save
- * may have been gone, and the page they are missing just been answered with
- * nothing (`loadProfilePage`): it is asked for again.
- */
-export async function loadOlderGames(ctrl: Controller, id: ProfileId) {
-  await ctrl.fetch(wantMoreGames, id);
-  await ctrl.expireAll({
-    testKey: (key) => key.startsWith(`${loadProfilePage.name} ${profileKey(id)} `),
-  });
-}
-
 /** `id` with their games on the device; undefined until the device answers for every account of theirs. */
 export function usePerson(id: PersonId | undefined): PersonProfile | undefined {
   const person = useDLE(getPerson, id ?? null).data;
@@ -332,13 +321,21 @@ export function useProfileLoading(profile: Profile | undefined) {
   const ctrl = useController();
   const ask = profile && nextAsk(profile, OPENED);
   const page = ask && { site: profile.site, name: profile.name, ask };
-  const { error } = useDLE(loadProfilePage, page ?? null);
+  const { data, error } = useDLE(loadProfilePage, page ?? null);
+  const load = async () => {
+    if (page) await ctrl.fetch(loadProfilePage, page).catch(() => {});
+  };
+  // An answer brings the next page with it, so one for a page still missing is from before the
+  // account was forgotten and kept again, and the store would not ask while it is fresh.
+  const outdated = !!data && !error;
+  const loadAgain = useEffectEvent(load);
+  useEffect(() => {
+    if (outdated) void loadAgain();
+  }, [outdated]);
   return {
     // Not `useDLE`'s, false for a page asked for again once the person was removed and added again.
     loading: !!page && !error,
     error,
-    retry: async () => {
-      if (page) await ctrl.fetch(loadProfilePage, page).catch(() => {});
-    },
+    retry: load,
   };
 }

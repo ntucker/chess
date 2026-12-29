@@ -568,6 +568,61 @@ it.each([
   },
 );
 
+it.each([
+  ['at once', 100],
+  ['later', 5000],
+])(
+  'loads their games when the page opens again %s after a page came for games removed here',
+  async (_, wait) => {
+    const answer = lichessWaits();
+    await open(JUDGED, GAMES, FIXTURE_INDEX, undefined, { lichess: NED }, false);
+    await act(async () => button(/^Remove Ned/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    answer(played('1. a3 a6')(1));
+    await act(async () => jest.advanceTimersByTimeAsync(wait));
+    expect(keptOf()).toEqual([]);
+    const again = lichessWaits();
+    await act(async () => button(/^Open the page again/)!.click());
+    again([1, 2].map(played('1. a3 a6')).join(''));
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    const saved = parseProfile(localStorage.getItem('profile/lichess/ned') ?? '');
+    expect(saved?.games).toHaveLength(2);
+    expect(host.querySelector('[aria-label^="Loading Ned\'s games"]')).toBeNull();
+  },
+);
+
+it('loads their games when the page opens again right after they came and were removed', async () => {
+  const answer = lichessWaits();
+  await open(JUDGED, GAMES, FIXTURE_INDEX, undefined, { lichess: NED }, false);
+  answer(played('1. a3 a6')(1));
+  await act(async () => jest.advanceTimersByTimeAsync(100));
+  expect(keptOf()).toEqual(['profile/lichess/ned']);
+  await act(async () => button(/^Remove Ned/)!.click());
+  await act(async () => jest.advanceTimersByTimeAsync(100));
+  expect(keptOf()).toEqual([]);
+  const again = lichessWaits();
+  await act(async () => button(/^Open the page again/)!.click());
+  again([1, 2].map(played('1. a3 a6')).join(''));
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  const saved = parseProfile(localStorage.getItem('profile/lichess/ned') ?? '');
+  expect(saved?.games).toHaveLength(2);
+});
+
+it('asks a site that is down no more often after their games were removed', async () => {
+  const answer = lichessWaits();
+  await open(JUDGED, GAMES, FIXTURE_INDEX, undefined, { lichess: NED }, false);
+  await act(async () => button(/^Remove Ned/)!.click());
+  answer(played('1. a3 a6')(1));
+  await act(async () => jest.advanceTimersByTimeAsync(100));
+  const down = jest.fn<typeof fetch>(async () => new Response('', { status: 503 }));
+  globalThis.fetch = down;
+  for (let visit = 0; visit < 3; visit++) {
+    await act(async () => button(/^Open the page again/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(2000));
+  }
+  expect(down).toHaveBeenCalledTimes(1);
+});
+
 it('takes their games off the device', async () => {
   await open(JUDGED);
   await act(async () => button(/^Remove Ned/)!.click());
