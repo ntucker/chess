@@ -236,7 +236,7 @@ export const savedSetupsText = (saved: SavedSetups) =>
  * The saved set-ups kept as `text` (`savedSetupsText`). A version-1 save, a
  * single mistake, reads as its set-up, not yet measured, so it is measured
  * again when opened; those at one set-up join (`onePerSetup`). A version-2
- * set-up is measured again too, unless it was found to trap nothing. Another
+ * set-up is measured again too, unless its lines hold no mistake. Another
  * version reads as none; a set-up missing a field, or whose moves don't
  * play, is dropped, so a damaged save loses only what it damaged.
  */
@@ -259,9 +259,9 @@ export function parseSavedSetups(text: string): SavedSetups {
   );
 }
 
-/** `setup` as not yet measured; one its measure cleared stays so, since counting less can't make it trap. */
+/** `setup` as not yet measured; one with no mistake on its lines stays as it is, since it has nothing to trap with. */
 const toMeasureAgain = (setup: SavedSetup): SavedSetup =>
-  isCleared(setup) ? setup : { ...setup, measured: false };
+  holdsMistake(setup.lines) ? { ...setup, measured: false } : setup;
 
 const START = Chess.default();
 

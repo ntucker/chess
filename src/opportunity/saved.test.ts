@@ -99,11 +99,13 @@ describe('parseSavedSetups', () => {
     expect(steps.get(NXF7[6])).toMatchObject({ share: 1, ofGames: 1, sharedBy: NED });
   });
 
-  it('reads a version-2 set-up as one to be measured again, unless its measure found no trap', () => {
+  it('reads a version-2 set-up as one to be measured again, unless its lines hold no mistake', () => {
     const measured = { ...OFF_GUIDE, trapped: 0.33, measured: true };
-    const cleared = { ...COUNTED, trapped: 0, gain: 0, lines: [], measured: true };
-    expect(parseSavedSetups(text(2, measured, OFF_GUIDE, cleared))).toEqual({
-      stafford: [{ ...measured, measured: false }, OFF_GUIDE, cleared],
+    // Its lines won too little to count as a trap, which leaving repeated ones out can change.
+    const cleared = { ...measured, trapped: 0, gain: 0 };
+    const noMistake = { ...cleared, lines: [] };
+    expect(parseSavedSetups(text(2, measured, cleared, noMistake))).toEqual({
+      stafford: [{ ...measured, measured: false }, { ...cleared, measured: false }, noMistake],
     });
   });
 
