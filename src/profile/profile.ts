@@ -6,6 +6,7 @@
  */
 import { isObject, oneOf, parseStoredObject } from '@/context/storage';
 import {
+  chesscomComputerPage,
   GAME_SITES,
   gameLink,
   type GameLinkTarget,
@@ -44,14 +45,11 @@ export function playerOf(
 }
 
 /**
- * Whether `name` belongs to no account, though it could: lichess's for whoever
- * played without one, or a chess.com computer player's, whose games have pages
- * of their own (`chess.com/game/computer/123`).
+ * Whether `name`, which reads like an account's, is nobody's: what lichess
+ * calls whoever played without one, or a chess.com computer player.
  */
 const isNobody = ({ site, url }: GameLinkTarget, name: string) =>
-  site === 'lichess'
-    ? name.toLowerCase() === 'anonymous'
-    : /\/game\/computer\//i.test(new URL(url).pathname);
+  site === 'lichess' ? name.toLowerCase() === 'anonymous' : chesscomComputerPage(url);
 
 /** One of their games, as far as the app reads it. */
 export interface ProfileGame {

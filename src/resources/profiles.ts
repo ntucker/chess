@@ -77,7 +77,7 @@ export const ROOM_FOR_GAMES = 4_000_000;
 /**
  * Saves `id`'s games as `text`, in the place of the games of whoever was
  * played longest ago when there is no room for both. They stay, with no games,
- * so theirs load again when they are next played or asked for.
+ * so as many as were wanted load again when they are next played or asked for.
  */
 function keep(id: ProfileId, text: string) {
   const others = storedKeys(PROFILES)
@@ -95,7 +95,7 @@ function keep(id: ProfileId, text: string) {
     for (const { key, size, person } of oldestFirst) {
       if (over <= 0) break;
       over -= size;
-      if (person) writeStorage(key, profileText(newProfile(person)));
+      if (person) writeStorage(key, profileText({ ...newProfile(person), wanted: person.wanted }));
       else clearStorage(key);
     }
   }
@@ -136,7 +136,12 @@ export const wantMoreGames = new Endpoint(
     listOf(
       await update(
         id,
-        (now) => now && { ...now, wanted: Math.min(now.games.length + GAMES_STEP, MOST_GAMES) },
+        (now) =>
+          // More than wanted before, where theirs made room (`keep`) and this tab still shows them.
+          now && {
+            ...now,
+            wanted: Math.min(Math.max(now.games.length, now.wanted) + GAMES_STEP, MOST_GAMES),
+          },
       ),
     ),
   { schema: [Profile], sideEffect: true, name: 'wantMoreGames' },

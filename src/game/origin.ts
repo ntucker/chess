@@ -122,6 +122,10 @@ export function chesscomGamePage(text: string): ChesscomGameId | undefined {
 const CHESSCOM_GAME_PATH =
   /^(?:\/analysis)?\/(?:game\/(live|daily)|(live|daily)\/game)\/(\d+)\/?$/i;
 
+/** Whether a chess.com page is of a game against its computer players: `/game/computer/{id}`, or that under `/analysis`. */
+export const chesscomComputerPage = (text: string) =>
+  /^(?:\/analysis)?\/game\/computer\//i.test(pageOn(text, 'chess.com')?.pathname ?? '');
+
 /** `text` as an address on `site`, copied with or without its `https://`. */
 function pageOn(text: string, site: GameSite) {
   if (/\s/.test(text)) return undefined;

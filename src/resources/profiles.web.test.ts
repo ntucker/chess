@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from '@jest/globals';
 
 import { storageKey, storedKeys } from '@/context/storage';
-import { newProfile, parseProfile, profileText } from '@/profile/profile';
+import { GAMES_STEP, newProfile, parseProfile, profileText } from '@/profile/profile';
 
 import { getProfile, ROOM_FOR_GAMES, wantMoreGames } from './profiles';
 
@@ -50,12 +50,14 @@ describe("the room for people's games", () => {
     expect(kept()).toEqual(['anna', 'zoe']);
   });
 
-  it('leaves whoever made it able to load their games again', async () => {
+  it('leaves whoever made it able to load as many games again, and more', async () => {
     keep('anna', 2, 0.6);
     keep('erik', 1, 0.6);
     await getProfile(lichess('new'));
     expect(kept()).toEqual(['anna']);
-    expect(await wantMoreGames(lichess('erik'))).toEqual([newProfile(lichess('erik'))]);
+    expect(await wantMoreGames(lichess('erik'))).toEqual([
+      { ...newProfile(lichess('erik')), wanted: 2 * GAMES_STEP },
+    ]);
   });
 
   it('is made by a save that no longer reads before anyone', async () => {
