@@ -160,6 +160,9 @@ export function describeStatus(
       pastGuide: OFF_GUIDE,
     };
   const leftDetail = practice && left && leftText(left);
+  // Still news past the opponent's reply, which comes too soon to have read it before.
+  if (view.learnerToMove && leftDetail)
+    return { eyebrow, title: 'You left the line.', detail: leftDetail };
   if (view.learnerToMove)
     return {
       eyebrow,
@@ -167,10 +170,9 @@ export function describeStatus(
       // Only Explore's detail at the latest move is how-to; the others say what a move here does.
       news: !startsRun && !practice && !viewing ? 'none' : 'detail',
       detail:
-        leftDetail ??
-        (practice && startsRun && viewing
+        practice && startsRun && viewing
           ? YOUR_MOVE.practice.restart
-          : YOUR_MOVE[practice ? 'practice' : 'explore'][viewing ? 'viewing' : 'latest']),
+          : YOUR_MOVE[practice ? 'practice' : 'explore'][viewing ? 'viewing' : 'latest'],
     };
   const reply = canPlay
     ? `Choose ${rival}'s reply.`
