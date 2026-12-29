@@ -260,6 +260,15 @@ describe('candidates', () => {
       expect(listed('white', wide)[0]).toEqual(['e5', 50]);
     });
 
+    it("keeps a guide's safe move before its sharp one, though another guide lists the sharp one", () => {
+      const sharp = guide('sharp', [counted('Nd2', 9)]);
+      const both = guide('both', [
+        counted('Nd2', 9, { book: true, risk: 'sharp' }),
+        counted('Nc3', 1, { book: true, risk: 'safe' }),
+      ]);
+      expect(listed('white', sharp, both).map(([san]) => san)).toEqual(['Nc3', 'Nd2']);
+    });
+
     it('looks first at the most played of the moves the guides play', () => {
       const book = { book: true };
       const gambit = guide('gambit', [counted('Nd2', 6, book), counted('Nc3', 94)]);
