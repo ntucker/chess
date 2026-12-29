@@ -813,8 +813,8 @@ describe('openingAt and homeAt', () => {
     expect(latestOpening(named)).toBe('boden-kieseritzky');
   });
 
-  it('names a lesson the game got to later only from there on, and one it never got to all along', () => {
-    const later = namedPath(path, 'italian');
+  it('names a lesson from the ply given on, or all along', () => {
+    const later = namedPath(path, 'italian', 6);
     expect([4, 5, 6].map((ply) => openingAt(later, ply))).toEqual([
       'boden-kieseritzky',
       'boden-kieseritzky',

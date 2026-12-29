@@ -151,10 +151,7 @@ export function useLoadedGuides(path: GuidePath<LessonId>): GameGuides {
   useFetch(getShared, side);
   const lessons = useSuspense(getLessons, ids);
   const shared = useSuspense(getShared, side);
-  return useMemo(
-    () => gameGuides(index, path, lessons ?? NO_LESSONS, shared),
-    [index, path, lessons, shared],
-  );
+  return useMemo(() => gameGuides(index, path, lessons, shared), [index, path, lessons, shared]);
 }
 
 /**
@@ -168,7 +165,7 @@ export function useGuidesOnceLoaded(
 ): GameGuides | undefined {
   const index = use(LessonIndexContext);
   const [ids, side] = argsOf(path);
-  const { data: lessons = NO_LESSONS } = useDLE(getLessons, ids);
+  const { data: lessons } = useDLE(getLessons, ids);
   const { data: shared } = useDLE(getShared, side);
   return useMemo(() => {
     if (!path) return undefined;
@@ -176,7 +173,6 @@ export function useGuidesOnceLoaded(
     return { ...own, lessons: { ...loaded.lessons, ...own.lessons } };
   }, [index, path, lessons, shared, loaded]);
 }
-const NO_LESSONS: readonly Lesson[] = [];
 
 /** What `getLessons` and `getShared` ask for of `path`; null asks nothing. */
 function argsOf(path?: GuidePath<LessonId>) {

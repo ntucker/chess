@@ -172,7 +172,7 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     ply: stepped.ply,
     before: stepped.line.final[stepped.ply - 1],
     guides: view.hidden ? undefined : stepped.guides,
-    shippedGuides: sideGuides && stepped.guides === asTried ? sideGuides : guides,
+    shippedGuides: (stepped.line === judged.side && sideGuides) || guides,
     savedIn,
     learner,
     withheld,

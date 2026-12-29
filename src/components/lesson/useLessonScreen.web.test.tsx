@@ -179,7 +179,12 @@ function Screen({
     const { path } = through;
     if (picked) return { ...through, path: namedPath(path, picked.id) };
     // Before a lesson is picked, the game is in no guide, whatever the index says of its moves.
-    const steps = path.steps.map((step) => ({ ...step, guides: [], opening: undefined }));
+    const steps = path.steps.map(({ key, picking }) => ({
+      key,
+      picking,
+      guides: [],
+      shared: false,
+    }));
     return { ...through, path: { ...path, steps } };
   }, [index, picked, side, moves]);
   renders.push(
@@ -320,8 +325,7 @@ describe('useLessonScreen', () => {
         await act(async () => report());
         return mockFetchIfStale.mock.calls.flatMap(([, ids]) => ids);
       };
-      // Its lesson, and Black's shared file.
-      const lessons = download ? ['caro-kann', 'black'] : [];
+      const lessons = download ? ['caro-kann'] : [];
       expect(await askedBy(() => moves!.onPoint('e2e4'))).toEqual(lessons);
       // Downloaded or not, the row is previewed.
       expect(shown().moves?.pointed).toBe('e2e4');

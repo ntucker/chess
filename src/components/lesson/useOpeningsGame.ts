@@ -7,7 +7,6 @@ import type { GameStore } from '@/game/useGame';
 import { needsOf } from '@/lesson/guides';
 import type { PositionKey } from '@/lesson/lesson';
 import {
-  goesThrough,
   guidePath,
   type GuidePath,
   latestOpening,
@@ -15,6 +14,7 @@ import {
   type LessonIndex,
   lessonOf,
   namedPath,
+  plyOf,
   sameLine,
   startsWith,
   variationLine,
@@ -77,10 +77,10 @@ function pathOf(
   { address, opportunity }: Address,
 ): GuidePath<LessonId> {
   const path = guidePath(index, side, moves);
-  const keeps = opportunity !== undefined && !readOpportunity(opportunity).from;
-  return keeps && address !== undefined && goesThrough(path, address)
-    ? namedPath(path, address)
-    : path;
+  if (address === undefined || opportunity === undefined || readOpportunity(opportunity).from)
+    return path;
+  const from = plyOf(path, address);
+  return from === undefined ? path : namedPath(path, address, from);
 }
 
 /**

@@ -101,7 +101,7 @@ describe('lessonsAlong', () => {
   });
 
   it('keeps what an earlier guide says of its moves under a lesson named after it', () => {
-    const named: GameGuides = { ...guides, path: namedPath(guides.path, 'italian') };
+    const named: GameGuides = { ...guides, path: namedPath(guides.path, 'italian', 6) };
     const italian = shownLesson(named, 6)!;
     expect(lessonsAlong(named, italian, line, 6)).toEqual(lessonsAlong(guides, italian, line, 6));
     // Stepped back, the page lists that guide's moves, though the opened one stays its home.
@@ -164,6 +164,16 @@ describe('endedAt', () => {
     expect(endedAt(meetingGuides(whole), whole, whole.length)).toEqual(['italian']);
   });
 
+  it('is each shipped guide whose line ends there, by either order', () => {
+    const queens = ['d4', 'd5', 'c4', 'dxc4', 'Nf3', 'Nf6', 'e3', 'c5', 'Bxc4', 'cxd4', 'exd4'];
+    const blackmar = ['e4', 'd5', 'd4', 'c6', 'exd5', 'cxd5', 'c4', 'dxc4', 'Bxc4', 'Nf6', 'Nf3'];
+    for (const sans of [queens, blackmar]) {
+      const played = uciLine(...sans, 'Bg4', 'Bxf7+');
+      const ended = endedAt(shippedGuides('white', played), played, played.length);
+      expect([...ended].sort()).toEqual(['blackmar-diemer', 'queens-gambit']);
+    }
+  });
+
   it('is none where the move is not one of that guide', () => {
     // 3.Nf3 gets to the end of the Boden-Kieseritzky's line by a move it doesn't have there.
     const other = uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Nf6');
@@ -220,7 +230,7 @@ describe('bookMoves', () => {
     ]);
   });
 
-  it('asks a lesson named all along too, wherever the game goes', () => {
+  it('asks a lesson named too, wherever the game goes', () => {
     const path = namedPath(guidePath(INDEX, 'black', uciLine('d4', 'd5')), 'caro-kann');
     expect(neededGuides(path)).toEqual({ lessons: ['caro-kann'], shared: false });
   });

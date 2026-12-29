@@ -23,7 +23,14 @@ import {
 import { candidateWords } from '@/lesson/candidateWords';
 import type { ReachedCue } from '@/lesson/cue';
 import { listProps } from '@/lesson/guideList';
-import { creditsAt, type GameGuides, homeLesson, shownLesson, wentOnFrom } from '@/lesson/guides';
+import {
+  creditsAt,
+  type GameGuides,
+  homeLesson,
+  neededGuides,
+  shownLesson,
+  wentOnFrom,
+} from '@/lesson/guides';
 import { countedBranches } from '@/lesson/guideWalk';
 import { type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
@@ -363,8 +370,10 @@ export function useLessonScreen({
     if (!LESSONS_DOWNLOAD) return;
     const ids = lessons();
     ids.forEach((lessonId) => ctrl.fetchIfStale(getLessons, [lessonId]));
-    // Small beside a lesson, and needed at once where other guides have the first position too.
-    if (ids.length) ctrl.fetchIfStale(getShared, learner);
+    // The shared file too, for a lesson whose first position other guides have.
+    const picks = ids.flatMap((lessonId) => index[lessonId].lines);
+    if (picks.some(({ moves }) => neededGuides(guidePath(index, learner, moves)).shared))
+      ctrl.fetchIfStale(getShared, learner);
   };
   const pointOpening: typeof pointRow = (uci, time) => {
     loadAhead(() => words.openings(uci));

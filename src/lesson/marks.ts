@@ -60,12 +60,13 @@ export function earnedMarks(
   ended: readonly string[],
 ): readonly { readonly lesson: string; readonly mark: Mark }[] {
   const own = earnedMark(place, mode);
-  const passes = earnedMark('end', mode) === 'passed';
+  const clean = mode.mode === 'practice' && mode.clean;
   return [
     ...(own ? [{ lesson: id, mark: own }] : []),
-    ...ended.flatMap((lesson) =>
-      passes && lesson !== id ? [{ lesson, mark: 'passed' as const }] : [],
-    ),
+    ...(clean ? ended.filter((lesson) => lesson !== id) : []).map((lesson) => ({
+      lesson,
+      mark: 'passed' as const,
+    })),
   ];
 }
 
