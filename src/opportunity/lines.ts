@@ -12,7 +12,7 @@ import {
 } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { PositionKey, SetupEnds, Uci } from '@/lesson/lesson';
-import { type CountedShare, playedOnce, thinBy } from '@/lesson/share';
+import { type CountedShare, playedOnce } from '@/lesson/share';
 
 import { GUIDE_MARGIN } from './limits';
 import { obviouslyWon } from './payoff';
@@ -75,7 +75,7 @@ interface PlayedLines {
 }
 
 /** How far a line from a set-up is played. */
-interface Played {
+interface LineSoFar {
   readonly node: Node;
   /** How many of the punishing side's moves are left before an unconverted line ends. */
   readonly left: number;
@@ -83,62 +83,44 @@ interface Played {
   readonly chance: number;
   /** A bound on the games reaching `node`. */
   readonly games: number | undefined;
-  /** The positions the line went through that can come again: those since its last capture or pawn move, which no move takes back. */
+  /** The positions the line went through, from the set-up. */
   readonly passed: readonly PositionKey[];
 }
 
 /** `line` one move on, by `uci`, with what the move changes. */
 function playOn(
-  line: Played,
+  line: LineSoFar,
   uci: Uci,
-  change: Partial<Pick<Played, 'left' | 'chance' | 'games'>>,
-): Played {
-  const node = legalChild(line.node, uci, 0);
-  const passed = node.pos.halfmoves ? [...line.passed, line.node.key] : [];
-  return { ...line, ...change, node, passed };
+  change: Partial<Pick<LineSoFar, 'left' | 'chance' | 'games'>>,
+): LineSoFar {
+  return {
+    ...line,
+    ...change,
+    node: legalChild(line.node, uci, 0),
+    passed: [...line.passed, line.node.key],
+  };
 }
-
-/**
- * Whether `line` is back at a position it went through, and so ends open: the
- * erring side, who answered there already, would answer the same again, so a
- * check repeated is no new chance. `gamesFrom` (./walk.ts) keeps the same rule
- * on a finished walk; these lines find their positions as the answers arrive.
- */
-const cameBack = ({ node, passed }: Played) => passed.includes(node.key);
 
 /**
  * Plays the lines from a set-up (`node`, with `games` a bound on the games
  * reaching it), judging the erring side's replies by `mistakesAt`, and asks
- * for the answers they lack. Each position's outcome is worked out once a
- * run, and every set-up whose lines pass through it reads that, so
- * transpositions and nested set-ups share the work: make one for a run.
+ * for the answers they lack. Nothing is kept between lines that meet: how one
+ * goes on depends on its chance and on the positions it went through, and no
+ * two lines measured from the shipped set-ups met alike.
  */
 export function linesFrom(
   context: SetupContext,
   mistakesAt: MistakesAt,
 ): (node: Node, games: number | undefined) => PlayedLines {
   const { side, answers, limits, sketch } = context;
-  const outcomes = new Map<string, Walked<OurTurn>>();
   /**
    * The punishing side to move. It plays its best move (and the guide's):
    * measured on the London's 6.Qa4 and the Stafford, a worse candidate never
-   * won the comparison past the entering move. Kept per position, moves left,
-   * thinness, chance and positions passed, so set-ups share it where their
-   * lines meet; the chance is exact, since a line's cut at `lineFloor` depends
-   * on it and a set-up must not get a result another computed at a different
-   * chance.
+   * won the comparison past the entering move.
    */
-  const ours = (line: Played): Walked<OurTurn> => {
-    if (cameBack(line)) return OPEN;
-    const { node, left, chance, games, passed } = line;
-    const id = [node.key, left, thinBy(games), chance, ...[...passed].sort()].join(' ');
-    let known = outcomes.get(id);
-    if (!known) outcomes.set(id, (known = outcomeOf(line)));
-    return known;
-  };
-  const outcomeOf = (line: Played): Walked<OurTurn> => {
+  const ours = (line: LineSoFar): Walked<OurTurn> => {
     const { node, left, chance } = line;
-    const over = ended(node, side);
+    const over = ended(line, side);
     if (over) return over;
     const analysis = sketch(node);
     if (!analysis) return PENDING;
@@ -169,10 +151,9 @@ export function linesFrom(
     const { after, uci, cost } = guide && worth(best) - worth(guide) < GUIDE_MARGIN ? guide : best;
     return { outcome: scaled(after.outcome!, 1, cost), turn: { uci, cost, then: after.turn } };
   };
-  const theirs = (line: Played): Walked<TheirTurn> => {
-    if (cameBack(line)) return OPEN;
+  const theirs = (line: LineSoFar): Walked<TheirTurn> => {
     const { node, chance, games } = line;
-    const over = ended(node, side);
+    const over = ended(line, side);
     if (over) return over;
     const erring = erringMoves(node, games, context);
     if (!erring) return PENDING;
@@ -263,8 +244,15 @@ function erringMoves(
   };
 }
 
-/** Where the game ends at `node`: mate where the punishing side gave it. */
-function ended(node: Node, side: Color) {
+/**
+ * Where `line` ends whatever is played next: back at a position it went
+ * through, or where the game does, by mate where the punishing side gave it.
+ * Back, it ends open: the erring side answered there already and would answer
+ * the same, so a check repeated is no new chance (`gamesFrom`, ./walk.ts,
+ * keeps this rule on a finished walk).
+ */
+function ended({ node, passed }: LineSoFar, side: Color) {
+  if (passed.includes(node.key)) return OPEN;
   const result = resultAt(node);
   if (!result) return undefined;
   const score = scoreFor(resultEvaluation(result), side);

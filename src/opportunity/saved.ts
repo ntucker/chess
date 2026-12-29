@@ -221,8 +221,12 @@ function withLesson(
 const without = (setups: readonly SavedSetup[], key: PositionKey) =>
   setups.filter((setup) => savedKey(setup) !== key);
 
-/** The shape `savedSetupsText` writes; version 1 held single mistakes (`readVersion1`). */
-const VERSION = 2;
+/**
+ * What `savedSetupsText` writes. Version 1 held single mistakes
+ * (`readVersion1`); version 2's measures counted a repeated check again each
+ * time round (`toMeasureAgain`).
+ */
+const VERSION = 3;
 
 /** `saved` as the text the device keeps. */
 export const savedSetupsText = (saved: SavedSetups) =>
@@ -231,7 +235,8 @@ export const savedSetupsText = (saved: SavedSetups) =>
 /**
  * The saved set-ups kept as `text` (`savedSetupsText`). A version-1 save, a
  * single mistake, reads as its set-up, not yet measured, so it is measured
- * again when opened; those at one set-up join (`onePerSetup`). Another
+ * again when opened; those at one set-up join (`onePerSetup`). A version-2
+ * set-up is measured again too, unless it was found to trap nothing. Another
  * version reads as none; a set-up missing a field, or whose moves don't
  * play, is dropped, so a damaged save loses only what it damaged.
  */
@@ -240,9 +245,11 @@ export function parseSavedSetups(text: string): SavedSetups {
   const read: ((setups: unknown[]) => SavedSetup[]) | undefined =
     saved.version === VERSION
       ? (setups) => setups.flatMap(readSetup)
-      : saved.version === 1
-        ? (setups) => onePerSetup(setups.flatMap(readVersion1))
-        : undefined;
+      : saved.version === 2
+        ? (setups) => setups.flatMap(readSetup).map(toMeasureAgain)
+        : saved.version === 1
+          ? (setups) => onePerSetup(setups.flatMap(readVersion1))
+          : undefined;
   if (!read || !isObject(saved.lessons)) return {};
   return Object.fromEntries(
     Object.entries(saved.lessons).flatMap(([lesson, setups]) => {
@@ -251,6 +258,10 @@ export function parseSavedSetups(text: string): SavedSetups {
     }),
   );
 }
+
+/** `setup` as not yet measured; one its measure cleared stays so, since counting less can't make it trap. */
+const toMeasureAgain = (setup: SavedSetup): SavedSetup =>
+  isCleared(setup) ? setup : { ...setup, measured: false };
 
 const START = Chess.default();
 

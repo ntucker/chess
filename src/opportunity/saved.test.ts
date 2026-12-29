@@ -99,6 +99,14 @@ describe('parseSavedSetups', () => {
     expect(steps.get(NXF7[6])).toMatchObject({ share: 1, ofGames: 1, sharedBy: NED });
   });
 
+  it('reads a version-2 set-up as one to be measured again, unless its measure found no trap', () => {
+    const measured = { ...OFF_GUIDE, trapped: 0.33, measured: true };
+    const cleared = { ...COUNTED, trapped: 0, gain: 0, lines: [], measured: true };
+    expect(parseSavedSetups(text(2, measured, OFF_GUIDE, cleared))).toEqual({
+      stafford: [{ ...measured, measured: false }, OFF_GUIDE, cleared],
+    });
+  });
+
   it('reads a version-1 find as the set-up its line enters, to be measured again', () => {
     expect(parseSavedSetups(text(1, VERSION_1))).toEqual({ stafford: [OFF_GUIDE] });
   });
@@ -172,7 +180,7 @@ describe('parseSavedSetups', () => {
     const guessed = counted({ ofGames: 4, estimated: true });
     const over = counted({ ofGames: 4, share: 1.25 });
     const once = counted({ ofGames: 4, share: 0.25 });
-    expect(parseSavedSetups(text(2, ofNone, ofPart, shareless, guessed, over, once))).toEqual({
+    expect(parseSavedSetups(text(3, ofNone, ofPart, shareless, guessed, over, once))).toEqual({
       stafford: [once],
     });
   });
@@ -185,15 +193,15 @@ describe('parseSavedSetups', () => {
       { reachOnce: true },
       { trappedOnce: true },
     ].map((damaged) => ({ ...OFF_GUIDE, ...damaged }));
-    expect(parseSavedSetups(text(2, ...theirs, OFF_GUIDE))).toEqual({ stafford: [OFF_GUIDE] });
+    expect(parseSavedSetups(text(3, ...theirs, OFF_GUIDE))).toEqual({ stafford: [OFF_GUIDE] });
     const ofNed = theirs.map((setup) => ({ ...setup, source: NED }));
-    expect(parseSavedSetups(text(2, ...ofNed))).toEqual({ stafford: ofNed });
+    expect(parseSavedSetups(text(3, ...ofNed))).toEqual({ stafford: ofNed });
   });
 
   it('reads another version, or damaged text, as none', () => {
-    expect(parseSavedSetups(text(3, OFF_GUIDE))).toEqual({});
+    expect(parseSavedSetups(text(4, OFF_GUIDE))).toEqual({});
     expect(parseSavedSetups(JSON.stringify({ stafford: [OFF_GUIDE] }))).toEqual({});
-    expect(parseSavedSetups('{"version":2,')).toEqual({});
+    expect(parseSavedSetups('{"version":3,')).toEqual({});
     expect(parseSavedSetups('')).toEqual({});
   });
 });

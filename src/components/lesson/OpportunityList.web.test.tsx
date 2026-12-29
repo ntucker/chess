@@ -731,7 +731,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   const GUIDED = SHIPPED;
   const key = positionAfter(uciLine(...BC5));
   const guide = opportunityGuide(GUIDED, key, BAND)!;
-  /** Where in the list's `labels` 5...Bc5's row stands, and the count that ends the rows set in under it. */
+  /** Where in the list's `labels` 5...Bc5's row stands, and where the rows set in under it end: at the count of the rest. */
   const rowIn = (labels: readonly string[]) => {
     const at = labels.findIndex((label) =>
       label.startsWith(`${guide.name}, 5...Bc5, likeliest mistake 6.Bg5`),
@@ -873,18 +873,17 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     );
     const { at, further } = rowIn(labels);
     const setIn = labels.slice(at + 1, further);
-    // Every listed set-up its guide reaches is set in under it, or under a higher row that reaches it too.
-    const above = labels.slice(0, at);
-    const setInAs = reached.map((each) => {
-      const { san, line } = listed.get(each)!;
-      const { name } = opportunityGuide(GUIDED, each, BAND)!;
-      const label = `${name}, ${numberedMove(san, line.length)}, `;
-      const under = (rows: readonly string[]) => rows.filter((row) => row.startsWith(label)).length;
-      return { each, here: under(setIn), above: under(above) };
-    });
-    for (const { here, above } of setInAs) expect(here + above).toBe(1);
-    expect(setIn).toHaveLength(setInAs.filter(({ here }) => here).length);
-    expect(setInAs.find(({ each }) => each === hxg4)?.here).toBe(1);
+    // Each listed set-up its guide reaches is there once, set in under it or under a higher row that reaches it too.
+    const labelOf = (key: string) => {
+      const { san, line } = listed.get(key)!;
+      const { name } = opportunityGuide(GUIDED, key, BAND)!;
+      return `${name}, ${numberedMove(san, line.length)}, `;
+    };
+    const starting = reached.map(labelOf);
+    for (const start of starting)
+      expect(labels.slice(0, further).filter((label) => label.startsWith(start))).toHaveLength(1);
+    for (const label of setIn) expect(starting.some((start) => label.startsWith(start))).toBe(true);
+    expect(setIn.some((label) => label.startsWith(labelOf(hxg4)))).toBe(true);
   });
 });
 

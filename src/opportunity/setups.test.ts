@@ -511,6 +511,29 @@ describe('measureSetup', () => {
     });
   });
 
+  it('counts what follows a position by the line that reached it, where only one line went through it before', () => {
+    // From 6.Be3 Bb6 7.Bd2 and 6.Bf4 Bb6 7.Bd2 alike, 7...Bc5 8.Be3 follows: back for the first
+    // line, new for the second, which goes on to a last 30% of 9.Bg5.
+    const { games, lines, answers } = answering(stafford);
+    const setUp = `${OPENING} d3 Bc5`;
+    games(setUp, { Be3: 350, Bf4: 350, Bg5: 300 });
+    lines(setUp, [['Be3', 0.55]]);
+    for (const bishop of ['Be3', 'Bf4']) {
+      lines(`${setUp} ${bishop}`, [['Bb6', 0.55]]);
+      games(`${setUp} ${bishop} Bb6`, { Bd2: 700, Bg5: 300 });
+      lines(`${setUp} ${bishop} Bb6`, [['Bd2', 0.55]]);
+    }
+    lines(`${setUp} Be3 Bb6 Bg5`, [['Nxe4', '#-3']]);
+    lines(`${setUp} Be3 Bb6 Bd2`, [['Bc5', 0.55]]);
+    games(`${setUp} Be3 Bb6 Bd2 Bc5`, { Be3: 700, Bg5: 300 });
+    lines(`${setUp} Be3 Bb6 Bd2 Bc5`, [['Be3', 0.55]]);
+    const { line } = at(setUp);
+    const { setup } = measureSetup({ start: START, line, side: 'black', answers });
+    const back = 0.3 + 0.7 * 0.3;
+    const on = 0.3 + 0.7 * (0.3 + 0.7 * 0.3);
+    expect(setup?.ends?.won).toBeCloseTo(0.3 + 0.35 * back + 0.35 * on);
+  });
+
   it('hands back its lines as far as the answers go, then the measured lines', () => {
     const line = at(`${OPENING} d3 Bc5`).line;
     // Searches only at the set-up and one reply past it: the lines stop after the learner's answers.
