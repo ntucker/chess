@@ -22,6 +22,16 @@ describe('registered', () => {
     );
   });
 
+  it("adds a lesson with another object's key", () => {
+    const shared = "export const SHARED = {\n  white: () => import('w'),\n};\n";
+    const lessons = 'export const LESSONS = {\n};\n';
+    const added = registered(shared + lessons, 'white');
+    expect(added).toBe(
+      `${shared}export const LESSONS = {\n  white: () => import('@/assets/lessons/white.lesson'),\n};\n`,
+    );
+    expect(registered(added, 'white')).toBe(added);
+  });
+
   it('finds every lesson already in the formatted registry', () => {
     const source = readFileSync(join(__dirname, '../../src/resources/lesson.ts'), 'utf8');
     expect(Object.keys(LESSONS).reduce(registered, source)).toBe(source);

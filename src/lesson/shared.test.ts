@@ -61,6 +61,23 @@ describe('sharedGuides', () => {
     }
   });
 
+  it('holds the entry where the opening is picked and only one guide has moves', () => {
+    // 2...d6 or, past where the first's line ends after 2...Nc6, 3.Bc4 picks one.
+    const first = guideLesson(
+      'first',
+      'white',
+      ['e4', 'e5', 'Nf3', 'Nc6'],
+      ['e4', 'e5', 'Nf3', 'd6', 'Bc4'],
+    );
+    const second = guideLesson('second', 'white', ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']);
+    const index = lessonIndex([first, second]);
+    const picking = keyAfter('e4', 'e5', 'Nf3', 'Nc6');
+    const { first: ending, second: going } = sharedGuides([first, second], index, 'white');
+    expect(going.positions[picking]).toEqual(second.positions[picking]);
+    expect(ending.positions).not.toHaveProperty([picking]);
+    expect(index.first.guide.ends).toContain(positionHash(picking));
+  });
+
   it('says what is past each move there: its variation and the line ends a clean run reaches', () => {
     expect(shared.italian.past[met]).toEqual({
       [uci(...MET, 'Bc5')]: { variation: 'italian', lineEnds: [end('Bc5', 'c3', 'Nf6', 'd3')] },

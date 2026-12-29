@@ -16,11 +16,11 @@ import { sharedJson } from './lessonJson';
  */
 export function registered(source: string, id: string): string {
   const key = /^[A-Za-z_$][\w$]*$/.test(id) ? id : `'${id}'`;
-  if (source.includes(`\n  ${key}:`)) return source;
+  const [registry] = /export const LESSONS = \{\n(?:.*\n)*?(?=\};)/.exec(source) ?? [];
+  if (!registry) throw new Error('Could not find LESSONS in the lesson registry');
+  if (registry.includes(`\n  ${key}:`)) return source;
   const entry = `  ${key}: () => import('@/assets/lessons/${id}.lesson'),\n`;
-  const updated = source.replace(/(export const LESSONS = \{\n(?:.*\n)*?)(\};)/, `$1${entry}$2`);
-  if (updated === source) throw new Error('Could not find LESSONS in the lesson registry');
-  return updated;
+  return source.replace(registry, () => registry + entry);
 }
 
 /** The lesson in the file `path` (JSON), checked as `readLesson` checks it. */

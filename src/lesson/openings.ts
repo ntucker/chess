@@ -33,6 +33,7 @@ import { positionHash } from '@/progress/progress';
 import { cached } from './cache';
 import { cleanEndHashes, inCleanRun, linePlace } from './cleanRun';
 import { sourcesOf } from './credits';
+import { impliedEnds } from './impliedEnds';
 import {
   LESSON_FORMAT,
   type Lesson,
@@ -98,10 +99,10 @@ export interface IndexEntry extends Pick<Lesson, 'title' | 'side' | 'sources'> {
  * where the guides a game is in can change: those several of the side's
  * guides have moves for, those where the opening is picked, those of `early`,
  * and each guide's position or line end one legal move from another with other
- * guides. A position any lesson of the side lists is in the table, and every
- * guide it concerns lists it, so at one no lesson lists, a game is in the guides
- * it was in a move before. A game off every guide, past their line ends too,
- * joins one again only at a position of the table.
+ * guides. So a position that any lesson of the side lists has just the guides
+ * that list it, and at any other, most by far, a game is in the guides it was in
+ * a move before. A game off every guide, past their line ends too, joins one
+ * again only at a position of the table.
  */
 export interface GuidePlaces {
   /** Those its guide has moves for, if only marked mistakes. */
@@ -288,23 +289,20 @@ export function lessonsHaving(
 }
 
 /**
- * `having` (`lessonsHaving` of `lessons`) and the positions a move of their
- * guides gets to that none has moves for, each with those whose line ends there.
+ * `having` (`lessonsHaving` of `lessons`) and the positions guides know
+ * (`guideKnows`) but none has moves for, each with those whose line ends there.
  */
 function withLineEnds(
   lessons: readonly Lesson[],
   having: ReadonlyMap<PositionKey, readonly Lesson[]>,
 ): ReadonlyMap<PositionKey, readonly Lesson[]> {
-  const ending = new Map<PositionKey, Set<Lesson>>();
+  const guides = new Map(having);
   for (const lesson of hostsFirst(lessons)) {
-    for (const [key, { moves }] of Object.entries(lesson.positions)) {
-      for (const { uci } of moves) {
-        const end = keyPast(key, uci);
-        if (!having.has(end)) ending.set(end, (ending.get(end) ?? new Set()).add(lesson));
-      }
+    for (const key of [...Object.keys(lesson.positions), ...impliedEnds(lesson).keys()]) {
+      if (!having.has(key)) guides.set(key, [...(guides.get(key) ?? []), lesson]);
     }
   }
-  return new Map([...having, ...[...ending].map(([key, there]) => [key, [...there]] as const)]);
+  return guides;
 }
 
 /**

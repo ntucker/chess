@@ -39,9 +39,10 @@ export interface PastMove {
   readonly variation: VariationId;
   /**
    * The `positionHash` of every line end a clean Practice run can reach through
-   * it (`cleanEndHashes`). Where the opening is picked, its row is passed
-   * by the index's instead (`OpeningLine.lineEnds`), which follow the lines that
-   * pick a lesson.
+   * it (`cleanEndHashes`), whether or not a clean run plays the move itself: ask
+   * `inCleanRun` before counting its row as passed. Where the opening is picked,
+   * its row is passed by the index's instead (`OpeningLine.lineEnds`), which
+   * follow the lines that pick a lesson.
    */
   readonly lineEnds: readonly string[];
 }
