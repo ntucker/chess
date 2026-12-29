@@ -51,6 +51,27 @@ describe('policy', () => {
   });
 });
 
+describe('fingerprint', () => {
+  const alike = (a: string, b: string) => {
+    const [one, other] = [a, b].map((line) => think(maia1100, line).fingerprint);
+    const dot = (x: Float32Array, y: Float32Array) => x.reduce((sum, v, i) => sum + v * y[i], 0);
+    return dot(one, other) / Math.sqrt(dot(one, one) * dot(other, other));
+  };
+
+  it('is much the same for positions that ask for the same moves, unlike others', () => {
+    const sicilian = 'e2e4 c7c5 g1f3 d7d6';
+    expect(alike(sicilian, 'e2e4 c7c5 g1f3 e7e6')).toBeGreaterThan(0.85);
+    expect(alike(sicilian, 'd2d4 d7d5 c2c4 d5c4')).toBeLessThan(0.85);
+  });
+
+  it('stays as it is, which the ones kept on devices rely on', () => {
+    // A change here needs a new `FINGERPRINT_VERSION`.
+    expect(Array.from(think(maia1100, 'e2e4').fingerprint.slice(0, 4), Math.round)).toEqual([
+      13, 29, -13, 41,
+    ]);
+  });
+});
+
 describe('bestMove', () => {
   it('opens 1. e4, as the Maia 1100 model does', () => {
     expect(play('')).toBe('e2e4');

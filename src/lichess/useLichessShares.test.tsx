@@ -26,7 +26,10 @@ const mockShares = jest.fn(async (_rating: number, _line: readonly string[]) => 
   h7h6: 0.3,
 }));
 jest.mock('@/maia/engine', () => ({
-  maiaShares: (rating: number, line: readonly string[]) => mockShares(rating, line),
+  maiaExpects: async (rating: number, line: readonly string[]) => ({
+    shares: await mockShares(rating, line),
+    fingerprint: new Float32Array(),
+  }),
 }));
 
 /** The Stafford Gambit after 4...dxc6 5.d3, Black to move. */

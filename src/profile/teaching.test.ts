@@ -49,7 +49,7 @@ it('finds the lesson of a position by the table of guides, though no order of th
 it('suggests a move the review it opens takes for right', async () => {
   // From the Bishop's System, which has 5.Ng5 there, into the Italian, which castles.
   const line = ['e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'f5', 'd3', 'Nf6', 'a3'];
-  const { key, played, taught, instead, lesson } = await taughtIn('white', 'b1c3', ...line);
+  const { played, taught, instead, lesson } = await taughtIn('white', 'b1c3', ...line);
   expect(taught).toHaveProperty('f3g5');
   expect({ instead, lesson }).toEqual({ instead: 'e1g1', lesson: 'italian' });
   const path = judgingGuides(LESSON_INDEX, 'white', lesson, played);

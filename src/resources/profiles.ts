@@ -1,30 +1,27 @@
 import { useController, useDLE } from '@data-client/react';
 import { Endpoint, Entity, Invalidate } from '@data-client/rest';
 
-import { clearStorage, readStorage, storageKey, storedKeys, writeStorage } from '@/context/storage';
+import { clearStorage, readStorage, storedKeys, writeStorage } from '@/context/storage';
 import { type Ask, askGames, askKey, nextAsk, withPage } from '@/profile/load';
 import {
   GAMES_STEP,
   type LoadedSpan,
   MOST_GAMES,
   newProfile,
-  parseProfile,
   type ProfileGame,
   type ProfileGames,
   type ProfileId,
   profileKey,
+  PROFILES,
+  profileStorageKey,
   profileText,
 } from '@/profile/profile';
 import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
+import { forgetHabits, PersonHabits } from './habits';
+import { changingProfiles, savedProfile, savedUnder } from './savedProfile';
 import { StorageSync } from './storageSync';
-
-/** What each person's games are kept under. */
-const PROFILES = storageKey('profile/');
-
-/** Where a person's games are kept (`profileText`). */
-const keyOf = (id: ProfileId) => `${PROFILES}${profileKey(id)}`;
 
 /** When the app opened: each visit looks once for a person's newer games (`nextAsk`). */
 const OPENED = Date.now();
@@ -46,23 +43,16 @@ export class Profile extends Entity implements ProfileGames {
   static key = 'Profile';
 }
 
-/** The games kept under `key` now, which another tab may have changed. */
-const savedUnder = (key: string) => parseProfile(readStorage(key) ?? '');
-
-const saved = (id: ProfileId) => savedUnder(keyOf(id));
-
 /**
  * Keeps on the device what `change` makes of `id`'s games there now, and
- * answers with it: nobody, when they are not kept and it adds nobody. One
- * change at a time in all tabs, so none writes over another's, or brings back
- * a person another removes.
+ * answers with it: nobody, when they are not kept and it adds nobody.
  */
 const update = (
   id: ProfileId,
   change: (now: ProfileGames | undefined) => ProfileGames | undefined,
 ) =>
-  changing(() => {
-    const now = saved(id);
+  changingProfiles(() => {
+    const now = savedProfile(id);
     const next = change(now);
     if (next && next !== now) keep(id, profileText(next));
     return next;
@@ -81,7 +71,7 @@ export const ROOM_FOR_GAMES = 4_000_000;
  */
 function keep(id: ProfileId, text: string) {
   const others = storedKeys(PROFILES)
-    .filter((key) => key !== keyOf(id))
+    .filter((key) => key !== profileStorageKey(id))
     .map((key) => ({ key, size: readStorage(key)?.length ?? 0 }));
   let over = others.reduce((sum, { size }) => sum + size, text.length) - ROOM_FOR_GAMES;
   if (over > 0) {
@@ -100,7 +90,7 @@ function keep(id: ProfileId, text: string) {
       else clearStorage(key);
     }
   }
-  writeStorage(keyOf(id), text);
+  writeStorage(profileStorageKey(id), text);
 }
 
 /** `person` with none of their games, wanting as many again: a page can bring more than were wanted. */
@@ -108,9 +98,6 @@ const withoutGames = (person: ProfileGames): ProfileGames => ({
   ...newProfile(person),
   wanted: Math.max(person.wanted, person.games.length),
 });
-
-/** `work` on what is saved, for everyone in one turn, since one person's games may take another's place. */
-const changing = <T>(work: () => T) => inTurn(`${PROFILES} change`, async () => work());
 
 /**
  * `id` with their games on the device: none at first, which starts keeping
@@ -121,17 +108,24 @@ const changing = <T>(work: () => T) => inTurn(`${PROFILES} change`, async () => 
  * ```
  */
 export const getProfile = new Endpoint(
-  async (id: ProfileId) => saved(id) ?? update(id, (now) => now ?? newProfile(id)),
+  async (id: ProfileId) => savedProfile(id) ?? update(id, (now) => now ?? newProfile(id)),
   { schema: Profile, name: 'getProfile', dataExpiryLength: Infinity },
 );
 
-/** Takes `id`'s games off the device. */
+/** Takes `id`'s games off the device, and what was made of them. */
 export const forgetProfile = new Endpoint(
   async (id: ProfileId) => {
-    await changing(() => clearStorage(keyOf(id)));
-    return id;
+    await changingProfiles(() => {
+      clearStorage(profileStorageKey(id));
+      forgetHabits(id);
+    });
+    return { profile: id, habits: id };
   },
-  { schema: new Invalidate(Profile), sideEffect: true, name: 'forgetProfile' },
+  {
+    schema: { profile: new Invalidate(Profile), habits: new Invalidate(PersonHabits) },
+    sideEffect: true,
+    name: 'forgetProfile',
+  },
 );
 
 /**
@@ -181,8 +175,8 @@ interface ProfilePage extends ProfileId {
  */
 const loadProfilePage = new Endpoint(
   ({ ask, ...id }: ProfilePage) =>
-    inTurn(keyOf(id), async () => {
-      const before = saved(id);
+    inTurn(profileStorageKey(id), async () => {
+      const before = savedProfile(id);
       if (!isNext(before, ask)) return listOf(before);
       const page = await askGames(id, ask);
       // They may have been forgotten meanwhile, or added again.

@@ -38,7 +38,10 @@ jest.mock('@/stockfish/engine', () => jest.requireActual('@/stockfish/engine.fix
 const mockShares = jest.fn(async (..._args: unknown[]) => ({}));
 jest.mock('@/maia/engine', () => ({
   maiaEvaluation: jest.fn(),
-  maiaShares: (rating: number, line: readonly string[]) => mockShares(rating, line),
+  maiaExpects: async (rating: number, line: readonly string[]) => ({
+    shares: await mockShares(rating, line),
+    fingerprint: new Float32Array(64),
+  }),
 }));
 jest.mock('@/engine/demand', () => ({ useNeedsStockfish: () => {} }));
 /** The person chosen in the settings, with their games. */

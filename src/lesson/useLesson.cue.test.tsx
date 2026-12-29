@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'test-renderer';
 import { haptic } from '@/components/haptics';
 import { gameReducer, startGame } from '@/game/game';
 import { readPositionKey, sanToUci } from '@/game/replay';
-import type { ProfileGames } from '@/profile/profile';
+import { type ProfileGames, profileKey } from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
@@ -35,6 +35,14 @@ jest.mock('@/resources/opponent', () => ({
 // The person who plays the opponent, once a test chooses one.
 let mockProfile: ProfileGames | undefined;
 jest.mock('@/resources/profiles', () => ({ useProfile: () => mockProfile }));
+// What the person would likely play past their games, by the line, where a test says.
+const mockGuesses = new Map<string, string>();
+jest.mock('@/resources/habits', () => ({
+  habitGuesses: () => async (line: readonly string[]) => {
+    const uci = mockGuesses.get(line.join(' '));
+    return uci ? [{ uci }] : [];
+  },
+}));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
 /** Whether the level's shares were wanted on each render; the latest last. */
 const mockWanted: boolean[] = [];
@@ -105,6 +113,7 @@ afterEach(async () => {
   renders.length = 0;
   jest.mocked(haptic).mockClear();
   mockProfile = undefined;
+  mockGuesses.clear();
 });
 
 describe('useLesson at a cue', () => {
@@ -144,6 +153,16 @@ describe('useLesson at a cue', () => {
     await play('a6');
     await replyTime();
     expect(lesson().game.moves.at(-1)).toBe('h2h3');
+  });
+
+  it('has the person chosen play the likeliest guess past their games', async () => {
+    mockProfile = profileOf(game('white', ...CUE_SANS, 'c6', 'a3'));
+    mockGuesses.set([...CUE, at('a6')].join(' '), 'h2h3');
+    await atCue();
+    await play('a6');
+    await replyTime();
+    expect(lesson().game.moves.at(-1)).toBe('h2h3');
+    expect(lesson().game.guessedBy).toBe(profileKey(mockProfile!));
   });
 
   it('compares the person chosen with their level, also where the moves pick the opening', async () => {

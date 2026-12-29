@@ -13,8 +13,19 @@ export interface GameOpponent {
   readonly id: string;
   /** Who the moves it plays are credited to, as the screens name it: "Patricia". */
   readonly name: string;
-  /** The opponent's move (UCI) after `line`, the moves so far. */
-  reply(line: readonly string[]): Promise<string>;
+  /** The opponent's move after `line`, the moves so far. */
+  reply(line: readonly string[]): Promise<Reply>;
+}
+
+/** An opponent's move (UCI). A guess at what a person would play says whose move it guesses, by an id. */
+export type Reply = string | { readonly uci: string; readonly guessed: string };
+
+/** Who played a move. */
+interface Mover {
+  /** The opponent's name (`GameOpponent.name`). */
+  readonly name: string;
+  /** Whom it was a guess at (`Reply`). */
+  readonly guessed?: string;
 }
 
 export interface GameState {
@@ -25,13 +36,13 @@ export interface GameState {
    */
   readonly moves: readonly string[];
   /**
-   * Who played each of `moves`, whichever side, by the opponent's name
-   * (`GameOpponent.name`): `playedBy[n]` played `moves[n]`. Undefined for a
+   * Which opponent played each of `moves`, whichever side:
+   * `playedBy[n]` played `moves[n]`. Undefined for a
    * move no opponent answered with: the player's, or one the game started
    * having played. The opponent can change mid-game, so a move keeps the
    * name of the one that played it.
    */
-  readonly playedBy: readonly (string | undefined)[];
+  readonly playedBy: readonly (Mover | undefined)[];
   /** How many of `moves` the board shows: `moves.length` is the latest. */
   readonly ply: number;
   /** The opponent (by id) didn't answer `moves`. Any change to `moves` clears it. */
@@ -51,12 +62,14 @@ interface Answer {
 }
 
 export type GameAction =
-  /** A new game from the starting position, or having played `moves`, shown at `ply` (their last by default). */
-  | { readonly type: 'newGame'; readonly moves?: readonly string[]; readonly ply?: number }
+  /** A new game from the starting position, or having played `moves`. */
+  | { readonly type: 'newGame'; readonly moves?: readonly string[] }
+  /** A game as it was left. A failure to answer it doesn't count: the opponent is asked again. */
+  | { readonly type: 'resume'; readonly game: GameState }
   /** A move from the shown position; moves after it are dropped. */
   | { readonly type: 'move'; readonly uci: string }
-  /** The opponent's move, by `name` (`GameOpponent.name`). */
-  | ({ readonly type: 'reply'; readonly uci: string; readonly name: string } & Answer)
+  /** The opponent's move. */
+  | ({ readonly type: 'reply'; readonly uci: string } & Mover & Answer)
   | ({ readonly type: 'failed'; readonly error: Error } & Answer)
   /** Asks the opponent that failed again. */
   | { readonly type: 'retry' }
@@ -81,7 +94,7 @@ export const initialGame = startGame([]);
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'newGame':
-      return startGame(action.moves ?? [], action.ply);
+      return startGame(action.moves ?? []);
     case 'move': {
       const before = state.moves.slice(0, state.ply);
       const uci = lineMove(lastPosition(before).fen, action.uci);
@@ -103,7 +116,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const moves = [...state.moves, uci];
       return {
         moves,
-        playedBy: [...state.playedBy, action.name],
+        playedBy: [...state.playedBy, { name: action.name, guessed: action.guessed }],
         // Follow the reply only if the player was looking at the latest move.
         ply: state.ply === state.moves.length ? moves.length : state.ply,
       };
@@ -111,13 +124,18 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'failed':
       if (action.after !== state.moves) return state;
       return { ...state, failed: { opponent: action.opponent, error: action.error } };
-    case 'retry': {
-      const { failed, ...rest } = state;
-      return failed ? rest : state;
-    }
+    case 'retry':
+      return unfailed(state);
+    case 'resume':
+      return unfailed(action.game);
     case 'goto':
       return { ...state, ply: clampPly(action.ply, state.moves) };
   }
+}
+
+function unfailed(state: GameState): GameState {
+  const { failed, ...rest } = state;
+  return failed ? rest : state;
 }
 
 /**

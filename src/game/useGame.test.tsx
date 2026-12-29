@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
 
-import { type GameOpponent, gameReducer, initialGame } from './game';
+import { type GameOpponent, gameReducer, initialGame, type Reply } from './game';
 import type { Color } from './replay';
 import { useGame } from './useGame';
 
@@ -16,7 +16,7 @@ jest.mock('@/analysis/useMoveQualities', () => ({
 
 /** An opponent whose every request waits until the test answers it. */
 function scripted(id: string) {
-  const asked: { line: readonly string[]; answer(uci: string): void; fail(): void }[] = [];
+  const asked: { line: readonly string[]; answer(reply: Reply): void; fail(): void }[] = [];
   const opponent: GameOpponent = {
     id,
     name: id,
@@ -88,6 +88,29 @@ describe('useGame', () => {
     expect(game()).toMatchObject({ thinking: true, replying: true });
     await act(async () => game().goto(0));
     expect(game()).toMatchObject({ thinking: true, replying: false });
+  });
+
+  it("says whether the opponent's last move shown was a guess", async () => {
+    const ned = scripted('Ned');
+    await render({ opponent: ned.opponent, side: 'white', active: true });
+    await act(async () => game().play('e2e4'));
+    expect(game().guessedBy).toBeUndefined();
+    ned.asked[0].answer({ uci: 'e7e5', guessed: 'ned' });
+    await think();
+    expect(game()).toMatchObject({ guessedBy: 'ned', lastMover: 'Ned' });
+    await act(async () => game().play('g1f3'));
+    expect(game().guessedBy).toBe('ned');
+    ned.asked[1].answer('b8c6');
+    await think();
+    expect(game().guessedBy).toBeUndefined();
+    await act(async () => game().goto(2));
+    expect(game().guessedBy).toBe('ned');
+    await act(async () => game().goto(1));
+    expect(game().guessedBy).toBeUndefined();
+    // The same move, played by hand.
+    await render({ side: 'white', active: true });
+    await act(async () => game().play('e7e5'));
+    expect(game().guessedBy).toBeUndefined();
   });
 
   it('asks nobody when there is no opponent, and lets the player move both sides', async () => {

@@ -1,42 +1,49 @@
-/** Plays as a person does: their own moves, while their games have them. */
+/** Plays as a person does: their own moves, while their games have them, then those they would likely play. */
 import type { GameOpponent } from '@/game/game';
 import { type Color, keyPast, keyTurn } from '@/game/replay';
-import type { PositionKey } from '@/lesson/lesson';
+import type { PositionKey, Uci } from '@/lesson/lesson';
 import { freshReply } from '@/lesson/opponent';
 import { lineKeys } from '@/lesson/select';
 
-import { playedAt, type PlayedMove } from './moves';
+import type { Guess } from './habits';
+import { playedAt } from './moves';
 import { type ProfileGames, type ProfileId, profileKey } from './profile';
 
-/** A move they played, with the position it leads to. */
-interface PlayedReply extends PlayedMove {
+/** A move of theirs, with the position it leads to. */
+interface TheirReply {
+  readonly uci: Uci;
   readonly next: PositionKey;
 }
 
 /**
- * Picks a person's reply from `replies`, the moves they played, most played
- * first, after `line`, whose positions are `keys`.
+ * Picks a person's reply from `replies`, the moves they played or would
+ * likely play, the likeliest first, after `line`, whose positions are `keys`.
  */
-type PickPlayed = (
-  replies: readonly PlayedReply[],
+type PickReply = (
+  replies: readonly TheirReply[],
   keys: readonly PositionKey[],
   line: readonly string[],
-) => PlayedReply | undefined;
+) => TheirReply | undefined;
+
+/** The moves a person would likely play after `line`, the likeliest first; none where nothing tells. */
+type GuessMoves = (line: readonly string[]) => Promise<readonly Pick<Guess, 'uci'>[]>;
 
 /**
  * `profile` as the opponent of a game: the move they played most in the
- * position (or `pick`'s), even one they played once, and `beyond`'s where
- * they have no game. Like the guide, it passes over a move that comes back to
+ * position (or `pick`'s), even one they played once. Where they have no game,
+ * the one `guess` finds likeliest (or `pick`'s of those), and `beyond`'s where
+ * it finds none. Like the guide, it passes over a move that comes back to
  * a position the game has been in while there is another (`freshReply`).
  *
  * ```ts
- * profileOpponent(profile, gameOpponent(ctrl, opponent));
+ * profileOpponent(profile, habitGuesses(ctrl, profile), gameOpponent(ctrl, opponent));
  * ```
  */
 export const profileOpponent = (
   profile: ProfileGames,
+  guess: GuessMoves,
   beyond: GameOpponent,
-  pick?: PickPlayed,
+  pick?: PickReply,
 ): GameOpponent => ({
   // Another once their first games load, or as Practice starts or ends, so a
   // reply still on its way is asked for again; more games don't ask again.
@@ -47,17 +54,23 @@ export const profileOpponent = (
   reply: async (line) => {
     const keys = lineKeys(line);
     const key = keys.at(-1)!;
-    const replies = playedAt(profile.games, key).map((played) => ({
-      ...played,
-      next: keyPast(key, played.uci),
+    const played = playedAt(profile.games, key);
+    // Without a guess, as without Maia's files, the game goes on against the engine.
+    const guessed = !played.length;
+    const theirs = guessed ? await guess(line).catch(() => []) : played;
+    const replies = theirs.map(({ uci }) => ({
+      uci,
+      next: keyPast(key, uci),
     }));
-    return (pick ?? freshReply)(replies, keys, line)?.uci ?? beyond.reply(line);
+    const uci = (pick ?? freshReply)(replies, keys, line)?.uci;
+    if (!uci) return beyond.reply(line);
+    return guessed ? { uci, guessed: profileKey(profile) } : uci;
   },
 });
 
 /**
  * Whether `profile`, playing `side`, has no game from the position they last
- * replied in, or reply in next, after `line`: the engine plays there.
+ * replied in, or reply in next, after `line`: a guess or the engine plays there.
  */
 export function pastTheirGames({ games }: ProfileGames, side: Color, line: readonly string[]) {
   const key = lineKeys(line).findLast((at) => keyTurn(at) === side);
@@ -65,15 +78,15 @@ export function pastTheirGames({ games }: ProfileGames, side: Color, line: reado
 }
 
 /**
- * A pick for practice, so the learner meets everything the person plays: the
- * most played of the moves met least so far. Example: they answer 1.e4 with
+ * A pick for practice, so the learner meets everything the person plays, or
+ * would likely play: the likeliest of the moves met least so far. Example: they answer 1.e4 with
  * 1...c5 in 8 games and 1...e5 in 2. The first run meets 1...c5, the second
  * 1...e5, the third 1...c5 again. It remembers while the caller keeps it, each
  * person's moves apart; the same `line` array asked again (a retry) gives the
- * same move.
+ * same move, while it is still among theirs.
  */
-export function leastMet(): (person: ProfileId) => PickPlayed {
-  const picks = new Map<string, PickPlayed>();
+export function leastMet(): (person: ProfileId) => PickReply {
+  const picks = new Map<string, PickReply>();
   return (person) => {
     const key = profileKey(person);
     const pick = picks.get(key) ?? leastMetOf();
@@ -83,16 +96,16 @@ export function leastMet(): (person: ProfileId) => PickPlayed {
 }
 
 /** `leastMet`'s pick for one person. */
-function leastMetOf(): PickPlayed {
+function leastMetOf(): PickReply {
   // By the position a move is played from: another order of moves can lead to the same one.
   const met = new Map<string, number>();
-  const answered = new WeakMap<readonly string[], PlayedReply>();
+  const answered = new WeakMap<readonly string[], TheirReply>();
   return (replies, keys, line) => {
     const answer = answered.get(line);
-    if (answer) return answer;
-    const moveKey = ({ uci }: PlayedReply) => `${keys.at(-1)} ${uci}`;
-    const timesMet = (reply: PlayedReply) => met.get(moveKey(reply)) ?? 0;
-    // A stable sort, so of two met as often the most played comes first.
+    if (answer && replies.some(({ uci }) => uci === answer.uci)) return answer;
+    const moveKey = ({ uci }: TheirReply) => `${keys.at(-1)} ${uci}`;
+    const timesMet = (reply: TheirReply) => met.get(moveKey(reply)) ?? 0;
+    // A stable sort, so of two met as often the likeliest comes first.
     const pick = freshReply(
       [...replies].sort((a, b) => timesMet(a) - timesMet(b)),
       keys,

@@ -1,6 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { failure, type GameAction, gameReducer, type GameState, initialGame } from './game';
+import {
+  failure,
+  type GameAction,
+  gameReducer,
+  type GameState,
+  initialGame,
+  startGame,
+} from './game';
 
 const play = (...actions: GameAction[]) => actions.reduce(gameReducer, initialGame);
 const e4: GameAction = { type: 'move', uci: 'e2e4' };
@@ -32,7 +39,7 @@ describe('when the opponent answers', () => {
     const asked = play(e4);
     expect(gameReducer(asked, reply(asked, 'e7e5'))).toEqual({
       moves: ['e2e4', 'e7e5'],
-      playedBy: [undefined, 'Maia'],
+      playedBy: [undefined, { name: 'Maia' }],
       ply: 2,
     });
   });
@@ -83,7 +90,12 @@ describe('who played each move', () => {
   };
 
   it('keeps the opponent that played a move, after another takes over', () => {
-    expect(switched().playedBy).toEqual([undefined, 'Patricia', undefined, 'Maia']);
+    expect(switched().playedBy).toEqual([
+      undefined,
+      { name: 'Patricia' },
+      undefined,
+      { name: 'Maia' },
+    ]);
   });
 
   it('drops the record of the moves a move played earlier replaces', () => {
@@ -91,7 +103,7 @@ describe('who played each move', () => {
       type: 'move',
       uci: 'b1c3',
     });
-    expect(state.playedBy).toEqual([undefined, 'Patricia', undefined]);
+    expect(state.playedBy).toEqual([undefined, { name: 'Patricia' }, undefined]);
   });
 
   it('credits nobody with the moves a game starts having played', () => {
@@ -210,8 +222,16 @@ describe('a new game', () => {
 
   it('shows the move it names, within its moves', () => {
     const moves = ['e2e4', 'e7e5'];
-    expect(play({ type: 'newGame', moves, ply: 1 })).toMatchObject({ moves, ply: 1 });
-    expect(play({ type: 'newGame', moves, ply: 9 })).toMatchObject({ moves, ply: 2 });
+    expect(startGame(moves, 1)).toMatchObject({ moves, ply: 1 });
+    expect(startGame(moves, 9)).toMatchObject({ moves, ply: 2 });
     expect(play({ type: 'newGame', moves })).toMatchObject({ moves, ply: 2 });
+  });
+
+  it('is as it was left when resumed, but for a failure, so the opponent is asked again', () => {
+    const asked = play(e4);
+    const game = gameReducer(asked, reply(asked, 'e7e5'));
+    expect(gameReducer(initialGame, { type: 'resume', game })).toEqual(game);
+    const failed = gameReducer(asked, fail(asked));
+    expect(gameReducer(initialGame, { type: 'resume', game: failed })).toEqual(asked);
   });
 });

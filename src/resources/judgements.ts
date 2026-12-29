@@ -5,13 +5,13 @@ import {
   isObject,
   parseStoredObject,
   readStorage,
-  storageKey,
+  remakeableKey,
   writeStorage,
 } from '@/context/storage';
 import type { Judgement, RepeatedMove } from '@/profile/lookOut';
 
 /** Where the judgements are kept. */
-const KEY = storageKey('judgements');
+const KEY = remakeableKey('judgements');
 
 /** How many are kept, about 90 characters each: a player of 500 games repeats some 150 moves. */
 const MOST = 2000;

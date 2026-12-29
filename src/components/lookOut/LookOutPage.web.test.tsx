@@ -7,7 +7,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { accountsText, parseAccounts } from '@/accounts/accounts';
-import { storageKey } from '@/context/storage';
+import { remakeableKey, storageKey } from '@/context/storage';
 import type { Lesson } from '@/lesson/lesson';
 import { readShippedLesson, readShippedShared, uciLine } from '@/lesson/lesson.fixture';
 import { type LessonIndex, lessonIndex, lessonOf } from '@/lesson/openings';
@@ -129,7 +129,7 @@ async function open(
   const kept = Object.entries(judged).flatMap(([move, judgement]) =>
     repeatedMoves(games).flatMap(({ id, uci }) => (uci === move ? [[id, judgement] as const] : [])),
   );
-  localStorage.setItem('judgements', JSON.stringify(Object.fromEntries(kept)));
+  localStorage.setItem(remakeableKey('judgements'), JSON.stringify(Object.fromEntries(kept)));
   root = createRoot(host);
   await act(async () =>
     root!.render(

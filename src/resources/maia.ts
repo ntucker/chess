@@ -1,7 +1,7 @@
 import { Endpoint, Entity } from '@data-client/rest';
 
 import type { Uci } from '@/lesson/lesson';
-import { maiaMove, maiaShares } from '@/maia/engine';
+import { type Expectation, maiaExpects, maiaMove } from '@/maia/engine';
 import { MAIA_RATINGS, type MaiaRating } from '@/maia/ratings';
 
 // Maia (https://www.maiachess.com) is a neural network trained to play like
@@ -41,12 +41,13 @@ export const estimateKey = (rating: MaiaRating, line: readonly Uci[]): EstimateK
 /**
  * How often Maia expects people rated about `rating` to play each legal move
  * after `moves` (UCI, from the starting position, joined by spaces), adding
- * up to 1. One record per rating and line.
+ * up to 1, and the position's fingerprint. One record per rating and line.
  */
-export class MaiaEstimate extends Entity {
+export class MaiaEstimate extends Entity implements Expectation {
   readonly rating: MaiaRating = MAIA_RATINGS[0];
   readonly moves: string = '';
   readonly shares: Readonly<Record<Uci, number>> = {};
+  readonly fingerprint: Float32Array = new Float32Array();
 
   pk() {
     return `${this.rating} ${this.moves}`;
@@ -68,7 +69,7 @@ export const getMaiaShares = new Endpoint(
   async ({ rating, moves }: EstimateKey) => ({
     rating,
     moves,
-    shares: await maiaShares(rating, moves ? moves.split(' ') : []),
+    ...(await maiaExpects(rating, moves ? moves.split(' ') : [])),
   }),
   {
     name: 'getMaiaShares',

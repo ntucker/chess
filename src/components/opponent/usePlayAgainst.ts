@@ -6,8 +6,9 @@ import { useSettingsDispatch } from '@/settings/SettingsProvider';
 
 /**
  * Makes a player the one the opponent plays as from now on, adding them to
- * the people to practise against. Where they have no game, the engine nearest
- * their `rating` plays, unless they were there already, with a strength of their own.
+ * the people to practise against. The engine that plays where nothing tells
+ * their move is the one nearest their `rating`, unless they were there
+ * already, with a strength of their own.
  */
 export function usePlayAgainst() {
   const ctrl = useController();

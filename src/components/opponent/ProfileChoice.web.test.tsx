@@ -7,6 +7,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { OpponentPicker } from '@/components/OpponentPicker';
+import { parseHabits } from '@/profile/habits';
 import { parseProfile, profileText } from '@/profile/profile';
 import { ProfilesSync } from '@/resources/profiles';
 import { SettingsProvider } from '@/settings/SettingsProvider';
@@ -16,6 +17,10 @@ import { ProfileLoader } from './ProfileLoader';
 
 // Its font loads through Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
+// Its networks are files that only Metro resolves.
+jest.mock('@/maia/engine', () => ({
+  maiaExpects: async () => ({ shares: { e2e4: 1 }, fingerprint: new Float32Array(64).fill(1) }),
+}));
 // The search offers signing in to lichess, whose request needs the browser's crypto (Followed.web.test.tsx).
 jest.mock('expo-auth-session', () => ({
   ResponseType: { Code: 'code' },
@@ -124,7 +129,7 @@ describe('ProfileChoice', () => {
     // Both pages, whose edge repeats a game.
     expect(popover()!.textContent).toContain('1437 · 130 games');
     expect(popover()!.textContent).toContain('65 as White and 65 as Black');
-    expect(popover()!.textContent).toContain('Where they have no game');
+    expect(popover()!.textContent).toContain("Where their games don't say");
     expect(saved()!.games).toHaveLength(130);
     expect(named('Load older games')!.getAttribute('aria-disabled')).toBe('true');
 
@@ -276,6 +281,18 @@ describe('ProfileChoice', () => {
     await press('Practise against Ned from lichess');
     await pass(100);
     expect(popover()!.textContent).toContain('5 games');
+  });
+
+  it("has Maia read a person's games, and forgets that with them", async () => {
+    pages = [() => answered(pgns(5).join(''))];
+    await pickNed();
+    const readings = () =>
+      parseHabits(localStorage.getItem('remakeable/habits/lichess/ned') ?? '')?.readings;
+    // Before 1.e4, which they play as White, and after it.
+    expect(Object.keys(readings()!)).toHaveLength(2);
+    await press('Remove Ned');
+    await pass(100);
+    expect(readings()).toBeUndefined();
   });
 
   it('keeps a popover opened by pointing while a name is typed in it', async () => {

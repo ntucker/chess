@@ -1,5 +1,6 @@
 import { expect, it } from '@jest/globals';
 
+import { remakeableKey } from '@/context/storage';
 import type { Judgement } from '@/profile/lookOut';
 
 import { DeviceJudgements, keepJudgements } from './judgements';
@@ -8,8 +9,11 @@ const FINE: Judgement = { before: 0.5, loss: 0, best: 'e7e5' };
 const COSTLY: Judgement = { before: 0.5, loss: 0.2, best: 'e7e5' };
 
 it('keeps judgements with those there, the newest ones where there are too many', async () => {
-  localStorage.setItem('judgements', JSON.stringify({ broken: { before: 'half' }, old: FINE }));
-  const kept = () => JSON.parse(localStorage.getItem('judgements')!);
+  localStorage.setItem(
+    remakeableKey('judgements'),
+    JSON.stringify({ broken: { before: 'half' }, old: FINE }),
+  );
+  const kept = () => JSON.parse(localStorage.getItem(remakeableKey('judgements'))!);
   await keepJudgements({ first: FINE });
   expect(kept()).toEqual({ old: FINE, first: FINE });
 
