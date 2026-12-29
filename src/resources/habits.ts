@@ -87,19 +87,19 @@ const readHabits = new Endpoint(
     inTurn(keyOf(profile), async () => {
       const before = saved(profile);
       const read: [string, Expectation][] = [];
-      let habits: Habits | undefined;
+      let habits = before;
       try {
         for (const { position, line } of unread(profile, before, rating).slice(0, BATCH)) {
           if (!isKept(profile)) break;
           read.push([position, await maiaExpects(rating, line)]);
         }
       } finally {
-        if (isKept(profile)) {
+        if (read.length && isKept(profile)) {
           habits = withReadings(before, profile, rating, read);
           writeStorage(keyOf(profile), habitsText(habits));
         }
       }
-      return habits ? [habits] : [];
+      return isKept(profile) ? [habits] : [];
     }),
   {
     // In a list, since a batch of a person removed meanwhile answers with none.

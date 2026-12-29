@@ -187,6 +187,7 @@ const readPositions = new WeakMap<
 const readAll = ({ readings }: Habits, games: readonly ProfileGame[]): readonly ReadPosition[] =>
   [...positionsIn(games).values()].flatMap(({ position, side }) => {
     const reading = readings[position];
+    // Both come from the games' `movedIn`, and `playedMoves` counts all of the games.
     const played = playedMoves(games).get(position)!;
     return reading ? [{ side, ...parseReading(reading), played }] : [];
   });
@@ -214,14 +215,14 @@ export function guesses(
 ): readonly Guess[] {
   const here = timesOverLevel(alike);
   const everywhere = timesOverLevel(alike.map(({ position }) => ({ position, weight: 1 })));
-  // Multiplied as sums of logarithms, whose mean over the estimates is their geometric mean.
-  const level = (uci: Uci) =>
+  // Shares multiply by adding their logarithms. The level is the geometric mean of the estimates.
+  const logOfLevel = (uci: Uci) =>
     estimates.reduce((sum, shares) => sum + Math.log(shares[uci]), 0) / estimates.length;
   const moves = Object.keys(estimates[0]);
   const shares = softmax(
     Float32Array.from(
       moves,
-      (uci) => level(uci) + Math.log(here(uci)) + EVERYWHERE * Math.log(everywhere(uci)),
+      (uci) => logOfLevel(uci) + Math.log(here(uci)) + EVERYWHERE * Math.log(everywhere(uci)),
     ),
   );
   return moves
