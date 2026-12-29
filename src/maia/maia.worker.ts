@@ -24,7 +24,8 @@ self.onmessage = async ({ data }: MessageEvent<MaiaRequest>) => {
   const { id, url, planes } = data;
   try {
     const output = forward(await loadNetwork(url), planes);
-    const buffers = [output.policy.buffer, output.wdl?.buffer].filter((b) => b !== undefined);
+    const { policy, fingerprint, wdl } = output;
+    const buffers = [policy.buffer, fingerprint.buffer, wdl?.buffer].filter((b) => b !== undefined);
     self.postMessage({ id, output } satisfies MaiaResponse, buffers);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

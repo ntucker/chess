@@ -8,10 +8,13 @@ import { leastMet, pastTheirGames, profileOpponent } from './opponent';
 import type { ProfileGame } from './profile';
 import { game, profileOf } from './profile.fixture';
 
-function engine(uci = 'h2h3') {
+function engine(uci = 'a7a6') {
   const reply = jest.fn(async (_line: readonly string[]) => uci);
   return { id: 'engine', name: 'Engine', reply } satisfies GameOpponent;
 }
+
+/** No guess anywhere. */
+const none = async () => [];
 
 const E4 = uciLine('e4');
 
@@ -50,13 +53,14 @@ describe('profileOpponent', () => {
     const beyond = engine();
     const ned = profileOpponent(
       profileOf(game('black', 'e4', 'c5', 'Nf3', 'e6'), game('black', 'e4', 'c5')),
+      none,
       beyond,
     );
     expect(ned.name).toBe('Ned');
     expect(await ned.reply(E4)).toBe('c7c5');
     expect(await ned.reply(uciLine('e4', 'c5', 'Nf3'))).toBe('e7e6');
     expect(beyond.reply).not.toHaveBeenCalled();
-    expect(await ned.reply(uciLine('d4'))).toBe('h2h3');
+    expect(await ned.reply(uciLine('d4'))).toBe('a7a6');
   });
 
   it('passes over a move that repeats the position while they played another', async () => {
@@ -64,7 +68,7 @@ describe('profileOpponent', () => {
     const back = game('black', ...shuffle, 'Ng8');
     const line = uciLine(...shuffle);
     const reply = (...games: ProfileGame[]) =>
-      profileOpponent(profileOf(...games), engine()).reply(line);
+      profileOpponent(profileOf(...games), none, engine()).reply(line);
     expect(await reply(back, back, game('black', ...shuffle, 'd5'))).toBe('d7d5');
     expect(await reply(back)).toBe('f6g8');
   });
@@ -77,13 +81,14 @@ describe('profileOpponent', () => {
     );
     const pick = leastMet()(games);
     // A new opponent each render, as a screen makes one, with the pick it keeps.
-    const run = (line: readonly string[]) => profileOpponent(games, engine(), pick).reply(line);
+    const run = (line: readonly string[]) =>
+      profileOpponent(games, none, engine(), pick).reply(line);
     const first = [...E4];
     expect(await run(first)).toBe('c7c5');
     expect(await run(first)).toBe('c7c5');
     expect(await run([...E4])).toBe('e7e5');
     expect(await run([...E4])).toBe('c7c5');
-    expect(await run(uciLine('d4'))).toBe('h2h3');
+    expect(await run(uciLine('d4'))).toBe('a7a6');
   });
 
   it('meets each of their moves, also where two of them lead to one position', async () => {
@@ -95,7 +100,7 @@ describe('profileOpponent', () => {
     );
     const pick = leastMet()(games);
     const run = (...sans: string[]) =>
-      profileOpponent(games, engine(), pick).reply(uciLine(...start, ...sans));
+      profileOpponent(games, none, engine(), pick).reply(uciLine(...start, ...sans));
     // Their two fourth moves in turn, with 5.Be2 after each: 4...e6 5.Be2 c5 comes
     // to the position of 4...c5 5.Be2 e6, which is still to be met.
     expect(await run()).toBe('e7e6');
@@ -105,15 +110,45 @@ describe('profileOpponent', () => {
     expect(await run('c5', 'Be2')).toBe('b8c6');
   });
 
+  it('plays the likeliest guess past their games, and in practice each in turn', async () => {
+    const ned = profileOf(game('black', 'e4', 'c5'));
+    const guess = async () => [{ uci: 'd7d5' }, { uci: 'g8f6' }];
+    const D4 = uciLine('d4');
+    const d5 = { uci: 'd7d5', guessed: 'lichess/ned' };
+    expect(await profileOpponent(ned, guess, engine()).reply(E4)).toBe('c7c5');
+    expect(await profileOpponent(ned, guess, engine()).reply(D4)).toEqual(d5);
+    const pick = leastMet()(ned);
+    const run = () => profileOpponent(ned, guess, engine(), pick).reply([...D4]);
+    const Nf6 = { uci: 'g8f6', guessed: 'lichess/ned' };
+    expect([await run(), await run(), await run()]).toEqual([d5, Nf6, d5]);
+  });
+
+  it('asked the same again in practice, forgets a pick that is no longer among their moves', async () => {
+    const pick = leastMet()(profileOf());
+    const D4 = uciLine('d4');
+    const guess = async () => [{ uci: 'd7d5' }];
+    const reply = (games: ProfileGame[], guessing = guess) =>
+      profileOpponent(profileOf(...games), guessing, engine(), pick).reply(D4);
+    expect(await reply([])).toEqual({ uci: 'd7d5', guessed: 'lichess/ned' });
+    expect(await reply([], none)).toBe('a7a6');
+    // Their games came meanwhile.
+    expect(await reply([game('black', 'd4', 'Nf6')])).toBe('g8f6');
+  });
+
+  it('leaves the move to the engine where the guess fails', async () => {
+    const guess = () => Promise.reject(new Error('no network'));
+    expect(await profileOpponent(profileOf(), guess, engine()).reply(E4)).toBe('a7a6');
+  });
+
   it('is asked again as Practice starts, which picks another way', () => {
     const ned = profileOf(game('black', 'e4', 'e5'));
     const id = (pick?: ReturnType<ReturnType<typeof leastMet>>) =>
-      profileOpponent(ned, engine(), pick).id;
+      profileOpponent(ned, none, engine(), pick).id;
     expect(id(leastMet()(ned))).not.toBe(id());
   });
 
   it('is asked again as their first games load, and not for more', () => {
-    const id = (...games: ProfileGame[]) => profileOpponent(profileOf(...games), engine()).id;
+    const id = (...games: ProfileGame[]) => profileOpponent(profileOf(...games), none, engine()).id;
     const e5 = game('black', 'e4', 'e5');
     expect(id(e5)).not.toBe(id());
     expect(id(e5, e5)).toBe(id(e5));
@@ -124,7 +159,7 @@ describe('profileOpponent', () => {
     const ned = profileOf(game('black', 'e4', 'c5'));
     const anna = { ...profileOf(game('black', 'e4', 'e5')), name: 'anna' };
     const run = (person: typeof ned) =>
-      profileOpponent(person, engine(), pickFor(person)).reply(E4);
+      profileOpponent(person, none, engine(), pickFor(person)).reply(E4);
     expect(await run(ned)).toBe('c7c5');
     expect(await run(anna)).toBe('e7e5');
     expect(await run(ned)).toBe('c7c5');

@@ -6,6 +6,7 @@ import type { GameOpponent, GameState } from '@/game/game';
 import { leastMet, profileOpponent } from '@/profile/opponent';
 import type { ProfileGames } from '@/profile/profile';
 import type { MarkedPositions } from '@/progress/progress';
+import { habitGuesses } from '@/resources/habits';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { useSettings } from '@/settings/SettingsProvider';
 
@@ -23,8 +24,8 @@ import { type ModeState, opponentPlays } from './practice';
  * run it steers to lines not yet passed (`marks`), so runs with auto play on
  * can pass every row, not only its most played replies. Through a cue's
  * payoff (`acts`) it plays the line's moves. Where a person replies (`replier`)
- * their own moves come in the guide's place: in Practice each of them in turn
- * (`leastMet`).
+ * their own moves come in the guide's place, then the moves they would likely
+ * play: in Practice each of them in turn (`leastMet`).
  */
 export function useLessonOpponent({
   guides,
@@ -67,7 +68,7 @@ export function useLessonOpponent({
   const engine = gameOpponent(ctrl, opponent);
   if (replier) {
     const pick = mode.mode === 'practice' ? pickFor(replier) : undefined;
-    return profileOpponent(replier, engine, pick);
+    return profileOpponent(replier, habitGuesses(ctrl, replier), engine, pick);
   }
   const steered = steering(guides.path.side, marks, mode, walk);
   return lessonOpponent(guides, opponent, engine, steered ?? payoff);

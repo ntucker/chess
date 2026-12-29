@@ -7,11 +7,11 @@ export type MaiaRating = (typeof MAIA_RATINGS)[number];
 export const isMaiaRating = (value: unknown): value is MaiaRating =>
   (MAIA_RATINGS as readonly unknown[]).includes(value);
 
-/**
- * The network for a lichess rating band from `band` (200 wide, the top one
- * open-ended): the one nearest the band's middle, the higher of two as near.
- */
-export const maiaForBand = (band: number): MaiaRating =>
+/** The network nearest `strength`, a lichess rating: the higher of two as near. */
+export const nearestMaia = (strength: number): MaiaRating =>
   MAIA_RATINGS.reduce((near, rating) =>
-    Math.abs(rating - band - 100) <= Math.abs(near - band - 100) ? rating : near,
+    Math.abs(rating - strength) <= Math.abs(near - strength) ? rating : near,
   );
+
+/** The network for a lichess rating band from `band` (200 wide, the top one open-ended): the one nearest its middle. */
+export const maiaForBand = (band: number): MaiaRating => nearestMaia(band + 100);

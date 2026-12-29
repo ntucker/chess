@@ -11,7 +11,7 @@ import { storedReplies } from './replies';
 import { newController } from './testing';
 
 // Maia runs on a worklet runtime, which Jest doesn't have; nothing here asks it.
-jest.mock('@/maia/engine', () => ({ maiaShares: jest.fn() }));
+jest.mock('@/maia/engine', () => ({ maiaExpects: jest.fn() }));
 
 it("works out a position's replies once until its counts change", async () => {
   const ctrl = newController();

@@ -5,7 +5,8 @@
 // (src/resources/accounts.ts), a web sign-in waiting for lichess's answer
 // (src/lichess/oauth.ts), saved set-ups (src/resources/savedSetups.ts) and the
 // games of each person the learner practises against
-// (src/resources/profiles.ts) are kept here.
+// (src/resources/profiles.ts), with what Maia made of their positions
+// (src/resources/habits.ts), are kept here.
 
 // Pull request previews share the live site's origin, so their builds set a
 // prefix (.github/workflows/web.yml) to keep their own saves.
@@ -13,6 +14,13 @@ const PREFIX = process.env.EXPO_PUBLIC_STORAGE_PREFIX ?? '';
 
 /** The key `name` is saved under in this build. */
 export const storageKey = (name: string) => `${PREFIX}${name}`;
+
+/**
+ * The key for `name`, which the app can work out again: when storage is full,
+ * everything saved under such keys makes room for the rest.
+ */
+export const remakeableKey = (name: string) => `${REMAKEABLE}${name}`;
+const REMAKEABLE = storageKey('remakeable/');
 
 /**
  * JavaScript that reads the text saved under `key`, for a script in a web
@@ -76,14 +84,26 @@ export function storedKeys(prefix: string): string[] {
   }
 }
 
-/** Saves `text` under `key`, for this visit only when storage is blocked. */
+/** Saves `text` under `key`, for this visit only when storage is blocked, or full of what can't be made again. */
 export function writeStorage(key: string, text: string) {
+  if (save(key, text) || (makeRoom() && save(key, text))) unsaved.delete(key);
+  else unsaved.set(key, text);
+}
+
+function save(key: string, text: string): boolean {
   try {
     globalThis.localStorage?.setItem(key, text);
-    unsaved.delete(key);
+    return true;
   } catch {
-    unsaved.set(key, text);
+    return false;
   }
+}
+
+/** Forgets everything under a `remakeableKey`, and says whether there was any. */
+function makeRoom(): boolean {
+  const remakeable = storedKeys(REMAKEABLE);
+  remakeable.forEach(clearStorage);
+  return remakeable.length > 0;
 }
 
 /**
