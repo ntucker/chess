@@ -8,8 +8,10 @@ https://claude.ai/artifact/6EsWKc6rUHY5kVFPs1XZAZ.
 
 ## Decisions
 
-Nathaniel, 2026-12-28: moves are grouped by guide. The rest is this plan's, except where a rule
-names Nathaniel. "First guide" means the index's order with branches last (`hostsFirst`).
+Nathaniel, 2026-12-28: one state for everything, so a position shows the same by any move order, with
+its moves grouped by guide, "so it's clear the direction of the concept that move is". The rest is
+this plan's, except where a rule names Nathaniel. "First guide" means the index's order with
+branches last (`hostsFirst`).
 
 - **Groups** (Nathaniel, 2026-12-29; #544). Moves of several guides come first, under "Shared", then
   those of the guide the page is on, then each other guide's under its name. A shared move names its
@@ -38,7 +40,9 @@ names Nathaniel. "First guide" means the index's order with branches last (`host
   plays 3.f4. This goes on in Bishop's System (Bowdler)." The opponent may play any reply that
   counts in at least one guide.
 - **Passed.** A reply counts toward passing by its own guide's counts (`countedReplies`), not by the
-  share the list shows.
+  share the list shows or by merged counts, which could leave a line end no clean run reaches.
+  Steering across guides must still reach every line end it reaches in each guide alone. No test
+  holds that: #538 simulated clean runs against `main`.
 - **One opening is named** in the header, address and links: the one picked at the position, else
   the one the game came through if its guide is there too, else the first guide there. While
   picking, none is. The header follows the position shown, the address and links the game's latest
@@ -57,8 +61,9 @@ names Nathaniel. "First guide" means the index's order with branches last (`host
 - **Ask `guidesAt` for the guides at a position**, not the lesson shown. Walks over one guide's own
   lines keep taking one `Lesson`.
 - **Loading.** The screen waits only for what `neededGuides` names. The web then loads the
-  position's other guides behind it. Android doesn't, since loading a lesson stalls the app, except
-  a guide with a set-up the learner saved. Until a guide loads, its rows lack the trap chances found
+  position's other guides behind it. Android doesn't, except a guide with a set-up the learner
+  saved, since loading a lesson pauses the app: 273 ms for the Italian at 3.Bc4 (#538). A second
+  guide's lesson was never timed alone. Until a guide loads, its rows lack the trap chances found
   further down.
 - **No Data Client schema** for the shared files: they never change, and storing each position as an
   entity more than doubled a lesson's load (35 ms to 83 ms).
