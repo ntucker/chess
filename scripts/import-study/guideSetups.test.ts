@@ -226,13 +226,14 @@ describe('negligibleSetups', () => {
     berlin.popularity!.ratingBands.forEach((_, band) => {
       const { setups, mistakes } = lessonOpportunities(berlin, band, []);
       const scores = (rows: readonly { key: string; score?: number }[]) =>
-        rows.reduce((sum, { score }) => sum + (score ?? 0), 0);
+        rows.reduce((sum, { score }) => (Number.isFinite(score) ? sum + score! : sum), 0);
       const left = scores(setups.filter(({ key }) => negligible.has(key)));
       expect(left).toBeLessThan(NEGLIGIBLE_SHARE * scores([...setups, ...mistakes]));
     });
   });
 
-  it('keeps a set-up one band would leave out where another band needs it', () => {
+  it('keeps a set-up the first band alone would leave out where another band needs it', () => {
+    // A list of one rating keeps only the first band (an index of 0).
     const lowest = { ...berlin, popularity: { ...berlin.popularity!, ratingBands: [1000] } };
     const byLowest = negligibleSetups(lowest);
     // What every band leaves out, the lowest band leaves out too where it scores it.

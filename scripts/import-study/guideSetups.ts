@@ -169,33 +169,71 @@ export async function measureSources(
 export const NEGLIGIBLE_SHARE = 0.01;
 
 /**
- * The set-ups of `lesson` (written with counts and best-play scores) too little
- * worth to keep: in every rating band where the list from the lesson's start
- * (`lessonOpportunities`) scores them, they are among the lowest-scored rows
- * that together add under `NEGLIGIBLE_SHARE` of all its rows' scores, the marked mistakes'
- * included. A set-up the list scores in no band is kept, since nothing judges
- * it. Example: Berlin's shipped lesson leaves out 58 of its 85 set-ups.
+ * `setups` split by worth, judged on `judged` (`lesson` with every one of them
+ * written, counted, scored from its boards and estimated where counts are thin,
+ * as the app ranks them): a set-up is left out where `negligibleSetups` finds
+ * it and `lesson` marks no mistake there, since study traps and finds stay.
+ * The judging runs once: a kept set-up whose lines ended at a dropped one
+ * gets those lines back when written, so it only gains.
+ */
+export function splitNegligible(
+  lesson: Lesson,
+  judged: Lesson,
+  setups: readonly SetupFragment[],
+): { kept: SetupFragment[]; dropped: SetupFragment[] } {
+  const negligible = negligibleSetups(judged);
+  const kept: SetupFragment[] = [];
+  const dropped: SetupFragment[] = [];
+  for (const setup of setups) {
+    const { key } = walkTo(lesson.start, setup.line)!;
+    (negligible.has(key) && !marksMistake(lesson, key) ? dropped : kept).push(setup);
+  }
+  return { kept, dropped };
+}
+
+/**
+ * The set-ups of `lesson` too little worth to keep: in every rating band
+ * whose list from the lesson's start (`lessonOpportunities`) scores them,
+ * they are in its tail (`bandTail`). A set-up no band scores is kept, since
+ * nothing judges it. Example: in Berlin's shipped lesson, 58 of its 85
+ * set-ups are this small.
  */
 export function negligibleSetups(lesson: Lesson): Set<PositionKey> {
-  const worth = new Set<PositionKey>();
-  const tail = new Set<PositionKey>();
+  const keptSomewhere = new Set<PositionKey>();
+  const inTail = new Set<PositionKey>();
   for (const band of lesson.popularity?.ratingBands.keys() ?? []) {
-    const { setups, mistakes } = lessonOpportunities(lesson, band, []);
-    const scored = (rows: readonly { key: PositionKey; score?: number }[], isSetup: boolean) =>
-      rows.flatMap(({ key, score }) =>
-        score !== undefined && Number.isFinite(score) ? [{ key, score, isSetup }] : [],
-      );
-    const rows = [...scored(setups, true), ...scored(mistakes, false)].sort(
-      (a, b) => b.score - a.score,
-    );
-    let left = rows.reduce((sum, { score }) => sum + score, 0);
-    const floor = NEGLIGIBLE_SHARE * left;
-    for (const { key, score, isSetup } of rows) {
-      if (isSetup) (left < floor ? tail : worth).add(key);
-      left -= score;
-    }
+    const { tail, rest } = bandTail(lesson, band);
+    for (const key of tail) inTail.add(key);
+    for (const key of rest) keptSomewhere.add(key);
   }
-  return new Set([...tail].filter((key) => !worth.has(key)));
+  return new Set([...inTail].filter((key) => !keptSomewhere.has(key)));
+}
+
+/**
+ * The scored set-ups of `band`'s list from the lesson's start, split into its
+ * tail (the lowest-scored rows that together add under `NEGLIGIBLE_SHARE` of
+ * all its rows' scores) and the rest. The marked mistakes' rows count toward
+ * that total but are never in either.
+ */
+function bandTail(lesson: Lesson, band: number) {
+  const { setups, mistakes } = lessonOpportunities(lesson, band, []);
+  const scored = (rows: readonly { key: PositionKey; score?: number }[], isSetup: boolean) =>
+    rows.flatMap(({ key, score }) =>
+      score !== undefined && Number.isFinite(score) ? [{ key, score, isSetup }] : [],
+    );
+  const rows = [...scored(setups, true), ...scored(mistakes, false)].sort(
+    (a, b) => b.score - a.score,
+  );
+  /** The scores of this row and every row below it. */
+  let fromHere = rows.reduce((sum, { score }) => sum + score, 0);
+  const floor = NEGLIGIBLE_SHARE * fromHere;
+  const tail: PositionKey[] = [];
+  const rest: PositionKey[] = [];
+  for (const { key, score, isSetup } of rows) {
+    if (isSetup) (fromHere < floor ? tail : rest).push(key);
+    fromHere -= score;
+  }
+  return { tail, rest };
 }
 
 /** A set-up kept, with how many band choices its lines leave out and the kind of source its line comes from. */
@@ -447,15 +485,19 @@ export const settleCounted = <R extends { readonly requests: readonly Request[] 
  * it pays `MISTAKE_LOSS` or more in some band, or where it is a set-up in
  * some band and `lesson` already marks a mistake there. The plan keeps
  * "every study trap"; the finds the opportunities step marked (./finds.ts)
- * are kept too, so every mark the list shows is ranked as a set-up. The
+ * are kept too (and never left out as negligible), so every mark the list
+ * shows is ranked as a set-up. The
  * importer builds `lesson` from its sources on every run, so a set-up's own
  * marks from a run before never keep it.
  */
 function keptSetup(lesson: Lesson, entered: Node, measured: readonly (Setup | undefined)[]) {
   const pays = measured.some((setup) => setup && setup.payoff >= MISTAKE_LOSS);
-  const marked = !!lesson.positions[entered.key]?.moves.some(({ mistake }) => mistake);
-  return pays || (marked && measured.some(Boolean));
+  return pays || (marksMistake(lesson, entered.key) && measured.some(Boolean));
 }
+
+/** Whether `lesson` marks a mistake at `key`: a study trap, or a find the opportunities step marked. */
+export const marksMistake = (lesson: Lesson, key: PositionKey) =>
+  !!lesson.positions[key]?.moves.some(({ mistake }) => mistake);
 
 const NONE: SetupEnds = { won: 0, score: 0, cost: 0 };
 
