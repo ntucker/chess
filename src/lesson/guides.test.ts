@@ -400,6 +400,15 @@ describe('the shipped guides', () => {
     },
   );
 
+  it("label an opportunity's move so by either order, where two guides have it", () => {
+    const orders = [
+      ['d4', 'd5', 'c4', 'dxc4', 'Nf3', 'Nf6', 'e3', 'c5', 'Bxc4', 'cxd4', 'exd4', 'Bg4'],
+      ['e4', 'd5', 'd4', 'c6', 'exd5', 'cxd5', 'c4', 'dxc4', 'Bxc4', 'Nf6', 'Nf3', 'Bg4'],
+    ];
+    for (const sans of orders)
+      expect(shippedBook('white', ...sans, 'Bxf7+').at(-1)).toBe('opportunity');
+  });
+
   it('label a move back in a guide after the pieces went home', () => {
     const sans = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng1', 'Nb8', 'Bf1', 'Nc6', 'Nf3', 'Ng8'];
     expect(shippedBook('white', ...sans, 'Bc4').at(-1)).toBe('book');

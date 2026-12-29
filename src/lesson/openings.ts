@@ -9,8 +9,8 @@
  * (assets/lessons/index.json), like the rest of src/lesson/.
  *
  * Which guides a game is in is a fact of each position it gets to, whatever the
- * order of its moves. So is whether it is picking one, but in the guide of one
- * already picked (`guidePath`).
+ * order of its moves. So is whether an opening is picked there, except that a game
+ * goes on in the one it has picked where that guide knows the position (`guidePath`).
  */
 import { Chess } from 'chessops/chess';
 import { INITIAL_FEN } from 'chessops/fen';
@@ -575,7 +575,7 @@ export interface PathStep<Id extends string = string> {
   readonly key: PositionKey;
   /**
    * The opening is picked here (`pickingPositions`): the board lists the openings,
-   * whichever moves led here. Not where the guide of an opening already picked has the
+   * whichever moves led here. Not where the guide of an opening already picked knows the
    * position too, unless the game is back where it picked.
    */
   readonly picking: boolean;
@@ -642,13 +642,15 @@ function findPath<Id extends string>(
     const hash = positionHash(key);
     const having = moves.get(hash);
     const ending = ends.get(hash);
-    // An opening once picked goes on where its guide knows a position others pick from: 1.e4 e5 2.Bc4
-    // Bc5 3.Nf3 Nc6 stays in the Open Game, whose opponent replies. Not back where the game has
-    // picked, as when the pieces go home: there it picks again.
-    const goesOn =
-      [...(having ?? []), ...(ending ?? [])].some((id) => id === from?.opening) &&
-      !steps.some((step) => step.picking && step.key === key);
-    if (rows.has(key) && !goesOn) return { key, picking: true, guides: [], shared: false };
+    if (rows.has(key)) {
+      // An opening once picked goes on where its guide knows a position others pick from: 1.e4 e5
+      // 2.Bc4 Bc5 3.Nf3 Nc6 stays in the Open Game, whose opponent replies. Not back where the game
+      // has picked, as when the pieces go home: there it picks again.
+      const last = from?.opening;
+      const known = last !== undefined && (having?.includes(last) || ending?.includes(last));
+      const back = steps.some((step) => step.picking && step.key === key);
+      if (!known || back) return { key, picking: true, guides: [], shared: false };
+    }
     const guides = having ?? ending;
     if (!guides) {
       const { guides = [], opening } = from ?? {};
