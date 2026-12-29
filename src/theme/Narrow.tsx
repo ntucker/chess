@@ -268,6 +268,8 @@ export function FadingScroll({
       contentContainerStyle={[{ paddingBottom: NARROW_PX.fade }, contentStyle]}
       showsVerticalScrollIndicator={false}
       nestedScrollEnabled
+      // A tap with the keyboard up presses what it lands on.
+      keyboardShouldPersistTaps="handled"
       fadingEdgeLength={FADING_EDGE}
       {...scrollProps}
     >

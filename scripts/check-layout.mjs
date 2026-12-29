@@ -15,7 +15,8 @@
  * it), the page as pre-rendered puts the board where the loaded lesson does,
  * the moves show two rows whole, a one-column panel is a program wide, and
  * the mode's labels aren't cut, and an idea's controls fit a two-column
- * panel's pane. Screenshots of each state land in the output
+ * panel's pane. Last, in a window too short for the opponent's popover, its
+ * foot scrolls into view. Screenshots of each state land in the output
  * folder.
  *
  *   yarn expo export --platform web
@@ -460,6 +461,29 @@ async function checkWidePlaying(browser, origin) {
   return failures;
 }
 
+/** A phone on its side: too short for all of the opponent's popover, its search open. */
+const SHORT_SCREEN = { width: 844, height: 390 };
+
+/** Checks that the opponent's popover scrolls to its foot, the strength slider, and returns what's wrong. */
+async function checkOpponent(browser, origin) {
+  const page = await browser.newPage({ viewport: SHORT_SCREEN });
+  await page.goto(`${origin}/play`);
+  await page.getByRole('button', { name: /opponent strength/ }).click();
+  const popover = page.getByRole('dialog', { name: 'Opponent' });
+  await popover.getByRole('button', { name: 'Add a player' }).click();
+  const slider = popover.getByRole('slider');
+  await slider.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(shots, 'opponent-short.png') });
+  const [around, thumb] = [await popover.boundingBox(), await slider.boundingBox()];
+  await page.close();
+  const past = Math.round(thumb.y + thumb.height - (around.y + around.height));
+  return past > SLACK
+    ? [
+        `${SHORT_SCREEN.width}x${SHORT_SCREEN.height} opponent: the slider is ${past}px past its foot`,
+      ]
+    : [];
+}
+
 const server = await serve();
 const origin = `http://127.0.0.1:${server.address().port}${base}`;
 mkdirSync(shots, { recursive: true });
@@ -472,6 +496,7 @@ try {
       ...SCREENS.map((screen) => checkScreen(browser, origin, screen)),
       checkWide(browser, origin),
       checkWidePlaying(browser, origin),
+      checkOpponent(browser, origin),
     ])
   ).flat();
 } finally {
@@ -484,5 +509,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `Layout check passed: ${STATES.length} states at ${SCREENS.length} sizes, the lesson at ${WIDE_SCREENS.length} desktop sizes. Screenshots in ${shots}.`,
+  `Layout check passed: ${STATES.length} states at ${SCREENS.length} sizes, the lesson at ${WIDE_SCREENS.length} desktop sizes, the opponent's popover. Screenshots in ${shots}.`,
 );
