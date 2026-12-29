@@ -6,7 +6,9 @@ import type { LichessAccount } from '@/accounts/accounts';
 import { Reason, SiteAnswer } from '@/components/sites/SiteAnswer';
 import { SiteMark } from '@/components/sites/SiteMark';
 import { useLichessSignIn } from '@/lichess/useLichessSignIn';
+import { PROFILE_SPEEDS } from '@/profile/profile';
 import { getFollowing } from '@/resources/following';
+import { listed } from '@/words';
 
 import { PERSON_ROW, PersonRow } from './PersonRow';
 import { SiteRow } from './SiteRow';
@@ -33,7 +35,8 @@ export function Followed({
 }: Props & { readonly account: LichessAccount | undefined }) {
   if (!account) return <SignInRow about="Sign in to pick from them" />;
   return (
-    <SiteAnswer site="lichess" ask={getFollowing} arg={account}>
+    // Another sign-in starts over, rather than show what the last one failed with.
+    <SiteAnswer key={account.token} site="lichess" ask={getFollowing} arg={account}>
       <Players account={account} {...props} />
     </SiteAnswer>
   );
@@ -68,15 +71,18 @@ function Players({
         accessibilityLabel="Players you follow on lichess"
         style={styles.players}
       >
-        {matching.slice(0, SHOWN).map(({ name, rating }) => (
-          <PersonRow
-            key={name}
-            name={name}
-            about={rating ? String(rating) : 'No blitz, rapid or classical rating'}
-            accessibilityLabel={`Practise against ${name}, whom you follow on lichess`}
-            onPress={() => onFound(name, rating)}
-          />
-        ))}
+        {matching.slice(0, SHOWN).map(({ name, rating }) => {
+          const about = rating ? String(rating) : `No ${listed(PROFILE_SPEEDS, 'or')} rating`;
+          return (
+            <PersonRow
+              key={name}
+              name={name}
+              about={about}
+              accessibilityLabel={`Practise against ${name}, whom you follow on lichess: ${about}`}
+              onPress={() => onFound(name, rating)}
+            />
+          );
+        })}
         {more > 0 ? <Reason text={`${more} more: type part of a name.`} /> : null}
       </ScrollView>
     </Stack>

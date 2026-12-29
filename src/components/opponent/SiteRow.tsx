@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { SiteMark } from '@/components/sites/SiteMark';
 import type { GameSite } from '@/game/origin';
 
-/** What `site` has for the learner, beside its mark. */
+/** `site`'s mark, and beside it, over the rest of the width, what `site` has for the learner. */
 export function SiteRow({
   site,
   children,

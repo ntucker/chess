@@ -67,6 +67,9 @@ const AROUND_LINK = /^[("'<[]+|[)"'>\].,;:!?]+$/g;
  */
 export const USERNAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,28}[A-Za-z0-9]$/;
 
+/** Whether some username may have `typed` in it, as one being typed does: "z", "_". */
+export const partOfUsername = (typed: string) => /^[A-Za-z0-9_-]{0,30}$/.test(typed.trim());
+
 /** Whether `typed` may stay in a box for a username: one the sites allow, or blank. */
 export const blankOrUsername = (typed: string) => {
   const name = typed.trim();

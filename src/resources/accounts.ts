@@ -104,11 +104,7 @@ export const signInLichess = new Endpoint(
       headers: { Authorization: `Bearer ${token}` },
     });
     if (typeof username !== 'string') throw new Error('lichess answered without a name');
-    const before = saved();
-    const accounts = save({ ...before, lichess: { username, token } });
-    // Signed in again, to allow more: the token this one replaced is of no more use.
-    if (before.lichess) revoke(before.lichess);
-    return accounts;
+    return save({ ...saved(), lichess: { username, token } });
   },
   { schema: SavedAccounts, sideEffect: true, name: 'signInLichess' },
 );
@@ -126,18 +122,16 @@ export const signInLichess = new Endpoint(
 export const signOutLichess = new Endpoint(
   async () => {
     const { lichess, ...rest } = saved();
-    if (lichess) revoke(lichess);
+    if (lichess) {
+      void fetch(`${LICHESS}/api/token`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${lichess.token}` },
+      }).catch(() => undefined);
+    }
     return save(rest);
   },
   { schema: SavedAccounts, sideEffect: true, name: 'signOutLichess' },
 );
-
-/** Asks lichess to revoke `account`'s token, without waiting for the answer. */
-const revoke = ({ token }: LichessAccount) =>
-  void fetch(`${LICHESS}/api/token`, {
-    method: 'DELETE',
-    headers: { Authorization: `Bearer ${token}` },
-  }).catch(() => undefined);
 
 /**
  * Saves `username` as the learner's chess.com name, or forgets it when blank.

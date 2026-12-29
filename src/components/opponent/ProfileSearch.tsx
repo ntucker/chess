@@ -8,7 +8,7 @@ import { Reason, SiteAnswer } from '@/components/sites/SiteAnswer';
 import { useSettled } from '@/components/useSettled';
 import { GAME_SITES, type GameSite, sidePlayed } from '@/game/origin';
 import { dayLabel, type ImportedGame } from '@/import/game';
-import { blankOrUsername, USERNAME } from '@/import/input';
+import { partOfUsername, USERNAME } from '@/import/input';
 import { PROFILE_SPEEDS, type ProfileId } from '@/profile/profile';
 import { PLAYER_GAMES } from '@/resources/imported';
 import { useAppearInView } from '@/theme/Narrow';
@@ -40,7 +40,7 @@ export function ProfileSearch({ autoFocus, people, onFound }: Props) {
           autoFocus={autoFocus}
           value={typed}
           onChangeText={setTyped}
-          invalid={settled && !blankOrUsername(typed)}
+          invalid={settled && !partOfUsername(typed)}
           placeholder="Their lichess or chess.com name"
           accessibilityLabel="Player to practise against"
         />

@@ -1,12 +1,13 @@
 // Renders Silk, which ships ES modules: the web project's transformIgnorePatterns
 // (package.json) lets @reactive through Babel for it.
-import { DataProvider } from '@data-client/react';
+import { DataProvider, getDefaultManagers } from '@data-client/react';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { accountsText, parseAccounts } from '@/accounts/accounts';
+import { AccountsSync } from '@/resources/accounts';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
@@ -42,8 +43,7 @@ const player = (username: string, rating: number) =>
 
 let root: Root | undefined;
 let host: HTMLElement;
-let revoked: string[];
-/** How lichess answers who `lip_new`'s owner follows; it refuses any other token. */
+/** How lichess answers who a token's owner follows; it refuses `lip_old`, from before the app asked for this. */
 let following: () => Response;
 
 const realFetch = globalThis.fetch;
@@ -52,19 +52,14 @@ beforeEach(() => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
   localStorage.clear();
   mockScopes.length = 0;
-  revoked = [];
   following = () => answered(200, [player('Zoe', 1720), player('ned', 1437)].join('\n'));
   globalThis.fetch = async (address, init) => {
     const { pathname } = new URL(String(address));
     const token = new Headers(init?.headers).get('Authorization')?.replace('Bearer ', '');
-    if (init?.method === 'DELETE') {
-      revoked.push(token!);
-      return answered(204, '');
-    }
     if (pathname === '/api/token') return answered(200, '{"access_token":"lip_new"}');
     if (pathname === '/api/account') return answered(200, '{"username":"learner"}');
     if (pathname !== '/api/rel/following') return answered(404, '');
-    return token === 'lip_new' ? following() : answered(403, '{"error":"Missing scope"}');
+    return token === 'lip_old' ? answered(403, '{"error":"Missing scope"}') : following();
   };
   host = document.createElement('div');
   document.body.append(host);
@@ -86,6 +81,7 @@ const press = async (name: RegExp) => {
   await act(async () => control(name)!.click());
   await pass(100);
 };
+const managers = () => [new AccountsSync(), ...getDefaultManagers()];
 /** Opens the search, with the account `token` signed in, if any. */
 async function open(token?: string) {
   if (token)
@@ -93,7 +89,7 @@ async function open(token?: string) {
   root = createRoot(host);
   await act(async () =>
     root!.render(
-      <DataProvider>
+      <DataProvider managers={managers}>
         <SilkProvider theme={themes.dark}>
           <SettingsProvider>
             <ProfileChoice />
@@ -142,7 +138,6 @@ describe('Followed', () => {
     expect(mockScopes).toEqual([['follow:read']]);
     expect(followed()).toEqual(['ned1437', 'Zoe1720']);
     expect(account()?.token).toBe('lip_new');
-    expect(revoked).toEqual(['lip_old']);
   });
 
   it('offers signing in, and the search by name, to a learner with no account', async () => {
@@ -164,6 +159,31 @@ describe('Followed', () => {
     following = () => answered(200, player('ned', 1437));
     await press(/^Try again/);
     expect(followed()).toEqual(['ned1437']);
+  });
+
+  it('asks for a new sign-in by itself, whatever the last one failed with', async () => {
+    following = () => answered(429, '');
+    await open('lip_other');
+    following = () => answered(200, player('ned', 1437));
+    // Signed in again elsewhere, which this tab hears of from its storage.
+    const now = accountsText({ lichess: { username: 'learner', token: 'lip_new' } });
+    localStorage.setItem('accounts', now);
+    await act(async () =>
+      window.dispatchEvent(new StorageEvent('storage', { key: 'accounts', newValue: now })),
+    );
+    await pass(100);
+    expect(followed()).toEqual(['ned1437']);
+  });
+
+  it('takes part of a name, and refuses what no name has in it', async () => {
+    await open('lip_new');
+    const invalid = () => host.querySelector('input')!.getAttribute('aria-invalid') === 'true';
+    await type('z');
+    await pass(1000);
+    expect([followed(), invalid()]).toEqual([['Zoe1720'], false]);
+    await type('z!');
+    await pass(1000);
+    expect(invalid()).toBe(true);
   });
 
   it('draws the first fifty of many, and finds the rest by name', async () => {
