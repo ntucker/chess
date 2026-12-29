@@ -254,6 +254,18 @@ describe('ProfileChoice', () => {
       expect(pace(next)!.getAttribute('aria-checked')).toBe('true');
       expect(down.defaultPrevented).toBe(true);
     }
+    // So they do from the tooltip of a format that can't be chosen, on from the one that is.
+    await act(async () => pace('Classical')!.parentElement!.focus());
+    expect(document.activeElement).toBe(pace('Classical')!.parentElement);
+    const left = new KeyboardEvent('keydown', {
+      key: 'ArrowLeft',
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(async () => document.activeElement!.dispatchEvent(left));
+    expect(left.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(pace('Blitz'));
+    await press(/^Rapid, /);
     // Whoever else is played plays by all of theirs.
     await press('Anyone');
     expect(pace('Rapid')).toBeUndefined();

@@ -1,5 +1,7 @@
 import type { KeyDownEvent } from 'react-native';
 
+import { CHOSEN_RADIO } from './focusIn';
+
 /**
  * On the web, has the arrow keys, Home and End choose among the radios inside
  * `group` (a view's ref), those that are disabled left out, and move the focus
@@ -12,7 +14,9 @@ export function chooseByKey(event: KeyDownEvent, group: unknown) {
       '[role="radio"]:not([aria-disabled="true"])',
     ),
   ];
-  const at = radios.indexOf(document.activeElement as HTMLElement);
+  // The tooltip of a disabled one takes the focus too: from there, on from the chosen one.
+  const focused = radios.indexOf(document.activeElement as HTMLElement);
+  const at = focused < 0 ? radios.findIndex((radio) => radio.matches(CHOSEN_RADIO)) : focused;
   const last = radios.length - 1;
   const before = at > 0 ? at - 1 : last;
   const after = at < last ? at + 1 : 0;
@@ -25,7 +29,7 @@ export function chooseByKey(event: KeyDownEvent, group: unknown) {
     End: last,
   };
   const { key } = event.nativeEvent;
-  if (at < 0 || !Object.hasOwn(targets, key)) return;
+  if (!Object.hasOwn(targets, key)) return;
   event.preventDefault();
   const radio = radios[targets[key]];
   radio.focus();

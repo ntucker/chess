@@ -98,7 +98,7 @@ const ICON_OPTION = 36;
 /** An option's padding above and below its label. */
 const OPTION_PADDING = 8;
 /** An option's height at the usual text size. */
-const OPTION = lineHeightOf('label') + 2 * OPTION_PADDING;
+const OPTION_HEIGHT = lineHeightOf('label') + 2 * OPTION_PADDING;
 /** The track's padding, round its options. */
 const TRACK_PADDING = 3;
 
@@ -109,8 +109,8 @@ const styles = StyleSheet.create({
   track: { flexDirection: 'row', borderRadius: 999, padding: TRACK_PADDING },
   // A finger's height, a little past the track: around it goes at least that much room.
   target: {
-    paddingVertical: touchPadding(OPTION),
-    marginVertical: touchOverlap(OPTION),
+    paddingVertical: touchPadding(OPTION_HEIGHT),
+    marginVertical: touchOverlap(OPTION_HEIGHT),
     borderRadius: 999,
   },
   option: {
