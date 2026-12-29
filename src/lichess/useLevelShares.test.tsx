@@ -105,10 +105,10 @@ describe('useLevelShares', () => {
     mockShares.mockImplementation(() => new Promise((resolve) => answer.push(resolve)));
     await render();
     await render({ line: LINE.slice(0, -1) });
-    await act(async () => answer[0](MAIA));
     expect(shown()).toBeUndefined();
     const next = { f2f4: 0.2, g1f3: 0.8 };
     await act(async () => answer[1](next));
+    await act(async () => answer[0](MAIA));
     expect(shown()).toEqual({ ...FROM_MAIA, shares: next });
   });
 });

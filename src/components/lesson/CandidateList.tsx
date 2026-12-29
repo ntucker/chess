@@ -127,7 +127,8 @@ interface Props extends ListProps {
  * move when it's the learner's to play. Each row's dot matches its arrow on
  * the board; the dot of a row the board draws no arrow for is hollow: a rare
  * row's, an opportunity's added row, one of Stockfish's top moves but its
- * best, or a move the person played against has never played.
+ * best, or a move the person played against has never played (Stockfish's
+ * own arrow marks it where it is the best).
  * Against a person with games from here (`theirs`), every row says in how
  * many of them they played its move, beside a tick at how often players at
  * their level do (`ShareBar`), and one they played once says that it is no

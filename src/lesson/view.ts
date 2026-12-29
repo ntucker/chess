@@ -120,7 +120,7 @@ export interface TheirGames {
   readonly games: number;
   /** The ratings of the players at their level that their moves are compared with, the lichess band's: "1800–1999". */
   readonly rated: string;
-  /** How often players at their level play each move there, asked for where the guide doesn't count one (`useLevelShares`). */
+  /** How often players at their level play each move there, as asked for beside the guide's own counts (`useLevelShares`). */
   readonly level?: LiveShares;
 }
 

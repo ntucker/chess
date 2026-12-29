@@ -536,20 +536,18 @@ function rowSearch(
 /**
  * Whether Stockfish's best move `uci` is tagged as the best: past the moves
  * to follow (`isPastMoves`) as soon as it arrives; else, where the candidates
- * are what is highlighted, only when it isn't one of them (rare ones included, but not one
- * the person played against never plays, which is no arrow of theirs), and only
+ * are what is highlighted, only when it isn't one of them (rare ones included, `isMarked`), and only
  * once its search is final: in about a quarter of lesson positions an earlier
  * depth names a move outside the guide that the final one doesn't.
  */
 const tagsBest = (view: LessonView, final: boolean | undefined, uci: Uci) =>
-  isPastMoves(view) ||
-  (final === true && !view.candidates.some((row) => row.move.uci === uci && !neverPlayed(row)));
+  isPastMoves(view) || (final === true && !isMarked(view, uci));
 
 /**
  * Stockfish's rows the list shows (`EngineView.top`), from its top three, in
  * Explore: past the moves to follow all three, in the
  * candidates' place (`listsTopMoves`); else, on the opponent's turn, its
- * best after the candidates, when the board tags it (`tagsBest`) and none is it. The
+ * best after the candidates, when the board tags it (`tagsBest`) and no candidate's row is it. The
  * guide's reply often teaches a trick, so the learner can practice both it
  * and the strongest reply. Example: in the Urusov Gambit,
  * after 1.e4 e5 2.Bc4 Nf6 3.d4 exd4 4.Nf3, the guide lists only 4...Nxe4 and
@@ -901,6 +899,14 @@ const punishes = (step: TrapStep) => step.kind === 'answer' && !!step.punishes;
 
 /** Whether `shown` is a marked mistake's trap. */
 const isTrap = ({ idea }: ShownIdea) => idea.type === 'trap';
+
+/**
+ * Whether `uci` is a candidate, which the candidates' own arrows mark: a rare
+ * one too, whose arrow waits, but not a listed one the person played against
+ * never plays, which draws none (`boardShown`).
+ */
+const isMarked = (view: LessonView, uci: Uci) =>
+  view.candidates.some((row) => row.move.uci === uci && (row.rare || !neverPlayed(row)));
 
 const isCandidate = (view: LessonView, uci: Uci | undefined) =>
   view.candidates.some(({ move }) => move.uci === uci);

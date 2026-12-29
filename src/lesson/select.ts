@@ -174,7 +174,7 @@ function theirsFirst(
     share: games / total,
     sharedBy: undefined,
     theirGames: games,
-    // The guide's count stands whatever is asked for: these rank by the person's games first, not by one source (`ownShare`).
+    // The guide's count stands whatever is asked for.
     atLevel:
       row.share === undefined
         ? liveShare(row.move.uci, level)

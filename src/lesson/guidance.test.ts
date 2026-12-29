@@ -393,6 +393,18 @@ describe('guidance', () => {
       expect(shownWith(level)).toMatchObject({ ...alone, candidates: ['f4', 'Nf3'], top: [] });
     });
 
+    it("marks Stockfish's best that a person never plays only where the list shows it", () => {
+      const profile = profileOf(game('white', ...MAIN, 'Nc3'));
+      const view = sampleView(MAIN, { lesson: WITH_RARE, profile });
+      const bestAt = (best: string) => {
+        const engine = engineView(MAIN, { best, final: true });
+        return guidance({ view, mode: 'explore', switches: ALL_ON, picking: false, engine }).best;
+      };
+      expect(bestAt('e4e5')).toBe('e4e5');
+      expect(bestAt('b2b3')).toBeUndefined();
+      expect(view.candidates.find(({ san }) => san === 'b3')?.rare).toBe(true);
+    });
+
     it("lists Stockfish's best after the opponent's candidates when the guide lacks it", () => {
       // After MAIN the guide gives White e5, exd5, Nc3 and Nd2; Stockfish names f3.
       const engine = { best: 'f2f3', top: ['f2f3', 'e4e5', 'b1c3'], final: true };
