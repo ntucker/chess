@@ -127,7 +127,7 @@ function guessedShares(rows: readonly Candidate[], { name, guesses, rating, rate
       guessed,
       guessedFrom: isTheirOwn(guess) ? habitText(name, guess, rated) : undefined,
       // Not "in 34% of their games", as none of those got here.
-      shareTip: `A guess: ${name} plays this ${chanceText(share)} of the time, and players rated ${rated} ${chanceText(atLevel.share)}, as Maia estimates`,
+      shareTip: `A guess: ${name} plays this ${chanceText(share)} of the time, against ${chanceText(atLevel.share)} for players rated ${rated}, as Maia estimates`,
     };
   });
   return {
@@ -138,8 +138,8 @@ function guessedShares(rows: readonly Candidate[], { name, guesses, rating, rate
 
 /**
  * What a guess rests on: "In similar positions Ned played this about 5 times.
- * Players rated about 1800 would have about once." Rounded, those counts
- * may tell no difference, and are left out.
+ * Players rated about 1800 would have about once." Where the rounded counts
+ * would tell no difference, it says only that they play it more often.
  */
 function habitText(name: string, { played, expected }: Guess, rated: string) {
   const [times, level] = [Math.round(played), Math.round(expected)];

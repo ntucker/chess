@@ -486,7 +486,7 @@ describe('CandidateList', () => {
         },
       } satisfies Props;
       const tip = (share: string, level: string) =>
-        `A guess: Ned plays this ${share} of the time, and players rated about 1800 ${level}, as Maia estimates`;
+        `A guess: Ned plays this ${share} of the time, against ${level} for players rated about 1800, as Maia estimates`;
       expect(rows(guessed)).toEqual([
         [
           expect.stringMatching(/^Nf3From similar positions.*~34%/),

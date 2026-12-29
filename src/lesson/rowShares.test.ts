@@ -250,7 +250,7 @@ describe('a person’s games', () => {
         [0.02, 0.01, true],
       ]);
       expect(rows[0].shareTip).toBe(
-        'A guess: Ned plays this 34% of the time, and players rated about 1800 7%, as Maia estimates',
+        'A guess: Ned plays this 34% of the time, against 7% for players rated about 1800, as Maia estimates',
       );
       expect(headingTip).toMatch(/^Ned has no game from here\. The bars guess/);
     });

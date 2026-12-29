@@ -133,7 +133,7 @@ export interface TheirGames extends Compared {
   readonly level?: LiveShares;
 }
 
-/** How likely a person is to play each move where none of their games is (`Guess`); no `guesses` while they are worked out. */
+/** How likely a person is to play each move where none of their games is (`Guess`); `guesses` is empty while they are worked out. */
 export interface TheirGuesses extends Compared, GuessedMoves {}
 
 export interface LessonView {
