@@ -436,16 +436,20 @@ describe('ReviewPanel', () => {
 
     it("goes on in a lesson's game where its moves have picked one, and else where the opponent replies", () => {
       const view = review(1, []);
-      for (const [sans, to] of [
+      const free = (moves: string) => ({ pathname: '/play', params: { moves, side: 'black' } });
+      const inSlav = { pathname: '/lesson/slav', params: { moves: 'd2d4 d7d5 c2c4' } };
+      for (const [lesson, sans, to] of [
         // The Slav and the anti-London share these.
-        [['d4', 'd5'], { pathname: '/play', params: { moves: 'd2d4 d7d5', side: 'black' } }],
-        [['d4', 'd5', 'c4'], { pathname: '/lesson/slav', params: { moves: 'd2d4 d7d5 c2c4' } }],
+        ['slav', ['d4', 'd5'], free('d2d4 d7d5')],
+        ['slav', ['d4', 'd5', 'c4'], inSlav],
+        // A free game stays one.
+        [undefined, ['d4', 'd5', 'c4'], free('d2d4 d7d5 c2c4')],
       ] as const) {
         render(
           view,
           (host) => expect(goesTo(host)).toEqual(to),
           <LessonIndexContext value={FIXTURE_INDEX}>
-            <PlayOn review={{ playOnFrom: uciLine(...sans) }} learner="black" lesson="slav" />
+            <PlayOn review={{ playOnFrom: uciLine(...sans) }} learner="black" lesson={lesson} />
           </LessonIndexContext>,
         );
       }
