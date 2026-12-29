@@ -57,7 +57,7 @@ function Running({ supervisor }: { readonly supervisor: Supervisor }) {
           if (page) networkEvents.started((request) => page.post(packRequest(request)));
         }}
         onAnswer={async (response) => {
-          // Loading a network doesn't show yet that it runs.
+          // That a network has loaded doesn't show yet that it runs.
           if ('reading' in response) supervisor.ready();
           networkEvents.answered(unpackResponse(response));
         }}

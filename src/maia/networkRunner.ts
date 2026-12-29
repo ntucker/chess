@@ -1,6 +1,6 @@
 import { loadOnce } from './loadOnce';
 import type { PositionReading } from './maia';
-import type { MaiaRequest, MaiaResponse } from './maia.worker';
+import type { MaiaAnswer, MaiaRequest, MaiaResponse } from './maia.worker';
 import type { NetworkSource } from './models';
 
 /** One worker that runs Maia's networks (maia.worker.ts), wherever it is. */
@@ -14,7 +14,7 @@ export interface NetworkRunner {
 }
 
 interface Pending {
-  resolve(reading?: PositionReading): void;
+  resolve(answer: MaiaAnswer): void;
   reject(error: Error): void;
 }
 
@@ -26,7 +26,7 @@ export function networkRunner(post: (request: MaiaRequest) => void): NetworkRunn
   const pending = new Map<number, Pending>();
   let stopped: Error | undefined;
   const ask = (send: (id: number) => void) =>
-    new Promise<PositionReading | undefined>((resolve, reject) => {
+    new Promise<MaiaAnswer>((resolve, reject) => {
       if (stopped) return reject(stopped);
       const id = nextId++;
       pending.set(id, { resolve, reject });
@@ -42,14 +42,15 @@ export function networkRunner(post: (request: MaiaRequest) => void): NetworkRunn
   return {
     async read(network, line) {
       await load(network);
-      const reading = await ask((id) => post({ id, network: network.id, line }));
-      return reading!;
+      const answer = await ask((id) => post({ id, network: network.id, line }));
+      if ('reading' in answer) return answer.reading;
+      throw new Error("Maia's worker answered another question");
     },
     answered(response) {
       const request = pending.get(response.id);
       pending.delete(response.id);
       if ('error' in response) request?.reject(new Error(response.error));
-      else request?.resolve(response.reading);
+      else request?.resolve(response);
     },
     stop(error) {
       stopped = error;

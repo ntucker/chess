@@ -15,19 +15,22 @@ export const packRequest = (request: MaiaRequest): SentRequest =>
 export const unpackRequest = (request: SentRequest): MaiaRequest =>
   'file' in request ? { ...request, file: decodeBase64(request.file).buffer } : request;
 
-type SentReading = Omit<PositionReading, 'fingerprint'> & {
-  readonly fingerprint: readonly number[];
-};
-type ErrorResponse = Extract<MaiaResponse, { readonly error: string }>;
-export type SentResponse = ErrorResponse | { readonly id: number; readonly reading?: SentReading };
+type ReadResponse = Extract<MaiaResponse, { readonly reading: PositionReading }>;
+export type SentResponse =
+  | Exclude<MaiaResponse, ReadResponse>
+  | (Omit<ReadResponse, 'reading'> & {
+      readonly reading: Omit<PositionReading, 'fingerprint'> & {
+        readonly fingerprint: readonly number[];
+      };
+    });
 
 export function packResponse(response: MaiaResponse): SentResponse {
-  if ('error' in response || !response.reading) return response as SentResponse;
+  if (!('reading' in response)) return response;
   const { id, reading } = response;
   return { id, reading: { ...reading, fingerprint: Array.from(reading.fingerprint) } };
 }
 export function unpackResponse(response: SentResponse): MaiaResponse {
-  if ('error' in response || !response.reading) return response as MaiaResponse;
+  if (!('reading' in response)) return response;
   const { id, reading } = response;
   return { id, reading: { ...reading, fingerprint: Float32Array.from(reading.fingerprint) } };
 }

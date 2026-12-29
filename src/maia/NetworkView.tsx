@@ -49,7 +49,9 @@ export default function NetworkView({ ref, script, onStarted, onAnswer, onError 
   );
   useEffect(() => {
     try {
-      const { worker, stop } = (running.current = startScript(script));
+      const started = startScript(script);
+      running.current = started;
+      const { worker, stop } = started;
       worker.onmessage = ({ data }: MessageEvent<MaiaResponse>) =>
         void onAnswer(packResponse(data));
       worker.onerror = (event) => void onError(event.message || "Maia's worker stopped");

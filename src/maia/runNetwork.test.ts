@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
 import type { PositionReading } from './maia';
-import type { MaiaRequest } from './maia.worker';
+import type { MaiaAnswer, MaiaRequest } from './maia.worker';
 import type { NetworkSource } from './models';
 import { networkEvents, runNetwork } from './runNetwork';
 
@@ -18,8 +18,9 @@ function page() {
   const asked: MaiaRequest[] = [];
   return { asked, post: (request: MaiaRequest) => void asked.push(request) };
 }
-type Answer = { readonly reading?: PositionReading } | { readonly error: string };
-const answer = ({ id }: MaiaRequest, what: Answer) => networkEvents.answered({ id, ...what });
+const LOADED = { loaded: true } as const;
+const answer = ({ id }: MaiaRequest, what: MaiaAnswer | { readonly error: string }) =>
+  networkEvents.answered({ id, ...what });
 /** Lets what was answered or read be taken in. */
 const settled = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -33,7 +34,7 @@ describe('runNetwork', () => {
     const second = runNetwork(network('a'), ['e2e4']);
     await settled();
     expect(asked).toEqual([{ id: expect.any(Number), network: 'a', file: FILE }]);
-    answer(asked[0], {});
+    answer(asked[0], LOADED);
     await settled();
     const [, one, two] = asked;
     expect([one, two]).toMatchObject([{ line: [] }, { line: ['e2e4'] }]);
@@ -52,7 +53,7 @@ describe('runNetwork', () => {
     await settled();
     networkEvents.started(next.post);
     await settled();
-    answer(next.asked[0], {});
+    answer(next.asked[0], LOADED);
     await settled();
     answer(next.asked[1], { reading: READING });
     await expect(reading).resolves.toBe(READING);
