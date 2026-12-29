@@ -9,6 +9,7 @@ import type { SquareName } from 'chessops/types';
 import type { BookLabel } from '@/analysis/quality';
 import type { AnalysisLine } from '@/evaluation/evaluation';
 import { keyPast, keyTurn, parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
+import { groupBy } from '@/group';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import type { MaiaRating } from '@/maia/ratings';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
@@ -319,11 +320,10 @@ const sharedRow = (
  * is on, then each other guide's, as the headings come. Rows under none, which no guide has, are last.
  */
 export function underHeadings(rows: readonly Candidate[], home?: string): Candidate[] {
-  const headings = new Set([SHARED, home, ...rows.map(({ under }) => under)]);
+  const groups = groupBy(rows, ({ under }) => under);
+  const headings = new Set([SHARED, home, ...groups.keys()]);
   headings.delete(undefined);
-  return [...headings, undefined].flatMap((heading) =>
-    rows.filter(({ under }) => under === heading),
-  );
+  return [...headings, undefined].flatMap((heading) => groups.get(heading) ?? []);
 }
 
 /**

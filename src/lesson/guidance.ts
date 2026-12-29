@@ -584,7 +584,8 @@ export function listedEngineMoves(
 /**
  * A list's rows, in order: the guide's (or Stockfish's), Stockfish's best
  * after them, the opportunities' moves nothing else lists, then the rare ones
- * while shown. Where the rows have headings, each comes with the others under its own.
+ * while shown. Where the rows have headings, each comes with the others under its
+ * own, the headings in the order `candidates` has them.
  */
 export const shownRows = ({
   candidates,

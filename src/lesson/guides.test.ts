@@ -513,7 +513,7 @@ describe('the shipped guides', () => {
     ]);
   });
 
-  it('look first at the most played reply, and play it, whatever the headings', () => {
+  it('order the replies by heading in the list alone: the most played is still the first to look at and to play', () => {
     const { view } = played('e4', 'e5', 'Bc4', 'Nf6', 'Nf3');
     expect(view.candidates[0].san).toBe('d6');
     const [first] = candidatesAgainst(1500, view.guides, view.key);

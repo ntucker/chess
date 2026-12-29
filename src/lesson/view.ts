@@ -200,7 +200,7 @@ export function againstPerson(
   if (view.learnerToMove) return view;
   const against = (replies: TheirReplies, theirs: TheirMoves): LessonView => ({
     ...view,
-    candidates: listedMoves(opponent, view, replies),
+    candidates: groupedMoves(opponent, view, replies),
     theirs,
   });
   const played = playedAt(games, view.key);
@@ -216,7 +216,7 @@ export function againstPerson(
 }
 
 /** The moves at a view's position as its list groups them, those of the guide the page names first. */
-function listedMoves(
+function groupedMoves(
   opponent: Opponent,
   { through, guides, key, ply }: Pick<LessonView, 'through' | 'guides' | 'key' | 'ply'>,
   theirs?: TheirReplies,
@@ -265,7 +265,7 @@ export function lessonView({
       lesson,
       keys.filter((_, n) => places[n]),
     ),
-    candidates: listedMoves(opponent, { through, guides: guides[ply], key, ply }),
+    candidates: groupedMoves(opponent, { through, guides: guides[ply], key, ply }),
     notes,
     playedFrom,
     card: practiceCard(guided, ply, notes, playedFrom),
