@@ -118,7 +118,7 @@ interface Visit {
  * or `/lesson/<id>`, the lesson `address` names. The game starts where the
  * address says. Picking a lesson moves to its address: from `/` it adds one
  * to the history, so the browser's Back returns to the start (unless the
- * moves `/` names pick it, as an imported game's do: Back there would only
+ * moves `/` names pick it, as a reviewed game's do: Back there would only
  * pick it again, so the lesson replaces it; and so it does an opportunity's
  * entry, whose Back returns to the game it was opened from, and a `/` that took
  * the place of a lesson picked from the start, whose Back returns there already);
@@ -131,8 +131,8 @@ interface Visit {
  * review's "Play on from here"), which start the game having played them; a
  * move past that line drops it. A shared position (`positionHref`) also
  * names the move shown (`?ply=`), and at `/` the side (`?side=`). A game
- * played elsewhere (an imported one) also names its players, its page and
- * its result, which stay with the game (`played`) into the lesson it picks,
+ * played elsewhere also names where it came from (`GameOrigin`), or that it
+ * is `held`, which stays with the game (`played`) into the lesson it picks,
  * while its moves are that game's. An opportunity opened from the list
  * (`opportunityHref`) names its key, which stays with the entry while the
  * game moves on from the same side, and the game it shows: its moves, the
@@ -172,7 +172,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   const [pageSide, setPageSide] = useState(sideOf(index, at));
   const side = pageSide ?? settings.side;
   const [game, dispatch] = useReducer(gameReducer, undefined, () => startOf(index, at));
-  // The game the page's game was imported from (an address's), kept into the lesson it picks.
+  // The game played elsewhere that an address started, kept into the lesson it picks.
   const [played, setPlayed] = useState(() => addressPlayed(at));
   const restart = ({ moves: started, ply }: GameState) =>
     dispatch({ type: 'newGame', moves: started, ply });
@@ -185,13 +185,18 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   // Each history entry the page left, while the game was still at its address.
   const [left, setLeft] = useState<Partial<Record<string, Visit>>>({});
   if (entry !== synced.entry || !sameAddress(at, synced.at)) {
-    // A lesson's address, or a shared position's at `/`, sets the side.
-    const named = sideOf(index, at);
-    if (named !== undefined && (address !== synced.at.address || at.side !== synced.at.side)) {
-      setPageSide(named);
-    }
     // One of the page's own sends arriving, maybe after the game has moved on.
     const arrivedAt = synced.sent.findIndex((sent) => sameAddress(sent, at));
+    // A lesson's address, or a shared position's at `/`, sets the side,
+    // but not back from one the learner chose while the page's own send was on its way.
+    const named = sideOf(index, at);
+    if (
+      named !== undefined &&
+      (arrivedAt < 0 || named === side) &&
+      (address !== synced.at.address || at.side !== synced.at.side)
+    ) {
+      setPageSide(named);
+    }
     let sent: readonly Send[] = [];
     let { overStart } = synced;
     if (arrivedAt >= 0) {
@@ -286,7 +291,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   return {
     store,
     /**
-     * The game the page's game was imported from, while the board holds
+     * The game played elsewhere that the page's game started from, while the board holds
      * exactly that game's moves: stepping through them keeps it, and a move
      * that changes the line drops it until the line is that game again.
      */
@@ -354,22 +359,16 @@ function nextSend(
         ? shownAddress(opportunity, game, side, picked, played)
         : { address: picked };
     if (picked !== bound.address) return { ...shows, how: 'replace' };
-    return inFlight?.how === 'set' || sameAddress(bound, shows)
-      ? undefined
-      : { ...shows, how: 'set' };
+    return inFlight || sameAddress(bound, shows) ? undefined : { ...shows, how: 'set' };
   }
   const opens = opensAt(index, bound);
   if (picked !== bound.address) {
-    // A link to a game under a lesson it isn't in: one it left for another, or for where an opening
-    // is picked, whose address names the side. Its moves stay.
-    if (bound.address !== undefined && bound.moves && opens && sameLine(game.moves, opens))
-      return {
-        ...bound,
-        variation: undefined,
-        address: picked,
-        ...(picked === undefined && { side }),
-        how: 'replace',
-      };
+    // A link to a game under another address than the one its moves pick, a lesson or `/`: its
+    // moves stay, so a reload shows it. A lesson says the side; `/` names it.
+    if (bound.moves && opens && sameLine(game.moves, opens)) {
+      const named = picked === undefined ? side : undefined;
+      return { ...bound, variation: undefined, side: named, address: picked, how: 'replace' };
+    }
     // Back from a pick returns to the start, unless the start's own moves
     // pick it: there Back would only pick it again, so the lesson takes its place.
     // It does so too where the start is under this entry already.
@@ -378,9 +377,9 @@ function nextSend(
       ? { address: picked, how: 'push' }
       : { address: picked, how: 'replace' };
   }
-  // Within the lesson, every send is a set, one on its way at a time: once it
-  // arrives, the next names the game as it is then.
-  if (inFlight?.how === 'set') return undefined;
+  // Within the lesson, every send is a set. It waits for any send on its way, as it would land
+  // on the address being left; once that arrives, the set names the game as it is then.
+  if (inFlight) return undefined;
   return opens !== undefined && !sameLine(game.moves, opens)
     ? { address: picked, how: 'set' }
     : undefined;

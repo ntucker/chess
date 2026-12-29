@@ -12,7 +12,7 @@ import type { Color } from 'chessops/types';
 import { balance } from '@/game/material';
 import { parsePosition } from '@/game/replay';
 import { generatedIdeaProblem, generatedTextProblem } from '@/lesson/check';
-import type { AiModel, Idea, Note } from '@/lesson/lesson';
+import type { AiWriter, Idea, Note } from '@/lesson/lesson';
 
 import type { Answer } from '../convert/answer';
 import { lessonIdea } from '../convert/notes';
@@ -92,8 +92,8 @@ export type Explained =
 export const refusalsOf = (result: Explained): readonly Refusal[] =>
   'refused' in result ? [result.refused] : [];
 
-/** `answer` as the note on the move `move` (a book move, or a set-up's entering move), credited to `model`, which wrote it. */
-export function explainedNote(answer: Answer, move: Played, model: AiModel): Explained {
+/** `answer` as the note on the move `move` (a book move, or a set-up's entering move), credited to `writer`. */
+export function explainedNote(answer: Answer, move: Played, writer: AiWriter): Explained {
   const after = parsePosition(move.fenAfter)!;
   const [written] = answer.notes.filter((note) => note.about === 'move');
   if (!written) return { none: true };
@@ -124,7 +124,7 @@ export function explainedNote(answer: Answer, move: Played, model: AiModel): Exp
     if (problem) return refuse(`its ${idea.type} ${problem}`);
     ideas.push(idea);
   }
-  return { note: { text, generated: true, model, ...(ideas.length > 0 && { ideas }) } };
+  return { note: { text, generated: true, ...writer, ...(ideas.length > 0 && { ideas }) } };
 }
 
 /**

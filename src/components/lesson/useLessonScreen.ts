@@ -114,7 +114,7 @@ export interface LessonScreenInput {
   readonly pendingMove?: Uci;
   /** A lesson, or the next page, has been loading long enough to say so. */
   readonly loading: boolean;
-  /** The game this one was imported from, while the moves on the board are still its moves. */
+  /** The game played elsewhere this one started from, while the moves on the board are still its moves. */
   readonly played?: PlayedGame;
   /** The opportunity the address opened from the list (`opportunityName`). */
   readonly opportunity?: string;
@@ -311,7 +311,7 @@ export function useLessonScreen({
     chooseMode,
   } = useLesson(lesson, store, screen, {
     pending,
-    // `played` holds only while the board has all of an imported game: nobody plays on from its end.
+    // `played` holds only while the board has all of a game played elsewhere: nobody plays on from its end.
     playedThrough: !!played,
     walk,
     opened: openedSetup?.guide,
@@ -494,7 +494,7 @@ export function useLessonScreen({
       game,
       rival: {
         // An imported game's moves are its players', not the guide's: the bar names them as its review does.
-        ...(played
+        ...(played?.players
           ? { name: sideNames(learner, played.players)[rival], detail: colorName(rival) }
           : {
               name: profile?.name ?? colorName(rival),

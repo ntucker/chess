@@ -7,26 +7,27 @@
  * draws nothing else goes. A refused text is asked again once with why, and
  * the old note stays if it is refused again.
  *
- * Runs on the finished lesson, so it reads every step's notes (all but
- * a set-up's idea), and on a shipped lesson file alone (`--claims`). Its answers are kept in
- * scripts/import-study/answers/<name>-claims.jsonl, so `--no-model` rebuilds
- * the notes from them.
+ * Reads every step's notes (all but a set-up's idea), and runs on a shipped
+ * lesson file alone too (`--claims`). Its answers are kept in
+ * scripts/import-study/answers/<name>-claims.jsonl, so an import has them too.
  */
 import type { Color } from 'chessops/types';
 
 import { parsePositionKey } from '@/game/replay';
 import { noteTextProblem } from '@/lesson/check';
-import type { AiModel, Idea, Lesson, Note, PositionKey, Uci } from '@/lesson/lesson';
+import type { AiWriter, Idea, Lesson, Note, PositionKey, Uci } from '@/lesson/lesson';
 
 import { hash } from '../board';
-import type { Answer } from '../convert/answer';
-import { claudeCli, MODELS, type Ask } from '../convert/claude';
+import { answerShape, type Answer } from '../convert/answer';
+import { modelRunner, MODELS, type Ask, type Run } from '../convert/ask';
 import { san } from '../lessonWalk';
 import type { Explorer } from '../popularity';
 import { judgedAnswers, type Refusal } from './judged';
 import { refusalsOf, type Explained } from './notes';
 import { misstatesPlay, placedClaims, playClaims, playCounts, type NotePlace } from './playClaims';
 import { PLAY_CLAIMS, PLAY_CLAIMS_REFUSED } from './prompt';
+
+const WRITER: AiWriter = { model: MODELS.retry, effort: 'medium' };
 
 /** One note to reword as the model reads it. */
 export interface ClaimItem {
@@ -42,21 +43,17 @@ export interface ClaimItem {
   readonly refused?: readonly Refusal[];
 }
 
-/** The model runner for this step, keeping its answers in `cacheFile`. */
-export function claimsCli(options: {
-  readonly learner: Color;
-  readonly cacheFile: string;
-  readonly callModel: boolean;
-}) {
-  return claudeCli<ClaimItem>({
-    ...options,
+/** The model runner for this step: one run's, with its answers in the run's file. */
+export const claimsRunner = (run: Run) =>
+  modelRunner<ClaimItem, Answer>({
+    ...run,
+    step: 'play claims',
     prompt: PLAY_CLAIMS,
+    answer: answerShape(),
     // The model sees no board, so its answer holds wherever the note is.
     keyOf: ({ id: _id, ...note }) => note,
-    effort: 'medium',
-    step: 'play claims',
+    writers: [WRITER],
   });
-}
 
 export interface ClaimsReport {
   /** Notes saying how often a move is played. */
@@ -100,7 +97,7 @@ export async function correctPlayClaims(
   const wrong = new Map(
     verdicts.flatMap(({ shown, misstated }) => (misstated ? [[noteId(shown), shown]] : [])),
   );
-  const judge = (answer: Answer, { id }: ClaimItem, model: AiModel): Explained => {
+  const judge = (answer: Answer, { id }: ClaimItem, writer: AiWriter): Explained => {
     const { note } = wrong.get(id)!;
     const text = answer.notes[0]?.text.trim() ?? '';
     if (!text && !note.ideas) return { none: true };
@@ -108,10 +105,10 @@ export async function correctPlayClaims(
     const problem = noteTextProblem({ ...note, text });
     if (problem) return refuse(`it ${problem}`);
     if (playClaims(text).length > 0) return refuse('it still says how often a move is played');
-    return { note: reworded(note, text, model) };
+    return { note: reworded(note, text, writer) };
   };
   const { results } = await judgedAnswers(
-    MODELS.retry,
+    WRITER.model,
     [...wrong.values()].map(claimItem),
     ask,
     judge,
@@ -132,12 +129,13 @@ export async function correctPlayClaims(
   };
 }
 
-/** `note` saying `text`, which `model` wrote; a note in the guide's own words keeps them as its `original`. */
-const reworded = (note: Note, text: string, model: AiModel): Note => ({
+/** `note` saying `text`, which the model wrote at that effort; a note in the guide's own words keeps them as its `original`. */
+const reworded = (note: Note, text: string, { model, effort }: AiWriter): Note => ({
   ...note,
   text,
   ...(!note.generated && { original: note.original ?? note.text }),
   model,
+  effort,
 });
 
 /** By the whole note, since two in one place can say the same with another original or other drawings. */
