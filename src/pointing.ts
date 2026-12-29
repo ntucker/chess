@@ -18,7 +18,7 @@ export const hovers = (pointerType: string) => pointerType === 'mouse';
  */
 export const hoversControl = (pointerType: string) => pointerType !== 'touch';
 
-/** Whether the page's main pointer is a mouse, so it likely has a keyboard and a focused box opens none on screen. */
+/** Whether the page's main pointer is a mouse: a device with one likely has a real keyboard, so focusing a box brings up none on screen. */
 export const hasMouse = () =>
   process.env.EXPO_OS === 'web' && window.matchMedia('(hover: hover)').matches;
 

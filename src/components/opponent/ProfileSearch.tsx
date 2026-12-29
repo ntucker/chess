@@ -5,7 +5,6 @@ import { StyleSheet, View } from 'react-native';
 
 import { NameInput, SETTLE_MS } from '@/components/sites/NameInput';
 import { Reason, SiteAnswer } from '@/components/sites/SiteAnswer';
-import { SiteMark } from '@/components/sites/SiteMark';
 import { useSettled } from '@/components/useSettled';
 import { GAME_SITES, type GameSite, sidePlayed } from '@/game/origin';
 import { dayLabel, type ImportedGame } from '@/import/game';
@@ -15,6 +14,7 @@ import { PLAYER_GAMES } from '@/resources/imported';
 import { useAppearInView } from '@/theme/Narrow';
 
 import { PersonRow } from './PersonRow';
+import { SiteRow } from './SiteRow';
 
 interface Props {
   /** Whether the box takes the focus as it opens, which brings up a phone's keyboard. */
@@ -59,14 +59,11 @@ function Answers({ name, onFound }: Pick<Props, 'onFound'> & { readonly name: st
   return (
     <Stack ref={rows} onLayout={onLayout} gap="1">
       {GAME_SITES.map((site) => (
-        <View key={site} style={styles.site}>
-          <SiteMark site={site} />
-          <View style={styles.answer}>
-            <SiteAnswer site={site} ask={PLAYER_GAMES[site]} arg={name}>
-              <Found site={site} typed={name} onFound={onFound} />
-            </SiteAnswer>
-          </View>
-        </View>
+        <SiteRow key={site} site={site}>
+          <SiteAnswer site={site} ask={PLAYER_GAMES[site]} arg={name}>
+            <Found site={site} typed={name} onFound={onFound} />
+          </SiteAnswer>
+        </SiteRow>
       ))}
     </Stack>
   );
@@ -109,6 +106,4 @@ function latestRating(games: readonly ImportedGame[], name: string) {
 const styles = StyleSheet.create({
   // The box grows along the row, as beside a mark on Import.
   box: { flexDirection: 'row' },
-  site: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 4 },
-  answer: { flex: 1, minWidth: 0 },
 });

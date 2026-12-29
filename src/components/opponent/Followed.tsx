@@ -9,6 +9,7 @@ import { useLichessSignIn } from '@/lichess/useLichessSignIn';
 import { getFollowing } from '@/resources/following';
 
 import { PERSON_ROW, PersonRow } from './PersonRow';
+import { SiteRow } from './SiteRow';
 
 /** The most people drawn at once: past these, typing part of a name finds the rest. */
 const SHOWN = 50;
@@ -71,7 +72,7 @@ function Players({
           <PersonRow
             key={name}
             name={name}
-            about={rating ? String(rating) : 'No rated games'}
+            about={rating ? String(rating) : 'No blitz, rapid or classical rating'}
             accessibilityLabel={`Practise against ${name}, whom you follow on lichess`}
             onPress={() => onFound(name, rating)}
           />
@@ -85,17 +86,14 @@ function Players({
 function SignInRow({ about }: { readonly about: string }) {
   const { signIn, state } = useLichessSignIn();
   return (
-    <View style={styles.signIn}>
-      <SiteMark site="lichess" />
-      <View style={styles.grow}>
-        <PersonRow
-          name="People you follow on lichess"
-          about={state === 'failed' ? 'Signing in failed. Press to try again.' : about}
-          disabled={!signIn || state === 'signing-in'}
-          onPress={() => void signIn?.()}
-        />
-      </View>
-    </View>
+    <SiteRow site="lichess">
+      <PersonRow
+        name="People you follow on lichess"
+        about={state === 'failed' ? 'Signing in failed. Press to try again.' : about}
+        disabled={!signIn || state === 'signing-in'}
+        onPress={() => void signIn?.()}
+      />
+    </SiteRow>
   );
 }
 
@@ -103,6 +101,4 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 4 },
   // Three people and half of the next, which says there are more; then it scrolls.
   players: { flexGrow: 0, maxHeight: 3.5 * PERSON_ROW },
-  signIn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: 4 },
-  grow: { flex: 1, minWidth: 0 },
 });

@@ -105,9 +105,10 @@ export const signInLichess = new Endpoint(
     });
     if (typeof username !== 'string') throw new Error('lichess answered without a name');
     const before = saved();
-    // Signed in again, to allow more: the token this one replaces is of no more use.
+    const accounts = save({ ...before, lichess: { username, token } });
+    // Signed in again, to allow more: the token this one replaced is of no more use.
     if (before.lichess) revoke(before.lichess);
-    return save({ ...before, lichess: { username, token } });
+    return accounts;
   },
   { schema: SavedAccounts, sideEffect: true, name: 'signInLichess' },
 );
