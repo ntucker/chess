@@ -10,13 +10,13 @@ import { useSettled } from '@/components/useSettled';
 import { GAME_SITES, type GameSite, sidePlayed } from '@/game/origin';
 import { dayLabel, type ImportedGame } from '@/import/game';
 import { blankOrUsername, USERNAME } from '@/import/input';
-import { PROFILE_SPEEDS, type ProfileId } from '@/profile/profile';
+import { type MetPlayer, PROFILE_SPEEDS } from '@/profile/profile';
 import { PLAYER_GAMES } from '@/resources/imported';
 import { useAppearInView } from '@/theme/Narrow';
 
 interface Props {
   /** Someone was picked: with their latest rating, when a game gives one. */
-  readonly onFound: (id: ProfileId, rating: number | undefined) => void;
+  readonly onFound: (player: MetPlayer) => void;
 }
 
 /**
@@ -83,7 +83,7 @@ function Found({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Practise against ${name} from ${site}`}
-      onPress={() => onFound({ site, name }, rating)}
+      onPress={() => onFound({ id: { site, name }, rating })}
       style={({ hovered, pressed }) => [
         styles.found,
         (hovered || pressed) && { backgroundColor: color.tones.neutral.subtle },

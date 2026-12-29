@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { levelFor, newProfile, parseProfile, profileKey, profileText } from './profile';
+import { levelFor, newProfile, parseProfile, playerMet, profileKey, profileText } from './profile';
 
 const PERSON = {
   ...newProfile({ site: 'lichess', name: 'Erik' }),
@@ -45,6 +45,29 @@ describe('a person kept on the device', () => {
   it('is one person however the name is typed, and another on the other site', () => {
     expect(profileKey({ site: 'lichess', name: 'ERIK' })).toBe(profileKey(PERSON));
     expect(profileKey({ site: 'chess.com', name: 'Erik' })).not.toBe(profileKey(PERSON));
+  });
+});
+
+describe('playerMet', () => {
+  const game = {
+    site: 'lichess',
+    players: { white: 'Anonymous', black: 'Erik' },
+    ratings: { black: 1437 },
+  } as const;
+
+  it("is the player of a side, by their name and rating on the game's site", () => {
+    expect(playerMet(game, 'black')).toEqual({
+      id: { site: 'lichess', name: 'Erik' },
+      rating: 1437,
+    });
+  });
+
+  it('is nobody without a site to load their games from, or a name an account can have', () => {
+    expect(playerMet({ ...game, site: undefined }, 'black')).toBeUndefined();
+    expect(playerMet(game, 'white')).toBeUndefined();
+    const machine = { ...game, players: { black: 'lichess AI level 3' } };
+    expect(playerMet(machine, 'black')).toBeUndefined();
+    expect(playerMet(machine, 'white')).toBeUndefined();
   });
 });
 

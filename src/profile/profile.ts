@@ -5,9 +5,17 @@
  * through `opponent.ts`.
  */
 import { isObject, oneOf, parseStoredObject } from '@/context/storage';
-import { GAME_SITES, type GameSite, type PgnResult, pgnResult } from '@/game/origin';
+import {
+  type BySide,
+  GAME_SITES,
+  type GameSite,
+  type PgnResult,
+  pgnResult,
+  type Players,
+} from '@/game/origin';
 import { type Color, COLORS, moverAt } from '@/game/replay';
 import type { Speed } from '@/import/game';
+import { USERNAME } from '@/import/input';
 import type { Uci } from '@/lesson/lesson';
 import { describeOpponent, type Opponent, opponentEngine, OPPONENTS } from '@/opponent/opponent';
 
@@ -16,6 +24,33 @@ export interface ProfileId {
   readonly site: GameSite;
   readonly name: string;
 }
+
+/** A player met in a game or a list of them, and how strong they are there, when it says. */
+export interface MetPlayer {
+  readonly id: ProfileId;
+  readonly rating: number | undefined;
+}
+
+/** The player who had `side` in a game played on `site`: none without a site, or where nobody has their name. */
+export function playerMet(
+  {
+    site,
+    players,
+    ratings,
+  }: {
+    readonly site: GameSite | undefined;
+    readonly players: Players;
+    readonly ratings: BySide<number>;
+  },
+  side: Color,
+): MetPlayer | undefined {
+  const name = players[side];
+  if (!site || !name || !USERNAME.test(name) || isNobody(site, name)) return undefined;
+  return { id: { site, name }, rating: ratings[side] };
+}
+
+/** Whether `name` is what lichess calls whoever played without an account. */
+const isNobody = (site: GameSite, name: string) => site === 'lichess' && name === 'Anonymous';
 
 /** One of their games, as far as the app reads it. */
 export interface ProfileGame {

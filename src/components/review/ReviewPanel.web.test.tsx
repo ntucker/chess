@@ -1,8 +1,8 @@
 // Renders Silk, which ships ES modules: the web project's transformIgnorePatterns
 // (package.json) lets @reactive through Babel for it.
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
-import { act, type ReactNode } from 'react';
+import { act, type MouseEventHandler, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import type { PhonePage } from '@/components/PhonePages';
@@ -38,7 +38,7 @@ jest.mock('expo-router', () => ({
   }: {
     children: ReactNode;
     href: unknown;
-    onPress?: () => void;
+    onPress?: MouseEventHandler;
   }) => (
     <span data-href={JSON.stringify(href)} onClick={onPress}>
       {children}
@@ -50,6 +50,9 @@ jest.mock('@/components/navigation', () => ({
   ...jest.requireActual<object>('@/components/navigation'),
   usePushUnlessNavigating: () => mockPush,
 }));
+
+const mockAddPerson = jest.fn();
+jest.mock('@/components/opponent/useAddPerson', () => ({ useAddPerson: () => mockAddPerson }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -384,45 +387,74 @@ describe('ReviewPanel', () => {
     );
   });
 
-  it('offers Play on from here once revealed, over the review', () => {
-    const playOn = { pathname: '/lesson/caro-kann', params: { moves: 'e2e4 e7e5 g1f3' } };
+  describe('Play on from here', () => {
     const link = (host: HTMLElement) =>
-      [...host.querySelectorAll('[data-href]')].find((element) =>
+      [...host.querySelectorAll<HTMLElement>('[data-href]')].find((element) =>
         element.textContent?.includes('Play on from here'),
       );
-    const revealed = review(
-      3,
-      [0, 1, 2, 3],
-      {},
-      { learner: 'white', screen: { tries: new Map([[3, ['g1f3']]]) } },
-    );
-    render(
-      revealed,
-      (host) => {
-        expect(JSON.parse(link(host)!.getAttribute('data-href')!)).toEqual(playOn);
-        // A plain click pushes it over the review, through the push a double click cannot repeat.
-        mockPush.mockClear();
-        act(() => (link(host) as HTMLElement).click());
-        expect(mockPush).toHaveBeenCalledWith(playOn);
-      },
-      <ReviewPanel
-        eyebrow="Review"
-        learner="white"
-        names={sideNames('white')}
-        review={revealed}
-        lesson="caro-kann"
-      />,
-    );
-    // Without a lesson, the link goes to the free-game page, keeping the learner's side.
-    render(
-      revealed,
-      (host) =>
-        expect(JSON.parse(link(host)!.getAttribute('data-href')!)).toEqual({
-          pathname: '/play',
-          params: { moves: 'e2e4 e7e5 g1f3', side: 'white' },
-        }),
-      <ReviewPanel eyebrow="Review" learner="white" names={sideNames('white')} review={revealed} />,
-    );
+    const goesTo = (host: HTMLElement) => JSON.parse(link(host)!.getAttribute('data-href')!);
+    beforeEach(() => {
+      mockPush.mockClear();
+      mockAddPerson.mockClear();
+    });
+
+    it('goes on from the move the board shows, on every move, over the review', () => {
+      const names = sideNames('white');
+      for (const [ply, moves] of [
+        [1, 'e2e4'],
+        [2, 'e2e4 e7e5'],
+        // The learner's mistake, not the move that corrects it, and with that still hidden.
+        [3, 'e2e4 e7e5 d1h5'],
+      ] as const) {
+        const view = review(ply, [0, 1, 2, 3], {}, { learner: 'white' });
+        const to = { pathname: '/lesson/caro-kann', params: { moves } };
+        render(
+          view,
+          (host) => {
+            expect(goesTo(host)).toEqual(to);
+            // A plain click pushes it over the review, through the push a double click cannot repeat.
+            act(() => link(host)!.click());
+            expect(mockPush).toHaveBeenLastCalledWith(to);
+          },
+          <ReviewPanel
+            eyebrow="Review"
+            learner="white"
+            names={names}
+            review={view}
+            lesson="caro-kann"
+          />,
+        );
+        // Without a lesson, the link goes to the free-game page, keeping the learner's side.
+        render(
+          view,
+          (host) =>
+            expect(goesTo(host)).toEqual({ pathname: '/play', params: { moves, side: 'white' } }),
+          asWhite(view),
+        );
+      }
+      // Nobody in particular was played, so who plays stays as chosen.
+      expect(mockAddPerson).not.toHaveBeenCalled();
+    });
+
+    it('is against the person an imported game was played with', () => {
+      const view = review(2, [0, 1, 2, 3], {}, { learner: 'white' });
+      const anna = { id: { site: 'lichess', name: 'Anna' }, rating: 1437 } as const;
+      render(
+        view,
+        (host) => {
+          act(() => link(host)!.click());
+          expect(mockAddPerson).toHaveBeenCalledWith(anna);
+          expect(mockPush).toHaveBeenCalledTimes(1);
+        },
+        <ReviewPanel
+          eyebrow="Review"
+          learner="white"
+          names={sideNames('white', { black: 'Anna' })}
+          review={view}
+          opponent={anna}
+        />,
+      );
+    });
   });
 
   it('checks a try Stockfish did not list, then keeps the moves hidden when it fails', () => {

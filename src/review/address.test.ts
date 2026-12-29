@@ -83,6 +83,7 @@ describe('positionHref', () => {
   it('names a game played elsewhere, as readOrigin reads it back', () => {
     const origin = {
       players: { white: 'Lance5500', black: 'TryingHard87' },
+      ratings: { white: 1612, black: undefined },
       from: 'https://lichess.org/q7ZvsdUF',
       result: '0-1',
     } as const;
@@ -137,6 +138,7 @@ describe('addressPlayed', () => {
     const origin = { white: 'A', black: 'B', from: 'https://lichess.org/q7ZvsdUF', result: '0-1' };
     expect(addressPlayed({ ...origin, moves: 'e2e4' })).toEqual({
       players: { white: 'A', black: 'B' },
+      ratings: { white: undefined, black: undefined },
       from: 'https://lichess.org/q7ZvsdUF',
       result: '0-1',
       moves: ['e2e4'],
@@ -162,18 +164,24 @@ describe('addressPly', () => {
 describe('addressOrigin', () => {
   it("reads back the players and page reviewHref wrote, linking only a game site's page", () => {
     const players = { white: 'Lance5500', black: 'TryingHard87' };
+    const ratings = { white: 1612, black: 1587 };
     const { params } = reviewHref(['d2d4'], 'black', undefined, {
       players,
+      ratings,
       from: 'https://lichess.org/q7ZvsdUF',
       result: '1/2-1/2',
     });
     expect(addressOrigin(params)).toEqual({
       players,
+      ratings,
       link: { url: 'https://lichess.org/q7ZvsdUF', site: 'lichess' },
       ended: '1/2-1/2',
     });
-    expect(addressOrigin({ from: 'https://example.com/x', result: '*' })).toEqual({
-      players: { white: undefined, black: undefined },
+    expect(
+      addressOrigin({ from: 'https://example.com/x', result: '*', white: 'A', whiteElo: '1500?' }),
+    ).toEqual({
+      players: { white: 'A', black: undefined },
+      ratings: { white: undefined, black: undefined },
       link: undefined,
       ended: undefined,
     });

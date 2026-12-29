@@ -1412,6 +1412,7 @@ describe('useLessonScreen', () => {
     const played = {
       moves: uciLine('e4', 'c6', 'd4'),
       players: { white: 'Lance5500', black: 'TryingHard87' },
+      ratings: { white: 1612, black: 1580 },
       from: 'https://lichess.org/q7ZvsdUF',
       result: '1-0',
     } as const;
@@ -1425,11 +1426,12 @@ describe('useLessonScreen', () => {
     expect(review.button.resigns).toBeUndefined();
     expect(share.href).toEqual(positionHref(played.moves, 3, 'black', 'caro-kann', played));
     expect(link).toEqual({ url: 'https://lichess.org/q7ZvsdUF', site: 'lichess' });
-    // A guide opened over it keeps the game's players, page and result.
+    // A guide opened over it keeps the game's players, ratings, page and result.
     shown().opportunities!.onGuide('setup');
     const { params } = mockPush.mock.lastCall![0] as ReturnType<typeof opportunityHref>;
     expect(readOrigin(params)).toEqual({
       players: played.players,
+      ratings: played.ratings,
       from: played.from,
       result: played.result,
     });

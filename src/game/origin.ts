@@ -27,6 +27,10 @@ export function sideOf(players: Players, ...names: (string | undefined)[]): Colo
   return 'white';
 }
 
+/** A rating as PGN writes one (`1850`) as a number, when it is one. */
+export const parseRating = (text?: string) =>
+  text && /^[1-9]\d{0,3}$/.test(text) ? Number(text) : undefined;
+
 /** How a game played elsewhere ended, as PGN writes it: White won, Black won, or a draw. */
 export type PgnResult = '1-0' | '0-1' | '1/2-1/2';
 

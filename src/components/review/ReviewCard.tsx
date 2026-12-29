@@ -1,12 +1,16 @@
 import { Stack } from '@reactive/silk-native';
 
+import type { ReactNode } from 'react';
+
 import { lossDetail } from '@/components/QualityBadge';
 import type { Color } from '@/game/replay';
 import type { LessonId } from '@/resources/lesson';
+import type { MetPlayer } from '@/profile/profile';
 import { playOnHref } from '@/review/address';
 import { lostBy } from '@/review/review';
 
 import { DepartureRow, MoveCard, type MoveTheory, type ShownGuideList } from './MoveCard';
+import { PlayOn } from './PlayOn';
 import { departureWords, type ReviewView, type SideNames } from './reviewView';
 import { SideLine } from './SideLine';
 import { ReviewTally } from './Tally';
@@ -17,12 +21,15 @@ import { ReviewTally } from './Tally';
  * or the position it left.
  */
 export function ReviewCard(props: Props) {
-  const { review } = props;
+  const { learner, review, lesson, opponent } = props;
   const { side } = review;
+  const playOn = review.playOn && (
+    <PlayOn href={playOnHref(review.playOn, learner, lesson)} opponent={opponent} />
+  );
   const card = side?.shown ? (
-    <SideMoveCard {...props} shown={side.shown} />
+    <SideMoveCard {...props} playOn={playOn} shown={side.shown} />
   ) : (
-    <GameCard {...props} />
+    <GameCard {...props} playOn={playOn} />
   );
   return side ? (
     <Stack gap="4">
@@ -39,9 +46,14 @@ interface Props {
   readonly review: ReviewView;
   /** The lesson the game was played in, if any: "Play on from here" opens its page. */
   readonly lesson?: LessonId;
+  /** Who played the other side of an imported game: "Play on from here" is against them. */
+  readonly opponent?: MetPlayer;
   /** What the tally calls each side (`sideNames`). */
   readonly names: SideNames;
 }
+
+/** The card's props, with the link its move card shows. */
+type MoveCardProps = Props & { readonly playOn?: ReactNode };
 
 type ShownSideMove = NonNullable<NonNullable<ReviewView['side']>['shown']>;
 
@@ -49,9 +61,9 @@ type ShownSideMove = NonNullable<NonNullable<ReviewView['side']>['shown']>;
 function SideMoveCard({
   learner,
   review,
-  lesson,
+  playOn,
   shown,
-}: Props & { readonly shown: ShownSideMove }) {
+}: MoveCardProps & { readonly shown: ShownSideMove }) {
   const { move } = shown;
   return (
     <MoveCard
@@ -61,7 +73,7 @@ function SideMoveCard({
       qualityDetail={lossDetail(lostBy(move))}
       hidden={review.hidden}
       guideList={shownGuideList(review, 'Played in your line')}
-      playOn={playOnHref(review.shownLine, learner, lesson)}
+      playOn={playOn}
       pointed={review.pointed}
       onPoint={review.point}
       onPlay={review.instead}
@@ -70,7 +82,7 @@ function SideMoveCard({
 }
 
 /** The game's move shown, or at the start each side's tally. */
-function GameCard({ learner, review, lesson, names }: Props) {
+function GameCard({ learner, review, playOn, names }: MoveCardProps) {
   const { plies, ply, moves, comparison, pointed, moment, point, theory, goto } = review;
   const move = ply > 0 ? moves[ply - 1] : undefined;
   // Where the game stopped following the guide, as a row that goes there.
@@ -98,7 +110,7 @@ function GameCard({ learner, review, lesson, names }: Props) {
       hidden={review.hidden}
       tries={moment.tries}
       guide={moment.revealed ? moment.answer : undefined}
-      playOn={moment.playOn && playOnHref(moment.playOn, learner, lesson)}
+      playOn={playOn}
       theory={moveTheory}
       guideList={shownGuideList(review)}
       pointed={pointed}

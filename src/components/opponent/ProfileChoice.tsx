@@ -11,7 +11,6 @@ import { SiteMark } from '@/components/sites/SiteMark';
 import { InfoMark, Tip } from '@/components/Tip';
 import {
   GAMES_STEP,
-  levelFor,
   MOST_GAMES,
   PROFILE_SPEEDS,
   type ProfileGame,
@@ -21,7 +20,6 @@ import {
 } from '@/profile/profile';
 import {
   forgetProfile,
-  getProfile,
   type Profile,
   useProfile,
   useProfileLoading,
@@ -32,6 +30,7 @@ import { touchTarget } from '@/theme/touch';
 import { listed, plural } from '@/words';
 
 import { ProfileSearch } from './ProfileSearch';
+import { useAddPerson } from './useAddPerson';
 
 interface Props {
   /** The search opens, where a name takes typing, or closes: what holds this mustn't close by itself. */
@@ -48,6 +47,7 @@ export function ProfileChoice({ onSearch, style }: Props) {
   const { profile: chosen, people: known } = useSettings();
   const ctrl = useController();
   const dispatch = useSettingsDispatch();
+  const addPerson = useAddPerson();
   // Whoever was chosen as this opened comes first, in view; a choice made here moves nobody.
   const whose = chosen && profileKey(chosen);
   const [first] = useState(whose);
@@ -111,13 +111,10 @@ export function ProfileChoice({ onSearch, style }: Props) {
       </ScrollView>
       {searching ? (
         <ProfileSearch
-          onFound={(id, rating) => {
+          onFound={(player) => {
             refocus.current = true;
             setSearching(false);
-            const level = rating ? levelFor(id.site, rating) : undefined;
-            dispatch({ type: 'personAdded', id, level });
-            // This tab may still hold them from before another removed them.
-            void ctrl.fetch(getProfile, id);
+            addPerson(player);
           }}
         />
       ) : profile ? (

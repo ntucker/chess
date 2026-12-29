@@ -14,10 +14,11 @@ import type { StillGame } from '@/components/StillBoard';
 import { usePages } from '@/components/usePages';
 import { NewVersionError } from '@/files/newVersion';
 import { type Color, colorName, fenAfter, opposite } from '@/game/replay';
-import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
+import type { BySide, GameLinkTarget, PgnResult, Players } from '@/game/origin';
 import type { LessonMode } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
 import { type GuideStretch, lessonHref } from '@/lesson/openings';
+import { playerMet } from '@/profile/profile';
 import { isLessonId, LessonIndexContext, type LessonId, useLoadedGuides } from '@/resources/lesson';
 import {
   addressMoves,
@@ -111,6 +112,7 @@ function ReviewScreen({
   opensAt,
   mode,
   players,
+  ratings,
   link,
   ended,
 }: {
@@ -125,6 +127,8 @@ function ReviewScreen({
   readonly mode?: LessonMode;
   /** Who played each side, for a game played elsewhere: the name bars and the tally name them. */
   readonly players: Players;
+  /** Each side's rating then. */
+  readonly ratings: BySide<number>;
   /** The game's own page on lichess or chess.com: the review links to it and keeps it in its Share link. */
   readonly link?: GameLinkTarget;
   /** How it ended there, when the board doesn't show it (`summaryHeadline`). */
@@ -156,11 +160,13 @@ function ReviewScreen({
     ply,
     mode,
     players,
+    ratings,
     from: link?.url,
     result: ended,
   });
   const other = opposite(learner);
   const names = sideNames(learner, players);
+  const opponent = playerMet({ site: link?.site, players, ratings }, other);
   return (
     <Stage
       paged
@@ -229,6 +235,7 @@ function ReviewScreen({
             learner={learner}
             review={review}
             lesson={lesson}
+            opponent={opponent}
             page={page}
             onPage={show}
             share={share}
@@ -241,6 +248,7 @@ function ReviewScreen({
             learner={learner}
             review={review}
             lesson={lesson}
+            opponent={opponent}
             share={share}
             names={names}
             link={link}

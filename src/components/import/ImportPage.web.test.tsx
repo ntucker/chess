@@ -40,6 +40,7 @@ const PGN = `[White "Lance5500"]
 const MOVES = ['d2d4', 'd7d5', 'c2c4', 'c7c6'];
 const ORIGIN = {
   players: { white: 'Lance5500', black: 'TryingHard87' },
+  ratings: { white: 1612, black: 1580 },
   from: 'https://lichess.org/q7ZvsdUF',
   result: '0-1',
 } as const;
