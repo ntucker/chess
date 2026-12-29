@@ -8,6 +8,7 @@ import { isObject, oneOf, parseStoredObject } from '@/context/storage';
 import {
   GAME_SITES,
   gameLink,
+  type GameLinkTarget,
   type GameOrigin,
   type GameSite,
   type PgnResult,
@@ -37,14 +38,20 @@ export function playerOf(
   side: Color,
 ): MetPlayer | undefined {
   const name = players?.[side];
-  const site = gameLink(from)?.site;
-  if (!site || !name || !USERNAME.test(name) || isNobody(site, name)) return undefined;
-  return { id: { site, name }, rating: ratings?.[side] };
+  const link = gameLink(from);
+  if (!link || !name || !USERNAME.test(name) || isNobody(link, name)) return undefined;
+  return { id: { site: link.site, name }, rating: ratings?.[side] };
 }
 
-/** Whether `name` is what lichess calls whoever played without an account. */
-const isNobody = (site: GameSite, name: string) =>
-  site === 'lichess' && name.toLowerCase() === 'anonymous';
+/**
+ * Whether `name` belongs to no account, though it could: lichess's for whoever
+ * played without one, or a chess.com computer player's, whose games have pages
+ * of their own (`chess.com/game/computer/123`).
+ */
+const isNobody = ({ site, url }: GameLinkTarget, name: string) =>
+  site === 'lichess'
+    ? name.toLowerCase() === 'anonymous'
+    : /\/game\/computer\//i.test(new URL(url).pathname);
 
 /** One of their games, as far as the app reads it. */
 export interface ProfileGame {

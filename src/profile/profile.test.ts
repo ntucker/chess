@@ -70,6 +70,15 @@ describe('playerOf', () => {
     expect(playerOf(machine, 'black')).toBeUndefined();
     expect(playerOf(machine, 'white')).toBeUndefined();
   });
+
+  it("is nobody for chess.com's computer players, named like anyone", () => {
+    const on = (page: string) =>
+      playerOf({ players: { black: 'Sven-BOT' }, from: `https://www.chess.com/${page}` }, 'black');
+    expect(on('game/live/186299800014')?.id).toEqual({ site: 'chess.com', name: 'Sven-BOT' });
+    expect(on('game/daily/1067252730')).toBeDefined();
+    expect(on('game/computer/1234567')).toBeUndefined();
+    expect(on('analysis/game/computer/1234567')).toBeUndefined();
+  });
 });
 
 describe('levelFor', () => {
