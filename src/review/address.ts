@@ -52,9 +52,10 @@ export const START_PARAMS = [
   'variation',
   // The moves (UCI, separated by spaces) the game starts having played: "Play on from here".
   'moves',
-  // The move of `moves` the game is shown at, their last without one: a shared position. Naming
-  // the last says the game was played elsewhere, so nobody replies to it (`addressPlayed`).
+  // The move of `moves` the game is shown at, when not their last: a shared position.
   'ply',
+  // Marks a game played elsewhere that no origin param tells of (`addressPlayed`).
+  'held',
   // The side the game is played from, at the start (a lesson's address has its own).
   'side',
   ...ORIGIN_PARAMS,
@@ -148,17 +149,16 @@ export function readOrigin({
 export type PlayedGame = GameOrigin & { readonly moves: readonly Uci[] };
 
 /**
- * The game played elsewhere that an address starts, if it names a legal move
- * and either an origin (an imported game) or its last move as the one shown
- * (`positionHref`).
+ * The game played elsewhere that an address starts (`positionHref` with an
+ * origin, empty or not), if it names one and a legal move.
  */
 export function addressPlayed(
-  address: OriginParams & { readonly moves?: string; readonly ply?: string },
+  address: OriginParams & AddressParams<'moves' | 'held'>,
 ): PlayedGame | undefined {
-  const origin = readOrigin(address);
+  const origin = readOrigin(address) ?? (address.held ? {} : undefined);
+  if (!origin) return undefined;
   const moves = addressMoves(address.moves);
-  const held = origin !== undefined || addressPly(address.ply) === moves.length;
-  return moves.length && held ? { ...origin, moves } : undefined;
+  return moves.length ? { ...origin, moves } : undefined;
 }
 
 /**
@@ -168,7 +168,7 @@ export function addressPlayed(
  * It keeps the whole game, so the moves after the position are there to
  * step through, and at an earlier move no opponent replies. A game played
  * elsewhere names where it came from (`origin`, empty when nothing says),
- * and has no reply at its last move either (`addressPlayed`).
+ * and has no reply at its last move either (`PlayedGame`).
  */
 export function positionHref(
   moves: readonly Uci[],
@@ -177,11 +177,13 @@ export function positionHref(
   lesson?: LessonId,
   origin?: GameOrigin,
 ) {
+  const named = originParams(origin);
   const at = {
     moves: moves.join(' '),
-    // None at the last move, which an address shows unless told; naming it says the game was played elsewhere.
-    ...((ply < moves.length || origin) && { ply: String(ply) }),
-    ...originParams(origin),
+    // None at the last move, which an address shows unless told.
+    ...(ply < moves.length && { ply: String(ply) }),
+    ...named,
+    ...(origin && !Object.keys(named).length && { held: '1' }),
   };
   return lesson
     ? ({ pathname: lessonHref(lesson), params: at } as const)

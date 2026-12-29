@@ -119,13 +119,17 @@ describe('exploreHref', () => {
   });
 
   it("opens a line of the learner's own alone, as nobody else's game", () => {
-    expect(explore(['e2e4', 'c7c5', 'g1f3'])).toEqual({ moves: 'e2e4 c7c5 g1f3', ply: '3' });
+    expect(explore(['e2e4', 'c7c5', 'g1f3'])).toEqual({ moves: 'e2e4 c7c5 g1f3', held: '1' });
   });
 
   it('is held as shown, imported or not, so no opponent replies to its last move', () => {
     const line = ['e2e4', 'c7c5', 'g1f3'];
     expect(addressPlayed(explore(line))).toEqual({ moves: line });
-    expect(addressPlayed(exploreHref(line, line, 'white').params)).toEqual({ moves: line });
+    // At an earlier move too, so stepping on to the last finds no reply either.
+    for (const ply of [1, 3]) {
+      const { params } = exploreHref(line, line.slice(0, ply), 'white');
+      expect(addressPlayed(params)).toEqual({ moves: line });
+    }
     // An opportunity opened from there keeps it so.
     const held = addressPlayed(explore(line));
     expect(
