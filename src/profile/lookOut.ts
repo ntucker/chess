@@ -7,6 +7,7 @@ import { INACCURACY_LOSS, listedLoss, moveLoss, ROUNDING } from '@/analysis/qual
 import { type Analysis, bestScore, isFinal, sketchOnly } from '@/evaluation/evaluation';
 import { sideMood } from '@/game/ending';
 import { type Color, colorName, moverAt } from '@/game/replay';
+import { groupBy } from '@/group';
 import { cached } from '@/lesson/cache';
 import type { Uci } from '@/lesson/lesson';
 import { startsWith } from '@/lesson/openings';
@@ -19,6 +20,8 @@ export interface RepeatedMove {
   /** Names the position (`positionHash`) and the move: the same however a game got there. */
   readonly id: string;
   readonly side: Color;
+  /** The position's `positionHash`. */
+  readonly position: string;
   /** The moves that led there in their newest game: the same for each move they repeat there, so its position is searched once. */
   readonly line: readonly Uci[];
   /** Every order of moves their games got there by, `line` first: a lesson can have the position by only one of them. */
@@ -63,6 +66,7 @@ function findRepeated(games: readonly ProfileGame[]): readonly RepeatedMove[] {
       repeated.set(id, {
         id,
         side,
+        position,
         line,
         orders: there,
         uci,
@@ -152,20 +156,15 @@ export const OPENING_GAMES = 10;
 
 /** How they score in each opening they played `OPENING_GAMES` or more games in whose players both had a rating. */
 export function openingScores(games: readonly ProfileGame[]): readonly OpeningScore[] {
-  const openings = new Map<string, { name: string; side: Color; scores: Scored[] }>();
-  for (const game of games) {
-    const { side } = game;
+  const scored = games.flatMap((game) => {
     const name = game.opening && openingFamily(game.opening);
-    const scored = scoredGame(game);
-    if (!name || !scored) continue;
-    const key = `${side} ${name}`;
-    const opening = openings.get(key) ?? { name, side, scores: [] };
-    openings.set(key, opening);
-    opening.scores.push(scored);
-  }
-  return Array.from(openings.values(), ({ name, side, scores }) => ({
-    name,
-    side,
+    const score = scoredGame(game);
+    return name && score ? [{ name, side: game.side, ...score }] : [];
+  });
+  const openings = groupBy(scored, ({ side, name }) => `${side} ${name}`);
+  return Array.from(openings.values(), (scores) => ({
+    name: scores[0].name,
+    side: scores[0].side,
     games: scores.length,
     score: mean(scores.map(({ score }) => score)),
     expected: mean(scores.map(({ expected }) => expected)),

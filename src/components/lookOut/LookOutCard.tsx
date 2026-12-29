@@ -12,6 +12,7 @@ import { type Color, lastStep, lineText, numberedMove, sanAt } from '@/game/repl
 import type { Uci } from '@/lesson/lesson';
 import type { LessonId } from '@/resources/lesson';
 import { reviewHref } from '@/review/address';
+import { useFontScale } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
 
@@ -43,6 +44,7 @@ export function LookOutCard({
 }) {
   const { color } = useTheme().theme.semantic;
   const push = usePushUnlessNavigating();
+  const fontScale = useFontScale();
   const { key, move: last } = lastStep(line);
   const played = numberedMove(sanAt(key, mistake), line.length + 1);
   const moves = [...line, mistake];
@@ -62,7 +64,7 @@ export function LookOutCard({
           squareSize={SQUARE}
         />
       </View>
-      <View style={styles.words}>
+      <View style={[styles.words, { flexBasis: WORDS * fontScale }]}>
         {line.length ? (
           <Text role="caption" tone="secondary" style={styles.line}>
             <Notation>{lineText(line, 0)}</Notation>
@@ -93,15 +95,19 @@ export function LookOutCard({
 
 /** A square of a card's board: large enough to read the pieces, small enough for the words beside it on a phone. */
 const SQUARE = 18;
+/** The least width the words need beside it, at the system's normal text size. */
+const WORDS = 110;
 
 const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
+    // The words go below the board where large text leaves them too little room beside it.
+    flexWrap: 'wrap',
     alignItems: 'flex-start',
     gap: 16,
     padding: 12,
   },
-  words: { flex: 1, minWidth: 0, gap: 4, alignItems: 'flex-start' },
+  words: { flexGrow: 1, flexShrink: 1, minWidth: 0, gap: 4, alignItems: 'flex-start' },
   line: { fontFamily: fonts.mono },
   played: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 },
   practice: { minHeight: touchTarget, marginTop: 4, borderRadius: 999 },

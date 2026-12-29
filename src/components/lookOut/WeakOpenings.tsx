@@ -42,7 +42,7 @@ function OpeningRow({ opening }: { readonly opening: OpeningScore }) {
   return (
     <Stack gap="1">
       <View style={styles.head}>
-        <Text role="label" numberOfLines={1} style={styles.name}>
+        <Text role="label" style={styles.name}>
           {openingAs(opening)}
         </Text>
         <Text role="caption" tone="secondary">

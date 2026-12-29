@@ -1,8 +1,10 @@
 import { describe, expect, it } from '@jest/globals';
 
+import type { Lesson } from '@/lesson/lesson';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { MEETING_INDEX, MEETING_LESSONS, meetingGuides } from '@/lesson/openings.fixture';
 import { playedGuides } from '@/opportunity/saved';
+import type { LessonId } from '@/resources/lesson';
 
 import { listing } from './review.fixture';
 import { startReview } from './screen';
@@ -44,7 +46,8 @@ describe('shownReview', () => {
       ['e2e4 e7e5', listing(['d2d4', 0.55], ['g1f3', 0.45], ['f2f3', 0.45])],
       [moves.join(' '), listing(['b8c6', 0.45])],
     ]);
-    const retry = (named: 'italian' | undefined, tried?: string) => {
+    const lessons: Partial<Record<LessonId, Lesson>> = MEETING_LESSONS;
+    const retry = (named: 'boden-kieseritzky' | undefined, tried?: string) => {
       const guides = judgingGuides(MEETING_INDEX, 'white', named, moves);
       return shownReview({
         moves,
@@ -53,7 +56,7 @@ describe('shownReview', () => {
         // As `useReview` plays them: a game in no guide has nothing to compare with.
         guides: guides.length
           ? playedGuides(
-              guides.map(({ ply }) => ({ lesson: MEETING_LESSONS.italian, ply })),
+              guides.map(({ id, ply }) => ({ lesson: lessons[id]!, ply })),
               () => [],
               MEETING_INDEX,
               'white',
@@ -66,9 +69,10 @@ describe('shownReview', () => {
         },
       }).view.moment;
     };
-    expect(retry('italian').revealed).toBe(false);
-    expect(retry('italian', 'a2a3').revealed).toBe(false);
-    expect(retry('italian', 'g1f3').revealed).toBe(true);
+    // As Practice names it there (LookOutPage.web.test.tsx).
+    expect(retry('boden-kieseritzky').revealed).toBe(false);
+    expect(retry('boden-kieseritzky', 'a2a3').revealed).toBe(false);
+    expect(retry('boden-kieseritzky', 'g1f3').revealed).toBe(true);
     // Unnamed, no guide has 2.Nf3 for this game.
     expect(retry(undefined, 'g1f3').revealed).toBe(false);
   });

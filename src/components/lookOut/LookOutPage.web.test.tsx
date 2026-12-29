@@ -255,20 +255,35 @@ it('adds each costly move after those found before it', async () => {
 });
 
 it('leaves the cards where they are while a move of newer games is checked', async () => {
-  const played = (day: number) =>
-    `[Event "Rated"]\n[White "Anna"]\n[Black "Ned"]\n[UTCDate "2026.12.0${day}"]\n[UTCTime "10:00:00"]\n[TimeControl "180+2"]\n\n1. a3 a6 *\n\n`;
+  const played = (moves: string) => (day: number) =>
+    `[Event "Rated"]\n[White "Anna"]\n[Black "Ned"]\n[UTCDate "2026.12.0${day}"]\n[UTCTime "10:00:00"]\n[TimeControl "180+2"]\n\n${moves} *\n\n`;
   let answer = (_: string) => {};
   const newer = new Promise<string>((resolve) => (answer = resolve));
   globalThis.fetch = async () =>
     ({ ok: true, status: 200, text: () => newer }) as unknown as Response;
   const { f7f6, c7c6, ...fine } = JUDGED;
-  // 2...f6 cost them more, though 2...c6 was judged first.
   await open({ ...fine, c7c6, f7f6 }, GAMES, NO_LESSONS);
   expect(host.textContent).toMatch(/2\.\.\.f6.*2\.\.\.c6/);
   expect(host.textContent).not.toContain('left to check');
-  answer([1, 2, 3].map(played).join(''));
+  // 2...c6 now costs them more over all their games, and 1...a6 is new.
+  answer(
+    [...[1, 2, 3].map(played('1. a3 a6')), ...[4, 5, 6].map(played('1. d4 d5 2. c4 c6'))].join(''),
+  );
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(host.textContent).toMatch(/2\.\.\.f6.*2\.\.\.c6.*1 move left to check/);
+});
+
+it('shows the costliest once they were all found before, ten at a time', async () => {
+  const first = ['a3', 'a4', 'b3', 'b4', 'c3', 'c4', 'd3', 'd4', 'e3', 'e4', 'f3', 'f4'];
+  const games = first.flatMap((move, n) => times(3 + n, game('black', move, 'a6')));
+  await open({ a7a6: JUDGED.c7c6 }, games, NO_LESSONS);
+  const cards = () => host.querySelectorAll('[aria-label^="Practice a better move"]').length;
+  expect(host.textContent).toContain('14 of your 14 games');
+  expect(host.textContent).not.toContain('4 of your 4 games');
+  expect(cards()).toBe(10);
+  await act(async () => button(/^Show 2 more$/)!.click());
+  expect(cards()).toBe(12);
+  expect(button(/^Show .* more$/)).toBeUndefined();
 });
 
 it('says nothing of their moves or openings until every game asked for is here', async () => {
@@ -334,18 +349,20 @@ it('keeps their account away while they look at another name and take that away 
   expect(button(/^Remove/)).toBeUndefined();
 });
 
+/** chess.com with Olga's games, and lichess without her. */
+const olgaOnChesscom: typeof fetch = async (address) => {
+  const { host: site, pathname } = new URL(String(address));
+  if (site !== 'api.chess.com') return { ok: false, status: 404, text: async () => '' } as Response;
+  const archive = 'https://api.chess.com/pub/player/olga/games/2026/12';
+  const body = pathname.endsWith('/archives')
+    ? { archives: [archive] }
+    : { games: [{ rules: 'chess', pgn: OLGA }] };
+  const text = JSON.stringify(body);
+  return { ok: true, status: 200, text: async () => text, json: async () => body } as Response;
+};
+
 it('takes away a chess.com name for good, though it is also their account there', async () => {
-  globalThis.fetch = async (address) => {
-    const { host: site, pathname } = new URL(String(address));
-    if (site !== 'api.chess.com')
-      return { ok: false, status: 404, text: async () => '' } as Response;
-    const archive = 'https://api.chess.com/pub/player/olga/games/2026/12';
-    const body = pathname.endsWith('/archives')
-      ? { archives: [archive] }
-      : { games: [{ rules: 'chess', pgn: OLGA }] };
-    const text = JSON.stringify(body);
-    return { ok: true, status: 200, text: async () => text, json: async () => body } as Response;
-  };
+  globalThis.fetch = olgaOnChesscom;
   await open(JUDGED, GAMES, FIXTURE_INDEX, 'Olga');
   await act(async () => button(/^Look at the games of Olga from chess.com/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
@@ -359,6 +376,18 @@ it('takes away a chess.com name for good, though it is also their account there'
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(chips()).toEqual(['Ned']);
   expect(keptOf()).toEqual(['profile/lichess/ned']);
+});
+
+it('shows the chess.com name they pick though another tab just kept another as their account', async () => {
+  globalThis.fetch = olgaOnChesscom;
+  await open(JUDGED, GAMES, FIXTURE_INDEX, 'Olga');
+  const other = { lichess: NED, chesscom: { username: 'Ada' } };
+  localStorage.setItem(storageKey('accounts'), accountsText(other));
+  await act(async () => button(/^Look at the games of Olga from chess.com/)!.click());
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(button(/^Remove Olga/)).toBeDefined();
+  expect(chips()).toContain('Olga');
+  expect(parseAccounts(localStorage.getItem(storageKey('accounts'))!)).toEqual(other);
 });
 
 it("takes an account's games off the device when they sign out", async () => {

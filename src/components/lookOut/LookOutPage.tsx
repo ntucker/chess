@@ -89,8 +89,9 @@ export function LookOut({ name }: { readonly name?: string }) {
   const keep = async (id: ProfileId) => {
     if (accountNames(accounts).some(isPerson(id))) return;
     if (id.site === 'chess.com' && !accounts.chesscom) {
-      await ctrl.fetch(rememberChesscomName, id.name);
-      return;
+      const { chesscom } = await ctrl.fetch(rememberChesscomName, id.name);
+      // Another tab may have kept one meanwhile, which stays.
+      if (chesscom?.username === id.name) return;
     }
     const others = mine.filter((other) => !isPerson(id)(other));
     dispatch({ type: 'chosen', choice: { mine: [id, ...others] } });

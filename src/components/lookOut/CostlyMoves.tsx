@@ -1,4 +1,5 @@
-import { Stack, Text, useTheme } from '@reactive/silk-native';
+import { Button, Stack, Text, useTheme } from '@reactive/silk-native';
+import { useState } from 'react';
 import { Text as InlineText } from 'react-native';
 
 import { percent } from '@/analysis/quality';
@@ -6,6 +7,7 @@ import { Notation } from '@/components/Notation';
 import { lastStep, sanAt } from '@/game/replay';
 import { REPEATED } from '@/profile/lookOut';
 import type { LookOutMove, useCostlyMoves } from '@/profile/useCostlyMoves';
+import { touchTarget } from '@/theme/touch';
 import { plural } from '@/words';
 
 import { LookOutCard } from './LookOutCard';
@@ -15,13 +17,27 @@ import { Working } from './Working';
 /** How often a move counts as one they keep playing, in words. */
 const OFTEN = `${REPEATED} or more games`;
 
+/** How many cards show at first, and are added at a time: a player of 2,000 games has some 70, too many boards for a phone to draw. */
+const PAGE = 10;
+
 /** The moves the learner keeps playing that cost them, as Stockfish finds them one by one. */
 export function CostlyMoves({ moves, repeats, left, failed }: ReturnType<typeof useCostlyMoves>) {
+  const [most, setMost] = useState(PAGE);
+  const more = Math.min(PAGE, moves.length - most);
   return (
     <Stack gap="4">
-      {moves.map((move) => (
+      {moves.slice(0, most).map((move) => (
         <CostlyMoveCard key={move.id} move={move} />
       ))}
+      {more > 0 ? (
+        <Button
+          variant="outline"
+          onPress={() => setMost(most + PAGE)}
+          style={{ minHeight: touchTarget, borderRadius: 999 }}
+        >
+          {`Show ${more} more`}
+        </Button>
+      ) : null}
       {left ? (
         <Working
           label="Checking your moves"

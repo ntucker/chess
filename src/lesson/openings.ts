@@ -712,6 +712,23 @@ export const lessonOf = <Id extends string>(
   line: readonly Uci[],
 ): Id | undefined => guidesOf(index, side, line).at(-1)?.id;
 
+/** The lessons of `side` whose guides have moves at `position` (its `positionHash`), as far as the table of guides goes (`GuidePlaces`). */
+export const lessonsAt = <Id extends string>(
+  index: LessonIndex<Id>,
+  side: Color,
+  position: string,
+): readonly Id[] =>
+  cached(
+    foundAt as WeakMap<LessonIndex<Id>, Map<string, readonly Id[]>>,
+    index,
+    `${side} ${position}`,
+    () =>
+      (Object.keys(index) as Id[]).filter(
+        (id) => index[id].side === side && index[id].guide.moves.includes(position),
+      ),
+  );
+const foundAt = new WeakMap<LessonIndex, Map<string, readonly string[]>>();
+
 /**
  * Whether `line` is among the moves `side`'s lessons share before a line
  * picks one, where the board lists the openings: the start, at least.

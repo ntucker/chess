@@ -4,13 +4,12 @@ import { use, useEffect, useEffectEvent, useState } from 'react';
 import { useHeldState } from '@/context/inFront';
 import { useNeedsStockfish } from '@/engine/demand';
 import { lastStep } from '@/game/replay';
-import type { Uci } from '@/lesson/lesson';
-import { lessonOf } from '@/lesson/openings';
+import { cached } from '@/lesson/cache';
+import type { PositionKey, Uci } from '@/lesson/lesson';
 import { analysisError, getAnalysis, storedAnalyses, useSearch } from '@/resources/analysis';
 import { type Judgements, keepJudgements, useJudgements } from '@/resources/judgements';
 import {
   getTaughtMoves,
-  type LessonId,
   LessonIndexContext,
   type TaughtBy,
   type TaughtMoves,
@@ -27,16 +26,16 @@ import {
   repeatedMoves,
 } from './lookOut';
 import type { ProfileGame } from './profile';
+import { type Suggestion, suggestion, teachersOf } from './teaching';
 
 /** A move to look out for, and the one to play there. */
-export interface LookOutMove extends CostlyMove {
-  /** Stockfish's best, or where the app's lessons cover the position and don't teach that, a move they do. */
-  readonly instead: Uci;
-  /** The lesson that teaches `instead`, else the one the game is in after the move, if any: its review reads that guide. */
-  readonly lesson?: LessonId;
-}
+export interface LookOutMove extends CostlyMove, Suggestion {}
 
 const NOT_TAUGHT: TaughtMoves = {};
+
+/** The key of the position `line` gets to, replayed once: each depth of a search asks. */
+const keyAfter = (line: readonly Uci[]) => cached(keys, line, '', () => lastStep(line).key);
+const keys = new WeakMap<readonly Uci[], Map<string, PositionKey>>();
 
 /**
  * The moves a learner keeps playing in `games` that cost them (`costlyMoves`),
@@ -85,26 +84,24 @@ export function useCostlyMoves(games: readonly ProfileGame[]) {
     if (freshIds) keepFresh();
   }, [freshIds]);
 
-  // The ids of the moves shown last with none left to check, which keep their places from then on
-  // while more games bring more to check.
-  const [settled, setSettled] = useState<readonly string[]>([]);
-  // In the order they were judged, so that each goes after those already found.
+  // The moves shown, by id: one found later goes below them, until all are found.
+  const [shown, setShown] = useState<readonly RepeatedMove['id'][]>([]);
+  const places = new Map(shown.map((id, place) => [id, place]));
+  const placeOf = ({ id }: RepeatedMove) => places.get(id) ?? places.size;
   const judged: Judgements = { ...kept, ...fresh };
-  const byId = new Map(repeated.map((move) => [move.id, move]));
-  const inOrder = Object.keys(judged).flatMap((id) => byId.get(id) ?? []);
+  const costly = [...costliestFirst(costlyMoves(repeated, ({ id }) => judged[id]))].sort(
+    (a, b) => placeOf(a) - placeOf(b),
+  );
   // Lessons are read only for a costly move, one at a time, and that move and those after it wait.
   let unread: TaughtBy | undefined;
-  const moves = costlyMoves(inOrder, ({ id }) => judged[id]).flatMap((move): LookOutMove[] => {
-    if (unread && !settled.includes(move.id)) {
+  const found = costly.flatMap((move): LookOutMove[] => {
+    if (unread && !places.has(move.id)) {
       left++;
       return [];
     }
-    const { side, line, orders, uci, played, best } = move;
-    // What several guides say of a position is in their side's file; one that a single guide has,
-    // in its lesson, which not every order of moves there leads to.
-    const lessons = orders.flatMap((order) => lessonOf(index, side, order) ?? []);
+    const key = keyAfter(move.line);
     let taught = NOT_TAUGHT;
-    for (const from of new Set<TaughtBy>([side, ...lessons])) {
+    for (const from of teachersOf(index, move)) {
       const teaches = ctrl.getResponse(getTaughtMoves, from, state).data;
       const error = ctrl.getError(getTaughtMoves, from, state);
       if (error) {
@@ -116,31 +113,21 @@ export function useCostlyMoves(games: readonly ProfileGame[]) {
         left++;
         return [];
       }
-      taught = teaches[lastStep(line).key] ?? taught;
+      taught = teaches[key] ?? taught;
       if (taught !== NOT_TAUGHT) break;
     }
-    if (taught[uci]) return [];
-    const instead = taught[best] ? best : (Object.keys(taught)[0] ?? best);
-    const playedIn = lessonOf(index, side, played);
-    const teachers = taught[instead] ?? [];
-    const lesson = playedIn && teachers.includes(playedIn) ? playedIn : (teachers[0] ?? playedIn);
-    return [{ ...move, instead, lesson }];
+    return taught[move.uci] ? [] : [{ ...move, ...suggestion(index, move, taught) }];
   });
   // Spread, since TypeScript doesn't match so many ids and null to its two calls.
   useDLE(getTaughtMoves, ...(unread ? ([unread] as const) : ([null] as const)));
 
   const toCheck = kept ? left : repeated.length;
-  const place = ({ id }: LookOutMove) => {
-    const n = settled.indexOf(id);
-    return n < 0 ? settled.length : n;
-  };
-  const inPlace = toCheck ? [...moves].sort((a, b) => place(a) - place(b)) : costliestFirst(moves);
-  if (!toCheck && inPlace.map(({ id }) => id).join() !== settled.join())
-    setSettled(inPlace.map(({ id }) => id));
+  const moves = toCheck ? found : costliestFirst(found);
+  if (moves.map(({ id }) => id).join() !== shown.join()) setShown(moves.map(({ id }) => id));
 
   return {
     /** The costliest first once all are found; until then each goes after those shown. */
-    moves: inPlace,
+    moves,
     /** Whether they repeat any move. */
     repeats: repeated.length > 0,
     /** How many moves are still to be checked, all of them until the device says which it has. */

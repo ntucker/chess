@@ -107,6 +107,7 @@ it('finds the moves that cost them, and ranks them by what each cost over all th
     ({
       id,
       side: 'white',
+      position: 'start',
       line: [],
       orders: [[]],
       uci: 'e2e4',
