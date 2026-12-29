@@ -17,7 +17,7 @@ import {
   shownLesson,
   wentOnFrom,
 } from './guides';
-import type { Lesson, PositionKey, Uci } from './lesson';
+import type { PositionKey, Uci } from './lesson';
 import {
   ADVANCE,
   keyAfter,
@@ -185,6 +185,18 @@ describe('endedAt', () => {
     const other = uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Nf6');
     expect(endedAt(meetingGuides(other), other, 6)).toEqual([]);
   });
+
+  it('asks the guide itself of a move played where the opening is picked', () => {
+    const ended = (...sans: string[]) => {
+      const played = uciLine(...sans);
+      return endedAt(shippedGuides('white', played), played, played.length);
+    };
+    // 2...f6 ends a line of the Ruy Lopez. The Tennison has 2...e5 after 1.e4 d5 2.Nf3, not 2...d5
+    // after 1.e4 e5 2.Nf3, which gets to the same position.
+    expect(ended('e4', 'e5', 'Nf3', 'f6')).toEqual(['ruy-lopez']);
+    expect(ended('e4', 'd5', 'Nf3', 'e5')).toEqual(['tennison-gambit']);
+    expect(ended('e4', 'e5', 'Nf3', 'd5')).toEqual([]);
+  });
 });
 
 describe('bookMoves', () => {
@@ -263,36 +275,46 @@ const shippedBook = (side: Color, ...sans: string[]) => {
   return bookMoves(shippedGuides(side, played), played);
 };
 
-/** `lesson`'s shortest line to each of its positions, by its own moves. */
-function linesTo(lesson: Lesson): ReadonlyMap<PositionKey, readonly Uci[]> {
-  const lines = new Map<PositionKey, readonly Uci[]>([[keyAfter(), []]]);
-  for (const [key, to] of lines)
-    for (const { uci } of lesson.positions[key]?.moves ?? []) {
-      const next = keyPast(key, uci);
-      if (!lines.has(next)) lines.set(next, [...to, uci]);
-    }
-  return lines;
+/**
+ * Every line of `side`'s guides, by the moves any of them has, to each of the positions
+ * `to` that never gets to a position twice.
+ */
+function everyLineTo(side: Color, to: Iterable<PositionKey>) {
+  const into = new Map<PositionKey, Map<string, { from: PositionKey; uci: Uci }>>();
+  for (const { positions } of sideGuides(side))
+    for (const [from, { moves }] of Object.entries(positions))
+      for (const { uci } of moves) {
+        const next = keyPast(from, uci);
+        const moved = into.get(next) ?? new Map();
+        into.set(next, moved.set(`${from} ${uci}`, { from, uci }));
+      }
+  const linesTo = (key: PositionKey, past: readonly PositionKey[]): (readonly Uci[])[] =>
+    key === keyAfter()
+      ? [[]]
+      : [...(into.get(key)?.values() ?? [])]
+          .filter(({ from }) => !past.includes(from))
+          .flatMap(({ from, uci }) => linesTo(from, [...past, key]).map((line) => [...line, uci]));
+  return new Map(Array.from(to, (key) => [key, linesTo(key, [])]));
 }
+const sideGuides = (side: Color) => Object.values(LESSONS).filter((l) => l.side === side);
+
+/** What any of `side`'s guides recommends at `key`. */
+const recommended = (side: Color, key: PositionKey) =>
+  new Set(
+    sideGuides(side).flatMap(
+      ({ positions }) => positions[key]?.moves.flatMap((m) => (m.book ? [m.uci] : [])) ?? [],
+    ),
+  );
 
 describe('the shipped guides', () => {
-  // Every line of a guide to a position several share, or where the opening is picked, by each last
-  // move into it, and one no guide has: the knights go out and back first.
+  // Every line to a position several share, or where the opening is picked, by the guides' moves, and
+  // each after moves no guide has: the knights go out and back first.
   const AROUND = uciLine('Nf3', 'Nf6', 'Ng1', 'Ng8');
   it.each(COLORS)(
     "say the same of each of %s's shared positions, by every order that gets there",
     (side) => {
-      const orders = new Map<PositionKey, (readonly Uci[])[]>();
       const shared = new Set(Object.values(SHARED[side]).flatMap((g) => Object.keys(g.positions)));
-      for (const lesson of Object.values(LESSONS).filter((l) => l.side === side)) {
-        for (const [key, to] of linesTo(lesson)) {
-          if (key === keyAfter()) orders.set(key, [...(orders.get(key) ?? []), to]);
-          for (const { uci } of lesson.positions[key]?.moves ?? []) {
-            const next = keyPast(key, uci);
-            if (shared.has(next)) orders.set(next, [...(orders.get(next) ?? []), [...to, uci]]);
-          }
-        }
-      }
-      expect(orders.size).toBe(shared.size);
+      const orders = everyLineTo(side, shared);
       // The first line of each opening passed, so its rows have marks.
       const saved = Object.entries(INDEX).map(([id, { lines }]) => [
         id,
@@ -300,25 +322,28 @@ describe('the shipped guides', () => {
       ]);
       const progress = sideMarks(Object.fromEntries(saved), INDEX, side);
       for (const [key, lines] of orders) {
-        const says = [...lines, [...AROUND, ...lines[0]]].map((played) => {
-          const through = shippedGuides(side, played);
-          const ply = played.length;
-          const { picking } = through.path.steps[ply];
-          const book = [...bookMovesAt(through, ply)].sort();
-          if (!picking) return { picking, book };
-          const lesson = shownLesson(through, ply)!;
-          const lessons = lessonsAlong(through, lesson, played, ply);
-          const view = lessonView({ lesson, lessons, line: played, ply, opponent: 1500 });
-          const words = candidateWords({ lesson, index: INDEX, view, learner: side, picking });
-          return {
-            picking,
-            book,
-            rows: view.candidates,
-            words: view.candidates.map(({ move }) => words.openings(move.uci)),
-            marks: listMarks({ lesson, index: INDEX, progress, view, picking }),
-          };
-        });
+        const says = lines
+          .flatMap((to) => [to, [...AROUND, ...to]])
+          .map((played) => {
+            const through = shippedGuides(side, played);
+            const ply = played.length;
+            const { picking } = through.path.steps[ply];
+            const book = [...bookMovesAt(through, ply)].sort();
+            if (!picking) return { picking, book };
+            const lesson = shownLesson(through, ply)!;
+            const lessons = lessonsAlong(through, lesson, played, ply);
+            const view = lessonView({ lesson, lessons, line: played, ply, opponent: 1500 });
+            const words = candidateWords({ lesson, index: INDEX, view, learner: side, picking });
+            return {
+              picking,
+              book,
+              rows: view.candidates,
+              words: view.candidates.map(({ move }) => words.openings(move.uci)),
+              marks: listMarks({ lesson, index: INDEX, progress, view, picking }),
+            };
+          });
         for (const said of says) expect([key, said]).toEqual([key, says[0]]);
+        expect(new Set(says[0].book.map(([uci]) => uci))).toEqual(recommended(side, key));
       }
     },
   );

@@ -748,8 +748,9 @@ export const latestOpening = <Id extends string>(path: GuidePath<Id>) =>
 
 /** The opening the page names after `ply` moves of `path` or, where one is picked there, the one the game's next moves pick. */
 export function openingFrom<Id extends string>(path: GuidePath<Id>, ply: number): Id | undefined {
-  const next = path.steps.findIndex(({ picking }, n) => n >= ply && !picking);
-  return next === -1 ? undefined : openingAt(path, next);
+  let next = ply;
+  while (path.steps[next]?.picking) next++;
+  return next < path.steps.length ? openingAt(path, next) : undefined;
 }
 
 /**

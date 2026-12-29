@@ -360,15 +360,16 @@ function nextSend(
   }
   const opens = opensAt(index, bound);
   if (picked !== bound.address) {
-    // A link to a game under the lesson its first moves pick, which goes on in another: its moves stay.
-    if (
-      picked !== undefined &&
-      bound.address !== undefined &&
-      bound.moves &&
-      opens &&
-      sameLine(game.moves, opens)
-    )
-      return { ...bound, variation: undefined, address: picked, how: 'replace' };
+    // A link to a game under a lesson it isn't in: one it left for another, or for where an opening
+    // is picked, whose address names the side. Its moves stay.
+    if (bound.address !== undefined && bound.moves && opens && sameLine(game.moves, opens))
+      return {
+        ...bound,
+        variation: undefined,
+        address: picked,
+        ...(picked === undefined && { side }),
+        how: 'replace',
+      };
     // Back from a pick returns to the start, unless the start's own moves
     // pick it: there Back would only pick it again, so the lesson takes its place.
     // It does so too where the start is under this entry already.

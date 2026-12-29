@@ -39,19 +39,11 @@ export const sideMarks = (saved: SavedProgress, index: LessonIndex, side: Color)
   marksOf(saved, sideLessons(index, side));
 
 /**
- * The mark the board's position earns now, if any: any guide position Explore
- * shows is seen, and a line's end that a clean Practice run reaches is passed.
- */
-export function earnedMark(place: LessonView['place'], mode: ModeState): Mark | undefined {
-  if (mode.mode === 'explore') return place === 'beyond' ? undefined : 'seen';
-  return mode.clean && place === 'end' ? 'passed' : undefined;
-}
-
-/**
  * The marks the board's position earns now, each with the lesson it is saved
- * under: `earnedMark` in lesson `id`, and a passed one in each of the other
- * lessons whose line the last move played to its end (`ended`), whether or not
- * this one's ends there.
+ * under. Explore earns a seen one in lesson `id` wherever its guide has the
+ * position. A clean Practice run earns a passed one in each lesson whose line the
+ * last move played to its end (`ended`), whether or not that is `id`: a move
+ * its guide doesn't have there passes nothing, though the line ends there.
  */
 export function earnedMarks(
   id: string,
@@ -59,15 +51,8 @@ export function earnedMarks(
   mode: ModeState,
   ended: readonly string[],
 ): readonly { readonly lesson: string; readonly mark: Mark }[] {
-  const own = earnedMark(place, mode);
-  const clean = mode.mode === 'practice' && mode.clean;
-  return [
-    ...(own ? [{ lesson: id, mark: own }] : []),
-    ...(clean ? ended.filter((lesson) => lesson !== id) : []).map((lesson) => ({
-      lesson,
-      mark: 'passed' as const,
-    })),
-  ];
+  if (mode.mode === 'explore') return place === 'beyond' ? [] : [{ lesson: id, mark: 'seen' }];
+  return mode.clean ? ended.map((lesson) => ({ lesson, mark: 'passed' })) : [];
 }
 
 /** Each candidate row's mark, by its move; a row with neither is absent. Passed outranks seen. */

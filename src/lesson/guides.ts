@@ -8,7 +8,7 @@ import type { BookLabel, BookLabels } from '@/analysis/quality';
 
 import { linePlace } from './cleanRun';
 import { uniqueSources } from './credits';
-import type { Lesson, LessonMove, LessonSource, Uci } from './lesson';
+import type { Lesson, LessonMove, LessonSource, PositionKey, Uci } from './lesson';
 import {
   type GuidePath,
   homeAt,
@@ -121,16 +121,17 @@ export const lessonsAlong = (
   line: readonly Uci[],
   ply: number,
 ): readonly Lesson[] =>
-  guides.path.steps.map(({ key }, n) =>
-    n === ply || guideMove(shown, key, line[n])
-      ? shown
-      : (lessonOfId(guides, openingFrom(guides.path, n)) ?? guides.openings),
-  );
+  guides.path.steps
+    .slice(0, line.length + 1)
+    .map(({ key }, n) =>
+      n === ply || guideMove(shown, key, line[n])
+        ? shown
+        : (lessonOfId(guides, openingFrom(guides.path, n)) ?? guides.openings),
+    );
 
 /**
  * What each guide at the position after `ply` moves lists there, first guide
- * first: from its lesson where that is loaded, else from the shared file. The
- * openings alone where one is picked, whose book moves are every guide's.
+ * first (`movesOf`). The openings alone where one is picked, whose book moves are every guide's.
  */
 function movesAt(
   { path, openings, lessons, shared }: GameGuides,
@@ -138,11 +139,15 @@ function movesAt(
 ): readonly { readonly id: string; readonly moves: readonly LessonMove[] }[] {
   const { key, picking, guides } = path.steps[ply];
   if (picking) return [{ id: openings.id, moves: openings.positions[key].moves }];
-  return guides.map((id) => ({
-    id,
-    moves: (lessons[id] ?? shared?.[id])?.positions[key]?.moves ?? [],
-  }));
+  return guides.map((id) => ({ id, moves: movesOf({ lessons, shared }, id, key) }));
 }
+
+/** What guide `id` lists at `key`: from its lesson where that is loaded, else from the shared file. */
+const movesOf = (
+  { lessons, shared }: Pick<GameGuides, 'lessons' | 'shared'>,
+  id: string,
+  key: PositionKey,
+): readonly LessonMove[] => (lessons[id] ?? shared?.[id])?.positions[key]?.moves ?? [];
 
 /**
  * The moves a guide recommends at the position after `ply` moves, each with its
@@ -168,15 +173,18 @@ export const bookMoves = (guides: GameGuides, line: readonly Uci[]): BookLabels 
  */
 export function endedAt(guides: GameGuides, line: readonly Uci[], ply: number): readonly string[] {
   if (ply === 0) return [];
-  const { key, ends, guides: here } = guides.path.steps[ply];
-  const listing = movesAt(guides, ply - 1).filter(({ moves }) =>
-    moves.some(({ uci }) => uci === line[ply - 1]),
-  );
-  // The table lists each position where the guides change, so at one it doesn't list, a line end of
-  // the lesson shown is one of every guide the game is in there.
+  const { steps } = guides.path;
+  const { key, ends, guides: here } = steps[ply];
   const lesson = shownLesson(guides, ply);
-  const ending = ends ?? (lesson && linePlace(lesson, key) === 'end' ? here : []);
-  return listing.flatMap(({ id }) => (ending.includes(id) ? [id] : []));
+  const shownEnds = lesson !== undefined && linePlace(lesson, key) === 'end';
+  // The table lists every position where the guides change. So at one it doesn't list, all the guides
+  // the game is in end where the lesson shown does; at one it lists, a set-up of the learner's own,
+  // which no table has, may end that lesson too.
+  const ending = shownEnds ? new Set([...(ends ?? here), lesson.id]) : new Set(ends);
+  const from = steps[ply - 1].key;
+  return [...ending].filter((id) =>
+    movesOf(guides, id, from).some(({ uci }) => uci === line[ply - 1]),
+  );
 }
 
 /**

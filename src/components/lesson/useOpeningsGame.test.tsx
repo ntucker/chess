@@ -424,6 +424,24 @@ describe('useOpeningsGame', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/lesson/caro-kann', AT_ONCE);
   });
 
+  it('keeps the game of a link under a lesson, where it goes on to a position an opening is picked at', async () => {
+    const linked = { moves: 'e2e4 e7e5 g1f3 g8f6 f3g1 f6g8', ply: '3' };
+    await render('boden-kieseritzky', undefined, '0.0', linked, MEETING_INDEX);
+    const params = { ...linked, side: 'white' };
+    expect(mockRouter.replace.mock.calls).toEqual([
+      [{ pathname: '/', params: expect.objectContaining(params) }, AT_ONCE],
+    ]);
+    const game = latest().store[0];
+    expect([game.moves.length, game.ply, latest().side]).toEqual([6, 3, 'white']);
+    await render(undefined, undefined, '0.1', params, MEETING_INDEX);
+    // A reload starts from the address alone.
+    act(() => root?.unmount());
+    root = undefined;
+    await render(undefined, undefined, '0.1', params, MEETING_INDEX);
+    expect([latest().store[0], latest().side]).toEqual([game, 'white']);
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+  });
+
   it("replaces a lesson's address when another is picked from it", async () => {
     await show('caro-kann');
     await play('c7c6');

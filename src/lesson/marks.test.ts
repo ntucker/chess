@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { type MarkedPositions, positionHash } from '@/progress/progress';
 
+import type { LinePlace } from './cleanRun';
 import type { Lesson, LessonMove, PositionKey } from './lesson';
 import {
   keyAfter,
@@ -13,7 +14,7 @@ import {
   viewAfter,
   withMoves,
 } from './lesson.fixture';
-import { earnedMark, earnedMarks, openingMarks, rowMarks, steering } from './marks';
+import { earnedMarks, openingMarks, rowMarks, steering } from './marks';
 import { lessonIndex, openingsLesson } from './openings';
 import { lessonView } from './view';
 
@@ -68,32 +69,27 @@ function marksAfter(lessonProgress: MarkedPositions, lesson: Lesson, ...sans: st
 
 const practice = (clean: boolean) => ({ mode: 'practice', clean, line: [] }) as const;
 
-describe('earnedMark', () => {
-  it('marks any guide position Explore shows as seen', () => {
-    expect(earnedMark('inside', { mode: 'explore' })).toBe('seen');
-    expect(earnedMark('end', { mode: 'explore' })).toBe('seen');
-    expect(earnedMark('beyond', { mode: 'explore' })).toBeUndefined();
-  });
-
-  it('marks a line end a clean Practice run reaches as passed, and nothing else', () => {
-    expect(earnedMark('end', practice(true))).toBe('passed');
-    expect(earnedMark('end', practice(false))).toBeUndefined();
-    expect(earnedMark('inside', practice(true))).toBeUndefined();
-  });
-});
-
 describe('earnedMarks', () => {
-  it("passes each guide whose line ended, also where the lesson shown goes on, and sees only that lesson's", () => {
+  const marks = (mark: string, ...lessons: string[]) => lessons.map((lesson) => ({ lesson, mark }));
+
+  it('marks any position of the guide Explore shows as seen, in that lesson alone', () => {
+    const explored = (place: LinePlace) =>
+      earnedMarks('italian', place, { mode: 'explore' }, ['boden-kieseritzky']);
+    expect(explored('inside')).toEqual(marks('seen', 'italian'));
+    expect(explored('end')).toEqual(marks('seen', 'italian'));
+    expect(explored('beyond')).toEqual([]);
+  });
+
+  it('passes each guide whose line a clean Practice run played to its end, and nothing else', () => {
     const ended = ['boden-kieseritzky', 'italian'];
-    const passed = ended.map((lesson) => ({ lesson, mark: 'passed' }));
-    expect(earnedMarks('italian', 'inside', practice(true), ['boden-kieseritzky'])).toEqual(
-      passed.slice(0, 1),
+    // The lesson shown goes on from the other's end, or is one of those that end.
+    expect(earnedMarks('italian', 'inside', practice(true), ended.slice(0, 1))).toEqual(
+      marks('passed', 'boden-kieseritzky'),
     );
-    expect(earnedMarks('italian', 'end', practice(true), ended)).toEqual([passed[1], passed[0]]);
-    expect(earnedMarks('italian', 'inside', practice(false), ended)).toEqual([]);
-    expect(earnedMarks('italian', 'inside', { mode: 'explore' }, ended)).toEqual([
-      { lesson: 'italian', mark: 'seen' },
-    ]);
+    expect(earnedMarks('italian', 'end', practice(true), ended)).toEqual(marks('passed', ...ended));
+    expect(earnedMarks('italian', 'end', practice(false), ended)).toEqual([]);
+    // Its line ends there, but the move that led there isn't its own.
+    expect(earnedMarks('italian', 'end', practice(true), [])).toEqual([]);
   });
 });
 
