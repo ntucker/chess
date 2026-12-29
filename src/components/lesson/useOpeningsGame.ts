@@ -134,7 +134,7 @@ interface Visit {
  * or `/lesson/<id>`, the lesson `address` names. The game starts where the
  * address says. Picking a lesson moves to its address: from `/` it adds one
  * to the history, so the browser's Back returns to the start (unless the
- * moves `/` names pick it, as an imported game's do: Back there would only
+ * moves `/` names pick it, as a reviewed game's do: Back there would only
  * pick it again, so the lesson replaces it; and so it does an opportunity's
  * entry, whose Back returns to the game it was opened from); from another
  * lesson it replaces that one, and so does `/` when a first move (or the
@@ -146,8 +146,8 @@ interface Visit {
  * review's "Play on from here"), which start the game having played them; a
  * move past that line drops it. A shared position (`positionHref`) also
  * names the move shown (`?ply=`), and at `/` the side (`?side=`). A game
- * played elsewhere (an imported one) also names where it came from
- * (`GameOrigin`), which stays with the game (`played`) into the lesson it picks,
+ * played elsewhere also names where it came from (`GameOrigin`), or that it
+ * is `held`, which stays with the game (`played`) into the lesson it picks,
  * while its moves are that game's. An opportunity opened from the list
  * (`opportunityHref`) names its key, which stays with the entry while the
  * game moves on from the same side, and the game it shows: its moves, the
