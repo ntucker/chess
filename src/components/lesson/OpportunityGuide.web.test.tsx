@@ -239,7 +239,7 @@ describe('OpportunityGuide (plan, piece 7)', () => {
       expect(once.textContent).toContain('1/3');
       expect(once.querySelector('[data-icon="help-circle-outline"]')).not.toBeNull();
       expect(buttonIn(host, '6.Bg5')!.getAttribute('aria-label')).toContain(
-        '1 of their 3 games, may not repeat it',
+        '1 of their 3 counted games, may not repeat it',
       );
       const twice = rowIn(host, '6.Be2');
       expect(twice.textContent).toContain('2/3');

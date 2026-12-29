@@ -5,8 +5,8 @@ import { finePercent, fineShare, shareText } from '@/analysis/quality';
 import { type Color, colorName, opposite } from '@/game/replay';
 import type { MeterValues } from '@/lesson/opportunities';
 import { gameCountText, personCount } from '@/lesson/share';
-import { gameNoun, type NamedPerson } from '@/profile/person';
 import type { TrapBranch } from '@/lesson/trapOdds';
+import { gameNoun, type NamedPerson } from '@/profile/person';
 import { fonts } from '@/theme/theme';
 
 /** After a move whose punishment mates (the gain column's tip says so). */
@@ -60,7 +60,7 @@ export function trapWords(by?: Color, person?: NamedPerson) {
     /** The heading of what follows one reply (`TrapBranch`), and how often it is played. */
     after: ({ move, ...played }: NonNullable<TrapBranch['reply']>) => {
       const count = personCount(played);
-      return `After ${move} (played ${count ? `in ${gameCountText(count)}` : shareText(played.share)})`;
+      return `After ${move} (played ${count ? `in ${gameCountText(count, person && gameNoun(person))}` : shareText(played.share)})`;
     },
     /** An option's heading (`TrapOption`): the learner's move, or none where the opponent falls in before it. */
     option: (move?: string) =>

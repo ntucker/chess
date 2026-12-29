@@ -313,7 +313,9 @@ describe('OpportunityList', () => {
         person: NED,
       }).find((label) => label!.includes('5...Bc5, '));
     const there = game('white', ...BC5);
-    expect(said(there)).toContain('after 5.d3, played in their one game, may not repeat it');
+    expect(said(there)).toContain(
+      'after 5.d3, played in their one counted game, may not repeat it',
+    );
     expect(said(there, there)).not.toContain('may not repeat it');
   });
 

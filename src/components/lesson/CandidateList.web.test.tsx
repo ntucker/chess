@@ -11,6 +11,7 @@ import { NO_CHANGE } from '@/evaluation/evaluation';
 import { isCountedMistake, type TrapStep } from '@/lesson/opportunityGuide';
 import type { Candidate } from '@/lesson/select';
 import type { TrapChance, TrapOdds } from '@/lesson/trapOdds';
+import type { NamedPerson } from '@/profile/person';
 import { sourceShares } from '@/opportunity/saved';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { type Density, FadingScroll } from '@/theme/Narrow';
@@ -486,7 +487,7 @@ describe('CandidateList', () => {
       const once = { kind: 'reply', share: 1, ofGames: 1, mates: false, best: false } as const;
       const steps = new Map([['g1f3', { ...once, sharedBy: NED }]]);
       const [[, label]] = rows({ ...props, theirs: undefined, candidates: [COMMON], steps });
-      expect(label).toContain('May not repeat it, played in their one game');
+      expect(label).toContain('May not repeat it, played in their one counted game');
     });
 
     it("says nothing of a habit on Stockfish's best, which is no reply of the guide's or theirs", () => {
@@ -974,8 +975,8 @@ describe('CandidateList', () => {
     });
 
     /** The lines a row opens to, by group. */
-    const opened = (after: TrapOdds) =>
-      render({ rare: [], steps: stepsOf(after) }, (host) => {
+    const opened = (after: TrapOdds, person?: NamedPerson) =>
+      render({ rare: [], steps: stepsOf(after), person }, (host) => {
         const [, toggle] = parts(host);
         press(toggle);
         return linesUnder(toggle);
@@ -1055,7 +1056,9 @@ describe('CandidateList', () => {
     it("heads a person's reply with its count in their games", () => {
       const reply = { move: 'Be2', share: 2 / 3, ofGames: 3 };
       const after = odds(0.1, undefined, [A, B], [{ reply, options: [BC5, H5] }]);
-      expect(opened(after)[0]).toContain('After Be2 (played in 2 of their 3 games) If you play');
+      expect(opened(after, { name: 'Ned', speed: 'rapid' })[0]).toContain(
+        'After Be2 (played in 2 of their 3 rapid games) If you play',
+      );
     });
 
     it('scrolls an opened row into view, but not one the list comes back with', () => {

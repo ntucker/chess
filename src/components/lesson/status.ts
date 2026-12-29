@@ -4,8 +4,8 @@ import { endingHeadline, resultVerdict, type Verdict } from '@/game/ending';
 import type { Color, GameResult } from '@/game/replay';
 import type { Acts } from '@/lesson/cue';
 import { type GameCount, gameCountText, theirGamesText } from '@/lesson/share';
-import { gameNoun, type NamedPerson } from '@/profile/person';
 import type { LessonView } from '@/lesson/view';
+import { gameNoun, type NamedPerson } from '@/profile/person';
 import { qualityLooks } from '@/theme/moveQuality';
 
 /** The name of the screen where the openings are picked. */

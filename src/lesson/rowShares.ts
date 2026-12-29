@@ -7,13 +7,12 @@
 import { shareText } from '@/analysis/quality';
 import { sourceShares } from '@/opportunity/saved';
 import type { LiveShares } from '@/opportunity/walk';
+import { gameNoun } from '@/profile/person';
 
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
 import type { TrapStep } from './opportunityGuide';
 import { type Candidate, type LevelShare, liveShare } from './select';
-import { gameNoun } from '@/profile/person';
-
 import { type CountedShare, gameCountText, theirGamesText } from './share';
 import type { TheirGames } from './view';
 

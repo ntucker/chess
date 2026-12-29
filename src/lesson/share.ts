@@ -70,11 +70,11 @@ export interface GameCount {
   readonly of: number;
 }
 
-/** A person's `count` games, in words: "their 9 games", "their one game", or of a `noun` (`gameNoun`) "their 9 rapid games". */
-export const theirGamesText = (count: number, noun?: string) =>
-  `their ${count === 1 ? 'one' : count} ${noun ?? 'game'}${count === 1 ? '' : 's'}`;
+/** A person's `count` games, in words, `noun` (`gameNoun`) saying of which format: "their 9 rapid games", "their one game". Without it they may have more, so "their 9 counted games". */
+export const theirGamesText = (count: number, noun = 'counted game') =>
+  `their ${count === 1 ? 'one' : count} ${noun}${count === 1 ? '' : 's'}`;
 
-/** A count of a person's games, in words: "8 of their 9 games", "their one game", "none of their one game". */
+/** A count of a person's games, in words (`theirGamesText`): "8 of their 9 games", "their one game", "none of their one game". */
 export const gameCountText = ({ games, of }: GameCount, noun?: string) =>
   games === 1 && of === 1
     ? theirGamesText(of, noun)

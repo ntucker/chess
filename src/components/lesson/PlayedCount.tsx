@@ -46,7 +46,7 @@ export function playedText(played: CountedShare, compact = true): string | undef
   return played.share === undefined ? undefined : shareText(played.share);
 }
 
-/** `playedText` as a screen reader says it: "36% of games", "3 of their 9 games". */
+/** `playedText` as a screen reader says it: "36% of games", "3 of their 9 counted games". */
 export function spokenGames(played: CountedShare): string | undefined {
   const count = personCount(played);
   if (count) return gameCountText(count);
