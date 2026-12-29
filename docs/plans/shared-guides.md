@@ -61,7 +61,8 @@ plan's, but where it says so. "First guide" means the index's order with branche
   move" instead: after 1.e4 e6 2.Nf3 c5, the French's 2...d5 may come next. The opponent may play
   any reply that counts in at least one guide (`countedReplies` on that guide's own entry), steering
   to line ends not passed as now. Against a chosen person, their own counts apply once, to the list
-  grouped by move: a reply no guide has can still come, and one they never played shows "0 of 9".
+  grouped by move: a reply no guide has can still come, and one they never played counts 0
+  of their 9 games.
 - **Passed.** A clean run passes a guide's line end where that guide's own clean runs play the move
   that led there (`inCleanRun`), also where another guide goes on from there. A row is passed when
   every line end below it is, in each guide whose clean runs play the move.
