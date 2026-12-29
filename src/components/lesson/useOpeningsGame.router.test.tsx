@@ -350,6 +350,20 @@ describe('useOpeningsGame on the router', () => {
     ]);
   });
 
+  it('keeps a line opened in a lesson its moves leave at the start, held, through a reload and Back', async () => {
+    const line = uciLine('h3');
+    const { pathname, params } = exploreHref(uciLine('e4', 'c6'), line, 'black', 'caro-kann');
+    await open('/review');
+    await run(() => router.push({ pathname, params }));
+    const held = [undefined, { moves: line }, 'black'];
+    expect([latest.id, latest.played, latest.side]).toEqual(held);
+    await run(() => router.back());
+    expect(shown.path).toBe('/review');
+    await run(() => router.push({ pathname, params }));
+    expect(await reloaded()).toMatchObject({ moves: line, ply: 1 });
+    expect([latest.id, latest.played, latest.side]).toEqual(held);
+  });
+
   it('closes an opportunity opened with nothing under it, as after a reload, in place, offering no header back', async () => {
     await open(`${lessonHref('caro-kann')}?moves=${uciLine('e4', 'c6').join('+')}&opportunity=cue`);
     expect([moves(), latest.back]).toEqual([uciLine('e4', 'c6'), undefined]);
