@@ -29,7 +29,7 @@ import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
 import { estimateKey, getMaiaShares } from './maia';
-import { changingProfile, savedProfile } from './savedProfile';
+import { changingProfiles, savedProfile } from './savedProfile';
 
 /** Where a person's habits are kept (`habitsText`), apart from their games, which are written far more often. */
 const keyOf = (id: ProfileId) => remakeableKey(`habits/${profileKey(id)}`);
@@ -72,7 +72,8 @@ const BATCH = 25;
 /**
  * Adds what was `read` to `id`'s habits on the device, and answers with them;
  * undefined when they were removed. It goes by their games there now, since
- * they may have been added again meanwhile.
+ * they may have been added again meanwhile. With none there, since later
+ * people's games took their room, it leaves the habits as they were.
  */
 function keep(
   id: ProfileId,
@@ -81,7 +82,7 @@ function keep(
 ): Habits | undefined {
   const now = savedProfile(id);
   if (!now) return undefined;
-  if (!read.length) return saved(id);
+  if (!read.length || !now.games.length) return saved(id);
   const habits = withReadings(saved(id), now, rating, read);
   writeStorage(keyOf(id), habitsText(habits));
   return habits;
@@ -113,7 +114,7 @@ const readHabits = new Endpoint(
           read.push([position, await maiaExpects(rating, line)]);
         }
       } finally {
-        habits = await changingProfile(profile, () => keep(profile, rating, read));
+        habits = await changingProfiles(() => keep(profile, rating, read));
       }
       return habits ? [habits] : [];
     }),

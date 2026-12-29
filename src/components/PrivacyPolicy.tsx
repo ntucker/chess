@@ -61,13 +61,14 @@ export function PrivacyPolicy() {
         </Section>
         <Section heading="Practising against a lichess or chess.com player">
           When you type a player&apos;s name to practise against them, the app looks for it on both
-          sites, as Import does. If you add the player, it asks their site for their public games,
-          and again for new ones each time you open the app while they are your opponent. It keeps
-          the name, and each game&apos;s first moves, opening, date, result, link and both
-          players&apos; ratings, on your device only, until you remove the player. Until then it
-          also keeps there what it works out from those games: what the player would likely do in
-          positions they haven&apos;t had. It sends the site only their name and the dates to look
-          between, without your account.
+          sites, as Import does. If you add the player, or play on from a review of a game you
+          imported against them, it asks their site for their public games, and again for new ones
+          each time you open the app while they are your opponent. It keeps, on your device only,
+          the name until you remove the player, and each game&apos;s first moves, opening, date,
+          result, link and both players&apos; ratings until then or until later opponents&apos;
+          games need the room. Until you remove the player it also keeps there what it works out
+          from those games: what the player would likely do in positions they haven&apos;t had. It
+          sends the site only their name and the dates to look between, without your account.
         </Section>
         <Section heading="Signing in with lichess">
           You can sign in with your lichess account, so the opportunity finder counts real lichess

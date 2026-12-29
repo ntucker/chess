@@ -67,6 +67,11 @@ interface StageProps {
   readonly footer?: ReactNode;
   /** On a narrow page, controls fixed under the panel at the screen's foot, such as the review's actions. */
   readonly programFoot?: ReactNode;
+  /**
+   * Drawn on a wide page above the panel, level with the opponent's name bar, so it stays put
+   * whatever the panel holds: the review's Explore. A `fitted` panel draws its own there.
+   */
+  readonly programHead?: ReactNode;
   /** Whether a phone's panel holds pages (`PhonePages`), which fade their own feet, so it doesn't. */
   readonly paged?: boolean;
   /**
@@ -97,6 +102,7 @@ export function Stage({
   program,
   footer,
   programFoot,
+  programHead,
   paged = false,
   panel,
 }: StageProps) {
@@ -123,6 +129,10 @@ export function Stage({
           ])}
         >
           {board}
+          {programHead ? (
+            // Placed from the column: the panel's own box clips what's above it natively.
+            <View {...part('wide-only', styles.programHead)}>{programHead}</View>
+          ) : null}
         </View>
         {fitted ? (
           // Stretched to the column's height; what it holds, laid over it, adds none.
@@ -481,6 +491,18 @@ const STYLES = narrowStyles((px) => ({
   // Its share of the stage, at most a column wide, so its rows read (`wideProgramWidth`); its limit is
   // the stage's (`wideStageMax`).
   wideProgram: { width: WIDE_PROGRAM_WIDTH_CSS, maxWidth: '100%' },
+  // Past the column's end, over the panel's start. Its width is the panel's least: the column leaves
+  // it no room of its own, so without one its text would wrap at every word.
+  programHead: {
+    position: 'absolute',
+    top: 0,
+    left: '100%',
+    marginLeft: STAGE_GAP,
+    width: PROGRAM_WIDTH,
+    alignItems: 'flex-start',
+    height: px(PLAYER_BAR_HEIGHT.names),
+    justifyContent: 'center',
+  },
   // The gap above is the foot's own: PROGRAM_FOOT is the two together.
   programFoot: { width: '100%', height: px(PROGRAM_FOOT), paddingTop: px(WRAPPED_GAP) },
 }));

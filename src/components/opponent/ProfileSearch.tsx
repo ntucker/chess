@@ -9,7 +9,7 @@ import { useSettled } from '@/components/useSettled';
 import { GAME_SITES, type GameSite, sidePlayed } from '@/game/origin';
 import { dayLabel, type ImportedGame } from '@/import/game';
 import { partOfUsername, USERNAME } from '@/import/input';
-import { PROFILE_SPEEDS, type ProfileId } from '@/profile/profile';
+import { type MetPlayer, PROFILE_SPEEDS } from '@/profile/profile';
 import { PLAYER_GAMES } from '@/resources/imported';
 import { useAppearInView } from '@/theme/Narrow';
 
@@ -22,7 +22,7 @@ interface Props {
   /** People to pick without asking the sites, under the box: those whose name has what is typed in it. */
   readonly people: (typed: string) => ReactNode;
   /** Someone was picked: with their latest rating, when a game gives one. */
-  readonly onFound: (id: ProfileId, rating: number | undefined) => void;
+  readonly onFound: (player: MetPlayer) => void;
 }
 
 /**
@@ -93,7 +93,7 @@ function Found({
       name={name}
       about={about.filter(Boolean).join(' · ')}
       accessibilityLabel={`Practise against ${name} from ${site}`}
-      onPress={() => onFound({ site, name }, rating)}
+      onPress={() => onFound({ id: { site, name }, rating })}
     />
   );
 }

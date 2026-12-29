@@ -1,7 +1,8 @@
 /**
- * The instructions the model writes a book move's idea with. Changing
- * `EXPLAIN` (or the parts of the converter's prompt it quotes) changes every
- * cache key, so the next import asks about every unexplained move again.
+ * The instructions the model writes a book move's idea with. After a change to
+ * `EXPLAIN`, or to the parts of the converter's prompt it quotes, the notes
+ * written before stay where they still hold (`stillExplains`): to have a
+ * lesson's written again, delete its `-explain` answers file.
  */
 import { GENERATED_IDEAS } from '@/lesson/check';
 

@@ -1,11 +1,12 @@
-import type { Lesson } from '@/lesson/lesson';
+import { mapMoves, type Lesson, type LessonMove } from '@/lesson/lesson';
 import type { SharedGuides } from '@/lesson/shared';
 
 /** `lesson` as JSON with one position per line, so a rerun's diff shows only the positions that changed. */
-export function lessonJson({ positions, ...rest }: Lesson): string {
+export function lessonJson(lesson: Lesson): string {
+  const { positions: _, ...rest } = lesson;
   // The fields before `positions`, without the closing brace.
   const head = JSON.stringify(rest).slice(0, -1);
-  return `${head},"positions":${entryLines(positions)}}\n`;
+  return `${head},"positions":${entryLines(mapMoves(lesson, countsLast))}}\n`;
 }
 
 /** A side's shared file as JSON, with one position per line as in `lessonJson`. */
@@ -19,3 +20,10 @@ function entryLines(record: object, json: (value: object) => string = JSON.strin
   );
   return lines.length ? `{\n${lines.join(',\n')}\n}` : '{}';
 }
+
+/** `move` with its counts last, where an import puts them, so a note written into the finished file lands where the next import writes it. */
+const countsLast = ({ games, estimate, ...move }: LessonMove): LessonMove => ({
+  ...move,
+  games,
+  estimate,
+});

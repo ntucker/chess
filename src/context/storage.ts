@@ -73,6 +73,17 @@ export function clearStorage(key: string) {
   }
 }
 
+/** The keys on the device that start with `prefix`. */
+export function storedKeys(prefix: string): string[] {
+  try {
+    const storage = globalThis.localStorage;
+    const keys = Array.from({ length: storage?.length ?? 0 }, (_, at) => storage.key(at) ?? '');
+    return keys.filter((key) => key.startsWith(prefix));
+  } catch {
+    return [];
+  }
+}
+
 /** Saves `text` under `key`, for this visit only when storage is blocked, or full of what can't be made again. */
 export function writeStorage(key: string, text: string) {
   if (save(key, text) || (makeRoom() && save(key, text))) unsaved.delete(key);
@@ -90,15 +101,9 @@ function save(key: string, text: string): boolean {
 
 /** Forgets everything under a `remakeableKey`, and says whether there was any. */
 function makeRoom(): boolean {
-  try {
-    const { length } = globalThis.localStorage;
-    const keys = Array.from({ length }, (_, i) => globalThis.localStorage.key(i));
-    const remakeable = keys.filter((key) => key?.startsWith(REMAKEABLE));
-    for (const key of remakeable) globalThis.localStorage.removeItem(key!);
-    return remakeable.length > 0;
-  } catch {
-    return false;
-  }
+  const remakeable = storedKeys(REMAKEABLE);
+  remakeable.forEach(clearStorage);
+  return remakeable.length > 0;
 }
 
 /**

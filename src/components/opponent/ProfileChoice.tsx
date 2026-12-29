@@ -13,7 +13,7 @@ import { InfoMark, Tip } from '@/components/Tip';
 import { hasMouse } from '@/pointing';
 import {
   GAMES_STEP,
-  levelFor,
+  type MetPlayer,
   MOST_GAMES,
   PROFILE_SPEEDS,
   type ProfileGame,
@@ -24,7 +24,6 @@ import {
 import { getAccounts } from '@/resources/accounts';
 import {
   forgetProfile,
-  getProfile,
   type Profile,
   useProfile,
   useProfileLoading,
@@ -39,6 +38,7 @@ import { listed, plural } from '@/words';
 
 import { Followed } from './Followed';
 import { ProfileSearch } from './ProfileSearch';
+import { usePlayAgainst } from './usePlayAgainst';
 
 interface Props {
   /** The search opens, where a name takes typing, or closes: what holds this mustn't close by itself. */
@@ -56,6 +56,7 @@ export function ProfileChoice({ onSearch, style }: Props) {
   const { profile: chosen, people: known } = useSettings();
   const ctrl = useController();
   const dispatch = useSettingsDispatch();
+  const playAgainst = usePlayAgainst();
   // Whoever was chosen as this opened comes first, in view; a choice made here moves nobody.
   const whose = chosen && profileKey(chosen);
   const [first] = useState(whose);
@@ -82,13 +83,10 @@ export function ProfileChoice({ onSearch, style }: Props) {
     setSearching(false);
     dispatch({ type: 'chosen', choice: { profile: id } });
   };
-  const add = (id: ProfileId, rating: number | undefined) => {
+  const add = (player: MetPlayer) => {
     refocus.current = true;
     setSearching(false);
-    const level = rating ? levelFor(id.site, rating) : undefined;
-    dispatch({ type: 'personAdded', id, level });
-    // This tab may still hold them from before another removed them.
-    void ctrl.fetch(getProfile, id);
+    playAgainst(player);
   };
   return (
     <Stack gap="2" style={style}>
@@ -142,7 +140,7 @@ export function ProfileChoice({ onSearch, style }: Props) {
               account={lichess}
               typed={typed}
               isKnown={(name) => people.some(isPerson({ site: 'lichess', name }))}
-              onFound={(name, rating) => add({ site: 'lichess', name }, rating)}
+              onFound={(name, rating) => add({ id: { site: 'lichess', name }, rating })}
             />
           )}
           onFound={add}

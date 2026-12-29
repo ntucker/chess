@@ -6,8 +6,8 @@
  * it dropped or the model left out, is asked again of Opus, and the answer
  * drawing that trap, else the one keeping more ideas, wins. A comment whose note text the checker refuses as notation is
  * asked again of Opus with that text, and the answer in words replaces it; if
- * Opus writes notation too, or gives no answer (a failed request, or a
- * `--no-model` run without one stored), the lesson checker refuses the import.
+ * Opus writes notation too, or gives no answer (a failed request, or none
+ * stored yet for an import), the lesson checker refuses the import.
  * A note that points to the study itself ("covered in chapter 12"), which the
  * learner never sees, is asked again the same way; if the answer still does,
  * the first note stays and the lesson checker refuses the import.
@@ -31,8 +31,8 @@ import type { StudyNote } from '../mistakes';
 import { topReasons } from '../report';
 import { trapPosition } from '../study';
 import { claimsResults, mentionsWinRate, namedMoves, nextMoves } from '../text';
-import type { Answer, AnswerIdea } from './answer';
-import { MODELS, type Ask } from './claude';
+import { answerShape, type Answer, type AnswerIdea } from './answer';
+import { modelRunner, MODELS, type Ask, type Run } from './ask';
 import { noteComment, type Comment } from './comments';
 import { convertedNotes, notesOf, type Converted } from './notes';
 import {
@@ -40,11 +40,16 @@ import {
   RESULT_CLAIMS,
   REWORD,
   SHORTEN,
+  PROMPT,
   STANDALONE,
   TRAP_START,
   WIN_RATES,
   WRITTEN_FOR_OPPONENT,
 } from './prompt';
+
+/** The model runner for this step: one run's, with its answers in the run's file. */
+export const convertRunner = (run: Run) =>
+  modelRunner<Comment, Answer>({ ...run, step: 'convert', prompt: PROMPT, answer: answerShape() });
 
 /** How many comments were asked again of Opus, by why, and what the rewording changed. */
 interface Retries {
@@ -87,7 +92,7 @@ interface Job {
 /** `extracted` with every commented move's notes rewritten by the model. */
 export async function convertChapters(
   extracted: readonly ChapterNotes[],
-  ask: Ask,
+  ask: Ask<Comment>,
 ): Promise<{ extracted: ChapterNotes[]; report: ConvertReport }> {
   const jobs = extracted.map((chapter) =>
     chapter.moveNotes.map((moveNote): Job => {
@@ -114,7 +119,7 @@ export async function convertChapters(
 async function convertComments(
   jobs: readonly Job[],
   comments: ReadonlyMap<string, Comment>,
-  askModel: Ask,
+  askModel: Ask<Comment>,
 ): Promise<{ converted: Map<string, Converted>; retries: Retries }> {
   const ask = withAddenda(askModel);
   const converted = new Map<string, Converted>();
@@ -181,7 +186,7 @@ async function convertComments(
     const mistakes = undrawnMistakes(comment, result);
     return mistakes.length > 0 ? [{ ...comment, mistakes }] : [];
   });
-  // Without an answer (a --no-model run, a failed request) the earlier notes stay.
+  // Without an answer (none stored yet, a failed request) the earlier notes stay.
   if (punish.length > 0)
     await askAndKeep(
       MODELS.retry,
@@ -269,7 +274,7 @@ function undrawnMistakes(comment: Comment, result: Converted): string[] {
  * The others are asked as before, so their stored answers still match.
  */
 const withAddenda =
-  (ask: Ask): Ask =>
+  (ask: Ask<Comment>): Ask<Comment> =>
   async (model, comments, addendum = '') => {
     const byAddenda = Map.groupBy(
       comments,

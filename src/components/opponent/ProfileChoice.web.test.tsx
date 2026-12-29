@@ -231,7 +231,7 @@ describe('ProfileChoice', () => {
       pages = [() => new Promise((resolve) => (answer = resolve))];
       await pickNed();
       let done = () => {};
-      void request(`${KEY} change`, () => new Promise<void>((resolve) => (done = resolve)));
+      void request('profile/ change', () => new Promise<void>((resolve) => (done = resolve)));
       await act(async () => answer(answered(pgns(5).join(''))));
       await pass(100);
       expect(saved()!.games).toHaveLength(0);

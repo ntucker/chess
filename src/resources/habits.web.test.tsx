@@ -131,6 +131,19 @@ it('keeps nothing of a person removed while Maia reads', async () => {
   expect(kept()).toBeUndefined();
 });
 
+it("keeps what was read before their games made room for another person's", async () => {
+  const read = mockExpects.getMockImplementation()!;
+  for (let i = 0; i < 25; i++) mockExpects.mockImplementationOnce(read);
+  // During the second batch.
+  mockExpects.mockImplementationOnce(async (...asked) => {
+    localStorage.setItem(profileStorageKey(NED), profileText(profileOf()));
+    return read(...asked);
+  });
+  await load(NED);
+  expect(mockExpects).toHaveBeenCalledTimes(50);
+  expect(Object.keys(kept()!.readings)).toHaveLength(25);
+});
+
 it('keeps only what is in the games of a person removed and added again while Maia reads', async () => {
   const again = profileOf(NED.games[0]);
   const read = mockExpects.getMockImplementation()!;

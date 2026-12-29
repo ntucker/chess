@@ -1,14 +1,13 @@
 import { useController, useDLE } from '@data-client/react';
 import { Endpoint, Entity, Invalidate } from '@data-client/rest';
 
-import { clearStorage, readStorage, writeStorage } from '@/context/storage';
+import { clearStorage, readStorage, storedKeys, writeStorage } from '@/context/storage';
 import { type Ask, askGames, askKey, nextAsk, withPage } from '@/profile/load';
 import {
   GAMES_STEP,
   type LoadedSpan,
   MOST_GAMES,
   newProfile,
-  parseProfile,
   type ProfileGame,
   type ProfileGames,
   type ProfileId,
@@ -21,7 +20,7 @@ import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
 import { forgetHabits, PersonHabits } from './habits';
-import { changingProfile, savedProfile } from './savedProfile';
+import { changingProfiles, savedProfile, savedUnder } from './savedProfile';
 import { StorageSync } from './storageSync';
 
 /** When the app opened: each visit looks once for a person's newer games (`nextAsk`). */
@@ -52,12 +51,53 @@ const update = (
   id: ProfileId,
   change: (now: ProfileGames | undefined) => ProfileGames | undefined,
 ) =>
-  changingProfile(id, () => {
+  changingProfiles(() => {
     const now = savedProfile(id);
     const next = change(now);
-    if (next && next !== now) writeStorage(profileStorageKey(id), profileText(next));
+    if (next && next !== now) keep(id, profileText(next));
     return next;
   });
+
+/**
+ * How much of the 5 million characters the web gives the app everyone's games
+ * may take together: the rest is for the settings, progress and saved set-ups.
+ */
+export const ROOM_FOR_GAMES = 4_000_000;
+
+/**
+ * Saves `id`'s games as `text`, in the place of the games of whoever was
+ * played longest ago when there is no room for both. They stay, with no games,
+ * so as many load again when they are next played or asked for.
+ */
+function keep(id: ProfileId, text: string) {
+  const others = storedKeys(PROFILES)
+    .filter((key) => key !== profileStorageKey(id))
+    .map((key) => ({ key, size: readStorage(key)?.length ?? 0 }));
+  let over = others.reduce((sum, { size }) => sum + size, text.length) - ROOM_FOR_GAMES;
+  if (over > 0) {
+    // Each visit checks for the newer games of whoever is played (`nextAsk`). A
+    // save that no longer reads goes first; a person never checked has no games
+    // yet, so emptying theirs would free nothing.
+    const oldestFirst = others
+      .map((other) => ({ ...other, person: savedUnder(other.key) }))
+      .filter(({ person }) => person?.checked !== 0)
+      .sort((a, b) => (a.person?.checked ?? 0) - (b.person?.checked ?? 0));
+    for (const { key, size, person } of oldestFirst) {
+      if (over <= 0) break;
+      const emptied = person && profileText(withoutGames(person));
+      over -= size - (emptied?.length ?? 0);
+      if (emptied) writeStorage(key, emptied);
+      else clearStorage(key);
+    }
+  }
+  writeStorage(profileStorageKey(id), text);
+}
+
+/** `person` with none of their games, wanting as many again: a page can bring more than were wanted. */
+const withoutGames = (person: ProfileGames): ProfileGames => ({
+  ...newProfile(person),
+  wanted: Math.max(person.wanted, person.games.length),
+});
 
 /**
  * `id` with their games on the device: none at first, which starts keeping
@@ -75,7 +115,7 @@ export const getProfile = new Endpoint(
 /** Takes `id`'s games off the device, and what was made of them. */
 export const forgetProfile = new Endpoint(
   async (id: ProfileId) => {
-    await changingProfile(id, () => {
+    await changingProfiles(() => {
       clearStorage(profileStorageKey(id));
       forgetHabits(id);
     });
@@ -97,7 +137,12 @@ export const wantMoreGames = new Endpoint(
     listOf(
       await update(
         id,
-        (now) => now && { ...now, wanted: Math.min(now.games.length + GAMES_STEP, MOST_GAMES) },
+        (now) =>
+          // Counted on from what was wanted where their games made room (`withoutGames`), since this tab may still show them.
+          now && {
+            ...now,
+            wanted: Math.min(Math.max(now.games.length, now.wanted) + GAMES_STEP, MOST_GAMES),
+          },
       ),
     ),
   { schema: [Profile], sideEffect: true, name: 'wantMoreGames' },
@@ -111,7 +156,7 @@ export const wantMoreGames = new Endpoint(
 export class ProfilesSync extends StorageSync {
   constructor() {
     super(PROFILES, (controller, key) => {
-      const profile = parseProfile(readStorage(key) ?? '');
+      const profile = savedUnder(key);
       if (!profile) return;
       controller.setResponse(getProfile, { site: profile.site, name: profile.name }, profile);
     });

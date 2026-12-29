@@ -1,14 +1,18 @@
 import { describe, expect, it } from '@jest/globals';
 import { makeFen } from 'chessops/fen';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { type FinalAnalysis, settledAnalysis } from '@/evaluation/evaluation';
 import { parsePositionKey } from '@/game/replay';
 import { keyAfter, uci } from '@/lesson/lesson.fixture';
 
 import type { Answer, AnswerIdea } from '../convert/answer';
-import type { Ask } from '../convert/claude';
+import { MODELS, type Ask } from '../convert/ask';
 import { at, testLesson } from '../fixture';
-import { explainBookMoves } from '.';
+import { writeLines } from '../jsonLines';
+import { explainBookMoves, explainRunner, withoutIdeas } from '.';
 import { bookMoveItems, itemKey, type BookMove } from './items';
 import { explainedNote } from './notes';
 import { REFUSED } from './prompt';
@@ -58,6 +62,28 @@ const CONTROLS: AnswerIdea = {
   targets: ['c4', 'e4'],
 };
 
+describe('explainRunner', () => {
+  it('keeps the note of a move when the guide changes around it, unless it leans on the line', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'explain-'));
+    try {
+      const items = (await bookMoveItems(LESSON, unexplainedMoves(LESSON), evaluate)).map(
+        ({ item }) => item,
+      );
+      const texts = ['Your pawn holds the centre.', 'Your pawn holds the centre again.'];
+      const rows = items.map(({ id }, i) => ({ key: `${i}`, answer: { ...answer(texts[i]), id } }));
+      const cacheFile = join(dir, 'explain.jsonl');
+      writeLines(
+        cacheFile,
+        rows.map((row) => JSON.stringify(row)),
+      );
+      const { ask } = explainRunner({ learner: 'black', cacheFile, callModel: false });
+      expect([...(await ask(MODELS.explain, items)).keys()]).toEqual([items[0].id]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('unexplainedMoves', () => {
   it('finds book moves with no note, or only a verdict, and skips explained ones', () => {
     expect(unexplainedMoves(LESSON).map(({ uci, why }) => [uci, why])).toEqual([
@@ -87,7 +113,7 @@ describe('unexplainedMoves', () => {
 
 /** `explainedNote` for an answer Fable wrote. */
 const explained = (written: Answer, move: Parameters<typeof explainedNote>[1]) =>
-  explainedNote(written, move, 'claude-fable-5-2');
+  explainedNote(written, move, { model: 'claude-fable-5-2' });
 
 describe('explainedNote', () => {
   it('keeps a true note, marked generated and credited to its model', () => {
@@ -240,6 +266,14 @@ describe('explainBookMoves', () => {
           );
     const { report } = await explainBookMoves(LESSON, ask, evaluate);
     expect(report).toMatchObject({ retried: 2, refused: [], unanswered: 2 });
+  });
+
+  it("takes its own notes off again, and leaves the guide's", async () => {
+    const ask: Ask<BookMove> = async (_model, items) =>
+      new Map(items.map(({ id }) => [id, { ...answer('Your pawn holds the centre.'), id }]));
+    const { lesson } = await explainBookMoves(LESSON, ask, evaluate);
+    expect(lesson).not.toEqual(LESSON);
+    expect(withoutIdeas(lesson)).toEqual(LESSON);
   });
 
   it('leaves a move unexplained when the model has no answer', async () => {
