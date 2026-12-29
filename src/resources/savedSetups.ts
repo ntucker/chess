@@ -76,39 +76,33 @@ export function useSavedIn(): (id: string | undefined) => readonly SavedSetup[] 
 }
 
 /** The guides of a game in both forms its readers take, along the path the learner's set-ups give it. */
-export interface GuidesPlayed {
+interface GuidesPlayed {
   /** Its lessons as they ship, along `played`'s path. */
   readonly shipped: GameGuides;
   /** Its lessons with the learner's set-ups in them (`playedGuides`). */
   readonly played: GameGuides;
 }
 
-function withPlayed(
-  guides: GameGuides,
-  savedIn: (id: string) => readonly SavedSetup[],
-): GuidesPlayed {
-  const played = playedGuides(guides, savedIn);
-  return { shipped: { ...guides, path: played.path }, played };
-}
-
 /**
  * The game's guides `loaded`, with the lesson of each the learner saved a set-up in
- * (`useSavedGuides`).
+ * (`useSavedGuides`) and, for the board after `ply` moves, those of the others there once they load
+ * (`useGuidesBeside`). The lesson screen and the review list a position's moves alike by it.
+ *
+ * ```ts
+ * const { played } = useGuidesPlayed(guides, useSavedIn(), ply);
+ * ```
  */
 export function useGuidesPlayed(
   loaded: GameGuides,
   savedIn: (id: string) => readonly SavedSetup[],
+  ply?: number,
 ): GuidesPlayed {
-  const guides = useSavedGuides(loaded, (id) => savedIn(id).length > 0);
-  return useMemo(() => withPlayed(guides, savedIn), [guides, savedIn]);
-}
-
-/**
- * `useGuidesPlayed`'s `guides` for the board after `ply` moves, with the lessons of the others there
- * once they load (`useGuidesBeside`). The lesson screen and the review list a position's moves alike by it.
- */
-export function useGuidesShown({ shipped, played }: GuidesPlayed, ply: number): GuidesPlayed {
-  return { shipped: useGuidesBeside(shipped, ply), played: useGuidesBeside(played, ply) };
+  const own = useSavedGuides(loaded, (id) => savedIn(id).length > 0);
+  const guides = useGuidesBeside(own, ply);
+  return useMemo(() => {
+    const played = playedGuides(guides, savedIn);
+    return { shipped: { ...guides, path: played.path }, played };
+  }, [guides, savedIn]);
 }
 
 /**

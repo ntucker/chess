@@ -32,12 +32,7 @@ import {
 import { type LessonId, LessonIndexContext, useGuidesOnceLoaded } from '@/resources/lesson';
 import { useProfile } from '@/resources/profiles';
 import { getProgress } from '@/resources/progress';
-import {
-  type GuidesPlayed,
-  useGuidesPlayed,
-  useGuidesShown,
-  useSavedIn,
-} from '@/resources/savedSetups';
+import { useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { type JudgedLine, type Searches, sideLineOf } from './line';
@@ -132,7 +127,7 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
   const index = use(LessonIndexContext);
   const savedIn = useSavedIn();
   // Each lesson as its screen plays it.
-  const own = useGuidesPlayed(guides, savedIn);
+  const { played: own } = useGuidesPlayed(guides, savedIn);
   // The same for the side line offered, which can get to a guide the game never does.
   const offered = offeredLine(screen);
   const sideMoves = offered && sideLineOf(moves, ply, offered).moves;
@@ -141,8 +136,7 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     [index, learner, named, moves, sideMoves],
   );
   const sideGuides = useGuidesOnceLoaded(judging, guides);
-  const tried = useGuidesPlayed(sideGuides ?? guides, savedIn);
-  const asTried = sideGuides && tried.played;
+  const { played: tried } = useGuidesPlayed(sideGuides ?? guides, savedIn);
   // Read from the device, as the lesson's list reads it.
   const progress = useSuspense(getProgress);
 
@@ -154,8 +148,8 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     moves,
     learner,
     practice,
-    guides: own.played,
-    sideGuides: asTried,
+    guides: own,
+    sideGuides: sideGuides && tried,
     studied: ({ id }) => id === named || touched(progress[id]),
     screen,
     searches,
@@ -175,7 +169,7 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     ply: stepped.ply,
     before: stepped.line.final[stepped.ply - 1],
     hidden: view.hidden !== undefined,
-    gameGuides: stepped.line === judged.side && sideGuides ? tried : own,
+    gameGuides: (stepped.line === judged.side && sideGuides) || guides,
     savedIn,
     learner,
     withheld,
@@ -359,7 +353,7 @@ function useGuideList({
   rareAt,
 }: {
   readonly hidden: boolean;
-  readonly gameGuides: GuidesPlayed;
+  readonly gameGuides: GameGuides;
   readonly savedIn: (id: string) => readonly SavedSetup[];
   readonly moves: readonly Uci[];
   readonly plies: readonly Ply[];
@@ -375,7 +369,7 @@ function useGuideList({
   const { opponent } = settings;
   // The position the move was played in, `plies[at]`, and the moves to it.
   const at = Math.max(ply - 1, 0);
-  const { shipped: beside, played } = useGuidesShown(gameGuides, at);
+  const { shipped: beside, played } = useGuidesPlayed(gameGuides, savedIn, at);
   const guides = hidden ? undefined : played;
   const lesson = guides && shownLesson(guides, at);
   const shipped = shownLesson(beside, at) ?? beside.openings;

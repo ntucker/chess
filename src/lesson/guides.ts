@@ -10,7 +10,7 @@ import { groupBy } from '@/group';
 
 import { inCleanRun, linePlace } from './cleanRun';
 import { uniqueSources } from './credits';
-import { type Lesson, type LessonSource, playsAsBook, type PositionKey, type Uci } from './lesson';
+import { type Lesson, type LessonSource, type PositionKey, type Uci } from './lesson';
 import {
   type GuidePath,
   homeAt,
@@ -24,7 +24,7 @@ import {
   stepAfter,
 } from './openings';
 import { nextMoves } from './named';
-import { bookLabel, entryWithMoves, guideMove } from './select';
+import { bookLabel, guideMove } from './select';
 import type { SharedGuide, SharedGuides } from './shared';
 
 /** What one guide says of the positions a game gets to: its lesson, or its part of the shared file. */
@@ -177,22 +177,19 @@ export const guidesAfter = (
  * in the Italian Game.
  */
 export function goesOnIn(
-  { index, path, lessons }: GameGuides,
+  game: GameGuides,
   ply: number,
   key: PositionKey,
   from?: string,
 ): string | undefined {
+  const { index, path } = game;
   if (!index) return undefined;
   const { picking, guides, ends, opening } = stepAfter(index, path, ply, key);
   // At a position the table doesn't list, a move from here stays in the same guide or leaves them
   // all.
   if (picking || !ends || opening === undefined) return undefined;
-  if (from !== undefined) {
-    // A set-up of the learner's own may carry the guide's line on past the table's end.
-    const lesson = lessons[from];
-    const carriedOn = guides.includes(from) || (lesson && entryWithMoves(lesson, key));
-    if (carriedOn || !ends.includes(from)) return undefined;
-  }
+  if (from !== undefined && (guides.includes(from) || !endsLineAt(game, from, key, ends)))
+    return undefined;
   return index[opening].title;
 }
 
@@ -238,12 +235,22 @@ export function endedAt(guides: GameGuides, line: readonly Uci[], ply: number): 
   return [...new Set([...here, ...ends])].filter((id) => {
     const source = sourceOf(guides, id);
     const move = source && guideMove(source, from, line[ply - 1]);
-    if (!move || !inCleanRun(move, learner)) return false;
-    // A lesson says so itself, as a set-up of the learner's own may end its line there or carry it
-    // on.
-    const lesson = guides.lessons[id];
-    return lesson ? linePlace(lesson, key) === 'end' : ends.includes(id);
+    return !!move && inCleanRun(move, learner) && endsLineAt(guides, id, key, ends);
   });
+}
+
+/**
+ * Whether a line of the guide `id` ends at `key`, where the table has one of each of `ends`. Its
+ * lesson says so itself, as a set-up of the learner's own may end its line there or carry it on.
+ */
+function endsLineAt(
+  { lessons }: GameGuides,
+  id: string,
+  key: PositionKey,
+  ends: readonly string[],
+): boolean {
+  const lesson = lessons[id];
+  return lesson ? linePlace(lesson, key) === 'end' : ends.includes(id);
 }
 
 /** What the guides recommend where the learner played another move, and the opening the game goes on in. */
@@ -277,15 +284,14 @@ export function leftGuidesAt(
   if (!from || from.picking || keyTurn(from.key) !== side) return undefined;
   const into = goesOnIn(guides, ply - 1, steps[ply].key);
   if (!into || bookMovesAt(guides, ply - 1).has(line[ply - 1])) return undefined;
-  const recommending = guidesAt(guides, ply - 1).filter(({ positions }) =>
-    positions[from.key]?.moves.some(playsAsBook),
-  );
-  if (!recommending.length || recommending.some(({ id }) => steps[ply].guides.includes(id)))
-    return undefined;
-  const plays = recommending.map(({ title, positions }) => ({
-    title,
-    ucis: positions[from.key].moves.filter(playsAsBook).map(({ uci }) => uci),
-  }));
+  const plays = guidesAt(guides, ply - 1)
+    .map((guide) => ({
+      id: guide.id,
+      title: guide.title,
+      ucis: [...nextMoves(guide, from.key).moves],
+    }))
+    .filter(({ ucis }) => ucis.length);
+  if (!plays.length || plays.some(({ id }) => steps[ply].guides.includes(id))) return undefined;
   // On this turn of the opponent's, and on the learner's after it.
   const toFind = steps
     .slice(ply, ply + 2)

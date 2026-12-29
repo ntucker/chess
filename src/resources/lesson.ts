@@ -194,14 +194,14 @@ export const useSavedGuides = (guides: GameGuides, saved: (id: string) => boolea
  * `guides` with the lessons of the others at the position after `ply` moves too, once they have
  * loaded: their rows then say what only a lesson tells, like how often the opponent falls into a
  * trap past them. Only where lessons download (`LESSONS_DOWNLOAD`): elsewhere loading one holds up
- * the app, so `guides` stays as it is.
+ * the app, so `guides` stays as it is, as it does with no `ply`.
  *
  * ```ts
  * const beside = useGuidesBeside(guides, ply);
  * ```
  */
-export const useGuidesBeside = (guides: GameGuides, ply: number): GameGuides =>
-  useLessonsToo(guides, LESSONS_DOWNLOAD ? guides.path.steps[ply].guides : []);
+export const useGuidesBeside = (guides: GameGuides, ply?: number): GameGuides =>
+  useLessonsToo(guides, LESSONS_DOWNLOAD && ply !== undefined ? guides.path.steps[ply].guides : []);
 
 /** `guides` with the lessons `ids` too, once they have loaded. Nothing waits for them. */
 function useLessonsToo(guides: GameGuides, ids: readonly string[]): GameGuides {
