@@ -589,9 +589,8 @@ export function personReplies(played: readonly PlayedMove[]): SourceReplies {
  * move orders that meet (a transposition) add up, while the punishing side
  * plays whichever of its moves gets there most, so two book moves that meet
  * again count their games once. A game counts where it first gets there, so
- * the start stays 1 and each game counts once, and one that comes back to a
- * position it went through counts no further (`gamesFrom`). With `onGuide`, only guided
- * moves count (`Move.guided`). Given several positions, the share of games
+ * the start stays 1 and each game counts once, going round no circle twice
+ * (`gamesFrom`). With `onGuide`, only guided moves count (`Move.guided`). Given several positions, the share of games
  * that get to any of them, steering toward any. Reach stays derived: nothing
  * stores it. `once` tells whether a reach rests on a single game of the person
  * the moves count: every way there goes through a move they played once
@@ -632,9 +631,10 @@ function reachOver(start: PositionKey, moves: readonly Move[], plies: number) {
     // A game that reaches a target is counted there, so the start counts whole where it is one.
     if (targets.has(start)) return { reach: 1, once: false };
     const { chanceAt, worth } = steeredChances(places, ({ to }) => targets.has(to));
-    const into =
-      counted && flowsInto(places[0], worth, ({ to }) => targets.has(to) || undefined).get(true);
-    return { reach: chanceAt(places[0]), once: !!into && into.once.length > 0 };
+    const into = counted
+      ? flowsInto(places[0], worth, ({ to }) => targets.has(to) || undefined).get(true)
+      : undefined;
+    return { reach: chanceAt(places[0]), once: !!into?.once.length };
   };
   const known = new Map<string, ReturnType<typeof measure>>();
   return (targets: readonly PositionKey[]) => {
@@ -679,16 +679,9 @@ export function steeredChances<M extends Move>(
   return { chanceAt, worth };
 }
 
-/**
- * Where a game can be after some number of moves: a position, and the
- * positions of its circle (`circlesFrom`) the game went through before it. Only
- * those can come again, so games that differ in the rest of their way are at
- * one place.
- */
+/** Where a game can be after some number of moves (`gamesFrom`), and the moves it goes on with. */
 export interface Place<M extends Move = Move> {
   readonly at: PositionKey;
-  readonly before: readonly PositionKey[];
-  /** The moves games go on with. */
   readonly steps: readonly Step<M>[];
 }
 
@@ -714,13 +707,21 @@ export function gamesFrom<M extends Move>(
 ): readonly Place<M>[] {
   const played = groupBy(moves, ({ from }) => from);
   const circles = circlesFrom(start, (key) => played.get(key)?.map(({ to }) => to) ?? []);
-  /** The positions games going on from `place` to `to` went through that can come again. */
-  const beforeNext = ({ at, before }: Place<M>, to: PositionKey) => {
+  /**
+   * A place its moves are added to. `before` is the positions of its circle that
+   * games went through on the way: only those can come again, so games that
+   * differ in the rest of their way are at one place.
+   */
+  interface Open extends Place<M> {
+    readonly steps: Step<M>[];
+    readonly before: readonly PositionKey[];
+  }
+  /** `before` where games at a place go on to `to`. */
+  const beforeNext = ({ at, before }: Open, to: PositionKey) => {
     const circle = circles.get(to);
     return circle && circle === circles.get(at) ? [...before, at].sort() : NOWHERE;
   };
 
-  type Open = Place<M> & { readonly steps: Step<M>[] };
   const places: Open[] = [{ at: start, before: NOWHERE, steps: [] }];
   let level = places.slice();
   for (let ply = 0; ply < plies && level.length; ply++) {
@@ -729,7 +730,7 @@ export function gamesFrom<M extends Move>(
       for (const move of played.get(place.at) ?? []) {
         if (place.before.includes(move.to)) continue;
         const before = beforeNext(place, move.to);
-        const id = before.length ? [move.to, ...before].join(' ') : move.to;
+        const id = [move.to, ...before].join(' ');
         let to = next.get(id);
         if (!to) next.set(id, (to = { at: move.to, before, steps: [] }));
         place.steps.push({ move, to });

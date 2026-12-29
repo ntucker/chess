@@ -5,8 +5,7 @@
  * taken to play whichever of the guide's moves traps most often. Traps that
  * follow from the same moves of the learner's add up, since the opponent's
  * replies decide which one happens; traps that need different ones never do.
- * A line that comes back to a position it went through counts no further
- * (`gamesFrom`), so a check the learner can repeat traps no more than once.
+ * A check the learner can repeat counts once (`gamesFrom`).
  */
 import { keyTurn, sanAt, unnumberedMove } from '@/game/replay';
 import { type Flow, flowsInto, join, meet, through } from '@/opportunity/flows';

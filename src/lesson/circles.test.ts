@@ -1,12 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { groupBy } from '@/group';
+
 import { circlesFrom } from './circles';
 
 /** The circles of the graph whose moves are `edges` ("AB" leads from A to B), from S, each as its keys in order. */
 const circlesOf = (...edges: string[]) => {
-  const children = new Map<string, string[]>();
-  for (const [from, to] of edges) children.set(from, [...(children.get(from) ?? []), to]);
-  const circles = circlesFrom('S', (key) => children.get(key) ?? []);
+  const played = groupBy(edges, ([from]) => from);
+  const circles = circlesFrom('S', (key) => played.get(key)?.map(([, to]) => to) ?? []);
   for (const [key, circle] of circles) expect(circle).toContain(key);
   return [...new Set(circles.values())].map((circle) => [...circle].sort().join('')).sort();
 };

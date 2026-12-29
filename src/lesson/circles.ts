@@ -1,16 +1,16 @@
 /**
  * The circles of a graph: positions that moves lead round and back to, like a
- * king and a queen repeating a check. Each key reachable from `start` along
- * `childrenOf` that lies on one, with its circle's keys: two keys have the same
- * list where each leads to the other (Tarjan's strongly connected components
- * of more than one key). A key on none is left out, as most of a guide's are.
+ * king and a queen repeating a check. Maps each key on a circle, of those
+ * reachable from `start` along `childrenOf`, to its circle's keys: every key
+ * that it leads to and that leads back, in one list they share. Keys on none
+ * are left out. These are Tarjan's strongly connected components.
  */
 export function circlesFrom<K>(
   start: K,
   childrenOf: (key: K) => Iterable<K>,
 ): Map<K, readonly K[]> {
   const circles = new Map<K, readonly K[]>();
-  /** When each key was first visited; `SETTLED` once its circle is known. */
+  /** When each key was first visited: later than any visit once its circle is known, so it is never the earliest. */
   const visited = new Map<K, number>();
   /** The keys visited whose circle isn't known yet, in the order visited. */
   const open: K[] = [];
@@ -28,7 +28,7 @@ export function circlesFrom<K>(
     if (earliest === own) {
       const circle = open.splice(open.lastIndexOf(key));
       for (const met of circle) {
-        visited.set(met, SETTLED);
+        visited.set(met, Infinity);
         if (circle.length > 1) circles.set(met, circle);
       }
     }
@@ -37,6 +37,3 @@ export function circlesFrom<K>(
   visit(start);
   return circles;
 }
-
-/** Later than any visit, so a settled key is never the earliest a key leads back to. */
-const SETTLED = Infinity;
