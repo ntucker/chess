@@ -634,18 +634,21 @@ function Row({
             ]}
           />
           <View style={styles.move}>
-            <View style={styles.title}>
-              <Text
-                role="body"
-                tone={unplayed ? 'secondary' : undefined}
-                style={styles.san}
-                {...SHRINK_TO_LINE}
-              >
-                <Notation>{san}</Notation>
-              </Text>
-              <PartsBeside parts={beside} />
+            {/* A wide panel names the guides beside the move, or under it where they don't fit. */}
+            <View style={[styles.title, STATIC.wraps]}>
+              <View style={[styles.title, STATIC.shrinks]}>
+                <Text
+                  role="body"
+                  tone={unplayed ? 'secondary' : undefined}
+                  style={styles.san}
+                  {...SHRINK_TO_LINE}
+                >
+                  <Notation>{san}</Notation>
+                </Text>
+                <PartsBeside parts={beside} />
+              </View>
+              {styles.compact ? null : guides?.shows}
             </View>
-            {styles.compact ? null : guides?.shows}
             {styles.compact ? null : caption}
           </View>
           {judged || shareSlot ? (
@@ -740,7 +743,7 @@ const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip;
 
 /**
  * A row's parts: those `beside` its move, in the order drawn, the `guides` it
- * names in a line under them (`guidesPart`), the `caption`
+ * names after them (`guidesPart`), the `caption`
  * of its opportunity's step with the mark `after` it and the learner's
  * `odds` it opens to, or else where it `leads`, whether it is a person's
  * `habit`, its share and its progress mark. From that one list, what screen
@@ -750,11 +753,8 @@ const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip;
 function describeRow(facts: RowFacts) {
   const { candidate, step, words, mark, share, compared, shareTip, leadsTo, playable, styles } =
     facts;
-  // One name fits beside a wide panel's move; more, or a phone's, go under it.
-  const oneLine = !styles.compact && facts.named?.length === 1;
-  const naming = guidesPart(facts, oneLine ? 1 : 2);
-  const beside = [...partsBeside(facts), ...(naming && oneLine ? [naming] : [])];
-  const guides = oneLine ? undefined : naming;
+  const beside = partsBeside(facts);
+  const guides = guidesPart(facts);
   const stepped = step && stepCaption(step, words, styles.compact);
   const caption = stepped ? { key: 'step', shows: stepped, spoken: stepped } : undefined;
   // The step says more than where the move leads, so it takes its place.
@@ -803,14 +803,14 @@ function describeRow(facts: RowFacts) {
   };
 }
 
-/** The guides a row names, of the several at its position, on up to `lines`. */
-function guidesPart({ named }: RowFacts, lines: number) {
+/** The guides a row names, of the several at its position. */
+function guidesPart({ named }: RowFacts) {
   if (!named?.length) return undefined;
   const titles = named.join(', ');
   return {
     key: 'guides',
     shows: (
-      <Text role="caption" tone="secondary" numberOfLines={lines} style={STATIC.named}>
+      <Text role="caption" tone="secondary" numberOfLines={2} style={STATIC.shrinks}>
         {titles}
       </Text>
     ),
@@ -1351,8 +1351,6 @@ const STATIC = StyleSheet.create({
   chance: { fontFamily: fonts.mono, marginLeft: 2 },
   gap: { marginLeft: 2 },
   shrinks: { flexShrink: 1 },
-  // Gives way before the move it is beside.
-  named: { flexShrink: 100 },
   wraps: { flexWrap: 'wrap', rowGap: 0 },
   toggle: {
     flexDirection: 'row',

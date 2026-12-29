@@ -198,11 +198,11 @@ export function describeStatus(
  * Example: "The Vienna Gambit plays 3.f4. This goes on in Bishop's System."
  */
 function leftText({ recommended, goesOnIn }: LeftGuides): string {
-  const plays = recommended.map(
-    ({ title, moves }, n) =>
-      `${n ? 'the' : 'The'} ${title}${n ? '' : ' plays'} ${listed(moves, 'or')}`,
-  );
-  return `${listed(plays)}. This goes on in ${goesOnIn}.`;
+  const plays = recommended.map(({ titles, moves }) => {
+    const guides = listed(titles.map((title) => `the ${title}`));
+    return `${guides} ${titles.length > 1 ? 'play' : 'plays'} ${listed(moves, 'or') || 'another move'}`;
+  });
+  return `T${listed(plays).slice(1)}. This goes on in ${goesOnIn}.`;
 }
 
 /**

@@ -508,13 +508,29 @@ describe('the shipped guides', () => {
       return leftGuidesAt(through, line, line.length);
     };
     expect(left('e4', 'e5', 'Nc3', 'Nf6', 'Bc4')).toEqual({
-      recommended: [{ title: 'Vienna Gambit', moves: ['3.f4'] }],
+      recommended: [{ titles: ['Vienna Gambit'], moves: ['3.f4'] }],
       goesOnIn: "Bishop's System (Bowdler)",
     });
     // The guide's own move; one that leads out of every guide; and the opponent's.
     expect(left('e4', 'e5', 'Nc3', 'Nf6', 'f4')).toBeUndefined();
     expect(left('e4', 'e5', 'Nc3', 'Nf6', 'a3')).toBeUndefined();
     expect(left('e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6')).toBeUndefined();
+    // The Vienna Gambit, which plays 4.d3, goes on after 4.Nf3 too, by either order.
+    expect(left('e4', 'e5', 'Bc4', 'Nc6', 'Nc3', 'Nf6', 'Nf3')).toBeUndefined();
+    expect(left('e4', 'e5', 'Nc3', 'Nc6', 'Bc4', 'Nf6', 'Nf3')).toBeUndefined();
+  });
+
+  it('hold a move they recommend that the learner has still to find', () => {
+    const left = (ply: number, ...sans: string[]) => {
+      const line = uciLine(...sans);
+      return leftGuidesAt(shippedGuides('black', line), line, ply);
+    };
+    // 2...d5 is the answer to 3.c3 too.
+    for (const reply of [[], ['c3']])
+      expect(left(4, 'e4', 'e6', 'Nf3', 'c5', ...reply)).toEqual({
+        recommended: [{ titles: ['French Defence'], moves: [] }],
+        goesOnIn: 'Sicilian Defence',
+      });
   });
 
   it('say of a move that ends or leaves one guide which other it goes on in', () => {
@@ -541,6 +557,19 @@ describe('the shipped guides', () => {
       'Leaves the guide',
     ]);
     expect(leads(['e4', 'e5', 'Bc4', 'Nc6', 'Nc3'], 'Bc5')).toEqual(['Goes on in Vienna Gambit']);
+  });
+
+  it('say so of a guide move that ends its line on a phone too', () => {
+    const { through, view } = played('e4', 'e5', 'Bc4', 'Nf6', 'Nf3');
+    const { inGuide } = candidateWords({
+      lesson: shownLesson(through, view.ply)!,
+      index: INDEX,
+      view,
+      learner: 'white',
+      picking: false,
+    });
+    const said = view.candidates.filter(inGuide.leadsAlways).map(({ san }) => san);
+    expect(said).toEqual(['Nc6']);
   });
 
   it('end a line only for the guides that have the move to its end', () => {

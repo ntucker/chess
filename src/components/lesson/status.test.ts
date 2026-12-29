@@ -64,7 +64,7 @@ describe('describeStatus', () => {
   });
 
   it('tells Practice what the guides play where the learner left them for another opening', () => {
-    const vienna = { title: 'Vienna Gambit', moves: ['3.f4'] };
+    const vienna = { titles: ['Vienna Gambit'], moves: ['3.f4'] };
     const headline = (recommended: LeftGuides['recommended'], learnerToMove: boolean) =>
       describeStatus(
         { ...view('inside'), learnerToMove },
@@ -78,9 +78,17 @@ describe('describeStatus', () => {
     expect(headline([vienna], false)).toBe(said);
     // Still at the learner's turn after the reply.
     expect(headline([vienna], true)).toBe(said);
-    const italian = { title: 'Italian Game', moves: ['3.Bc4', '3.d4'] };
+    const italian = { titles: ['Italian Game'], moves: ['3.Bc4', '3.d4'] };
     expect(headline([vienna, italian], false)).toMatch(
-      /^The Vienna Gambit plays 3\.f4 and the Italian Game 3\.Bc4 or 3\.d4\. /,
+      /^The Vienna Gambit plays 3\.f4 and the Italian Game plays 3\.Bc4 or 3\.d4\. /,
+    );
+    const both = { titles: ["Bishop's System", 'Vienna Gambit'], moves: ['4.d3'] };
+    expect(headline([both], false)).toMatch(
+      /^The Bishop's System and the Vienna Gambit play 4\.d3\. /,
+    );
+    // Held while the learner has still to find it.
+    expect(headline([{ ...vienna, moves: [] }], false)).toMatch(
+      /^The Vienna Gambit plays another move\. /,
     );
   });
 

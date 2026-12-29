@@ -227,7 +227,7 @@ describe('CandidateList', () => {
     // Each title: its move, then its badge or the room for one.
     const titles = render(props, (host) =>
       [...host.querySelectorAll('[role="button"]')].map((row) => {
-        const title = row.firstElementChild!.children[1]!.firstElementChild!;
+        const title = row.firstElementChild!.children[1]!.firstElementChild!.firstElementChild!;
         return [...title.children].map((part) => {
           const { width, height } = getComputedStyle(part);
           return part.textContent || `${width} by ${height}`;
@@ -423,7 +423,7 @@ describe('CandidateList', () => {
       }
     });
 
-    it('names the guides of a move, beside it where one fits and else under it', () => {
+    it('names the guides of a move, beside it on a wide panel and under it on a phone', () => {
       const candidates = [
         { ...NF3, named: ['Vienna'] },
         { ...E4, named: ['Evans', 'Italian'] },
@@ -444,7 +444,11 @@ describe('CandidateList', () => {
         ['e4', labels[1]],
         ['d4', labels[2]],
       ]);
-      expect(lines('comfortable').map(([beside]) => beside)).toEqual(['Nf3Vienna', 'e4', 'd4']);
+      expect(lines('comfortable').map(([beside]) => beside)).toEqual([
+        'Nf3Vienna',
+        `e4${both}`,
+        'd4',
+      ]);
     });
   });
 

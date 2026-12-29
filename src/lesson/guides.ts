@@ -6,6 +6,7 @@
  */
 import type { BookLabel, BookLabels } from '@/analysis/quality';
 import { keyPast, keyTurn, numberedMove, sanAt } from '@/game/replay';
+import { groupBy } from '@/group';
 
 import { inCleanRun, linePlace } from './cleanRun';
 import { uniqueSources } from './credits';
@@ -22,6 +23,7 @@ import {
   pickedFrom,
   stepAfter,
 } from './openings';
+import { nextMoves } from './named';
 import { bookLabel, entryWithMoves, guideMove } from './select';
 import type { SharedGuide, SharedGuides } from './shared';
 
@@ -246,16 +248,24 @@ export function endedAt(guides: GameGuides, line: readonly Uci[], ply: number): 
 
 /** What the guides recommend where the learner played another move, and the opening the game goes on in. */
 export interface LeftGuides {
-  /** Each guide's title, with its moves that it recommends there, numbered: "3.f4". */
-  readonly recommended: readonly { readonly title: string; readonly moves: readonly string[] }[];
+  /**
+   * The moves recommended there, numbered ("3.f4"), with the titles of the guides that recommend
+   * them. None while one of them is a move the learner has still to find, as Practice holds a note
+   * that names it (`nextMoves`): after 1.e4 e6 2.Nf3 c5, the French's 2...d5 may come next.
+   */
+  readonly recommended: readonly {
+    readonly titles: readonly string[];
+    readonly moves: readonly string[];
+  }[];
   /** The title of the opening the move led to. */
   readonly goesOnIn: string;
 }
 
 /**
  * Where the last of the first `ply` moves of `line`, the learner's, is none the guides there
- * recommend yet goes on in another opening; undefined for any other move. Example: after 1.e4 e5
- * 2.Nc3 Nf6, where the Vienna Gambit plays 3.f4, 3.Bc4 goes on in the Bishop's System.
+ * recommend, and goes on in another opening but in none of those; undefined for any other move.
+ * Example: after 1.e4 e5 2.Nc3 Nf6, where the Vienna Gambit plays 3.f4, 3.Bc4 goes on in the
+ * Bishop's System.
  */
 export function leftGuidesAt(
   guides: GameGuides,
@@ -266,15 +276,27 @@ export function leftGuidesAt(
   const from = steps[ply - 1];
   if (!from || from.picking || keyTurn(from.key) !== side) return undefined;
   const into = goesOnIn(guides, ply - 1, steps[ply].key);
-  if (!into || from.opening === steps[ply].opening) return undefined;
-  if (bookMovesAt(guides, ply - 1).has(line[ply - 1])) return undefined;
-  const recommended = guidesAt(guides, ply - 1).flatMap(({ title, positions }) => {
-    const moves = (positions[from.key]?.moves ?? [])
-      .filter(playsAsBook)
-      .map(({ uci }) => numberedMove(sanAt(from.key, uci), ply));
-    return moves.length ? [{ title, moves }] : [];
-  });
-  return recommended.length ? { recommended, goesOnIn: into } : undefined;
+  if (!into || bookMovesAt(guides, ply - 1).has(line[ply - 1])) return undefined;
+  const recommending = guidesAt(guides, ply - 1).filter(({ positions }) =>
+    positions[from.key]?.moves.some(playsAsBook),
+  );
+  if (!recommending.length || recommending.some(({ id }) => steps[ply].guides.includes(id)))
+    return undefined;
+  const plays = recommending.map(({ title, positions }) => ({
+    title,
+    ucis: positions[from.key].moves.filter(playsAsBook).map(({ uci }) => uci),
+  }));
+  // On this turn of the opponent's, and on the learner's after it.
+  const toFind = steps
+    .slice(ply, ply + 2)
+    .flatMap(({ key }, n) => guidesAt(guides, ply + n).map((guide) => nextMoves(guide, key).moves));
+  const held = plays.some(({ ucis }) => ucis.some((uci) => toFind.some((next) => next.has(uci))));
+  const alike = groupBy(plays, ({ ucis }) => (held ? '' : ucis.join()));
+  const recommended = [...alike.values()].map((group) => ({
+    titles: group.map(({ title }) => title),
+    moves: held ? [] : group[0].ucis.map((uci) => numberedMove(sanAt(from.key, uci), ply)),
+  }));
+  return { recommended, goesOnIn: into };
 }
 
 /**

@@ -38,8 +38,9 @@ export interface Leads {
   readonly leadsTo: (candidate: Candidate) => string | undefined;
   /**
    * Whether a compact list says so too, whose rows otherwise leave it to the
-   * idea card: where the openings are picked, and for a move no idea card
-   * names, past the guide or one only the person played against plays.
+   * idea card: where the openings are picked, for a move that ends its guide's
+   * line where another's goes on, and for a move no idea card names, past the
+   * guide or one only the person played against plays.
    */
   readonly leadsAlways: (candidate: Candidate) => boolean;
 }
@@ -50,8 +51,6 @@ export interface Leads {
  * candidates by colour. `picking`: the moves there pick the opening
  * (`PathStep.picking`).
  */
-const goesOnText = (opening: string | undefined) => opening && `Goes on in ${opening}`;
-
 export function candidateWords<Id extends string>({
   lesson,
   index,
@@ -87,19 +86,24 @@ export function candidateWords<Id extends string>({
   /** None for the variation the board is in. */
   const caption = (guide: GuidePages, variation: VariationId) =>
     variation === pathIn(guide).at(-1)?.id ? undefined : shortName(guide, variation);
+  /** The other guide the row's own ends in, or, on a row that is no guide's, the one it reaches. */
+  const goesOn = (candidate: Candidate) => {
+    const from = isGuideRow(candidate) ? speaker(candidate).id : undefined;
+    const opening = goesOnIn(through, ply, candidate.next, from);
+    return opening && `Goes on in ${opening}`;
+  };
   const leadsTo = (candidate: Candidate) => {
     const into = openings(candidate.move.uci);
     if (into.length) return into.map((id) => index[id].title).join(' or ');
     if (!isGuideRow(candidate)) {
       const variation = variationOf(candidate);
       return variation === undefined
-        ? (goesOnText(goesOnIn(through, ply, candidate.next)) ?? 'Leaves the guide')
+        ? (goesOn(candidate) ?? 'Leaves the guide')
         : caption(lesson, variation);
     }
     const guide = speaker(candidate);
-    // Its line may end with the move, and another guide's go on there.
     return (
-      goesOnText(goesOnIn(through, ply, candidate.next, guide.id)) ??
+      goesOn(candidate) ??
       caption(guide, guideMoveVariation(guide, guide.positions[key], candidate.next))
     );
   };
@@ -120,7 +124,8 @@ export function candidateWords<Id extends string>({
     openings,
     inGuide: {
       leadsTo,
-      leadsAlways: (row) => picking || (!!row.theirGames && !isGuideRow(row)),
+      leadsAlways: (row) =>
+        picking || (isGuideRow(row) ? goesOn(row) !== undefined : !!row.theirGames),
     },
     offGuide: { leadsTo: rejoins, leadsAlways: () => true },
   };
