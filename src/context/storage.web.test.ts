@@ -22,7 +22,7 @@ describe('storage', () => {
     expect(readStorage('test')).toBe('second');
   });
 
-  it('makes room, when full, by forgetting what can be made again', () => {
+  it('makes room, when full, by keeping what can be made again for this visit only', () => {
     writeStorage(remakeableKey('large'), 'x');
     localStorage.setItem('games', 'kept');
     const { setItem } = Storage.prototype;
@@ -37,8 +37,9 @@ describe('storage', () => {
     writeStorage('settings', 'mine');
     expect(localStorage.getItem('settings')).toBe('mine');
     expect(localStorage.getItem('games')).toBe('kept');
-    expect(readStorage(remakeableKey('large'))).toBeNull();
-    // With nothing left to forget, it is kept for the visit.
+    expect(localStorage.getItem(remakeableKey('large'))).toBeNull();
+    expect(readStorage(remakeableKey('large'))).toBe('x');
+    // With nothing left to take off the device, it is kept for the visit.
     writeStorage('more', 'text');
     expect(localStorage.getItem('more')).toBeNull();
     expect(readStorage('more')).toBe('text');

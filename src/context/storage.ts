@@ -17,7 +17,8 @@ export const storageKey = (name: string) => `${PREFIX}${name}`;
 
 /**
  * The key for `name`, which the app can work out again: when storage is full,
- * everything saved under such keys makes room for the rest.
+ * everything saved under such keys makes room for the next save, and lasts
+ * only this visit.
  */
 export const remakeableKey = (name: string) => `${REMAKEABLE}${name}`;
 const REMAKEABLE = storageKey('remakeable/');
@@ -31,7 +32,8 @@ export const readStorageScript = (key: string) =>
   `localStorage.getItem(${JSON.stringify(key).replace(/</g, '\\u003c')})`;
 
 // What could not be saved (storage blocked, for example in a private window,
-// or full), kept for this visit so later reads still see it.
+// or full), or made room for something else, kept for this visit so later
+// reads still see it.
 const unsaved = new Map<string, string>();
 
 /** The text saved under `key`, or null (or undefined) when there is none. */
@@ -99,10 +101,18 @@ function save(key: string, text: string): boolean {
   }
 }
 
-/** Forgets everything under a `remakeableKey`, and says whether there was any. */
+/**
+ * Takes everything under a `remakeableKey` off the device, and says whether
+ * there was any. This visit keeps it: two saves without room for both would
+ * otherwise have each other made again without end.
+ */
 function makeRoom(): boolean {
   const remakeable = storedKeys(REMAKEABLE);
-  remakeable.forEach(clearStorage);
+  for (const key of remakeable) {
+    const text = readStorage(key);
+    clearStorage(key);
+    if (text) unsaved.set(key, text);
+  }
   return remakeable.length > 0;
 }
 
