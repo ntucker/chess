@@ -1,39 +1,25 @@
-import { afterEach, beforeEach, expect, it } from '@jest/globals';
-import { act, type ReactNode } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { Text } from 'react-native';
+import { expect, it } from '@jest/globals';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 
-import { InnerScroll, InSheet } from './InnerScroll';
+import { InnerScroll } from './InnerScroll';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-let root: Root;
-let host: HTMLElement;
-beforeEach(() => {
-  host = document.body.appendChild(document.createElement('div'));
-  root = createRoot(host);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  host.remove();
-});
-
-const list = async (around: (list: ReactNode) => ReactNode) => {
-  await act(async () =>
+// In a sheet it doesn't scroll: `Sheet.web.test.tsx`.
+it('is kept short in a panel, and scrolls there', () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  act(() =>
     root.render(
-      around(
-        <InnerScroll accessibilityLabel="People" maxHeight={120}>
-          <Text>Ned</Text>
-        </InnerScroll>,
-      ),
+      <InnerScroll accessibilityLabel="People" maxHeight={120}>
+        {null}
+      </InnerScroll>,
     ),
   );
-  const people = host.querySelector<HTMLElement>('[aria-label="People"]')!;
-  expect(people.textContent).toBe('Ned');
-  return people.style.maxHeight;
-};
-
-it('is kept short in a panel, and left to the sheet to scroll in one', async () => {
-  expect(await list((people) => people)).toBe('120px');
-  expect(await list((people) => <InSheet value>{people}</InSheet>)).toBe('');
+  const list = getComputedStyle(host.querySelector('[aria-label="People"]')!);
+  expect(list.maxHeight).toBe('120px');
+  expect(list.overflowY).toBe('auto');
+  act(() => root.unmount());
+  host.remove();
 });

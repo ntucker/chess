@@ -7,8 +7,8 @@ export const InSheet = createContext(false);
 /**
  * A list kept short, `maxHeight` at most, and scrolled by itself: in a panel,
  * which doesn't scroll. In a `Sheet` it is as tall as what it holds and
- * scrolls with the rest, since a scroller inside another fights it, and the
- * sheet's drag, for each swipe. A tap with the keyboard up presses what it
+ * scrolls with the rest: a scroller inside the sheet's own, which its drag
+ * also closes, would leave each swipe to be fought over by three. A tap with the keyboard up presses what it
  * lands on.
  */
 export function InnerScroll({
@@ -17,11 +17,6 @@ export function InnerScroll({
 }: Pick<ViewProps, 'accessibilityLabel' | 'children'> & { readonly maxHeight: number }) {
   if (use(InSheet)) return <View {...props} />;
   return (
-    <ScrollView
-      nestedScrollEnabled
-      keyboardShouldPersistTaps="handled"
-      style={{ flexGrow: 0, maxHeight }}
-      {...props}
-    />
+    <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight }} {...props} />
   );
 }

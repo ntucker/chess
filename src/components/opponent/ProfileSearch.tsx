@@ -1,6 +1,6 @@
 import { useSuspense } from '@data-client/react';
 import { Stack } from '@reactive/silk-native';
-import { type ReactNode, useState } from 'react';
+import { type ComponentRef, type ReactNode, type RefObject, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { NameInput, SETTLE_MS } from '@/components/sites/NameInput';
@@ -33,8 +33,9 @@ export function ProfileSearch({ autoFocus, people, onFound }: Props) {
   const [typed, setTyped] = useState('');
   const name = typed.trim();
   const settled = useSettled(name, SETTLE_MS) === name;
+  const search = useRef<ComponentRef<typeof View>>(null);
   return (
-    <Stack gap="1">
+    <Stack ref={search} gap="1">
       <View style={styles.box}>
         <NameInput
           autoFocus={autoFocus}
@@ -47,17 +48,28 @@ export function ProfileSearch({ autoFocus, people, onFound }: Props) {
       </View>
       {people(name)}
       {settled && USERNAME.test(name) ? (
-        <Answers key={name.toLowerCase()} name={name} onFound={onFound} />
+        <Answers key={name.toLowerCase()} name={name} search={search} onFound={onFound} />
       ) : null}
     </Stack>
   );
 }
 
-/** Each site's answer for `name`, all scrolled into view: a phone's keyboard leaves little room under the box. */
-function Answers({ name, onFound }: Pick<Props, 'onFound'> & { readonly name: string }) {
-  const [rows, onLayout] = useAppearInView();
+/**
+ * Each site's answer for `name`. The whole `search` is scrolled into view with
+ * them, since a phone's keyboard leaves little room under the box, but the box
+ * and the first people under it never out of it.
+ */
+function Answers({
+  name,
+  search,
+  onFound,
+}: Pick<Props, 'onFound'> & {
+  readonly name: string;
+  readonly search: RefObject<ComponentRef<typeof View> | null>;
+}) {
+  const [, onLayout] = useAppearInView(search);
   return (
-    <Stack ref={rows} onLayout={onLayout} gap="1">
+    <Stack onLayout={onLayout} gap="1">
       {GAME_SITES.map((site) => (
         <SiteRow key={site} site={site}>
           <SiteAnswer site={site} ask={PLAYER_GAMES[site]} arg={name}>
