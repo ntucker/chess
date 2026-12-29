@@ -175,13 +175,14 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: BORDER,
   },
-  // A finger's size: what that adds on each side stays within the gap there (`CHIP_GAP`).
+  // Half the gap above and below: a full target would meet that of the switch above it in the settings.
   addTarget: {
-    minHeight: touchTarget,
-    marginVertical: touchOverlap(HEIGHT),
+    paddingVertical: CHIP_GAP / 2,
+    marginVertical: -CHIP_GAP / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // A finger's width: what that adds on each side stays within the gap there.
   roundTarget: { minWidth: touchTarget, marginHorizontal: touchOverlap(HEIGHT) },
   add: { borderStyle: 'dashed' },
   round: { width: HEIGHT, paddingHorizontal: 0, justifyContent: 'center' },
