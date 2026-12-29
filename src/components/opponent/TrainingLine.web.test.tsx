@@ -32,14 +32,24 @@ const mockFiles = new Map<string, ArrayBuffer>();
 let mockHasRoom = true;
 /** What a write waits for before it is done. */
 let mockWriting = Promise.resolve();
+/** What a read waits for once it has the file. */
+let mockReading = Promise.resolve();
+let mockRemoves = true;
 jest.mock('@/files/savedFile', () => ({
-  readSavedFile: async (name: string) => mockFiles.get(name),
+  readSavedFile: async (name: string) => {
+    const file = mockFiles.get(name);
+    await mockReading;
+    return file;
+  },
   writeSavedFile: async (name: string, bytes: ArrayBuffer) => {
     if (!mockHasRoom) throw new Error('Quota exceeded');
     await mockWriting;
     mockFiles.set(name, bytes);
   },
-  removeSavedFile: async (name: string) => void mockFiles.delete(name),
+  removeSavedFile: async (name: string) => {
+    if (!mockRemoves) throw new Error('In use');
+    mockFiles.delete(name);
+  },
   savedFiles: async () => [...mockFiles.keys()],
 }));
 
@@ -172,6 +182,8 @@ beforeEach(() => {
   mockIsReplaced = false;
   mockHasRoom = true;
   mockWriting = Promise.resolve();
+  mockReading = Promise.resolve();
+  mockRemoves = true;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -324,6 +336,48 @@ describe('TrainingLine', () => {
     await finish('Ned, further');
     expect(button('Train on this player')).toBeDefined();
     expect(mockFiles.size).toBe(0);
+  });
+
+  it("doesn't bring back what another tab forgot as it was about to be tuned further", async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    keepGames(NED, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    await finish('Ned');
+    keepGames(NED, 62, 1002);
+    await reopen(NED);
+    let read = () => {};
+    mockReading = new Promise((resolve) => (read = resolve));
+    await press('Further tune');
+    await act(async () => void forgetTraining(ctrl(), NED));
+    await settled();
+    read();
+    await settled();
+    expect(mockTunings).toHaveLength(1);
+    expect(button('Train on this player')).toBeDefined();
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it('is done all the same when an old file stays, which goes the next time', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    keepGames(NED, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    await finish('Ned');
+    keepGames(NED, 62, 1002);
+    await reopen(NED);
+    await press('Further tune');
+    mockRemoves = false;
+    await finish('Ned, further');
+    expect(host.textContent).toContain('Trained on 62 games');
+    expect(host.textContent).not.toContain('failed');
+    await press('Forget the training');
+    expect(host.textContent).not.toContain('Trained on');
+
+    mockRemoves = true;
+    await press('Train on this player');
+    await finish('Ned, again');
+    expect([...mockFiles.values()].map(text)).toEqual(['Ned, again']);
   });
 
   it('clears what an app closed while it trained left', async () => {

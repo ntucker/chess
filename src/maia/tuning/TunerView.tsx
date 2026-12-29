@@ -46,7 +46,7 @@ export default function TunerView({
           },
         );
       } catch (error) {
-        // The app waits outside the web view, where this isn't thrown.
+        // No worker started. The app, outside the web view, sees nothing thrown here.
         void onError(String(error));
         return undefined;
       }

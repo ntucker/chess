@@ -190,7 +190,7 @@ export const forgetProfile = new Endpoint(
       clearStorage(profileStorageKey(id));
       forgetHabits(id);
       stopTrainingOn(id);
-      await forgetTrainingsOn(id);
+      await forgetTrainingsOn([id]);
     });
     return { profile: id, habits: id };
   },
