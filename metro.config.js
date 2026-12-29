@@ -7,12 +7,11 @@ const { getDefaultConfig } = require('expo/metro-config');
 const config = getDefaultConfig(__dirname);
 // Maia's networks (assets/maia/*.bin) and Stockfish (assets/stockfish: the
 // engine's .wasm and its loader as .txt) ship with the app as assets, as do the
-// lessons and each side's shared file (.guides), except on the web (metro.transform.js).
-config.resolver.assetExts.push('bin', 'wasm', 'txt', 'lesson', 'guides');
+// lessons, except on the web (metro.transform.js).
+config.resolver.assetExts.push('bin', 'wasm', 'txt', 'lesson');
 // The dev server asks for a module that loads late, as a lesson does, by its
 // path without the extension, which it finds only among source extensions.
-// None may end a module's name in node_modules, as `.shared` does.
-config.resolver.sourceExts.push('lesson', 'guides');
+config.resolver.sourceExts.push('lesson');
 config.transformerPath = require.resolve('./metro.transform.js');
 // Expo's cache key leaves a custom transformer out, so its edits change the cache's version.
 const transformerHash = createHash('sha256')

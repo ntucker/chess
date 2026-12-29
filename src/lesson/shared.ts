@@ -1,33 +1,30 @@
 /**
- * What the guides of a side say of the positions more than one of them has
- * moves for, and of those where the opening is picked
- * (assets/lessons/<side>.guides, docs/plans/shared-guides.md): one small file
- * a side, so a position can show every guide's moves without loading their
- * lessons. Derived from the lesson files, which stay what the importer writes
- * and checks.
+ * What the guides of a side say of the positions they share
+ * (`sharedPositions`; assets/lessons/shared/<side>.lesson,
+ * docs/plans/shared-guides.md): one small file a side, so a position can show
+ * every guide's moves without loading their lessons. Derived from the lesson
+ * files, which stay what the importer writes and checks.
  */
-import type { Color } from '@/game/replay';
-import { playUnchecked, positionKey, readPositionKey } from '@/game/replay';
+import { type Color, keyPast } from '@/game/replay';
 import { positionHash } from '@/progress/progress';
 
 import { cleanLineEnds } from './cleanRun';
-import type { Lesson, LessonMove, LessonPosition, PositionKey, Uci } from './lesson';
-import { type LessonIndex, lessonsHaving, openingsLesson } from './openings';
+import type { Lesson, LessonMove, LessonPosition, PositionKey, Uci, VariationId } from './lesson';
+import { type LessonIndex, sharedPositions } from './openings';
 import { isDrawn } from './otherOrder';
+import { guideMoveVariation } from './select';
 
 /** A side's shared file: what each of its lessons says of the shared positions, by lesson id. */
 export type SharedGuides = Readonly<Record<string, SharedGuide>>;
 
-/** What one lesson says of its side's shared positions. */
-export interface SharedGuide {
-  /** Its entry at each it has one for, as in the lesson (`Lesson.positions`). */
-  readonly positions: Readonly<Record<PositionKey, LessonPosition>>;
-  /**
-   * The `positionHash` of every line end a clean Practice run can reach past
-   * each move of `positions` (`cleanLineEnds`), sorted: what a row needs to be
-   * passed, and the opponent to steer to a line not passed.
-   */
-  readonly lineEnds: Readonly<Record<PositionKey, Readonly<Record<Uci, readonly string[]>>>>;
+/**
+ * What one lesson says of its side's shared positions. Its fields of `Lesson`
+ * are as in the lesson, but `positions` holds the shared ones alone, so nothing
+ * that follows the guide's lines can read it: what lies past a move is in `past`.
+ */
+export interface SharedGuide extends Pick<Lesson, 'variations' | 'popularity' | 'positions'> {
+  /** Past each move of `positions`. */
+  readonly past: Readonly<Record<PositionKey, Readonly<Record<Uci, PastMove>>>>;
   /**
    * Its moves with a drawn note into a shared position from one that isn't,
    * by the position they are played in: the note holds after another order too
@@ -37,6 +34,19 @@ export interface SharedGuide {
   readonly leadIns: Readonly<Record<PositionKey, readonly LessonMove[]>>;
 }
 
+/** What a lesson has past one of its moves. */
+export interface PastMove {
+  /** The variation it leads into (`guideMoveVariation`). */
+  readonly variation: VariationId;
+  /**
+   * The `positionHash` of every line end a clean Practice run can reach through
+   * it (`cleanLineEnds`), sorted. Where the opening is picked, its row is passed
+   * by the index's instead (`OpeningLine.lineEnds`), which follow the lines that
+   * pick a lesson.
+   */
+  readonly lineEnds: readonly string[];
+}
+
 /** The shared file of `side`'s lessons among `lessons`, which `index` is the index of. */
 export function sharedGuides(
   lessons: readonly Lesson[],
@@ -44,9 +54,8 @@ export function sharedGuides(
   side: Color,
 ): SharedGuides {
   const ofSide = lessons.filter((lesson) => lesson.side === side);
-  const several = [...lessonsHaving(ofSide)].filter(([, having]) => having.length > 1);
-  const picking = Object.keys(openingsLesson(index, side).positions);
-  const shared = new Set([...several.map(([key]) => key), ...picking]);
+  const picks = ofSide.flatMap(({ id }) => index[id].lines.map(({ moves }) => moves));
+  const shared = sharedPositions(ofSide, picks);
   return Object.fromEntries(ofSide.map((lesson) => [lesson.id, sharedGuide(lesson, shared)]));
 }
 
@@ -57,28 +66,31 @@ function sharedGuide(lesson: Lesson, shared: ReadonlySet<PositionKey>): SharedGu
   const leadIns = entries.flatMap(([key, { moves }]) => {
     if (shared.has(key)) return [];
     const into = moves.filter(
-      ({ uci, notes }) => notes?.some(isDrawn) && shared.has(keyAfter(key, uci)),
+      ({ uci, notes }) => notes?.some(isDrawn) && shared.has(keyPast(key, uci)),
     );
     return into.length ? [[key, into] as const] : [];
   });
+  const { variations, popularity } = lesson;
   return {
+    variations,
+    ...(popularity && { popularity }),
     positions: Object.fromEntries(here),
-    lineEnds: Object.fromEntries(
-      here.map(([key, { moves }]) => [key, endsPast(lesson, key, moves)]),
-    ),
+    past: Object.fromEntries(here.map(([key, entry]) => [key, pastMoves(lesson, key, entry)])),
     leadIns: Object.fromEntries(leadIns),
   };
 }
 
-/** `SharedGuide.lineEnds` at `key`, where `lesson` has `moves`. */
-const endsPast = (lesson: Lesson, key: PositionKey, moves: readonly LessonMove[]) =>
+/** `SharedGuide.past` at `key`, where `lesson` has `entry`. */
+const pastMoves = (lesson: Lesson, key: PositionKey, entry: LessonPosition) =>
   Object.fromEntries(
-    moves.map(({ uci }) => [
-      uci,
-      cleanLineEnds(lesson, keyAfter(key, uci)).map(positionHash).sort(),
-    ]),
+    entry.moves.map(({ uci }): [Uci, PastMove] => {
+      const next = keyPast(key, uci);
+      return [
+        uci,
+        {
+          variation: guideMoveVariation(lesson, entry, next),
+          lineEnds: cleanLineEnds(lesson, next).map(positionHash).sort(),
+        },
+      ];
+    }),
   );
-
-/** The position the guide move `uci` leads to from `key`. */
-const keyAfter = (key: PositionKey, uci: Uci) =>
-  positionKey(playUnchecked(readPositionKey(key)!, uci));

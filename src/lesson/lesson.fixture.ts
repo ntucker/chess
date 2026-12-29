@@ -34,9 +34,9 @@ export const shippedIds = readdirSync(LESSON_FOLDER)
 export const readShippedLesson = (id: string): Lesson =>
   readLessonFile(join(LESSON_FOLDER, `${id}.lesson`));
 
-/** The shared file shipped for `side`, `assets/lessons/<side>.guides`. */
+/** The shared file shipped for `side`, `assets/lessons/shared/<side>.lesson`. */
 export const readShippedShared = (side: Color): SharedGuides =>
-  JSON.parse(readFileSync(join(LESSON_FOLDER, `${side}.guides`), 'utf8'));
+  JSON.parse(readFileSync(join(LESSON_FOLDER, 'shared', `${side}.lesson`), 'utf8'));
 
 /**
  * A hand-made lesson for tests: the Caro-Kann's first six moves, at least one

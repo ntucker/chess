@@ -3,11 +3,13 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import { COLORS } from '@/game/replay';
 import { SAMPLE } from '@/lesson/lesson.fixture';
 import { lessonIndex } from '@/lesson/openings';
+import { sharedGuides } from '@/lesson/shared';
 import { LESSONS } from '@/resources/lesson';
 
-import { derive, indexedWith, registered, rederive, writeDerived } from './register';
+import { derive, indexedWith, registered, writeDerived } from './register';
 
 const tempFile = (name: string) => join(mkdtempSync(join(tmpdir(), 'register-')), name);
 
@@ -40,12 +42,25 @@ describe('indexedWith and writeDerived', () => {
         { ...here, moves: here.moves.map((move) => ({ ...move, book: true })) },
       ]),
     );
-    const other = { ...SAMPLE, id: 'other', title: 'Other', side: 'white' as const, positions };
+    // Without counts, as `--no-popularity` leaves it.
+    const { popularity: _, ...uncounted } = SAMPLE;
+    const other = {
+      ...uncounted,
+      id: 'other',
+      title: 'Other',
+      side: 'white' as const,
+      positions,
+    };
     writeFileSync(join(dirname(file), 'other.lesson'), JSON.stringify(other));
     writeFileSync(file, JSON.stringify({ other: {} }));
     writeDerived(file, derive(indexedWith(file, SAMPLE)));
     // Indexed again, it takes the lesson's place rather than adding it twice.
     expect(indexedWith(file, SAMPLE)).toEqual([other, SAMPLE]);
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(lessonIndex([other, SAMPLE]));
+    const index = lessonIndex([other, SAMPLE]);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(index);
+    for (const side of COLORS) {
+      const shared = readFileSync(join(dirname(file), 'shared', `${side}.lesson`), 'utf8');
+      expect(JSON.parse(shared)).toEqual(sharedGuides([other, SAMPLE], index, side));
+    }
   });
 });

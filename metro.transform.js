@@ -1,5 +1,5 @@
 // Expo's transformer, except on the web. There a lesson (assets/lessons/*.lesson)
-// or a side's shared file (*.guides) becomes a JSON module, which Metro splits into a script of its own for its
+// becomes a JSON module, which Metro splits into a script of its own for its
 // `import()`; on Android, whose JavaScript is one bundle, it stays the asset
 // metro.config.js makes it, so the bundle doesn't grow with every lesson.
 //
@@ -18,7 +18,7 @@ function transform(config, projectRoot, filename, data, options) {
   if (options.platform !== 'web') {
     return expo.transform(config, projectRoot, filename, data, options);
   }
-  if (filename.endsWith('.lesson') || filename.endsWith('.guides')) {
+  if (filename.endsWith('.lesson')) {
     // Expo's transformer knows JSON by its file's name.
     filename += '.json';
     options = { ...options, type: 'module' };

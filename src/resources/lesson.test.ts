@@ -4,13 +4,14 @@ import { parseUci } from 'chessops/util';
 
 import { readAsset } from '@/files/readAsset';
 import { NAMED_MOVE } from '@/game/notation';
-import { parsePosition, positionKey } from '@/game/replay';
+import { COLORS, parsePosition, positionKey } from '@/game/replay';
 import { checkLesson } from '@/lesson/check';
 import type { Lesson } from '@/lesson/lesson';
-import { readShippedLesson, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
+import { readShippedLesson, readShippedShared, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
 import { markedMoves, markId } from '@/lesson/mistakes';
 import { lessonIndex, meets } from '@/lesson/openings';
 import { measuredIn } from '@/lesson/share';
+import { sharedGuides } from '@/lesson/shared';
 import { RATING_BANDS } from '@/lichess/explorer';
 
 import { getLesson, getShared, LESSON_INDEX, type LessonId, LESSONS, SHARED } from './lesson';
@@ -106,6 +107,11 @@ describe('shipped lessons', () => {
   it('indexes every lesson as their files say', () => {
     const ids = Object.keys(LESSON_INDEX);
     expect(LESSON_INDEX).toEqual(lessonIndex(ids.map(readShippedLesson)));
+  });
+
+  it.each(COLORS)("shares %s's positions as their files say", (side) => {
+    const lessons = Object.keys(LESSON_INDEX).map(readShippedLesson);
+    expect(readShippedShared(side)).toEqual(sharedGuides(lessons, LESSON_INDEX, side));
   });
 
   it.each(shippedIds)('%s branches from the lesson its file names, if any', (id) => {

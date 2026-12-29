@@ -1,7 +1,7 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import type { Color } from '@/game/replay';
+import { type Color, COLORS } from '@/game/replay';
 import { readLesson, type Lesson } from '@/lesson/lesson';
 import { type LessonIndex, lessonIndex } from '@/lesson/openings';
 import { sharedGuides, type SharedGuides } from '@/lesson/shared';
@@ -66,14 +66,16 @@ export function derive(lessons: readonly Lesson[]): Derived {
   };
 }
 
-/** Writes the lesson index `file`, one lesson a line, and each side's shared file beside it. */
+/** Writes the lesson index `file`, one lesson a line, and each side's shared file in the folder `shared` beside it. */
 export function writeDerived(file: string, { index, shared }: Derived) {
   const lines = Object.entries(index).map(
     ([id, entry]) => `  ${JSON.stringify(id)}: ${JSON.stringify(entry)}`,
   );
   writeFileSync(file, `{\n${lines.join(',\n')}\n}\n`);
-  for (const side of ['white', 'black'] as const)
-    writeFileSync(join(dirname(file), `${side}.guides`), sharedJson(shared[side]));
+  const folder = join(dirname(file), 'shared');
+  mkdirSync(folder, { recursive: true });
+  for (const side of COLORS)
+    writeFileSync(join(folder, `${side}.lesson`), sharedJson(shared[side]));
 }
 
 /** Writes what the lesson index `file`'s lessons give (`derive`), as their files are now. */

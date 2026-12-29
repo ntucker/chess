@@ -105,8 +105,8 @@ async function readFile(id: LessonId): Promise<Lesson> {
 
 /** Each side's shared file, loaded as a lesson is. */
 export const SHARED: Record<Color, FileImport> = {
-  white: () => import('@/assets/lessons/white.guides'),
-  black: () => import('@/assets/lessons/black.guides'),
+  white: () => import('@/assets/lessons/shared/white.lesson'),
+  black: () => import('@/assets/lessons/shared/black.lesson'),
 };
 
 /**
@@ -119,7 +119,7 @@ export const SHARED: Record<Color, FileImport> = {
  * ```
  */
 export const getShared = new Endpoint(
-  // Trusted: src/lesson/shared.test.ts holds each file to the lesson files.
+  // Trusted: src/resources/lesson.test.ts holds each file to the lesson files.
   async (side: Color) => (await fileData(SHARED[side])) as SharedGuides,
   { name: 'getShared', dataExpiryLength: Infinity },
 );

@@ -489,8 +489,22 @@ describe('lessonIndex', () => {
   describe('guide', () => {
     const lessons = [
       ...Object.values(MEETING_LESSONS),
-      // Meets the Italian at 1.e4 e5 2.Nf3 Nc6 3.Bc4, and goes on in it after 3...Bc5.
-      guideLesson('bishop', 'white', ['e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Bc5']),
+      // Meets the Italian at 1.e4 e5 2.Nf3 Nc6 3.Bc4, and goes on with the Giuoco to 4.c3.
+      guideLesson('bishop', 'white', ['e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Bc5', 'c3', 'd6']),
+      // The Giuoco's 5.d3 instead of 5.d4 gets to the Pianissimo's position after 5.c3.
+      guideLesson('giuoco', 'white', ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd4']),
+      guideLesson('pianissimo', 'white', [
+        'e4',
+        'e5',
+        'Nf3',
+        'Nc6',
+        'Bc4',
+        'Nf6',
+        'd3',
+        'Bc5',
+        'c3',
+        'd6',
+      ]),
       ...Object.values(FIXTURE_LESSONS),
     ];
     const index = lessonIndex(lessons);
@@ -503,12 +517,32 @@ describe('lessonIndex', () => {
 
     it('lists where several guides have moves, with each', () => {
       const met = keyAfter('e4', 'e5', 'Nf3', 'Nc6', 'Bc4');
-      expect(guidesWith('moves', 'white', met)).toEqual(['italian', 'bishop']);
+      expect(guidesWith('moves', 'white', met)).toEqual([
+        'italian',
+        'bishop',
+        'giuoco',
+        'pianissimo',
+      ]);
+    });
+
+    it('lists where several have moves past where they met', () => {
+      const past = keyAfter('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3');
+      expect(guidesWith('moves', 'white', past)).toEqual(['bishop', 'giuoco']);
+    });
+
+    it('lists where one guide alone goes on early', () => {
+      const early = keyAfter('e4', 'e5', 'Nf3', 'Nf6', 'Bc4');
+      expect(guidesWith('moves', 'white', early)).toEqual(['boden-kieseritzky']);
+    });
+
+    it("lists where a move off one guide's lines gets to another's", () => {
+      const off = keyAfter('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd3');
+      expect(guidesWith('moves', 'white', off)).toEqual(['pianissimo']);
     });
 
     it("lists where a guide's line ends and another goes on", () => {
       const end = keyAfter('e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6');
-      expect(guidesWith('moves', 'white', end)).toEqual(['italian']);
+      expect(guidesWith('moves', 'white', end)).toEqual(['italian', 'pianissimo']);
       expect(guidesWith('ends', 'white', end)).toEqual(['boden-kieseritzky']);
     });
 
