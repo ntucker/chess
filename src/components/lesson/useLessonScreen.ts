@@ -27,6 +27,7 @@ import {
   creditsAt,
   type GameGuides,
   homeLesson,
+  leftGuidesAt,
   neededGuides,
   shownLesson,
   wentOnFrom,
@@ -46,7 +47,7 @@ import {
 import { cueGuide, rowLine, type OpportunityGuide } from '@/lesson/opportunityGuide';
 import {
   bandPlayers,
-  candidates,
+  candidatesAgainst,
   explorerBand,
   isGuideRow,
   opponentBand,
@@ -64,21 +65,21 @@ import {
 import { useListShares } from '@/lichess/useListShares';
 import { rowFamily } from '@/opportunity/families';
 import { MAIA_RATINGS } from '@/maia/ratings';
-import { estimatedSetup, playedGuides } from '@/opportunity/saved';
+import { estimatedSetup } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { describePerson, noneCounted } from '@/components/opponent/words';
 import { personLesson } from '@/profile/lesson';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
-import type { PersonGames, PersonId } from '@/profile/person';
+import type { NamedPerson, PersonChoice, PersonGames } from '@/profile/person';
 import { profileKey } from '@/profile/profile';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
-import { usePerson } from '@/resources/profiles';
-import { saveSetup, unsaveSetup, useSavedIn } from '@/resources/savedSetups';
+import { usePlayedPerson } from '@/resources/profiles';
+import { saveSetup, unsaveSetup, useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
 import {
   opportunityHref,
   opportunityName,
@@ -215,7 +216,7 @@ export interface LessonScreenModel {
  * everything the screen shows.
  */
 export function useLessonScreen({
-  guides: shippedGuides,
+  guides: loadedGuides,
   side,
   onPlayAs,
   store,
@@ -230,23 +231,26 @@ export function useLessonScreen({
   const closeOpportunity = useCloseOpportunity();
   const renameOpportunity = useRenameOpportunity();
   const index = use(LessonIndexContext);
-  const { path: guidesPath } = shippedGuides;
   const [{ ply: shownPly }] = store;
+  const savedIn = useSavedIn();
+  const { shipped: shippedGuides, played: guides } = useGuidesPlayed(
+    loadedGuides,
+    savedIn,
+    shownPly,
+  );
+  const { path: guidesPath } = shippedGuides;
   // The lesson whose opportunities the page lists, also stepped back to where it is picked.
   const picked = homeLesson(shippedGuides, shownPly);
   // `getLessons` loads by `LessonId`.
   const id = picked?.id as LessonId | undefined;
-  const savedIn = useSavedIn();
   const saved = savedIn(id);
   // The lesson the whole game leads to, whichever the move shown is in: what a link to it names.
   const led = latestOpening(guidesPath) as LessonId | undefined;
   // What the opportunities read: the lesson's file; before one is picked, the openings alone.
   const shipped = picked ?? shippedGuides.openings;
-  // The mistakes the learner's saved set-ups measured play as the lesson's own marks.
-  const guides = useMemo(() => playedGuides(shippedGuides, savedIn), [shippedGuides, savedIn]);
   const { auto, opponent, profile: whom } = useSettings();
   // Whom the learner plays against: the opportunities' numbers count their games where they have some.
-  const person = usePerson(whom);
+  const person = usePlayedPerson(whom);
   const counted = person ? personLesson(shipped, person.games) : shipped;
   const players = bandPlayers(shipped, opponent);
   // The opponent's band in the file's own counts.
@@ -283,7 +287,15 @@ export function useLessonScreen({
   // The screen waits for each lesson its guides name (`useLoadedGuides`).
   const lesson =
     (walk && mode === 'practice' && homeLesson(guides, shownPly)) || shownLesson(guides, shownPly)!;
-  const stepSources = useStepSources(counted, band, saved, finder.found);
+  const stepSources = useStepSources({
+    shipped,
+    guides: shippedGuides,
+    ply: shownPly,
+    person,
+    opponent,
+    savedIn,
+    found: finder.found,
+  });
   const {
     game,
     profile,
@@ -416,7 +428,7 @@ export function useLessonScreen({
     opponent,
     view,
     book: bookHere,
-    person: person?.name,
+    person,
     marks,
   });
   // A pick's wait shows on its row, so the headline and the list stay put; a
@@ -453,6 +465,12 @@ export function useLessonScreen({
   // walk ends its own lines.
   const cameFrom = walk ? undefined : wentOnFrom(guides, view.line, view.ply);
   const wentOn = cameFrom && newsShown(view, cameFrom.ply) ? cameFrom.lesson : undefined;
+  // The learner's last move, which the headline still tells of past the opponent's reply.
+  const learnerPly = view.learnerToMove ? view.ply - 1 : view.ply;
+  const left =
+    !walk && mode === 'practice' && learnerPly > 0
+      ? leftGuidesAt(guides, view.line, learnerPly)
+      : undefined;
   const { pastGuide, news, ...headline } = describeStatus(view, {
     picking,
     loading: loading && loadingMove === undefined,
@@ -467,6 +485,7 @@ export function useLessonScreen({
     lineEnded: guidance.lineEnded,
     lineCompleted,
     wentOnFrom: wentOn?.title,
+    left,
     startsRun,
     practice:
       modeState.mode === 'practice' ? { clean: modeState.clean, verdict: game.quality } : undefined,
@@ -583,7 +602,7 @@ export function useLessonScreen({
           line: shownLine,
           progress,
           players,
-          person: person?.name,
+          person,
           unmet: person && noneCounted(person, counted, shownLine, players),
           // A history entry of its own, so Back returns to the game as left
           // (`useOpeningsGame`). A row's line replaces the game, an imported
@@ -594,7 +613,7 @@ export function useLessonScreen({
             place && {
               bookmark: openedSetup.bookmark,
               measure: openedSetup.measure,
-              person: guidePerson(person?.name, openedSetup.source),
+              person: guidePerson(person, openedSetup.source),
               source: openedSetup.source,
               onBack: closeOpportunity,
               ...(shown === 'all'
@@ -694,7 +713,7 @@ function useLessonFinder({
   readonly shipped: Lesson;
   readonly opponent: Opponent;
   /** The person played against, whose replies the run then reads. */
-  readonly whom: PersonId | undefined;
+  readonly whom: PersonChoice | undefined;
   readonly shownLine: readonly Uci[];
   readonly listing: boolean;
 }): FinderProps {
@@ -706,8 +725,8 @@ function useLessonFinder({
   const source = useMemo((): ReplySource => {
     const rating = isMaia(opponent) ? opponent : MAIA_RATINGS.at(-1)!;
     if (whom) {
-      const { site, name, also } = whom;
-      return { from: 'person', site, name, also, rating };
+      const { site, name, also, speed } = whom;
+      return { from: 'person', site, name, also, speed, rating };
     }
     return signedIn ? { from: 'lichess', band: explorerBand(opponent) } : { from: 'maia', rating };
   }, [signedIn, opponent, whom]);
@@ -733,8 +752,8 @@ function useLessonFinder({
  * for one saved or found, whoever is played against now; `chosen`, the one
  * played against, for a lesson's own, which `personLesson` counts by them.
  */
-const guidePerson = (chosen: string | undefined, source: ReplySource | undefined) =>
-  !source ? chosen : source.from === 'person' ? source.name : undefined;
+const guidePerson = (chosen: NamedPerson | undefined, source: ReplySource | undefined) =>
+  !source ? chosen : source.from === 'person' ? source : undefined;
 
 /**
  * What a cue's headline names that stays while the board is at it: the
@@ -753,13 +772,14 @@ function useCueFacts(
     return {
       mistake: sanAt(cue.before, mistake),
       reply: sanAt(cue.key, reply),
-      share: candidates(cue.lesson, cue.before, opponentBand(cue.lesson, opponent)).find(
+      share: candidatesAgainst(opponent, cue.guides, cue.before).find(
         ({ move }) => move.uci === mistake,
       )?.share,
       person:
         person && theirs.length
           ? {
               name: person.name,
+              speed: person.speed,
               games: gamesOf(theirs, mistake),
               of: gamesIn(theirs),
             }

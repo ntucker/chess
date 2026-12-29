@@ -4,7 +4,7 @@ import { useCallback, useMemo } from 'react';
 import type { Square } from '@/board/drawing';
 import type { Drag } from '@/board/pointer';
 
-import type { Lesson, Uci } from './lesson';
+import type { Uci } from './lesson';
 import type { BoardNote } from './mistakes';
 import { samePointer } from './peek';
 import type { ScreenStore } from './screen';
@@ -31,13 +31,11 @@ export interface BoardPointing {
 export function useLessonPreview(
   [{ peek }, dispatch]: ScreenStore,
   {
-    lesson,
     view,
     top,
     stepRows,
     pending,
   }: {
-    readonly lesson: Lesson;
     readonly view: LessonView;
     readonly top: readonly Candidate[];
     readonly stepRows: readonly Candidate[];
@@ -50,8 +48,8 @@ export function useLessonPreview(
   // A playback plays in its candidate's position, wherever the pointer goes.
   const pointer = playing ? playing.from : here?.candidate;
   const previewOf = useCallback(
-    (at: Pointer) => preview(lesson, view, at, [...top, ...stepRows]),
-    [lesson, view, top, stepRows],
+    (at: Pointer) => preview(view, at, [...top, ...stepRows]),
+    [view, top, stepRows],
   );
   const previewed = useMemo(() => pointer && previewOf(pointer), [pointer, previewOf]);
   // Rows report every mouse move, and a dispatch renders the screen even when

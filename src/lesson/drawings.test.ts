@@ -13,7 +13,6 @@ import {
   ADVANCE,
   keyAfter,
   MAIN,
-  SAMPLE,
   sampleView,
   TRAP,
   TRAP_PUNISHED,
@@ -31,7 +30,7 @@ const SWITCHES: LessonSwitches = {
 
 const explore = (sans: string[], row?: string, switches = SWITCHES) => {
   const view = sampleView(sans);
-  const pointed = row === undefined ? undefined : preview(SAMPLE, view, { at: 'row', uci: row });
+  const pointed = row === undefined ? undefined : preview(view, { at: 'row', uci: row });
   return {
     view,
     shown: guidance({ picking: false, view, mode: 'explore', switches, preview: pointed }),
@@ -306,13 +305,13 @@ describe('lessonDrawings', () => {
   it('lights a mistake only a set-up counts in the danger tone, as its row is', () => {
     const view = sampleView(MAIN);
     const [{ move, to }] = view.candidates;
-    const step = { kind: 'reply', cost: 0.3, mates: false, best: false } as const;
+    const step = { kind: 'reply', among: [], cost: 0.3, mates: false, best: false } as const;
     const shown = guidance({
       picking: false,
       view,
       mode: 'explore',
       switches: SWITCHES,
-      preview: preview(SAMPLE, view, { at: 'row', uci: move.uci }),
+      preview: preview(view, { at: 'row', uci: move.uci }),
       steps: new Map([[move.uci, step]]),
     });
     const { next } = previewedCandidate(shown.preview)!;
@@ -655,7 +654,7 @@ describe('lessonDrawings', () => {
       mode: 'explore',
       switches: SWITCHES,
       engine,
-      preview: preview(SAMPLE, view, { at: 'row', uci: 'c2c3' }, top),
+      preview: preview(view, { at: 'row', uci: 'c2c3' }, top),
     });
     expect(lessonDrawings(previewed, keyAfter(...ADVANCE, 'a6', 'c3'), 'black')).toEqual([
       { kind: 'glow', square: 'c3', tone: 'engine' },
@@ -665,7 +664,7 @@ describe('lessonDrawings', () => {
   it("draws a dragged piece's candidates in the tones the list gives them", () => {
     const view = sampleView(MAIN);
     const knight = view.candidates.find(({ san }) => san === 'Nc3')!;
-    const pointed = preview(SAMPLE, view, { at: 'drag', from: 'b1', to: 'c3' });
+    const pointed = preview(view, { at: 'drag', from: 'b1', to: 'c3' });
     const shown = guidance({
       picking: false,
       view,

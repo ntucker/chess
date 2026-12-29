@@ -108,7 +108,7 @@ describe('lessonView', () => {
       expect(view(unmet, { profile: NED })).toEqual(view(unmet));
     });
 
-    it("keeps what players at their level do beside their games: the guide's count, else the one asked for", () => {
+    it("keeps what players at their level do beside their games: the guide's count until lichess's are in", () => {
       const levels = (seen: LessonView) =>
         seen.candidates.map(({ san, theirGames, atLevel }) => [san, theirGames, atLevel?.share]);
       const alone = view(MAIN);
@@ -126,10 +126,50 @@ describe('lessonView', () => {
         shares: { [uci(...MAIN, 'e5')]: 0.9, [uci(...MAIN, 'f3')]: 0.05 },
         source: { from: 'maia', rating: 1500 },
       };
-      const filled = againstPerson(alone, { lesson: SAMPLE, opponent: 1500 }, NED, { level: maia });
+      const filled = againstPerson(alone, 1500, NED, { level: maia });
       expect(levels(filled)).toEqual(
         levels(guided).map(([san, games, share]) => [san, games, share ?? 0.05]),
       );
+
+      // It replaces the guide's own estimates, so every row's come from one source.
+      const key = keyAfter(...MAIN);
+      const few = { ...SAMPLE.positions[key], games: Array(5).fill(50) };
+      const thin = withMoves(
+        { ...SAMPLE, positions: { ...SAMPLE.positions, [key]: few } },
+        key,
+        (moves) => moves.map((move) => ({ ...move, estimate: Array(5).fill(0.3) })),
+      );
+      const thinly = { ...alone, guides: [thin] };
+      expect(levels(againstPerson(thinly, 1500, NED))).toEqual([
+        ['e5', 2, 0.3],
+        ['Nc3', 1, 0.3],
+        ['f3', 1, undefined],
+        ['exd5', 0, 0.3],
+        ['Nd2', 0, 0.3],
+      ]);
+      const estimated = againstPerson(thinly, 1500, NED, {
+        level: maia,
+      });
+      expect(levels(estimated)).toEqual([
+        ['e5', 2, 0.9],
+        ['Nc3', 1, 0],
+        ['f3', 1, 0.05],
+        ['exd5', 0, 0],
+        ['Nd2', 0, 0],
+      ]);
+
+      // lichess's counts replace the guide's, so every row's come from one source.
+      const counted: LiveShares = { ...maia, source: { from: 'lichess', band: 1400 } };
+      const asked = againstPerson(alone, 1500, NED, {
+        level: counted,
+      });
+      expect(levels(asked)).toEqual([
+        ['e5', 2, 0.9],
+        ['Nc3', 1, 0],
+        ['f3', 1, 0.05],
+        ['exd5', 0, 0],
+        ['Nd2', 0, 0],
+      ]);
 
       // Past the guide, the moves common at their level are listed too.
       const line = [...ADVANCE, 'a6'];
@@ -142,7 +182,7 @@ describe('lessonView', () => {
         },
         source: { from: 'lichess', band: 1400 },
       };
-      const seen = againstPerson(view(line), { lesson: SAMPLE, opponent: 1500 }, past, { level });
+      const seen = againstPerson(view(line), 1500, past, { level });
       expect(levels(seen)).toEqual([
         ['f4', 1, 0.07],
         ['Nf3', 0, 0.5],
@@ -168,8 +208,7 @@ describe('lessonView', () => {
           guess('a4', 0.04, 0.02),
         ],
       } as const;
-      const at = { lesson: SAMPLE, opponent: 1500 } as const;
-      const seen = againstPerson(view(line), at, NED, { guessed });
+      const seen = againstPerson(view(line), 1500, NED, { guessed });
       expect(seen.candidates.map((row) => [row.san, row.share, row.atLevel])).toEqual(
         [
           ['h4', 0.5, 0.05],
@@ -184,19 +223,20 @@ describe('lessonView', () => {
       expect(seen.theirs).toMatchObject({ name: 'Ned', rated: 'about 1800' });
       expect(mainCandidate(seen.candidates)?.san).toBe('h4');
       // Their own games say more, and the learner's moves aren't theirs.
-      expect(againstPerson(view(MAIN), at, NED, { guessed })).toEqual(view(MAIN, { profile: NED }));
-      expect(againstPerson(view(ADVANCE), at, NED, { guessed })).toEqual(view(ADVANCE));
+      expect(againstPerson(view(MAIN), 1500, NED, { guessed })).toEqual(
+        view(MAIN, { profile: NED }),
+      );
+      expect(againstPerson(view(ADVANCE), 1500, NED, { guessed })).toEqual(view(ADVANCE));
     });
 
     it("keeps the guide's rows until the guesses are in", () => {
       const past = profileOf(game('white', 'd4', 'd5', 'c4'));
       const waiting = { guessed: { rating: 1500, guesses: [] } } as const;
-      const at = { lesson: SAMPLE, opponent: 1500 } as const;
-      const seen = againstPerson(view(MAIN), at, past, waiting);
+      const seen = againstPerson(view(MAIN), 1500, past, waiting);
       expect(seen.candidates).toEqual(view(MAIN).candidates);
       expect(seen.theirs).toMatchObject({ name: 'Ned', guesses: [] });
       // Past the guide too, where Stockfish's rows then show no other share either.
-      const beyond = againstPerson(view([...ADVANCE, 'a6']), at, NED, waiting);
+      const beyond = againstPerson(view([...ADVANCE, 'a6']), 1500, NED, waiting);
       expect(beyond).toMatchObject({ candidates: [], theirs: { name: 'Ned', guesses: [] } });
     });
 
@@ -210,7 +250,7 @@ describe('lessonView', () => {
         played: 0,
         expected: 0,
       }));
-      const seen = againstPerson(view(MAIN), { lesson: SAMPLE, opponent: 1500 }, past, {
+      const seen = againstPerson(view(MAIN), 1500, past, {
         guessed: { rating: 1500, guesses },
       });
       expect(seen.candidates.map(({ move }) => move.uci)).toEqual([...moves].reverse());
@@ -271,7 +311,7 @@ describe('lessonView', () => {
       // Also in the preview of the move.
       const line = uciLine('d4', 'd5', 'Bf4');
       const before = lessonView({ lesson: lesson(), line, ply: 3, opponent: 1500 });
-      const shown = preview(lesson(), before, { at: 'row', uci: 'g8f6' });
+      const shown = preview(before, { at: 'row', uci: 'g8f6' });
       expect(shown?.kind === 'candidate' && words(shown.notes)).toEqual([
         ['If 2…d5 came last', drawn.text],
       ]);
@@ -346,22 +386,7 @@ describe('lessonView', () => {
     expect(shown.key).toBe(keyAfter('e4', 'c6'));
     expect(shown.candidates.map(({ san }) => san)).toEqual(['d4']);
     expect(shown.variation.map(({ name }) => name)).toEqual(['Caro-Kann Defence']);
-    expect(shown.guideMoves.map((move) => move?.uci)).toEqual([
-      'e2e4',
-      'c7c6',
-      'd2d4',
-      'd7d5',
-      'e4e5',
-      undefined,
-    ]);
-    expect(shown.guideMoves.map((move) => move?.book ?? false)).toEqual([
-      false,
-      true,
-      false,
-      true,
-      false,
-      false,
-    ]);
+    expect(shown.guides).toEqual([SAMPLE]);
   });
 
   describe('trap', () => {
@@ -419,7 +444,7 @@ describe('preview', () => {
     from: from as never,
     to: to as never,
   });
-  const previewing = (sans: string[], pointer: Pointer) => preview(SAMPLE, view(sans), pointer);
+  const previewing = (sans: string[], pointer: Pointer) => preview(view(sans), pointer);
 
   it("previews a row's move, sliding it, with the move's notes and its position's", () => {
     const shown = previewing(MAIN, { at: 'row', uci: 'e4e5' });
@@ -458,8 +483,8 @@ describe('preview', () => {
     ]);
     const line = uciLine(...MAIN);
     const shown = lessonView({ lesson, line, ply: line.length, opponent: 1500 });
-    expect(preview(lesson, shown, drag('c1', 'd2'))).toMatchObject({ candidate: { san: 'Bd2' } });
-    expect(preview(lesson, shown, drag('b1', 'd2'))).toMatchObject({ candidate: { san: 'Nd2' } });
+    expect(preview(shown, drag('c1', 'd2'))).toMatchObject({ candidate: { san: 'Bd2' } });
+    expect(preview(shown, drag('b1', 'd2'))).toMatchObject({ candidate: { san: 'Nd2' } });
   });
 
   it("previews a castle with the king dropped on its square or on the rook's", () => {
@@ -474,11 +499,11 @@ describe('preview', () => {
     const rareView = view(MAIN, { lesson: WITH_RARE });
 
     it('previews when its piece is dragged there, and from its row', () => {
-      expect(preview(WITH_RARE, rareView, drag('h2', 'h3'))).toMatchObject({
+      expect(preview(rareView, drag('h2', 'h3'))).toMatchObject({
         candidate: { san: 'h3', rare: true },
         slide: false,
       });
-      expect(preview(WITH_RARE, rareView, { at: 'row', uci: 'h2h3' })).toMatchObject({
+      expect(preview(rareView, { at: 'row', uci: 'h2h3' })).toMatchObject({
         candidate: { san: 'h3' },
         slide: true,
       });

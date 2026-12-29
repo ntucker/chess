@@ -60,8 +60,8 @@ export function derive(lessons: readonly Lesson[]): Derived {
   return {
     index,
     shared: {
-      white: sharedGuides(lessons, index, 'white'),
-      black: sharedGuides(lessons, index, 'black'),
+      white: sharedGuides(lessons, 'white'),
+      black: sharedGuides(lessons, 'black'),
     },
   };
 }

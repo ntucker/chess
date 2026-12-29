@@ -21,7 +21,7 @@ const index = lessonIndex([SAMPLE]);
 const ADVANCE_LINE = uciLine(...ADVANCE);
 const viewAt = (line: string[], lesson = SAMPLE, profile?: ProfileGames) => {
   const at = { lesson, line, ply: line.length, opponent: 1500 } as const;
-  return profile ? againstPerson(lessonView(at), at, profile) : lessonView(at);
+  return profile ? againstPerson(lessonView(at), at.opponent, profile) : lessonView(at);
 };
 const guideListAt = (
   line: string[],
@@ -121,7 +121,7 @@ describe('guideList', () => {
     const view = viewAt(ADVANCE_LINE);
     const seen = { seen: view.candidates.map(({ next }) => positionHash(next)), passed: [] };
     const { marks } = listAt(ADVANCE_LINE, { progress: seen });
-    expect(marks).toEqual(rowMarks(SAMPLE, seen, view));
+    expect(marks).toEqual(rowMarks(SAMPLE.side, seen, view));
     expect(marks.size).toBeGreaterThan(0);
   });
 
@@ -139,7 +139,9 @@ describe('guideList', () => {
     // 3...h6 leaves the guide; 4.Nf3 there.
     const line = uciLine(...ADVANCE, 'h6');
     const nf3 = uci(...ADVANCE, 'h6', 'Nf3');
-    const steps = new Map<string, TrapStep>([[nf3, { kind: 'reply', mates: false, best: false }]]);
+    const steps = new Map<string, TrapStep>([
+      [nf3, { kind: 'reply', among: [], mates: false, best: false }],
+    ]);
     const rows = stepRows(viewAt(line).key, steps, []);
     const list = listAt(line, { steps, stepRows: rows });
     expect(list.candidates).toEqual([]);
@@ -245,7 +247,9 @@ describe('listProps', () => {
   });
 
   it("heads the opportunities' rows alone with `stepsHeading`, and lists nothing without any", () => {
-    const steps = new Map<string, TrapStep>([[NF3, { kind: 'reply', mates: false, best: false }]]);
+    const steps = new Map<string, TrapStep>([
+      [NF3, { kind: 'reply', among: [], mates: false, best: false }],
+    ]);
     const rows = stepRows(viewAt(OFF).key, steps, []);
     expect(propsAt(OFF, [], { steps, stepRows: rows })).toMatchObject({
       ...stepsHeading,

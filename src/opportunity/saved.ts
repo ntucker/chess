@@ -15,8 +15,8 @@ import { isObject, parseStoredObject } from '@/context/storage';
 import { lastStep, playMove } from '@/game/replay';
 import { cached, latest } from '@/lesson/cache';
 import { findPlays, thousandths, writeFinds } from '@/lesson/finds';
-import type { GameGuides } from '@/lesson/guides';
-import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
+import { type GameGuides, type GuideSource, isLesson } from '@/lesson/guides';
+import type { GuidePages, Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import {
   type GuideLine,
   type GuideLines,
@@ -27,10 +27,12 @@ import {
   outlineOf,
   walkedLines,
 } from '@/lesson/opportunityGuide';
-import { guideMove } from '@/lesson/select';
+import type { GuidePath } from '@/lesson/openings';
+import { guideMove, lineKeys } from '@/lesson/select';
+import type { SharedGuide } from '@/lesson/shared';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { isMaiaRating } from '@/maia/ratings';
-import { accountsOf, isPersonId, personKey } from '@/profile/person';
+import { accountsOf, choiceKey, gameNoun, isPersonChoice } from '@/profile/person';
 import { listed } from '@/words';
 
 import { findScore, rankBy } from './finder';
@@ -467,7 +469,7 @@ function isSource(value: unknown): value is ReplySource {
   if (!isObject(value)) return false;
   if (value.from === 'lichess') return (RATING_BANDS as readonly unknown[]).includes(value.band);
   if (!isMaiaRating(value.rating)) return false;
-  return value.from === 'maia' || (value.from === 'person' && isPersonId(value));
+  return value.from === 'maia' || (value.from === 'person' && isPersonChoice(value));
 }
 
 /**
@@ -482,18 +484,27 @@ function isSource(value: unknown): value is ReplySource {
  * and the finder runs for the lesson's side, so its mistakes are the other
  * side's.
  */
-export const withSavedSetups = (lesson: Lesson, saved: readonly SavedSetup[]): Lesson =>
+export const withSavedSetups = <L extends GuidePages & Pick<Lesson, 'start'>>(
+  lesson: L,
+  saved: readonly SavedSetup[],
+): L =>
   writeFinds(
     lesson,
     saved.flatMap((setup) => {
-      const { line, lines } = setup;
+      const { line } = setup;
       const key = savedKey(setup);
-      return lines.flatMap(({ uci, cost, answer }) =>
-        cost === undefined || answer === undefined || guideMove(lesson, key, uci)?.mistake
+      return answeredMistakes(setup).flatMap(({ uci, cost, answer }) =>
+        guideMove(lesson, key, uci)?.mistake
           ? []
           : [{ line, mistake: uci, replies: [answer], payoff: [], cost }],
       );
     }),
+  );
+
+/** The mistakes of `setup`'s position that were measured with an answer: those marked in a lesson. */
+const answeredMistakes = ({ lines }: SavedSetup) =>
+  lines.flatMap(({ uci, cost, answer }) =>
+    cost === undefined || answer === undefined ? [] : [{ uci, cost, answer }],
   );
 
 /** One source's saved set-ups best first (`rankBy`), by the score their three numbers multiply to (`findScore`), which nothing stores. */
@@ -567,7 +578,7 @@ export function sourceId(source: ReplySource) {
     case 'maia':
       return `maia ${source.rating}`;
     case 'person':
-      return `person ${personKey(source)} ${source.rating}`;
+      return `person ${choiceKey(source)} ${source.rating}`;
   }
 }
 
@@ -581,7 +592,7 @@ export function sourceShares(source: ReplySource) {
     const places = source.also?.length
       ? accountsOf(source).map(({ site, name }) => `${site} (${name})`)
       : [source.site];
-    return `Counted: how often ${source.name} played each move, in their own games on ${listed(places)}.`;
+    return `Counted: how often ${source.name} played each move, in their own ${gameNoun(source)}s on ${listed(places)}.`;
   }
   return `Estimates: how often players rated about ${source.rating} play each move is Maia ${source.rating}'s guess, not counted games.`;
 }
@@ -591,25 +602,93 @@ const sourceOrder = (source: ReplySource) =>
   SOURCES.indexOf(source.from) * 10_000 + (source.from === 'lichess' ? source.band : source.rating);
 const SOURCES: readonly ReplySource['from'][] = ['person', 'lichess', 'maia'];
 
-/** Each lesson with the learner's saved set-ups marked in it (`playedGuides`). */
-const marked = new WeakMap<Lesson, { input: readonly SavedSetup[]; value: Lesson }>();
+/** The positions the answered mistakes of a lesson's saved set-ups have moves for, and those they end at. */
+interface SavedPlaces {
+  readonly moves: ReadonlySet<PositionKey>;
+  readonly ends: ReadonlySet<PositionKey>;
+}
+
+/** Where the marks `withSavedSetups` writes for `saved` go. */
+const savedPlaces = (saved: readonly SavedSetup[]): SavedPlaces =>
+  cached(placesFound, saved, '', () => {
+    const moves = new Set<PositionKey>();
+    const ends = new Set<PositionKey>();
+    for (const setup of saved)
+      for (const { uci, answer } of answeredMistakes(setup)) {
+        const keys = lineKeys([...setup.line, uci, answer]);
+        ends.add(keys.pop()!);
+        for (const key of keys) moves.add(key);
+      }
+    return { moves, ends };
+  });
+const placesFound = new WeakMap<readonly SavedSetup[], Map<string, SavedPlaces>>();
 
 /**
- * `guides` as the board plays them: each lesson with the mistakes the learner's
- * saved set-ups measured (`withSavedSetups`). The lesson screen and the review
- * list its moves alike. A lesson is the same object while what the learner saved
- * in it stays, since what is worked out of a lesson is kept by lesson.
+ * `path` through the lessons `places` lists too, where the marks written into them go on past
+ * their shipped guides. Example: a set-up saved in the Boden-Kieseritzky after 1.e4 e5 2.Nf3 Nf6
+ * 3.Bc4 Nc6 4.Ng5 puts it beside the Italian there. The opening named stays.
+ */
+function throughSaved(path: GuidePath, places: ReadonlyMap<string, SavedPlaces>): GuidePath {
+  if (!places.size) return path;
+  const steps = path.steps.map((step) => {
+    if (step.picking) return step;
+    const joining = (part: 'moves' | 'ends', listed: readonly string[]) =>
+      [...places].flatMap(([id, at]) =>
+        at[part].has(step.key) && !listed.includes(id) ? [id] : [],
+      );
+    const guides = joining('moves', step.guides);
+    const ends = joining('ends', step.ends ?? []);
+    return guides.length || ends.length
+      ? {
+          ...step,
+          guides: [...step.guides, ...guides],
+          ends: [...(step.ends ?? []), ...ends],
+        }
+      : step;
+  });
+  return { ...path, steps };
+}
+
+/** Each guide with the learner's saved set-ups marked in it (`playedGuides`). */
+const marked = new WeakMap<GuideSource, { input: readonly SavedSetup[]; value: GuideSource }>();
+
+/** `guide` with the mistakes of the set-ups `saved` in it, the same object while they stay. */
+const withOwn = (guide: GuideSource, saved: readonly SavedSetup[]): GuideSource =>
+  latest(marked, guide, saved, () =>
+    isLesson(guide)
+      ? withSavedSetups(guide, saved)
+      : // Every lesson starts where a game does; the file's part leaves that out.
+        withSavedSetups({ ...guide, start: INITIAL_FEN }, saved),
+  );
+
+/**
+ * `guides` as the board plays them: each lesson loaded, and the shared file's part of each other,
+ * with the mistakes the learner's saved set-ups measured (`withSavedSetups`), and the game through
+ * it where they are (`throughSaved`). So a set-up ends its line, or carries another on, whether or
+ * not its lesson has loaded. The lesson screen and the review list its moves alike. A guide is the
+ * same object while what the learner saved in it stays, since what is worked out of a lesson is kept
+ * by lesson.
  */
 export const playedGuides = (
   guides: GameGuides,
   savedIn: (id: string) => readonly SavedSetup[],
-): GameGuides => ({
-  ...guides,
-  lessons: Object.fromEntries(
-    Object.values(guides.lessons).flatMap((lesson) => {
-      if (!lesson) return [];
-      const saved = savedIn(lesson.id);
-      return [[lesson.id, latest(marked, lesson, saved, () => withSavedSetups(lesson, saved))]];
-    }),
-  ),
-});
+): GameGuides => {
+  const lessons: Record<string, Lesson | undefined> = { ...guides.lessons };
+  const shared: Record<string, SharedGuide> = { ...guides.shared };
+  const places = new Map<string, SavedPlaces>();
+  for (const id of new Set([...Object.keys(lessons), ...Object.keys(shared)])) {
+    const saved = savedIn(id);
+    if (!saved.length) continue;
+    const guide = lessons[id] ?? shared[id];
+    const own = withOwn(guide, saved);
+    if (isLesson(own)) lessons[id] = own;
+    else shared[id] = own;
+    if (own.positions !== guide.positions) places.set(id, savedPlaces(saved));
+  }
+  return {
+    ...guides,
+    lessons,
+    shared: guides.shared && shared,
+    path: throughSaved(guides.path, places),
+  };
+};

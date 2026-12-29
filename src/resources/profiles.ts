@@ -1,14 +1,17 @@
-import { type Controller, useController, useDLE } from '@data-client/react';
-import { Endpoint, Entity, Invalidate } from '@data-client/rest';
+import { type Controller, useController, useDLE, useQuery } from '@data-client/react';
+import { Endpoint, Entity, Invalidate, Query } from '@data-client/rest';
+import { useEffect, useEffectEvent } from 'react';
 
 import { clearStorage, readStorage, storedKeys, writeStorage } from '@/context/storage';
 import { type Ask, askGames, askKey, nextAsk, withPage } from '@/profile/load';
 import {
   accountsOf,
   gamesOfAll,
+  type PersonChoice,
   type PersonGames,
   type PersonId,
   personKey,
+  playedPerson,
 } from '@/profile/person';
 import {
   GAMES_STEP,
@@ -28,6 +31,7 @@ import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
 import { forgetHabits, habitsRemoved, ProfileHabits } from './habits';
+import { KeptEntity } from './keptEntity';
 import { changingProfiles, savedProfile, savedUnder } from './savedProfile';
 import { StorageSync } from './storageSync';
 
@@ -35,7 +39,7 @@ import { StorageSync } from './storageSync';
 const OPENED = Date.now();
 
 /** An account's games on the device (src/profile/profile.ts). */
-export class Profile extends Entity implements ProfileGames {
+export class Profile extends KeptEntity implements ProfileGames {
   readonly site: ProfileId['site'] = 'lichess';
   readonly name: string = '';
   readonly games: readonly ProfileGame[] = [];
@@ -188,30 +192,38 @@ export const forgetProfile = new Endpoint(
       clearStorage(profileStorageKey(id));
       forgetHabits(id);
     });
-    return { profile: id, habits: id };
+    return { profile: id, habits: id, person: id };
   },
   {
-    schema: { profile: new Invalidate(Profile), habits: new Invalidate(ProfileHabits) },
+    schema: {
+      profile: new Invalidate(Profile),
+      habits: new Invalidate(ProfileHabits),
+      // Asked for again where the account comes back without `takeInProfile`, as by signing in.
+      person: new Invalidate(PersonProfile),
+    },
     sideEffect: true,
     name: 'forgetProfile',
+    // So that they are asked for again however long after: the store forgets that an entity was
+    // invalidated once this passes, and takes a kept answer without its entity for an empty one.
+    dataExpiryLength: Infinity,
   },
 );
 
 /**
  * Asks for `GAMES_STEP` more of `id`'s older games, up to `MOST_GAMES`, which
- * `useProfileLoading` then brings; for nothing once `id` is removed.
+ * `useProfileLoading` then brings. Where another tab took their games off the
+ * device, this one can still show them, and they load again from the newest.
  */
 export const wantMoreGames = new Endpoint(
   async (id: ProfileId) =>
     listOf(
       await update(
         id,
-        (now) =>
-          // Counted on from what was wanted where their games made room (`withoutGames`), since this tab may still show them.
-          now && {
-            ...now,
-            wanted: Math.min(Math.max(now.games.length, now.wanted) + GAMES_STEP, MOST_GAMES),
-          },
+        // Counted on from what was wanted where their games made room (`withoutGames`), since this tab may still show them.
+        (now = newProfile(id)) => ({
+          ...now,
+          wanted: Math.min(Math.max(now.games.length, now.wanted) + GAMES_STEP, MOST_GAMES),
+        }),
       ),
     ),
   { schema: [Profile], sideEffect: true, name: 'wantMoreGames' },
@@ -219,18 +231,28 @@ export const wantMoreGames = new Endpoint(
 
 /**
  * Takes in the games another tab loads, so each tab plays from all of them
- * (`StorageSync`). Of an account it removes, only the habits need to go: the
- * settings, which tabs share too, no longer name them.
+ * (`StorageSync`). An account it removes loses its habits here too, and loads
+ * no more (`stopped`). The settings, which tabs share too, no longer name it; one
+ * the learner is still signed in to stays on show here until it is asked for
+ * again (`wantMoreGames`).
  */
 export class ProfilesSync extends StorageSync {
   constructor() {
     super(PROFILES, (controller, key, removed) => {
+      const account = key.slice(PROFILES.length);
       // First, since the account may have been added again since.
-      if (removed) habitsRemoved(controller, key.slice(PROFILES.length));
-      const profile = savedUnder(key);
+      if (removed) habitsRemoved(controller, account);
+      const profile = savedUnder(key) ?? (removed ? stopped(controller, account) : undefined);
       if (profile) controller.setResponse(getProfile, idOf(profile), profile);
     });
   }
+}
+
+/** What this tab has of `account` (its `profileKey`), missing nothing: a page of it would have nowhere to be saved. */
+function stopped(ctrl: Controller, account: string): ProfileGames | undefined {
+  const [site, name] = account.split('/') as [ProfileId['site'], string];
+  const shown = ctrl.get(Profile, { site, name }, ctrl.getState());
+  return shown && { ...shown, wanted: shown.games.length, checked: Date.now() };
 }
 
 /** A page of an account's games to ask its site for. */
@@ -240,8 +262,8 @@ interface ProfilePage extends ProfileId {
 
 /**
  * A page of an account's games, from its site, saved with the others as it
- * comes. Two tabs take turns, and one whose page the other has brought by
- * then asks for nothing.
+ * comes; it answers with none where the account is no longer kept. Two tabs
+ * take turns, and one whose page the other has brought by then asks for nothing.
  */
 const loadProfilePage = new Endpoint(
   ({ ask, ...id }: ProfilePage) =>
@@ -288,8 +310,20 @@ export const takeInProfile = (ctrl: Controller, id: ProfileId) =>
 /** `id` with their games on the device; undefined until the device answers for every account of theirs. */
 export function usePerson(id: PersonId | undefined): PersonProfile | undefined {
   const person = useDLE(getPerson, id ?? null).data;
-  // An account forgotten since is gone from the list.
-  return person && person.accounts.length === accountsOf(person).length ? person : undefined;
+  return person && hasAccounts(person) ? person : undefined;
+}
+
+/** Whether every account of `person` is there: one forgotten since is gone from the list. */
+const hasAccounts = (person: PersonProfile) => person.accounts.length === accountsOf(person).length;
+
+const queryPlayed = new Query({ person: PersonProfile }, ({ person }, { speed }: PersonChoice) =>
+  person && hasAccounts(person) ? playedPerson(person, speed) : undefined,
+);
+
+/** Whom the learner plays, by the games of theirs that count (`PlayedPerson`); undefined as `usePerson` is. */
+export function usePlayedPerson(choice: PersonChoice | undefined) {
+  useDLE(getPerson, choice ?? null);
+  return useQuery(queryPlayed, ...(choice ? [choice] : [null]));
 }
 
 /**
@@ -301,13 +335,22 @@ export function useProfileLoading(profile: Profile | undefined) {
   const ctrl = useController();
   const ask = profile && nextAsk(profile, OPENED);
   const page = ask && { site: profile.site, name: profile.name, ask };
-  const { error } = useDLE(loadProfilePage, page ?? null);
+  const { data, error } = useDLE(loadProfilePage, page ?? null);
+  const load = async () => {
+    if (page) await ctrl.fetch(loadProfilePage, page).catch(() => {});
+  };
+  // An answer brings the next page with it, so one for a page still missing is from before the
+  // account was forgotten and kept again, and the store would not ask while it is fresh. By its
+  // key, as the page after it may have such an answer too.
+  const outdated = page && data && !error ? loadProfilePage.key(page) : undefined;
+  const loadAgain = useEffectEvent(load);
+  useEffect(() => {
+    if (outdated) void loadAgain();
+  }, [outdated]);
   return {
     // Not `useDLE`'s, false for a page asked for again once the person was removed and added again.
     loading: !!page && !error,
     error,
-    retry: async () => {
-      if (page) await ctrl.fetch(loadProfilePage, page).catch(() => {});
-    },
+    retry: load,
   };
 }

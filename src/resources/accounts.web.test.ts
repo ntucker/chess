@@ -9,6 +9,7 @@ import { json, scriptedFetch } from '@/resources/testing';
 import {
   AccountsSync,
   getAccounts,
+  forgetChesscomName,
   rememberChesscomName,
   saveChesscomName,
   signInLichess,
@@ -234,5 +235,16 @@ describe('chess.com name on the device', () => {
     await controller.fetch(rememberChesscomName, 'erik');
     expect(await shown()).toEqual({ lichess: undefined, chesscom: { username: 'ana' } });
     expect(saved()).toEqual({ version: 1, chesscom: { username: 'ana' } });
+  });
+
+  it('forgets the name shown, but not another that another tab has saved since', async () => {
+    const { controller, shown } = newStore();
+    await controller.fetch(getAccounts);
+    await controller.fetch(saveChesscomName, 'Erik');
+    localStorage.setItem('accounts', JSON.stringify({ version: 1, chesscom: { username: 'ana' } }));
+    await controller.fetch(forgetChesscomName, 'Erik');
+    expect(await shown()).toEqual({ lichess: undefined, chesscom: { username: 'ana' } });
+    await controller.fetch(forgetChesscomName, 'Ana');
+    expect(saved()).toEqual({ version: 1 });
   });
 });

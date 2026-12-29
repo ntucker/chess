@@ -9,7 +9,7 @@ import { keyPast } from '@/game/replay';
 import { groupBy } from '@/group';
 
 import { cached } from './cache';
-import { type Lesson, type LessonMove, noteShows, type PositionKey, type Uci } from './lesson';
+import { type GuidePages, type LessonMove, noteShows, type PositionKey, type Uci } from './lesson';
 
 /** A guide move, and the position it is played in. */
 interface PlayedIn {
@@ -29,7 +29,7 @@ export const isDrawn = (note: { readonly ideas?: readonly { readonly type: strin
  * the line played, so a note never tells of one that wasn't made.
  */
 export function playedLastElsewhere(
-  lesson: Lesson,
+  lesson: GuidePages,
   line: readonly Uci[],
   after: PositionKey,
 ): PlayedIn | undefined {
@@ -47,7 +47,7 @@ export function playedLastElsewhere(
 }
 
 /** The guide's moves with a drawn note, by the move: looked up first, since most moves of a game are no such move. */
-const drawnMoves = (lesson: Lesson): ReadonlyMap<Uci, readonly PlayedIn[]> =>
+const drawnMoves = (lesson: GuidePages): ReadonlyMap<Uci, readonly PlayedIn[]> =>
   cached(drawn, lesson, '', () =>
     groupBy(
       Object.entries(lesson.positions).flatMap(([before, { moves }]) =>
@@ -58,7 +58,7 @@ const drawnMoves = (lesson: Lesson): ReadonlyMap<Uci, readonly PlayedIn[]> =>
       ({ move }) => move.uci,
     ),
   );
-const drawn = new WeakMap<Lesson, Map<string, ReadonlyMap<Uci, readonly PlayedIn[]>>>();
+const drawn = new WeakMap<GuidePages, Map<string, ReadonlyMap<Uci, readonly PlayedIn[]>>>();
 
 /** The ranks of `key`'s board that `uci` neither leaves nor lands on, which it doesn't change. */
 function untouched(key: PositionKey, uci: Uci): string {

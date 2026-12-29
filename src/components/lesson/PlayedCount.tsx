@@ -11,10 +11,10 @@ import { type CountedShare, gameCountText, personCount, playedOnce } from '@/les
 export const PLAYED_ONCE = {
   // Short, since the count beside it says "1" and a phone's row is narrow.
   text: 'May not repeat it',
-  tip: 'Played in only one of their games, so next time they may play something else',
+  tip: 'Played in only one of the games counted, so next time they may play something else',
   /** Of a chance whose every trap rests on such a move (`Trapped.once`). */
   chanceTip:
-    'Each trap behind it rests on a move they played in only one of their games, so next time they may play something else',
+    'Each trap behind it rests on a move they played in only one of the games counted, so next time they may play something else',
 } as const;
 
 /** Said of a guessed move that a person plays more than others in positions like the one on the board. */
@@ -27,10 +27,10 @@ export const GUESSED_HABIT = {
 /** Why an opportunity is in doubt, as its mark says. */
 export const DOUBT_TIPS: Readonly<Record<Doubt, string>> = {
   restsOnce:
-    'Rests on a move they played in only one of their games, so next time they may play something else',
+    'Rests on a move they played in only one of the games counted, so next time they may play something else',
   playedOnce: PLAYED_ONCE.tip,
   passedOnce:
-    'They played something else in their only game from there, so next time they may play into this',
+    'They played something else in the only game counted from there, so next time they may play into this',
 };
 
 /** `text`, read aloud with what a move played once means. */
@@ -54,7 +54,7 @@ export function playedText(
 /** A guess as a percentage: "~36%", but "<1%", which says as much already. */
 export const guessText = (share: number) => chanceText(share).replace(/^(?!<)/, '~');
 
-/** `playedText` as a screen reader says it: "36% of games", "3 of their 9 games". */
+/** `playedText` as a screen reader says it: "36% of games", "3 of their 9 counted games". */
 export function spokenGames(played: CountedShare): string | undefined {
   const count = personCount(played);
   if (count) return gameCountText(count);

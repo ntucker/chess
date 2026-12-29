@@ -8,6 +8,7 @@
 import type { BookLabel, EngineVerdict } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
 import type { Opponent } from '@/opponent/opponent';
+import type { NamedPerson } from '@/profile/person';
 import type { Mark, MarkedPositions } from '@/progress/progress';
 
 import { type CandidateWords, candidateWords, type Leads } from './candidateWords';
@@ -72,8 +73,8 @@ export interface ListProps extends Leads {
   readonly stepRows: readonly Candidate[];
   /** Whose traps `steps` serve, where not the learner's (`trapWords`). */
   readonly trapsBy: Color | undefined;
-  /** The name of the person whose own games the steps' chances count first, if one's do (`personLesson`). */
-  readonly person: string | undefined;
+  /** The person whose own games the steps' chances count first, if one's do (`personLesson`). */
+  readonly person: NamedPerson | undefined;
   /** Whose games the shares count on rows that name no source of their own (`Candidate.sharedBy`): `shareSource`, said in a tooltip on the heading, or compact on each share. */
   readonly shareTip: string | undefined;
   /** The person whose games every share counts instead, or whose moves it guesses, where the list is theirs (`LessonView.theirs`). */
@@ -140,7 +141,7 @@ export function listProps({
     stepRows,
     trapsBy: learner === lesson.side ? undefined : lesson.side,
     person,
-    // An opened guide's replies show their shares in every kind of list.
+    // A trap's replies can show their guide's shares in every kind of list (`rowShares`).
     shareTip: shareSource(lesson, opponent),
     theirs: view.theirs,
     marks,
@@ -213,7 +214,7 @@ export function guideList({
     view,
     book,
     person,
-    marks: listMarks({ lesson, index, progress, view, picking }),
+    marks: listMarks({ side: lesson.side, index, progress, view, picking }),
   });
   return list && { ...list, played };
 }

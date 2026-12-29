@@ -4,21 +4,21 @@ import { useMemo, useState } from 'react';
 
 import type { GameOpponent, GameState } from '@/game/game';
 import { leastMet, profileOpponent } from '@/profile/opponent';
-import type { PersonGames } from '@/profile/person';
+import type { PlayedPerson } from '@/profile/person';
 import type { MarkedPositions } from '@/progress/progress';
 import { habitGuesses } from '@/resources/habits';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { type Acts, payoffReplies } from './cue';
-import { walkTraps } from './guideWalk';
+import type { GameGuides } from './guides';
 import type { Lesson } from './lesson';
 import { steering } from './marks';
 import { lessonOpponent } from './opponent';
 import { type ModeState, opponentPlays } from './practice';
 
 /**
- * Who replies on the board of `lesson` at `game`'s position: the guide first,
+ * Who replies at `game`'s position, which goes through `guides`: those first,
  * then the engine the learner chose (`lessonOpponent`); nobody where the
  * learner picks the reply (`opponentPlays`, `replies`). In a clean Practice
  * run it steers to lines not yet passed (`marks`), so runs with auto play on
@@ -28,7 +28,7 @@ import { type ModeState, opponentPlays } from './practice';
  * play: in Practice each of them in turn (`leastMet`).
  */
 export function useLessonOpponent({
-  lesson,
+  guides,
   walk,
   game,
   mode,
@@ -38,7 +38,8 @@ export function useLessonOpponent({
   replier,
   replies,
 }: {
-  readonly lesson: Lesson;
+  /** The guides the game goes through. */
+  readonly guides: GameGuides;
   /** The opened guide's walk where the game plays it, whose traps a run takes board after board. */
   readonly walk: Lesson | undefined;
   readonly game: GameState;
@@ -47,7 +48,7 @@ export function useLessonOpponent({
   readonly marks: MarkedPositions;
   readonly acts: Acts | undefined;
   /** The person who replies, where the guide's own moves aren't what the board is for. */
-  readonly replier: PersonGames | undefined;
+  readonly replier: PlayedPerson | undefined;
   /** Whether anybody may reply: not from the end of an imported game. */
   readonly replies: boolean;
 }): GameOpponent | undefined {
@@ -67,8 +68,8 @@ export function useLessonOpponent({
   const engine = gameOpponent(ctrl, opponent);
   if (replier) {
     const pick = mode.mode === 'practice' ? pickFor(replier) : undefined;
-    return profileOpponent(replier, habitGuesses(ctrl, replier), engine, pick);
+    return profileOpponent(replier, habitGuesses(ctrl, replier.whole), engine, pick);
   }
-  const traps = walk && (() => walkTraps(walk));
-  return lessonOpponent(lesson, opponent, engine, steering(lesson, marks, mode, traps) ?? payoff);
+  const steered = steering(guides.path.side, marks, mode, walk);
+  return lessonOpponent(guides, opponent, engine, steered ?? payoff);
 }

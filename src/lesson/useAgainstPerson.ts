@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 
 import { useLevelShares } from '@/lichess/useLevelShares';
-import type { PersonGames } from '@/profile/person';
+import type { PlayedPerson } from '@/profile/person';
 import { useGuesses } from '@/resources/habits';
 
 import type { Uci } from './lesson';
@@ -20,33 +20,31 @@ export function useAgainstPerson<View extends LessonView | undefined>(
   view: View,
   line: readonly Uci[],
   {
-    lesson,
     opponent,
     profile,
     listed,
   }: Pick<LessonViewInput, 'opponent'> & {
-    readonly lesson: LessonViewInput['lesson'] | undefined;
-    readonly profile: PersonGames | undefined;
+    readonly profile: PlayedPerson | undefined;
     readonly listed: boolean;
   },
 ): View | LessonView {
   const counted = useMemo(
-    () => (view && lesson && profile ? againstPerson(view, { lesson, opponent }, profile) : view),
-    [view, lesson, opponent, profile],
+    () => (view && profile ? againstPerson(view, opponent, profile) : view),
+    [view, opponent, profile],
   );
   // Asked for even where the guide counts every move of its own: Stockfish's best and the
   // opportunities' moves join the list later, and compare too.
   const level = useLevelShares(line, opponent, listed && !!counted?.theirs);
   const guessed = useGuesses(
-    profile,
+    profile?.whole,
     line,
     listed && !!counted && !counted.learnerToMove && !counted.theirs,
   );
   return useMemo(
     () =>
-      view && lesson && profile && (level || guessed)
-        ? againstPerson(view, { lesson, opponent }, profile, { level, guessed })
+      view && profile && (level || guessed)
+        ? againstPerson(view, opponent, profile, { level, guessed })
         : counted,
-    [view, lesson, opponent, profile, level, guessed, counted],
+    [view, opponent, profile, level, guessed, counted],
   );
 }

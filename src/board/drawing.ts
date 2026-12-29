@@ -92,12 +92,10 @@ export const lastMoveBadge = (
 export const engineArrow = (uci: string | undefined): Drawing[] =>
   uci ? [moveArrow(uci, 'engine')] : [];
 
+export type Arrow = Extract<Drawing, { kind: 'arrow' }>;
+
 /** An arrow for a move written in UCI, numbered `step` in a sequence. */
-export const moveArrow = (
-  uci: string,
-  tone: Tone,
-  step?: number,
-): Extract<Drawing, { kind: 'arrow' }> => ({
+export const moveArrow = (uci: string, tone: Tone, step?: number): Arrow => ({
   kind: 'arrow',
   from: uci.slice(0, 2) as Square,
   to: uci.slice(2, 4) as Square,

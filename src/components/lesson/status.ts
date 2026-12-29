@@ -1,10 +1,13 @@
+import { listed } from '@/words';
 import { type MoveQuality, percent } from '@/analysis/quality';
 import type { HeadlineProps, News } from '@/components/StatusHeadline';
 import { endingHeadline, resultVerdict, type Verdict } from '@/game/ending';
 import type { Color, GameResult } from '@/game/replay';
 import type { Acts } from '@/lesson/cue';
+import type { LeftGuides } from '@/lesson/guides';
 import { type GameCount, gameCountText, theirGamesText } from '@/lesson/share';
 import type { LessonView } from '@/lesson/view';
+import { gameNoun, type NamedPerson } from '@/profile/person';
 import { qualityLooks } from '@/theme/moveQuality';
 
 /** The name of the screen where the openings are picked. */
@@ -44,6 +47,8 @@ interface StatusInput {
   readonly lineCompleted: boolean;
   /** The title of another lesson whose line the game has just played to its end, going on in this one (`endedAt`). */
   readonly wentOnFrom?: string;
+  /** What the guides recommend where the learner has just left them for another opening. */
+  readonly left?: LeftGuides;
   /**
    * No move of the learner's comes before the board's position: the learner
    * has yet to move, and a move there starts a Practice run, so it's no
@@ -67,7 +72,7 @@ export interface CueStatus extends Pick<Acts, 'replied' | 'payoff'> {
   /** How often players in the opponent's band play the mistake there (0 to 1), where counted. */
   readonly share?: number;
   /** The person played against, where they have games from there: in how many they made the mistake. */
-  readonly person?: GameCount & { readonly name: string };
+  readonly person?: GameCount & NamedPerson;
 }
 
 /** The panel's headline, as `describeStatus` gives it. */
@@ -104,6 +109,7 @@ export function describeStatus(
     lineEnded,
     lineCompleted,
     wentOnFrom,
+    left,
     startsRun,
     practice,
     ending,
@@ -154,6 +160,10 @@ export function describeStatus(
       detail: `This position isn't in the lesson. Step back to return to the guide, or ${playOn}.`,
       pastGuide: OFF_GUIDE,
     };
+  const leftDetail = practice && left && leftText(left);
+  // Still news past the opponent's reply, which comes too soon to have read it before.
+  if (view.learnerToMove && leftDetail)
+    return { eyebrow, title: 'You left the line.', detail: leftDetail };
   if (view.learnerToMove)
     return {
       eyebrow,
@@ -174,7 +184,7 @@ export function describeStatus(
     return {
       eyebrow,
       title: practice.verdict ? `${qualityLooks[practice.verdict].name}.` : 'Checking your move…',
-      detail: reply,
+      detail: leftDetail ?? reply,
     };
   return {
     eyebrow,
@@ -184,6 +194,18 @@ export function describeStatus(
       ? 'Point at a reply to see what it aims for, then play it.'
       : 'Point at a reply to see what it aims for.',
   };
+}
+
+/**
+ * What Practice says of a move that left the guides for another opening.
+ * Example: "The Vienna Gambit plays 3.f4. This goes on in Bishop's System."
+ */
+function leftText({ recommended, goesOnIn }: LeftGuides): string {
+  const plays = recommended.map(({ titles, moves }, n) => {
+    const guides = listed(titles.map((title, i) => `${n + i ? 'the' : 'The'} ${title}`));
+    return `${guides} ${titles.length > 1 ? 'play' : 'plays'} ${listed(moves, 'or') || 'another move'}`;
+  });
+  return `${listed(plays)}. This goes on in ${goesOnIn}.`;
 }
 
 /**
@@ -237,9 +259,10 @@ const YOUR_MOVE = {
 } as const;
 
 /** How often the person played against made a cue's mistake, and that once may not be a habit. */
-function personCue({ name, games, of }: NonNullable<CueStatus['person']>) {
-  if (!games) return `${name} never made this mistake in ${theirGamesText(of)} from here.`;
-  const made = `${name} made this mistake in ${gameCountText({ games, of })} from here`;
+function personCue({ name, speed, games, of }: NonNullable<CueStatus['person']>) {
+  const noun = gameNoun({ speed });
+  if (!games) return `${name} never made this mistake in ${theirGamesText(of, noun)} from here.`;
+  const made = `${name} made this mistake in ${gameCountText({ games, of }, noun)} from here`;
   return games > 1 ? `${made}.` : `${made}, so next time they may play something else.`;
 }
 

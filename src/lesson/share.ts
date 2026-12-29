@@ -70,13 +70,15 @@ export interface GameCount {
   readonly of: number;
 }
 
-/** A person's `count` games, in words: "their 9 games", "their one game". */
-export const theirGamesText = (count: number) =>
-  count === 1 ? 'their one game' : `their ${count} games`;
+/** A person's `count` games, in words, `noun` (`gameNoun`) saying of which format: "their 9 rapid games", "their one game". Without it they may have more, so "their 9 counted games". */
+export const theirGamesText = (count: number, noun = 'counted game') =>
+  `their ${count === 1 ? 'one' : count} ${noun}${count === 1 ? '' : 's'}`;
 
-/** A count of a person's games, in words: "8 of their 9 games", "their one game", "none of their one game". */
-export const gameCountText = ({ games, of }: GameCount) =>
-  games === 1 && of === 1 ? theirGamesText(of) : `${games || 'none'} of ${theirGamesText(of)}`;
+/** A count of a person's games, in words (`theirGamesText`): "8 of their 9 games", "their one game", "none of their one game". */
+export const gameCountText = ({ games, of }: GameCount, noun?: string) =>
+  games === 1 && of === 1
+    ? theirGamesText(of, noun)
+    : `${games || 'none'} of ${theirGamesText(of, noun)}`;
 
 /** The count behind a share of one person's games; none for any other share. */
 export const personCount = ({ share, ofGames }: CountedShare): GameCount | undefined =>
@@ -86,6 +88,16 @@ export const personCount = ({ share, ofGames }: CountedShare): GameCount | undef
 
 /** Whether a person played a move in one game only, which they may not repeat. */
 export const playedOnce = (share: CountedShare) => personCount(share)?.games === 1;
+
+/** The games `band` counts of `entry`'s moves together. */
+export const listedGames = (
+  { moves }: { readonly moves: readonly (LessonMove | SetupMove)[] },
+  band: number,
+) => moves.reduce((sum, move) => sum + (moveGames(move, band) ?? 0), 0);
+
+/** The most played first, those without a share last; Array.sort is stable, so equal ones keep their order. */
+export const byShare = (a: { readonly share?: number }, b: { readonly share?: number }) =>
+  (b.share ?? -1) - (a.share ?? -1);
 
 /**
  * Each of `entry`'s moves' share in `band` (`moveShare`), by move: none
@@ -100,7 +112,7 @@ export function bandShares<M extends LessonMove | SetupMove>(
   band: number | undefined,
 ): (move: M) => BandShare {
   if (band === undefined) return () => ({});
-  const listed = entry.moves.reduce((sum, move) => sum + (moveGames(move, band) ?? 0), 0);
+  const listed = listedGames(entry, band);
   const total = positionGames(entry, band);
   const thin = !entry.byPerson && thinBy(total);
   const counted = entry.byPerson && { ofGames: total };
