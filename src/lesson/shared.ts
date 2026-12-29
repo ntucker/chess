@@ -41,8 +41,9 @@ export interface PastMove {
    * The `positionHash` of every line end a clean Practice run can reach through
    * it (`cleanEndHashes`). Left out where a clean run doesn't play the move
    * (`inCleanRun`), and where the opening is picked: the index has those past the
-   * lines that pick a lesson (`OpeningLine.lineEnds`), and any at a position
-   * where it is picked (`GuidePlaces.ends`), like the Albin's at 1.d4 d5 2.Nf3 Nf6.
+   * lines that pick a lesson (`OpeningLine.lineEnds`), and the line ends that are
+   * picking positions themselves (`GuidePlaces.ends`), like the Albin's at
+   * 1.d4 d5 2.Nf3 Nf6.
    */
   readonly lineEnds?: readonly string[];
 }
@@ -54,9 +55,10 @@ export function sharedGuides(
   side: Color,
 ): SharedGuides {
   const ofSide = lessons.filter((lesson) => lesson.side === side);
-  const picks = ofSide.flatMap(({ id }) => index[id].lines.map(({ moves }) => moves));
-  const shared = sharedPositions(lessonsHaving(ofSide), picks);
-  const picking = pickingPositions(picks);
+  const picking = pickingPositions(
+    ofSide.flatMap(({ id }) => index[id].lines.map(({ moves }) => moves)),
+  );
+  const shared = sharedPositions(lessonsHaving(ofSide), picking);
   return Object.fromEntries(
     ofSide.map((lesson) => [lesson.id, sharedGuide(lesson, shared, picking)]),
   );

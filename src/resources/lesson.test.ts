@@ -7,7 +7,7 @@ import { NAMED_MOVE } from '@/game/notation';
 import { COLORS, keyPast, keyTurn, parsePosition, positionKey } from '@/game/replay';
 import { checkLesson } from '@/lesson/check';
 import { cleanEndHashes, inCleanRun } from '@/lesson/cleanRun';
-import type { Lesson } from '@/lesson/lesson';
+import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { readShippedLesson, readShippedShared, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
 import { markedMoves, markId } from '@/lesson/mistakes';
 import { lessonIndex, meets, pickingPositions } from '@/lesson/openings';
@@ -42,6 +42,27 @@ function playedBefore(lesson: Lesson): Map<string, Set<string>> {
     }
   }
   return played;
+}
+
+/** The line ends a clean run of `lesson` reaches past a move at one of `picking` that its index entry lacks. */
+function unindexedEnds(lesson: Lesson, picking: ReadonlySet<PositionKey>): string[] {
+  const { lines, guide } = LESSON_INDEX[lesson.id as LessonId];
+  const pastLines = (key: PositionKey, uci: Uci) =>
+    lines
+      .filter(({ moves }) => lineKeys(moves).some((at, i) => at === key && moves[i] === uci))
+      .flatMap(({ lineEnds }) => lineEnds);
+  // A line can end before it picks a lesson, like the Albin's at 1.d4 d5 2.Nf3 Nf6.
+  const whilePicking = [...picking].map(positionHash).filter((hash) => guide.ends.includes(hash));
+  return [...picking].flatMap((key) => {
+    const learner = keyTurn(key) === lesson.side;
+    const moves = lesson.positions[key]?.moves.filter((move) => inCleanRun(move, learner)) ?? [];
+    return moves.flatMap(({ uci }) => {
+      const indexed = [...pastLines(key, uci), ...whilePicking];
+      return cleanEndHashes(lesson, keyPast(key, uci))
+        .filter((end) => !indexed.includes(end))
+        .map((end) => `${lesson.id} ${key} ${uci}: ${end}`);
+    });
+  });
 }
 
 describe('shipped lessons', () => {
@@ -122,30 +143,10 @@ describe('shipped lessons', () => {
     "indexes the line ends %s's shared file leaves out where the opening is picked",
     (side) => {
       const ofSide = lessons.filter((lesson) => lesson.side === side);
-      const linesOf = (id: string) => LESSON_INDEX[id as LessonId].lines;
       const picking = pickingPositions(
-        ofSide.flatMap(({ id }) => linesOf(id).map(({ moves }) => moves)),
+        ofSide.flatMap(({ id }) => LESSON_INDEX[id as LessonId].lines.map(({ moves }) => moves)),
       );
-      const pickingHashes = new Set([...picking].map(positionHash));
-      const lost = ofSide.flatMap((lesson) => {
-        const { ends } = LESSON_INDEX[lesson.id as LessonId].guide;
-        const lines = linesOf(lesson.id).map((line) => ({ ...line, keys: lineKeys(line.moves) }));
-        return [...picking].flatMap((key) =>
-          (lesson.positions[key]?.moves ?? [])
-            .filter((move) => inCleanRun(move, keyTurn(key) === side))
-            .flatMap(({ uci }) => {
-              const indexed = lines
-                .filter(({ moves, keys }) => moves.some((at, i) => at === uci && keys[i] === key))
-                .flatMap(({ lineEnds }) => lineEnds);
-              // Else the line ends before one is picked, like the Albin's at 1.d4 d5 2.Nf3 Nf6.
-              return cleanEndHashes(lesson, keyPast(key, uci))
-                .filter((end) => !indexed.includes(end))
-                .filter((end) => !(pickingHashes.has(end) && ends.includes(end)))
-                .map((end) => `${lesson.id} ${key} ${uci}: ${end}`);
-            }),
-        );
-      });
-      expect(lost).toEqual([]);
+      expect(ofSide.flatMap((lesson) => unindexedEnds(lesson, picking))).toEqual([]);
     },
   );
 

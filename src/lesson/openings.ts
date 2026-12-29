@@ -225,7 +225,7 @@ function placesOf(
   const having = lessonsHaving(lessons);
   const picking = pickingPositions(picks);
   const early = new Set(earlyPositions(lessons, picking).filter((key) => having.has(key)));
-  const table = new Set([...sharedPositions(having, picks), ...early]);
+  const table = new Set([...sharedPositions(having, picking), ...early]);
   const joins = new Map(lessons.map((lesson) => [lesson, new Map<string, string>()]));
   for (const { from, before, key, after } of guideChanges(withLineEnds(lessons, having))) {
     table.add(key);
@@ -262,14 +262,14 @@ export const pickingPositions = (picks: readonly (readonly Uci[])[]) =>
 /**
  * The positions a side's lessons share: those several of their guides have
  * moves for (`having`, from `lessonsHaving`), and those where the opening is
- * picked, by the lines `picks`.
+ * picked (`picking`, from `pickingPositions`).
  */
 export function sharedPositions(
   having: ReadonlyMap<PositionKey, readonly Lesson[]>,
-  picks: readonly (readonly Uci[])[],
+  picking: ReadonlySet<PositionKey>,
 ): ReadonlySet<PositionKey> {
   const several = [...having].filter(([, there]) => there.length > 1);
-  return new Set([...pickingPositions(picks), ...several.map(([key]) => key)]);
+  return new Set([...picking, ...several.map(([key]) => key)]);
 }
 
 /**

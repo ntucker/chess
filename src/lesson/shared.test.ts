@@ -108,6 +108,13 @@ describe('sharedGuides', () => {
     });
   });
 
+  it('gives no line ends past a move a clean run plays but goes on from to none', () => {
+    // The opponent may play the Bishop's 3...Nf6, but its 4.O-O is no book move.
+    expect(shared.bishop.past[met]).toEqual({
+      [uci(...MET, 'Nf6')]: { variation: 'bishop', lineEnds: [] },
+    });
+  });
+
   it('leaves out the line ends where the opening is picked, which the index has', () => {
     expect(shared.italian.past[keyAfter('e4', 'e5')]).toEqual({
       [uci('e4', 'e5', 'Nf3')]: { variation: 'italian' },
