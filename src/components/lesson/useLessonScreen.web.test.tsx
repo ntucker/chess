@@ -1130,6 +1130,33 @@ describe('useLessonScreen', () => {
         },
       );
 
+      it('steers Practice past the line ends passed in any lesson of its side', async () => {
+        const replies = (...sans: string[]) => ['e4', 'c6', ...sans, 'd5'];
+        const caroKann = guideLesson('caro-kann', 'black', replies('d4'), replies('Nf3'));
+        const own = { ...lessons, 'caro-kann': caroKann };
+        mockSettings.auto = true;
+        const played = async (passedIn: string) => {
+          mockProgress = withMark({}, passedIn, 'passed', keyAfter(...replies('d4')));
+          root = createRoot();
+          await act(async () =>
+            root!.render(
+              <LessonIndexContext value={lessonIndex(Object.values(own)) as LessonIndex<LessonId>}>
+                <Following start={uciLine('e4')} lessons={own} />
+              </LessonIndexContext>,
+            ),
+          );
+          await act(async () => shown().settings.onMode('practice'));
+          await dispatched({ type: 'move', uci: uci('e4', 'c6') });
+          await act(() => new Promise((done) => setTimeout(done, 600)));
+          const { moves } = shown().board.game;
+          await act(async () => root!.unmount());
+          root = undefined;
+          return moves.at(-1);
+        };
+        expect(await played('london')).toBe(uci('e4', 'c6', 'd4'));
+        expect(await played('slav')).toBe(uci('e4', 'c6', 'Nf3'));
+      });
+
       it.each(['Nf6', 'Nc6'])('passes no answer Explore showed: 2...%s', async (best) => {
         await openLine('found', best);
         for (const move of uciLine(...NF3, best).slice(1))

@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
-import type { Lesson } from '@/lesson/lesson';
+import type { Lesson, PositionKey } from '@/lesson/lesson';
 import {
   ADVANCE,
   readShippedLesson,
@@ -18,10 +18,9 @@ import {
 import { lineKeys } from '@/lesson/select';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import type { SavedSetup } from '@/opportunity/saved';
-import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { AnalysisManager, movesSearch } from '@/resources/analysis';
 import { getLessons, type LessonId } from '@/resources/lesson';
-import { getProgress } from '@/resources/progress';
+import { addMark } from '@/resources/progress';
 import { saveSetup } from '@/resources/savedSetups';
 import { giveUp, storeAnalysis } from '@/resources/analysis.fixture';
 import { game, profileOf } from '@/profile/profile.fixture';
@@ -108,12 +107,10 @@ const finalOf = (moves: readonly string[], plies: number, ...lines: Parameters<t
 const final = (plies: number, ...lines: Parameters<typeof listing>) =>
   finalOf(MOVES, plies, ...lines);
 
-/** Saves the marks `seen` in `lesson`, and none in any other. The store lists every lesson, untouched ones too. */
-const study = (lesson: string, seen: string[]) =>
+/** Marks `key` seen in `lesson`, as Explore showing it does. */
+const study = (lesson: string, key: PositionKey) =>
   act(async () => {
-    const progress = { [CARO_KANN.id]: UNTOUCHED, [lesson]: { seen, passed: [] } };
-    const listed = Object.entries(progress).map(([id, marks]) => [id, { lesson: id, ...marks }]);
-    void controllers.at(-1)!.setResponse(getProgress, Object.fromEntries(listed));
+    await controllers.at(-1)!.fetch(addMark, { lesson, mark: 'seen', key });
   });
 
 beforeEach(() => {
@@ -243,9 +240,7 @@ describe('useReview', () => {
     await render(true, moves, { lesson: CARO_KANN, opensAt: 0, guessed: true });
     expect(reviews.at(-1)!.theory?.departure).toEqual({ kind: 'left', ply: 5 });
     expect(reviews.at(-1)!.moments).not.toContain(6);
-    await study(CARO_KANN.id, []);
-    expect(reviews.at(-1)!.moments).not.toContain(6);
-    await study(CARO_KANN.id, ['1']);
+    await study(CARO_KANN.id, lineKeys(moves)[1]);
     expect(reviews.at(-1)!.moments).toContain(6);
   });
 
@@ -256,7 +251,7 @@ describe('useReview', () => {
     const rows = () => reviews.at(-1)!.guideList!.list;
     const [{ move, next }] = rows().candidates;
     expect(rows().marks.size).toBe(0);
-    await study('slav', [positionHash(next)]);
+    await study('slav', next);
     expect([...rows().marks]).toEqual([[move.uci, 'seen']]);
     expect(reviews.at(-1)!.moments).not.toContain(6);
   });

@@ -11,7 +11,8 @@ import { guideList } from '@/lesson/guideList';
 import type { LessonStretch } from '@/lesson/guides';
 import { shownRows, verdictSearch } from '@/lesson/guidance';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
-import { type GuideStretch, isPicking, sideLessons } from '@/lesson/openings';
+import { sideMarks } from '@/lesson/marks';
+import { type GuideStretch, isPicking } from '@/lesson/openings';
 import { type Candidate, opponentBand } from '@/lesson/select';
 import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
@@ -19,7 +20,7 @@ import { lessonView } from '@/lesson/view';
 import { useListShares } from '@/lichess/useListShares';
 import { playedGuides, type SavedSetup } from '@/opportunity/saved';
 import { personLesson } from '@/profile/lesson';
-import { marksOf, type SavedProgress, touched, UNTOUCHED } from '@/progress/progress';
+import { type SavedProgress, touched } from '@/progress/progress';
 import {
   analysisError,
   type AnalysisSearch,
@@ -405,10 +406,8 @@ function useGuideList({
     sources,
     withheld,
   });
-  const sideMarks = useMemo(
-    () => (lesson ? marksOf(progress, sideLessons(index, lesson.side)) : UNTOUCHED),
-    [progress, index, lesson],
-  );
+  const side = lesson?.side ?? learner;
+  const marked = useMemo(() => sideMarks(progress, index, side), [progress, index, side]);
   const { verdicts, searches } = useRowVerdicts({
     line,
     rows: view ? [...view.candidates, ...stepRows] : NO_ROWS,
@@ -428,7 +427,7 @@ function useGuideList({
             opponent,
             picking,
             switches: settings,
-            progress: sideMarks,
+            progress: marked,
             verdicts,
             played: moves[at],
             steps,
@@ -445,7 +444,7 @@ function useGuideList({
       opponent,
       picking,
       settings,
-      sideMarks,
+      marked,
       verdicts,
       moves,
       at,

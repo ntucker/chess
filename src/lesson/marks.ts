@@ -1,28 +1,41 @@
 /**
  * The progress marks on the candidate list's rows, read from those of every
- * lesson of the side together (`marksOf`, `sideLessons`), so a position marked
- * in one guide is marked in each that has it. A row is seen once Explore has
- * shown the position its move leads to. It is
- * passed once clean Practice runs have reached every guide line end that
- * counts through it (`cleanRun.ts`): a clean run plays only the learner's
+ * lesson of the side together (`sideMarks`), so a position marked in one guide
+ * is marked in each that has it. A row is seen once Explore has shown the
+ * position its move leads to. It is passed once clean Practice runs have
+ * reached every guide line end that counts through it (`cleanRun.ts`): a clean run plays only the learner's
  * book moves, so the line ends below a learner's non-book move never count,
  * and that move's own row can't be passed; nor do the ends below an
  * opponent's rare reply. The same walk steers a clean Practice run's
  * opponent to the lines still to pass (`steering`).
  */
 import type { Color } from '@/game/replay';
-import { type Mark, type MarkedPositions, positionHash } from '@/progress/progress';
+import {
+  type Mark,
+  type MarkedPositions,
+  marksOf,
+  positionHash,
+  type SavedProgress,
+} from '@/progress/progress';
 
 import { countedReplies, inCleanRun, walkClean } from './cleanRun';
 import type { BoardEnds, WalkTraps } from './guideWalk';
 import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
-import { type LessonIndex, linesThrough, type OpeningLine } from './openings';
+import { type LessonIndex, linesThrough, type OpeningLine, sideLessons } from './openings';
 import { freshReply, type ReplyChoice } from './opponent';
 import type { LessonOpportunities } from './opportunities';
 import { guideRows, type OpportunityGuide } from './opportunityGuide';
 import type { ModeState } from './practice';
 import type { Candidate } from './select';
 import type { LessonView } from './view';
+
+/**
+ * The marks of all of `side`'s lessons (`sideLessons`) together, which its rows
+ * show and Practice steers by: a mark is a fact about a position, whichever
+ * lesson earned it.
+ */
+export const sideMarks = (saved: SavedProgress, index: LessonIndex, side: Color) =>
+  marksOf(saved, sideLessons(index, side));
 
 /**
  * The mark the board's position earns now, if any: any guide position Explore
@@ -222,9 +235,11 @@ function towardTrap(
 /**
  * For each trap with a board met but not all, one set: the line ends of its
  * boards not yet met. A board is met once a line through it is passed. The
- * trap whose board was met last comes first, by the order of `passed`, which
- * keeps the order each lesson's ends were passed in. Kept per `passed` set, since the
- * opponent asks on every move and a set holds hundreds of ends.
+ * trap whose board was met last comes first, by the order of `passed`: the
+ * order they were passed in within a lesson, but one lesson after another
+ * (`sideMarks`), since nothing saved says which of two lessons' came first.
+ * Kept per `passed` set, since the opponent asks on every move and a set holds
+ * hundreds of ends.
  */
 function unmetEnds(traps: WalkTraps, passed: ReadonlySet<string>): readonly BoardEnds[] {
   let byPassed = unmetEndsFound.get(traps);
@@ -261,14 +276,14 @@ type MarkSets = Readonly<Record<Mark, ReadonlySet<string>>>;
 /**
  * `progress`'s marks as sets, since steering asks on every render: seen is
  * built once per list, and passed comes from `passedSet`, which reuses the
- * lesson's set while its passed list is unchanged.
+ * side's set while its passed list is unchanged.
  */
 const markSets = (progress: MarkedPositions, lesson: Lesson): MarkSets => ({
   seen: hashSet(progress.seen),
-  passed: passedSet(lesson, progress.passed),
+  passed: passedSet(lesson.side, progress.passed),
 });
 
-/** A saved list of hashes as a set, built once per list: saved lists never change. */
+/** A list of hashes as a set, built once per list: neither saved lists nor `sideMarks` change. */
 function hashSet(list: readonly string[]): ReadonlySet<string> {
   let set = hashSets.get(list);
   if (!set) hashSets.set(list, (set = new Set(list)));
@@ -277,21 +292,21 @@ function hashSet(list: readonly string[]): ReadonlySet<string> {
 const hashSets = new WeakMap<readonly string[], ReadonlySet<string>>();
 
 /**
- * `lesson`'s passed marks as a set, the same set as last time while they are
+ * `side`'s passed marks as a set, the same set as last time while they are
  * the same: a seen mark makes a new progress, and `cleanEnds` keeps its
- * answers per set. One per lesson, so reading one lesson's progress keeps
- * another's.
+ * answers per set. One per side, whose lessons all read the same marks
+ * (`sideMarks`).
  */
-const lastPassed = new WeakMap<
-  Lesson,
+const lastPassed = new Map<
+  Color,
   { readonly list: readonly string[]; readonly set: ReadonlySet<string> }
 >();
-function passedSet(lesson: Lesson, list: readonly string[]) {
-  const last = lastPassed.get(lesson);
+function passedSet(side: Color, list: readonly string[]) {
+  const last = lastPassed.get(side);
   // The same array is the common case (the same progress, asked again).
   if (last && (last.list === list || sameHashes(last.list, list))) return last.set;
   const set = new Set(list);
-  lastPassed.set(lesson, { list, set });
+  lastPassed.set(side, { list, set });
   return set;
 }
 

@@ -12,7 +12,7 @@ import type { PositionKey } from '@/lesson/lesson';
 /** Two facts about a position, earned independently, so neither overwrites the other. */
 export type Mark = 'seen' | 'passed';
 
-/** One lesson's progress: the `positionHash` of each position with that mark. */
+/** The progress of a lesson, or of several together (`marksOf`): the `positionHash` of each position with that mark. */
 export type MarkedPositions = Readonly<Record<Mark, readonly string[]>>;
 
 /** Every lesson's progress, by lesson id, as it is saved. */
@@ -25,7 +25,7 @@ export const UNTOUCHED: MarkedPositions = { seen: [], passed: [] };
 export const touched = (marks: MarkedPositions = UNTOUCHED) =>
   marks.seen.length > 0 || marks.passed.length > 0;
 
-/** The marks of `lessons`, by id, together: a mark is a fact about a position, whichever lesson earned it. */
+/** The marks of `lessons`, by id, together. */
 export const marksOf = (saved: SavedProgress, lessons: readonly string[]): MarkedPositions => ({
   seen: lessons.flatMap((id) => saved[id]?.seen ?? []),
   passed: lessons.flatMap((id) => saved[id]?.passed ?? []),
