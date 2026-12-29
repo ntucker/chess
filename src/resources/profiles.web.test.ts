@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from '@jest/globals';
 
 import { storageKey, storedKeys } from '@/context/storage';
-import { newProfile, profileText } from '@/profile/profile';
+import { newProfile, parseProfile, profileText } from '@/profile/profile';
 
 import { getProfile, ROOM_FOR_GAMES, wantMoreGames } from './profiles';
 
@@ -26,6 +26,7 @@ const keep = (name: string, checked: number, share: number) => {
 /** Who has their games on the device. */
 const kept = () =>
   storedKeys(PEOPLE)
+    .filter((key) => parseProfile(localStorage.getItem(key) ?? '')?.games.length)
     .map((key) => key.split('/').at(-1))
     .sort();
 
@@ -34,7 +35,7 @@ describe("the room for people's games", () => {
     keep('anna', 2, 0.4);
     keep('erik', 1, 0.4);
     await getProfile(lichess('new'));
-    expect(kept()).toEqual(['anna', 'erik', 'new']);
+    expect(kept()).toEqual(['anna', 'erik']);
   });
 
   it('is made by whoever was played longest ago, never the person being saved', async () => {
@@ -42,17 +43,25 @@ describe("the room for people's games", () => {
     keep('erik', 2, 0.4);
     keep('zoe', 1, 0.4);
     await getProfile(lichess('new'));
-    expect(kept()).toEqual(['anna', 'erik', 'new']);
+    expect(kept()).toEqual(['anna', 'erik']);
 
     keep('zoe', 1, 0.4);
     await wantMoreGames(lichess('zoe'));
-    expect(kept()).toEqual(['anna', 'new', 'zoe']);
+    expect(kept()).toEqual(['anna', 'zoe']);
+  });
+
+  it('leaves whoever made it able to load their games again', async () => {
+    keep('anna', 2, 0.6);
+    keep('erik', 1, 0.6);
+    await getProfile(lichess('new'));
+    expect(kept()).toEqual(['anna']);
+    expect(await wantMoreGames(lichess('erik'))).toEqual([newProfile(lichess('erik'))]);
   });
 
   it('is made by a save that no longer reads before anyone', async () => {
     keep('anna', 1, 0.6);
     localStorage.setItem(`${PEOPLE}lichess/old`, 'x'.repeat(ROOM_FOR_GAMES * 0.5));
     await getProfile(lichess('new'));
-    expect(kept()).toEqual(['anna', 'new']);
+    expect(kept()).toEqual(['anna']);
   });
 });

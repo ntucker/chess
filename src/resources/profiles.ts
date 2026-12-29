@@ -76,25 +76,27 @@ export const ROOM_FOR_GAMES = 4_000_000;
 
 /**
  * Saves `id`'s games as `text`, in the place of the games of whoever was
- * played longest ago when there is no room for both. Those load again when
- * that person is next played.
+ * played longest ago when there is no room for both. They stay, with no games,
+ * so theirs load again when they are next played or asked for.
  */
 function keep(id: ProfileId, text: string) {
-  const others = storedKeys(PROFILES).filter((key) => key !== keyOf(id));
-  const sizeOf = (key: string) => readStorage(key)?.length ?? 0;
-  let over = others.reduce((sum, key) => sum + sizeOf(key), text.length) - ROOM_FOR_GAMES;
+  const others = storedKeys(PROFILES)
+    .filter((key) => key !== keyOf(id))
+    .map((key) => ({ key, size: readStorage(key)?.length ?? 0 }));
+  let over = others.reduce((sum, { size }) => sum + size, text.length) - ROOM_FOR_GAMES;
   if (over > 0) {
     // Each visit checks for the newer games of whoever is played (`nextAsk`). A
     // save that no longer reads goes first; a person never checked has no games
-    // yet, so dropping them would free nothing.
+    // yet, so emptying theirs would free nothing.
     const oldestFirst = others
-      .map((key) => ({ key, checked: savedUnder(key)?.checked }))
-      .filter(({ checked }) => checked !== 0)
-      .sort((a, b) => (a.checked ?? 0) - (b.checked ?? 0));
-    for (const { key } of oldestFirst) {
+      .map((other) => ({ ...other, person: savedUnder(other.key) }))
+      .filter(({ person }) => person?.checked !== 0)
+      .sort((a, b) => (a.person?.checked ?? 0) - (b.person?.checked ?? 0));
+    for (const { key, size, person } of oldestFirst) {
       if (over <= 0) break;
-      over -= sizeOf(key);
-      clearStorage(key);
+      over -= size;
+      if (person) writeStorage(key, profileText(newProfile(person)));
+      else clearStorage(key);
     }
   }
   writeStorage(keyOf(id), text);
