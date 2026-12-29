@@ -10,7 +10,7 @@ import { mistakeLine } from '@/lesson/mistakes';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { guidePath } from '@/lesson/openings';
 import { guidePlace, guideRows } from '@/lesson/opportunityGuide';
-import { lineKeys } from '@/lesson/select';
+import { entryWithMoves, lineKeys } from '@/lesson/select';
 
 import { LESSON_INDEX } from '@/resources/lesson';
 
@@ -511,19 +511,17 @@ describe('playedGuides', () => {
       lines: [{ uci: 'h7h6', share: 0.05, cost: 0.3, answer: 'g5f7' }],
     };
     const ids = ['boden-kieseritzky', 'italian'];
-    const { played } = throughWith(saved, ids, shared);
-    // After the guides that have the position themselves.
-    expect(guidesAt(played, shared.length).at(-1)!.id).toBe(ids[0]);
     // 3...Nc6 no longer ends its line, as the set-up goes on there: 4.Ng5 does, and so does the
     // set-up's answer.
     const { played: before, ended } = throughWith(saved, ids, shared.slice(0, 6));
     expect(ended).toEqual([]);
-    const { key } = played.path.steps[6];
+    const { key } = before.path.steps[6];
     expect(goesOnIn(gameGuides(LESSON_INDEX, before.path), 5, key, ids[0])).toBe('Italian Game');
     expect(goesOnIn(before, 5, key, ids[0])).toBeUndefined();
     expect(throughWith(saved, ids, shared).ended).toEqual(['boden-kieseritzky']);
     expect(throughWith(saved, ids, [...shared, 'h6', 'Nxf7']).ended).toEqual(['boden-kieseritzky']);
-    // The same before that guide has loaded, by the Italian's order too.
+    // The guides with moves there, and the ends, before that guide has loaded and by the Italian's
+    // order too.
     const byItalian = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'Ng5'];
     for (const order of [shared, byItalian]) {
       const sans = [...order, 'h6', 'Nxf7'];
@@ -533,7 +531,14 @@ describe('playedGuides', () => {
             ? [n + 1]
             : [],
         );
-      for (const loaded of [ids, ids.slice(1)]) expect(endsAt(loaded)).toEqual([7, 9]);
+      for (const loaded of [ids, ids.slice(1)]) {
+        const { played } = throughWith(saved, ids, order, loaded);
+        const withMoves = guidesAt(played, order.length).filter((guide) =>
+          entryWithMoves(guide, played.path.steps[order.length].key),
+        );
+        expect(withMoves.map(({ id }) => id)).toEqual(ids.toReversed());
+        expect(endsAt(loaded)).toEqual([7, 9]);
+      }
     }
   });
 

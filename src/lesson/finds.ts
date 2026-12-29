@@ -137,8 +137,8 @@ export function findPlays(
  * on the lesson an earlier one wrote, leaves a learner move unbooked where
  * that earlier find booked another.
  *
- * `lesson` may be its part of the shared file (./shared.ts), which has all its moves at each
- * position the lesson has with others: a learner's move past those counts as past the line's end.
+ * `lesson` may be its part of the shared file (./shared.ts), which holds only the positions other
+ * guides have too: a learner's move from any other counts as past the line's end.
  */
 export function writeFinds<L extends GuidePages & Pick<Lesson, 'start'>>(
   lesson: L,

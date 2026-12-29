@@ -653,14 +653,13 @@ function throughSaved(path: GuidePath, places: ReadonlyMap<string, SavedPlaces>)
 const marked = new WeakMap<GuideSource, { input: readonly SavedSetup[]; value: GuideSource }>();
 
 /** `guide` with the mistakes of the set-ups `saved` in it, the same object while they stay. */
-const withOwn = <G extends GuideSource>(guide: G, saved: readonly SavedSetup[]): G =>
-  // A guide is kept with one of its own kind.
+const withOwn = (guide: GuideSource, saved: readonly SavedSetup[]): GuideSource =>
   latest(marked, guide, saved, () =>
     isLesson(guide)
       ? withSavedSetups(guide, saved)
       : // Every lesson starts where a game does; the file's part leaves that out.
         withSavedSetups({ ...guide, start: INITIAL_FEN }, saved),
-  ) as G;
+  );
 
 /**
  * `guides` as the board plays them: each lesson loaded, and the shared file's part of each other,
