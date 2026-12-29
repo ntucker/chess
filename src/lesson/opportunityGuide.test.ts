@@ -307,6 +307,17 @@ describe('opportunityGuide', () => {
     expect(inside).toMatchObject({ key: guide.key, reach: 1, trapped: fromStart!.trapped });
   });
 
+  it('has no measure on the way to a set-up that gains too little from the board', () => {
+    const band = SHIPPED.popularity!.ratingBands.indexOf(1600);
+    const games = [game('white', ...START, 'd3', 'Bd6'), game('white', ...START, 'a3')];
+    const his = personLesson(SHIPPED, games);
+    const guide = lessonGuide(his, BC5, band);
+    const measured = (...sans: string[]) => guideSetup(his, band, uciLine(...sans), guide);
+    expect(measured(...START)).toMatchObject({ reach: 0.5, reachOnce: true });
+    // Black does better at 2...Nf6 than after 4...dxc6, so the list has no row for it there.
+    expect(measured(...START.slice(0, 4))).toBeUndefined();
+  });
+
   it('measures it from the board alike whichever order of moves led there', () => {
     const games = [game('white', ...START, 'd3', 'Bd6'), game('white', ...START, 'a3')];
     const his = personLesson(SHIPPED, games);

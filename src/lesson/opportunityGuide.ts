@@ -926,8 +926,9 @@ export function guideSetup(
   board: readonly Uci[],
   { key, line }: OpportunityGuide,
 ): SetupOpportunity | undefined {
-  const setupFrom = (moves: readonly Uci[]) =>
-    lessonOpportunities(lesson, band, moves).setups.find((setup) => setup.key === key);
-  const reached = lineKeys(board).at(-1) === key;
-  return (reached ? undefined : setupFrom(board)) ?? setupFrom(line.slice(0, -1));
+  const atSetup = lineKeys(board).at(-1) === key;
+  const here = lessonOpportunities(lesson, band, board);
+  const onTheWay = !atSetup && here.ahead.traps.has(key);
+  const list = onTheWay ? here : lessonOpportunities(lesson, band, line.slice(0, -1));
+  return list.setups.find((setup) => setup.key === key);
 }
