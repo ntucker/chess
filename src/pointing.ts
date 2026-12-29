@@ -18,6 +18,10 @@ export const hovers = (pointerType: string) => pointerType === 'mouse';
  */
 export const hoversControl = (pointerType: string) => pointerType !== 'touch';
 
+/** Whether the page's main pointer is a mouse: a device with one likely has a real keyboard, so focusing a box brings up none on screen. */
+export const hasMouse = () =>
+  process.env.EXPO_OS === 'web' && window.matchMedia('(hover: hover)').matches;
+
 /**
  * Whether a focus event came from the keyboard, so pointing at what it
  * focuses: on the web, a tap or click focuses a button too, and a finger

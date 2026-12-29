@@ -268,6 +268,8 @@ export function FadingScroll({
       contentContainerStyle={[{ paddingBottom: NARROW_PX.fade }, contentStyle]}
       showsVerticalScrollIndicator={false}
       nestedScrollEnabled
+      // A tap with the keyboard up presses what it lands on.
+      keyboardShouldPersistTaps="handled"
       fadingEdgeLength={FADING_EDGE}
       {...scrollProps}
     >
@@ -300,7 +302,8 @@ export function useKeepInView() {
 /**
  * The ref and `onLayout` of a row that comes into view as it appears, then
  * stays there as `useKeepInView` keeps one: a later layout shows it again only
- * until the learner scrolls.
+ * until the learner scrolls. The way to keep it comes along, for a press or
+ * typing that shows it once more.
  */
 export function useAppearInView() {
   const keeper = use(RowKeeper);
@@ -311,7 +314,7 @@ export function useAppearInView() {
     else keep();
     appeared.current = true;
   };
-  return [row, onLayout] as const;
+  return [row, onLayout, keep] as const;
 }
 
 /**

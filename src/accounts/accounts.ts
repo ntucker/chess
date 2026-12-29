@@ -1,14 +1,15 @@
 // The learner's accounts on other sites, as the device keeps them
 // (src/resources/accounts.ts). Signing in to lichess lets the app ask
-// lichess's opening explorer, which refuses requests without a token; a
-// chess.com name, which needs no sign-in, finds the learner's chess.com games.
+// lichess's opening explorer, which refuses requests without a token, and who
+// the learner follows; a chess.com name, which needs no sign-in, finds the
+// learner's chess.com games.
 
 import { isObject, parseStoredObject } from '@/context/storage';
 
 /** A lichess account the learner signed in to. */
 export interface LichessAccount {
   readonly username: string;
-  /** The OAuth token the sign-in gave, with no scopes: enough for the explorer. */
+  /** The OAuth token the sign-in gave: with `LICHESS_SCOPES`, or none if it was given before the app asked for any. */
   readonly token: string;
 }
 

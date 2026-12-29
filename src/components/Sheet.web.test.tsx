@@ -2,12 +2,13 @@
 // (package.json) lets @reactive through Babel for it.
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { InFront } from '@/context/inFront';
 import { themes } from '@/theme/theme';
 
+import { InnerScroll } from './InnerScroll';
 import { Sheet } from './Sheet';
 
 // Its font needs Expo's asset registry, which the web preset doesn't resolve.
@@ -22,7 +23,7 @@ jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 let cleanup = () => {};
 afterEach(() => cleanup());
 
-function renderSheet(onClose: () => void) {
+function renderSheet(onClose: () => void, children: ReactNode = null) {
   const matchMedia = window.matchMedia;
   window.matchMedia = (media: string) => ({
     ...matchMedia(media),
@@ -34,7 +35,7 @@ function renderSheet(onClose: () => void) {
     root.render(
       <SilkProvider theme={themes.dark}>
         <Sheet open title="Settings" onClose={onClose}>
-          {null}
+          {children}
         </Sheet>
       </SilkProvider>,
     ),
@@ -79,6 +80,18 @@ describe('Sheet', () => {
     expect(onClose).not.toHaveBeenCalled();
     tap(veil);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('scrolls a list it holds with the rest, rather than leave it short', () => {
+    renderSheet(
+      () => {},
+      <InnerScroll accessibilityLabel="People" maxHeight={120}>
+        {null}
+      </InnerScroll>,
+    );
+    const list = getComputedStyle(document.querySelector('[aria-label="People"]')!);
+    expect(list.maxHeight).toBe('');
+    expect(list.overflowY).not.toBe('auto');
   });
 
   /** Renders the sheet into a detached root; `render` again on a screen in front or not. */
