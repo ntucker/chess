@@ -98,7 +98,8 @@ export function ProfileChoice({ onHold }: Props) {
   };
   return (
     <Stack gap="2">
-      <View style={styles.heading}>
+      {/* Only its button takes taps, not the row, which would cover the edge of what is above. */}
+      <View pointerEvents="box-none" style={styles.heading}>
         <Eyebrow style={styles.title} numberOfLines={2}>
           {joining ? `${joining.name}'s ${listed(sitesWithout(joining))} account` : 'Who you play'}
         </Eyebrow>
@@ -252,8 +253,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginVertical: touchOverlap(HEADING_HEIGHT),
-    // Only its button takes taps there, not the row, which would cover the edge of what is above.
-    pointerEvents: 'box-none',
     marginRight: iconToEdge(SEARCH_ICON),
   },
   title: { flexShrink: 1, minWidth: 0 },

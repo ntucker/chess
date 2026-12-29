@@ -151,7 +151,7 @@ function StrengthSlider({ heading: title, value, onChoose }: StrengthProps) {
           {hintText}
         </Tooltip.Trigger>
       ) : (
-        // One box, as the trigger is on the web, so what holds it puts no gap of its own inside.
+        // One box, as the trigger is on the web, or the parent's gap would fall between the two.
         <View>
           {/* A tap on the slider moves its thumb, so on native only the heading opens the tip. */}
           <Tooltip.Trigger>{heading}</Tooltip.Trigger>

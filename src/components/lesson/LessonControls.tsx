@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   toggles: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    // None between rows, on the narrowest phones: a finger's room holds them apart.
+    // No row gap: where the switches wrap (320 px, large text), a finger's room holds the rows apart.
     columnGap: 24,
     marginVertical: touchOverlap(lineHeightOf('label')),
   },
