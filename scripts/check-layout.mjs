@@ -495,7 +495,14 @@ async function checkOpponent(browser, origin) {
 /** A phone's widths for the settings sheet, where its switches come to wrap. */
 const SHEET_WIDTHS = Array.from({ length: 24 }, (_, step) => 320 + 4 * step);
 /** What takes a finger in the settings sheet, but the links in its lines of text. */
-const TAPPED = 'button, [role="button"], [role="radio"], label, [data-testid="toggle-hint"]';
+const TAPPED = [
+  'button',
+  '[role="button"]',
+  '[role="radio"]',
+  '[role="switch"]',
+  '[data-field-label]',
+  '[data-testid="toggle-hint"]',
+].join();
 
 /** Checks that no two controls of the settings sheet share room for a finger, and returns what's wrong. */
 async function checkSheetTaps(browser, origin) {

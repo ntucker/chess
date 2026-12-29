@@ -23,7 +23,7 @@ import { getAccounts } from '@/resources/accounts';
 import { takeInProfile, usePerson } from '@/resources/profiles';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { lineHeightOf } from '@/theme/theme';
-import { TOUCH_TARGET, touchTarget } from '@/theme/touch';
+import { touchTarget } from '@/theme/touch';
 import { listed } from '@/words';
 
 import { Followed } from './Followed';
@@ -193,10 +193,13 @@ export function ProfileChoice({ onHold }: Props) {
 
 const SEARCH_ICON = 18;
 /**
- * How far in from its right end its search takes a finger, also just above it:
- * what is above keeps its own controls clear of there.
+ * Keeps the controls right above it clear of its search, whose room for a finger
+ * reaches up beside them. With a mouse there is none, and this keeps nothing clear.
  */
-export const SEARCH_ROOM = (TOUCH_TARGET + SEARCH_ICON) / 2;
+export const CLEAR_OF_SEARCH = {
+  marginRight: buttonOverlap(SEARCH_ICON),
+  paddingRight: touchTarget,
+} as const;
 
 const styles = StyleSheet.create({
   heading: {

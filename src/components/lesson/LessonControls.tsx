@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
 import { Icon } from '@/components/Icon';
-import { SEARCH_ROOM } from '@/components/opponent/ProfileChoice';
+import { CLEAR_OF_SEARCH } from '@/components/opponent/ProfileChoice';
 import { iconsOnlyWidth, PillChoice } from '@/components/PillChoice';
 import { Tip } from '@/components/Tip';
 import { Toggle } from '@/components/Toggle';
@@ -139,6 +139,7 @@ const styles = StyleSheet.create({
     // No row gap: where the switches wrap (320 px, large text), a finger's room holds the rows apart.
     columnGap: 24,
     marginVertical: touchOverlap(lineHeightOf('label')),
-    paddingRight: SEARCH_ROOM,
+    // The opponent's choice is right under them (`LessonSettings`).
+    ...CLEAR_OF_SEARCH,
   },
 });
