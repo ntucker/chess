@@ -9,7 +9,8 @@ import { lessonOf, variationLine } from '@/lesson/openings';
 import { FIXTURE_INDEX, MEETING_INDEX, MEETING_LINE } from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { clearedParams, opportunityHref, opportunityName, START_PARAMS } from '@/review/address';
-import { SettingsProvider, useSettings } from '@/settings/SettingsProvider';
+import { DEFAULT_SETTINGS } from '@/settings/settings';
+import { SettingsProvider, useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 
 import { type Address, useOpeningsGame } from './useOpeningsGame';
 
@@ -22,7 +23,10 @@ jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 
 let root: Root | undefined;
 /** What the hook answered on each committed render; the latest last. */
-const renders: (ReturnType<typeof useOpeningsGame> & { readonly setting: string })[] = [];
+const renders: (ReturnType<typeof useOpeningsGame> & {
+  readonly setting: string;
+  readonly settingsDispatch: ReturnType<typeof useSettingsDispatch>;
+})[] = [];
 const latest = () => renders[renders.length - 1];
 
 /** A lesson that never finishes loading, like a slow lesson file. */
@@ -39,9 +43,10 @@ function Lesson({ side, moves }: { readonly side: Color; readonly moves: readonl
 function Page({ at, entry }: { readonly at: Address; readonly entry?: string }) {
   const answer = useOpeningsGame(at, entry);
   const setting = useSettings().side;
+  const settingsDispatch = useSettingsDispatch();
   // On commit: a render that waits for a lesson never shows.
   useLayoutEffect(() => {
-    renders.push({ ...answer, setting });
+    renders.push({ ...answer, setting, settingsDispatch });
   });
   return (
     <Suspense fallback="placeholder">
@@ -413,6 +418,24 @@ describe('useOpeningsGame', () => {
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
+  it('keeps the side of a lesson picked at the start when another tab changes the setting', async () => {
+    await show();
+    await play('e2e4', 'c7c6');
+    await push('caro-kann');
+    await act(() =>
+      latest().settingsDispatch({
+        type: 'loaded',
+        settings: { ...DEFAULT_SETTINGS, side: 'white' },
+      }),
+    );
+    expect([latest().lesson, latest().side, latest().setting]).toEqual([
+      'caro-kann',
+      'black',
+      'white',
+    ]);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
   it('adds a lesson picked after moves the start names to the history', async () => {
     // e4 picks the Caro-Kann for Black; the address's d4 picks no lesson of Black's.
     await render(undefined, undefined, '0.0', { moves: 'd2d4', side: 'black' });
@@ -492,7 +515,7 @@ describe('useOpeningsGame', () => {
     expect(mockRouter.setParams).not.toHaveBeenCalled();
     await render('italian', undefined, '0.1', at('italian'), MEETING_INDEX);
     const { opportunity: _, ...shown } = at('italian', 2);
-    expect(mockRouter.setParams.mock.calls).toEqual([
+    expect(mockRouter.setParams.mock.calls).toStrictEqual([
       [{ ...clearedParams(START_PARAMS), ...shown }],
     ]);
   });

@@ -198,11 +198,16 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   // Each history entry the page left, while the game was still at its address.
   const [left, setLeft] = useState<Partial<Record<string, Visit>>>({});
   if (entry !== synced.entry || !sameAddress(at, synced.at)) {
-    // One of the page's own sends arriving, maybe after the game has moved on or changed sides.
+    // One of the page's own sends arriving, maybe after the game has moved on.
     const arrivedAt = synced.sent.findIndex((sent) => sameAddress(sent, at));
-    // Any other lesson's address, or shared position's at `/`, sets the side.
-    const named = arrivedAt < 0 ? sideOf(index, at) : undefined;
-    if (named !== undefined && (address !== synced.at.address || at.side !== synced.at.side)) {
+    // A lesson's address, or a shared position's at `/`, sets the side,
+    // but not back from one the learner chose while the page's own send was on its way.
+    const named = sideOf(index, at);
+    if (
+      named !== undefined &&
+      (arrivedAt < 0 || named === side) &&
+      (address !== synced.at.address || at.side !== synced.at.side)
+    ) {
       setPageSide(named);
     }
     let sent: readonly Send[] = [];
