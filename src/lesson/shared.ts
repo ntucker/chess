@@ -5,11 +5,11 @@
  * every guide's moves without loading their lessons. Derived from the lesson
  * files, which stay what the importer writes and checks.
  */
-import { type Color, keyPast } from '@/game/replay';
+import { type Color, keyPast, keyTurn } from '@/game/replay';
 
-import { cleanEndHashes } from './cleanRun';
+import { cleanEndHashes, inCleanRun } from './cleanRun';
 import type { Lesson, LessonMove, LessonPosition, PositionKey, Uci, VariationId } from './lesson';
-import { type LessonIndex, lessonsHaving, sharedPositions } from './openings';
+import { type LessonIndex, lessonsHaving, pickingPositions, sharedPositions } from './openings';
 import { isDrawn } from './otherOrder';
 import { guideMoveVariation } from './select';
 
@@ -39,12 +39,11 @@ export interface PastMove {
   readonly variation: VariationId;
   /**
    * The `positionHash` of every line end a clean Practice run can reach through
-   * it (`cleanEndHashes`), whether or not a clean run plays the move itself: ask
-   * `inCleanRun` before counting its row as passed. Where the opening is picked,
-   * its row is passed by the index's instead (`OpeningLine.lineEnds`), which
-   * follow the lines that pick a lesson.
+   * it (`cleanEndHashes`). Left out where a clean run doesn't play the move
+   * (`inCleanRun`), and where the opening is picked: the index has those of the
+   * lines that pick a lesson (`OpeningLine.lineEnds`).
    */
-  readonly lineEnds: readonly string[];
+  readonly lineEnds?: readonly string[];
 }
 
 /** The shared file of `side`'s lessons among `lessons`, which `index` is the index of. */
@@ -56,11 +55,18 @@ export function sharedGuides(
   const ofSide = lessons.filter((lesson) => lesson.side === side);
   const picks = ofSide.flatMap(({ id }) => index[id].lines.map(({ moves }) => moves));
   const shared = sharedPositions(lessonsHaving(ofSide), picks);
-  return Object.fromEntries(ofSide.map((lesson) => [lesson.id, sharedGuide(lesson, shared)]));
+  const picking = pickingPositions(picks);
+  return Object.fromEntries(
+    ofSide.map((lesson) => [lesson.id, sharedGuide(lesson, shared, picking)]),
+  );
 }
 
-/** What `lesson` says of the positions `shared`, in the order of its file. */
-function sharedGuide(lesson: Lesson, shared: ReadonlySet<PositionKey>): SharedGuide {
+/** What `lesson` says of the positions `shared`, `picking` among them, in the order of its file. */
+function sharedGuide(
+  lesson: Lesson,
+  shared: ReadonlySet<PositionKey>,
+  picking: ReadonlySet<PositionKey>,
+): SharedGuide {
   const entries = Object.entries(lesson.positions);
   const here = entries.filter(([key]) => shared.has(key));
   const leadIns = entries.flatMap(([key, { moves }]) => {
@@ -75,22 +81,26 @@ function sharedGuide(lesson: Lesson, shared: ReadonlySet<PositionKey>): SharedGu
     variations,
     ...(popularity && { popularity }),
     positions: Object.fromEntries(here),
-    past: Object.fromEntries(here.map(([key, entry]) => [key, pastMoves(lesson, key, entry)])),
+    past: Object.fromEntries(
+      here.map(([key, entry]) => [key, pastMoves(lesson, key, entry, picking.has(key))]),
+    ),
     leadIns: Object.fromEntries(leadIns),
   };
 }
 
-/** `SharedGuide.past` at `key`, where `lesson` has `entry`. */
-const pastMoves = (lesson: Lesson, key: PositionKey, entry: LessonPosition) =>
-  Object.fromEntries(
-    entry.moves.map(({ uci }): [Uci, PastMove] => {
-      const next = keyPast(key, uci);
+/** `SharedGuide.past` at `key`, where `lesson` has `entry` and `picking` says whether the opening is picked. */
+function pastMoves(lesson: Lesson, key: PositionKey, entry: LessonPosition, picking: boolean) {
+  const learner = keyTurn(key) === lesson.side;
+  return Object.fromEntries(
+    entry.moves.map((move): [Uci, PastMove] => {
+      const next = keyPast(key, move.uci);
       return [
-        uci,
+        move.uci,
         {
           variation: guideMoveVariation(lesson, entry, next),
-          lineEnds: cleanEndHashes(lesson, next),
+          ...(!picking && inCleanRun(move, learner) && { lineEnds: cleanEndHashes(lesson, next) }),
         },
       ];
     }),
   );
+}

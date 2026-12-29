@@ -29,7 +29,13 @@ describe('sharedGuides', () => {
   const MET = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'];
   const italian = noted(
     withVariation(
-      guideLesson('italian', 'white', [...MET, 'Bc5', 'c3', 'Nf6', 'd3'], [...MET, 'Nf6', 'd3']),
+      guideLesson(
+        'italian',
+        'white',
+        [...MET, 'Bc5', 'c3', 'd6', 'd4'],
+        [...MET, 'Bc5', 'c3', 'Nf6', 'd3'],
+        [...MET, 'Nf6', 'd3'],
+      ),
       'two-knights',
       'Two Knights Defense',
       [...MET, 'Nf6'],
@@ -37,8 +43,13 @@ describe('sharedGuides', () => {
     TOLD,
     MET,
   );
+  // Its 4.O-O is no book move.
   const bishop = noted(
-    guideLesson('bishop', 'white', ['e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Be7', 'O-O']),
+    withMoves(
+      guideLesson('bishop', 'white', ['e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Nf6', 'O-O']),
+      keyAfter(...MET, 'Nf6'),
+      (moves) => moves.map(({ uci }) => ({ uci })),
+    ),
     DRAWN,
     ['e4', 'e5'],
     ['e4', 'e5', 'Bc4', 'Nc6'],
@@ -48,6 +59,7 @@ describe('sharedGuides', () => {
   const lessons = [italian, bishop, caro];
   const shared = sharedGuides(lessons, lessonIndex(lessons), 'white');
   const met = keyAfter(...MET);
+  const past = keyAfter(...MET, 'Nf6');
   const end = (...sans: string[]) => positionHash(keyAfter(...MET, ...sans));
 
   it("holds each guide's entry where several have moves or the opening is picked, as in its lesson", () => {
@@ -56,7 +68,7 @@ describe('sharedGuides', () => {
     for (const { id, positions, variations, popularity } of [italian, bishop]) {
       expect(shared[id]).toMatchObject({ variations, popularity });
       expect(shared[id].positions).toEqual(
-        Object.fromEntries([...picking, met].map((key) => [key, positions[key]])),
+        Object.fromEntries([...picking, met, past].map((key) => [key, positions[key]])),
       );
     }
   });
@@ -79,17 +91,27 @@ describe('sharedGuides', () => {
   });
 
   it('says what is past each move there: its variation and the line ends a clean run reaches', () => {
+    // In order of hash, so the file changes only where one does.
+    const ends = [end('Bc5', 'c3', 'Nf6', 'd3'), end('Bc5', 'c3', 'd6', 'd4')].sort();
     expect(shared.italian.past[met]).toEqual({
-      [uci(...MET, 'Bc5')]: { variation: 'italian', lineEnds: [end('Bc5', 'c3', 'Nf6', 'd3')] },
+      [uci(...MET, 'Bc5')]: { variation: 'italian', lineEnds: ends },
       [uci(...MET, 'Nf6')]: { variation: 'two-knights', lineEnds: [end('Nf6', 'd3')] },
     });
   });
 
-  it('lists several line ends in order of hash, so the file changes only where one does', () => {
-    const ends = [end('Bc5', 'c3', 'Nf6', 'd3'), end('Nf6', 'd3')];
-    expect(shared.italian.past[keyAfter('e4', 'e5')][uci('e4', 'e5', 'Nf3')].lineEnds).toEqual(
-      ends.sort(),
-    );
+  it('leaves out the line ends past a move no clean run plays', () => {
+    expect(shared.italian.past[past]).toEqual({
+      [uci(...MET, 'Nf6', 'd3')]: { variation: 'two-knights', lineEnds: [end('Nf6', 'd3')] },
+    });
+    expect(shared.bishop.past[past]).toEqual({
+      [uci(...MET, 'Nf6', 'O-O')]: { variation: 'bishop' },
+    });
+  });
+
+  it('leaves out the line ends where the opening is picked, which the index has', () => {
+    expect(shared.italian.past[keyAfter('e4', 'e5')]).toEqual({
+      [uci('e4', 'e5', 'Nf3')]: { variation: 'italian' },
+    });
   });
 
   it('keeps the moves with a drawn note into one of them from a position only that guide has', () => {

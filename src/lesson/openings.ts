@@ -256,7 +256,7 @@ function placesOf(
 }
 
 /** The positions where the opening is picked: those on the lines that pick a lesson (`picks`), before their last move. */
-const pickingPositions = (picks: readonly (readonly Uci[])[]) =>
+export const pickingPositions = (picks: readonly (readonly Uci[])[]) =>
   new Set(picks.flatMap((line) => lineKeys(line).slice(0, -1)));
 
 /**
