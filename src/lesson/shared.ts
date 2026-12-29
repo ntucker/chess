@@ -102,8 +102,9 @@ function around(lesson: Lesson, here: Positions): Positions {
 }
 
 /**
- * `lesson`'s moves at `key` as what comes next, each without its risk and notes. A mistake keeps its
- * counts, without which the line would end there (`lineGoesOn`); the others drop theirs.
+ * `lesson`'s moves at `key` as what comes next, each without its risk (`LessonMove.risk`), notes and
+ * counts. Only a marked mistake keeps its counts, without which the line could end there
+ * (`lineGoesOn`).
  */
 const bareMoves = (lesson: Lesson, key: PositionKey): LessonMove[] =>
   withLines(lesson, key, lesson.positions[key].moves).map(

@@ -138,7 +138,8 @@ export function findPlays(
  * that earlier find booked another.
  *
  * `lesson` may be its part of the shared file (./shared.ts), which holds only the positions other
- * guides have too: a learner's move from any other counts as past the line's end.
+ * guides have too and those around them: a learner's move from any other counts as past the line's
+ * end.
  */
 export function writeFinds<L extends GuidePages & Pick<Lesson, 'start'>>(
   lesson: L,
