@@ -153,20 +153,22 @@ function guidesIn(guides: GameGuides, step: PathStep): readonly GuideSource[] {
 const sourceOf = ({ lessons, shared }: GameGuides, id: string): GuideSource | undefined =>
   lessons[id] ?? shared?.[id];
 
+/** What the guides say at each position of the game with the board after `ply` moves (`movedFrom`). */
+export const guidesAlong = (guides: GameGuides, ply: number): readonly (readonly GuideSource[])[] =>
+  guides.path.steps.map((_, n) => movedFrom(guides, ply, n));
+
 /**
- * `guidesAt` for each position of the game with the board after `ply` moves. Where an opening was
- * picked on the way there, the guides the game then got to, which have the moves that led to them,
- * and for the move that got there, also those whose line it ends.
+ * What the guides say at the position after `n` moves, and of the move played there, with the board
+ * after `ply`: `guidesAt`, or where an opening was picked on the way to the board, the guides the
+ * game then got to, which have the moves that led to them. For the move that got there, also those
+ * whose line it ends.
  */
-export function guidesAlong(guides: GameGuides, ply: number): readonly (readonly GuideSource[])[] {
-  const { steps } = guides.path;
-  if (steps[ply].picking) return steps.map((step) => guidesIn(guides, step));
-  return steps.map((step, n) => {
-    const picked = pickedFrom(guides.path, n);
-    if (picked === undefined) return guidesIn(guides, step);
-    const into = guidesIn(guides, steps[picked]);
-    return picked === n + 1 ? [...into, ...endingWith(guides, picked)] : into;
-  });
+function movedFrom(guides: GameGuides, ply: number, n: number): readonly GuideSource[] {
+  const { path } = guides;
+  const picked = path.steps[ply].picking ? undefined : pickedFrom(path, n);
+  if (picked === undefined) return guidesAt(guides, n);
+  const into = guidesAt(guides, picked);
+  return picked === n + 1 ? [...into, ...endingWith(guides, picked)] : into;
 }
 
 /**
@@ -363,8 +365,7 @@ export function creditsAt(guides: GameGuides, ply: number): readonly LessonSourc
   const { key, picking, guides: here } = path.steps[ply];
   const from = path.steps[ply - 1];
   // Those with a note on the last move, though their own line ends here.
-  const movers = from ? guidesAlong(guides, ply)[ply - 1] : [];
-  const noting = movers.filter((guide) =>
+  const noting = (from ? movedFrom(guides, ply, ply - 1) : []).filter((guide) =>
     movesInto(guide, from.key, key).some(({ notes }) => notes?.length),
   );
   const through = path.steps.slice(0, ply).flatMap(({ opening }) => opening ?? []);
