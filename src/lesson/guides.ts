@@ -79,10 +79,9 @@ export function withLessons(guides: GameGuides, more: readonly Lesson[]): GameGu
  * is `named`, and at each position that of the opening the game is in. Where
  * several guides have moves, the side's shared file says what the others do;
  * where one has, its lesson loads too, though the game is in another that ends
- * there. A guide that only ends there loads nothing of its own: the shared file says whether
- * its line got there. Where the
- * opening is picked needs nothing, and a position the table of guides doesn't
- * list only the lesson the game is in.
+ * there. A guide that only ends there loads nothing of its own: the shared file
+ * says whether its line got there. A position where the opening is picked needs
+ * nothing, and one the table of guides doesn't list only the lesson the game is in.
  */
 export function neededGuides<Id extends string>({
   steps,
@@ -307,7 +306,7 @@ export function leftGuidesAt(
     .slice(ply, ply + 2)
     .flatMap(({ key }, n) => guidesAt(guides, ply + n).map((guide) => nextMoves(guide, key).moves));
   const held = plays.some(({ ucis }) => ucis.some((uci) => toFind.some((next) => next.has(uci))));
-  const titles = (guides: typeof plays) => guides.map(({ title }) => title);
+  const titles = (alike: typeof plays) => alike.map(({ title }) => title);
   if (held) return { recommended: [{ titles: titles(plays), moves: [] }], goesOnIn: into };
   const recommended = [...groupBy(plays, ({ ucis }) => ucis.join()).values()].map((alike) => ({
     titles: titles(alike),
