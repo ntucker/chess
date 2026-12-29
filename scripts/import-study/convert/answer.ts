@@ -1,7 +1,8 @@
 /**
  * What the model answers for each comment: the lesson's ideas as the model
  * writes them, with moves in SAN rather than UCI (the converter replays them),
- * and `SCHEMA`, the JSON Schema its answer must match.
+ * and what an answer must look like, in a reply and in an answers file
+ * (`answerShape`).
  */
 import type { Color, SquareName } from 'chessops/types';
 
@@ -11,6 +12,9 @@ import {
   IMBALANCE_KINDS,
   RELATIONS,
   SQUARE_FEATURES,
+  type AiEffort,
+  type AiModel,
+  type AiWriter,
   type Evaluation,
   type ImbalanceKind,
   type Relation,
@@ -18,10 +22,19 @@ import {
   type StructureFeature,
 } from '@/lesson/lesson';
 
+import { fits, type Schema } from './schema';
+
 export interface Answer {
   readonly id: string;
+  /** Who wrote it, where the asking step has its own writers (`Step.writers` in ./ask.ts); else the model asked. */
+  readonly model?: AiModel;
+  readonly effort?: AiEffort;
   readonly notes: readonly AnswerNote[];
 }
+
+/** Who wrote `answer`, which `asked` was asked for. */
+export const writerOf = ({ model, effort }: Answer, asked: AiModel): AiWriter =>
+  model ? { model, effort } : { model: asked };
 
 const NOTE_ABOUT = ['move', 'before', 'trap'] as const;
 export type NoteAbout = (typeof NOTE_ABOUT)[number];
@@ -79,25 +92,25 @@ export type AnswerFeature =
 
 // ---------------------------------------------------------------- schema
 
-const strings = (pattern?: string) => ({
+const strings = (pattern?: string): Schema => ({
   type: 'array',
   items: { type: 'string', ...(pattern && { pattern }) },
 });
 const squares = strings('^[a-h][1-8]$');
 const files = strings('^[a-h]$');
-const side = { enum: ['white', 'black'] };
+const side: Schema = { enum: ['white', 'black'] };
 const evaluation = { enum: EVALUATIONS };
 
 /** An object schema whose properties are all required except `optional`. */
-const object = (properties: Record<string, unknown>, optional: readonly string[] = []) => ({
+const object = (properties: Record<string, Schema>, optional: readonly string[] = []): Schema => ({
   type: 'object',
   properties,
   required: Object.keys(properties).filter((key) => !optional.includes(key)),
   additionalProperties: false,
 });
-const kind = (name: string) => ({ const: name });
+const kind = (name: string): Schema => ({ const: name });
 
-const feature = {
+const feature: Schema = {
   anyOf: [
     object({ kind: { enum: SQUARE_FEATURES }, squares }),
     object({ kind: { enum: FILE_FEATURES }, files }),
@@ -105,7 +118,7 @@ const feature = {
   ],
 };
 
-const idea = {
+const idea: Schema = {
   anyOf: [
     object({
       type: kind('purpose'),
@@ -150,42 +163,72 @@ const idea = {
   ],
 };
 
-/**
- * The JSON Schema of an answer whose items each have an id, notes and the
- * string fields `named` (a set-up's `name`, say).
- */
-export const answersSchema = (named: readonly string[] = []) =>
+/** Which answers a step asks for: notes `about` any of those, and the string fields `named` (a set-up's `name`, say). */
+interface AnswerKind<N extends string = never> {
+  readonly about?: readonly NoteAbout[];
+  readonly named?: readonly N[];
+}
+
+/** The JSON Schema of the answer for one item: its id, its `named` fields and its notes. */
+export const answerSchema = ({ about = NOTE_ABOUT, named = [] }: AnswerKind<string> = {}) =>
   object({
-    comments: {
+    id: { type: 'string' },
+    ...Object.fromEntries(named.map((field) => [field, { type: 'string' } as const])),
+    notes: {
       type: 'array',
       items: object({
-        id: { type: 'string' },
-        ...Object.fromEntries(named.map((field) => [field, { type: 'string' }])),
-        notes: {
-          type: 'array',
-          items: object({
-            about: { enum: NOTE_ABOUT },
-            text: { type: 'string' },
-            ideas: { type: 'array', items: idea },
-          }),
-        },
+        about: { enum: about },
+        text: { type: 'string' },
+        ideas: { type: 'array', items: idea },
       }),
     },
   });
 
-export const SCHEMA = answersSchema();
+/** What a step's answers must look like, wherever one is read. */
+export interface AnswerShape<A extends Answer = Answer> {
+  /** The JSON Schema of a whole reply: an answer for each item asked about. */
+  readonly reply: Schema;
+  /**
+   * The answers in a reply's `output` that fit the schema in full. Not every
+   * command line holds its model to it, and a stored answer that breaks it
+   * would break every later run.
+   */
+  readonly inReply: (output: unknown) => A[];
+  /**
+   * Whether an answers file's `row` has an answer's outline: less than the
+   * schema asks, so an answer stored under an earlier schema still answers.
+   * Its ideas are checked one by one later, and it may name its writer, which
+   * the schema has no field for.
+   */
+  readonly stored: (row: unknown) => row is A;
+}
 
-/** `value` if it has the shape of one comment's answer (the schema's details are checked idea by idea later). */
-export function asAnswer(value: unknown): Answer | undefined {
-  const answer = value as Answer | null;
-  const ok =
-    typeof answer?.id === 'string' &&
-    Array.isArray(answer.notes) &&
-    answer.notes.every(
-      (note) =>
-        NOTE_ABOUT.includes(note?.about) &&
-        typeof note.text === 'string' &&
-        Array.isArray(note.ideas),
-    );
-  return ok ? answer : undefined;
+/** The shape of the answers of one kind. */
+export function answerShape<N extends string = never>(
+  kind: AnswerKind<N> = {},
+): AnswerShape<Answer & Readonly<Record<N, string>>> {
+  type Named = Answer & Readonly<Record<N, string>>;
+  const schema = answerSchema(kind);
+  const { named = [] } = kind;
+  return {
+    reply: object({ comments: { type: 'array', items: schema } }),
+    inReply(output) {
+      const { comments = [] } = (output ?? {}) as { comments?: unknown[] };
+      return comments.filter((each): each is Named => fits(schema, each));
+    },
+    stored: (row): row is Named => {
+      const answer = row as Named | null;
+      return (
+        typeof answer?.id === 'string' &&
+        named.every((field) => typeof answer[field] === 'string') &&
+        Array.isArray(answer.notes) &&
+        answer.notes.every(
+          (note) =>
+            NOTE_ABOUT.includes(note?.about) &&
+            typeof note.text === 'string' &&
+            Array.isArray(note.ideas),
+        )
+      );
+    },
+  };
 }

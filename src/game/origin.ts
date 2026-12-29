@@ -27,6 +27,10 @@ export function sideOf(players: Players, ...names: (string | undefined)[]): Colo
   return 'white';
 }
 
+/** A rating as PGN writes one (`1850`) as a number, when it is one. */
+export const parseRating = (text?: string) =>
+  text && /^[1-9]\d{0,3}$/.test(text) ? Number(text) : undefined;
+
 /** How a game played elsewhere ended, as PGN writes it: White won, Black won, or a draw. */
 export type PgnResult = '1-0' | '0-1' | '1/2-1/2';
 
@@ -49,6 +53,17 @@ const SITES: readonly (readonly [domain: string, site: GameSite])[] = [
   ['lichess.org', 'lichess'],
   ['chess.com', 'chess.com'],
 ];
+
+/** Where a game played elsewhere came from: who played it, and its page there. */
+export interface GameOrigin {
+  readonly players?: Players;
+  /** Each side's rating then, on the site it was played on. */
+  readonly ratings?: BySide<number>;
+  /** Its page's address (`gameLink`). */
+  readonly from?: string;
+  /** How it ended there: a resignation, a timeout or an agreed draw leaves no sign on the board. */
+  readonly result?: PgnResult;
+}
 
 /** `url` as a link to a game's page on lichess or chess.com, over https; nothing for any other address. */
 export function gameLink(url = ''): GameLinkTarget | undefined {
@@ -106,6 +121,10 @@ export function chesscomGamePage(text: string): ChesscomGameId | undefined {
 /** A chess.com game page's path: `/game/live/{id}`, `/live/game/{id}`, either under `/analysis`. */
 const CHESSCOM_GAME_PATH =
   /^(?:\/analysis)?\/(?:game\/(live|daily)|(live|daily)\/game)\/(\d+)\/?$/i;
+
+/** Whether a chess.com page is of a game against its computer players: `/game/computer/{id}`, or that under `/analysis`. */
+export const chesscomComputerPage = (text: string) =>
+  /^(?:\/analysis)?\/game\/computer\//i.test(pageOn(text, 'chess.com')?.pathname ?? '');
 
 /** `text` as an address on `site`, copied with or without its `https://`. */
 function pageOn(text: string, site: GameSite) {

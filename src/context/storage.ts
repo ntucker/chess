@@ -65,6 +65,17 @@ export function clearStorage(key: string) {
   }
 }
 
+/** The keys on the device that start with `prefix`. */
+export function storedKeys(prefix: string): string[] {
+  try {
+    const storage = globalThis.localStorage;
+    const keys = Array.from({ length: storage?.length ?? 0 }, (_, at) => storage.key(at) ?? '');
+    return keys.filter((key) => key.startsWith(prefix));
+  } catch {
+    return [];
+  }
+}
+
 /** Saves `text` under `key`, for this visit only when storage is blocked. */
 export function writeStorage(key: string, text: string) {
   try {

@@ -49,10 +49,9 @@ export interface BookMove extends BoardFields {
 
 /**
  * What an answer for `item` is stored by: the move, what the guide says around
- * it (so the model is asked again when that changes, and its note keeps
- * agreeing with the guide), and on a retry what was refused. Not Stockfish's
- * numbers, which differ between machines, so `--no-model` finds the same
- * answers anywhere. The guards still read this machine's Stockfish reply
+ * it (so an answer is judged again when that changes: `stillExplains`), and on
+ * a retry what was refused. Not Stockfish's numbers, which differ between
+ * machines, so an import finds the same answers anywhere. The guards still read this machine's Stockfish reply
  * (./notes.ts), as the book filling before them does.
  */
 export const itemKey = ({

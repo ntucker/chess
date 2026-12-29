@@ -192,6 +192,13 @@ export function shownReview<Guide extends LessonStretch>({
     current,
     /** The moves to the position the board shows: the game's to `ply`, at a moment its retry's, or the side line's. */
     shownLine,
+    /**
+     * The line "Play on from here" starts from: to the position the board shows. None at the
+     * game's start, on a retry, whose move is still to find, or where the game is over.
+     */
+    playOnFrom: retrying || current.result || !shownLine.length ? undefined : shownLine,
+    /** The line Explore opens the board after: to the position shown. None on a retry, whose answer that board lists. */
+    exploreFrom: retrying ? undefined : shownLine,
     /** What each side is up and has taken by the position the board shows (`captures`). */
     captures: captures(shownPlies, shownAt),
     /** The position the move card's moves are played from, which a row pointed at previews a move on, and `instead` plays them on. */

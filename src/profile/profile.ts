@@ -5,9 +5,19 @@
  * through `opponent.ts`.
  */
 import { isObject, oneOf, parseStoredObject } from '@/context/storage';
-import { GAME_SITES, type GameSite, type PgnResult, pgnResult } from '@/game/origin';
+import {
+  chesscomComputerPage,
+  GAME_SITES,
+  gameLink,
+  type GameLinkTarget,
+  type GameOrigin,
+  type GameSite,
+  type PgnResult,
+  pgnResult,
+} from '@/game/origin';
 import { type Color, COLORS, moverAt } from '@/game/replay';
 import type { Speed } from '@/import/game';
+import { USERNAME } from '@/import/input';
 import type { Uci } from '@/lesson/lesson';
 import { describeOpponent, type Opponent, opponentEngine, OPPONENTS } from '@/opponent/opponent';
 
@@ -16,6 +26,30 @@ export interface ProfileId {
   readonly site: GameSite;
   readonly name: string;
 }
+
+/** A player met in a game or a list of them, and how strong they are there, when it says. */
+export interface MetPlayer {
+  readonly id: ProfileId;
+  readonly rating: number | undefined;
+}
+
+/** The player who had `side` in a game played elsewhere: none where its site isn't known, or nobody there has that name. */
+export function playerOf(
+  { players, ratings, from }: GameOrigin,
+  side: Color,
+): MetPlayer | undefined {
+  const name = players?.[side];
+  const link = gameLink(from);
+  if (!link || !name || !USERNAME.test(name) || isNobody(link, name)) return undefined;
+  return { id: { site: link.site, name }, rating: ratings?.[side] };
+}
+
+/**
+ * Whether `name`, which reads like an account's, is nobody's: what lichess
+ * calls whoever played without one, or a chess.com computer player.
+ */
+const isNobody = ({ site, url }: GameLinkTarget, name: string) =>
+  site === 'lichess' ? name.toLowerCase() === 'anonymous' : chesscomComputerPage(url);
 
 /** One of their games, as far as the app reads it. */
 export interface ProfileGame {
