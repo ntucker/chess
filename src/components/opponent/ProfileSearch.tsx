@@ -20,6 +20,8 @@ import { SiteRow } from './SiteRow';
 interface Props {
   /** The sites asked for the name. */
   readonly sites: readonly GameSite[];
+  /** What the empty box asks for. */
+  readonly placeholder?: string;
   /** The box's name, for screen readers. */
   readonly label: string;
   /** A name the box starts with. */
@@ -42,6 +44,7 @@ interface Props {
  */
 export function ProfileSearch({
   sites,
+  placeholder = `Their ${listed(sites, 'or')} name`,
   label,
   initial = '',
   pick,
@@ -65,7 +68,7 @@ export function ProfileSearch({
           value={typed}
           onChangeText={type}
           invalid={settled && !partOfUsername(typed)}
-          placeholder={`Their ${listed(sites, 'or')} name`}
+          placeholder={placeholder}
           accessibilityLabel={label}
         />
       </View>

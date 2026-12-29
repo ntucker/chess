@@ -8,7 +8,7 @@ import { NED } from '@/profile/profile.fixture';
 
 import type { EngineVerdict } from '@/analysis/quality';
 import { NO_CHANGE } from '@/evaluation/evaluation';
-import { isCountedMistake, type TrapStep } from '@/lesson/opportunityGuide';
+import { isCountedMistake, type SharedReply, type TrapStep } from '@/lesson/opportunityGuide';
 import type { Candidate } from '@/lesson/select';
 import type { TrapChance, TrapOdds } from '@/lesson/trapOdds';
 import type { NamedPerson } from '@/profile/person';
@@ -54,6 +54,26 @@ const COMMON = candidate('g1f3', 'Nf3');
 const RARE = candidate('h2h4', 'h4', true);
 /** Where a step that leads on heads: any position, since these tests don't read it. */
 const SET_UP = 'set-up';
+/** Steps with each move as a trap's reply, as its guide has it. */
+const replySteps = (
+  ...replies: (readonly [
+    Candidate,
+    Partial<Extract<TrapStep, { kind: 'reply' }>> & Omit<SharedReply, 'move'>,
+  ])[]
+) => {
+  const among = replies.map(([{ move, san }, { share, ofGames, sharedBy }]) => ({
+    move: { uci: move.uci, san, ply: 1 },
+    share,
+    ofGames,
+    sharedBy,
+  }));
+  return new Map<string, TrapStep>(
+    replies.map(([{ move }, { cost, best = false, answer }]) => [
+      move.uci,
+      { kind: 'reply', among, cost, mates: false, best, answer },
+    ]),
+  );
+};
 /** Odds that trap the opponent in `chance` of games, with `next` the learner's next move where one serves. */
 const odds = (
   chance: number,
@@ -288,7 +308,7 @@ describe('CandidateList', () => {
         candidates: [mistake],
         verdicts,
         opportunities: new Set(['g1f3']),
-        steps: new Map([['g1f3', { kind: 'reply', mates: true, best: false }]]),
+        steps: new Map([['g1f3', { kind: 'reply', among: [], mates: true, best: false }]]),
       }),
     ).toEqual({ cost: false, label: `${judged}, Your answer mates, the Nf3 line` });
     expect(
@@ -298,7 +318,7 @@ describe('CandidateList', () => {
 
   it("names the other side's traps by colour where a review uses its lesson", () => {
     const next = { kind: 'leads', to: SET_UP, name: 'Pin that backfires', next: true } as const;
-    const mates = { kind: 'reply', cost: 0.26, best: false, mates: true } as const;
+    const mates = { kind: 'reply', among: [], cost: 0.26, best: false, mates: true } as const;
     render(
       {
         candidates: SHARED,
@@ -360,7 +380,7 @@ describe('CandidateList', () => {
     ]);
     // A mistake says the guide's cost, not on the row (whose numbers are pawns and shares);
     // one whose answer mates shows its # instead.
-    const mistake = { kind: 'reply', cost: 0.26, best: false, answer: nxe4 } as const;
+    const mistake = { kind: 'reply', among: [], cost: 0.26, best: false, answer: nxe4 } as const;
     expect(stepped({ ...mistake, mates: false }, ['26%', '#', 'Then Nxe4!'])).toEqual([
       `Nf3, ${MISTAKE}, Then Nxe4!`,
       ['Then Nxe4!'],
@@ -370,7 +390,7 @@ describe('CandidateList', () => {
       ['#', 'Then Nxe4!'],
     ]);
     expect(
-      stepped({ kind: 'reply', mates: false, best: true, answer: nxe4 }, ['Then Nxe4']),
+      stepped({ kind: 'reply', among: [], mates: false, best: true, answer: nxe4 }, ['Then Nxe4']),
     ).toEqual(['Nf3, The best defence, Then Nxe4', ['Then Nxe4']]);
     expect(stepped({ kind: 'answer', punishes: nxe4, mates: false }, ['Punishes Nxe4'])).toEqual([
       'Nf3, Punishes Nxe4',
@@ -505,26 +525,65 @@ describe('CandidateList', () => {
       expect(render(guessed, (host) => host.textContent)).toContain('Ned, guessedrated about 1800');
     });
 
-    it("draws every row's bar and the key before its level's shares arrive, so those move nothing", () => {
-      const bars = (density: Props['density'], theirs: Props['theirs']) =>
-        render(
-          { ...props, theirs, density },
-          (host) =>
-            [...host.querySelectorAll('[role="button"] div')].filter(
-              (div) => getComputedStyle(div).height === '4px',
-            ).length,
-        );
-      expect(bars('compact', props.theirs)).toBe(3);
-      expect(bars('comfortable', props.theirs)).toBe(3);
-      expect(bars('compact', undefined)).toBe(0);
-      expect(render(props, (host) => host.textContent)).toContain('Nedrated 1800–1999');
+    it("keeps the bars and the key as they are when the level's shares arrive", () => {
+      const counted = props.candidates.map((row) => ({
+        ...row,
+        atLevel: { share: 0.3, sharedBy: undefined },
+      }));
+      for (const density of ['compact', 'comfortable'] as const) {
+        const { host, show, unmount } = mount();
+        const drawn = () => ({
+          bars: [...host.querySelectorAll('[role="button"] div')]
+            .filter((div) => getComputedStyle(div).height === '4px')
+            .map((track) => {
+              const { width, height } = getComputedStyle(track.parentElement!);
+              return { width, height, ticks: track.parentElement!.childElementCount - 1 };
+            }),
+          key: host.textContent.includes('Nedrated 1800–1999'),
+        });
+        show({ ...props, density });
+        const before = drawn();
+        show({ ...props, density, candidates: counted });
+        const after = drawn();
+        expect(before.bars.map(({ ticks }) => ticks)).toEqual([0, 0, 0]);
+        expect(after).toEqual({
+          ...before,
+          bars: before.bars.map((bar) => ({ ...bar, ticks: 1 })),
+        });
+        expect(before.key).toBe(density === 'comfortable');
+        if (density === 'compact') {
+          show({ ...props, density, theirs: undefined });
+          expect(drawn().bars).toEqual([]);
+        }
+        unmount();
+      }
     });
 
     it("says a saved guide's reply rests on one game, with nobody played against now", () => {
-      const once = { kind: 'reply', share: 1, ofGames: 1, mates: false, best: false } as const;
-      const steps = new Map([['g1f3', { ...once, sharedBy: NED }]]);
+      const steps = replySteps([COMMON, { share: 1, ofGames: 1, sharedBy: NED }]);
       const [[, label]] = rows({ ...props, theirs: undefined, candidates: [COMMON], steps });
       expect(label).toContain('May not repeat it, played in their one counted game');
+    });
+
+    it("says so whatever source the list's shares come from", () => {
+      const steps = replySteps([COMMON, { share: 1 / 3, ofGames: 3, sharedBy: NED }]);
+      const best = engineRow('f8b4', 'Bb4+');
+      const labelsOf = (props: Pick<Props, 'candidates' | 'live'>) =>
+        rows({ rare: [], engineBest: best, steps, ...props }).map(([, label]) => label);
+      const once = expect.stringContaining('May not repeat it');
+      expect(labelsOf({ candidates: SHARED })).toEqual([
+        once,
+        expect.not.stringContaining('repeat'),
+        expect.not.stringContaining('repeat'),
+      ]);
+      for (const source of [
+        { from: 'lichess', band: 1400 },
+        { from: 'maia', rating: 1500 },
+      ] as const) {
+        const live = { shares: { g1f3: 0.5 }, source };
+        const [label] = labelsOf({ candidates: SHARED, live });
+        expect(label).toMatch(/May not repeat it.*50%/);
+      }
     });
 
     it("says nothing of a habit on Stockfish's best, which is no reply of the guide's or theirs", () => {
@@ -579,8 +638,7 @@ describe('CandidateList', () => {
     expect(hint({ candidates: [SHARED[0]], engineBest: best })).toBe(false);
     expect(hint({ candidates: [COMMON, candidate('e2e4', 'e4')] })).toBe(false);
     // An opened guide's reply shows its share on a lone row too, so the heading says whose games.
-    const reply = { kind: 'reply', share: 0.05, mates: false, best: false } as const;
-    expect(hint({ candidates: [COMMON], steps: new Map([['g1f3', reply]]) })).toBe(true);
+    expect(hint({ candidates: [COMMON], steps: replySteps([COMMON, { share: 0.05 }]) })).toBe(true);
   });
 
   it("names a saved guide's own source where only its shares show", () => {
@@ -594,31 +652,17 @@ describe('CandidateList', () => {
     const tipped = (props: Props) => read(props, tipsIn);
     const rowTips = (props: Props) =>
       read(props, (host) => [...host.querySelectorAll('[role="button"]')].map(tipsIn));
-    const reply = {
-      kind: 'reply',
-      share: 0.05,
-      sharedBy: source,
-      mates: false,
-      best: false,
-    } as const;
-    expect(tipped({ candidates: [COMMON], steps: new Map([['g1f3', reply]]) })).toEqual([
+    const reply = { share: 0.05, sharedBy: source };
+    expect(tipped({ candidates: [COMMON], steps: replySteps([COMMON, reply]) })).toEqual([
       estimated,
     ]);
     // The guide's own shares are the lesson's counts.
     expect(tipped({ candidates: SHARED })).toEqual([counted]);
-    // Beside them, the reply's share says its own source, on its row, in either density;
-    // a comfortable list's heading names the guide's.
+    // Beside them, a reply another source estimates shows no share: they wouldn't compare.
     const added = candidate('h2h4', 'h4');
-    const mixed = { candidates: SHARED, stepRows: [added], steps: new Map([['h2h4', reply]]) };
-    expect(tipped(mixed)).toEqual([counted, estimated]);
-    expect(rowTips(mixed)).toEqual([[], [], [estimated]]);
-    expect(rowTips({ ...mixed, density: 'compact' })).toEqual([[counted], [], [estimated]]);
-    // The heading names the guide's source even when a reply's share comes first.
-    const replyFirst = {
-      candidates: [COMMON, { ...candidate('e2e4', 'e4'), share: 0.4 }],
-      steps: new Map([['g1f3', reply]]),
-    };
-    expect(rowTips(replyFirst)).toEqual([[estimated], []]);
+    const mixed = { candidates: SHARED, stepRows: [added], steps: replySteps([added, reply]) };
+    expect(tipped(mixed)).toEqual([counted]);
+    expect(rowTips({ ...mixed, density: 'compact' })).toEqual([[counted], [], []]);
   });
 
   it('names where a share asked for live comes from, beside the guide and past it', () => {
@@ -640,11 +684,11 @@ describe('CandidateList', () => {
         [...host.querySelectorAll('[role="button"]')].map(tipsIn),
       );
     const best = engineRow('f8b4', 'Bb4+');
-    // Stockfish's best beside the guide's rows: its live share says its own source.
+    // Stockfish's best beside the guide's rows: every row takes its live share.
     expect(rowTips({ candidates: SHARED, engineBest: best, live: lichess })).toEqual([
-      'lesson',
-      '',
       'live',
+      '',
+      '',
     ]);
     // A guide's lone move, which it counts no games for, takes a live share beside Stockfish's best.
     expect(rowTips({ candidates: [COMMON], engineBest: best, live: lichess })).toEqual([
@@ -658,35 +702,19 @@ describe('CandidateList', () => {
     const top = [best, candidate('d7d5', 'd5')];
     const heading = render({ shareTip: counted, rare: [], candidates: top, live: lichess }, tipsIn);
     expect(heading).toEqual('live');
-    // A trap's reply keeps its set-up's share over the live one, as its guide says it.
-    const reply = { kind: 'reply', share: 0.05, mates: false, best: false } as const;
+    // A trap's reply takes its live share too, not its guide's, so the rows compare.
     const replies = render(
       {
         shareTip: counted,
         rare: [],
         candidates: top,
         live: lichess,
-        steps: new Map([['d7d5', reply]]),
+        steps: replySteps([top[1], { share: 0.05 }]),
       },
       (host) => host.textContent,
     );
-    expect(replies).toContain('5%');
-    expect(replies).not.toContain('50%');
-    // The heading still names lichess, whose shares the other rows show, though the reply comes
-    // first: in a comfortable list, the reply's row says its own source and Stockfish's says none.
-    const replyFirst = {
-      candidates: [candidate('d7d5', 'd5'), best],
-      live: lichess,
-      steps: new Map([['d7d5', reply]]),
-      density: 'comfortable',
-    } as const;
-    expect(rowTips(replyFirst)).toEqual(['lesson', '']);
-    const headingOf = (host: HTMLElement) => {
-      const outside = host.cloneNode(true) as HTMLElement;
-      outside.querySelectorAll('[role="button"]').forEach((row) => row.remove());
-      return tipsIn(outside);
-    };
-    expect(render({ shareTip: counted, rare: [], ...replyFirst }, headingOf)).toEqual('live');
+    expect(replies).toContain('50%');
+    expect(replies).not.toMatch(/\b5%/);
   });
 
   it('says whose games the shares count once, on the top share, in a compact list', () => {
@@ -859,15 +887,16 @@ describe('CandidateList', () => {
       loss: 0,
     });
     const answer = { uci: 'c8g4', san: 'Bg4+', ply: 18 };
+    const bxc3 = engineRow('b2c3', 'bxc3');
     const ke2 = candidate('e1e2', 'Ke2');
     const texts = rows({
-      candidates: [engineRow('b2c3', 'bxc3'), engineRow('e1f2', 'Kf2')],
+      candidates: [bxc3, engineRow('e1f2', 'Kf2')],
       rare: [],
       stepRows: [ke2],
-      steps: new Map<string, TrapStep>([
-        ['b2c3', { kind: 'reply', share: 0.91, mates: false, best: true }],
-        ['e1e2', { kind: 'reply', share: 0.04, cost: 0.17, mates: false, best: false, answer }],
-      ]),
+      steps: replySteps(
+        [bxc3, { share: 0.91, best: true }],
+        [ke2, { share: 0.04, cost: 0.17, answer }],
+      ),
       verdicts: new Map([
         ['b2c3', judged('0.0')],
         ['e1f2', judged('+2.9')],

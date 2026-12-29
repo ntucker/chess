@@ -3,10 +3,11 @@
 // code that touches it: the settings (SettingsProvider), lesson progress
 // (src/resources/progress.ts), the learner's lichess sign-in
 // (src/resources/accounts.ts), a web sign-in waiting for lichess's answer
-// (src/lichess/oauth.ts), saved set-ups (src/resources/savedSetups.ts) and the
-// games of each person the learner practises against
-// (src/resources/profiles.ts), with what Maia made of their positions
-// (src/resources/habits.ts), are kept here.
+// (src/lichess/oauth.ts), saved set-ups (src/resources/savedSetups.ts), the
+// games of the learner and of each person they practise against
+// (src/resources/profiles.ts), with what Maia made of that person's positions
+// (src/resources/habits.ts), and what Stockfish made of the learner's moves
+// (src/resources/judgements.ts) are kept here.
 
 // Pull request previews share the live site's origin, so their builds set a
 // prefix (.github/workflows/web.yml) to keep their own saves.

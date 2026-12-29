@@ -1,5 +1,5 @@
 import { useDLE } from '@data-client/react';
-import { Endpoint, Entity } from '@data-client/rest';
+import { Endpoint } from '@data-client/rest';
 import { useCallback } from 'react';
 
 import { readStorage, storageKey, writeStorage } from '@/context/storage';
@@ -15,13 +15,14 @@ import {
   withSaved,
 } from '@/opportunity/saved';
 
+import { KeptEntity } from './keptEntity';
 import { StorageSync } from './storageSync';
 
 /** Where the saved set-ups are kept (`savedSetupsText`), under the name the first saved finds took. */
 const KEY = storageKey('finds');
 
 /** The set-ups the device keeps (src/opportunity/saved.ts), by lesson id: one record for every lesson. */
-export class DeviceSetups extends Entity {
+export class DeviceSetups extends KeptEntity {
   readonly lessons: SavedSetups = {};
 
   pk() {

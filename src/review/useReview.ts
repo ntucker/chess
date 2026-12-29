@@ -457,7 +457,7 @@ function useGuideList({
     () =>
       list && {
         list,
-        /** The shares asked for where the list's rows lack them (`useListShares`). */
+        /** The shares asked for where the guides don't count all the list's rows (`useListShares`). */
         live,
         /** Whether `list` shows its rare rows (`showRare`). */
         rareShown,

@@ -1,17 +1,16 @@
 import { useController, useDLE } from '@data-client/react';
-import { a11yState, Pressable, Stack, Text, useTheme } from '@reactive/silk-native';
-import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Stack } from '@reactive/silk-native';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
 import { focusIn } from '@/components/focusIn';
 import { HeaderButton, iconToEdge } from '@/components/HeaderButton';
 import { InnerScroll } from '@/components/InnerScroll';
-import { SiteMark } from '@/components/sites/SiteMark';
 import { Tip } from '@/components/Tip';
 import { GAME_SITES } from '@/game/origin';
 import { hasMouse } from '@/pointing';
-import { accountsOf, hasAccount, sitesOf, sitesWithout } from '@/profile/person';
+import { hasAccount, sitesOf, sitesWithout } from '@/profile/person';
 import {
   idOf,
   levelFor,
@@ -21,14 +20,13 @@ import {
   profileRating,
 } from '@/profile/profile';
 import { getAccounts } from '@/resources/accounts';
-import { forgetProfile, takeInProfile, usePerson } from '@/resources/profiles';
+import { takeInProfile, usePerson } from '@/resources/profiles';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
-import { useFontScale } from '@/theme/Narrow';
-import { lineHeightOf } from '@/theme/theme';
 import { touchOverlap, touchTarget } from '@/theme/touch';
 import { listed } from '@/words';
 
 import { Followed } from './Followed';
+import { CHIP_GAP, PersonChip, PersonChips, useChipHeight } from './PersonChips';
 import { ProfileGamesLine } from './ProfileGamesLine';
 import { ProfileSearch } from './ProfileSearch';
 import { usePlayAgainst } from './usePlayAgainst';
@@ -63,10 +61,7 @@ export function ProfileChoice({ onHold }: Props) {
   const joining =
     search === 'account' && chosen && sitesWithout(chosen).length ? chosen : undefined;
   const searching = search === 'person' || !!joining;
-  const chipHeight = Math.max(
-    CHIP.height,
-    lineHeightOf('label') * useFontScale() + 2 * CHIP.border,
-  );
+  const chipHeight = useChipHeight();
   const { lichess } = useDLE(getAccounts).data ?? {};
 
   const chips = useRef<ComponentRef<typeof View>>(null);
@@ -118,30 +113,23 @@ export function ProfileChoice({ onHold }: Props) {
       </View>
       <InnerScroll
         // Two rows of people and half of the next, which says there are more.
-        maxHeight={2.5 * chipHeight + 2 * CHIP.gap}
+        maxHeight={2.5 * chipHeight + 2 * CHIP_GAP}
       >
-        <View
-          ref={chips}
-          accessibilityRole="radiogroup"
-          accessibilityLabel="Who you play"
-          style={styles.people}
-        >
-          <Chip chosen={!whose} onPress={() => choose(undefined)}>
+        <PersonChips ref={chips} label="Who you play">
+          <PersonChip chosen={!whose} onPress={() => choose(undefined)}>
             Anyone
-          </Chip>
+          </PersonChip>
           {people.map((one) => (
-            <Chip
+            <PersonChip
               key={profileKey(one)}
+              sites={sitesOf(one)}
               chosen={profileKey(one) === whose}
               onPress={() => choose(idOf(one))}
-              mark={sitesOf(one).map((site) => (
-                <SiteMark key={site} site={site} />
-              ))}
             >
               {one.name}
-            </Chip>
+            </PersonChip>
           ))}
-        </View>
+        </PersonChips>
       </InnerScroll>
       {joining ? (
         <ProfileSearch
@@ -177,23 +165,25 @@ export function ProfileChoice({ onHold }: Props) {
         <ProfileGamesLine
           key={profileKey(person)}
           person={person}
-          speed={chosen?.speed}
-          onChoosing={onHold}
-          onJoin={() => {
-            refocus.current = !hasMouse();
-            openSearch('account');
-          }}
-          onSplit={() => {
-            const levels = person.accounts.map((account) => [
-              profileKey(account),
-              levelFor(account.site, profileRating(account.games)),
-            ]);
-            dispatch({ type: 'accountsSplit', id: person, levels: Object.fromEntries(levels) });
+          against={{
+            speed: chosen?.speed,
+            onChoosing: onHold,
+            onJoin: () => {
+              refocus.current = !hasMouse();
+              openSearch('account');
+            },
+            onSplit: () => {
+              const levels = person.accounts.map((account) => [
+                profileKey(account),
+                levelFor(account.site, profileRating(account.games)),
+              ]);
+              dispatch({ type: 'accountsSplit', id: person, levels: Object.fromEntries(levels) });
+            },
           }}
           onRemove={() => {
             refocus.current = true;
+            // Their games go with them (`ProfileLoader`).
             dispatch({ type: 'personRemoved', id: person });
-            for (const account of accountsOf(person)) void ctrl.fetch(forgetProfile, account);
           }}
         />
       ) : null}
@@ -201,48 +191,6 @@ export function ProfileChoice({ onHold }: Props) {
   );
 }
 
-/** One of the people to choose from, as a pill, outlined in the accent while chosen. */
-function Chip({
-  chosen,
-  onPress,
-  mark,
-  children,
-}: {
-  readonly chosen: boolean;
-  readonly onPress: () => void;
-  /** Drawn before the name. */
-  readonly mark?: ReactNode;
-  readonly children: string;
-}) {
-  const { color } = useTheme().theme.semantic;
-  const { accent, neutral } = color.tones;
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      {...a11yState({ checked: chosen })}
-      onPress={onPress}
-      style={({ hovered, pressed }) => [
-        styles.chip,
-        {
-          borderColor: chosen ? accent.solid : neutral.border,
-          backgroundColor: chosen
-            ? accent.subtle
-            : hovered || pressed
-              ? neutral.subtle
-              : 'transparent',
-        },
-      ]}
-    >
-      {mark}
-      <Text role="label" tone={chosen ? 'primary' : 'secondary'} numberOfLines={1}>
-        {children}
-      </Text>
-    </Pressable>
-  );
-}
-
-/** A chip's height and border, and the space between two. */
-const CHIP = { height: 34, border: 1.5, gap: 8 };
 /** The search's icon, and the height its button takes in the heading: the rest of a finger's room reaches past it. */
 const SEARCH_ICON = 18;
 const HEADING_HEIGHT = 28;
@@ -256,16 +204,5 @@ const styles = StyleSheet.create({
     marginRight: iconToEdge(SEARCH_ICON),
   },
   title: { flexShrink: 1, minWidth: 0 },
-  people: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: CHIP.gap },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    maxWidth: '100%',
-    minHeight: CHIP.height,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: CHIP.border,
-  },
   button: { minWidth: touchTarget, minHeight: touchTarget },
 });
