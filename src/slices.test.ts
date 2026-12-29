@@ -32,3 +32,15 @@ it('stops between steps once a slice is used up, and goes on after a frame could
   expect(done).toEqual([1, 2, 3]);
   await expect(work).resolves.toBe('all of it');
 });
+
+it('does no more once it is stopped', async () => {
+  jest.useFakeTimers();
+  const done: number[] = [];
+  const stop = new AbortController();
+  const work = inSlices(threeSteps(done), stop.signal);
+  stop.abort();
+  const failed = expect(work).rejects.toThrow('Stopped');
+  await jest.advanceTimersByTimeAsync(0);
+  await failed;
+  expect(done).toEqual([1, 2]);
+});

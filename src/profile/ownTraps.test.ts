@@ -1,10 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { moverAt } from '@/game/replay';
-import type { Lesson } from '@/lesson/lesson';
-import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import type { Color } from '@/game/replay';
+import type { Lesson, PositionKey } from '@/lesson/lesson';
+import { keyAfter, readShippedLesson, uci, uciLine, withMoves } from '@/lesson/lesson.fixture';
 import { lessonIndex } from '@/lesson/openings';
-import { lineKeys } from '@/lesson/select';
+import { guideLesson } from '@/lesson/openings.fixture';
+import { opponentBand } from '@/lesson/select';
+import { bandShares } from '@/lesson/share';
 import { atOnce } from '@/slices';
 
 import { lessonsAgainst, type OwnTrap, ownTraps, worstTraps } from './ownTraps';
@@ -16,24 +18,21 @@ const STAFFORD = readShippedLesson('stafford');
 const PIN = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5'];
 
 const times = (count: number, played: ProfileGame) => Array.from({ length: count }, () => played);
+const trapAt = (games: readonly ProfileGame[], key: PositionKey, lesson = STAFFORD) =>
+  atOnce(ownTraps(lesson, games, 1500)).find((trap) => trap.key === key);
 const atPin = (games: readonly ProfileGame[], lesson = STAFFORD) =>
-  atOnce(ownTraps(lesson, games, 1500)).find(({ line }) => line.join() === uciLine(...PIN).join());
+  trapAt(games, keyAfter(...PIN), lesson);
 
-/** `lesson` with the moves of `sans` in its guide too. */
-function withLine(lesson: Lesson, sans: readonly string[]): Lesson {
-  const line = uciLine(...sans);
-  const keys = lineKeys(line);
-  const positions = { ...lesson.positions };
-  for (const [ply, uci] of line.entries()) {
-    const here = positions[keys[ply]] ?? {
-      variation: lesson.positions[keys[0]].variation,
-      moves: [],
-    };
-    if (here.moves.some((move) => move.uci === uci)) continue;
-    const book = moverAt(ply) === lesson.side;
-    positions[keys[ply]] = { ...here, moves: [...here.moves, { uci, ...(book && { book }) }] };
-  }
-  return { ...lesson, positions };
+/** The Stafford with a longer way to its trap, which leaves the guide after `opened`. */
+function withDetour(opened: readonly string[], line: readonly string[]): Lesson {
+  const added = Object.entries(guideLesson('stafford', 'black', [...line]).positions).map(
+    ([key, entry]) => [key, { ...entry, bestPlay: 0.5 }] as const,
+  );
+  return withMoves(
+    { ...STAFFORD, positions: { ...Object.fromEntries(added), ...STAFFORD.positions } },
+    keyAfter(...opened),
+    (moves) => [...moves, { uci: uci(...line.slice(0, opened.length + 1)) }],
+  );
 }
 
 describe('lessonsAgainst', () => {
@@ -48,7 +47,7 @@ describe('lessonsAgainst', () => {
 });
 
 describe('ownTraps', () => {
-  it('counts how often they get there and fall for it', () => {
+  it('counts how often they get there and play its mistake', () => {
     const games = [
       ...times(3, game('white', ...PIN, 'Bg5')),
       ...times(1, game('white', ...PIN, 'Be2')),
@@ -56,30 +55,77 @@ describe('ownTraps', () => {
     expect(atPin(games)).toMatchObject({
       side: 'white',
       name: 'Pin that backfires',
-      mistake: uciLine(...PIN, 'Bg5').at(-1),
+      line: uciLine(...PIN),
+      mistake: uci(...PIN, 'Bg5'),
       reach: 1,
+      share: 0.75,
       met: 4,
-      fell: 3,
+      played: 3,
       knownPlies: PIN.length,
-      oncePly: undefined,
+      once: false,
     });
   });
 
-  it('says where their games end, and which move they played only once', () => {
-    const games = [
-      ...times(2, game('white', 'e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6')),
-      game('white', 'e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6'),
-    ];
-    // 4.Nxc6 once, and none of their games has a fifth move.
-    expect(atPin(games)).toMatchObject({ knownPlies: 8, oncePly: 6, met: 0, fell: 0 });
+  it('counts players at their level where their games end', () => {
+    const games = times(2, game('white', ...PIN.slice(0, 8)));
+    const trap = atPin(games)!;
+    expect(trap).toMatchObject({ knownPlies: 8, met: 0, played: 0, once: false });
+    const { moves } = STAFFORD.positions[keyAfter(...PIN)];
+    const band = opponentBand(STAFFORD, 1500);
+    const mistake = moves.find((move) => move.uci === uci(...PIN, 'Bg5'))!;
+    expect(trap.share).toBe(bandShares(STAFFORD.positions[keyAfter(...PIN)], band)(mistake).share);
   });
 
-  it('counts their own games where these get there only by a longer way round', () => {
+  it('leaves out one whose mistakes they never made there', () => {
+    expect(atPin(times(2, game('white', ...PIN, 'h3')))).toBeUndefined();
+  });
+
+  it('leads there by moves they play, even if fewer would do', () => {
     const opened = PIN.slice(0, 8);
-    const detour = ['Be2', 'Be7', 'd3', 'Bd6', 'Bf1', 'Bc5'];
-    const lesson = withLine(STAFFORD, [...opened, ...detour]);
-    const games = times(2, game('white', ...opened, ...detour, 'Bg5'));
-    expect(atPin(games, lesson)).toMatchObject({ reach: 1, met: 2, knownPlies: PIN.length });
+    const line = [...opened, 'Be2', 'Be7', 'd3', 'Bd6', 'Bf1', 'Bc5'];
+    const games = times(2, game('white', ...line, 'Bg5'));
+    expect(atPin(games, withDetour(opened, line))).toMatchObject({
+      line: uciLine(...line),
+      reach: 1,
+      met: 2,
+      knownPlies: line.length,
+    });
+  });
+
+  it('counts nobody else where their games come back to it', () => {
+    const opened = PIN.slice(0, 4);
+    const line = [
+      ...opened,
+      'Be2',
+      'Be7',
+      'Nxe5',
+      'Nc6',
+      'Nxc6',
+      'dxc6',
+      'd3',
+      'Bd6',
+      'Bf1',
+      'Bc5',
+    ];
+    const games = times(2, game('white', ...line, 'Bg5'));
+    const trap = atPin(games, withDetour(opened, line))!;
+    expect(trap).toMatchObject({ reach: 1, met: 2, knownPlies: trap.line.length });
+  });
+
+  it('says it rests on one game only where no other gets there', () => {
+    const AT_NG4 = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6'];
+    const viaD3 = [...AT_NG4, 'd3', 'Bc5', 'Nc3', 'Ng4'];
+    const viaNc3 = [...AT_NG4, 'Nc3', 'Bc5', 'd3', 'Ng4'];
+    const at = (games: readonly ProfileGame[]) => trapAt(games, keyAfter(...viaD3));
+    const [d3, nc3] = [viaD3, viaNc3].map((line) => game('white', ...line));
+    expect(at([d3])).toMatchObject({ once: true });
+    expect(at([d3, nc3])).toMatchObject({ reach: 1, once: false });
+  });
+
+  it('says it rests on one game where they fell for it in only one', () => {
+    const fell = game('white', ...PIN, 'Bg5', 'Nxe4', 'Bxd8');
+    expect(atPin([fell, game('white', ...PIN, 'g3')])).toMatchObject({ once: true, played: 1 });
+    expect(atPin([fell, fell])).toMatchObject({ once: false, played: 2 });
   });
 
   it('leaves out a trap their moves keep clear of', () => {
@@ -87,11 +133,39 @@ describe('ownTraps', () => {
   });
 });
 
-it('names the costliest traps, one for each way in', () => {
-  const trap = (cost: number, ...sans: string[]) =>
-    ({ cost, line: uciLine(...sans) }) as unknown as OwnTrap;
-  const first = trap(0.2, 'e4', 'e5');
-  const deeper = trap(0.1, 'e4', 'e5', 'Nf3', 'Nf6');
-  const other = trap(0.3, 'd4');
-  expect(worstTraps([deeper, first, other])).toEqual([other, first]);
+describe('worstTraps', () => {
+  const trap = (cost: number, side: Color, ...sans: string[]): OwnTrap => ({
+    key: keyAfter(...sans),
+    name: undefined,
+    side,
+    line: uciLine(...sans),
+    mistake: 'a2a3',
+    reach: 1,
+    share: 1,
+    met: 1,
+    played: 1,
+    cost,
+    knownPlies: sans.length,
+    once: false,
+  });
+
+  it('are the costliest, one for each way in', () => {
+    const first = trap(0.2, 'white', 'e4', 'e5');
+    const deeper = trap(0.1, 'white', 'e4', 'e5', 'Nf3', 'Nf6');
+    const other = trap(0.3, 'white', 'd4', 'd5');
+    expect(worstTraps([deeper, first, other])).toEqual([other, first]);
+  });
+
+  it('keep one for each side on the same moves', () => {
+    const white = trap(0.2, 'white', 'e4', 'e5');
+    const black = trap(0.3, 'black', 'e4', 'e5', 'Nf3');
+    expect(worstTraps([white, black])).toEqual([black, white]);
+  });
+
+  it('name a position once, whichever way each lesson gets there', () => {
+    const one = trap(0.3, 'white', 'e4', 'e5', 'Nf3', 'Nc6');
+    const same = trap(0.2, 'white', 'Nf3', 'Nc6', 'e4', 'e5');
+    expect(one.key).toBe(same.key);
+    expect(worstTraps([one, same])).toEqual([one]);
+  });
 });

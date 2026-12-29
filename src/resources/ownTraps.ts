@@ -1,6 +1,6 @@
-import { useController, useDLE } from '@data-client/react';
+import { useController } from '@data-client/react';
 import { Endpoint } from '@data-client/rest';
-import { use, useMemo, useState } from 'react';
+import { use, useEffect, useMemo, useState } from 'react';
 
 import { useHeldState, useInFront } from '@/context/inFront';
 import { lessonsAgainst, type OwnTrap, ownTraps, worstTraps } from '@/profile/ownTraps';
@@ -23,28 +23,28 @@ interface OwnTrapsAsk {
  * reads the lesson past the store, which would keep it: a page asks a dozen,
  * each some megabytes, which is more than a phone has room for.
  */
-const getOwnTraps = new Endpoint(
-  async ({ lesson, profile: { site, games } }: OwnTrapsAsk) => {
-    const level = levelFor(site, profileRating(games)) ?? DEFAULT_SETTINGS.opponent;
-    // A copy, since what is worked out from a lesson is kept as long as its object, and a browser
-    // keeps the file's for good.
-    const read = { ...(await readLessonFile(lesson)) };
-    return inSlices(ownTraps(read, games, level));
-  },
-  {
-    name: 'getOwnTraps',
-    // Their newest game and how many there are name the games: more of them ask afresh.
-    key: ({ lesson, profile }: OwnTrapsAsk) =>
-      `getOwnTraps ${profileKey(profile)} ${lesson} ${profile.games[0]?.at} ${profile.games.length}`,
-    dataExpiryLength: Infinity,
-  },
-);
+async function findOwnTraps({ lesson, profile: { site, games } }: OwnTrapsAsk, stop?: AbortSignal) {
+  const level = levelFor(site, profileRating(games)) ?? DEFAULT_SETTINGS.opponent;
+  // A copy, since what is worked out from a lesson is kept as long as its object, and a browser
+  // keeps the file's for good.
+  const read = { ...(await readLessonFile(lesson)) };
+  return inSlices(ownTraps(read, games, level), stop);
+}
+
+/** `findOwnTraps`, kept. */
+const getOwnTraps = new Endpoint((ask: OwnTrapsAsk) => findOwnTraps(ask), {
+  name: 'getOwnTraps',
+  // A site's games never change, so the newest, the oldest and how many there are name them.
+  key: ({ lesson, profile }: OwnTrapsAsk) =>
+    `getOwnTraps ${profileKey(profile)} ${lesson} ${profile.games[0]?.at} ${profile.games.at(-1)?.at} ${profile.games.length}`,
+  dataExpiryLength: Infinity,
+});
 
 /**
  * The traps opponents could set for the learner whose games are `profile`,
- * one lesson read at a time, only while their screen is in front. They come all at once, since another lesson's
- * costlier trap would push out one being read about, and stay while games that
- * arrived later are looked through.
+ * one lesson read at a time, only while they show. They come all at once,
+ * since another lesson's costlier trap would push out one being read about,
+ * and stay while games that arrived later are looked through.
  */
 export function useOwnTraps(profile: Profile) {
   const ctrl = useController();
@@ -64,7 +64,18 @@ export function useOwnTraps(profile: Profile) {
     else if (error) failed.push({ error, retry: () => ctrl.invalidate(getOwnTraps, ask) });
     else waiting.push(ask);
   }
-  useDLE(getOwnTraps, (inFront && waiting[0]) || null);
+  const next = inFront ? waiting[0]?.lesson : undefined;
+  // Not a hook's fetch, which would go on once the page or these games are left: a lesson keeps a phone busy for a second.
+  useEffect(() => {
+    if (!next) return undefined;
+    const ask = { lesson: next, profile };
+    const stop = new AbortController();
+    findOwnTraps(ask, stop.signal).then<unknown, unknown>(
+      (found) => ctrl.setResponse(getOwnTraps, ask, found),
+      (error: Error) => stop.signal.aborted || ctrl.setError(getOwnTraps, ask, error),
+    );
+    return () => stop.abort();
+  }, [ctrl, next, profile]);
 
   // What the last look through every lesson found; one that had failed may answer when asked again.
   const [whole, setWhole] = useState<{

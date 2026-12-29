@@ -672,8 +672,12 @@ describe('traps opponents could set', () => {
     jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
     await openTrapped();
     expect(host.textContent).toContain('Pin that backfires');
-    expect(host.textContent).toContain('you fell for it 2 of 2 times');
+    expect(host.textContent).toContain('2 of your 2 games');
     expect(host.textContent).not.toContain('left to look through');
+    await act(async () => button(/^Practice a better move than 6.Bg5/)!.click());
+    expect(mockPush).toHaveBeenCalledWith(
+      reviewHref(TRAPPED.moves, 'white', undefined, { ply: 11, mode: 'practice' }),
+    );
   });
 
   it('keeps them while newer games are looked through', async () => {
@@ -684,10 +688,10 @@ describe('traps opponents could set', () => {
     await act(async () => button(/^Bring a game$/)!.click());
     await act(async () => jest.advanceTimersByTimeAsync(1000));
     expect(host.textContent).toContain('1 opening left to look through');
-    expect(host.textContent).toContain('you fell for it 2 of 2 times');
+    expect(host.textContent).toContain('2 of your 2 games');
     await act(async () => loaded({ default: STAFFORD }));
     await act(async () => jest.advanceTimersByTimeAsync(1000));
-    expect(host.textContent).toContain('you fell for it 3 of 3 times');
+    expect(host.textContent).toContain('3 of your 3 games');
   });
 
   it('reads no lesson behind another screen', async () => {
@@ -700,7 +704,27 @@ describe('traps opponents could set', () => {
     expect(load).not.toHaveBeenCalled();
     await act(async () => button(/^Another screen/)!.click());
     await act(async () => jest.advanceTimersByTimeAsync(1000));
-    expect(host.textContent).toContain('you fell for it 3 of 3 times');
+    expect(host.textContent).toContain('3 of your 3 games');
+  });
+
+  it('stops where it was once left, which is no failure, and starts again', async () => {
+    const files: ((lesson: { default: typeof STAFFORD }) => void)[] = [];
+    const load = jest
+      .spyOn(LESSONS, 'stafford')
+      .mockImplementation(() => new Promise((resolve) => files.push(resolve)));
+    await openTrapped();
+    await act(async () => button(/^Another screen/)!.click());
+    await act(async () => files[0]({ default: STAFFORD }));
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(load).toHaveBeenCalledTimes(1);
+    await act(async () => button(/^Another screen/)!.click());
+    // What was read behind the other screen was dropped, so it is asked for again.
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain('1 opening left to look through');
+    await act(async () => files[1]({ default: STAFFORD }));
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).toContain('Pin that backfires');
+    expect(host.textContent).not.toContain('could not be looked through');
   });
 
   it('says so when a lesson fails to load, and tries again', async () => {

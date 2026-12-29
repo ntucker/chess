@@ -29,7 +29,7 @@ export function OwnTraps({ profile }: { readonly profile: Profile }) {
       }
       unfinished="Some openings could not be looked through."
       failed={failed}
-      none="None: your moves rarely lead to a trap the app's lessons teach the other side to set."
+      none="None found in the openings your moves allow."
     >
       {traps.map((trap) => (
         <OwnTrapCard key={trap.line.join(' ')} trap={trap} />
@@ -39,7 +39,7 @@ export function OwnTraps({ profile }: { readonly profile: Profile }) {
 }
 
 function OwnTrapCard({ trap }: { readonly trap: OwnTrap }) {
-  const { line, side, mistake, name, reach, trapped, met, fell, knownPlies, oncePly } = trap;
+  const { line, side, mistake, name, reach, share, met, played, knownPlies, once } = trap;
   return (
     <LookOutCard
       line={line}
@@ -47,9 +47,9 @@ function OwnTrapCard({ trap }: { readonly trap: OwnTrap }) {
       mistake={mistake}
       beside={
         <Text role="label" tone="secondary">
-          {fell
-            ? `you fell for it ${fell} of ${plural(met, 'time')}`
-            : `${percent(trapped)} fall for it`}
+          {met
+            ? `${played} of your ${plural(met, 'game')}`
+            : `${percent(share)} play it at your level`}
         </Text>
       }
     >
@@ -61,14 +61,14 @@ function OwnTrapCard({ trap }: { readonly trap: OwnTrap }) {
           </Text>
           <InfoMark size={14} />
         </Tip>
-        {oncePly === undefined ? null : (
+        {once ? (
           <Tip
-            tip={`It rests on ${moveAt(trap, oncePly)}, which you played in only one game, so you may not play it again.`}
+            tip="It rests on a move you played in only one game, so you may not play it again."
             focusable
           >
             <DoubtIcon size={16} />
           </Tip>
-        )}
+        ) : null}
       </View>
     </LookOutCard>
   );

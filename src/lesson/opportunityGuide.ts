@@ -249,8 +249,7 @@ function fromSetup<Built extends GuideOutline>(
   const row = lessonOpportunities(lesson, undefined, []).setups.find((setup) => setup.key === key);
   if (!row) return undefined;
   const { line } = row;
-  const defence = lines.moves.find(isBestDefence)?.uci;
-  const played = withDefence(bandLines(lines, band), defence);
+  const played = playedLines(lines, band);
   return {
     ...build(lesson.start, line, played, beforeShare(lesson, line, band), {
       estimated: estimatedBy(lesson, band),
@@ -261,6 +260,16 @@ function fromSetup<Built extends GuideOutline>(
     ...(trapOnce(played) && { once: true }),
   };
 }
+
+/** Whether every line of `lesson`'s set-up at `key` that traps in `band` goes through one move a person played once (`trapOnce`). */
+export function trappedOnce(lesson: Lesson, key: PositionKey, band: number | undefined): boolean {
+  const lines = setupTree(lesson, key);
+  return !!lines && !!trapOnce(playedLines(lines, band));
+}
+
+/** A set-up's lines from `node` as `band` plays them, the best defence marked. */
+const playedLines = (node: SetupNode, band: number | undefined) =>
+  withDefence(bandLines(node, band), node.moves.find(isBestDefence)?.uci);
 
 /** The share in `band` of the opponent's move before `line`'s last (the entering move): none where the lesson lacks it. */
 function beforeShare(lesson: Lesson, line: readonly Uci[], band: number | undefined) {

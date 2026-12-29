@@ -13,10 +13,14 @@ export function atOnce<Result>(work: Steps<Result>): Result {
   }
 }
 
-/** What `work` comes to, its steps done a slice at a time between frames; a step longer than a slice isn't cut. */
-export async function inSlices<Result>(work: Steps<Result>): Promise<Result> {
+/**
+ * What `work` comes to, its steps done a slice at a time between frames; a
+ * step longer than a slice isn't cut. Once `stop` aborts, it does no more and fails.
+ */
+export async function inSlices<Result>(work: Steps<Result>, stop?: AbortSignal): Promise<Result> {
   let until = performance.now() + SLICE_MS;
   for (;;) {
+    if (stop?.aborted) throw new Error('Stopped');
     const step = work.next();
     if (step.done) return step.value;
     if (performance.now() < until) continue;
