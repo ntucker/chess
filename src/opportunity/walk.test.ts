@@ -425,6 +425,24 @@ describe('reachOf', () => {
     expect(reach(['T', 'U'], false)).toBeCloseTo(1 - 0.9 * 0.8);
   });
 
+  it('keeps games apart that meet after as many moves, where only some have used a chance', () => {
+    // S -> A or B, both to X; X -> Y -> Z -> A. The opponent leaves for T from A.
+    const moves = [
+      reply('S', 'A', 0.5),
+      reply('S', 'B', 0.5),
+      reply('A', 'T', 0.1),
+      reply('A', 'X', 0.9),
+      choice('B', 'X'),
+      choice('X', 'Y'),
+      choice('Y', 'Z'),
+      choice('Z', 'A'),
+    ];
+    for (const listed of [moves, [...moves].reverse()]) {
+      // By way of B, the game's one chance of T comes at the end of the circle.
+      expect(reachOf('S', listed, 10).reach('T', false)).toBeCloseTo(0.5 * 0.1 + 0.5 * 0.1);
+    }
+  });
+
   it('counts only move orders within the plies the walk went', () => {
     const moves = [reply('S', 'A', 0.5), reply('A', 'B', 0.5), reply('S', 'B', 0.1)];
     expect(reachOf('S', moves, 1).reach('B', false)).toBeCloseTo(0.1);
