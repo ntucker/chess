@@ -2,7 +2,6 @@ import { describe, expect, it } from '@jest/globals';
 
 import {
   addressMoves,
-  addressOrigin,
   addressPlayed,
   addressPly,
   addressMode,
@@ -92,6 +91,10 @@ describe('positionHref', () => {
     expect(readOrigin(params)).toEqual(origin);
     expect(readOrigin(positionHref(moves, 3, 'white').params)).toBeUndefined();
     expect(readOrigin({ from: 'https://example.com/x', result: '*' })).toBeUndefined();
+    // Of what it can't trust, it keeps nothing.
+    expect(
+      readOrigin({ from: 'https://example.com/x', result: '*', white: 'A', whiteElo: '1500?' }),
+    ).toEqual({ players: { white: 'A' }, ratings: {} });
   });
 
   it('opens a review at a move, as addressPly reads it back', () => {
@@ -158,32 +161,5 @@ describe('addressPly', () => {
       undefined,
       undefined,
     ]);
-  });
-});
-
-describe('addressOrigin', () => {
-  it("reads back the players and page reviewHref wrote, linking only a game site's page", () => {
-    const players = { white: 'Lance5500', black: 'TryingHard87' };
-    const ratings = { white: 1612, black: 1587 };
-    const { params } = reviewHref(['d2d4'], 'black', undefined, {
-      players,
-      ratings,
-      from: 'https://lichess.org/q7ZvsdUF',
-      result: '1/2-1/2',
-    });
-    expect(addressOrigin(params)).toEqual({
-      players,
-      ratings,
-      link: { url: 'https://lichess.org/q7ZvsdUF', site: 'lichess' },
-      ended: '1/2-1/2',
-    });
-    expect(
-      addressOrigin({ from: 'https://example.com/x', result: '*', white: 'A', whiteElo: '1500?' }),
-    ).toEqual({
-      players: { white: 'A', black: undefined },
-      ratings: { white: undefined, black: undefined },
-      link: undefined,
-      ended: undefined,
-    });
   });
 });

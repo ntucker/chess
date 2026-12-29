@@ -1,4 +1,5 @@
 import { Inline, Separator, Stack } from '@reactive/silk-native';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useLabelled, useSections } from '@/components/Eyebrow';
@@ -8,8 +9,6 @@ import { ShareLink } from '@/components/ShareLink';
 import type { PageHref } from '@/files/basePath';
 import type { Color } from '@/game/replay';
 import type { GameLinkTarget } from '@/game/origin';
-import type { MetPlayer } from '@/profile/profile';
-import type { LessonId } from '@/resources/lesson';
 
 import { ReviewActions } from './ReviewActions';
 import { ReviewGraph } from './ReviewGraph';
@@ -23,10 +22,8 @@ interface Props {
   /** The learner's side. */
   readonly learner: Color;
   readonly review: ReviewView;
-  /** The lesson the game was played in, if any: "Play on from here" opens its page. */
-  readonly lesson?: LessonId;
-  /** Who played the other side of an imported game: "Play on from here" is against them. */
-  readonly opponent?: MetPlayer;
+  /** The move card's "Play on from here" (`PlayOn`). */
+  readonly playOn?: ReactNode;
   /** The scoresheet's Share button: a link to the review at the move shown. */
   readonly share?: PageHref;
   /** What the review calls each side (`sideNames`). */
@@ -41,16 +38,7 @@ interface Props {
  * and the scoresheet. A phone lays the same blocks out in pages under the
  * board instead (`PhoneReview`).
  */
-export function ReviewPanel({
-  eyebrow,
-  learner,
-  review,
-  lesson,
-  opponent,
-  share,
-  names,
-  link,
-}: Props) {
+export function ReviewPanel({ eyebrow, learner, review, playOn, share, names, link }: Props) {
   const labelled = useLabelled();
   const sections = useSections();
   const { plies, moves, ply, goto } = review;
@@ -60,13 +48,7 @@ export function ReviewPanel({
       <View style={styles.graph}>
         <ReviewGraph review={review} learner={learner} height={GRAPH_HEIGHT} />
       </View>
-      <ReviewCard
-        learner={learner}
-        review={review}
-        lesson={lesson}
-        opponent={opponent}
-        names={names}
-      />
+      <ReviewCard learner={learner} review={review} playOn={playOn} names={names} />
       <ReviewActions {...review} />
       <Separator />
       <Stack style={labelled}>

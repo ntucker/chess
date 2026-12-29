@@ -6,12 +6,12 @@
  */
 import { isObject, oneOf, parseStoredObject } from '@/context/storage';
 import {
-  type BySide,
   GAME_SITES,
+  gameLink,
+  type GameOrigin,
   type GameSite,
   type PgnResult,
   pgnResult,
-  type Players,
 } from '@/game/origin';
 import { type Color, COLORS, moverAt } from '@/game/replay';
 import type { Speed } from '@/import/game';
@@ -31,22 +31,15 @@ export interface MetPlayer {
   readonly rating: number | undefined;
 }
 
-/** The player who had `side` in a game played on `site`: none without a site, or where nobody has their name. */
-export function playerMet(
-  {
-    site,
-    players,
-    ratings,
-  }: {
-    readonly site: GameSite | undefined;
-    readonly players: Players;
-    readonly ratings: BySide<number>;
-  },
+/** The player who had `side` in a game played elsewhere: none where its site isn't known, or nobody there has that name. */
+export function playerOf(
+  { players, ratings, from }: GameOrigin,
   side: Color,
 ): MetPlayer | undefined {
-  const name = players[side];
+  const name = players?.[side];
+  const site = gameLink(from)?.site;
   if (!site || !name || !USERNAME.test(name) || isNobody(site, name)) return undefined;
-  return { id: { site, name }, rating: ratings[side] };
+  return { id: { site, name }, rating: ratings?.[side] };
 }
 
 /** Whether `name` is what lichess calls whoever played without an account. */

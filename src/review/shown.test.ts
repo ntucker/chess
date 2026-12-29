@@ -51,26 +51,27 @@ describe('shownReview', () => {
     expect(view.side?.shown?.move).toMatchObject({ san: 'c5', status: 'waiting' });
   });
 
-  it('plays on from the position the board shows, but for a retry or a finished game', () => {
-    const playOn = (moves: readonly string[], ply: number, screen = {}) =>
+  it('plays on from the position the board shows, but for the start, a retry or a finished game', () => {
+    const playOnFrom = (moves: readonly string[], ply: number, screen = {}) =>
       shownReview({
         moves,
         learner: 'white',
         practice: true,
         screen: { ...startReview('', ply), ...screen },
         searches: { analysis: () => undefined, error: () => undefined },
-      }).view.playOn;
+      }).view.playOnFrom;
     const game = ['e2e4', 'e7e5', 'd1h5'];
     // The move the game played, the learner's or the opponent's, judged yet or not.
-    expect(playOn(game, 3)).toEqual(game);
-    expect(playOn(game, 2)).toEqual(['e2e4', 'e7e5']);
+    expect(playOnFrom(game, 3)).toEqual(game);
+    expect(playOnFrom(game, 2)).toEqual(['e2e4', 'e7e5']);
     const lines = new Map([[2, ['g1f3', 'b8c6']]]);
-    expect(playOn(game, 2, { lines, board: { side: 1 } })).toEqual(['e2e4', 'e7e5', 'g1f3']);
+    expect(playOnFrom(game, 2, { lines, board: { side: 1 } })).toEqual(['e2e4', 'e7e5', 'g1f3']);
     const tries = new Map([[3, ['b1c3']]]);
-    expect(playOn(game, 3, { tries, board: 'try' })).toEqual(['e2e4', 'e7e5', 'b1c3']);
-    expect(playOn(game, 3, { board: 'retry' })).toBeUndefined();
+    expect(playOnFrom(game, 3, { tries, board: 'try' })).toEqual(['e2e4', 'e7e5', 'b1c3']);
+    expect(playOnFrom(game, 3, { board: 'retry' })).toBeUndefined();
+    expect(playOnFrom(game, 0)).toBeUndefined();
     // Fool's mate: nothing is left to play.
-    expect(playOn(['f2f3', 'e7e5', 'g2g4', 'd8h4'], 4)).toBeUndefined();
+    expect(playOnFrom(['f2f3', 'e7e5', 'g2g4', 'd8h4'], 4)).toBeUndefined();
   });
 
   it('says a waiting move hides its answer until found where an earlier retry still does', () => {

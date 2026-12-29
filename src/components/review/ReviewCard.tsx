@@ -1,16 +1,11 @@
 import { Stack } from '@reactive/silk-native';
-
 import type { ReactNode } from 'react';
 
 import { lossDetail } from '@/components/QualityBadge';
 import type { Color } from '@/game/replay';
-import type { LessonId } from '@/resources/lesson';
-import type { MetPlayer } from '@/profile/profile';
-import { playOnHref } from '@/review/address';
 import { lostBy } from '@/review/review';
 
 import { DepartureRow, MoveCard, type MoveTheory, type ShownGuideList } from './MoveCard';
-import { PlayOn } from './PlayOn';
 import { departureWords, type ReviewView, type SideNames } from './reviewView';
 import { SideLine } from './SideLine';
 import { ReviewTally } from './Tally';
@@ -21,15 +16,12 @@ import { ReviewTally } from './Tally';
  * or the position it left.
  */
 export function ReviewCard(props: Props) {
-  const { learner, review, lesson, opponent } = props;
+  const { review } = props;
   const { side } = review;
-  const playOn = review.playOn && (
-    <PlayOn href={playOnHref(review.playOn, learner, lesson)} opponent={opponent} />
-  );
   const card = side?.shown ? (
-    <SideMoveCard {...props} playOn={playOn} shown={side.shown} />
+    <SideMoveCard {...props} shown={side.shown} />
   ) : (
-    <GameCard {...props} playOn={playOn} />
+    <GameCard {...props} />
   );
   return side ? (
     <Stack gap="4">
@@ -44,16 +36,11 @@ export function ReviewCard(props: Props) {
 interface Props {
   readonly learner: Color;
   readonly review: ReviewView;
-  /** The lesson the game was played in, if any: "Play on from here" opens its page. */
-  readonly lesson?: LessonId;
-  /** Who played the other side of an imported game: "Play on from here" is against them. */
-  readonly opponent?: MetPlayer;
+  /** The move card's "Play on from here" (`PlayOn`). */
+  readonly playOn?: ReactNode;
   /** What the tally calls each side (`sideNames`). */
   readonly names: SideNames;
 }
-
-/** The card's props, with the link its move card shows. */
-type MoveCardProps = Props & { readonly playOn?: ReactNode };
 
 type ShownSideMove = NonNullable<NonNullable<ReviewView['side']>['shown']>;
 
@@ -63,7 +50,7 @@ function SideMoveCard({
   review,
   playOn,
   shown,
-}: MoveCardProps & { readonly shown: ShownSideMove }) {
+}: Props & { readonly shown: ShownSideMove }) {
   const { move } = shown;
   return (
     <MoveCard
@@ -82,7 +69,7 @@ function SideMoveCard({
 }
 
 /** The game's move shown, or at the start each side's tally. */
-function GameCard({ learner, review, playOn, names }: MoveCardProps) {
+function GameCard({ learner, review, playOn, names }: Props) {
   const { plies, ply, moves, comparison, pointed, moment, point, theory, goto } = review;
   const move = ply > 0 ? moves[ply - 1] : undefined;
   // Where the game stopped following the guide, as a row that goes there.

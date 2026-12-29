@@ -22,6 +22,7 @@ import { themes } from '@/theme/theme';
 
 import { PhoneReview } from './PhoneReview';
 import { ReviewActionBar } from './ReviewActions';
+import { PlayOn } from './PlayOn';
 import { ReviewPanel } from './ReviewPanel';
 import { type ReviewView, sideNames } from './reviewView';
 
@@ -51,8 +52,10 @@ jest.mock('@/components/navigation', () => ({
   usePushUnlessNavigating: () => mockPush,
 }));
 
-const mockAddPerson = jest.fn();
-jest.mock('@/components/opponent/useAddPerson', () => ({ useAddPerson: () => mockAddPerson }));
+const mockPlayAgainst = jest.fn();
+jest.mock('@/components/opponent/usePlayAgainst', () => ({
+  usePlayAgainst: () => mockPlayAgainst,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -395,7 +398,7 @@ describe('ReviewPanel', () => {
     const goesTo = (host: HTMLElement) => JSON.parse(link(host)!.getAttribute('data-href')!);
     beforeEach(() => {
       mockPush.mockClear();
-      mockAddPerson.mockClear();
+      mockPlayAgainst.mockClear();
     });
 
     it('goes on from the move the board shows, on every move, over the review', () => {
@@ -421,7 +424,7 @@ describe('ReviewPanel', () => {
             learner="white"
             names={names}
             review={view}
-            lesson="caro-kann"
+            playOn={<PlayOn review={view} learner="white" lesson="caro-kann" />}
           />,
         );
         // Without a lesson, the link goes to the free-game page, keeping the learner's side.
@@ -429,11 +432,11 @@ describe('ReviewPanel', () => {
           view,
           (host) =>
             expect(goesTo(host)).toEqual({ pathname: '/play', params: { moves, side: 'white' } }),
-          asWhite(view),
+          <PlayOn review={view} learner="white" />,
         );
       }
       // Nobody in particular was played, so who plays stays as chosen.
-      expect(mockAddPerson).not.toHaveBeenCalled();
+      expect(mockPlayAgainst).not.toHaveBeenCalled();
     });
 
     it('is against the person an imported game was played with', () => {
@@ -443,16 +446,10 @@ describe('ReviewPanel', () => {
         view,
         (host) => {
           act(() => link(host)!.click());
-          expect(mockAddPerson).toHaveBeenCalledWith(anna);
+          expect(mockPlayAgainst).toHaveBeenCalledWith(anna);
           expect(mockPush).toHaveBeenCalledTimes(1);
         },
-        <ReviewPanel
-          eyebrow="Review"
-          learner="white"
-          names={sideNames('white', { black: 'Anna' })}
-          review={view}
-          opponent={anna}
-        />,
+        <PlayOn review={view} learner="white" opponent={anna} />,
       );
     });
   });

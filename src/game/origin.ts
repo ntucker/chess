@@ -54,6 +54,17 @@ const SITES: readonly (readonly [domain: string, site: GameSite])[] = [
   ['chess.com', 'chess.com'],
 ];
 
+/** Where a game played elsewhere came from: who played it, and its page there. */
+export interface GameOrigin {
+  readonly players?: Players;
+  /** Each side's rating then, on the site it was played on. */
+  readonly ratings?: BySide<number>;
+  /** Its page's address (`gameLink`). */
+  readonly from?: string;
+  /** How it ended there: a resignation, a timeout or an agreed draw leaves no sign on the board. */
+  readonly result?: PgnResult;
+}
+
 /** `url` as a link to a game's page on lichess or chess.com, over https; nothing for any other address. */
 export function gameLink(url = ''): GameLinkTarget | undefined {
   const page = parsedUrl(url);

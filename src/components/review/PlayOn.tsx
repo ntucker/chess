@@ -1,23 +1,43 @@
 import { Text, useTheme } from '@reactive/silk-native';
-import { type Href, Link } from 'expo-router';
+import { Link } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/Icon';
 import { onPlainPress, usePushUnlessNavigating } from '@/components/navigation';
-import { useAddPerson } from '@/components/opponent/useAddPerson';
+import { usePlayAgainst } from '@/components/opponent/usePlayAgainst';
 import { Tip } from '@/components/Tip';
+import type { Color } from '@/game/replay';
 import type { MetPlayer } from '@/profile/profile';
+import type { LessonId } from '@/resources/lesson';
+import { playOnHref } from '@/review/address';
+
+import type { ReviewView } from './reviewView';
 
 /**
  * "Play on from here": the game's page over the review, where a new game
  * starts from the position on the board. Back returns to the review, and Back
  * again to the game reviewed. An imported game's `opponent` plays the other
- * side of it, as they do in their own games.
+ * side of it, as they do in their own games. Nothing where the board shows
+ * no position to play on from.
  */
-export function PlayOn({ href, opponent }: { readonly href: Href; readonly opponent?: MetPlayer }) {
+export function PlayOn({
+  review,
+  learner,
+  lesson,
+  opponent,
+}: {
+  readonly review: Pick<ReviewView, 'playOnFrom'>;
+  readonly learner: Color;
+  /** The lesson the game was played in, if any: the new game opens its page. */
+  readonly lesson?: LessonId;
+  /** Who played the other side of an imported game. */
+  readonly opponent?: MetPlayer;
+}) {
   const { theme } = useTheme();
   const push = usePushUnlessNavigating();
-  const addPerson = useAddPerson();
+  const playAgainst = usePlayAgainst();
+  if (!review.playOnFrom) return null;
+  const href = playOnHref(review.playOnFrom, learner, lesson);
   const pushOver = onPlainPress(() => push(href));
   const against = opponent
     ? `${opponent.id.name}, who makes the moves they play on ${opponent.id.site}`
@@ -29,8 +49,8 @@ export function PlayOn({ href, opponent }: { readonly href: Href; readonly oppon
       <Link
         href={href}
         onPress={(event) => {
-          // On any click, as a new tab reads who plays from the settings too.
-          if (opponent) addPerson(opponent);
+          // On any click, one for a new tab too: that tab reads the opponent from the settings.
+          if (opponent) playAgainst(opponent);
           pushOver(event);
         }}
       >

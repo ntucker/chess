@@ -9,7 +9,7 @@ import { useSettingsDispatch } from '@/settings/SettingsProvider';
  * the people to practise against. Where they have no game, the engine nearest
  * their `rating` plays, unless they were there already, with a strength of their own.
  */
-export function useAddPerson() {
+export function usePlayAgainst() {
   const ctrl = useController();
   const dispatch = useSettingsDispatch();
   return ({ id, rating }: MetPlayer) => {

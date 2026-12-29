@@ -30,7 +30,7 @@ import { touchTarget } from '@/theme/touch';
 import { listed, plural } from '@/words';
 
 import { ProfileSearch } from './ProfileSearch';
-import { useAddPerson } from './useAddPerson';
+import { usePlayAgainst } from './usePlayAgainst';
 
 interface Props {
   /** The search opens, where a name takes typing, or closes: what holds this mustn't close by itself. */
@@ -47,7 +47,7 @@ export function ProfileChoice({ onSearch, style }: Props) {
   const { profile: chosen, people: known } = useSettings();
   const ctrl = useController();
   const dispatch = useSettingsDispatch();
-  const addPerson = useAddPerson();
+  const playAgainst = usePlayAgainst();
   // Whoever was chosen as this opened comes first, in view; a choice made here moves nobody.
   const whose = chosen && profileKey(chosen);
   const [first] = useState(whose);
@@ -114,7 +114,7 @@ export function ProfileChoice({ onSearch, style }: Props) {
           onFound={(player) => {
             refocus.current = true;
             setSearching(false);
-            addPerson(player);
+            playAgainst(player);
           }}
         />
       ) : profile ? (
