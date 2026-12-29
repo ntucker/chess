@@ -20,6 +20,7 @@ import {
   levelRatings,
   likely,
   parseHabits,
+  partRead,
   positionsLike,
   unread,
   withReadings,
@@ -186,14 +187,16 @@ export const habitGuesses =
     );
   };
 
+/** How many of a person's positions, from 0 to 1, are read before a list shows guesses. */
+const ENOUGH_READ = 0.5;
+
 /**
  * How likely `profile` is to play each move where `line` leads (`guesses`),
  * from their habits as far as they are read, for a list to show while
  * `wanted`: none yet until Maia has answered, and undefined where nothing
  * tells, or Maia fails. It asks only while its screen is in front. The first
- * positions read tell too little, and every batch changes the order, so nothing
- * tells until half are read, and the guesses then stay as they first were after
- * `line` until all are.
+ * positions read tell too little (`ENOUGH_READ`), and every batch changes the
+ * order, so the guesses stay as they first were after `line` until all are read.
  */
 export function useGuesses(
   profile: ProfileGames | undefined,
@@ -201,10 +204,11 @@ export function useGuesses(
   wanted: boolean,
 ): GuessedMoves | undefined {
   const habits = useDLE(getHabits, wanted && profile ? idOf(profile) : null).data;
-  const left =
-    habits && profile ? unread(profile, habits, habitRating(profile, habits.rating)).length : 0;
-  const enough = !!habits && Object.keys(habits.readings).length >= left;
-  const rating = enough && profile ? guessRating(habits, profile, line.length) : undefined;
+  const read = habits && profile ? partRead(profile, habits) : 0;
+  const rating =
+    habits && profile && read >= ENOUGH_READ
+      ? guessRating(habits, profile, line.length)
+      : undefined;
   const here = useEstimate(rating, line);
   const fingerprint = here.data?.fingerprint;
   const alikeSoFar = useMemo(
@@ -216,8 +220,8 @@ export function useGuesses(
     [habits, profile, fingerprint, line.length],
   );
   const where = profile && `${profileKey(profile)} ${rating} ${line.join(' ')}`;
-  const alike =
-    useFirst(alikeSoFar?.length ? alikeSoFar : undefined, where, left > 0) ?? alikeSoFar;
+  const first = useFirstWhile(read < 1, where, alikeSoFar?.length ? alikeSoFar : undefined);
+  const alike = first ?? alikeSoFar;
   // The other levels only where they are needed, as each answer takes a phone half a second.
   const [below, at, above] = rating !== undefined && alike?.length ? levelRatings(rating) : [];
   const low = useEstimate(below, line);
@@ -236,7 +240,7 @@ export function useGuesses(
 }
 
 /** The first `value` there was of `what`, for as long as it is `growing`; the latest otherwise. */
-function useFirst<T>(value: T | undefined, what: string | undefined, growing: boolean) {
+function useFirstWhile<T>(growing: boolean, what: string | undefined, value: T | undefined) {
   const [first, setFirst] = useState({ what, value });
   const kept = growing && first.what === what ? (first.value ?? value) : value;
   if (first.what !== what || first.value !== kept) setFirst({ what, value: kept });

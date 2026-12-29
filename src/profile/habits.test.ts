@@ -12,6 +12,7 @@ import {
   levelRatings,
   likely,
   parseHabits,
+  partRead,
   positionsLike,
   unread,
   withReadings,
@@ -40,6 +41,9 @@ describe('unread', () => {
     expect(unread(ned, read, 1500).map(({ position }) => position)).toEqual([
       at('e4', 'c5', 'Nf3'),
     ]);
+    expect([partRead(ned, UNREAD), partRead(ned, read)]).toEqual([0, 0.5]);
+    // A reading that is no longer in their games doesn't count.
+    expect(partRead(profileOf(game('black', 'd4', 'd5')), read)).toBe(0);
     // Another level starts over.
     expect(unread(ned, read, 1700)).toHaveLength(2);
     expect(Object.keys(withReadings(read, ned, 1700, []).readings)).toEqual([]);

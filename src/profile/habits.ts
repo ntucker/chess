@@ -170,6 +170,13 @@ export const unread = (
   return [...positionsIn(games).values()].filter(({ position }) => !readings[position]);
 };
 
+/** How many of `person`'s positions, from 0 to 1, `habits` have at their level: what a guess can go by. */
+export function partRead(person: ProfileGames, habits: Habits): number {
+  if (habits.rating === undefined) return 0;
+  const all = positionsIn(person.games).size;
+  return all && 1 - unread(person, habits, habits.rating).length / all;
+}
+
 /** `habits` at the level `rating` with `read` too, less what isn't, or is no longer, in `person`'s games. */
 export function withReadings(
   habits: Habits,
