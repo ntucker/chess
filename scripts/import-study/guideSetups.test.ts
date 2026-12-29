@@ -3,7 +3,8 @@ import { describe, expect, it } from '@jest/globals';
 import { checkLesson } from '@/lesson/check';
 import { withBestPlay, writeSetups } from '@/lesson/finds';
 import type { Lesson } from '@/lesson/lesson';
-import { setupBoards } from '@/lesson/opportunities';
+import { readShippedLesson } from '@/lesson/lesson.fixture';
+import { lessonOpportunities, setupBoards } from '@/lesson/opportunities';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { at as reached, repliesOf } from '@/opportunity/opportunity.fixture';
 import { known, OPENING } from '@/opportunity/setups.fixture';
@@ -11,7 +12,7 @@ import { type Answers, type Request } from '@/opportunity/walk';
 
 import { at, blackLine, testLesson } from './fixture';
 import { fakeHost, setupStep } from './finderHost.fixture';
-import { boardScores, measureSources } from './guideSetups';
+import { boardScores, measureSources, NEGLIGIBLE_SHARE, negligibleSetups } from './guideSetups';
 import { setupSources } from './setupSources';
 
 const uciOf = (sans: string) => reached(sans).line.at(-1)!;
@@ -211,5 +212,32 @@ describe('boardScores', () => {
     const scored = withBestPlay(lesson, scores);
     expect(checkLesson(scored).filter(({ message }) => message.includes('best-play'))).toEqual([]);
     expect(await boardScores(scored, fakeHost(known))).toEqual({});
+  });
+});
+
+describe('negligibleSetups', () => {
+  // Berlin: 85 set-ups, most of them worth little next to its few big traps.
+  const berlin = readShippedLesson('berlin');
+  const negligible = negligibleSetups(berlin);
+
+  it('leaves out set-ups that together add under the share in every band', () => {
+    expect(negligible.size).toBeGreaterThan(0);
+    for (const key of negligible) expect(berlin.positions[key].setup).toBeDefined();
+    berlin.popularity!.ratingBands.forEach((_, band) => {
+      const { setups, mistakes } = lessonOpportunities(berlin, band, []);
+      const scores = (rows: readonly { key: string; score?: number }[]) =>
+        rows.reduce((sum, { score }) => sum + (score ?? 0), 0);
+      const left = scores(setups.filter(({ key }) => negligible.has(key)));
+      expect(left).toBeLessThan(NEGLIGIBLE_SHARE * scores([...setups, ...mistakes]));
+    });
+  });
+
+  it('keeps a set-up one band would leave out where another band needs it', () => {
+    const lowest = { ...berlin, popularity: { ...berlin.popularity!, ratingBands: [1000] } };
+    const byLowest = negligibleSetups(lowest);
+    // What every band leaves out, the lowest band leaves out too where it scores it.
+    const scored = new Set(lessonOpportunities(berlin, 0, []).setups.map(({ key }) => key));
+    expect([...negligible].filter((key) => scored.has(key) && !byLowest.has(key))).toEqual([]);
+    expect([...byLowest].filter((key) => !negligible.has(key)).length).toBeGreaterThan(0);
   });
 });

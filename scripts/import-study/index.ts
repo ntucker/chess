@@ -127,12 +127,13 @@ import type { Color } from 'chessops/types';
 
 import { MISTAKE_LOSS } from '@/analysis/quality';
 import { checkLesson } from '@/lesson/check';
-import { withBestPlay, withMeasures, writeSetups } from '@/lesson/finds';
+import { type SetupFragment, withBestPlay, withMeasures, writeSetups } from '@/lesson/finds';
 import type { Lesson, PopularitySources } from '@/lesson/lesson';
 import { keepMistakeLines } from '@/lesson/mistakes';
 import { lessonIndex } from '@/lesson/openings';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { maiaForBand } from '@/maia/ratings';
+import { walkTo } from '@/opportunity/walk';
 import { APP_SEARCH } from '@/stockfish/engine';
 
 import { countIn, readCommand, runScript, UsageError } from './cli';
@@ -166,7 +167,14 @@ import {
 } from './finds';
 import { cpuGate, limitCpu } from './cpuGate';
 import { bandHosts } from './finderHost';
-import { boardScores, measureSources, SETUP_BUDGET, type SetupSource } from './guideSetups';
+import {
+  boardScores,
+  measureSources,
+  NEGLIGIBLE_SHARE,
+  negligibleSetups,
+  SETUP_BUDGET,
+  type SetupSource,
+} from './guideSetups';
 import { closeWhileBusy, onWsl } from './idleGate';
 import { lichessFetch } from './lichessFetch';
 import { nodeMaiaShares } from './maia';
@@ -527,18 +535,29 @@ async function buildWithEngines(
       );
       const sources = await setupSources(counted, hosts, picks);
       const found = await measureSources(counted, sources, hosts, { scouts });
-      lesson = writeSetups(lesson, found.setups, found.bestPlay);
+      // Judged with every set-up written, counted and scored from its boards, as the app ranks
+      // them. The kept set-ups' positions are among these, so their boards are searched once.
+      // One pass: a kept set-up whose lines ended at a dropped one only gains lines.
+      const all = writeSetups(lesson, found.setups, found.bestPlay);
+      // Any band's host will do: the bands share their searches.
+      const [boards, allCounted] = await Promise.all([
+        boardScores(all, hosts[0]),
+        addPopularity(all, explorer.ask, sourcesOf(explorer)),
+      ]);
+      const negligible = negligibleSetups(withBestPlay(allCounted, boards));
+      const isNegligible = ({ line }: SetupFragment) =>
+        negligible.has(walkTo(lesson.start, line)!.key);
+      const kept = found.setups.filter((setup) => !isNegligible(setup));
+      const dropped = found.setups.filter(isNegligible);
+      lesson = withBestPlay(writeSetups(lesson, kept, found.bestPlay), boards);
       const measured = sources.slice(0, sources.length - found.skipped.length);
       const tally = (of: readonly SetupSource[]) => {
         const book = of.filter(({ from }) => from === 'book').length;
         return `${book} book moves and ${of.length - book} exits`;
       };
       console.log(
-        `set-ups: ${found.setups.length} written from ${tally(measured)}: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${tally(found.skipped)} left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
+        `set-ups: ${kept.length} written from ${tally(measured)}: ${kept.map(({ line }) => sans(all, line)).join('; ') || 'none'}; ${dropped.length} left out as adding under ${NEGLIGIBLE_SHARE * 100}% of the lesson's value in every band: ${dropped.map(({ line }) => sans(all, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${tally(found.skipped)} left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
       );
-      // Any band's host will do: the bands share their searches.
-      const boards = await boardScores(lesson, hosts[0]);
-      lesson = withBestPlay(lesson, boards);
       console.log(`board scores: ${Object.keys(boards).length} positions searched in full`);
     } finally {
       stop();
