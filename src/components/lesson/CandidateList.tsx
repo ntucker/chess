@@ -193,6 +193,7 @@ export function CandidateList({
   const compact = density === 'compact';
   // Counts are as wide as the longest there could be, so the bars line up too. Larger text gets
   // them no more room than that, as the moves need it: they shrink to it (`COUNT_TO_LINE`).
+  // The longest count is a move played in every game: a share of 1.
   const countLength = Math.max(
     0,
     ...rows.map(({ ofGames, guessed, share }) => {

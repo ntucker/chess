@@ -109,7 +109,7 @@ export function ShareKey({ theirs }: { readonly theirs: TheirMoves }) {
   );
 }
 
-/** What a `mark` stands for. Short of room, only the `name` before the words is cut. */
+/** What a `mark` stands for. Short of room, the `name` before the words is cut before any words are. */
 function KeyItem({
   mark,
   name,
@@ -120,15 +120,15 @@ function KeyItem({
   readonly children: string;
 }) {
   return (
-    <View style={[styles.item, name !== undefined && styles.shrinks]}>
+    <View style={[styles.item, name !== undefined && styles.shrinksFirst]}>
       {mark}
-      <View style={[styles.words, name !== undefined && styles.shrinks]}>
+      <View style={styles.words}>
         {name === undefined ? null : (
-          <Text role="caption" tone="secondary" numberOfLines={1} style={styles.shrinks}>
+          <Text role="caption" tone="secondary" numberOfLines={1} style={styles.shrinksFirst}>
             {name}
           </Text>
         )}
-        <Text role="caption" tone="secondary" numberOfLines={1} style={styles.whole}>
+        <Text role="caption" tone="secondary" numberOfLines={1} style={styles.shrinks}>
           {children}
         </Text>
       </View>
@@ -158,10 +158,12 @@ const styles = StyleSheet.create({
   stripes: { position: 'absolute', top: 0, left: 0 },
   tick: { position: 'absolute', top: 0, width: TICK, height: TICK_HEIGHT, borderRadius: TICK / 2 },
   key: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  words: { flexDirection: 'row', gap: 4 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  words: { flexDirection: 'row', gap: 4, flexShrink: 1 },
   shrinks: { flexShrink: 1 },
-  whole: { flexShrink: 0 },
+  // So much more than its neighbours that they lose nothing, not even a rounded pixel, until it has
+  // no more to give.
+  shrinksFirst: { flexShrink: 1_000_000 },
   keyBar: { width: 16, height: TRACK },
   keyTick: { width: TICK, height: TICK_HEIGHT, borderRadius: TICK / 2 },
 });
