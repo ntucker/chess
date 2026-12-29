@@ -252,6 +252,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginVertical: touchOverlap(HEADING_HEIGHT),
+    // Only its button takes taps there, not the row, which would cover the edge of what is above.
+    pointerEvents: 'box-none',
     marginRight: iconToEdge(SEARCH_ICON),
   },
   title: { flexShrink: 1, minWidth: 0 },

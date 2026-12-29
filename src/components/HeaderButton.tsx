@@ -2,7 +2,7 @@ import { a11yState, Pressable, type PressableProps, useTheme } from '@reactive/s
 import type { ComponentRef, ReactNode, Ref } from 'react';
 import { type StyleProp, StyleSheet, type View, type ViewStyle } from 'react-native';
 
-import { narrowLength, narrowStyles } from '@/theme/narrow';
+import { narrowCalc, narrowLength, narrowStyles } from '@/theme/narrow';
 import { useNarrowStyles } from '@/theme/Narrow';
 import { TOUCH_TARGET, touchTarget } from '@/theme/touch';
 import { Icon, type IconName } from '@/components/Icon';
@@ -80,9 +80,10 @@ export const HEADER_BUTTON_SIZE = narrowLength('header-button-size', 36);
  * icon, `iconSize` wide, at the edge the text above and below it keeps to.
  */
 export const iconToEdge = (iconSize: number): number =>
-  process.env.EXPO_OS === 'web'
-    ? (`calc((${iconSize}px - max(${touchTarget}, ${HEADER_BUTTON_SIZE.css})) / 2)` as unknown as number)
-    : (iconSize - TOUCH_TARGET) / 2;
+  narrowCalc(
+    `(${iconSize}px - max(${touchTarget}, ${HEADER_BUTTON_SIZE.css})) / 2`,
+    (iconSize - TOUCH_TARGET) / 2,
+  );
 
 const STYLES = narrowStyles((px) => ({
   button: {

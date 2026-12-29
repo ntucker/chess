@@ -135,8 +135,8 @@ const styles = StyleSheet.create({
   toggles: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    // None between rows, on the narrowest phones: a finger's room holds them apart.
     columnGap: 24,
-    rowGap: 10,
     marginVertical: touchOverlap(lineHeightOf('label')),
   },
 });

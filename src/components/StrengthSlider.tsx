@@ -151,11 +151,12 @@ function StrengthSlider({ heading: title, value, onChoose }: StrengthProps) {
           {hintText}
         </Tooltip.Trigger>
       ) : (
-        <>
+        // One box, as the trigger is on the web, so what holds it puts no gap of its own inside.
+        <View>
           {/* A tap on the slider moves its thumb, so on native only the heading opens the tip. */}
           <Tooltip.Trigger>{heading}</Tooltip.Trigger>
           {slider}
-        </>
+        </View>
       )}
       {/* Under the popover, clear of the scale and of the rating it opened from. */}
       <Tooltip.Content
