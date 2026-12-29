@@ -95,16 +95,16 @@ describe('useGame', () => {
     await render({ opponent: ned.opponent, side: 'white', active: true });
     await act(async () => game().play('e2e4'));
     expect(game().guessedBy).toBeUndefined();
-    ned.asked[0].answer({ uci: 'e7e5', guessed: true });
+    ned.asked[0].answer({ uci: 'e7e5', guessed: 'ned' });
     await think();
-    expect(game()).toMatchObject({ guessedBy: 'Ned', lastMover: 'Ned' });
+    expect(game()).toMatchObject({ guessedBy: 'ned', lastMover: 'Ned' });
     await act(async () => game().play('g1f3'));
-    expect(game().guessedBy).toBe('Ned');
+    expect(game().guessedBy).toBe('ned');
     ned.asked[1].answer('b8c6');
     await think();
     expect(game().guessedBy).toBeUndefined();
     await act(async () => game().goto(2));
-    expect(game().guessedBy).toBe('Ned');
+    expect(game().guessedBy).toBe('ned');
     await act(async () => game().goto(1));
     expect(game().guessedBy).toBeUndefined();
     // The same move, played by hand.

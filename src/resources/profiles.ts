@@ -21,7 +21,7 @@ import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
 import { forgetHabits, PersonHabits } from './habits';
-import { changingProfile } from './profileTurn';
+import { changingProfile, savedProfile } from './savedProfile';
 import { StorageSync } from './storageSync';
 
 /** When the app opened: each visit looks once for a person's newer games (`nextAsk`). */
@@ -44,11 +44,6 @@ export class Profile extends Entity implements ProfileGames {
   static key = 'Profile';
 }
 
-/** The games kept under `key` now, which another tab may have changed. */
-const savedUnder = (key: string) => parseProfile(readStorage(key) ?? '');
-
-const saved = (id: ProfileId) => savedUnder(profileStorageKey(id));
-
 /**
  * Keeps on the device what `change` makes of `id`'s games there now, and
  * answers with it: nobody, when they are not kept and it adds nobody.
@@ -58,7 +53,7 @@ const update = (
   change: (now: ProfileGames | undefined) => ProfileGames | undefined,
 ) =>
   changingProfile(id, () => {
-    const now = saved(id);
+    const now = savedProfile(id);
     const next = change(now);
     if (next && next !== now) writeStorage(profileStorageKey(id), profileText(next));
     return next;
@@ -73,7 +68,7 @@ const update = (
  * ```
  */
 export const getProfile = new Endpoint(
-  async (id: ProfileId) => saved(id) ?? update(id, (now) => now ?? newProfile(id)),
+  async (id: ProfileId) => savedProfile(id) ?? update(id, (now) => now ?? newProfile(id)),
   { schema: Profile, name: 'getProfile', dataExpiryLength: Infinity },
 );
 
@@ -116,7 +111,7 @@ export const wantMoreGames = new Endpoint(
 export class ProfilesSync extends StorageSync {
   constructor() {
     super(PROFILES, (controller, key) => {
-      const profile = savedUnder(key);
+      const profile = parseProfile(readStorage(key) ?? '');
       if (!profile) return;
       controller.setResponse(getProfile, { site: profile.site, name: profile.name }, profile);
     });
@@ -136,7 +131,7 @@ interface ProfilePage extends ProfileId {
 const loadProfilePage = new Endpoint(
   ({ ask, ...id }: ProfilePage) =>
     inTurn(profileStorageKey(id), async () => {
-      const before = saved(id);
+      const before = savedProfile(id);
       if (!isNext(before, ask)) return listOf(before);
       const page = await askGames(id, ask);
       // They may have been forgotten meanwhile, or added again.

@@ -17,15 +17,15 @@ export interface GameOpponent {
   reply(line: readonly string[]): Promise<Reply>;
 }
 
-/** An opponent's move (UCI), saying so where it is only a guess at what the person it plays as would play. */
-export type Reply = string | { readonly uci: string; readonly guessed: true };
+/** An opponent's move (UCI), and where it is only a guess at what a person would play, whom (an id). */
+export type Reply = string | { readonly uci: string; readonly guessed: string };
 
 /** Who played a move. */
 interface Mover {
   /** The opponent's name (`GameOpponent.name`). */
   readonly name: string;
-  /** It was a guess (`Reply`). */
-  readonly guessed?: boolean;
+  /** Whom it was a guess at (`Reply`). */
+  readonly guessed?: string;
 }
 
 export interface GameState {

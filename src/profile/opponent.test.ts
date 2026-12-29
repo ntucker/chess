@@ -114,12 +114,12 @@ describe('profileOpponent', () => {
     const ned = profileOf(game('black', 'e4', 'c5'));
     const guess = async () => [{ uci: 'd7d5' }, { uci: 'g8f6' }];
     const D4 = uciLine('d4');
-    const d5 = { uci: 'd7d5', guessed: true };
+    const d5 = { uci: 'd7d5', guessed: 'lichess/ned' };
     expect(await profileOpponent(ned, guess, engine()).reply(E4)).toBe('c7c5');
     expect(await profileOpponent(ned, guess, engine()).reply(D4)).toEqual(d5);
     const pick = leastMet()(ned);
     const run = () => profileOpponent(ned, guess, engine(), pick).reply([...D4]);
-    const Nf6 = { uci: 'g8f6', guessed: true };
+    const Nf6 = { uci: 'g8f6', guessed: 'lichess/ned' };
     expect([await run(), await run(), await run()]).toEqual([d5, Nf6, d5]);
   });
 
@@ -129,7 +129,7 @@ describe('profileOpponent', () => {
     const guess = async () => [{ uci: 'd7d5' }];
     const reply = (games: ProfileGame[], guessing = guess) =>
       profileOpponent(profileOf(...games), guessing, engine(), pick).reply(D4);
-    expect(await reply([])).toEqual({ uci: 'd7d5', guessed: true });
+    expect(await reply([])).toEqual({ uci: 'd7d5', guessed: 'lichess/ned' });
     expect(await reply([], none)).toBe('a7a6');
     // Their games came meanwhile.
     expect(await reply([game('black', 'd4', 'Nf6')])).toBe('g8f6');

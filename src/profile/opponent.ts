@@ -64,7 +64,7 @@ export const profileOpponent = (
     }));
     const uci = (pick ?? freshReply)(replies, keys, line)?.uci;
     if (!uci) return beyond.reply(line);
-    return guessed ? { uci, guessed } : uci;
+    return guessed ? { uci, guessed: profileKey(profile) } : uci;
   },
 });
 

@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'test-renderer';
 import { haptic } from '@/components/haptics';
 import { gameReducer, startGame } from '@/game/game';
 import { readPositionKey, sanToUci } from '@/game/replay';
-import type { ProfileGames } from '@/profile/profile';
+import { type ProfileGames, profileKey } from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
@@ -156,7 +156,7 @@ describe('useLesson at a cue', () => {
     await play('a6');
     await replyTime();
     expect(lesson().game.moves.at(-1)).toBe('h2h3');
-    expect(lesson().game.guessedBy).toBe(mockProfile!.name);
+    expect(lesson().game.guessedBy).toBe(profileKey(mockProfile!));
   });
 
   it('holds nothing at a move off the line: the opponent answers, and the acts end', async () => {

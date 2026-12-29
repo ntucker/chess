@@ -20,7 +20,6 @@ import {
   withReadings,
 } from '@/profile/habits';
 import {
-  parseProfile,
   type ProfileGames,
   type ProfileId,
   profileKey,
@@ -30,7 +29,7 @@ import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
 import { estimateKey, getMaiaShares } from './maia';
-import { changingProfile } from './profileTurn';
+import { changingProfile, savedProfile } from './savedProfile';
 
 /** Where a person's habits are kept (`habitsText`), apart from their games, which are written far more often. */
 const keyOf = (id: ProfileId) => remakeableKey(`habits/${profileKey(id)}`);
@@ -61,7 +60,7 @@ export const getHabits = new Endpoint(async (id: ProfileId) => saved(id), {
   dataExpiryLength: Infinity,
 });
 
-/** Takes `id`'s habits off the device. Their games go too, so that a batch on its way isn't saved (`keep`). */
+/** Takes `id`'s habits off the device; whoever calls it takes their games too, so that a batch on its way isn't saved (`keep`). */
 export const forgetHabits = (id: ProfileId) => clearStorage(keyOf(id));
 
 /** Whether `id`'s games are on the device: they may have been removed, here or in another tab. */
@@ -80,7 +79,7 @@ function keep(
   rating: MaiaRating,
   read: readonly (readonly [position: string, Expectation])[],
 ): Habits | undefined {
-  const now = parseProfile(readStorage(profileStorageKey(id)) ?? '');
+  const now = savedProfile(id);
   if (!now) return undefined;
   if (!read.length) return saved(id);
   const habits = withReadings(saved(id), now, rating, read);
@@ -125,7 +124,8 @@ const readHabits = new Endpoint(
     key: ({ profile, rating, next }: HabitsBatch) =>
       `readHabits ${profileKey(profile)} ${rating} ${next}`,
     // What it answers is in the habits, so a batch asked for again (the person
-    // was forgotten and added again) is read again.
+    // was forgotten and added again) is read again: within this second of its
+    // last answer, only once something mounts the loading anew.
     dataExpiryLength: 1000,
     errorExpiryLength: RETRY_AFTER_MS,
   },

@@ -5,7 +5,7 @@ import { gameCountText } from '@/lesson/share';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import { pastTheirGames } from '@/profile/opponent';
-import type { ProfileGames } from '@/profile/profile';
+import { profileKey, type ProfileGames } from '@/profile/profile';
 
 /** What the opponent's strength is for with a person chosen: they play their own moves first. */
 export const BEYOND_THEIR_GAMES = "Where their games don't say";
@@ -33,7 +33,7 @@ export function describePerson(
   guessedBy: string | undefined,
 ) {
   // Someone else's guess stays on the board when another person is chosen.
-  const guessed = guessedBy === profile.name;
+  const guessed = guessedBy === profileKey(profile);
   const whose = guessed ? 'Guessed moves, then' : theirMoves(profile, side, line);
   const { lead, style } = describeOpponent(opponent);
   return {
