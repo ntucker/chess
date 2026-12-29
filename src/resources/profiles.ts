@@ -84,12 +84,13 @@ function keep(id: ProfileId, text: string) {
   const sizeOf = (key: string) => readStorage(key)?.length ?? 0;
   let over = others.reduce((sum, key) => sum + sizeOf(key), text.length) - ROOM_FOR_GAMES;
   if (over > 0) {
-    // Each visit checks for the newer games of whoever is played (`nextAsk`); a
-    // person never checked has no games yet, so dropping them frees nothing.
+    // Each visit checks for the newer games of whoever is played (`nextAsk`). A
+    // save that no longer reads goes first; a person never checked has no games
+    // yet, so dropping them would free nothing.
     const oldestFirst = others
-      .map((key) => ({ key, played: savedUnder(key)?.checked ?? 0 }))
-      .filter(({ played }) => played)
-      .sort((a, b) => a.played - b.played);
+      .map((key) => ({ key, checked: savedUnder(key)?.checked }))
+      .filter(({ checked }) => checked !== 0)
+      .sort((a, b) => (a.checked ?? 0) - (b.checked ?? 0));
     for (const { key } of oldestFirst) {
       if (over <= 0) break;
       over -= sizeOf(key);

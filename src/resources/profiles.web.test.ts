@@ -48,4 +48,11 @@ describe("the room for people's games", () => {
     await wantMoreGames(lichess('zoe'));
     expect(kept()).toEqual(['anna', 'new', 'zoe']);
   });
+
+  it('is made by a save that no longer reads before anyone', async () => {
+    keep('anna', 1, 0.6);
+    localStorage.setItem(`${PEOPLE}lichess/old`, 'x'.repeat(ROOM_FOR_GAMES * 0.5));
+    await getProfile(lichess('new'));
+    expect(kept()).toEqual(['anna', 'new']);
+  });
 });
