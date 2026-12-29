@@ -40,7 +40,7 @@ export function PlayOn({
   const href = playOnHref(review.playOnFrom, learner, lesson);
   const pushOver = onPlainPress(() => push(href));
   const against = opponent
-    ? `${opponent.id.name}, who makes the moves they play on ${opponent.id.site}`
+    ? `${opponent.id.name}, who plays as they do on ${opponent.id.site}`
     : 'the opponent you chose';
   return (
     <Tip
@@ -49,7 +49,7 @@ export function PlayOn({
       <Link
         href={href}
         onPress={(event) => {
-          // On any click, one for a new tab too: that tab reads the opponent from the settings.
+          // Not only on a plain click: a tab that a Ctrl+click opens reads the opponent from the settings.
           if (opponent) playAgainst(opponent);
           pushOver(event);
         }}

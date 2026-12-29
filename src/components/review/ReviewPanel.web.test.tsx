@@ -21,8 +21,8 @@ import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
 
 import { PhoneReview } from './PhoneReview';
-import { ReviewActionBar } from './ReviewActions';
 import { PlayOn } from './PlayOn';
+import { ReviewActionBar } from './ReviewActions';
 import { ReviewPanel } from './ReviewPanel';
 import { type ReviewView, sideNames } from './reviewView';
 

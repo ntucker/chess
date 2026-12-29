@@ -111,7 +111,7 @@ export function MoveCard({
     <PointingArea onLeave={() => onPoint(undefined)}>
       <Stack gap="4">
         <Stack style={labelled}>
-          <Inline align="center" justify="between" wrap="nowrap">
+          <Inline align="center" justify="between" wrap="wrap">
             <Eyebrow>{whose === 'yours' ? 'Your move' : 'Their move'}</Eyebrow>
             {playOn}
           </Inline>

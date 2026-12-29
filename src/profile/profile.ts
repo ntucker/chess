@@ -43,7 +43,8 @@ export function playerOf(
 }
 
 /** Whether `name` is what lichess calls whoever played without an account. */
-const isNobody = (site: GameSite, name: string) => site === 'lichess' && name === 'Anonymous';
+const isNobody = (site: GameSite, name: string) =>
+  site === 'lichess' && name.toLowerCase() === 'anonymous';
 
 /** One of their games, as far as the app reads it. */
 export interface ProfileGame {

@@ -1,7 +1,14 @@
 import { useController, useDLE } from '@data-client/react';
 import { Endpoint, Entity, Invalidate } from '@data-client/rest';
 
-import { clearStorage, readStorage, storageKey, writeStorage } from '@/context/storage';
+import {
+  clearStorage,
+  giveUpWhenFull,
+  readStorage,
+  storageKey,
+  storedKeys,
+  writeStorage,
+} from '@/context/storage';
 import { type Ask, askGames, askKey, nextAsk, withPage } from '@/profile/load';
 import {
   GAMES_STEP,
@@ -50,6 +57,16 @@ export class Profile extends Entity implements ProfileGames {
 const savedUnder = (key: string) => parseProfile(readStorage(key) ?? '');
 
 const saved = (id: ProfileId) => savedUnder(keyOf(id));
+
+// The games of whoever was played longest ago make room for anything else: they load again when
+// that person is next played. Never those just written, still at their first page, or, for a save
+// of another kind, the last person's played.
+giveUpWhenFull((writing) => {
+  const people = storedKeys(PROFILES)
+    .map((key) => ({ key, played: (key !== writing && savedUnder(key)?.checked) || Infinity }))
+    .sort((a, b) => a.played - b.played);
+  return people.length > 1 && people[0].played < Infinity ? people[0].key : undefined;
+});
 
 /**
  * Keeps on the device what `change` makes of `id`'s games there now, and
