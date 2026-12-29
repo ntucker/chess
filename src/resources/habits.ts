@@ -1,7 +1,9 @@
 import type { Controller } from '@data-client/react';
-import { useController, useDLE } from '@data-client/react';
+import { useController, useDLE, useQuery } from '@data-client/react';
 import { Endpoint } from '@data-client/rest';
+import { useMemo, useState } from 'react';
 
+import { useInFront } from '@/context/inFront';
 import {
   clearStorage,
   clearUnsaved,
@@ -10,30 +12,35 @@ import {
   writeStorage,
 } from '@/context/storage';
 import { moverAt } from '@/game/replay';
+import type { Uci } from '@/lesson/lesson';
 import { type Expectation, maiaExpects } from '@/maia/engine';
 import type { MaiaRating } from '@/maia/ratings';
 import {
   type AccountHabits,
   type Guess,
-  GUESSED_PLIES,
+  type GuessedMoves,
   guesses,
+  guessRating,
+  habitGames,
   habitRating,
   type Habits,
   habitsOfAll,
   habitsText,
   levelRatings,
+  likely,
   parseHabits,
+  partRead,
   positionsLike,
   unread,
   withReadings,
 } from '@/profile/habits';
 import { accountsOf, type PersonGames, type PersonId, personKey } from '@/profile/person';
-import { idOf, type ProfileId, profileKey, profileStorageKey } from '@/profile/profile';
+import { gameKey, idOf, type ProfileId, profileKey, profileStorageKey } from '@/profile/profile';
 import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
 import { KeptEntity } from './keptEntity';
-import { estimateKey, getMaiaShares } from './maia';
+import { estimateKey, getMaiaShares, MaiaEstimate } from './maia';
 import { changingProfiles, savedProfile } from './savedProfile';
 
 /**
@@ -191,18 +198,93 @@ function nextBatch(profile: PersonGames, habits: Habits): HabitsBatch | undefine
 export const habitGuesses =
   (ctrl: Controller, profile: PersonGames) =>
   async (line: readonly string[]): Promise<readonly Guess[]> => {
-    // Their games may be gone while what was read of them is kept (`keep`).
-    if (!profile.games.length || line.length >= GUESSED_PLIES) return [];
     const habits = habitsOfAll(await ctrl.fetchIfStale(getHabits, profile), profile);
-    if (habits.rating === undefined) return [];
+    const readAt = guessRating(habits, profile, line.length);
+    if (readAt === undefined) return [];
     const estimate = (rating: MaiaRating) =>
       ctrl.fetchIfStale(getMaiaShares, estimateKey(rating, line));
-    const { fingerprint } = await estimate(habits.rating);
+    const { fingerprint } = await estimate(readAt);
     const alike = positionsLike(habits, profile, moverAt(line.length), fingerprint);
     if (!alike.length) return [];
-    const level = await Promise.all(levelRatings(habits.rating).map(estimate));
-    return guesses(
-      alike,
-      level.map(({ shares }) => shares),
+    const level = await Promise.all(levelRatings(readAt).map(estimate));
+    return likely(
+      guesses(
+        alike,
+        level.map(({ shares }) => shares),
+      ),
     );
   };
+
+/**
+ * How likely `profile` is to play each move where `line` leads (`guesses`),
+ * from their habits as far as they are read, for a list to show while
+ * `wanted`: none yet until Maia has answered, and undefined where nothing
+ * tells, or Maia fails. It asks only while its screen is in front. Every batch
+ * read changes the order, so the guesses stay as they first were after `line`
+ * until all are read, or their games change.
+ */
+export function useGuesses(
+  profile: PersonGames | undefined,
+  line: readonly Uci[],
+  wanted: boolean,
+): GuessedMoves | undefined {
+  const accounts = useDLE(getHabits, wanted && profile ? profile : null).data;
+  const habits = useMemo(
+    () => accounts && profile && habitsOfAll(accounts, profile),
+    [accounts, profile],
+  );
+  const readAll = !!habits && !!profile && partRead(profile, habits) === 1;
+  const rating = habits && profile && guessRating(habits, profile, line.length);
+  const here = useEstimate(rating, line);
+  const fingerprint = here.data?.fingerprint;
+  const alikeSoFar = useMemo(
+    () =>
+      habits &&
+      profile &&
+      fingerprint &&
+      positionsLike(habits, profile, moverAt(line.length), fingerprint),
+    [habits, profile, fingerprint, line.length],
+  );
+  // The games by their names, as their list is a new one with each page of older games, and each look for
+  // newer ones; and the person, as whoever they played has the same games.
+  const sample = useMemo(
+    () => profile && [personKey(profile), ...habitGames(profile.games).map(gameKey)].join(),
+    [profile],
+  );
+  const first = useFirstWhile(
+    !readAll,
+    [sample, rating, line.join(' ')].join(' '),
+    alikeSoFar?.length ? alikeSoFar : undefined,
+  );
+  const alike = first ?? alikeSoFar;
+  // The other levels only where they are needed, as each answer takes a phone half a second.
+  const [below, , above] = rating !== undefined && alike?.length ? levelRatings(rating) : [];
+  const low = useEstimate(below, line);
+  const high = useEstimate(above, line);
+  const failed = [low, here, high].some(({ error }) => error);
+  const [lowShares, middleShares, highShares] = [low, here, high].map(({ data }) => data?.shares);
+  return useMemo(() => {
+    if (rating === undefined || failed || alike?.length === 0) return undefined;
+    const answered = alike && lowShares && middleShares && highShares;
+    return {
+      rating,
+      guesses: answered ? guesses(alike, [lowShares, middleShares, highShares]) : [],
+    };
+  }, [rating, failed, alike, lowShares, middleShares, highShares]);
+}
+
+/** The first `value` there was of `what`, for as long as it is `growing`; the latest otherwise. */
+function useFirstWhile<T>(growing: boolean, what: string, value: T | undefined) {
+  const [first, setFirst] = useState({ what, value });
+  const kept = growing && first.what === what ? (first.value ?? value) : value;
+  if (first.what !== what || first.value !== kept) setFirst({ what, value: kept });
+  return kept;
+}
+
+/** What Maia at `rating` expects after `line`, asked for while the screen is in front; nothing without a rating. */
+function useEstimate(rating: MaiaRating | undefined, line: readonly Uci[]) {
+  const inFront = useInFront();
+  const key = rating === undefined ? null : estimateKey(rating, line);
+  const { error } = useDLE(getMaiaShares, inFront ? key : null);
+  return { data: useQuery(MaiaEstimate, key), error };
+}

@@ -7,11 +7,15 @@ import { positionHash } from '@/progress/progress';
 import {
   type AccountHabits,
   guesses,
+  guessRating,
   habitRating,
   habitsOfAll,
   habitsText,
+  isTheirOwn,
   levelRatings,
+  likely,
   parseHabits,
+  partRead,
   positionsLike,
   unread,
   withReadings,
@@ -43,11 +47,33 @@ describe('unread', () => {
     expect(unread(ned, read, 1500).map(({ position }) => position)).toEqual([
       at('e4', 'c5', 'Nf3'),
     ]);
+    expect([partRead(ned, UNREAD), partRead(ned, read)]).toEqual([0, 0.5]);
+    // A reading that is no longer in their games doesn't count.
+    expect(partRead(profileOf(game('black', 'd4', 'd5')), read)).toBe(0);
     // Another level starts over.
     expect(unread(ned, read, 1700)).toHaveLength(2);
     expect(Object.keys(withReadings(read, ned.games, 1700, []).readings)).toEqual([]);
     // What left their games goes.
     expect(Object.keys(withReadings(read, [], 1500, []).readings)).toEqual([]);
+  });
+});
+
+describe('guessRating', () => {
+  const expected = { shares: { c7c5: 1 }, fingerprint: pointing(0) };
+  const ned = profileOf(...['e4', 'd4', 'c4', 'f4'].map((first) => game('black', first, 'g6')));
+  const withRead = (...firsts: string[]) =>
+    withReadings(
+      UNREAD,
+      ned.games,
+      1500,
+      firsts.map((first) => [at(first), expected]),
+    );
+
+  it('is none until half of their positions are read, or late in a game', () => {
+    expect(guessRating(withRead('e4'), ned, 5)).toBeUndefined();
+    expect(guessRating(withRead('e4', 'd4'), ned, 5)).toBe(1500);
+    expect(guessRating(withRead('e4', 'd4'), ned, 32)).toBeUndefined();
+    expect(guessRating(withRead('e4', 'd4'), profileOf(), 5)).toBeUndefined();
   });
 });
 
@@ -116,10 +142,32 @@ describe('guesses', () => {
     expect(guessAt(pointing(1, 0.1))[0].uci).toBe('e7e5');
   });
 
-  it('gives only likely moves, each with its share', () => {
+  it('gives every move a share, and beside it their level’s and how often each played it', () => {
     const guessed = guessAt(pointing(0));
-    expect(guessed.map(({ uci }) => uci)).not.toContain('a7a6');
-    expect(guessed.every(({ share }) => share >= 0.1)).toBe(true);
+    expect(guessed.reduce((sum, { share }) => sum + share, 0)).toBeCloseTo(1, 5);
+    const [own, ...rest] = guessed;
+    expect(own.level).toBeCloseTo(level.c7c5, 5);
+    // The other position is nothing like this one, so it hardly counts.
+    expect(own.played).toBeCloseTo(6, 5);
+    expect(own.expected).toBeCloseTo(6 * level.c7c5, 5);
+    expect(isTheirOwn(own)).toBe(true);
+    expect(rest.some(isTheirOwn)).toBe(false);
+    // As likely, but only since they play it elsewhere.
+    expect(isTheirOwn({ ...own, played: 0, expected: 1 })).toBe(false);
+    expect(guessed.map(({ uci }) => uci)).toContain('a7a6');
+    expect(likely(guessed).map(({ uci }) => uci)).not.toContain('a7a6');
+  });
+
+  it('counts as played in positions like this one only what they played in similar ones', () => {
+    // Near 1.d4, where neither they nor their level ever play 1...c5, which is their habit after 1.e4.
+    const own = guessAt(pointing(1)).find(({ uci }) => uci === 'c7c5')!;
+    expect(own).toMatchObject({ played: 0, expected: 0 });
+    expect(isTheirOwn({ ...own, share: 0.9 })).toBe(false);
+  });
+
+  it('counts the likeliest as likely, however little', () => {
+    const even = [0.09, 0.08].map((share) => ({ ...guessAt(pointing(0))[0], share }));
+    expect(likely(even)).toEqual([even[0]]);
   });
 
   it('gives none where no position of that side is like it', () => {
@@ -135,7 +183,7 @@ describe('guesses', () => {
     expect(parseHabits(text.replace('"version":"1.', '"version":"0.'))).toBeUndefined();
   });
 
-  it('starts from the geometric mean of the estimates, leaving out what is under a tenth', () => {
+  it('starts from the geometric mean of the estimates', () => {
     // With nothing of their own to go by here, the level alone: 0.04 and 0.64 make 0.16.
     const fair = withReadings(UNREAD, [game('black', 'c4', 'g6')], 1500, [
       [at('c4'), { shares: { g7g6: 1 }, fingerprint: pointing(0) }],
@@ -145,10 +193,9 @@ describe('guesses', () => {
       { e7e5: 0.04, c7c5: 0.95, a7a6: 0.01 },
       { e7e5: 0.64, c7c5: 0.35, a7a6: 0.01 },
     ];
-    const [first, second, ...rest] = guesses(alike, shares);
+    const [first, second] = guesses(alike, shares);
     expect(first.uci).toBe('c7c5');
     expect(first.share / second.share).toBeCloseTo(Math.sqrt(0.95 * 0.35) / 0.16, 4);
-    expect(rest).toEqual([]);
   });
 
   it('counts a position for a third as much where it is a little less alike', () => {

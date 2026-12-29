@@ -21,7 +21,7 @@ import {
   withMistakeLine,
 } from './lesson.fixture';
 import { guideLesson } from './openings.fixture';
-import { guideMove, lineKeys } from './select';
+import { guideMove, isGuideRow, lineKeys, mainCandidate } from './select';
 import {
   againstPerson,
   type LessonView,
@@ -126,7 +126,7 @@ describe('lessonView', () => {
         shares: { [uci(...MAIN, 'e5')]: 0.9, [uci(...MAIN, 'f3')]: 0.05 },
         source: { from: 'maia', rating: 1500 },
       };
-      const filled = againstPerson(alone, { lesson: SAMPLE, opponent: 1500 }, NED, maia);
+      const filled = againstPerson(alone, { lesson: SAMPLE, opponent: 1500 }, NED, { level: maia });
       expect(levels(filled)).toEqual(
         levels(guided).map(([san, games, share]) => [san, games, share ?? 0.05]),
       );
@@ -142,12 +142,79 @@ describe('lessonView', () => {
         },
         source: { from: 'lichess', band: 1400 },
       };
-      const seen = againstPerson(view(line), { lesson: SAMPLE, opponent: 1500 }, past, level);
+      const seen = againstPerson(view(line), { lesson: SAMPLE, opponent: 1500 }, past, { level });
       expect(levels(seen)).toEqual([
         ['f4', 1, 0.07],
         ['Nf3', 0, 0.5],
       ]);
-      expect(seen.theirs?.level).toBe(level);
+      expect(seen.theirs).toMatchObject({ level });
+    });
+
+    it('lists the moves they are likely to play where they have no game, beside those their level is', () => {
+      const line = [...ADVANCE, 'a6'];
+      const guess = (san: string, share: number, level: number) => ({
+        uci: uci(...line, san),
+        share,
+        level,
+        played: 0,
+        expected: 0,
+      });
+      const guessed = {
+        rating: 1800,
+        guesses: [
+          guess('h4', 0.5, 0.05),
+          guess('Nf3', 0.3, 0.6),
+          guess('f4', 0.06, 0.2),
+          guess('a4', 0.04, 0.02),
+        ],
+      } as const;
+      const at = { lesson: SAMPLE, opponent: 1500 } as const;
+      const seen = againstPerson(view(line), at, NED, { guessed });
+      expect(seen.candidates.map((row) => [row.san, row.share, row.atLevel])).toEqual(
+        [
+          ['h4', 0.5, 0.05],
+          ['Nf3', 0.3, 0.6],
+          ['f4', 0.06, 0.2],
+        ].map(([san, share, level]) => [
+          san,
+          share,
+          { share: level, sharedBy: { from: 'maia', rating: 1800 } },
+        ]),
+      );
+      expect(seen.theirs).toMatchObject({ name: 'Ned', rated: 'about 1800' });
+      expect(mainCandidate(seen.candidates)?.san).toBe('h4');
+      // Their own games say more, and the learner's moves aren't theirs.
+      expect(againstPerson(view(MAIN), at, NED, { guessed })).toEqual(view(MAIN, { profile: NED }));
+      expect(againstPerson(view(ADVANCE), at, NED, { guessed })).toEqual(view(ADVANCE));
+    });
+
+    it("keeps the guide's rows until the guesses are in", () => {
+      const past = profileOf(game('white', 'd4', 'd5', 'c4'));
+      const waiting = { guessed: { rating: 1500, guesses: [] } } as const;
+      const at = { lesson: SAMPLE, opponent: 1500 } as const;
+      const seen = againstPerson(view(MAIN), at, past, waiting);
+      expect(seen.candidates).toEqual(view(MAIN).candidates);
+      expect(seen.theirs).toMatchObject({ name: 'Ned', guesses: [] });
+      // Past the guide too, where Stockfish's rows then show no other share either.
+      const beyond = againstPerson(view([...ADVANCE, 'a6']), at, NED, waiting);
+      expect(beyond).toMatchObject({ candidates: [], theirs: { name: 'Ned', guesses: [] } });
+    });
+
+    it("lists the guide's moves too, however unlikely, in the order they are likely", () => {
+      const moves = view(MAIN).candidates.map(({ move }) => move.uci);
+      const past = profileOf(game('white', 'd4', 'd5', 'c4'));
+      const guesses = [...moves].reverse().map((move, n) => ({
+        uci: move,
+        share: n ? 0.01 / n : 0.99,
+        level: 0.01,
+        played: 0,
+        expected: 0,
+      }));
+      const seen = againstPerson(view(MAIN), { lesson: SAMPLE, opponent: 1500 }, past, {
+        guessed: { rating: 1500, guesses },
+      });
+      expect(seen.candidates.map(({ move }) => move.uci)).toEqual([...moves].reverse());
+      expect(seen.candidates.every((row) => isGuideRow(row) && row.guessed)).toBe(true);
     });
 
     it("leaves the learner's own candidates as they are", () => {
