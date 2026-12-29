@@ -208,7 +208,7 @@ export const forgetProfile = new Endpoint(
 
 /**
  * Asks for `GAMES_STEP` more of `id`'s older games, up to `MOST_GAMES`, which
- * `useProfileLoading` then brings. Where another tab took their games off the
+ * `useProfileLoading` then brings (`loadOlderGames`). Where another tab took their games off the
  * device, this one can still show them, and they load again from the newest.
  */
 export const wantMoreGames = new Endpoint(
@@ -303,6 +303,18 @@ const listOf = (profile: ProfileGames | undefined) => (profile ? [profile] : [])
 export const takeInProfile = (ctrl: Controller, id: ProfileId) =>
   // The keys of a person's games, habits and pages name each account (`profileKey`) between spaces.
   ctrl.expireAll({ testKey: (key) => key.split(' ').includes(profileKey(id)) });
+
+/**
+ * Loads `GAMES_STEP` more of `id`'s older games (`wantMoreGames`). Their save
+ * may have been gone, and the page they are missing just been answered with
+ * nothing (`loadProfilePage`): it is asked for again.
+ */
+export async function loadOlderGames(ctrl: Controller, id: ProfileId) {
+  await ctrl.fetch(wantMoreGames, id);
+  await ctrl.expireAll({
+    testKey: (key) => key.startsWith(`${loadProfilePage.name} ${profileKey(id)} `),
+  });
+}
 
 /** `id` with their games on the device; undefined until the device answers for every account of theirs. */
 export function usePerson(id: PersonId | undefined): PersonProfile | undefined {

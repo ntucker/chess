@@ -538,23 +538,35 @@ it.each([
   expect(keptOf()).toEqual(['profile/lichess/ned']);
 });
 
-it('lets their games load again after another tab removes them while a page is on its way', async () => {
-  const answer = lichessWaits();
-  await open(JUDGED, GAMES, FIXTURE_INDEX, undefined, { lichess: NED }, false);
-  const older = () => button(/^Load older games$/)!;
-  expect(older().getAttribute('aria-disabled')).toBe('true');
-  const key = 'profile/lichess/ned';
-  localStorage.removeItem(key);
-  await act(async () => window.dispatchEvent(new StorageEvent('storage', { key, newValue: null })));
-  answer(GAMES.map(() => played('1. a3 a6')(1)).join(''));
-  await act(async () => jest.advanceTimersByTimeAsync(1000));
-  expect(keptOf()).toEqual([]);
-  expect(host.textContent).toContain('2...f6');
-  await act(async () => older().click());
-  await act(async () => jest.advanceTimersByTimeAsync(1000));
-  expect(keptOf()).toEqual([key]);
-  expect(host.textContent).not.toContain('2...f6');
-});
+it.each([
+  ['at once', 100],
+  ['later', 5000],
+])(
+  'loads their games again when asked %s, after another tab removed them while a page was on its way',
+  async (_, wait) => {
+    const answer = lichessWaits();
+    await open(JUDGED, GAMES, FIXTURE_INDEX, undefined, { lichess: NED }, false);
+    const older = () => button(/^Load older games$/)!;
+    expect(older().getAttribute('aria-disabled')).toBe('true');
+    const key = 'profile/lichess/ned';
+    localStorage.removeItem(key);
+    await act(async () =>
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue: null })),
+    );
+    answer(played('1. a3 a6')(1));
+    await act(async () => jest.advanceTimersByTimeAsync(wait));
+    expect(keptOf()).toEqual([]);
+    expect(host.textContent).toContain('2...f6');
+    const again = lichessWaits();
+    await act(async () => older().click());
+    expect(host.querySelector('[aria-label^="Loading Ned\'s games"]')).not.toBeNull();
+    again([1, 2].map(played('1. a3 a6')).join(''));
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(parseProfile(localStorage.getItem(key) ?? '')?.games).toHaveLength(2);
+    expect(host.textContent).not.toContain('2...f6');
+    expect(host.querySelector('[aria-label^="Loading Ned\'s games"]')).toBeNull();
+  },
+);
 
 it('takes their games off the device', async () => {
   await open(JUDGED);

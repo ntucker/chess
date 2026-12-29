@@ -21,10 +21,10 @@ import {
 } from '@/profile/profile';
 import { getAccounts } from '@/resources/accounts';
 import {
+  loadOlderGames,
   type PersonProfile,
   type Profile,
   useProfileLoading,
-  wantMoreGames,
 } from '@/resources/profiles';
 import { isPerson } from '@/settings/settings';
 import { useSettings } from '@/settings/SettingsProvider';
@@ -86,7 +86,7 @@ export function ProfileGamesLine({
             tip={olderTip(person, (ready.length ? ready : unfinished).length)}
             disabled={!ready.length}
             onPress={() => {
-              for (const account of ready) void ctrl.fetch(wantMoreGames, idOf(account));
+              for (const account of ready) void loadOlderGames(ctrl, idOf(account));
             }}
           />
           <Action
