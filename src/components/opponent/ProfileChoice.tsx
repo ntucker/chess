@@ -1,5 +1,5 @@
 import { useController, useDLE } from '@data-client/react';
-import { a11yState, Pressable, Spinner, Stack, Text, useTheme } from '@reactive/silk-native';
+import { a11yState, Pressable, Stack, Text, useTheme } from '@reactive/silk-native';
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -7,36 +7,29 @@ import { Eyebrow } from '@/components/Eyebrow';
 import { focusIn } from '@/components/focusIn';
 import { HeaderButton } from '@/components/HeaderButton';
 import { InnerScroll } from '@/components/InnerScroll';
-import { LookupFailure } from '@/components/sites/SiteAnswer';
 import { SiteMark } from '@/components/sites/SiteMark';
-import { InfoMark, Tip } from '@/components/Tip';
+import { Tip } from '@/components/Tip';
+import { GAME_SITES } from '@/game/origin';
 import { hasMouse } from '@/pointing';
+import { accountsOf, hasAccount, sitesOf, sitesWithout } from '@/profile/person';
 import {
-  GAMES_STEP,
+  idOf,
+  levelFor,
   type MetPlayer,
-  MOST_GAMES,
-  PROFILE_SPEEDS,
-  type ProfileGame,
   type ProfileId,
   profileKey,
   profileRating,
 } from '@/profile/profile';
 import { getAccounts } from '@/resources/accounts';
-import {
-  forgetProfile,
-  type Profile,
-  useProfile,
-  useProfileLoading,
-  wantMoreGames,
-} from '@/resources/profiles';
-import { isPerson } from '@/settings/settings';
+import { forgetProfile, takeInProfile, usePerson } from '@/resources/profiles';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { useFontScale } from '@/theme/Narrow';
 import { lineHeightOf } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
-import { listed, plural } from '@/words';
+import { listed } from '@/words';
 
 import { Followed } from './Followed';
+import { ProfileGamesLine } from './ProfileGamesLine';
 import { ProfileSearch } from './ProfileSearch';
 import { usePlayAgainst } from './usePlayAgainst';
 
@@ -50,7 +43,7 @@ interface Props {
  * Who the opponent plays as: anyone, or a person from lichess or chess.com
  * whose games the device keeps, and a search to add one, by name or from those
  * the learner follows on lichess. Under the choice, what is known of the person
- * chosen.
+ * chosen, whose account on the other site the same search adds.
  */
 export function ProfileChoice({ onSearch, style }: Props) {
   const { profile: chosen, people: known } = useSettings();
@@ -62,8 +55,12 @@ export function ProfileChoice({ onSearch, style }: Props) {
   const [first] = useState(whose);
   const isFirst = (person: ProfileId) => Number(profileKey(person) === first);
   const people = [...known].sort((a, b) => isFirst(b) - isFirst(a));
-  const profile = useProfile(chosen);
-  const [searching, setSearching] = useState(false);
+  const person = usePerson(chosen);
+  // What the search is for: another person, or another account of the one chosen, while they can get one.
+  const [search, setSearch] = useState<'person' | 'account'>();
+  const joining =
+    search === 'account' && chosen && sitesWithout(chosen).length ? chosen : undefined;
+  const searching = search === 'person' || !!joining;
   const chipHeight = Math.max(
     CHIP.height,
     lineHeightOf('label') * useFontScale() + 2 * CHIP.border,
@@ -71,7 +68,7 @@ export function ProfileChoice({ onSearch, style }: Props) {
   const { lichess } = useDLE(getAccounts).data ?? {};
 
   const chips = useRef<ComponentRef<typeof View>>(null);
-  // Choosing took away what had the focus: a row found, or the button that removed them.
+  // What had the focus went away: a row found, or a button beside the games.
   const refocus = useRef(false);
   useEffect(() => {
     if (!refocus.current) return;
@@ -80,29 +77,39 @@ export function ProfileChoice({ onSearch, style }: Props) {
   }, [whose, searching]);
 
   const choose = (id: ProfileId | undefined) => {
-    setSearching(false);
+    setSearch(undefined);
     dispatch({ type: 'chosen', choice: { profile: id } });
   };
   const add = (player: MetPlayer) => {
     refocus.current = true;
-    setSearching(false);
-    playAgainst(player);
+    setSearch(undefined);
+    if (joining) {
+      dispatch({ type: 'accountJoined', id: joining, account: player.id });
+      void takeInProfile(ctrl, player.id);
+    } else {
+      playAgainst(player);
+    }
+  };
+  const openSearch = (what: typeof search) => {
+    onSearch?.();
+    setSearch(what);
   };
   return (
     <Stack gap="2" style={style}>
       <View style={styles.heading}>
-        <Eyebrow>Who you play</Eyebrow>
+        <Eyebrow style={styles.title} numberOfLines={2}>
+          {joining ? `${joining.name}'s ${listed(sitesWithout(joining))} account` : 'Who you play'}
+        </Eyebrow>
         <Tip tip="Practise against a lichess or chess.com player: the opponent makes the moves they play.">
           <HeaderButton
             icon={searching ? 'close' : 'search'}
             iconSize={18}
             style={styles.button}
             accessibilityRole="button"
-            accessibilityLabel={searching ? 'Stop adding a player' : 'Add a player'}
-            onPress={() => {
-              onSearch?.();
-              setSearching(!searching);
-            }}
+            accessibilityLabel={
+              searching ? `Stop adding ${joining ? 'an account' : 'a player'}` : 'Add a player'
+            }
+            onPress={() => openSearch(searching ? undefined : 'person')}
           />
         </Tip>
       </View>
@@ -119,41 +126,69 @@ export function ProfileChoice({ onSearch, style }: Props) {
           <Chip chosen={!whose} onPress={() => choose(undefined)}>
             Anyone
           </Chip>
-          {people.map((person) => (
+          {people.map((one) => (
             <Chip
-              key={profileKey(person)}
-              chosen={profileKey(person) === whose}
-              onPress={() => choose({ site: person.site, name: person.name })}
-              mark={<SiteMark site={person.site} />}
+              key={profileKey(one)}
+              chosen={profileKey(one) === whose}
+              onPress={() => choose(idOf(one))}
+              mark={sitesOf(one).map((site) => (
+                <SiteMark key={site} site={site} />
+              ))}
             >
-              {person.name}
+              {one.name}
             </Chip>
           ))}
         </View>
       </InnerScroll>
-      {searching ? (
+      {joining ? (
         <ProfileSearch
+          // Starts anew, from the new name, when another tab chooses someone else.
+          key={`account ${whose}`}
+          sites={sitesWithout(joining)}
+          label={`${joining.name}'s ${listed(sitesWithout(joining))} name`}
+          // Many have the same name on both, and a phone's keyboard would cover who has it.
+          initial={joining.name}
+          autoFocus={hasMouse()}
+          pick={`Count as ${joining.name}:`}
+          onFound={add}
+        />
+      ) : searching ? (
+        <ProfileSearch
+          key="person"
+          sites={GAME_SITES}
+          label="Player to practise against"
           // The people followed are there to pick, and a phone's keyboard would cover them.
           autoFocus={!lichess || hasMouse()}
+          pick="Practise against"
           people={(typed) => (
             <Followed
               account={lichess}
               typed={typed}
-              isKnown={(name) => people.some(isPerson({ site: 'lichess', name }))}
+              isKnown={(name) => people.some(hasAccount({ site: 'lichess', name }))}
               onFound={(name, rating) => add({ id: { site: 'lichess', name }, rating })}
             />
           )}
           onFound={add}
         />
-      ) : profile ? (
+      ) : person ? (
         <ProfileGamesLine
-          key={profileKey(profile)}
-          profile={profile}
+          key={profileKey(person)}
+          person={person}
+          onJoin={() => {
+            refocus.current = !hasMouse();
+            openSearch('account');
+          }}
+          onSplit={() => {
+            const levels = person.accounts.map((account) => [
+              profileKey(account),
+              levelFor(account.site, profileRating(account.games)),
+            ]);
+            dispatch({ type: 'accountsSplit', id: person, levels: Object.fromEntries(levels) });
+          }}
           onRemove={() => {
-            const { site, name } = profile;
             refocus.current = true;
-            dispatch({ type: 'personRemoved', id: { site, name } });
-            void ctrl.fetch(forgetProfile, { site, name });
+            dispatch({ type: 'personRemoved', id: person });
+            for (const account of accountsOf(person)) void ctrl.fetch(forgetProfile, account);
           }}
         />
       ) : null}
@@ -201,81 +236,12 @@ function Chip({
   );
 }
 
-/** Their rating and how many of their games are here, with more to load, and a way to forget them. */
-function ProfileGamesLine({
-  profile,
-  onRemove,
-}: {
-  readonly profile: Profile;
-  readonly onRemove: () => void;
-}) {
-  const ctrl = useController();
-  const { site, name, games, complete } = profile;
-  const { loading, error, retry } = useProfileLoading(profile);
-  const rating = profileRating(games);
-  const full = complete || games.length >= MOST_GAMES;
-  return (
-    <View>
-      <View style={styles.line}>
-        <Tip tip={gamesTip(games)} style={styles.count}>
-          <Text role="label" tone="secondary" numberOfLines={1}>
-            {complete && !games.length
-              ? `No ${listed(PROFILE_SPEEDS, 'or')} games`
-              : [rating, plural(games.length, 'game')].filter(Boolean).join(' · ')}
-          </Text>
-          <InfoMark size={14} />
-        </Tip>
-        {loading ? <Spinner size="sm" tone="accent" label={`Loading ${name}'s games`} /> : null}
-        <View style={styles.actions}>
-          <Tip
-            tip={
-              complete
-                ? 'Every game they have is here.'
-                : full
-                  ? `Their newest ${MOST_GAMES} games are here, the most the app keeps.`
-                  : `Load ${GAMES_STEP} older games.`
-            }
-            focusable={full || loading}
-          >
-            <HeaderButton
-              icon="download-outline"
-              iconSize={18}
-              accessibilityRole="button"
-              accessibilityLabel="Load older games"
-              disabled={full || loading}
-              style={styles.button}
-              onPress={() => void ctrl.fetch(wantMoreGames, { site, name })}
-            />
-          </Tip>
-          <Tip tip={`Remove ${name} and their games from this device.`}>
-            <HeaderButton
-              icon="trash-outline"
-              iconSize={18}
-              accessibilityRole="button"
-              accessibilityLabel={`Remove ${name}`}
-              style={styles.button}
-              onPress={onRemove}
-            />
-          </Tip>
-        </View>
-      </View>
-      {error ? <LookupFailure site={site} error={error} retry={retry} /> : null}
-    </View>
-  );
-}
-
-function gamesTip(games: readonly ProfileGame[]) {
-  const rating = profileRating(games);
-  const white = games.filter(({ side }) => side === 'white').length;
-  const counts = `${white} as White and ${games.length - white} as Black, ${listed(PROFILE_SPEEDS)}.`;
-  return rating ? `Rated ${rating} in their latest game. ${counts}` : counts;
-}
-
 /** A chip's height and border, and the space between two. */
 const CHIP = { height: 34, border: 1.5, gap: 8 };
 
 const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { flexShrink: 1, minWidth: 0 },
   people: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: CHIP.gap },
   chip: {
     flexDirection: 'row',
@@ -287,8 +253,5 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: CHIP.border,
   },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
-  count: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
-  actions: { flexDirection: 'row', marginLeft: 'auto' },
   button: { minWidth: touchTarget, minHeight: touchTarget },
 });

@@ -16,7 +16,7 @@ import {
 import { estimateKey, getMaiaShares } from '@/resources/maia';
 import { game, NED, profileOf } from '@/profile/profile.fixture';
 import { type ProfileGames, profileText } from '@/profile/profile';
-import { getProfile } from '@/resources/profiles';
+import { getPerson } from '@/resources/profiles';
 import { listing } from '@/review/review.fixture';
 import type { Settings } from '@/settings/settings';
 
@@ -428,8 +428,8 @@ describe('useSetupMeasure', () => {
     const ned = { site: NED.site, name: NED.name, level: 1500 } as const;
     const store = (profile: ProfileGames) =>
       act(async () => {
-        const { site, name } = NED;
-        controllers[0].setResponse(getProfile, { site, name }, profile);
+        const id = { site: NED.site, name: NED.name };
+        controllers[0].setResponse(getPerson, id, { ...id, accounts: [profile] });
       });
     /** Into 5.d3, which his game answers. */
     const line: Uci[] = [...STAFFORD, 'd2d3'];
@@ -517,7 +517,7 @@ describe('useSetupMeasure', () => {
 
       await act(async () => root?.unmount());
       root = undefined;
-      const asks = jest.spyOn(getProfile, 'fetch');
+      const asks = jest.spyOn(getPerson, 'fetch');
       await measureNed();
       expect(measures.at(-1)).toEqual(stopped);
       expect(asks).not.toHaveBeenCalled();

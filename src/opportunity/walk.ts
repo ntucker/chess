@@ -23,7 +23,7 @@ import { reachable } from '@/lesson/reachable';
 import { moveShare, playedOnce, thinBy } from '@/lesson/share';
 import { maiaForBand, type MaiaRating } from '@/maia/ratings';
 import { gamesIn, type PlayedMove } from '@/profile/moves';
-import type { ProfileId } from '@/profile/profile';
+import type { PersonId } from '@/profile/person';
 
 import { flowsInto } from './flows';
 import type { Limits } from './limits';
@@ -71,7 +71,7 @@ export type LevelSource =
   | { readonly from: 'maia'; readonly rating: MaiaRating };
 
 /** One person's own games, and Maia's estimate at `rating`, their level, where they have none. */
-interface PersonSource extends ProfileId {
+interface PersonSource extends PersonId {
   readonly from: 'person';
   readonly rating: MaiaRating;
 }

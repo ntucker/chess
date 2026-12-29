@@ -19,7 +19,7 @@ import type { Opponent } from '@/opponent/opponent';
 import type { LiveShares } from '@/opportunity/walk';
 import type { GuessedMoves } from '@/profile/habits';
 import { gamesIn, playedAt } from '@/profile/moves';
-import type { ProfileGames } from '@/profile/profile';
+import type { PersonGames } from '@/profile/person';
 
 import { type LinePlace, linePlace } from './cleanRun';
 import { type GuidedLine, lineCue, type ReachedCue } from './cue';
@@ -194,7 +194,7 @@ export interface LessonView {
 export function againstPerson(
   view: LessonView,
   { lesson, opponent }: Pick<LessonViewInput, 'lesson' | 'opponent'>,
-  { name, games }: ProfileGames,
+  { name, games }: PersonGames,
   { level, guessed }: { readonly level?: LiveShares; readonly guessed?: GuessedMoves } = {},
 ): LessonView {
   if (view.learnerToMove) return view;

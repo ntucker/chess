@@ -79,6 +79,7 @@ ICONS = [
     'timer-outline',
     'trash-outline',
     'trophy-outline',
+    'unlink-outline',
     'videocam-outline',
     'warning',
 ]

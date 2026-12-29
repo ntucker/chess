@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 
 import type { GameOpponent, GameState } from '@/game/game';
 import { leastMet, profileOpponent } from '@/profile/opponent';
-import type { ProfileGames } from '@/profile/profile';
+import type { PersonGames } from '@/profile/person';
 import type { MarkedPositions } from '@/progress/progress';
 import { habitGuesses } from '@/resources/habits';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
@@ -47,7 +47,7 @@ export function useLessonOpponent({
   readonly marks: MarkedPositions;
   readonly acts: Acts | undefined;
   /** The person who replies, where the guide's own moves aren't what the board is for. */
-  readonly replier: ProfileGames | undefined;
+  readonly replier: PersonGames | undefined;
   /** Whether anybody may reply: not from the end of an imported game. */
   readonly replies: boolean;
 }): GameOpponent | undefined {

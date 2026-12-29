@@ -1,13 +1,15 @@
 import { describe, expect, it } from '@jest/globals';
 
+import type { GameSite } from '@/game/origin';
 import { keyAfter, uciLine } from '@/lesson/lesson.fixture';
 import { positionHash } from '@/progress/progress';
 
 import {
+  type AccountHabits,
   guesses,
   guessRating,
   habitRating,
-  type Habits,
+  habitsOfAll,
   habitsText,
   isTheirOwn,
   levelRatings,
@@ -18,16 +20,19 @@ import {
   unread,
   withReadings,
 } from './habits';
-import { newProfile } from './profile';
 import { game, profileOf } from './profile.fixture';
 
-const UNREAD: Habits = { site: 'lichess', name: 'Ned', rating: undefined, readings: {} };
+const UNREAD: AccountHabits = { site: 'lichess', name: 'Ned', rating: undefined, readings: {} };
 
 /** A fingerprint that points mostly along `axis`, and `lean` of the way along the next one. */
 const pointing = (axis: number, lean = 0) =>
   Float32Array.from({ length: 64 }, (_, i) => (i === axis ? 1 : i === axis + 1 ? lean : 0));
 
 const at = (...sans: string[]) => positionHash(keyAfter(...sans));
+
+/** Someone with a game at each of `ratings`. */
+const rated = (ratings: readonly number[], site: GameSite = 'lichess') =>
+  profileOf(...ratings.map((rating) => ({ ...game('black', 'e4', 'c5'), site, rating })));
 
 describe('unread', () => {
   const ned = profileOf(game('black', 'e4', 'c5', 'Nf3', 'd6'), game('black', 'e4', 'e5'));
@@ -38,7 +43,7 @@ describe('unread', () => {
       { position: at('e4', 'c5', 'Nf3'), side: 'black', line: uciLine('e4', 'c5', 'Nf3') },
     ]);
     const expected = { shares: { c7c5: 1 }, fingerprint: pointing(0) };
-    const read = withReadings(UNREAD, ned, 1500, [[at('e4'), expected]]);
+    const read = withReadings(UNREAD, ned.games, 1500, [[at('e4'), expected]]);
     expect(unread(ned, read, 1500).map(({ position }) => position)).toEqual([
       at('e4', 'c5', 'Nf3'),
     ]);
@@ -47,9 +52,9 @@ describe('unread', () => {
     expect(partRead(profileOf(game('black', 'd4', 'd5')), read)).toBe(0);
     // Another level starts over.
     expect(unread(ned, read, 1700)).toHaveLength(2);
-    expect(Object.keys(withReadings(read, ned, 1700, []).readings)).toEqual([]);
+    expect(Object.keys(withReadings(read, ned.games, 1700, []).readings)).toEqual([]);
     // What left their games goes.
-    expect(Object.keys(withReadings(read, profileOf(), 1500, []).readings)).toEqual([]);
+    expect(Object.keys(withReadings(read, [], 1500, []).readings)).toEqual([]);
   });
 });
 
@@ -59,7 +64,7 @@ describe('guessRating', () => {
   const withRead = (...firsts: string[]) =>
     withReadings(
       UNREAD,
-      ned,
+      ned.games,
       1500,
       firsts.map((first) => [at(first), expected]),
     );
@@ -73,14 +78,12 @@ describe('guessRating', () => {
 });
 
 describe('habitRating', () => {
-  const rated = (ratings: readonly number[], site: 'lichess' | 'chess.com' = 'lichess') => ({
-    ...newProfile({ site, name: 'Ned' }),
-    games: ratings.map((rating) => ({ ...game('black', 'e4', 'c5'), rating })),
-  });
-
   it("is Maia's level nearest their rating, and stays while they are near it", () => {
     expect(habitRating(rated([1430]))).toBe(1400);
     expect(habitRating(rated([1430], 'chess.com'))).toBe(1600);
+    // One with an account on each, whose ratings aren't the same on both.
+    const both = [...rated([1580]).games, ...rated([1440, 1450], 'chess.com').games];
+    expect(habitRating(profileOf(...both))).toBe(1600);
     expect(habitRating(rated([2600]))).toBe(1900);
     expect(habitRating(rated([]))).toBe(1500);
     expect(habitRating(rated([1510]), 1400)).toBe(1400);
@@ -92,6 +95,28 @@ describe('habitRating', () => {
   });
 });
 
+describe('habitsOfAll', () => {
+  const at1500 = { rating: 1500, readings: { a: 'one' } } as const;
+  const also1500 = { rating: 1500, readings: { b: 'two' } } as const;
+  const at1700 = { rating: 1700, readings: { c: 'three' } } as const;
+
+  it('joins what is read of each account, and stays the same while theirs do', () => {
+    const { rating, readings } = habitsOfAll([at1500, also1500], rated([1500]));
+    expect([rating, readings]).toEqual([1500, { a: 'one', b: 'two' }]);
+    expect(habitsOfAll([{ ...at1500 }, { ...also1500 }], rated([1500])).readings).toBe(readings);
+    expect(habitsOfAll([at1500], rated([1500])).readings).toBe(at1500.readings);
+    expect(habitsOfAll([], rated([1500]))).toEqual({ rating: undefined, readings: {} });
+  });
+
+  it('goes by the level of the first account read at one that suits their games', () => {
+    expect(habitsOfAll([UNREAD, at1700, at1500, also1500], rated([1600]))).toEqual(at1700);
+    // The first account's games made room for another person's, and the other's are of a stronger player.
+    expect(habitsOfAll([at1500, at1700], rated([1800]))).toEqual(at1700);
+    // Until any is read at such a level, the old one's readings do.
+    expect(habitsOfAll([UNREAD, at1500, at1700], rated([1900]))).toEqual(at1500);
+  });
+});
+
 describe('guesses', () => {
   // As Black they answer 1.e4 with 1...c5 and 1.d4 with 1...e5, which their level never does.
   const ned = profileOf(
@@ -100,7 +125,7 @@ describe('guesses', () => {
     game('white', 'e4', 'e5', 'Nf3'),
   );
   const level = { e7e5: 0.45, c7c5: 0.25, d7d5: 0.25, a7a6: 0.05 };
-  const habits = withReadings(UNREAD, ned, 1500, [
+  const habits = withReadings(UNREAD, ned.games, 1500, [
     [at('e4'), { shares: level, fingerprint: pointing(0) }],
     [at('d4'), { shares: { d7d5: 0.6, g8f6: 0.4 }, fingerprint: pointing(1) }],
     [at(), { shares: { e2e4: 1 }, fingerprint: pointing(3) }],
@@ -160,7 +185,7 @@ describe('guesses', () => {
 
   it('starts from the geometric mean of the estimates', () => {
     // With nothing of their own to go by here, the level alone: 0.04 and 0.64 make 0.16.
-    const fair = withReadings(UNREAD, profileOf(game('black', 'c4', 'g6')), 1500, [
+    const fair = withReadings(UNREAD, [game('black', 'c4', 'g6')], 1500, [
       [at('c4'), { shares: { g7g6: 1 }, fingerprint: pointing(0) }],
     ]);
     const alike = positionsLike(fair, profileOf(game('black', 'c4', 'g6')), 'black', pointing(0));
@@ -174,7 +199,7 @@ describe('guesses', () => {
   });
 
   it('counts a position for a third as much where it is a little less alike', () => {
-    const two = withReadings(UNREAD, ned, 1500, [
+    const two = withReadings(UNREAD, ned.games, 1500, [
       [at('e4'), { shares: level, fingerprint: pointing(0) }],
       // At an angle whose cosine is 0.97.
       [at('d4'), { shares: level, fingerprint: pointing(0, 0.25) }],
