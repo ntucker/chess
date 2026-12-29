@@ -549,6 +549,9 @@ async function buildWithEngines(
       );
       const { kept, dropped } = splitNegligible(lesson, judged, found.setups);
       lesson = withBestPlay(writeSetups(lesson, kept, found.bestPlay), boards);
+      // A dropped set-up's booked reply can have hidden boards that now lead to a kept one.
+      const opened = await boardScores(lesson, hosts[0]);
+      lesson = withBestPlay(lesson, opened);
       const measured = sources.slice(0, sources.length - found.skipped.length);
       const tally = (of: readonly SetupSource[]) => {
         const book = of.filter(({ from }) => from === 'book').length;
@@ -557,7 +560,9 @@ async function buildWithEngines(
       console.log(
         `set-ups: ${kept.length} written from ${tally(measured)}: ${kept.map(({ line }) => sans(all, line)).join('; ') || 'none'}; ${dropped.length} left out as adding under ${NEGLIGIBLE_SHARE * 100}% of the lesson's value in every band that scores them: ${dropped.map(({ line }) => sans(all, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${tally(found.skipped)} left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
       );
-      console.log(`board scores: ${Object.keys(boards).length} positions searched in full`);
+      console.log(
+        `board scores: ${Object.keys(boards).length + Object.keys(opened).length} positions searched in full`,
+      );
     } finally {
       stop();
     }
