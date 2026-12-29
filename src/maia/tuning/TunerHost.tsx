@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
+import { hiddenWebView } from '@/components/hiddenWebView';
 import { decodeBase64, encodeBase64 } from '@/files/base64';
 import { readAsset } from '@/files/readAsset';
 
@@ -26,7 +27,7 @@ function Running({ job }: { readonly job: TunerJob }) {
   const [base64] = useState(() => encodeBase64(network));
   if (script === undefined) return null;
   return (
-    <View pointerEvents="none" style={styles.hidden}>
+    <View pointerEvents="none" style={hiddenWebView}>
       <TunerView
         script={script}
         network={base64}
@@ -35,7 +36,7 @@ function Running({ job }: { readonly job: TunerJob }) {
         onTuned={async (tuned) => job.onTuned(decodeBase64(tuned).buffer)}
         onError={async (message) => job.onError(message)}
         dom={{
-          style: styles.hidden,
+          style: hiddenWebView,
           // To free memory, or it crashed: what it had learned is gone.
           onRenderProcessGone: () => job.onError('Android stopped the web view'),
         }}
@@ -43,8 +44,3 @@ function Running({ job }: { readonly job: TunerJob }) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  // Kept on screen but invisible: a web view that's laid out keeps running.
-  hidden: { position: 'absolute', width: 1, height: 1, opacity: 0 },
-});

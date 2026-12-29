@@ -306,11 +306,23 @@ export function readNetworkFile(bytes: ArrayBuffer | Uint8Array): NetworkFile {
   return { hasValue: version === 2, blocks: view.getUint16(6, true), tensors };
 }
 
+/** Its layers are two tensors each: the input's one, each block's two and the four of its dense layers, then the policy head's two. */
+const BLOCK_TENSORS = 8;
+const tensorsBeforeValue = (blocks: number) => 2 + blocks * BLOCK_TENSORS + 4;
+
+/** `file` without its value head, if it has one. */
+export const withoutValue = ({ blocks, tensors }: NetworkFile): NetworkFile => ({
+  hasValue: false,
+  blocks,
+  tensors: tensors.slice(0, tensorsBeforeValue(blocks)),
+});
+
 /** The .bin file `readNetworkFile` reads as `file`, less what 16 bits a number round off. */
 export function networkFileBytes({ hasValue, blocks, tensors }: NetworkFile): ArrayBuffer {
   const size = tensors.reduce((sum, { length }) => sum + 12 + 2 * length, TENSORS_AT);
   const view = new DataView(new ArrayBuffer(size));
   for (let i = 0; i < 4; i++) view.setUint8(i, 'MAIA'.charCodeAt(i));
+  // As many as the biases of the input's layer, and of the first block's first dense one.
   const channels = tensors[1].length;
   const squeezed = tensors[7].length;
   [hasValue ? 2 : 1, blocks, channels, squeezed].forEach((n, i) =>
@@ -324,13 +336,13 @@ export function networkFileBytes({ hasValue, blocks, tensors }: NetworkFile): Ar
       if (v < min) min = v;
       if (v > max) max = v;
     }
-    const step = (max - min) / 0xffff || 1;
+    if (min === max) max = min + 1;
     view.setFloat32(at, min, true);
     view.setFloat32(at + 4, max, true);
     view.setUint32(at + 8, tensor.length, true);
     at += 12;
     for (let i = 0; i < tensor.length; i++, at += 2) {
-      view.setUint16(at, Math.round((tensor[i] - min) / step), true);
+      view.setUint16(at, Math.round(((tensor[i] - min) / (max - min)) * 0xffff), true);
     }
   }
   return view.buffer;

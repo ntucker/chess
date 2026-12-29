@@ -30,7 +30,7 @@ import { inTurn } from '@/sites/turn';
 import { forgetHabits, habitsRemoved, ProfileHabits } from './habits';
 import { changingProfiles, savedProfile, savedUnder } from './savedProfile';
 import { StorageSync } from './storageSync';
-import { forgetTraining } from './training';
+import { forgetTraining, getTraining } from './training';
 
 /** When the app opened: each visit looks once for a person's newer games (`nextAsk`). */
 const OPENED = Date.now();
@@ -198,6 +198,12 @@ export const forgetProfile = new Endpoint(
     name: 'forgetProfile',
   },
 );
+
+/** Forgets every account of `person` (`forgetProfile`), and that anything was trained on them. */
+export async function forgetPerson(ctrl: Controller, person: PersonId) {
+  await Promise.all(accountsOf(person).map((id) => ctrl.fetch(forgetProfile, id)));
+  await ctrl.expireAll(getTraining);
+}
 
 /**
  * Asks for `GAMES_STEP` more of `id`'s older games, up to `MOST_GAMES`, which

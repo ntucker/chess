@@ -34,11 +34,16 @@ export const tuneNetwork = (
 ): Promise<ArrayBuffer> => {
   const id = nextId++;
   return new Promise<ArrayBuffer>((resolve, reject) => {
-    signal.addEventListener('abort', () => reject(new Error('Stopped')));
+    const stop = () => reject(new Error('Stopped'));
+    if (signal.aborted) return stop();
+    signal.addEventListener('abort', stop);
     setJob({
       id,
       request,
-      onProgress,
+      // The web view can still tell of some after it was stopped, until it closes.
+      onProgress: (done) => {
+        if (job?.id === id) onProgress(done);
+      },
       onTuned: resolve,
       onError: (message) => reject(new Error(message)),
     });

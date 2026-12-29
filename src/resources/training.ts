@@ -3,6 +3,7 @@ import { useQuery } from '@data-client/react';
 import { Endpoint, Entity } from '@data-client/rest';
 
 import { clearStorage, readStorage, storageKey, storedKeys, writeStorage } from '@/context/storage';
+import { explainLoadFailure, NewVersionError } from '@/files/newVersion';
 import { readSavedFile, removeSavedFile, savedFiles, writeSavedFile } from '@/files/savedFile';
 import type { Uci } from '@/lesson/lesson';
 import { networkExpects } from '@/maia/engine';
@@ -111,7 +112,8 @@ export class TrainingRun extends Entity {
   readonly person: string = '';
   /** How much is done, in whole percent; undefined when it isn't running. */
   readonly percent: number | undefined = undefined;
-  readonly failed: boolean = false;
+  /** Whether it failed; `outdated` when a newer build of the web app replaced the files it needs. */
+  readonly failure: 'failed' | 'outdated' | undefined = undefined;
 
   /** Whether it was, or is, `person` who is trained. */
   isOf(person: PersonId) {
@@ -142,7 +144,7 @@ export async function trainOn(ctrl: Controller, person: PersonProfile) {
       ...RUN,
       person: personKey(person),
       percent: undefined,
-      failed: false,
+      failure: undefined,
       ...run,
     });
   report({ percent: 0 });
@@ -167,8 +169,10 @@ export async function trainOn(ctrl: Controller, person: PersonProfile) {
     await ctrl.expireAll(getTraining);
     report({});
   } catch (error) {
-    if (!stop.signal.aborted) console.error(error);
-    report({ failed: !stop.signal.aborted });
+    if (stop.signal.aborted) return report({});
+    console.error(error);
+    const isOutdated = (await explainLoadFailure(error)) instanceof NewVersionError;
+    report({ failure: isOutdated ? 'outdated' : 'failed' });
   } finally {
     running = undefined;
   }
@@ -179,18 +183,23 @@ export const stopTraining = () => running?.stop.abort();
 
 /**
  * Keeps a network in the place of any other trained on an account of its own,
- * unless one of them was removed meanwhile. In `changingProfiles`' turn, so
+ * or throws, as when one of them was removed meanwhile. In `changingProfiles`' turn, so
  * that no other tab removes one, or takes the file for a leftover.
  */
 const save = (trained: Trained, file: ArrayBuffer) =>
   changingProfiles(async () => {
-    if (!trained.accounts.every((account) => savedProfile(account))) return;
+    if (!trained.accounts.every((account) => savedProfile(account))) {
+      throw new Error('Removed while it was trained on');
+    }
     await writeSavedFile(trained.network, file);
     writeStorage(`${TRAININGS}${trained.network}`, trainedText(trained));
     const isNew = ({ network }: Trained) => network === trained.network;
     // A full device keeps it for this visit only: not enough for its file.
     const isKept = savedTrainings().some(isNew);
-    if (isKept) clearTrainings((one) => !isNew(one) && trained.accounts.some(learnedFrom(one)));
+    if (isKept)
+      clearTrainings(
+        (one) => !isNew(one) && trained.accounts.some((account) => learnedFrom(one, account)),
+      );
     await removeLeftovers();
     if (!isKept) throw new Error('No room to keep what was trained');
   });
@@ -198,14 +207,12 @@ const save = (trained: Trained, file: ArrayBuffer) =>
 /** Forgets what was trained on `account`, whose games go: whoever calls it has `changingProfiles`' turn. */
 export async function forgetTraining(account: ProfileId) {
   if (running && hasAccount(account)(running.person)) stopTraining();
-  clearTrainings((trained) => learnedFrom(trained)(account));
+  clearTrainings((trained) => learnedFrom(trained, account));
   await removeLeftovers();
 }
 
-const learnedFrom =
-  ({ accounts }: Trained) =>
-  (account: ProfileId) =>
-    accounts.some((one) => profileKey(one) === profileKey(account));
+const learnedFrom = ({ accounts }: Trained, account: ProfileId) =>
+  accounts.some((one) => profileKey(one) === profileKey(account));
 
 function clearTrainings(which: (trained: Trained) => boolean) {
   for (const { network } of savedTrainings().filter(which)) clearStorage(`${TRAININGS}${network}`);

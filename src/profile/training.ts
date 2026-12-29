@@ -13,6 +13,7 @@ import { isObject, parseStoredObject } from '@/context/storage';
 import type { Expectation } from '@/maia/engine';
 import type { LearnedGame, Tuning } from '@/maia/tuning/tune';
 import { isMaiaRating, type MaiaRating } from '@/maia/ratings';
+import { shuffled } from '@/shuffled';
 
 import type { Guess } from './habits';
 import { gamesOfAll } from './person';
@@ -99,7 +100,7 @@ export function planTraining(
     };
   }
   const isNew = new Set(fresh);
-  const older = shuffled(all.filter((game) => !isNew.has(game)));
+  const older = shuffled(all.slice(0, TRAINING_GAMES).filter((game) => !isNew.has(game)));
   return {
     from: trained,
     rating: trained.rating,
@@ -118,12 +119,6 @@ export function planTraining(
 const asLearned = ({ side, moves }: ProfileGame): LearnedGame => ({ side, moves });
 
 const newestOf = (games: readonly ProfileGame[]) => Math.max(0, ...games.map(({ at }) => at));
-
-const shuffled = <T>(all: readonly T[]): readonly T[] =>
-  all
-    .map((one) => ({ one, at: Math.random() }))
-    .sort((a, b) => a.at - b.at)
-    .map(({ one }) => one);
 
 /** How likely they are to play each move, the likeliest first, from the `shares` their network gives. */
 export const trainedGuesses = (shares: Expectation['shares']): readonly Guess[] =>

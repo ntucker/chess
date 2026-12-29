@@ -18,7 +18,7 @@ import {
 } from '@/profile/profile';
 import { game } from '@/profile/profile.fixture';
 import { personGuesses } from '@/resources/guesses';
-import { forgetProfile, ProfilesSync, usePerson } from '@/resources/profiles';
+import { forgetPerson, ProfilesSync, usePerson } from '@/resources/profiles';
 import { TrainingSync } from '@/resources/training';
 import { themes } from '@/theme/theme';
 
@@ -41,6 +41,17 @@ const bytes = (of: string) => Uint8Array.from(of, (letter) => letter.charCodeAt(
 const text = (file: ArrayBuffer) => String.fromCharCode(...new Uint8Array(file));
 const mockMaia = bytes('Maia');
 jest.mock('@/files/assetBytes', () => ({ assetBytes: async () => mockMaia }));
+
+/** No newer build has replaced the page, unless a test says so: finding out needs what jsdom lacks. */
+let mockIsReplaced = false;
+jest.mock('@/files/newVersion', () => {
+  const real = jest.requireActual<typeof import('@/files/newVersion')>('@/files/newVersion');
+  return {
+    ...real,
+    explainLoadFailure: async (error: unknown) =>
+      mockIsReplaced ? new real.NewVersionError({ cause: error }) : error,
+  };
+});
 
 /** The tunings asked for, each going until the test ends it. */
 interface Tuning {
@@ -131,6 +142,11 @@ async function press(name: string) {
 const isDisabled = (name: string) =>
   button(name)!.getAttribute('aria-disabled') === 'true' || button(name)!.hasAttribute('disabled');
 
+async function forget(id: PersonId) {
+  await act(async () => void forgetPerson(ctrl(), id));
+  await settled();
+}
+
 /** Ends the training there is with `network`. */
 async function finish(network: string) {
   mockTunings.at(-1)!.end(bytes(network));
@@ -141,6 +157,7 @@ beforeEach(() => {
   localStorage.clear();
   mockFiles.clear();
   mockTunings.length = 0;
+  mockIsReplaced = false;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -207,6 +224,18 @@ describe('TrainingLine', () => {
     expect(mockFiles.size).toBe(0);
   });
 
+  it('offers a reload when a newer build took the files it needs', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockIsReplaced = true;
+    keepGames(NED, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    mockTunings[0].fail(new Error('HTTP 404'));
+    await settled();
+    expect(host.textContent).toContain('A new version is out.');
+    expect(button('Reload')).toBeDefined();
+  });
+
   it('waits for enough games to learn from', async () => {
     keepGames(NED, 49, 1000);
     await show(NED);
@@ -236,13 +265,16 @@ describe('TrainingLine', () => {
     await show(NED);
     await press('Train on this player');
     await finish('Ned');
-    await act(async () => ctrl().fetch(forgetProfile, NED));
+    await forget(NED);
     expect(mockFiles.size).toBe(0);
 
+    // Added again in the same visit.
     keepGames(NED, 60, 1000);
-    await reopen(NED);
+    await show(JOINED);
+    await show(NED);
+    expect(host.textContent).not.toContain('Trained on');
     await press('Train on this player');
-    await act(async () => ctrl().fetch(forgetProfile, NED));
+    await forget(NED);
     await finish('Ned');
     expect(mockFiles.size).toBe(0);
   });

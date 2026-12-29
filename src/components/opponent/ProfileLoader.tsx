@@ -20,6 +20,7 @@ export function ProfileLoader() {
   const training = useDLE(getTraining, person ?? null).data;
   const run = useTrainingRun();
   const isTraining = !!person && run?.isOf(person) && run.percent !== undefined;
+  // Not while one learns either: the reading would slow it, and be for nothing.
   const needsHabits = training && !training.trained && !isTraining;
   useRetry(useHabitsLoading(needsHabits ? person : undefined));
   return person?.accounts.map((account) => (

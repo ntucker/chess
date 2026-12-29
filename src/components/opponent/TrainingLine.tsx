@@ -5,6 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import { HeaderButton } from '@/components/HeaderButton';
 import { Icon } from '@/components/Icon';
 import { InfoMark, Tip } from '@/components/Tip';
+import { NEW_VERSION } from '@/files/newVersion';
+import { reload } from '@/files/reload';
 import { hasAllWanted } from '@/profile/person';
 import { FEWEST_GAMES, newGames } from '@/profile/training';
 import type { PersonProfile } from '@/resources/profiles';
@@ -63,10 +65,22 @@ export function TrainingLine({ person }: { readonly person: PersonProfile }) {
           </Tip>
         )}
       </View>
-      {theirs?.failed ? (
-        <Text role="caption" tone="secondary" accessibilityRole="alert">
-          The training failed. Nothing changed.
-        </Text>
+      {theirs?.failure ? <Failure outdated={theirs.failure === 'outdated'} /> : null}
+    </View>
+  );
+}
+
+/** Why nothing was trained, with a reload when a newer build of the web app replaced this one. */
+function Failure({ outdated }: { readonly outdated: boolean }) {
+  return (
+    <View style={styles.line}>
+      <Text role="caption" tone="secondary" accessibilityRole="alert" style={styles.text}>
+        {outdated ? NEW_VERSION : 'The training failed. Nothing changed.'}
+      </Text>
+      {outdated ? (
+        <Button size="sm" variant="outline" onPress={reload}>
+          Reload
+        </Button>
       ) : null}
     </View>
   );

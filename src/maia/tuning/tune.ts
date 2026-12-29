@@ -1,8 +1,9 @@
 import { type Color, moverAt } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
+import { shuffled } from '@/shuffled';
 
 import { prepareInput, slotsPlayedFirst } from '../maia';
-import { networkFileBytes, readNetworkFile } from '../network';
+import { networkFileBytes, readNetworkFile, withoutValue } from '../network';
 import type { GradientNetwork } from './gradient';
 
 /** The moves to learn from a game: those of the player who had `side`. */
@@ -48,10 +49,9 @@ export function tune(
   { games, passes, rate }: Tuning,
   onProgress: (done: number) => void,
 ): ArrayBuffer {
-  const { blocks, tensors } = readNetworkFile(network);
-  const learned = tensors.slice(0, tensorsBeforeValue(blocks));
+  const file = withoutValue(readNetworkFile(network));
   let at = 0;
-  for (const tensor of learned) {
+  for (const tensor of file.tensors) {
     weights.set(tensor, at);
     at += tensor.length;
   }
@@ -60,11 +60,12 @@ export function tune(
   const moves = games.flatMap(movesToLearn);
   const steps = Math.ceil((moves.length * passes) / BATCH);
   const takeStep = adam(weights, gradient);
-  const next = shuffledOver(moves);
+  let queue: LearnedMove[] = [];
   for (let step = 0; step < steps; step++) {
     gradient.fill(0);
     for (let i = 0; i < BATCH; i++) {
-      const { line, played } = next();
+      if (!queue.length) queue = shuffled(moves);
+      const { line, played } = queue.pop()!;
       const { pos, planes } = prepareInput(line);
       learn(planes, slotsPlayedFirst(pos, played));
     }
@@ -73,12 +74,9 @@ export function tune(
   }
 
   at = 0;
-  const tuned = learned.map(({ length }) => weights.slice(at, (at += length)));
-  return networkFileBytes({ hasValue: false, blocks, tensors: tuned });
+  const tensors = file.tensors.map(({ length }) => weights.slice(at, (at += length)));
+  return networkFileBytes({ ...file, tensors });
 }
-
-/** The input's layer, each block's two and its four tensors of dense layers, and the policy head's two: a layer is two tensors. */
-const tensorsBeforeValue = (blocks: number) => 2 + blocks * 8 + 4;
 
 const movesToLearn = ({ side, moves }: LearnedGame): readonly LearnedMove[] =>
   moves.flatMap((played, ply) =>
@@ -88,20 +86,6 @@ const movesToLearn = ({ side, moves }: LearnedGame): readonly LearnedMove[] =>
 /** How much of the full rate a step takes, `done` of the way through: it climbs, then falls along half a cosine wave. */
 const paceAt = (done: number) =>
   done < CLIMB ? done / CLIMB : (1 + Math.cos((Math.PI * (done - CLIMB)) / (1 - CLIMB))) / 2;
-
-/** Gives `all` in a random order, one a call, then again in another. */
-function shuffledOver<T>(all: readonly T[]): () => T {
-  const order = [...all];
-  let left = 0;
-  return () => {
-    if (!left) left = order.length;
-    // Each of those left is as likely, and moves out of their way.
-    const pick = Math.floor(Math.random() * left);
-    left -= 1;
-    [order[pick], order[left]] = [order[left], order[pick]];
-    return order[left];
-  };
-}
 
 /** Adam's memory of the gradients before, and its smallest divisor. */
 const MEAN_KEPT = 0.9;

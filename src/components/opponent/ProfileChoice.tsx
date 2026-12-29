@@ -11,7 +11,7 @@ import { SiteMark } from '@/components/sites/SiteMark';
 import { Tip } from '@/components/Tip';
 import { GAME_SITES } from '@/game/origin';
 import { hasMouse } from '@/pointing';
-import { accountsOf, hasAccount, sitesOf, sitesWithout } from '@/profile/person';
+import { hasAccount, sitesOf, sitesWithout } from '@/profile/person';
 import {
   idOf,
   levelFor,
@@ -21,7 +21,7 @@ import {
   profileRating,
 } from '@/profile/profile';
 import { getAccounts } from '@/resources/accounts';
-import { forgetProfile, takeInProfile, usePerson } from '@/resources/profiles';
+import { forgetPerson, takeInProfile, usePerson } from '@/resources/profiles';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { useFontScale } from '@/theme/Narrow';
 import { lineHeightOf } from '@/theme/theme';
@@ -190,7 +190,7 @@ export function ProfileChoice({ onSearch, style }: Props) {
             onRemove={() => {
               refocus.current = true;
               dispatch({ type: 'personRemoved', id: person });
-              for (const account of accountsOf(person)) void ctrl.fetch(forgetProfile, account);
+              void forgetPerson(ctrl, person);
             }}
           />
           <TrainingLine person={person} />
