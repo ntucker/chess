@@ -137,7 +137,7 @@ import { APP_SEARCH } from '@/stockfish/engine';
 
 import { countIn, readCommand, runScript, UsageError } from './cli';
 import { convertChapters, convertReport, convertRunner } from './convert';
-import type { Ask, ModelRunner, Run } from './convert/ask';
+import type { Ask, Run } from './convert/ask';
 import { cloudEnvironment } from './convert/codex';
 import { withoutEmptyVariations } from './emptyVariations';
 import { engineCheck, ENGINES_OWN, fillBook, type Evaluate } from './engineCheck';
@@ -228,65 +228,13 @@ async function main() {
   refuseLegacyFiles();
   mkdirSync(CACHE, { recursive: true });
   const [first, ...rest] = process.argv.slice(2);
-  if (first === '--popularity') {
-    const [file] = readCommand({ usage: USAGE, names: 1, flags: {} }, rest).names;
-    if (!file) throw new UsageError(USAGE);
-    const read = readLessonFile(file);
-    // A recount updates the counts only: a lesson built without any would still lack its finds and
-    // set-ups, and one built without some would keep those measured as if there were no games.
-    if (!read.popularity || read.popularity.unanswered)
-      throw new Error(`${file} was built without some or all counts: import it again instead`);
-    const explorer = lichessExplorer({ asks: 'none' });
-    const lesson = await recountCounted(read, explorer.ask);
-    writeLesson(file, checked(estimated(await withPopularity(lesson, explorer))));
-    rederive(INDEX_FILE);
-    reportUnanswered(lesson.id, explorer);
-    return;
-  }
+  if (first === '--popularity') return editLesson(rest, recounted);
   if (first === '--comments') {
-    const [name] = readCommand(
-      { usage: USAGE, names: 1, known: Object.keys(STUDIES), flags: {} },
-      rest,
-    ).names;
-    if (!name) throw new UsageError(USAGE);
-    await convertedGuides(STUDIES[name], { callModel: true });
+    await convertedGuides(STUDIES[onlyName(rest, Object.keys(STUDIES))], { callModel: true });
     return;
   }
-  if (first === '--ideas') {
-    const [file] = readCommand({ usage: USAGE, names: 1, flags: {} }, rest).names;
-    if (!file) throw new UsageError(USAGE);
-    // Throws where Codex isn't set up: Claude is only the backup for when it fails.
-    cloudEnvironment();
-    const read = readLessonFile(file);
-    if (!read.popularity)
-      throw new Error(`${file} was built without popularity, so without set-ups: import it again`);
-    const stockfish = await nodeStockfish();
-    try {
-      const written = await withIdeas(
-        withoutIdeas(read),
-        stockfish.evaluate,
-        lichessExplorer({ asks: 'none' }),
-        { callModel: true },
-      );
-      writeLesson(file, checked(written.lesson));
-      rederive(INDEX_FILE);
-      written.saveUsed();
-    } finally {
-      stockfish.stop();
-    }
-    return;
-  }
-  if (first === '--claims') {
-    const [file] = readCommand({ usage: USAGE, names: 1, flags: {} }, rest).names;
-    if (!file) throw new UsageError(USAGE);
-    const lesson = readLessonFile(file);
-    const claims = claimsRunner(runOf(lesson, '-claims', { callModel: true }));
-    const reworded = await withPlayClaims(lesson, lichessExplorer({ asks: 'none' }), claims.ask);
-    refuseUnanswered(claims);
-    writeLesson(file, checked(reworded));
-    rederive(INDEX_FILE);
-    return;
-  }
+  if (first === '--ideas') return editLesson(rest, withNewIdeas);
+  if (first === '--claims') return editLesson(rest, withNewClaims);
   if (first === '--compact') {
     readCommand({ usage: USAGE, names: 0, flags: {} }, rest);
     compactStores();
@@ -308,6 +256,59 @@ async function main() {
   const built = await buildLesson(STUDIES[name], { counting, explorer });
   writeBuilt(counting ? { ...built, lesson: estimated(built.lesson) } : built);
   reportUnanswered(built.lesson.id, explorer);
+}
+
+/** The one name a command takes, one of `known` where given. */
+function onlyName(args: readonly string[], known?: readonly string[]): string {
+  const [name] = readCommand({ usage: USAGE, names: 1, known, flags: {} }, args).names;
+  if (!name) throw new UsageError(USAGE);
+  return name;
+}
+
+/** Rewrites the lesson file `args` names as `edit` makes it, and what the app reads beside the lessons. */
+async function editLesson(args: readonly string[], edit: (lesson: Lesson) => Promise<Lesson>) {
+  const file = onlyName(args);
+  writeLesson(file, checked(await edit(readLessonFile(file))));
+  rederive(INDEX_FILE);
+}
+
+/** `--popularity`: `lesson` with the store's counts. */
+async function recounted(lesson: Lesson): Promise<Lesson> {
+  // A recount updates the counts only: a lesson built without any would still lack its finds and
+  // set-ups, and one built without some would keep those measured as if there were no games.
+  if (!lesson.popularity || lesson.popularity.unanswered)
+    throw new Error(`${lesson.id} was built without some or all counts: import it again instead`);
+  const explorer = lichessExplorer({ asks: 'none' });
+  const counted = await withPopularity(await recountCounted(lesson, explorer.ask), explorer);
+  reportUnanswered(lesson.id, explorer);
+  return estimated(counted);
+}
+
+/** `--ideas`: `lesson` with what AI writes in it, asked for where no answer is stored. */
+async function withNewIdeas(lesson: Lesson): Promise<Lesson> {
+  // Throws where Codex isn't set up: Claude is only the backup for when it fails.
+  cloudEnvironment();
+  if (!lesson.popularity)
+    throw new Error(
+      `${lesson.id} was built without popularity, so without set-ups: import it again`,
+    );
+  const stockfish = await nodeStockfish();
+  try {
+    const explorer = lichessExplorer({ asks: 'none' });
+    const written = await withIdeas(withoutIdeas(lesson), stockfish.evaluate, explorer, {
+      callModel: true,
+    });
+    return written.lesson;
+  } finally {
+    stockfish.stop();
+  }
+}
+
+/** `--claims`: `lesson` with its wrong play claims reworded. */
+function withNewClaims(lesson: Lesson): Promise<Lesson> {
+  const claims = claimsRunner(runOf(lesson, '-claims', { callModel: true }));
+  // No `saveUsed`: on notes reworded before, it would drop the answers that reworded them.
+  return withPlayClaims(lesson, lichessExplorer({ asks: 'none' }), claims.ask);
 }
 
 /**
@@ -590,8 +591,7 @@ async function convertedGuides(study: (typeof STUDIES)[string], asking: Asking) 
     converter.ask,
   );
   console.log(convertReport(conversion.report));
-  if (asking.callModel) refuseUnanswered(converter);
-  else if (converter.unanswered() > 0)
+  if (converter.unanswered() > 0)
     console.log(
       `${converter.unanswered()} of the comments' questions have no stored answer: to have them converted, first run yarn import-study --comments ${info.id}`,
     );
@@ -679,12 +679,11 @@ const runOf = (
  * set-up, and the notes whose claims about how often a move is played
  * `explorer` contradicts reworded. The guides' notes are reworded first, so
  * the ideas are asked beside the notes the lesson file shows, and `--ideas`
- * asks what an import does. Where `asking` calls the model, throws after a step
- * that leaves questions unanswered: written without them, the lesson would lose
- * notes it has, and the next step would ask beside notes a later run changes.
- * `unanswered` counts them where it doesn't. `saveUsed` drops
- * the answers for ideas the lesson no longer has; not those for claims, since
- * a note reworded before doesn't ask for its answer again.
+ * asks what an import does. `unanswered` counts the questions with no stored
+ * answer where `asking` calls no model; where it does, one left without an
+ * answer throws (`ModelRunner.ask`). Drops the answers for ideas the lesson no
+ * longer has; not those for claims, since a note reworded before doesn't ask
+ * for its answer again.
  */
 async function withIdeas(
   lesson: Lesson,
@@ -695,40 +694,19 @@ async function withIdeas(
   const claims = claimsRunner(runOf(lesson, '-claims', asking));
   const explainer = explainRunner(runOf(lesson, '-explain', asking));
   const setupNamer = setupRunner(runOf(lesson, '-setups', asking));
-  const settled = (runner: Answering) => {
-    if (asking.callModel) refuseUnanswered(runner);
-  };
   const guides = await withPlayClaims(lesson, explorer, claims.ask);
-  settled(claims);
   const explained = await explainBookMoves(guides, explainer.ask, evaluate);
   console.log(explainReport(explained.report));
-  settled(explainer);
   // After the book moves' notes, so a set-up's idea is asked with the note its entering move shows.
   const named = await explainSetups(explained.lesson, setupNamer.ask);
   console.log(setupsReport(named.report));
-  settled(setupNamer);
   const written = await withPlayClaims(named.lesson, explorer, claims.ask);
-  settled(claims);
+  explainer.saveUsed();
+  setupNamer.saveUsed();
   return {
     lesson: written,
     unanswered: claims.unanswered() + explainer.unanswered() + setupNamer.unanswered(),
-    saveUsed: () => {
-      explainer.saveUsed();
-      setupNamer.saveUsed();
-    },
   };
-}
-
-/** What tells how many of a run's questions have no answer. */
-type Answering = Pick<ModelRunner<never>, 'unanswered'>;
-
-/** Throws if questions `runner` asked have no answer; those it got are stored. */
-function refuseUnanswered(runner: Answering) {
-  const left = runner.unanswered();
-  if (left > 0)
-    throw new Error(
-      `questions left without an answer: ${left}. The others are stored: run this again to go on from there`,
-    );
 }
 
 /** `lesson` with the notes whose claims about how often a move is played `explorer` contradicts reworded, as `ask` answers. */

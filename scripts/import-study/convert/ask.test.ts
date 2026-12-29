@@ -203,9 +203,8 @@ describe('modelRunner', () => {
     expect(lines(cacheFile)).toHaveLength(1);
   });
 
-  it('counts what no writer answered, until a later answer; an answer without a note is one', async () => {
+  it('throws when a question gets no answer, keeping the others: an answer without a note is one', async () => {
     const cacheFile = await answersFile();
-    const asking = runner(cacheFile, { batch: 1 });
     const failing = FAKE_CLAUDE.replace(
       'notes: [{',
       `notes: id === '${comments[0].id}' ? [] : [{`,
@@ -213,13 +212,15 @@ describe('modelRunner', () => {
       'JSON.parse(input)',
       `JSON.parse(input).filter(({ id }) => id === '${comments[0].id}')`,
     );
+    const asking = runner(cacheFile, { batch: 1 });
     await withClaude(script('failing-claude', failing), async () => {
-      const answers = await asking.ask(MODELS.convert, comments);
-      expect([...answers.values()].map(({ notes }) => notes)).toEqual([[]]);
-      expect(asking.unanswered()).toBe(1);
+      await expect(asking.ask(MODELS.convert, comments)).rejects.toThrow(
+        '1 questions left without an answer',
+      );
     });
-    await asking.ask(MODELS.convert, comments);
-    expect(asking.unanswered()).toBe(0);
+    expect(lines(cacheFile)).toHaveLength(1);
+    const answers = await asking.ask(MODELS.convert, comments);
+    expect([...answers.values()].map(({ notes }) => notes.length)).toEqual([0, 1]);
   });
 
   it('counts what the file has no answer for in a run that calls no model', async () => {
@@ -228,13 +229,12 @@ describe('modelRunner', () => {
     expect(fromFile.unanswered()).toBe(1);
   });
 
-  it('throws when it cannot store an answer, which stays unanswered', async () => {
+  it('throws when it cannot store an answer', async () => {
     const cacheFile = await answersFile();
     const asking = runner(cacheFile);
     // A folder where the file should be: nothing can be appended to it.
     mkdirSync(cacheFile);
     await expect(asking.ask(MODELS.convert, [comments[0]])).rejects.toThrow('EISDIR');
-    expect(asking.unanswered()).toBe(1);
   });
 
   it('asks Codex in its cloud environment, with the model and effort it credits', async () => {
@@ -253,7 +253,7 @@ describe('modelRunner', () => {
 
     process.env.CODEX_BIN = script('failed-codex', `${FAKE_CODEX}process.exitCode = 1;`);
     const failed = runner(await answersFile(), { writers });
-    expect(ids(await failed.ask(MODELS.explain, [comments[0]]))).toEqual([]);
+    await expect(failed.ask(MODELS.explain, [comments[0]])).rejects.toThrow('without an answer');
   });
 
   it('answers from the file alone without the model', async () => {

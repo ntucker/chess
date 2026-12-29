@@ -128,7 +128,7 @@ export async function explainSetups(
     const namer = [after, before].find((answer) => answer?.name);
     const name = namer?.name;
     const idea = after?.idea ?? before?.idea;
-    const namedBy = namer && !(idea && sameWriter(idea, namer.writer)) ? namer.writer : undefined;
+    const namedBy = idea && namer && sameWriter(idea, namer.writer) ? undefined : namer?.writer;
     if (name) named++;
     if (idea) explained++;
     if (!name && !idea) unanswered++;

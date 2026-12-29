@@ -15,7 +15,7 @@ import type { AiModel, AiWriter } from '@/lesson/lesson';
 
 import { answersFile } from '../jsonLines';
 
-import { writtenBy, type Answer, type AnswerShape } from './answer';
+import type { Answer, AnswerShape } from './answer';
 import { askWriters } from './writers';
 
 /**
@@ -86,8 +86,14 @@ interface Step<T, A extends Answer> {
 }
 
 export interface ModelRunner<T, A extends Answer = Answer> {
+  /**
+   * Throws where the model is called and leaves a question unanswered, keeping
+   * the answers it gave, so running again goes on from there: a step that went
+   * on would write a lesson without notes it has, and ask its next questions
+   * beside notes a later run changes.
+   */
   readonly ask: Ask<T, A>;
-  /** How many of this run's questions still have no answer: the file has none, and the model wasn't called, its requests failed or its replies left them out. */
+  /** How many of this run's questions still have no answer: the file has none, and the model wasn't called or didn't answer. */
   readonly unanswered: () => number;
   /**
    * Rewrites the answers file with only the answers this run used, so stale
@@ -190,7 +196,7 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
         for (const answer of given) {
           const key = keyOfAsked.get(answer.id)!;
           // Only a step with writers of its own names them: the model asked is in the key.
-          const stored = writers ? writtenBy(answer, writer) : answer;
+          const stored = writers ? { ...answer, ...writer } : answer;
           cache.add({ key, answer: stored });
           for (const item of missing.get(key)!) answers.set(item.id, answerFor(item, stored));
         }
@@ -199,6 +205,11 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
         `${step}: ${++done}/${batches.length} requests, ${cost.toFixed(2)} USD of Claude at list price`,
       );
     });
+    const left = [...missing.keys()].filter((key) => !cache.get(key)).length;
+    if (left > 0)
+      throw new Error(
+        `${step}: ${left} questions left without an answer; the others' are stored, so run this again to go on from there`,
+      );
     return answers;
   };
 

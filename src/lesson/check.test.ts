@@ -788,7 +788,7 @@ describe('checkLesson', () => {
         name?: string,
         idea?: Note,
         guide: SetupNode | null = GOOD_LINES,
-        { namedBy }: { readonly namedBy?: AiWriter } = { ...(name && !idea && { namedBy: fable }) },
+        namedBy: AiWriter | null = name && !idea ? fable : null,
       ) => {
         const lesson: Lesson = marking(
           { uci: 'g7g5', mistake: { cost: 0.3 } },
@@ -800,7 +800,7 @@ describe('checkLesson', () => {
           cost: [0.02, 0],
           lines: guide ?? undefined,
           name,
-          namedBy,
+          namedBy: namedBy ?? undefined,
           idea,
         };
         return checkLesson(withSetup(lesson, setup));
@@ -815,17 +815,15 @@ describe('checkLesson', () => {
       expect(named('Loose pawn on g5', idea)).toEqual([]);
       const at = `positions["${d4}"].setup`;
       // The name's writer, which only an idea by the same one says too.
-      expect(named('Loose pawn on g5', undefined, GOOD_LINES, {})).toEqual([
+      expect(named('Loose pawn on g5', undefined, GOOD_LINES, null)).toEqual([
         { path: `${at}.namedBy`, message: expect.stringContaining('is missing') },
       ]);
       expect(
-        named('Loose pawn on g5', undefined, GOOD_LINES, {
-          namedBy: { ...fable, effort: 'huge' as 'high' },
-        }),
+        named('Loose pawn on g5', undefined, GOOD_LINES, { ...fable, effort: 'huge' as 'high' }),
       ).toEqual([
         { path: `${at}.namedBy.effort`, message: expect.stringContaining('huge is not one of') },
       ]);
-      expect(named(undefined, idea, GOOD_LINES, { namedBy: fable })).toEqual([
+      expect(named(undefined, idea, GOOD_LINES, fable)).toEqual([
         { path: `${at}.namedBy`, message: 'is on a set-up without a name' },
       ]);
       // No guide to show them in.

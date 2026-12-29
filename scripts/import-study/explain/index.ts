@@ -12,7 +12,8 @@
  * in scripts/import-study/answers/<name>-explain.jsonl, committed like the
  * converter's, so an import has the notes too.
  */
-import type { Lesson, LessonMove, Note, PositionKey, Uci } from '@/lesson/lesson';
+import type { Lesson, Note, PositionKey, Uci } from '@/lesson/lesson';
+import { mapMoves } from '@/lesson/mistakes';
 
 import { answerShape, type Answer } from '../convert/answer';
 import { modelRunner, MODELS, type Ask, type Run } from '../convert/ask';
@@ -113,15 +114,17 @@ export async function explainBookMoves(
 const moveKey = (key: PositionKey, uci: Uci) => `${key} ${uci}`;
 
 /** `lesson` with each note in `notes` first on its move, keyed by `moveKey`. */
-const withNotes = (lesson: Lesson, notes: ReadonlyMap<string, Note>): Lesson =>
-  withMoves(lesson, (move, key) => {
+const withNotes = (lesson: Lesson, notes: ReadonlyMap<string, Note>): Lesson => ({
+  ...lesson,
+  positions: mapMoves(lesson, (move, key) => {
     const note = notes.get(moveKey(key, move.uci));
     return note ? { ...move, notes: [note, ...(move.notes ?? [])] } : move;
-  });
+  }),
+});
 
 /** `lesson` without the ideas AI wrote: the notes of this step, and the set-ups' names and ideas (./setups.ts). */
 export function withoutIdeas(lesson: Lesson): Lesson {
-  const { positions, ...rest } = withMoves(lesson, (move) => {
+  const positions = mapMoves(lesson, (move) => {
     const notes = move.notes?.filter((note) => !note.generated);
     return { ...move, notes: notes?.length ? notes : undefined };
   });
@@ -131,21 +134,8 @@ export function withoutIdeas(lesson: Lesson): Lesson {
     const { name: _name, namedBy: _namedBy, idea: _idea, ...setup } = position.setup;
     return [key, { ...position, setup }];
   });
-  return { ...rest, positions: Object.fromEntries(unnamed) };
+  return { ...lesson, positions: Object.fromEntries(unnamed) };
 }
-
-const withMoves = (
-  lesson: Lesson,
-  changed: (move: LessonMove, key: PositionKey) => LessonMove,
-): Lesson => ({
-  ...lesson,
-  positions: Object.fromEntries(
-    Object.entries(lesson.positions).map(([key, position]) => [
-      key,
-      { ...position, moves: position.moves.map((move) => changed(move, key)) },
-    ]),
-  ),
-});
 
 /** `report` as lines for the person running the import. */
 export function explainReport({

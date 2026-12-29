@@ -32,12 +32,6 @@ export interface Answer {
   readonly notes: readonly AnswerNote[];
 }
 
-/** `answer`, naming `writer` as who wrote it. */
-export const writtenBy = <A extends Answer>(answer: A, writer: AiWriter): A => ({
-  ...answer,
-  ...writer,
-});
-
 /** Who wrote `answer`, which `asked` was asked for. */
 export const writerOf = ({ model, effort }: Answer, asked: AiModel): AiWriter =>
   model ? { model, effort } : { model: asked };

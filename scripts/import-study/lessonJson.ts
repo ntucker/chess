@@ -1,17 +1,13 @@
 import type { Lesson, LessonMove } from '@/lesson/lesson';
+import { mapMoves } from '@/lesson/mistakes';
 import type { SharedGuides } from '@/lesson/shared';
 
 /** `lesson` as JSON with one position per line, so a rerun's diff shows only the positions that changed. */
-export function lessonJson({ positions, ...rest }: Lesson): string {
+export function lessonJson(lesson: Lesson): string {
+  const { positions: _, ...rest } = lesson;
   // The fields before `positions`, without the closing brace.
   const head = JSON.stringify(rest).slice(0, -1);
-  const written = Object.fromEntries(
-    Object.entries(positions).map(([key, entry]) => [
-      key,
-      { ...entry, moves: entry.moves.map(countsLast) },
-    ]),
-  );
-  return `${head},"positions":${entryLines(written)}}\n`;
+  return `${head},"positions":${entryLines(mapMoves(lesson, countsLast))}}\n`;
 }
 
 /** A side's shared file as JSON, with one position per line as in `lessonJson`. */

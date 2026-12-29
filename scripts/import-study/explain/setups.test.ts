@@ -17,7 +17,7 @@ const STAFFORD: Lesson = (() => {
   const positions = Object.fromEntries(
     Object.entries(shipped.positions).map(([key, entry]) => {
       if (!entry.setup) return [key, entry];
-      const { name: _, idea: __, ...setup } = entry.setup;
+      const { name: _, namedBy: __, idea: ___, ...setup } = entry.setup;
       return [key, { ...entry, setup }];
     }),
   );
@@ -138,6 +138,7 @@ describe('explainSetups', () => {
     const bare = Object.values(lesson.positions).filter(
       (each) => each.setup?.name && !each.setup.idea,
     );
+    expect(bare.length).toBeGreaterThan(0);
     expect(bare.map((each) => each.setup?.namedBy?.model)).toEqual(
       bare.map(() => 'claude-fable-5-2'),
     );

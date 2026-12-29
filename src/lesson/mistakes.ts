@@ -280,7 +280,7 @@ function fitLine(
 }
 
 /** `lesson`'s positions with each move as `edit` makes it. */
-function mapMoves(
+export function mapMoves(
   lesson: Lesson,
   edit: (move: LessonMove, key: PositionKey) => LessonMove,
 ): Record<PositionKey, LessonPosition> {
