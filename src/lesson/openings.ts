@@ -94,15 +94,18 @@ export interface IndexEntry extends Pick<Lesson, 'title' | 'side' | 'sources'> {
 }
 
 /**
- * Where a lesson's guide stands at the positions its side's table of guides
- * lists, each by its `positionHash`, sorted. The table lists the positions
- * where the guides a game is in can change: those several of the side's
- * guides have moves for, those where the opening is picked, those of `early`,
- * and each guide's position or line end one legal move from another with other
- * guides. So a position that any lesson of the side lists has just the guides
- * that list it, and at any other, most by far, a game is in the guides it was in
- * a move before. A game off every guide, past their line ends too, joins one
- * again only at a position of the table.
+ * A lesson's part of its side's table of guides, which says what guides a game
+ * is in. At a position whose hash is in any of the side's `moves` or `ends`,
+ * they are the lessons with it in `moves`, or where none has, those with it in
+ * `ends`. At any other position, they are those of a move before.
+ *
+ * So the table lists just the positions where they can change: those several of
+ * the side's guides have moves for, those where the opening is picked, those of
+ * `early`, and each guide's position or line end that a legal move gets to from
+ * one with other guides. A game off every guide, past their line ends too, joins
+ * one again only at a position of the table.
+ *
+ * Positions are kept by their `positionHash`, sorted.
  */
 export interface GuidePlaces {
   /** Those its guide has moves for, if only marked mistakes. */
