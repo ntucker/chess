@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { playLine, readPositionKey, sanToUci } from '@/game/replay';
 
 import { lineCue, payoffAt, payoffReplies } from './cue';
+import { type GameGuides, guideAlone } from './guides';
 import type { Lesson, Uci } from './lesson';
 import { readShippedLesson, shippedIds, uciLine } from './lesson.fixture';
 import { mistakeLine } from './mistakes';
@@ -43,10 +44,19 @@ describe('lineCue', () => {
     // The game goes on in another guide, which has nothing of the mistake, after 5...c6.
     const other: Lesson = { ...BERLIN, id: 'other', positions: {} };
     const line = moves(10);
-    const lessons = lineKeys(line).map((_, n) => (n < 10 ? BERLIN : other));
-    const { cue } = lessonView({ lesson: other, lessons, line, ply: 10, opponent: 1500 });
+    const alone = guideAlone(BERLIN, line);
+    const { steps } = alone.path;
+    const through: GameGuides = {
+      ...alone,
+      lessons: { [BERLIN.id]: BERLIN, other },
+      path: {
+        ...alone.path,
+        steps: steps.map((step, n) => (n < 10 ? step : { ...step, guides: ['other'] })),
+      },
+    };
+    const { cue } = lessonView({ lesson: other, through, line, ply: 10, opponent: 1500 });
     expect(cue).toEqual(cueAt(line));
-    expect(cue!.lesson).toBe(BERLIN);
+    expect(cue!.guides).toEqual([BERLIN]);
   });
 
   it('counts the moves the game plays along its line', () => {
@@ -130,14 +140,18 @@ describe('every shipped cue', () => {
     for (const { id, lesson, key, move } of cues) {
       const line = mistakeLine(lesson, key, move);
       const keys = Array.from(playLine(line, readPositionKey(key)), (step) => step.key);
-      const guided = { line, keys, lessons: keys.map(() => lesson), guideMoves: [move] };
+      const guided = { side: lesson.side, line, keys, guides: keys.map(() => [lesson]) };
       const cue = lineCue(guided, 1)!;
       expect([id, cue.line, cue.found]).toEqual([id, line, true]);
       const choose = payoffReplies(cue);
       line.forEach((uci, n) => {
         if (n === 0 || readPositionKey(keys[n])!.turn === lesson.side) return;
-        const replies = candidates(lesson, keys[n], undefined);
-        expect([id, n, choose(replies, keys.slice(0, n + 1))?.move.uci]).toEqual([id, n, uci]);
+        const replies = candidates([lesson], keys[n], undefined);
+        expect([id, n, choose(replies, keys.slice(0, n + 1), [lesson])?.move.uci]).toEqual([
+          id,
+          n,
+          uci,
+        ]);
       });
     }
   });

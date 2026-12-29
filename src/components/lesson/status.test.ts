@@ -1,6 +1,7 @@
 import type { Speed } from '@/import/game';
 import { describe, expect, it } from '@jest/globals';
 
+import type { LeftGuides } from '@/lesson/guides';
 import type { LessonView } from '@/lesson/view';
 
 import { type CueStatus, describeStatus, headlineNews, shownEnding } from './status';
@@ -61,6 +62,39 @@ describe('describeStatus', () => {
       detail: 'A clean run of Boden-Kieseritzky Gambit. The game goes on in Italian Game.',
     });
     expect(headline(false)).toMatchObject({ title: 'Your move.' });
+  });
+
+  it('tells Practice what the guides play where the learner left them for another opening', () => {
+    const vienna = { titles: ['Vienna Gambit'], moves: ['3.f4'] };
+    const headline = (recommended: LeftGuides['recommended'], learnerToMove: boolean) =>
+      describeStatus(
+        { ...view('inside'), learnerToMove },
+        {
+          ...INPUT,
+          left: { recommended, goesOnIn: "Bishop's System" },
+          practice: { clean: false },
+        },
+      );
+    const detail = "The Vienna Gambit plays 3.f4. This goes on in Bishop's System.";
+    expect(headline([vienna], false)).toMatchObject({ title: 'Checking your move…', detail });
+    // Still at the learner's turn after the reply, all of it news, which a wide screen shows.
+    expect(headline([vienna], true)).toEqual({
+      eyebrow: 'Giuoco Piano',
+      title: 'You left the line.',
+      detail,
+    });
+    const italian = { titles: ['Italian Game'], moves: ['3.Bc4', '3.d4'] };
+    expect(headline([vienna, italian], false).detail).toMatch(
+      /^The Vienna Gambit plays 3\.f4 and the Italian Game plays 3\.Bc4 or 3\.d4\. /,
+    );
+    const both = { titles: ["Bishop's System", 'Vienna Gambit'], moves: ['4.d3'] };
+    expect(headline([both], false).detail).toMatch(
+      /^The Bishop's System and the Vienna Gambit play 4\.d3\. /,
+    );
+    // Held while the learner has still to find it.
+    expect(headline([{ ...vienna, moves: [] }], false).detail).toMatch(
+      /^The Vienna Gambit plays another move\. /,
+    );
   });
 
   it("names a cue until the line's reply is played, then the payoff", () => {

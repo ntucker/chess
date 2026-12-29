@@ -249,7 +249,7 @@ describe('CandidateList', () => {
     // Each title: its move, then its badge or the room for one.
     const titles = render(props, (host) =>
       [...host.querySelectorAll('[role="button"]')].map((row) => {
-        const title = row.firstElementChild!.children[1]!.firstElementChild!;
+        const title = row.firstElementChild!.children[1]!.firstElementChild!.firstElementChild!;
         return [...title.children].map((part) => {
           const { width, height } = getComputedStyle(part);
           return part.textContent || `${width} by ${height}`;
@@ -416,6 +416,62 @@ describe('CandidateList', () => {
       return { opacity: getComputedStyle(text).opacity, position: getComputedStyle(text).position };
     });
     expect(heading).toEqual({ opacity: '0', position: 'absolute' });
+  });
+
+  describe('at a position of several guides', () => {
+    const under = (row: Candidate, guide: string) => ({ ...row, under: guide });
+    const [NF3, E4, D4] = [COMMON, candidate('e2e4', 'e4'), candidate('d2d4', 'd4')];
+    /** What the list shows from top to bottom: each guide's name, and each row's move. */
+    const order = (props: Props, density: Density) =>
+      render({ rare: [], density, ...props }, (host) =>
+        [...host.querySelectorAll('[role="heading"], [role="button"]')].map((part) =>
+          part.getAttribute('role') === 'heading'
+            ? part.textContent
+            : part.getAttribute('aria-label')!.split(',')[0],
+        ),
+      );
+
+    it('puts each guide over its own moves, at either density', () => {
+      for (const density of ['comfortable', 'compact'] as const) {
+        const candidates = [under(NF3, 'Evans'), under(E4, 'Italian'), under(D4, 'Italian')];
+        expect(order({ candidates }, density)).toEqual(['Evans', 'Nf3', 'Italian', 'e4', 'd4']);
+        // A move all of them play comes before any of their names, and one no guide has after its
+        // own rule.
+        const mixed = {
+          candidates: [NF3, under(E4, 'Evans')],
+          stepRows: [D4],
+        };
+        expect(order(mixed, density)).toEqual(['Nf3', 'Evans', 'e4', 'd4']);
+      }
+    });
+
+    it('names the guides of a move, beside it on a wide panel and under it on a phone', () => {
+      const candidates = [
+        { ...NF3, named: ['Vienna'] },
+        { ...E4, named: ['Evans', 'Italian'] },
+        D4,
+      ];
+      const lines = (density: Density) =>
+        render({ candidates, rare: [], density }, (host) =>
+          [...host.querySelectorAll('[role="button"]')].map((row) => {
+            // The line its move is on: past its dot, in a column with what is under it.
+            const beside = row.firstElementChild!.children[1]!.firstElementChild!;
+            return [beside.textContent, row.getAttribute('aria-label')];
+          }),
+        );
+      const both = 'Evans, Italian';
+      const labels = ['Nf3, Vienna', `e4, ${both}`, 'd4'];
+      expect(lines('compact')).toEqual([
+        ['Nf3', labels[0]],
+        ['e4', labels[1]],
+        ['d4', labels[2]],
+      ]);
+      expect(lines('comfortable').map(([beside]) => beside)).toEqual([
+        'Nf3Vienna',
+        `e4${both}`,
+        'd4',
+      ]);
+    });
   });
 
   it('leaves where each row leads to the idea card in a compact list', () => {

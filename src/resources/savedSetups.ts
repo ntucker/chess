@@ -1,11 +1,13 @@
 import { useDLE } from '@data-client/react';
 import { Endpoint } from '@data-client/rest';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { readStorage, storageKey, writeStorage } from '@/context/storage';
+import type { GameGuides } from '@/lesson/guides';
 import type { PositionKey } from '@/lesson/lesson';
 import {
   parseSavedSetups,
+  playedGuides,
   savedKey,
   type SavedSetup,
   type SavedSetups,
@@ -16,6 +18,7 @@ import {
 } from '@/opportunity/saved';
 
 import { KeptEntity } from './keptEntity';
+import { useGuidesBeside, useSavedGuides } from './lesson';
 import { StorageSync } from './storageSync';
 
 /** Where the saved set-ups are kept (`savedSetupsText`), under the name the first saved finds took. */
@@ -71,6 +74,36 @@ const NO_SETUPS: readonly SavedSetup[] = [];
 export function useSavedIn(): (id: string | undefined) => readonly SavedSetup[] {
   const lessons = useDLE(getSavedSetups).data?.lessons;
   return useCallback((id) => (id && lessons?.[id]) || NO_SETUPS, [lessons]);
+}
+
+/** The guides of a game in both forms its readers take, along the path the learner's set-ups give it. */
+interface GuidesPlayed {
+  /** Its lessons as they ship, along `played`'s path. */
+  readonly shipped: GameGuides;
+  /** Its lessons with the learner's set-ups in them (`playedGuides`). */
+  readonly played: GameGuides;
+}
+
+/**
+ * The game's guides `loaded`, with the lesson of each the learner saved a set-up in
+ * (`useSavedGuides`) and, for the board after `ply` moves, those of the others there once they load
+ * (`useGuidesBeside`). The lesson screen and the review list a position's moves alike by it.
+ *
+ * ```ts
+ * const { played } = useGuidesPlayed(guides, useSavedIn(), ply);
+ * ```
+ */
+export function useGuidesPlayed(
+  loaded: GameGuides,
+  savedIn: (id: string) => readonly SavedSetup[],
+  ply?: number,
+): GuidesPlayed {
+  const own = useSavedGuides(loaded, (id) => savedIn(id).length > 0);
+  const guides = useGuidesBeside(own, ply);
+  return useMemo(() => {
+    const played = playedGuides(guides, savedIn);
+    return { shipped: { ...guides, path: played.path }, played };
+  }, [guides, savedIn]);
 }
 
 /**

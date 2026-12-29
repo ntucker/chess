@@ -35,7 +35,7 @@ function board(sans: string[], pointer?: Pointer, quality?: MoveQuality) {
     view,
     mode: 'explore',
     switches: SWITCHES,
-    preview: pointer && preview(SAMPLE, view, pointer),
+    preview: pointer && preview(view, pointer),
     lifted: pointer?.at === 'drag' ? pointer.from : undefined,
     quality,
   });

@@ -238,9 +238,10 @@ describe('walkTraps', () => {
 describe('steering in a guide', () => {
   const run = { mode: 'practice', clean: true, line: [] } as const;
   const choose = (passed: string[], sans: string[], byTraps = false) =>
-    steering(WALK, { seen: [], passed }, run, byTraps ? () => walkTraps(WALK) : undefined)!(
-      candidates(WALK, keyAfter(...sans), BAND_1400),
+    steering(WALK.side, { seen: [], passed }, run, byTraps ? WALK : undefined)!(
+      candidates([WALK], keyAfter(...sans), BAND_1400),
       lineKeys(uciLine(...sans)),
+      [WALK],
     )?.san;
 
   it('plays the move before the entering move, the only one the walk has there', () => {
@@ -307,18 +308,24 @@ describe('steering in a guide', () => {
     const line = [...nb5, 'Bxa1', 'Ba3', 'Qe4', 'Rxa1', 'Qe5', 'Bb2', 'Qe7', 'Ba3'];
     const keys = lineKeys(uciLine(...line));
     const key = keys.at(-1)!;
-    const replies = candidates(walk, key, band);
+    const replies = candidates([walk], key, band);
     expect(replies[0].san).toBe('Qe5');
     expect(keys).toContain(replies[0].next);
-    const steer = steering(walk, { seen: [], passed: [] }, run)!;
-    expect(steer(replies, keys)?.san).toBe('Qd7');
+    const steer = steering(walk.side, { seen: [], passed: [] }, run)!;
+    expect(steer(replies, keys, [walk])?.san).toBe('Qd7');
     // A game that hadn't been there would take 17...Qe5's lines first.
-    expect(steer(replies, [key])?.san).toBe('Qe5');
+    expect(steer(replies, [key], [walk])?.san).toBe('Qe5');
     // With every line passed, it still keeps out of a repetition.
     const done = cleanLineEnds(walk, keys[0]).map(positionHash);
-    expect(steering(walk, { seen: [], passed: done }, run)!(replies, keys)?.san).toBe('Qd7');
+    expect(steering(walk.side, { seen: [], passed: done }, run)!(replies, keys, [walk])?.san).toBe(
+      'Qd7',
+    );
     // Outside a clean run, the opponent keeps out of it too.
-    const opponent = lessonOpponent(walk, 1400, { id: 'engine', name: '', reply: async () => '' });
+    const opponent = lessonOpponent(guideAlone(walk, uciLine(...line)), 1400, {
+      id: 'engine',
+      name: '',
+      reply: async () => '',
+    });
     expect(await opponent.reply(uciLine(...line))).toBe(
       replies.find(({ san }) => san === 'Qd7')!.move.uci,
     );

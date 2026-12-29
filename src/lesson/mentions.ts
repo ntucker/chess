@@ -32,7 +32,7 @@ import {
   withTurn,
 } from '@/game/replay';
 
-import type { Lesson, PositionKey, Uci } from './lesson';
+import type { GuidePages, PositionKey, Uci } from './lesson';
 import type { BoardIdea } from './mistakes';
 import type { NotePlace } from './view';
 
@@ -186,7 +186,7 @@ function notePlaces({ lesson, note, after, before }: NotePlace): Places {
  * move in its position.
  */
 function* tiers(
-  lesson: Lesson,
+  lesson: GuidePages,
   ideas: readonly BoardIdea[],
   after: PositionKey,
   before: PositionKey | undefined,
@@ -242,7 +242,7 @@ function ideaLines(
 }
 
 /** The positions the guide's moves reach from `start`, a ply at a time, each once. */
-function* guidePlies(lesson: Lesson, start: Chess, key: PositionKey): Generator<Chess[]> {
+function* guidePlies(lesson: GuidePages, start: Chess, key: PositionKey): Generator<Chess[]> {
   const seen = new Set([key]);
   let frontier = [{ pos: start, key }];
   while (frontier.length) {

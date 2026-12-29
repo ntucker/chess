@@ -71,6 +71,7 @@ import {
 } from './PlayedCount';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { ShareBar, ShareKey } from './ShareBar';
+import { GuideName } from './GuideName';
 import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
 
@@ -128,19 +129,18 @@ interface Props extends ListProps {
  * the row's numbers are only pawns and shares; until Stockfish has judged
  * the move, only its label says it.
  *
- * Pointing at a row previews its move on the board; pressing it plays the
- * move when it's the learner's to play. Each row's dot matches its arrow on
- * the board; the dot of a row the board draws no arrow for is hollow: a rare
- * row's, an opportunity's added row, one of Stockfish's top moves but its
- * best, or a move the person played against has never played (Stockfish's
- * own arrow marks it where it is the best).
- * Against a person with games from here (`theirs`), every row says in how
- * many of them they played its move, beside a tick at how often players at
- * their level do (`ShareBar`), and one they played once says that it is no
- * habit yet. Where they have none and their moves are guessed, the bars are
- * striped, and a move they play more than their level says what tells so. A row's progress mark ends it, and a comfortable list's key beside
- * the heading names the marks it shows (a compact one's rows still say
- * theirs to screen readers).
+ * Pointing at a row previews its move on the board; pressing it plays the move when it's the
+ * learner's to play. Each row's dot matches its arrow on the board; the dot of a row the board
+ * draws no arrow for is hollow: a rare row's, an opportunity's added row, one of Stockfish's top
+ * moves but its best, or a move the person played against has never played (Stockfish's own arrow
+ * marks it where it is the best). Against a person with games from here (`theirs`), every row says
+ * in how many of them they played its move, beside a tick at how often players at their level do
+ * (`ShareBar`), and one they played once says that it is no habit yet. Where they have none and
+ * their moves are guessed, the bars are striped, and a move they play more than their level
+ * says what tells so. The learner's moves at a position of several guides are grouped by guide,
+ * under its name (`Candidate.under`). A row's progress mark ends it, and a comfortable list's key
+ * beside the heading names the marks it shows (a compact one's rows still say theirs to screen
+ * readers).
  */
 export function CandidateList({
   heading,
@@ -221,8 +221,13 @@ export function CandidateList({
   // (a deeper search re-ranking Stockfish's) still glide.
   const list = (
     <MotionList key={position} layoutDependency={`${rareShown} ${openedHere}`}>
-      {rows.map(
-        ({ candidate, share, ofGames, level, guessed, guessedFrom, shareTip: tip }, index) => (
+      {rows.flatMap(
+        ({ candidate, share, ofGames, level, guessed, guessedFrom, shareTip: tip }, index) => [
+          startsGroup(rows[index - 1]?.candidate, candidate) ? (
+            <MotionView key={`guide ${candidate.under}`} id={`guide ${candidate.under}`}>
+              <GroupHead guide={candidate.under} divided={index > 0} styles={styles} />
+            </MotionView>
+          ) : null,
           <MotionView key={candidate.move.uci} id={candidate.move.uci}>
             <Row
               candidate={candidate}
@@ -244,6 +249,7 @@ export function CandidateList({
               // Every row keeps room for a mark once one has one, so their shares line up.
               markSlot={shownMarks.size > 0}
               leadsTo={compact && !leadsAlways(candidate) ? undefined : leadsTo(candidate)}
+              named={candidate.named}
               styles={styles}
               share={share}
               ofGames={ofGames}
@@ -259,8 +265,8 @@ export function CandidateList({
               onPoint={onPoint}
               onTabOut={!rare.length && index === rows.length - 1 ? onTabOut : undefined}
             />
-          </MotionView>
-        ),
+          </MotionView>,
+        ],
       )}
       {rare.length ? (
         <MotionView id={RARE_TOGGLE}>
@@ -302,6 +308,28 @@ export function CandidateList({
         {list}
       </Surface>
     </Stack>
+  );
+}
+
+/** Whether `row` goes under another guide's name than the one `before` it, or under none after one that does. */
+const startsGroup = (before: Candidate | undefined, row: Candidate) => before?.under !== row.under;
+
+/** What sets the rows of `guide` apart: a rule from the rows before them, if any (`divided`), and its name. */
+function GroupHead({
+  guide,
+  divided,
+  styles,
+}: {
+  /** Its title; none over the rows after the last guide's, which are no guide's. */
+  readonly guide: string | undefined;
+  readonly divided: boolean;
+  readonly styles: Styles;
+}) {
+  const { color } = useTheme().theme.semantic;
+  return (
+    <View style={divided && [styles.divided, { borderTopColor: color.borderSubtle }]}>
+      {guide ? <GuideName style={styles.guide}>{guide}</GuideName> : null}
+    </View>
   );
 }
 
@@ -387,6 +415,8 @@ interface RowFacts extends CountedShare {
   readonly guessedFrom?: GuessBasis;
   /** Where the move leads, where the list says so at its density. */
   readonly leadsTo?: string;
+  /** The titles of the guides it names (`Candidate.named`). */
+  readonly named?: readonly string[];
   readonly playable: boolean;
   /** The list's density's styles. */
   readonly styles: Styles;
@@ -436,6 +466,7 @@ function Row({
   mark,
   markSlot,
   leadsTo,
+  named,
   styles,
   share,
   ofGames,
@@ -464,6 +495,7 @@ function Row({
   // Compiler keeps nothing that a hook call splits, and a list draws again at each depth.
   const {
     beside,
+    guides,
     caption: stepPart,
     leads,
     odds,
@@ -491,6 +523,7 @@ function Row({
     compared,
     shareTip,
     leadsTo,
+    named,
     playable,
     styles,
   });
@@ -627,16 +660,20 @@ function Row({
             ]}
           />
           <View style={styles.move}>
-            <View style={styles.title}>
-              <Text
-                role="body"
-                tone={unplayed ? 'secondary' : undefined}
-                style={styles.san}
-                {...SHRINK_TO_LINE}
-              >
-                <Notation>{san}</Notation>
-              </Text>
-              <PartsBeside parts={beside} />
+            {/* A wide panel names the guides beside the move, or under it where they don't fit. */}
+            <View style={[styles.title, STATIC.wraps]}>
+              <View style={[styles.title, STATIC.shrinks]}>
+                <Text
+                  role="body"
+                  tone={unplayed ? 'secondary' : undefined}
+                  style={styles.san}
+                  {...SHRINK_TO_LINE}
+                >
+                  <Notation>{san}</Notation>
+                </Text>
+                <PartsBeside parts={beside} />
+              </View>
+              {styles.compact ? null : guides?.shows}
             </View>
             {styles.compact ? null : caption}
           </View>
@@ -677,7 +714,12 @@ function Row({
           ) : null}
           {markSlot ? <MarkSlot mark={mark} /> : null}
         </View>
-        {styles.compact && caption ? <View style={styles.under}>{caption}</View> : null}
+        {styles.compact && (guides || caption) ? (
+          <View style={styles.under}>
+            {guides?.shows}
+            {caption}
+          </View>
+        ) : null}
         {loading ? (
           // Silk's track is full width, so the insets go on a view around it.
           <View style={styles.sweep}>
@@ -726,7 +768,8 @@ type ExplainedPart = RowPart & { readonly tip: string };
 const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip;
 
 /**
- * A row's parts: those `beside` its move, in the order drawn, the `caption`
+ * A row's parts: those `beside` its move, in the order drawn, the `guides` it
+ * names after them (`guidesPart`), the `caption`
  * of its opportunity's step with the mark `after` it and the learner's
  * `odds` it opens to, or else where it `leads`, whether it is a person's
  * `habit`, its share and its progress mark. From that one list, what screen
@@ -737,6 +780,7 @@ function describeRow(facts: RowFacts) {
   const { candidate, step, words, mark, share, compared, shareTip, leadsTo, playable, styles } =
     facts;
   const beside = partsBeside(facts);
+  const guides = guidesPart(facts);
   const stepped = step && stepCaption(step, words, styles.compact);
   const caption = stepped ? { key: 'step', shows: stepped, spoken: stepped } : undefined;
   // The step says more than where the move leads, so it takes its place.
@@ -756,6 +800,7 @@ function describeRow(facts: RowFacts) {
         };
   const parts: readonly RowPart[] = [
     ...beside,
+    guides,
     caption,
     leads,
     after,
@@ -767,6 +812,7 @@ function describeRow(facts: RowFacts) {
   const explained = parts.filter(isExplained);
   return {
     beside,
+    guides,
     caption,
     leads,
     odds,
@@ -780,6 +826,21 @@ function describeRow(facts: RowFacts) {
       playable ? 'Plays this move' : 'Shows this move on the board',
       ...explained.filter(({ tip, spoken }) => tip !== spoken).map(({ tip }) => tip),
     ]),
+  };
+}
+
+/** The guides a row names, of the several at its position. */
+function guidesPart({ named }: RowFacts) {
+  if (!named?.length) return undefined;
+  const titles = named.join(', ');
+  return {
+    key: 'guides',
+    shows: (
+      <Text role="caption" tone="secondary" style={STATIC.shrinks}>
+        {titles}
+      </Text>
+    ),
+    spoken: titles,
   };
 }
 
@@ -1387,6 +1448,10 @@ const COMPARED_BAR = 84;
 /** Space between a compact row's score and a person's count. */
 const COUNT_GAP = 8;
 
+/** Space over a guide's name, and over the rule between two guides' rows. */
+const GUIDE_GAP = 11;
+const DIVIDER_GAP = 6;
+
 /** Space between a row's move and its badge. */
 const TITLE_GAP = 8;
 
@@ -1422,6 +1487,8 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     badgeRoom: { width: badge, height: badge },
     // Along the row's foot, over its padding, so the rows keep their places.
     sweep: { position: 'absolute', left: inset, right: inset, bottom: 0 },
+    // A guide's name over its rows lines up with their dots.
+    guide: { paddingTop: GUIDE_GAP, paddingHorizontal: inset },
     // Text lines up with the rows' moves, past the dot and its gap.
     toggle: { paddingLeft: inset + dot + gap },
     // Off the web, too long a move shrinks to its line (`SHRINK_TO_LINE`) rather than push its badge over the share.
@@ -1469,6 +1536,7 @@ const SAME = StyleSheet.create({
     rowGap: 6,
   },
   list: { overflow: 'hidden', paddingVertical: 4 },
+  divided: { marginTop: DIVIDER_GAP, borderTopWidth: StyleSheet.hairlineWidth },
   move: { flexGrow: 1, flexShrink: 1, gap: 1 },
   title: { flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP },
   risk: { textTransform: 'capitalize' },
@@ -1499,10 +1567,20 @@ export const COMPACT_INSET = 8;
 /**
  * A comfortable list's least height that still shows `rows` of its rows (at
  * most as many as it draws): its heading and two-line rows as measured on the
- * web, over the fade at a scroll's foot.
+ * web, the guides' names over them, and the fade at a scroll's foot.
  */
-export const comfortableFloor = (list: Omit<Props, 'density'>, rows: number) =>
-  36 + Math.min(rows, shownRows(list).length) * 59 + NARROW_PX.fade;
+export function comfortableFloor(list: Omit<Props, 'density'>, rows: number) {
+  const shown = shownRows(list).slice(0, rows);
+  const heads = shown.filter((row, n) => startsGroup(shown[n - 1], row)).length;
+  return (
+    36 +
+    shown.length * 59 +
+    heads * (GUIDE_GAP + lineHeightOf('bodySm')) +
+    // The list's first head has no rule over it.
+    Math.max(heads - 1, 0) * DIVIDER_GAP +
+    NARROW_PX.fade
+  );
+}
 
 /** A phone's rows: a short line each, as tall as a thumb can still pick out. */
 const COMPACT = rowStyles(

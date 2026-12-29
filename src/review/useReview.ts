@@ -8,18 +8,17 @@ import type { FinalAnalysis } from '@/evaluation/evaluation';
 import { clampPly } from '@/game/game';
 import { type Color, dropMove, placeDrop, type Ply } from '@/game/replay';
 import { guideList } from '@/lesson/guideList';
-import { bookMovesAt, type GameGuides, lessonsAlong, shownLesson } from '@/lesson/guides';
+import { bookMovesAt, type GameGuides, shownLesson } from '@/lesson/guides';
 import { shownRows, verdictSearch } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { sideMarks } from '@/lesson/marks';
-import { type Candidate, opponentBand } from '@/lesson/select';
+import type { Candidate } from '@/lesson/select';
 import { useAgainstPerson } from '@/lesson/useAgainstPerson';
 import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
 import { useListShares } from '@/lichess/useListShares';
-import { playedGuides, type SavedSetup } from '@/opportunity/saved';
-import { personLesson } from '@/profile/lesson';
+import { type SavedSetup } from '@/opportunity/saved';
 import { type SavedProgress, touched } from '@/progress/progress';
 import {
   analysisError,
@@ -33,7 +32,7 @@ import {
 import { type LessonId, LessonIndexContext, useGuidesOnceLoaded } from '@/resources/lesson';
 import { usePlayedPerson } from '@/resources/profiles';
 import { getProgress } from '@/resources/progress';
-import { useSavedIn } from '@/resources/savedSetups';
+import { useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { type JudgedLine, type Searches, sideLineOf } from './line';
@@ -128,7 +127,7 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
   const index = use(LessonIndexContext);
   const savedIn = useSavedIn();
   // Each lesson as its screen plays it.
-  const asPlayed = useMemo(() => playedGuides(guides, savedIn), [guides, savedIn]);
+  const { played: own } = useGuidesPlayed(guides, savedIn);
   // The same for the side line offered, which can get to a guide the game never does.
   const offered = offeredLine(screen);
   const sideMoves = offered && sideLineOf(moves, ply, offered).moves;
@@ -137,10 +136,7 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     [index, learner, named, moves, sideMoves],
   );
   const sideGuides = useGuidesOnceLoaded(judging, guides);
-  const asTried = useMemo(
-    () => sideGuides && playedGuides(sideGuides, savedIn),
-    [sideGuides, savedIn],
-  );
+  const { played: tried } = useGuidesPlayed(sideGuides ?? guides, savedIn);
   // Read from the device, as the lesson's list reads it.
   const progress = useSuspense(getProgress);
 
@@ -152,8 +148,8 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     moves,
     learner,
     practice,
-    guides: asPlayed,
-    sideGuides: asTried,
+    guides: own,
+    sideGuides: sideGuides && tried,
     studied: ({ id }) => id === named || touched(progress[id]),
     screen,
     searches,
@@ -172,8 +168,8 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     plies: stepped.line.plies,
     ply: stepped.ply,
     before: stepped.line.final[stepped.ply - 1],
-    guides: view.hidden ? undefined : stepped.guides,
-    shippedGuides: (stepped.line === judged.side && sideGuides) || guides,
+    hidden: view.hidden !== undefined,
+    gameGuides: (stepped.line === judged.side && sideGuides) || guides,
     savedIn,
     learner,
     withheld,
@@ -337,16 +333,15 @@ export type Review = ReturnType<typeof useReview>;
  * (`useListSteps`; the set-up finder runs only in the lesson, so its unsaved
  * finds are left out), and marked by the learner's `progress` in every lesson
  * of its side, its rare rows shown where it lists the position `rareAt`. The
- * guide is the one of `guides`, as the lesson screen plays them
- * (`playedGuides`), shown there (`shownLesson`); `shippedGuides` are the same
- * before that. None at the start, without `guides`, until the guide has loaded,
+ * guides are those of `gameGuides` there, as the lesson screen plays them
+ * (`playedGuides`). None at the start, while `hidden`, until the guide has loaded,
  * or where it lists nothing. It says nothing yet of a move that leads to one of the
  * `withheld` positions (`useListSteps`).
  * With it, the `searches` its rows need first (`verdictSearch`).
  */
 function useGuideList({
-  guides,
-  shippedGuides,
+  hidden,
+  gameGuides,
   savedIn,
   moves,
   plies,
@@ -357,8 +352,8 @@ function useGuideList({
   progress,
   rareAt,
 }: {
-  readonly guides?: GameGuides;
-  readonly shippedGuides: GameGuides;
+  readonly hidden: boolean;
+  readonly gameGuides: GameGuides;
   readonly savedIn: (id: string) => readonly SavedSetup[];
   readonly moves: readonly Uci[];
   readonly plies: readonly Ply[];
@@ -374,20 +369,27 @@ function useGuideList({
   const { opponent } = settings;
   // The position the move was played in, `plies[at]`, and the moves to it.
   const at = Math.max(ply - 1, 0);
+  const { shipped: beside, played } = useGuidesPlayed(gameGuides, savedIn, at);
+  const guides = hidden ? undefined : played;
   const lesson = guides && shownLesson(guides, at);
-  const shipped = shownLesson(shippedGuides, at) ?? shippedGuides.openings;
+  const shipped = shownLesson(beside, at) ?? beside.openings;
   // The person played against is no rival of the other side's lesson: its rivals are the learner.
   const profile = usePlayedPerson(lesson?.side === learner ? settings.profile : undefined);
   const line = useMemo(() => moves.slice(0, at), [moves, at]);
   const guideView = useMemo(() => {
     if (!guides || !lesson || ply === 0) return undefined;
-    const lessons = lessonsAlong(guides, lesson, line, at);
-    return lessonView({ lesson, lessons, line, ply: at, opponent });
+    return lessonView({ lesson, through: guides, line, ply: at, opponent });
   }, [guides, lesson, ply, line, at, opponent]);
-  const view = useAgainstPerson(guideView, line, { lesson, opponent, profile, listed: true });
+  const view = useAgainstPerson(guideView, line, { opponent, profile, listed: true });
   const picking = !!guides?.path.steps[at].picking;
-  const counted = profile ? personLesson(shipped, profile.games) : shipped;
-  const sources = useStepSources(counted, opponentBand(counted, opponent), savedIn(shipped.id));
+  const sources = useStepSources({
+    shipped,
+    guides: beside,
+    ply: at,
+    person: profile,
+    opponent,
+    savedIn,
+  });
   const { steps, stepRows } = useListSteps({
     view,
     line,

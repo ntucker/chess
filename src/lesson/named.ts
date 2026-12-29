@@ -11,7 +11,7 @@ import { makeSquare, parseUci } from 'chessops/util';
 import { keyTurn, lastStep, readPositionKey } from '@/game/replay';
 
 import { cached } from './cache';
-import { type Lesson, playsAsBook, type PositionKey, type Uci } from './lesson';
+import { type GuidePages, playsAsBook, type PositionKey, type Uci } from './lesson';
 import { noteParts } from './mentions';
 import type { BoardIdea, BoardNote } from './mistakes';
 import type { NotePlace } from './view';
@@ -76,13 +76,13 @@ const LISTED = /^\s*(?:,\s*)?(?:and|or)?\s*$/i;
  * mention is placed by its guide (`noteParts`), and saved set-ups make a new
  * lesson on the same notes.
  */
-function namedIn(lesson: Lesson): WeakMap<BoardNote, Map<string, Names>> {
+function namedIn(lesson: GuidePages): WeakMap<BoardNote, Map<string, Names>> {
   let byNote = named.get(lesson);
   if (!byNote) named.set(lesson, (byNote = new WeakMap()));
   return byNote;
 }
 
-const named = new WeakMap<Lesson, WeakMap<BoardNote, Map<string, Names>>>();
+const named = new WeakMap<GuidePages, WeakMap<BoardNote, Map<string, Names>>>();
 
 /**
  * The moves `idea` draws as arrows, as `ideaDrawings` (src/lesson/drawings.ts)
@@ -119,7 +119,7 @@ export function ideaMoves(idea: BoardIdea): readonly Uci[] {
  * move, after each of its guide moves. Example: after the Anti-Sicilian's
  * 1.e4 c5 2.Nf3 d6 3.Bc4, Bxf7+ is among them, the answer to 3...Bg4.
  */
-export const nextMoves = (lesson: Lesson, key: PositionKey): NextMoves =>
+export const nextMoves = (lesson: GuidePages, key: PositionKey): NextMoves =>
   cached(nexts, lesson, key, () => {
     const moves = new Set<Uci>();
     const pawnsTo = new Set<SquareName>();
@@ -136,7 +136,7 @@ export const nextMoves = (lesson: Lesson, key: PositionKey): NextMoves =>
   });
 
 /** Each position the learner's side plays next in from `key`, with its book moves there. */
-function nextPlays(lesson: Lesson, key: PositionKey): { at: PositionKey; moves: Uci[] }[] {
+function nextPlays(lesson: GuidePages, key: PositionKey): { at: PositionKey; moves: Uci[] }[] {
   const booked = (at: PositionKey) => ({
     at,
     moves: (lesson.positions[at]?.moves ?? []).filter(playsAsBook).map(({ uci }) => uci),
@@ -148,7 +148,7 @@ function nextPlays(lesson: Lesson, key: PositionKey): { at: PositionKey; moves: 
   return replies.map(({ uci }) => booked(lastStep([uci], pos.clone()).key));
 }
 
-const nexts = new WeakMap<Lesson, Map<PositionKey, NextMoves>>();
+const nexts = new WeakMap<GuidePages, Map<PositionKey, NextMoves>>();
 
 /** Whether `names` names one of `next`: one of its moves, or a pawn move to one of its squares. */
 export function namesAny(names: Names, next: NextMoves): boolean {

@@ -73,6 +73,17 @@ export interface Lesson<I = Idea> {
   };
 }
 
+/**
+ * What a guide says position by position: its moves, notes and names. A lesson has it whole, and
+ * its side's shared file has it at the positions several guides have moves for, and just around
+ * them (./shared.ts). Whatever reads this reads either; what follows a guide's lines takes a
+ * `Lesson`, since it would take the end of the file's part for the end of a line.
+ */
+export type GuidePages<I = Idea> = Pick<
+  Lesson<I>,
+  'id' | 'title' | 'side' | 'variations' | 'popularity' | 'positions' | 'walk'
+>;
+
 export interface LessonSource {
   readonly title: string;
   readonly author: string;
@@ -340,7 +351,7 @@ export const bestPlayFor = (
 
 /** `lesson`'s positions with each move as `edit` makes it. */
 export function mapMoves(
-  lesson: Lesson,
+  lesson: GuidePages,
   edit: (move: LessonMove, key: PositionKey) => LessonMove,
 ): Record<PositionKey, LessonPosition> {
   return Object.fromEntries(
