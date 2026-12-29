@@ -155,26 +155,26 @@ describe('convertChapters', () => {
     });
   });
 
-  it('credits an answer to the writer it names over the model asked', async () => {
+  it.each([
+    {
+      which: 'the writer it names',
+      says: { model: 'gpt-6.3-astra', effort: 'medium' },
+      credit: { model: 'gpt-6.3-astra', effort: 'medium' },
+    },
+    { which: 'no model where its writer is unknown', says: { writerUnknown: true }, credit: {} },
+    { which: 'the model asked otherwise', says: {}, credit: { model: MODELS.convert } },
+  ] as const)('credits a stored answer to $which', async ({ says, credit }) => {
+    const text = 'White gets ready to castle.';
     const { ask } = fakeAsk({
-      [MODELS.convert]: {
-        Be2: [{ about: 'move', text: 'White gets ready to castle.', ideas: [] }],
-      },
+      [MODELS.convert]: { Be2: [{ about: 'move', text, ideas: [] }] },
     });
-    const corrected: Ask<Comment> = async (...question) =>
-      new Map(
-        [...(await ask(...question))].map(([id, answer]) => [
-          id,
-          { ...answer, model: 'gpt-6.3-astra' },
-        ]),
-      );
+    const stored: Ask<Comment> = async (...question) =>
+      new Map([...(await ask(...question))].map(([id, answer]) => [id, { ...answer, ...says }]));
     const {
       extracted: [chapter],
-    } = await convertChapters(extracted, corrected);
-    expect(notesOn(chapter, 'Be2')[0]).toMatchObject({
-      text: 'White gets ready to castle.',
-      model: 'gpt-6.3-astra',
-    });
+    } = await convertChapters(extracted, stored);
+    const { model, effort } = notesOn(chapter, 'Be2')[0];
+    expect({ model, effort }).toEqual(credit);
   });
 
   describe('a note written in notation', () => {

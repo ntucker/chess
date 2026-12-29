@@ -32,6 +32,8 @@ export interface Answer {
    */
   readonly model?: AiModel;
   readonly effort?: AiEffort;
+  /** A review corrected the stored answer and which model did isn't recorded, so its notes name none. */
+  readonly writerUnknown?: true;
   readonly notes: readonly AnswerNote[];
 }
 
