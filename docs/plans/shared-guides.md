@@ -24,19 +24,23 @@ Nf6 only the Bishop's System's 5.Ng5. Mockup: https://claude.ai/artifact/6EsWKc6
 ## Decisions
 
 Nathaniel, 2026-12-28: one state for everything, with moves grouped by guide. The rest is this
-plan's. "First guide" means the index's order with branches last (`hostsFirst`).
+plan's, but where it says so. "First guide" means the index's order with branches last (`hostsFirst`).
 
-- **Learner's turn.** A move one guide recommends goes under that guide's name. A move several
-  recommend comes before every group, with no heading and their names as its caption. A move none
-  recommends goes under the first guide that lists it. Guides that recommend a move of their own
-  come before the others, and of those the one with the fewest rows leads, so its move isn't pushed
-  out of sight; ties go to the first guide. Each move is listed once. With one guide the list looks
-  as it does now.
-- **Opponent's turn.** One list, the most played first. Each reply's share is that of the guide that
-  counts the most games for the position among those that list the reply. The lesson's own estimates
-  come from one guide only, since two guides' can differ (#543): a reply that guide lacks gets no
-  estimate from another. Live shares, once in, replace them all: lichess's, or Maia's estimates where
-  too few games reach the position. A reply only some of the guides list names them.
+- **Groups** (Nathaniel, 2026-12-29; #544). Moves of several guides come first, under the heading
+  "Shared", then those of the guide the page is on, then each other guide's under its name. A shared
+  move names its guides only where another guide at the position doesn't share it. Each move is
+  listed once. With one guide the list has no headings.
+- **Learner's turn.** A move is shared where several guides recommend it. One that one guide
+  recommends goes under that guide, and one none recommends under the first guide that lists it. Of
+  the other guides, those that recommend a move of their own come first, and of those the one with
+  the fewest rows; ties go to the first guide.
+- **Opponent's turn.** A reply is shared where several guides list it. Under each heading the most
+  played comes first, and a move no guide has comes last of all. The reply the opponent plays and
+  the one marked as the main one go by how often each is played, whatever its group. Each reply's
+  share is that of the guide that counts the most games for the position among those that list the
+  reply. The lesson's own estimates come from one guide only, since two guides' can differ (#543): a
+  reply that guide lacks gets no estimate from another. Live shares, once in, replace them all:
+  lichess's, or Maia's estimates where too few games reach the position.
 - **Notes.** The card shows the notes on the move just played from every guide that lists it, also
   one whose line ends here, then drawn notes from another order, led by "If 2…d5 came last:" as
   now, then every guide's notes on the position. Each is under its guide's name where more than one
