@@ -181,8 +181,8 @@ function StrengthSlider({ isFallback, value, onChoose }: StrengthProps) {
 const SLIDER_SIZE = 'sm';
 /** What the slider takes of the layout, about its thumb's height. */
 const SLIDER_ROOM = 20;
-/** How far it can be pressed past that, above and below, for a finger. */
-const SLIDER_REACH = (TOUCH_TARGET - SLIDER_ROOM) / 2;
+/** How far its box goes past that, above and below, for a finger; on native Silk's slider reaches as far by itself. */
+const SLIDER_REACH = WEB ? (TOUCH_TARGET - SLIDER_ROOM) / 2 : 0;
 /** Space between the heading and the slider. */
 const SLIDER_GAP = 10;
 /** A stop's dot on the track. */
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
   slider: {
     width: 'auto',
     alignSelf: 'stretch',
-    height: TOUCH_TARGET,
+    height: SLIDER_ROOM + 2 * SLIDER_REACH,
     marginTop: SLIDER_GAP - SLIDER_REACH,
     marginBottom: -SLIDER_REACH,
   },
