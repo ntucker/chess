@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { gamesFrom } from '@/opportunity/walk';
+
 import { keyAfter, uci } from './lesson.fixture';
 import { type OddsMove, type Trapped, trapOdds } from './trapOdds';
 
@@ -28,7 +30,7 @@ const trapped = ({ chance, traps }: Trapped) => ({
 });
 /** What follows `line`'s next move `san`, chances rounded to thousandths; its branches where it splits. */
 const oddsAfter = (line: Line, san: string, moves: readonly OddsMove[]) => {
-  const { next, branches, more, ...all } = trapOdds(keyAfter(...line), moves, 20).get(
+  const { next, branches, more, ...all } = trapOdds(gamesFrom(keyAfter(...line), moves, 20)).get(
     uci(...line, san),
   )!;
   return {
@@ -81,7 +83,7 @@ describe('trapOdds', () => {
     const scarce = [...moves, choice(NF3, 'd6'), reply([...NF3, 'd6'], 'Bc4', 0.009, 'D')];
     expect(oddsAfter(E5, 'Nf3', scarce)).toEqual(oddsAfter(E5, 'Nf3', moves));
     // The traps read likeliest first.
-    const { traps } = trapOdds(keyAfter(...E5), moves, 20).get(uci(...NF3))!;
+    const { traps } = trapOdds(gamesFrom(keyAfter(...E5), moves, 20)).get(uci(...NF3))!;
     expect(traps.map(({ name }) => name)).toEqual(['A', 'B']);
   });
 
@@ -224,6 +226,107 @@ describe('trapOdds', () => {
     });
   });
 
+  it("says which chances rest on one of a person's games", () => {
+    /** White's `san`, played in `games` of the person's 9 games from there. */
+    const theirs = (line: Line, san: string, games: number, trap?: string) => ({
+      ...reply(line, san, games / 9, trap),
+      ofGames: 9,
+      once: games === 1,
+    });
+    const after = (moves: readonly OddsMove[]) =>
+      trapOdds(gamesFrom(keyAfter(...NF3), [choice(NF3, 'Nc6'), ...moves], 20)).get(uci(...NC6))!;
+    const onceOf = ({ once, traps }: Trapped) => [once, ...traps.map((trap) => trap.once)];
+
+    expect(onceOf(after([theirs(NC6, 'Bc4', 1, 'A')]))).toEqual([true, true]);
+    expect(onceOf(after([theirs(NC6, 'Bc4', 2, 'A')]))).toEqual([undefined, undefined]);
+    // Two traps they fell for once each are two games.
+    const two = [theirs(NC6, 'Bc4', 1, 'A'), theirs(NC6, 'd4', 1, 'B')];
+    expect(onceOf(after(two))).toEqual([undefined, true, true]);
+    // A band's share is of no one's games.
+    expect(onceOf(after([reply(NC6, 'Bc4', 1 / 9, 'A')]))).toEqual([undefined, undefined]);
+
+    // The way there was played once, however others go on from it.
+    const afterBb5 = [...NC6, 'Bb5'];
+    const afterA6 = [...afterBb5, 'a6'];
+    const way = [theirs(NC6, 'Bb5', 1), choice(afterBb5, 'a6'), choice(afterBb5, 'Nf6')];
+    const later = after([
+      ...way,
+      reply(afterA6, 'Bxc6', 0.5, 'A'),
+      reply(afterA6, 'O-O', 0.25, 'B'),
+      reply(afterA6, 'Ba4', 0.1, 'B'),
+      reply([...afterBb5, 'Nf6'], 'O-O', 0.25, 'C'),
+    ]);
+    expect(onceOf(later)).toEqual([true, true, true]);
+    // Two moves of the learner's trap as often, one of them without that game, in either order.
+    const once = [choice(afterBb5, 'a6'), theirs([...afterBb5, 'a6'], 'Bxc6', 1, 'A')];
+    const often = [choice(afterBb5, 'Nf6'), reply([...afterBb5, 'Nf6'], 'O-O', 1 / 9, 'C')];
+    for (const choices of [
+      [...once, ...often],
+      [...often, ...once],
+    ]) {
+      const { chance, once: rests } = after([reply(NC6, 'Bb5', 1), ...choices]);
+      expect([round(chance), rests]).toEqual([0.111, undefined]);
+    }
+    expect(after([reply(NC6, 'Bb5', 1), ...once]).once).toBe(true);
+    // As often but for rounding, which favors ...Nf6 at 1/103 and ...a6 at 1/123: the trap told is
+    // the one the move named leads to, and nothing rests on one game, as ...Nf6 traps without it.
+    const a6 = (share: number) => [
+      choice(afterBb5, 'a6'),
+      { ...reply(afterA6, 'Bxc6', share, 'A'), once: true },
+    ];
+    const nf6 = (games: number) => [
+      choice(afterBb5, 'Nf6'),
+      reply([...afterBb5, 'Nf6'], 'O-O', 1 / games, 'C'),
+      reply([...afterBb5, 'Nf6'], 'd3', 2 / games, 'C'),
+    ];
+    for (const [one, other, told] of [
+      [a6(1 / 103), nf6(309), ['...Nf6', ['C']]],
+      [a6(1 / 123), nf6(369), ['...a6', ['A']]],
+    ] as const) {
+      for (const choices of [
+        [...one, ...other],
+        [...other, ...one],
+      ]) {
+        const { next, traps, once: rests } = after([reply(NC6, 'Bb5', 1), ...choices]);
+        expect([next, traps.map(({ name }) => name), rests]).toEqual([...told, undefined]);
+      }
+    }
+    // A reply nobody plays changes nothing.
+    const none = [reply(NC6, 'd4', 0, 'A'), reply(afterA6, 'Bxc6', 0.5, 'A')];
+    expect(onceOf(after([...way, ...none]))).toEqual([true, true]);
+    // Counted from the reply on, whose heading says it was played once.
+    expect(later.branches[0].options.map(onceOf)).toEqual([
+      [undefined, undefined, undefined],
+      [undefined, undefined],
+    ]);
+  });
+
+  it('counts a check the learner can repeat once', () => {
+    // The Stafford after 8.Kg1: 8...Qd4+ 9.Kh2 Qe5+ 10.Kg1 Qd4+ goes round, and 10.g3 is the trap.
+    const kg1 = [
+      ...['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5', 'h3', 'Bxf2+'],
+      ...['Kxf2', 'Nxe4+', 'Kg1'],
+    ];
+    const qd4 = [...kg1, 'Qd4+'];
+    const kh2 = [...qd4, 'Kh2'];
+    const qe5 = [...kh2, 'Qe5+'];
+    const moves = [
+      choice(kg1, 'Qd4+'),
+      reply(qd4, 'Kh2', 1),
+      choice(kh2, 'Qe5+'),
+      reply(qe5, 'g3', 0.06, 'A'),
+      reply(qe5, 'Kg1', 0.94),
+      choice([...qe5, 'Kg1'], 'Qd4+'),
+    ];
+    // 10...Qd4+ is the position after 8...Qd4+ again.
+    expect(keyAfter(...qe5, 'Kg1', 'Qd4+')).toBe(keyAfter(...qd4));
+    const once = { chance: 0.06, traps: { A: 0.06 } };
+    expect(oddsAfter(kg1, 'Qd4+', moves)).toEqual({ next: '...Qe5+', ...once });
+    expect(oddsAfter(qd4, 'Kh2', moves)).toEqual({ next: '...Qe5+', ...once });
+    // 10.Kg1 passes up the trap, and goes round only to where White passed it up.
+    expect(trapOdds(gamesFrom(keyAfter(...qe5), moves, 20)).size).toBe(0);
+  });
+
   it("leaves a choice further on than the learner's next move to best play", () => {
     const deep = [...NC6, 'Bb5', 'a6', 'Ba4'];
     const moves = [
@@ -254,6 +357,6 @@ describe('trapOdds', () => {
       choice([...E5, 'Bc4'], 'Nc6'),
       reply([...E5, 'Bc4', 'Nc6'], 'Nf3', 0, 'B'),
     ];
-    expect([...trapOdds(keyAfter(...E5), moves, 20).keys()]).toEqual([uci(...NF3)]);
+    expect([...trapOdds(gamesFrom(keyAfter(...E5), moves, 20)).keys()]).toEqual([uci(...NF3)]);
   });
 });

@@ -1,8 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { BC5 } from '@/lesson/opportunityGuide.fixture';
+import { personLesson } from '@/profile/lesson';
 import { newProfile, type ProfileGames } from '@/profile/profile';
+import { game } from '@/profile/profile.fixture';
 
-import { describePerson } from './words';
+import { describePerson, noneCounted } from './words';
 
 describe('describePerson', () => {
   it('says whether their games are still to come, or there are none', () => {
@@ -10,5 +14,42 @@ describe('describePerson', () => {
     const lead = (profile: ProfileGames) => describePerson(profile, 'black', ['e2e4'], 1500).lead;
     expect(lead(ned)).toMatch(/^Until their games load, [a-z]/);
     expect(lead({ ...ned, complete: true })).toMatch(/^Past their games, [a-z]/);
+  });
+});
+
+describe('noneCounted', () => {
+  const games = ['Be2', 'Bg5'].map((san) => game('white', ...BC5, san));
+  const ned = { ...newProfile({ site: 'lichess', name: 'Ned' }), games };
+  const lesson = personLesson(readShippedLesson('stafford'), games);
+  const said = (...sans: string[]) =>
+    noneCounted(ned, lesson, uciLine(...sans), 'Lichess players rated 1400–1599');
+
+  it("names the move that leaves a person's games, or says they have none here", () => {
+    expect(said(...BC5)).toBeUndefined();
+    expect(said('e4', 'e5', 'Bc4')).toBe(
+      'Ned plays 2.Bc4 in none of their 2 games. These count Lichess players rated 1400–1599.',
+    );
+    // The learner's own move left them.
+    expect(said('e4', 'e5', 'Nf3', 'd6')).toMatch(/^None of Ned's games gets here\. These count/);
+  });
+
+  it('says nothing of a move they play that the lesson leaves out', () => {
+    const bishop = ['e4', 'e5', 'Bc4', 'Nf6'];
+    const played = [...games, ...['Nc3', 'Qe2'].map((san) => game('white', ...bishop, san))];
+    const stafford = personLesson(readShippedLesson('stafford'), played);
+    const after = (...sans: string[]) =>
+      noneCounted({ ...ned, games: played }, stafford, uciLine(...sans), undefined);
+    expect(after('e4', 'e5', 'Bc4')).toBeUndefined();
+    // A later move they never play still leaves them.
+    expect(after(...bishop, 'd3')).toBe('Ned plays 3.d3 in none of their 2 games.');
+  });
+
+  it('says nothing more once another order of moves is back in their games', () => {
+    // Ned opens 1.e4, never 1.Nf3, and these are the same positions from White's second move on.
+    expect(said('Nf3', 'Nf6')).toMatch(/^Ned plays 1\.Nf3 in none of/);
+    expect(said('Nf3', 'e5', 'e4')).toBeUndefined();
+    expect(said('Nf3', 'e5', 'e4', 'Nf6')).toBeUndefined();
+    // Out of them again, by the move that left them last.
+    expect(said('Nf3', 'e5', 'e4', 'Nf6', 'd3')).toMatch(/^Ned plays 3\.d3 in none of/);
   });
 });

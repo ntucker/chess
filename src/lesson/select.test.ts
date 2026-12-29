@@ -3,6 +3,8 @@ import { describe, expect, it } from '@jest/globals';
 import { makeUci } from 'chessops/util';
 
 import { parsePositionKey } from '@/game/replay';
+import { personLesson } from '@/profile/lesson';
+import { game } from '@/profile/profile.fixture';
 
 import type { Lesson, PositionKey, Risk } from './lesson';
 import { impliedEnds } from './impliedEnds';
@@ -17,9 +19,9 @@ import {
   WITH_RARE,
   withMoves,
 } from './lesson.fixture';
+import { BC5 } from './opportunityGuide.fixture';
 import {
   bookLabel,
-  bookMoves,
   bookMovesAt,
   candidates,
   captionName,
@@ -31,6 +33,7 @@ import {
   guideMove,
   entryWithMoves,
   lineKeys,
+  lineLeft,
   lineVariation,
   lineVariationId,
   mainCandidate,
@@ -90,15 +93,21 @@ describe('candidates', () => {
 
   /** The sample taught to White, whose move `key` is: only the learner has book moves. */
   const forWhite: Lesson = { ...SAMPLE, side: 'white' };
+  /** Its first moves as book moves with these risks, in the file's order. */
+  const rated = (risks: readonly (Risk | undefined)[]) =>
+    withMoves(forWhite, key, (moves) =>
+      moves.map((move, i) => ({ ...move, book: i < risks.length, risk: risks[i] })),
+    );
 
   it('goes by the games where the study leaves a book move unrated, and among equal risks', () => {
-    const rated = (risks: readonly (Risk | undefined)[]) =>
-      withMoves(forWhite, key, (moves) =>
-        moves.map((move, i) => ({ ...move, book: i < risks.length, risk: risks[i] })),
-      );
     expect(ucis(rated(['sharp', 'safe']), key, 2)[0]).toBe('e4d5');
     expect(ucis(rated(['safe', undefined]), key, 0)[0]).toBe('e4d5');
     expect(ucis(rated(['safe', 'safe']), key, 0)[0]).toBe('e4d5');
+  });
+
+  it('lists the safer of two rated book moves first without a band', () => {
+    const byRisk = ['e4d5', 'e4e5', 'b1c3', 'b1d2'];
+    expect(ucis(rated(['sharp', 'safe']), key, undefined)).toEqual(byRisk);
   });
 
   it('goes by the games where fewer than two book moves are rated', () => {
@@ -177,8 +186,10 @@ describe('candidates', () => {
     ]);
   });
 
-  it("keeps the file's order without a band", () => {
-    expect(ucis(SAMPLE, key, undefined)).toEqual(['e4e5', 'e4d5', 'b1c3', 'b1d2']);
+  it("keeps the file's order without a band where a book move is unrated or there is no choice", () => {
+    const inFile = ['e4e5', 'e4d5', 'b1c3', 'b1d2'];
+    expect(ucis(SAMPLE, key, undefined)).toEqual(inFile);
+    expect(ucis(rated(['sharp', 'safe', undefined]), key, undefined)).toEqual(inFile);
   });
 
   it('names castling by its king move', () => {
@@ -383,29 +394,10 @@ describe('guideMove', () => {
   });
 });
 
-describe('bookMoves', () => {
-  it("labels the learner's guide moves, not the opponent's or moves off the guide", () => {
-    expect(bookMoves(SAMPLE, uciLine(...ADVANCE, 'a6'))).toEqual([
-      undefined,
-      'book',
-      undefined,
-      'book',
-      undefined,
-      undefined,
-    ]);
-  });
-
+describe('bookLabel', () => {
   it("labels an opened opportunity's move the book doesn't play as the opportunity's", () => {
     expect(bookLabel({ uci: 'e2e4', guided: true })).toBe('opportunity');
     expect(bookLabel({ uci: 'e2e4' })).toBeUndefined();
-  });
-
-  it("labels a book move an opportunity's line added as the opportunity's", () => {
-    const key = keyAfter('e4');
-    const found = withMoves(SAMPLE, key, (moves) =>
-      moves.map((move) => ({ ...move, found: move.book })),
-    );
-    expect(bookMoves(found, uciLine('e4', 'c6'))).toEqual([undefined, 'opportunity']);
   });
 });
 
@@ -546,5 +538,28 @@ describe('lineKeys', () => {
     expect(keys).toHaveLength(3);
     expect(keys[2]).toBe(keyAfter('e4', 'c6'));
     expect(keys[0]).toBe('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -');
+  });
+});
+
+describe('lineLeft', () => {
+  it("says where a line leaves a person's games", () => {
+    const stafford = readShippedLesson('stafford');
+    const his = personLesson(
+      stafford,
+      ['Be2', 'Be2'].map((san) => game('white', ...BC5, san)),
+    );
+    const left = (lesson: Lesson, ...sans: string[]) => {
+      const line = uciLine(...sans);
+      const keys = lineKeys(line);
+      return lineLeft(
+        lesson,
+        line.map((uci, ply) => ({ from: keys[ply], uci })),
+      );
+    };
+    expect(left(his, ...BC5, 'Be2')).toBeUndefined();
+    expect(left(his, ...BC5, 'Bg5')).toEqual({ games: 2 });
+    // The learner's own move left them, or nobody's games are counted.
+    expect(left(his, 'e4', 'c5', 'Nf3')).toBeUndefined();
+    expect(left(stafford, ...BC5, 'Bg5')).toBeUndefined();
   });
 });

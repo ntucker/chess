@@ -2,7 +2,7 @@
  * The lines from a set-up, played on to where each ends, and how they end
  * together: what its payoff is read from (`SetupEnds`).
  */
-import { listedLoss } from '@/analysis/quality';
+import { listedLoss, ROUNDING } from '@/analysis/quality';
 import {
   type Analysis,
   bestScore,
@@ -12,7 +12,7 @@ import {
 } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { SetupEnds, Uci } from '@/lesson/lesson';
-import { thinBy } from '@/lesson/share';
+import { type CountedShare, playedOnce, thinBy } from '@/lesson/share';
 
 import { GUIDE_MARGIN } from './limits';
 import { obviouslyWon } from './payoff';
@@ -39,9 +39,9 @@ export type LineEnd =
 export type TheirTurn = { readonly end: LineEnd } | { readonly replies: readonly LineReply[] };
 
 /** A reply of the erring side's on a walked line, and the line after it. */
-export interface LineReply {
+export interface LineReply extends CountedShare {
   readonly uci: Uci;
-  /** Its share of the band's games here, or Maia's estimate where too few games reach the position (`repliesAt`). */
+  /** Its share of the band's games here, or a person's (`ofGames`), or Maia's estimate where too few reach the position (`repliesAt`). */
   readonly share: number;
   /** `share` is an estimate standing in for the source's counts (`Replies.estimated`). */
   readonly estimated?: true;
@@ -69,6 +69,8 @@ export type OurTurn =
 interface PlayedLines {
   readonly lines: TheirTurn;
   readonly ends?: SetupEnds;
+  /** `ends.won` rests on a move a person played once (`Outcome.once`). With `ends` only. */
+  readonly wonOnce?: true;
 }
 
 /**
@@ -163,12 +165,13 @@ export function linesFrom(
       const reply: LineReply = {
         uci,
         share: replies.shares[uci] ?? 0,
+        ...(replies.ofGames && { ofGames: replies.ofGames }),
         ...(replies.estimated && { estimated: true }),
         weight,
         ...(cost !== undefined && { cost }),
         then: after.turn,
       };
-      return { reply, outcome: after.outcome && scaled(after.outcome, weight) };
+      return { reply, outcome: after.outcome && afterReply(after.outcome, reply) };
     });
     if (!mistakes) return PENDING;
     const knownOutcomes = repliesWalked.flatMap(({ outcome }) => outcome ?? []);
@@ -181,7 +184,11 @@ export function linesFrom(
   };
   return (node, games) => {
     const { outcome, turn } = theirs(node, limits.setupMoves, 1, games);
-    return { lines: turn, ...(outcome && { ends: endsOf(outcome) }) };
+    return {
+      lines: turn,
+      ...(outcome && { ends: endsOf(outcome) }),
+      ...(outcome?.once && { wonOnce: true }),
+    };
   };
 }
 
@@ -275,6 +282,8 @@ export function punishingReply(answers: Answers, cue: Node): Uci | undefined {
 interface Outcome {
   readonly concrete: number;
   readonly concreteShare: number;
+  /** Every line in `concreteShare` goes through one move that a person played in one of their games. */
+  readonly once?: true;
   readonly open: number;
   readonly cost: number;
 }
@@ -290,18 +299,32 @@ const endsOf = (o: Outcome): SetupEnds => ({
 const valueAt = (o: Outcome, base: number) => o.concrete + o.open * base - o.cost;
 
 const scaled = (o: Outcome, by: number, cost = 0): Outcome => ({
+  ...o,
   concrete: o.concrete * by,
   open: o.open * by,
   cost: (o.cost + o.open * cost) * by,
   concreteShare: o.concreteShare * by,
 });
 
-const sum = (outcomes: readonly Outcome[]): Outcome => ({
-  concrete: outcomes.reduce((total, o) => total + o.concrete, 0),
-  open: outcomes.reduce((total, o) => total + o.open, 0),
-  cost: outcomes.reduce((total, o) => total + o.cost, 0),
-  concreteShare: outcomes.reduce((total, o) => total + o.concreteShare, 0),
-});
+/** `o`, the outcome after `reply`, as its part of the position's before it. */
+function afterReply(o: Outcome, reply: LineReply): Outcome {
+  const part = scaled(o, reply.weight);
+  // The best reply's weight may hold other replies' games too, which say it isn't once.
+  const own = reply.weight - reply.share < ROUNDING;
+  return playedOnce(reply) && own ? { ...part, once: true } : part;
+}
+
+function sum(outcomes: readonly Outcome[]): Outcome {
+  const winning = outcomes.filter((o) => o.concreteShare);
+  return {
+    concrete: outcomes.reduce((total, o) => total + o.concrete, 0),
+    open: outcomes.reduce((total, o) => total + o.open, 0),
+    cost: outcomes.reduce((total, o) => total + o.cost, 0),
+    concreteShare: outcomes.reduce((total, o) => total + o.concreteShare, 0),
+    // Two replies are two games.
+    ...(winning.length === 1 && winning[0].once && { once: true }),
+  };
+}
 
 /**
  * An outcome and the walked lines it sums. While answers below are missing

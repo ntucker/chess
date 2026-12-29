@@ -4,9 +4,10 @@
 import type { Color } from '@/game/replay';
 import type { LessonId } from '@/resources/lesson';
 
-import type { Lesson, LessonMove, VariationId } from './lesson';
+import type { LessonStretch } from './guides';
+import type { Lesson, LessonMove, Uci, VariationId } from './lesson';
 import { keyAfter, SAMPLE, uciLine } from './lesson.fixture';
-import { type LessonIndex, lessonIndex } from './openings';
+import { guidesOf, type LessonIndex, lessonIndex } from './openings';
 import { lineKeys } from './select';
 
 /** A lesson of `side` whose guide plays each of `lines` (in SAN) and nothing else, its learner's moves all book. */
@@ -36,7 +37,7 @@ export function guideLesson(id: string, side: Color, ...lines: string[][]): Less
  * of the position after `sans`: it takes that position and every position
  * the guide reaches from it.
  */
-function withVariation(
+export function withVariation(
   lesson: Lesson,
   id: VariationId,
   name: string,
@@ -130,3 +131,41 @@ export const BOTVINNIK: Lesson = {
  * only their ids, typed as the shipped index for the hooks that read it.
  */
 export const FIXTURE_INDEX = lessonIndex(Object.values(FIXTURE_LESSONS)) as LessonIndex<LessonId>;
+
+/**
+ * Two lessons for White whose guides meet: the Boden-Kieseritzky (2...Nf6
+ * picks it) has no move after 3.Bc4 Nc6, where the Italian (2...Nc6) goes on
+ * with 4.Ng5.
+ */
+export const MEETING_LESSONS = {
+  'boden-kieseritzky': guideLesson(
+    'boden-kieseritzky',
+    'white',
+    ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6'],
+    ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nxe4', 'Nc3'],
+  ),
+  italian: guideLesson('italian', 'white', [
+    'e4',
+    'e5',
+    'Nf3',
+    'Nc6',
+    'Bc4',
+    'Nf6',
+    'Ng5',
+    'd5',
+    'exd5',
+  ]),
+} satisfies Partial<Record<LessonId, Lesson>>;
+
+/** The index of `MEETING_LESSONS`. */
+export const MEETING_INDEX = lessonIndex(Object.values(MEETING_LESSONS)) as LessonIndex<LessonId>;
+
+/** The guides White's game of `moves` goes through, among `lessons`. */
+export const meetingGuides = (
+  moves: readonly Uci[],
+  lessons: Partial<Record<LessonId, Lesson>> = MEETING_LESSONS,
+): LessonStretch[] =>
+  guidesOf(MEETING_INDEX, 'white', moves).map(({ id, ply }) => ({ lesson: lessons[id]!, ply }));
+
+/** A game from the first of `MEETING_LESSONS` into the other, after its sixth move. */
+export const MEETING_LINE = ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'Ng5', 'd5'];

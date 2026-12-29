@@ -9,8 +9,10 @@ import type { BookLabel, BookLabels } from '@/analysis/quality';
 import { finalOnly } from '@/evaluation/evaluation';
 import { captures } from '@/game/material';
 import { analyze, type Color, placeDests, replay } from '@/game/replay';
+import { bookMoves, type LessonStretch } from '@/lesson/guides';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { bookMoves, bookMovesAt } from '@/lesson/select';
+import { guideAt, isOpenings } from '@/lesson/openings';
+import { bookMovesAt } from '@/lesson/select';
 
 import { gameAccuracy } from './accuracy';
 import { compareMove } from './comparison';
@@ -24,53 +26,64 @@ import { gameTheory, learnerLeft } from './theory';
 const NO_BOOK: ReadonlyMap<Uci, BookLabel> = new Map();
 
 /** What `shownReview` reads. */
-export interface ShownReviewOf {
+export interface ShownReviewOf<Guide extends LessonStretch = LessonStretch> {
   /** The game's moves, from the starting position. */
   readonly moves: readonly Uci[];
   /** The learner's side. */
   readonly learner: Color;
   /** Whether the game was played in Practice: only there does a mistake hide the other moves for a retry. */
   readonly practice: boolean;
-  /** The lesson whose guide the game is compared with, as its screen plays it (`playedLesson`): its moves are book. */
-  readonly lesson?: Lesson;
-  /** The game's book moves where no `lesson` says them. */
+  /** The guides the game is compared with, those it goes through and the openings before them, as the lesson's screen plays them (`playedGuides`): their moves are book. */
+  readonly guides?: readonly Guide[];
+  /** The guides the side line offered goes through; without them, those the game was in where it left. */
+  readonly sideGuides?: readonly Guide[];
+  /** The game's book moves where no `guides` say them. */
   readonly book?: BookLabels;
-  /** Whether leaving that guide is a moment to retry (`learnerLeft`): the learner chose or studied its lesson. */
-  readonly studied?: boolean;
+  /** Whether leaving the guide of `lesson` is a moment to retry (`learnerLeft`): the learner chose or studied it. */
+  readonly studied?: (lesson: Lesson) => boolean;
   readonly screen: ReviewScreen;
   /** What Stockfish has found of the game, its side lines and the learner's tries. */
   readonly searches: Searches;
 }
 
 /** The review at `screen`: its `view`, but for the guide's list, which the lesson's hooks make (`useReview`). */
-export function shownReview({
+export function shownReview<Guide extends LessonStretch>({
   moves,
   learner,
   practice,
-  lesson,
+  guides = [],
+  sideGuides: loadedGuides,
   book = [],
-  studied,
+  studied = () => false,
   screen,
   searches,
-}: ShownReviewOf) {
+}: ShownReviewOf<Guide>) {
   const { ply } = screen;
-  const judge = (line: Line, given: BookLabels) =>
-    judgeLine(line, lesson ? bookMoves(lesson, line.moves, line.keys) : given, searches);
-  const game = judge(lineOf(moves), book);
+  // A side line leaves the game at `ply`: it never gets to the guides the game goes on in.
+  const sideGuides = loadedGuides ?? guides.filter((guide) => guide.ply <= ply);
+  const judge = (line: Line, through: readonly LessonStretch[], given: BookLabels) =>
+    judgeLine(line, through.length ? bookMoves(through, line.moves, line.keys) : given, searches);
+  const game = judge(lineOf(moves), guides, book);
   const offered = offeredLine(screen);
   // Its own moves aren't the ones `book` labels.
-  const side = offered && judge(sideLineOf(moves, ply, offered), book.slice(0, ply));
+  const side = offered && judge(sideLineOf(moves, ply, offered), sideGuides, book.slice(0, ply));
   const at = side && sideAt(screen);
   /** The line whose move the board shows, the side line or the game, and that move's ply from the start. */
   const stepped = side && at !== undefined ? { line: side, ply: ply + at } : { line: game, ply };
-  const theory = lesson && gameTheory(lesson, game.moves, game.keys);
-  const leftAt = theory && studied ? learnerLeft(theory, learner, game.book) : undefined;
+  const guidesIn = (line: JudgedLine) => (line === side ? sideGuides : guides);
+  // The openings are no guide to leave.
+  const taught = guides.filter(({ lesson }) => !isOpenings(lesson));
+  const theory = gameTheory(taught, game.moves, game.keys);
+  const leftAt =
+    theory && learnerLeft(theory, learner, game.book, (n) => studied(guideAt(taught, n)!.lesson));
   // The board's ply after each moment's move.
   const shownMoments = moments(game.judged, learner, leftAt).map((move) => move + 1);
 
   /** The guide's book moves where the move leading to `line.plies[target]` was played. */
-  const bookBefore = (line: JudgedLine, target: number) =>
-    lesson && target > 0 ? bookMovesAt(lesson, line.keys[target - 1]) : NO_BOOK;
+  const bookBefore = (line: JudgedLine, target: number) => {
+    const guide = guideAt(guidesIn(line), target - 1);
+    return guide ? bookMovesAt(guide.lesson, line.keys[target - 1]) : NO_BOOK;
+  };
   const triesAt = (target: number) =>
     (screen.tries.get(target) ?? []).map((uci) => [...game.lines[target - 1], uci]);
   /** The moment `view` shows, its answer `shown` already or not. */
@@ -85,8 +98,9 @@ export function shownReview({
       book: bookBefore(game, view.ply),
       // The guide's move is the answer only where the learner left it.
       guide:
-        lesson && leftAt !== undefined && view.ply - 1 === leftAt
-          ? guideAnswer(lesson, game.lines[leftAt])
+        leftAt !== undefined && view.ply - 1 === leftAt
+          ? // The learner left the guide the game was in there.
+            guideAnswer(guideAt(guides, leftAt)!.lesson, game.lines[leftAt])
           : undefined,
       screen: view,
       answered: shown,
@@ -235,6 +249,8 @@ export function shownReview({
     judged: { game, side },
     /** The line and the ply the move stepper is at. */
     stepped,
+    /** The guide that move was played in; none where it was in none. */
+    playedIn: guideAt(guidesIn(stepped.line), Math.max(stepped.ply - 1, 0)),
     /** The moves to the position after each of the moment's tries. */
     tryLines,
     /** The answers still hidden (`hiddenAnswers`). */

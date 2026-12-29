@@ -133,7 +133,8 @@ export function settingsNow(settings: Settings): Settings {
   return person ? { ...settings, opponent: person.level } : settings;
 }
 
-const isPerson = (a: ProfileId) => (b: ProfileId) => profileKey(a) === profileKey(b);
+/** Whether a person is `a`: on the same site, by the same name. */
+export const isPerson = (a: ProfileId) => (b: ProfileId) => profileKey(a) === profileKey(b);
 
 /** Settings as saved: any field may be missing or hold anything. */
 type StoredSettings = Partial<Record<keyof Settings, unknown>>;

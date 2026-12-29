@@ -9,14 +9,13 @@
  *   are listed every note's ideas are.
  *   Only a note about the position on the board can be pointed at, and
  *   Stockfish's best move shows only while nothing is previewed, pointed at
- *   or playing back. Past the guide's moves, and those of a person
- *   played against (`isPastMoves`), Stockfish's top three are
- *   listed in the candidates' place, and preview and play as they do; the
- *   resting board marks only the first, as the best move, with no arrows
- *   for the other two. Before that, on the opponent's turn, Stockfish's
- *   best is listed after the candidates when it isn't one of them, so the
- *   learner can practice the strongest reply beside the guide's
- *   (`listedEngineMoves`).
+ *   or playing back. Where neither the guide nor a person played against
+ *   has a move (`isPastMoves`), Stockfish's top three are listed in the
+ *   candidates' place, and preview and play as they do; the resting board
+ *   marks only the first, as the best move, with no arrows for the other
+ *   two. Where either has one, on the opponent's turn, Stockfish's best is
+ *   listed after the candidates when it isn't one of them, so the learner
+ *   can practice the strongest reply beside theirs (`listedEngineMoves`).
  * - Practice hides every hint while it is the learner's turn: no candidates,
  *   previews, best move or top moves, and of the notes only those of the move
  *   just played, and a trap's warning while traps are shown. What names the
@@ -142,7 +141,6 @@ import {
   isPositionNote,
   type LandedTrap,
   type LessonView,
-  type NoteFrom,
   type Preview,
   previewedCandidate,
   previewedOpportunity,
@@ -235,10 +233,9 @@ export interface Guidance {
   readonly preview?: Preview;
   /**
    * The idea card's notes: the preview's while a move is previewed. In
-   * Practice the last may be from earlier cards (`freedNotes`), with the move
-   * each was on (`onMove`).
+   * Practice the last may be from earlier cards (`freedNotes`).
    */
-  readonly notes: readonly (ShownNote & NoteFrom)[];
+  readonly notes: readonly ShownNote[];
   /**
    * Of those notes, the ones the learner can point at: those about the
    * position on the board (`shownKey`) whose ideas draw.
@@ -387,8 +384,8 @@ export function withoutAnswersAt(
     const step = steps.get(move.uci)!;
     if (withheld.has(next)) told.delete(move.uci);
     else if (isWayToTrap(step) && step.odds) {
-      const { chance, traps } = step.odds;
-      told.set(move.uci, { ...step, odds: { chance, traps, branches: [], more: 0 } });
+      const { chance, once, traps } = step.odds;
+      told.set(move.uci, { ...step, odds: { chance, once, traps, branches: [], more: 0 } });
     }
   }
   return told;
@@ -1091,7 +1088,7 @@ const beforeMove = (shown: ShownNote, showTraps: boolean) =>
  * right after it, so an opponent's reply with auto play on doesn't take it
  * away before the learner reads it.
  */
-function newsShown(view: LessonView, ply: number): boolean {
+export function newsShown(view: LessonView, ply: number): boolean {
   const movesAfter = view.ply - ply;
   return movesAfter <= 0 || (movesAfter === 1 && view.learnerToMove);
 }

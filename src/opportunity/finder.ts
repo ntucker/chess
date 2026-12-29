@@ -148,8 +148,8 @@ export function findOpportunities({
     }
   }
   // The walk plays from positions up to `maxPlies` past the opening, so a cue can be a move further.
-  const reach = walk.reachOf();
-  const cueReach = walk.reachOf(limits.maxPlies + 1);
+  const { reach } = walk.reachOf();
+  const { reach: cueReach } = walk.reachOf(limits.maxPlies + 1);
   const setUps = new Map<PositionKey, PositionKey[]>();
   for (const { from, to, chosen } of walk.moves) if (!chosen) append(setUps, to, from);
   const sorted = [...finds]
@@ -361,19 +361,34 @@ export const findScore = (reach: number, share: number, gain: number) => reach *
 
 /**
  * Best first: the higher score (the unscored last), on a tie the more
- * reached, then by the moves `through` the mistake, so the order is stable.
- * The finder and the lesson's list rank alike.
+ * reached, then the more it `pays` once reached, which orders the many a
+ * person never played towards, then by the moves `through` the mistake, so the
+ * order is stable.
+ * The finder and the lesson's list both rank by it.
  */
 export const rankBy =
   <T extends { readonly score?: number; readonly reach?: number }>(
     through: (item: T) => readonly Uci[],
+    pays: (item: T) => number | undefined = () => undefined,
   ) =>
   (a: T, b: T) =>
     (b.score ?? -1) - (a.score ?? -1) ||
     (b.reach ?? -1) - (a.reach ?? -1) ||
+    (pays(b) ?? -1) - (pays(a) ?? -1) ||
     through(a).join(' ').localeCompare(through(b).join(' '));
 
 export const byScore = rankBy<Find>(({ line, mistake }) => [...line, mistake]);
+
+/** Set-ups best first, whether found or a lesson's own. */
+export const setupsBestFirst = rankBy<{
+  readonly line: readonly Uci[];
+  readonly score?: number;
+  readonly reach?: number;
+  readonly payoff?: number;
+}>(
+  ({ line }) => line,
+  ({ payoff }) => payoff,
+);
 
 /** Whether `find` leaves the punishing side clearly better where Act III ends: a find worth keeping. */
 const keeps = (find: Find, limits: Pick<Limits, 'keepScore'> = LIMITS) =>

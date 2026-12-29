@@ -16,6 +16,11 @@ import { ProfileLoader } from './ProfileLoader';
 
 // Its font loads through Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
+// The search offers signing in to lichess, whose request needs the browser's crypto (Followed.web.test.tsx).
+jest.mock('expo-auth-session', () => ({
+  ResponseType: { Code: 'code' },
+  useAuthRequest: () => [null, null, async () => ({ type: 'dismiss' })],
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

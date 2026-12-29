@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { LessonMove } from './lesson';
-import { measuredIn, moveGames, moveShare, positionGames } from './share';
+import { gameCountText, measuredIn, moveGames, moveShare, positionGames } from './share';
 
 describe('moveShare', () => {
   it("divides by the position's own total where measured, else by the listed moves'", () => {
@@ -42,5 +42,17 @@ describe('measuredIn', () => {
   it('leaves a position with no total, or a total of 0 and no share, unmeasured', () => {
     expect(measuredIn(at(undefined, {}), 0)).toBe(false);
     expect(measuredIn(at([0], { games: [0] }), 0)).toBe(false);
+  });
+});
+
+describe('gameCountText', () => {
+  it('counts a move in one person’s games in words', () => {
+    const text = (games: number, of: number) => gameCountText({ games, of });
+    expect([text(8, 9), text(0, 9), text(1, 1), text(0, 1)]).toEqual([
+      '8 of their 9 games',
+      'none of their 9 games',
+      'their one game',
+      'none of their one game',
+    ]);
   });
 });

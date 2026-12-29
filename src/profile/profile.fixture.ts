@@ -13,7 +13,10 @@ export function game(side: Color, ...sans: string[]): ProfileGame {
   return { at: 0, side, moves, movedIn };
 }
 
-/** Ned, a player of lichess, with `games`. */
+/** Ned, a player of lichess, as the source of a set-up's shares. */
+export const NED = { from: 'person', site: 'lichess', name: 'Ned', rating: 1500 } as const;
+
+/** Ned, with `games`. */
 export const profileOf = (...games: ProfileGame[]) => ({
   ...newProfile({ site: 'lichess', name: 'Ned' }),
   games,

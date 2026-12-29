@@ -1,6 +1,6 @@
 /** Plays as a person does: their own moves, while their games have them. */
 import type { GameOpponent } from '@/game/game';
-import { type Color, keyTurn, playUnchecked, positionKey, readPositionKey } from '@/game/replay';
+import { type Color, keyPast, keyTurn } from '@/game/replay';
 import type { PositionKey } from '@/lesson/lesson';
 import { freshReply } from '@/lesson/opponent';
 import { lineKeys } from '@/lesson/select';
@@ -49,7 +49,7 @@ export const profileOpponent = (
     const key = keys.at(-1)!;
     const replies = playedAt(profile.games, key).map((played) => ({
       ...played,
-      next: positionKey(playUnchecked(readPositionKey(key)!, played.uci)),
+      next: keyPast(key, played.uci),
     }));
     return (pick ?? freshReply)(replies, keys, line)?.uci ?? beyond.reply(line);
   },

@@ -40,7 +40,8 @@ import { moveShare } from '@/lesson/share';
 import { APP_SEARCH } from '@/stockfish/engine';
 
 import { readCommand, runScript, UsageError } from './cli';
-import { chunks, claudeJson, MODELS, PARALLEL, pool } from './convert/claude';
+import { chunks, MODELS, PARALLEL, pool } from './convert/ask';
+import { claudeJson } from './convert/claude';
 import { answersFile } from './jsonLines';
 import { refuseLegacyFiles } from './migrateAnswers';
 import {

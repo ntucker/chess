@@ -15,8 +15,9 @@ import { ideaTone } from '@/lesson/drawings';
 import type { PlayedBack } from '@/lesson/guidance';
 import {
   AI_MODELS,
-  type AiModel,
+  type AiWriter,
   clockTime,
+  creditedWriter,
   type Evaluation,
   type Lesson,
   momentUrl,
@@ -24,7 +25,7 @@ import {
 } from '@/lesson/lesson';
 import type { BoardIdea, BoardNote } from '@/lesson/mistakes';
 import type { Playback, Playing } from '@/lesson/usePlayback';
-import type { NoteFrom, NotePlace } from '@/lesson/view';
+import type { NotePlace } from '@/lesson/view';
 import { toneColors } from '@/theme/drawingTones';
 import { type Density, useAppearInView } from '@/theme/Narrow';
 import { fonts } from '@/theme/theme';
@@ -39,11 +40,12 @@ interface Props {
   /** Where the move previewed leads, which a compact card's lead names after `title`. */
   readonly leadsTo?: string;
   /**
-   * A note from an earlier card names the move it was on (`onMove`), which
-   * leads its words: Practice shows a note that named the learner's next
-   * move once it's played (`GiveawayNote`).
+   * A note on another move than the last names it (`NotePlace.lead`), which leads its words:
+   * Practice shows a note that named the learner's next move once it's
+   * played (`GiveawayNote`), and a drawn note shows where its move was
+   * played in another order (`playedLastElsewhere`).
    */
-  readonly notes: readonly (NotePlace & NoteFrom)[];
+  readonly notes: readonly NotePlace[];
   /** What the card says when it has no notes, in place of a hint to point at a move. */
   readonly empty?: string;
   /** The learner's side: a note's kind takes its color from the board's drawings. */
@@ -123,7 +125,7 @@ export function IdeaCard({
                 // A compact card's title, then the move notes from an earlier card were on, once.
                 <>
                   {index === 0 ? lead : null}
-                  {shown.onMove !== notes[index - 1]?.onMove ? noteLead(shown.onMove) : null}
+                  {shown.lead !== notes[index - 1]?.lead ? noteLead(shown.lead) : null}
                 </>
               }
               density={density}
@@ -141,7 +143,7 @@ export function IdeaCard({
 }
 
 /** "On 4.Bxc6:", leading the words of a note from an earlier card, the move it was on. */
-const noteLead = (move: string | undefined) => (move ? <Lead>{`On ${move}: `}</Lead> : undefined);
+const noteLead = (words: string | undefined) => (words ? <Lead>{`${words}: `}</Lead> : undefined);
 
 /** A compact card's title, leading a note's words: the accent's italic, a little larger than them. */
 function Lead({ children }: { readonly children: string }) {
@@ -236,9 +238,7 @@ export function NoteView({
   const playing = playback.playing?.note === note ? playback.playing : undefined;
   const original = note.original && note.original !== note.text ? note.original : undefined;
   const playable = playback.playable(shown);
-  // Only a note the AI wrote from nothing is credited: a rewritten study
-  // comment is the study's analysis, so its model stays in the data only.
-  const creditedModel = note.generated ? note.model : undefined;
+  const writer = creditedWriter(note);
   // The idea on the board, whose color lights the rule: the one playing back,
   // or while pointed at, the note's first.
   const litIdea = playing ? playing.idea : pointed ? drawn : undefined;
@@ -311,7 +311,7 @@ export function NoteView({
           </Text>
         ) : null}
       </Stack>
-      {original || playable || creditedModel || note.watch ? (
+      {original || playable || writer || note.watch ? (
         <View style={styles.actions}>
           {playing ? (
             <PlayingControls playing={playing} goto={playback.goto} stop={playback.stop} />
@@ -350,26 +350,40 @@ export function NoteView({
             </Pressable>
           ) : null}
           {note.watch ? <WatchLink moment={note.watch} /> : null}
-          {creditedModel ? <ModelMark model={creditedModel} /> : null}
+          {writer ? <ModelMark writer={writer} /> : null}
         </View>
       ) : null}
     </Stack>
   );
 }
 
-/** The AI model that wrote a generated note, as a small mark whose tooltip names it and the move or set-up (`subject`) no guide explains. */
+const MODEL_ICON = 14;
+const MODEL_PAD = 4;
+export const MODEL_MARK_WIDTH = MODEL_ICON + 2 * MODEL_PAD;
+
+/** What a `ModelMark` credits a model with, as its tooltip starts: a move's note, or a set-up's name, idea or both. */
+const CREDITS = {
+  note: { wrote: 'Generated', about: 'move' },
+  name: { wrote: 'Name generated', about: 'set-up' },
+  idea: { wrote: 'Idea generated', about: 'set-up' },
+  'name and idea': { wrote: 'Name and idea generated', about: 'set-up' },
+};
+
+/** The AI (`writer`) that generated `what`, as a small mark whose tooltip names it, its effort where known, and that no guide explains the move or set-up. */
 export function ModelMark({
-  model,
-  subject = 'move',
+  writer: { model, effort },
+  what = 'note',
 }: {
-  readonly model: AiModel;
-  readonly subject?: 'move' | 'set-up';
+  readonly writer: AiWriter;
+  readonly what?: keyof typeof CREDITS;
 }) {
   const { theme } = useTheme();
-  const tip = `Generated by ${AI_MODELS[model]}. No guide explains this ${subject}.`;
+  const by = `${AI_MODELS[model]}${effort ? ` at ${effort} effort` : ''}`;
+  const { wrote, about } = CREDITS[what];
+  const tip = `${wrote} by ${by}. No guide explains this ${about}.`;
   return (
     <Tip tip={tip} style={styles.model}>
-      <Icon name="sparkles" size={14} color={theme.semantic.color.textSecondary} />
+      <Icon name="sparkles" size={MODEL_ICON} color={theme.semantic.color.textSecondary} />
     </Tip>
   );
 }
@@ -507,7 +521,7 @@ const styles = StyleSheet.create({
   more: { paddingVertical: 4 },
   moreText: { textDecorationLine: 'underline' },
   // The model's mark keeps to the row's far end, after any buttons.
-  model: { marginLeft: 'auto', padding: 4 },
+  model: { marginLeft: 'auto', padding: MODEL_PAD },
   // A pane too narrow for one row puts the count and the way out under the stepper.
   playing: {
     flexDirection: 'row',

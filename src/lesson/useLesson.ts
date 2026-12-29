@@ -15,11 +15,12 @@ import { useProfile } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { cueActs, guidance } from './guidance';
+import { bookMoves, type LessonStretch, placesIn } from './guides';
 import { walkImpliedEnds } from './impliedEnds';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import type { OpportunityGuide, StepSources } from './opportunityGuide';
 import type { ScreenStore } from './screen';
-import { bookMoves, type Candidate } from './select';
+import type { Candidate } from './select';
 import { useEngineRows } from './useEngineRows';
 import { useLessonBoard } from './useLessonBoard';
 import { useLessonOpponent } from './useLessonOpponent';
@@ -31,7 +32,7 @@ import { usePracticeRun } from './usePracticeRun';
 import { useProgressMarks } from './useProgressMarks';
 import { useRowVerdicts } from './useRowVerdicts';
 import { useVerdictSearch } from './useVerdictSearch';
-import { lessonView } from './view';
+import { againstPerson, lessonView } from './view';
 
 /** How long one slice of working out where the lesson's lines end runs before a frame can draw. */
 const LINE_END_SLICE_MS = 8;
@@ -48,11 +49,9 @@ const LINE_END_SLICE_MS = 8;
  * replies, so it stays that game, though the learner may play on.
  * With an opportunity's guide open (`opened`), `walk` is its walk
  * (`guideWalk`): a Practice run plays it in the lesson's place, and Explore
- * marks its positions seen. A saved or found set-up's guide stays open from
- * one lesson into another, so with `walkAnywhere` its marks are those of
- * every lesson of its side (`sideLessons`). In Explore the candidate list tells what each move
- * does for the opened guide's trap and for the other opportunities
- * (`steps`), listing those moves nothing else lists.
+ * marks its positions seen. In Explore the candidate list tells what each move
+ * does for the opened guide's trap and for the other opportunities (`steps`),
+ * listing those moves nothing else lists.
  */
 export function useLesson(
   explored: Lesson,
@@ -62,18 +61,25 @@ export function useLesson(
     pending,
     playedThrough = false,
     walk,
-    walkAnywhere = false,
     opened,
     stepSources,
+    through,
+    from: cameAt,
   }: {
     readonly pending: boolean;
     readonly playedThrough?: boolean;
     readonly walk?: Lesson;
-    readonly walkAnywhere?: boolean;
     /** The opened opportunity's guide. */
     readonly opened?: OpportunityGuide;
     /** Where the other opportunities' steps come from. */
     readonly stepSources?: StepSources;
+    /**
+     * The guides the game goes through, `explored`'s among them, each
+     * labelling the moves played in it. Without them `explored` labels them all.
+     */
+    readonly through?: readonly LessonStretch[];
+    /** The ply the game comes into `explored`'s guide at (`LessonStretch.ply`), the start unless given. */
+    readonly from?: number;
   },
 ) {
   const [{ mode: run, peek, rareKey }, dispatch] = screen;
@@ -89,10 +95,14 @@ export function useLesson(
   useImpliedEnds(lesson);
   const [{ moves, ply: shownPly }] = store;
   const line = useShownLine(store);
+  // A walk's lines are its own, whichever guides the game goes through.
+  const from = walking ? undefined : cameAt;
+  const own = useMemo(() => [{ lesson, ply: 0 }], [lesson]);
+  const guides = (!walking && through) || own;
   // The guide alone says whether the board is at a cue, which decides who replies there.
   const guideView = useMemo(
-    () => lessonView({ lesson, line: moves, ply: shownPly, opponent }),
-    [lesson, moves, shownPly, opponent],
+    () => lessonView({ lesson, from, line: moves, ply: shownPly, opponent }),
+    [lesson, from, moves, shownPly, opponent],
   );
   const { key } = guideView;
   const { picking, picks } = useOpeningPick({
@@ -110,21 +120,18 @@ export function useLesson(
   const profile = useProfile(walking ? undefined : settings.profile);
   const replier = acts?.payoff === 'playing' ? undefined : profile;
   const view = useMemo(
-    () =>
-      replier
-        ? lessonView({ lesson, line: moves, ply: shownPly, opponent, profile: replier })
-        : guideView,
-    [lesson, moves, shownPly, opponent, replier, guideView],
+    () => (replier ? againstPerson(guideView, { lesson, opponent }, replier) : guideView),
+    [lesson, opponent, replier, guideView],
   );
-  const { progress, walkProgress, played, marks } = useProgressMarks({
+  const places = useMemo(() => placesIn(guides, moves, view), [guides, moves, view]);
+  const { progress, marks } = useProgressMarks({
     lesson,
     walk,
-    walking,
-    walkAnywhere,
     view,
     line,
     picking,
     mode: run,
+    places,
   });
   const rival = useLessonOpponent({
     lesson,
@@ -132,12 +139,12 @@ export function useLesson(
     game: store[0],
     mode: run,
     picking,
-    marks: played,
+    marks: progress,
     acts,
     replier,
     replies: !playedThrough,
   });
-  const book = useMemo(() => bookMoves(lesson, moves), [lesson, moves]);
+  const book = useMemo(() => bookMoves(guides, moves), [guides, moves]);
   const game = useGame(store, rival, { side: lesson.side, judge: 'stockfish', book });
   const { ply, plies, current, quality, refutation } = game;
   // The store drops a move made while a lesson loads, so the board offers
@@ -269,7 +276,6 @@ export function useLesson(
     ...practice,
     marks,
     progress,
-    walkProgress,
     /** The note pointed at on the idea card. */
     pointedNote: shown.pointed,
     /** The candidate list shows its rare rows (`Guidance.rare`). */

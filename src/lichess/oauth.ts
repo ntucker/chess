@@ -12,6 +12,12 @@ export const LICHESS = 'https://lichess.org';
 export const LICHESS_CLIENT_ID = 'opening-night';
 
 /**
+ * What a sign-in lets the app ask lichess, besides the explorer, which takes
+ * any token: who the learner follows (`lichessFollowing`).
+ */
+export const LICHESS_SCOPES = ['follow:read'];
+
+/**
  * lichess's sign-in page (`AuthSession.DiscoveryDocument`). The code is
  * traded for a token by `signInLichess`, which also reads the account.
  */

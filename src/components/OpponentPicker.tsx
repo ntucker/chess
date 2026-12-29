@@ -10,10 +10,12 @@ import {
 import { hoversControl } from '@/pointing';
 import { reload } from '@/files/reload';
 import { describeOpponent, opponentEngine } from '@/opponent/opponent';
+import { hasWanted } from '@/profile/load';
 import { type DownloadFailure, useFullStockfishDownload } from '@/resources/download';
 import { useProfile } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 import { OUTDATED_NEEDS } from '@/stockfish/fullFiles';
+import { FadingScroll } from '@/theme/Narrow';
 
 import { focusIn } from './focusIn';
 import { ProfileChoice } from './opponent/ProfileChoice';
@@ -190,8 +192,11 @@ export function OpponentPicker() {
           onPointerDown={holdWhilePressed}
           style={styles.popover}
         >
-          <ProfileChoice onSearch={() => open('pressed')} style={styles.who} />
-          <OpponentStrength />
+          {/* A short window, or a phone, may not have room for all of it. */}
+          <FadingScroll contentStyle={styles.content}>
+            <ProfileChoice onSearch={() => open('pressed')} style={styles.who} />
+            <OpponentStrength />
+          </FadingScroll>
         </Popover.Content>
       </Popover.Root>
     </>
@@ -212,7 +217,7 @@ export function useOpponentDownload(): DiscDownload | undefined {
   if (opponentEngine(opponent).engine === 'stockfish-full' && download && !download.failure) {
     return { label: 'Full Stockfish', percent: download.percent };
   }
-  if (!profile || profile.complete || profile.games.length >= profile.wanted) return undefined;
+  if (!profile || hasWanted(profile)) return undefined;
   const { name, games, wanted } = profile;
   return { label: `${name}'s games`, percent: Math.floor((100 * games.length) / wanted) };
 }
@@ -265,7 +270,9 @@ const styles = StyleSheet.create({
   reload: { flexShrink: 0 },
   underlined: { textDecorationLine: 'underline' },
   // Room for five ratings to sit apart, and as wide as a 360 px phone allows (Silk keeps 8 px from each edge).
-  popover: { width: 344, padding: 6 },
+  popover: { width: 344, padding: 0 },
+  // In place of the pane's room for its fade (`FadingScroll`): the slider keeps enough under its ratings.
+  content: { padding: 6, paddingBottom: 6 },
   // Level with the slider's heading under it.
   who: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 10 },
 });

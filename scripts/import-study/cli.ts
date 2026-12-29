@@ -54,8 +54,8 @@ interface Command<Flags extends Record<string, Takes>> {
 /**
  * The names and flags in `args` (default: the script's command line), a flag
  * that isn't there left undefined. It refuses (`UsageError`) anything
- * `command` doesn't know, since ignoring a mistyped `--no-model` would call
- * the model for an hour, and a flag given twice, since only one would count.
+ * `command` doesn't know, since ignoring a mistyped flag can cost
+ * hours of the wrong run, and a flag given twice, since only one would count.
  */
 export function readCommand<const Flags extends Record<string, Takes>>(
   { usage, names, known, flags }: Command<Flags>,

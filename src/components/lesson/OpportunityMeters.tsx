@@ -4,6 +4,7 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { finePercent, fineShare, shareText } from '@/analysis/quality';
 import { type Color, colorName, opposite } from '@/game/replay';
 import type { MeterValues } from '@/lesson/opportunities';
+import { gameCountText, personCount } from '@/lesson/share';
 import type { TrapBranch } from '@/lesson/trapOdds';
 import { fonts } from '@/theme/theme';
 
@@ -30,11 +31,17 @@ export const TRAPPED_ICON = 'fish-outline';
 /**
  * What a candidate row says of a trap step (`TrapStep`), for the learner's
  * own traps, or `by`'s where a review compares the learner with the other
- * side's lesson. Example: "Traps them, with ...Bc5", "Traps White, with ...Bc5".
+ * side's lesson. Chances count the games of `person`, where one is played
+ * against, before other players'. Example: "Traps them, with ...Bc5", "Traps
+ * White, with ...Bc5".
  */
-export function trapWords(by?: Color) {
+export function trapWords(by?: Color, person?: string) {
   const side = by && colorName(by);
   const rival = by ? colorName(opposite(by)) : 'the opponent';
+  const players = 'players at the chosen level';
+  const follows = person
+    ? `${person} plays the moves that follow or, where ${person} has no game from there, ${players} do`
+    : `${players} play ${rival}'s moves that follow`;
   return {
     /** The caption of a move after which the next sets the trap `name`. */
     setsNext: (name: string) => `${side ? `${side} sets` : 'You set'} ${name} next`,
@@ -46,12 +53,14 @@ export function trapWords(by?: Color) {
         ? `Traps with ${move}`
         : `Traps ${side ? rival : 'them'}${move ? `, with ${move}` : ''}`,
     /** How often they then do (`withOdds`), in its tooltip. */
-    trapped: `After this move: how often ${rival} then falls into one of this lesson's traps by playing its mistake, if ${side ? `${side} plays` : 'you play'} the best line for it. It counts only how often players at the chosen level play ${rival}'s moves that follow, never how often ${side ? `${side} plays theirs` : 'you play yours'} or how often this move is played.`,
+    trapped: `After this move: how often ${rival} then falls into one of this lesson's traps by playing its mistake, if ${side ? `${side} plays` : 'you play'} the best line for it. It counts only how often ${follows}, never how often ${side ? `${side} plays theirs` : 'you play yours'} or how often this move is played.`,
     /** Before that chance, read aloud after a move that sets the trap, which is certain. */
     trappedIn: `${rival} is trapped in`,
     /** The heading of what follows one reply (`TrapBranch`), and how often it is played. */
-    after: ({ move, share }: NonNullable<TrapBranch['reply']>) =>
-      `After ${move} (played ${shareText(share)})`,
+    after: ({ move, ...played }: NonNullable<TrapBranch['reply']>) => {
+      const count = personCount(played);
+      return `After ${move} (played ${count ? `in ${gameCountText(count)}` : shareText(played.share)})`;
+    },
     /** An option's heading (`TrapOption`): the learner's move, or none where the opponent falls in before it. */
     option: (move?: string) =>
       move ? `If ${side ? `${side} plays` : 'you play'} ${move}` : 'Straight away',

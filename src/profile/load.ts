@@ -36,15 +36,17 @@ export type Ask = { readonly before: number | undefined } | { readonly after: nu
  * was last checked, when that was before `opened` (the moment the app opened,
  * so each visit looks once), then older ones until it has as many as wanted.
  */
-export function nextAsk(
-  { loaded, complete, games, wanted, checked }: ProfileGames,
-  opened: number,
-): Ask | undefined {
+export function nextAsk(profile: ProfileGames, opened: number): Ask | undefined {
+  const { loaded, checked } = profile;
   const checks = checked < opened;
   if (!loaded) return checks ? { before: undefined } : undefined;
   if (checks) return { after: loaded.to };
-  return !complete && games.length < wanted ? { before: loaded.from } : undefined;
+  return hasWanted(profile) ? undefined : { before: loaded.from };
 }
+
+/** Whether as many of `profile`'s games as wanted are loaded, or all they have played. */
+export const hasWanted = ({ complete, games, wanted }: ProfileGames) =>
+  complete || games.length >= wanted;
 
 /** Names what an ask asks, so two asks for one page are known as one. */
 export const askKey = (ask: Ask) =>

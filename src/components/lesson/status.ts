@@ -3,6 +3,7 @@ import type { HeadlineProps, News } from '@/components/StatusHeadline';
 import { endingHeadline, resultVerdict, type Verdict } from '@/game/ending';
 import type { Color, GameResult } from '@/game/replay';
 import type { Acts } from '@/lesson/cue';
+import { type GameCount, gameCountText, theirGamesText } from '@/lesson/share';
 import type { LessonView } from '@/lesson/view';
 import { qualityLooks } from '@/theme/moveQuality';
 
@@ -39,6 +40,8 @@ interface StatusInput {
   readonly canPlay: boolean;
   /** The headline tells of a guide line's end (`Guidance.lineEnded`). */
   readonly lineEnded: boolean;
+  /** The title of another lesson whose line the game has just played to its end, going on in this one (`endedInto`). */
+  readonly wentOnFrom?: string;
   /**
    * No move of the learner's comes before the board's position: the learner
    * has yet to move, and a move there starts a Practice run, so it's no
@@ -61,6 +64,8 @@ export interface CueStatus extends Pick<Acts, 'replied' | 'payoff'> {
   readonly reply: string;
   /** How often players in the opponent's band play the mistake there (0 to 1), where counted. */
   readonly share?: number;
+  /** The person played against, where they have games from there: in how many they made the mistake. */
+  readonly person?: GameCount & { readonly name: string };
 }
 
 /** The panel's headline, as `describeStatus` gives it. */
@@ -95,6 +100,7 @@ export function describeStatus(
     auto,
     canPlay,
     lineEnded,
+    wentOnFrom,
     startsRun,
     practice,
     ending,
@@ -120,6 +126,12 @@ export function describeStatus(
       title: 'Line complete.',
       detail:
         'A clean run: each of your moves from the book or an opportunity, and nothing taken back.',
+    };
+  if (wentOnFrom && practice?.clean)
+    return {
+      eyebrow,
+      title: 'Line complete.',
+      detail: `A clean run of ${wentOnFrom}. The game goes on in ${title}.`,
     };
   if (lineEnded)
     return {
@@ -220,6 +232,13 @@ const YOUR_MOVE = {
   },
 } as const;
 
+/** How often the person played against made a cue's mistake, and that once may not be a habit. */
+function personCue({ name, games, of }: NonNullable<CueStatus['person']>) {
+  if (!games) return `${name} never made this mistake in ${theirGamesText(of)} from here.`;
+  const made = `${name} made this mistake in ${gameCountText({ games, of })} from here`;
+  return games > 1 ? `${made}.` : `${made}, so next time they may play something else.`;
+}
+
 /**
  * The headline of a cue's acts in Explore (src/lesson/cue.ts): the cue
  * until the line's reply is played, then the payoff. Example: "Your cue."
@@ -231,12 +250,14 @@ function cueHeadline({
   mistake,
   reply,
   share,
+  person,
 }: CueStatus): Pick<Status, 'title' | 'titleTip' | 'detail'> {
   if (!replied)
     return {
       title: 'Your cue.',
-      titleTip:
-        share === undefined
+      titleTip: person
+        ? personCue(person)
+        : share === undefined
           ? undefined
           : `About ${percent(share)} of players at your opponent's rating make this mistake here.`,
       detail: `${mistake} is a mistake. Find the move that punishes it.`,

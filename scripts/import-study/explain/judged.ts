@@ -1,7 +1,7 @@
-import type { AiModel } from '@/lesson/lesson';
+import type { AiModel, AiWriter } from '@/lesson/lesson';
 
-import type { Answer } from '../convert/answer';
-import type { Ask } from '../convert/claude';
+import { writerOf, type Answer } from '../convert/answer';
+import type { Ask } from '../convert/ask';
 
 /** A note or name the app refused, and why: what a retry is told. */
 export interface Refusal {
@@ -13,7 +13,8 @@ export interface Refusal {
 type Retried<T> = T & { readonly refused?: readonly Refusal[] };
 
 /**
- * `model`'s answers about `items`, each judged by `judge`; an item
+ * The answers `model` is asked for about `items`, each judged by `judge` as
+ * whoever wrote it; an item
  * whose answer `refusals` finds refused is asked once more with `addendum`
  * and those refusals. Its result is that second answer's, so with none it
  * has no result; its refused first result is returned apart, for a caller
@@ -24,7 +25,7 @@ export async function judgedAnswers<T extends { readonly id: string }, A extends
   model: AiModel,
   items: readonly T[],
   ask: Ask<Retried<T>, A>,
-  judge: (answer: A, item: T, model: AiModel) => R,
+  judge: (answer: A, item: T, writer: AiWriter) => R,
   refusals: (result: R) => readonly Refusal[],
   addendum: string,
 ): Promise<{
@@ -38,7 +39,7 @@ export async function judgedAnswers<T extends { readonly id: string }, A extends
     const answers = await ask(model, asked, more);
     for (const item of asked) {
       const answer = answers.get(item.id);
-      if (answer) results.set(item.id, judge(answer, item, model));
+      if (answer) results.set(item.id, judge(answer, item, writerOf(answer, model)));
     }
   };
   await round(items);

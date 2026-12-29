@@ -1,4 +1,5 @@
 /** What a person played in each position of their games, counted. */
+import { cached } from '@/lesson/cache';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { positionHash } from '@/progress/progress';
 
@@ -20,17 +21,47 @@ export interface PlayedMove {
  * playedAt(profile.games, key); // [{ uci: 'c7c5', games: 8 }, { uci: 'e7e5', games: 1 }]
  * ```
  */
-export function playedAt(games: readonly ProfileGame[], key: PositionKey): PlayedMove[] {
-  const position = positionHash(key);
-  const played = new Map<Uci, number>();
+export const playedAt = (games: readonly ProfileGame[], key: PositionKey): readonly PlayedMove[] =>
+  playedMoves(games).get(positionHash(key)) ?? NONE;
+
+const NONE: readonly PlayedMove[] = [];
+
+/** How many games `played` counts: those they have from the position. */
+export const gamesIn = (played: readonly PlayedMove[]) =>
+  played.reduce((sum, { games }) => sum + games, 0);
+
+/** In how many of `played`'s games the move is `uci`. */
+export const gamesOf = (played: readonly PlayedMove[], uci: Uci) =>
+  played.find((move) => move.uci === uci)?.games ?? 0;
+
+/** `playedAt` by each `positionHash` they moved in, counted once: a lesson asks at thousands of positions. */
+export const playedMoves = (games: readonly ProfileGame[]) =>
+  cached(indexes, games, '', () => countMoves(games));
+const indexes = new WeakMap<readonly ProfileGame[], Map<string, PlayedIndex>>();
+type PlayedIndex = ReadonlyMap<string, readonly PlayedMove[]>;
+
+function countMoves(games: readonly ProfileGame[]): PlayedIndex {
+  const counts = new Map<string, Map<Uci, number>>();
   for (const { side, moves, movedIn } of games) {
-    const first = movedIn.indexOf(position);
-    if (first < 0) continue;
-    const uci = movesOf(side, moves)[first];
-    played.set(uci, (played.get(uci) ?? 0) + 1);
+    const theirs = movesOf(side, moves);
+    const met = new Set<string>();
+    for (const [turn, position] of movedIn.entries()) {
+      // A game that comes back to a position counts there once, with its first move.
+      if (met.has(position)) continue;
+      met.add(position);
+      const uci = theirs[turn];
+      const played = counts.get(position) ?? new Map<Uci, number>();
+      played.set(uci, (played.get(uci) ?? 0) + 1);
+      counts.set(position, played);
+    }
   }
   // A stable sort: the games come newest first, so a tie stays with the move met first.
-  return Array.from(played, ([uci, count]) => ({ uci, games: count })).sort(
-    (a, b) => b.games - a.games,
+  return new Map(
+    Array.from(counts, ([position, played]) => [
+      position,
+      Array.from(played, ([uci, count]) => ({ uci, games: count })).sort(
+        (a, b) => b.games - a.games,
+      ),
+    ]),
   );
 }

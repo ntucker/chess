@@ -3,11 +3,13 @@ import { use, useEffect, useMemo, useState } from 'react';
 
 import type { IconAction } from '@/components/IconActions';
 import { keyTurn } from '@/game/replay';
+import { type Doubt, metersDoubt } from '@/lesson/doubt';
 import { guideWalk, sourceWalk, treeOf } from '@/lesson/guideWalk';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { lessonsAfter, openingsId, openingsLesson } from '@/lesson/openings';
+import { guidesOf, lessonsAfter, openingsId, openingsLesson } from '@/lesson/openings';
 import { type MeterValues, setupMeters } from '@/lesson/opportunities';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
+import { lineKeys } from '@/lesson/select';
 import { type SavedSetup, savedGuide, savedKey, sourceId, withMeasure } from '@/opportunity/saved';
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
@@ -21,8 +23,10 @@ import type { FinderProps } from './OpportunityList';
 interface Input {
   /** The lesson's id, under which its set-ups are saved: none before one is picked. */
   readonly id: LessonId | undefined;
-  /** The lesson as shipped, or the openings before one is picked: its own set-ups' guides read its counts. */
+  /** The lesson as shipped, or the openings before one is picked: what Practice walks and a measure reads, by everyone's counts. */
   readonly shipped: Lesson;
+  /** `shipped` as the person played against plays it (`personLesson`), or as shipped: its own set-ups' guides and numbers read its counts. */
+  readonly counted: Lesson;
   /** The set-up the address opened, by name (`opportunityName`). */
   readonly opened: string | undefined;
   /** Names it anew in the address, once saved or forgotten. */
@@ -41,6 +45,8 @@ interface Input {
 export interface OpenedSetup {
   readonly guide: OpportunityGuide;
   readonly meters: MeterValues;
+  /** What its meters rest on, where it is a single game of the person played against. */
+  readonly doubt?: Doubt;
   /** Saves or forgets it; none for a lesson's own set-up the learner hasn't saved, or a found one before a lesson is picked. */
   readonly bookmark?: IconAction;
   /** Its measure, while it runs or stopped short: a lesson's and a measured save's need none. */
@@ -58,12 +64,14 @@ export interface OpenedSetup {
  * saved measured opens at once. Any other is measured (`useSetupMeasure`)
  * while the screen is in front, its lines filling in as Stockfish searches;
  * a saved one's measure, once whole, is kept on the device (`keepMeasure`),
- * so it is measured once. Practice plays its walk once its lines are whole.
- * None where the name is none of these: the list shows.
+ * so it is measured once. One saved against a person the learner has removed
+ * since isn't measured: it stays as saved. Practice plays its walk once its
+ * lines are whole. None where the name is none of these: the list shows.
  */
 export function useOpenedSetup({
   id,
   shipped,
+  counted,
   opened,
   onRename,
   saved,
@@ -73,7 +81,7 @@ export function useOpenedSetup({
 }: Input): OpenedSetup | undefined {
   const ctrl = useController();
   const at = opened === undefined ? undefined : readOpportunity(opened);
-  const seed = useLearnersSetup({ id, shipped, at, found });
+  const seed = useLearnersSetup({ id, shipped, at, board, found });
   const { home, loading } = useHome(shipped, seed && at);
   const measuring = !!seed && !seed.measured;
   const { setup, walked, whole, running, retry } = useSetupMeasure(
@@ -114,16 +122,21 @@ export function useOpenedSetup({
   const { key } = at;
   const forget = (lesson: string) => void ctrl.fetch(unsaveSetup, { lesson, key });
   if (!at.from) {
-    const guide = opportunityGuide(shipped, key, band);
+    const guide = opportunityGuide(counted, key, band);
+    const everyones = opportunityGuide(shipped, key, band);
+    const setup = guide && guideSetup(counted, band, board, guide);
     return (
-      guide && {
+      guide &&
+      everyones && {
         guide,
-        meters: setupMeters(guideSetup(shipped, band, board, guide)),
+        meters: setupMeters(setup),
+        doubt: setup && metersDoubt(setup, guide, guide.cause?.reply),
         bookmark:
           id && saved.some((save) => savedKey(save) === key)
             ? forgetAction(() => forget(id))
             : undefined,
-        walk: guideWalk(shipped, guide),
+        // By everyone's counts: a run meets each of the trap's lines, whoever is played against.
+        walk: guideWalk(shipped, everyones),
       }
     );
   }
@@ -146,6 +159,7 @@ export function useOpenedSetup({
   return {
     guide,
     meters: setupMeters(shown),
+    doubt: metersDoubt(shown, guide, guide.cause?.reply),
     bookmark: at.from === 'saved' ? forgetAction(unsave) : saveAction(save, shown),
     measure: measuring ? { running: running || loading, retry } : undefined,
     // A walk filling in would restart the run at each new line.
@@ -174,16 +188,17 @@ function useHome(shipped: Lesson, at: OpportunityName | undefined) {
 /**
  * The learner's own set-up that the opportunity `at` names, saved or
  * found, while the game is where its line leads: in the lesson it names, in
- * another its line picks or still leads to, or at the start, which leads to
- * every lesson of its side. In a lesson its line doesn't lead to, it could be
- * saved as that lesson's.
+ * another its line picks, goes through (`guidesOf`) or still leads to, or at
+ * the start, which leads to every lesson of its side. In a lesson its line
+ * doesn't lead to, it could be saved as that lesson's.
  */
 function useLearnersSetup({
   id,
   shipped,
   at,
+  board,
   found,
-}: Pick<Input, 'id' | 'shipped' | 'found'> & {
+}: Pick<Input, 'id' | 'shipped' | 'board' | 'found'> & {
   readonly at: OpportunityName | undefined;
 }): SavedSetup | undefined {
   const index = use(LessonIndexContext);
@@ -200,8 +215,14 @@ function useLearnersSetup({
       ? save
       : ((inIts ? found.find((each) => savedKey(each) === at.key) : undefined) ?? before?.setup);
   if (!setup) return undefined;
+  // Past the set-up, by whichever order, the game's own moves say which lessons it got to:
+  // 1.d4 c6, then 2.e4.
+  const line = lineKeys(board).includes(at.key) ? board : setup.line;
   const leadsHere =
-    inIts || id === undefined || lessonsAfter(index, shipped.side, setup.line).includes(id);
+    inIts ||
+    id === undefined ||
+    lessonsAfter(index, shipped.side, setup.line).includes(id) ||
+    guidesOf(index, shipped.side, line).some((guide) => guide.id === id);
   if (!leadsHere) return undefined;
   if (setup !== before?.setup) setLast({ opened, setup });
   return setup;

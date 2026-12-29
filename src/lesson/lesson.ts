@@ -191,6 +191,11 @@ export interface LessonPosition<I = Idea> {
    */
   readonly games?: readonly number[];
   /**
+   * The games here are one person's, the same in every band (`personLesson`). Never in a lesson's file.
+   * Copied wherever `games` is, or a few games read as too thin to count.
+   */
+  readonly byPerson?: true;
+  /**
    * White's expected score here (0 to 1) under best play, by Stockfish's full
    * search: what a set-up's payoff counts from, at the set-up, before its
    * entering move and at the board (`SetupScores` in
@@ -237,12 +242,16 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
    * from here; a saved or found set-up's walk (`sourceWalk`) reads none.
    */
   readonly lines?: SetupNode;
+  /** One person's games count on its lines (`personLesson`), and in its `won`. Never in a lesson's file. */
+  readonly byPerson?: true;
   /**
    * What the opportunity guide calls the set-up, in a few plain words (at most
    * `MAX_SETUP_NAME_WORDS`), like "Pin that backfires". Written by the
    * importer's AI with `idea` (scripts/import-study/explain/setups.ts).
    */
   readonly name?: string;
+  /** Who wrote `name`, where that isn't who wrote `idea`: another writer did, or there is no idea. */
+  readonly namedBy?: AiWriter;
   /**
    * Why the set-up works: the trap it lays and the pieces that make it work,
    * drawn as its `ideas`, checked on the set-up's board like a move's note. A
@@ -269,6 +278,8 @@ export interface SetupNode {
   readonly moves: readonly SetupMove[];
   /** The games reaching this position (`LessonPosition.games`): on the erring side's turn only, always. */
   readonly games?: readonly number[];
+  /** The games here are one person's (`LessonPosition.byPerson`). */
+  readonly byPerson?: true;
   /**
    * The side to move has a forced mate (`mate`) or another concrete advantage
    * (`won`), which its move, where listed, takes. Only on the punishing
@@ -326,6 +337,19 @@ export const bestPlayFor = (
   const white = position?.bestPlay;
   return white === undefined || side === 'white' ? white : 1 - white;
 };
+
+/** `lesson`'s positions with each move as `edit` makes it. */
+export function mapMoves(
+  lesson: Lesson,
+  edit: (move: LessonMove, key: PositionKey) => LessonMove,
+): Record<PositionKey, LessonPosition> {
+  return Object.fromEntries(
+    Object.entries(lesson.positions).map(([key, entry]) => [
+      key,
+      { ...entry, moves: entry.moves.map((move) => edit(move, key)) },
+    ]),
+  );
+}
 
 export interface LessonMove<I = Idea> {
   readonly uci: Uci;
@@ -441,6 +465,8 @@ export interface Note<I = Idea> {
    * study's analysis. Absent on notes no model wrote.
    */
   readonly model?: AiModel;
+  /** The effort `model` was set to; absent where the importer didn't set or keep it. */
+  readonly effort?: AiEffort;
   /** What the board draws; none means the note is text only. */
   readonly ideas?: readonly I[];
   /** Where a video among the lesson's sources explains what the note says. */
@@ -472,7 +498,7 @@ export function clockTime(seconds: number): string {
 }
 
 /**
- * The AI models the importer asks (scripts/import-study/convert/claude.ts),
+ * The AI models the importer asks (scripts/import-study/convert/ask.ts),
  * each with the name the app credits. Add a new model here before importing
  * with it; keep an old one while any lesson file still cites it.
  */
@@ -480,8 +506,32 @@ export const AI_MODELS = {
   'claude-sonnet-5-5': 'Claude Sonnet 5.5',
   'claude-opus-5-5': 'Claude Opus 5.5',
   'claude-fable-5-2': 'Claude Fable 5.2',
+  'claude-opus-5-6': 'Claude Opus 5.6',
+  'gpt-6.3-astra': 'GPT-6.3 Astra',
 } as const;
 export type AiModel = keyof typeof AI_MODELS;
+
+/** How hard a model can be set to think, by the names Claude's and Codex's command lines share. */
+export const AI_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+export type AiEffort = (typeof AI_EFFORTS)[number];
+
+/** Who writes with AI, and what a note credits (`Note.model`, `Note.effort`). */
+export interface AiWriter {
+  readonly model: AiModel;
+  /** Its command line's default when absent. */
+  readonly effort?: AiEffort;
+}
+
+/**
+ * The AI the app credits `note` to: only a note it wrote from nothing, since a
+ * rewritten study comment is the study's analysis, so its model stays in the
+ * data only.
+ */
+export const creditedWriter = ({
+  generated,
+  model,
+  effort,
+}: Note<unknown>): AiWriter | undefined => (generated && model ? { model, effort } : undefined);
 
 /** What a note shows: something drawn on the board, only an evaluation badge, or text alone. */
 export type NoteShows = 'drawn' | 'badge' | 'text';
