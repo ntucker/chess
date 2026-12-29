@@ -30,6 +30,7 @@ import {
 } from '@/resources/lesson';
 import { AnalysisManager } from '@/resources/analysis';
 import { signOutLichess } from '@/resources/accounts';
+import { keepJudgements } from '@/resources/judgements';
 import { reviewHref } from '@/review/address';
 import { ProfileLoader } from '@/components/opponent/ProfileLoader';
 import { SETTINGS_KEY } from '@/settings/settings';
@@ -70,6 +71,17 @@ const JUDGED: Record<string, Judgement> = {
 function SignOut() {
   const ctrl = useController();
   return <button onClick={() => void ctrl.fetch(signOutLichess)}>Sign out</button>;
+}
+
+/** Judges the first move of games that start 1.a3 a6, as Stockfish would. */
+function FindFine() {
+  const ctrl = useController();
+  const [{ id }] = repeatedMoves(times(3, game('black', 'a3', 'a6')));
+  return (
+    <button onClick={() => void ctrl.fetch(keepJudgements, { [id]: FINE })}>
+      Find 1...a6 fine
+    </button>
+  );
 }
 
 function StopPractising() {
@@ -140,6 +152,7 @@ async function open(
               <ProfileLoader />
               <SignOut />
               <StopPractising />
+              <FindFine />
               <LookOut name={name} />
             </SettingsProvider>
           </SilkProvider>
@@ -254,13 +267,31 @@ it('adds each costly move after those found before it', async () => {
   expect(host.textContent).toMatch(/2\.\.\.f6.*2\.\.\.c6.*2 moves left to check/);
 });
 
-it('leaves the cards where they are while a move of newer games is checked', async () => {
-  const played = (moves: string) => (day: number) =>
-    `[Event "Rated"]\n[White "Anna"]\n[Black "Ned"]\n[UTCDate "2026.12.0${day}"]\n[UTCTime "10:00:00"]\n[TimeControl "180+2"]\n\n${moves} *\n\n`;
+/** A game of Ned's as Black, as lichess gives it. */
+const played = (moves: string) => (day: number) =>
+  `[Event "Rated"]\n[White "Anna"]\n[Black "Ned"]\n[UTCDate "2026.12.0${day}"]\n[UTCTime "10:00:00"]\n[TimeControl "180+2"]\n\n${moves} *\n\n`;
+
+/** Has lichess keep the page waiting for games, until what this returns gives them. */
+function lichessWaits() {
   let answer = (_: string) => {};
-  const newer = new Promise<string>((resolve) => (answer = resolve));
+  const games = new Promise<string>((resolve) => (answer = resolve));
   globalThis.fetch = async () =>
-    ({ ok: true, status: 200, text: () => newer }) as unknown as Response;
+    ({ ok: true, status: 200, text: () => games }) as unknown as Response;
+  return answer;
+}
+
+it('lists the costliest first of what was found while their games still loaded', async () => {
+  const answer = lichessWaits();
+  await open(JUDGED, GAMES, NO_LESSONS, undefined, { lichess: NED }, false);
+  expect(host.textContent).not.toContain('2...f6');
+  // 2...c6 costs them less than 2...f6 until these are here.
+  answer([4, 5, 6].map(played('1. d4 d5 2. c4 c6')).join(''));
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(host.textContent).toMatch(/2\.\.\.c6.*2\.\.\.f6/);
+});
+
+it('leaves the cards where they are while a move of newer games is checked', async () => {
+  const answer = lichessWaits();
   const { f7f6, c7c6, ...fine } = JUDGED;
   await open({ ...fine, c7c6, f7f6 }, GAMES, NO_LESSONS);
   expect(host.textContent).toMatch(/2\.\.\.f6.*2\.\.\.c6/);
@@ -271,6 +302,11 @@ it('leaves the cards where they are while a move of newer games is checked', asy
   );
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(host.textContent).toMatch(/2\.\.\.f6.*2\.\.\.c6.*1 move left to check/);
+  // Nor do they move once nothing is left to check.
+  await act(async () => button(/^Find 1...a6 fine$/)!.click());
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(host.textContent).not.toContain('left to check');
+  expect(host.textContent).toMatch(/2\.\.\.f6.*2\.\.\.c6/);
 });
 
 it('shows the costliest once they were all found before, ten at a time', async () => {
@@ -388,6 +424,31 @@ it('shows the chess.com name they pick though another tab just kept another as t
   expect(button(/^Remove Olga/)).toBeDefined();
   expect(chips()).toContain('Olga');
   expect(parseAccounts(localStorage.getItem(storageKey('accounts'))!)).toEqual(other);
+});
+
+it('keeps a chess.com name once, however another tab spelled it', async () => {
+  globalThis.fetch = olgaOnChesscom;
+  await open(JUDGED, GAMES, FIXTURE_INDEX, 'Olga');
+  const other = { lichess: NED, chesscom: { username: 'olga' } };
+  localStorage.setItem(storageKey('accounts'), accountsText(other));
+  await act(async () => button(/^Look at the games of Olga from chess.com/)!.click());
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(chips()).toEqual(['Ned', 'olga']);
+  expect(localStorage.getItem(SETTINGS_KEY) ?? '').not.toMatch(/olga/i);
+});
+
+it('takes away the chess.com name shown, not another that another tab just saved', async () => {
+  globalThis.fetch = olgaOnChesscom;
+  await open(JUDGED, GAMES, FIXTURE_INDEX, 'Olga');
+  await act(async () => button(/^Look at the games of Olga from chess.com/)!.click());
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  const other = { lichess: NED, chesscom: { username: 'Ada' } };
+  localStorage.setItem(storageKey('accounts'), accountsText(other));
+  await act(async () => button(/^Remove Olga/)!.click());
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(chips()).toEqual(['Ned', 'Ada']);
+  expect(parseAccounts(localStorage.getItem(storageKey('accounts'))!)).toEqual(other);
+  expect(keptOf()).toEqual(['profile/lichess/ned']);
 });
 
 it("takes an account's games off the device when they sign out", async () => {

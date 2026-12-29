@@ -80,10 +80,12 @@ export function PrivacyPolicy() {
           out, or clear your chess.com name on Import. While you are signed in, games of your
           lichess account that you remove there load again the next time you open the page. If you
           also practise against that name, or picked it there before it was your account, signing
-          out or clearing it leaves the name and its games; they go once you remove it everywhere
-          you added it. What the engine on your device makes of the moves you repeat is saved there
-          too, without a name, and stays when you remove the games, so that no move has to be
-          checked twice.
+          out or clearing it leaves the name and its games, and removing it only as your opponent
+          leaves its games and what the app worked out from them; all go once you remove it
+          everywhere you added it. What the engine on your device makes of the moves you repeat is
+          saved there too, without a name, and stays when you remove the games, so that a move is
+          rarely checked twice; the oldest goes once there is a lot of it, and all of it when your
+          device&apos;s storage for the app is full.
         </Section>
         <Section heading="Signing in with lichess">
           You can sign in with your lichess account, so the opportunity finder counts real lichess

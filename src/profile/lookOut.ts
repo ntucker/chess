@@ -132,7 +132,7 @@ export const costlyMoves = (
   });
 
 /** `moves`, what each cost over all their games first. */
-export const costliestFirst = <Move extends CostlyMove>(moves: readonly Move[]) =>
+export const costliestFirst = <Move extends CostlyMove>(moves: readonly Move[]): Move[] =>
   [...moves].sort((a, b) => b.games * b.loss - a.games * a.loss);
 
 /** How they score in an opening, and how two players of those ratings would. */

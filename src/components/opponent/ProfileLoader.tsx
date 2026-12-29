@@ -54,8 +54,8 @@ function useForgetting() {
   const before = useRef<readonly ProfileId[]>([]);
   useEffect(() => {
     if (!accounts) {
-      // One removed before the accounts are read goes once they are.
-      if (!before.current.length) before.current = [...people, ...mine];
+      // Those removed before the accounts are read go once they are.
+      before.current = [...before.current, ...people, ...mine];
       return;
     }
     const named = [...people, ...ownNames(mine, accounts)];

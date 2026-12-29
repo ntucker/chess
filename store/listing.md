@@ -76,13 +76,14 @@ every image in `screenshots/`, in name order.
   public games on the device until the user removes them, signs out of the account they came from
   (which leaves those of a name they also practise against or picked as their own), or later
   players' games need the room, and what the app works out from a player's games until the user
-  removes the player; and, only for a user who signs in with lichess, the sign-in itself, then the
-  opening explorer's counts for the positions the finder and the guide's move lists ask about, and
-  who the user follows when they look for a player to practise against (kept only in memory), both
-  sent with the token the sign-in gave. The username and token stay on the device, and go only to
-  lichess, the service the user chose to sign in to, which Play's form treats as a user-initiated
-  transfer rather than sharing. The opportunities a user saves (their moves and the numbers the
-  finder measured), what the app's engine makes of the moves the user repeats, the chess.com name a
-  user keeps on Import and the names they pick as their own stay on the device, like settings and
-  progress; only those names are sent, as the player name of an import or of the user's own games.
+  removes that player everywhere they added them; and, only for a user who signs in with lichess,
+  the sign-in itself, then the opening explorer's counts for the positions the finder and the
+  guide's move lists ask about, and who the user follows when they look for a player to practise
+  against (kept only in memory), both sent with the token the sign-in gave. The username and token
+  stay on the device, and go only to lichess, the service the user chose to sign in to, which Play's
+  form treats as a user-initiated transfer rather than sharing. The opportunities a user saves
+  (their moves and the numbers the finder measured), what the app's engine makes of the moves the
+  user repeats, the chess.com name a user keeps on Import and the names they pick as their own stay
+  on the device, like settings and progress; only those names are sent, as the player name of an
+  import or of the user's own games.
 - **Government apps**, **Financial features**, **Health**, **News**: not applicable (No).

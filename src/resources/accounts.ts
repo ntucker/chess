@@ -1,6 +1,7 @@
 import { Endpoint, Entity, Query } from '@data-client/rest';
 
 import {
+  accountNames,
   type Accounts,
   accountsText,
   type ChesscomAccount,
@@ -10,6 +11,7 @@ import {
 import { readStorage, storageKey, writeStorage } from '@/context/storage';
 import { fetchOk } from '@/files/fetchOk';
 import { LICHESS, LICHESS_CLIENT_ID } from '@/lichess/oauth';
+import { isPerson } from '@/settings/settings';
 
 import { StorageSync } from './storageSync';
 
@@ -42,8 +44,8 @@ const save = (accounts: Accounts) => {
 /**
  * The learner's accounts, read from the device. They change only by signing
  * in or out (`signInLichess`, `signOutLichess`), by naming the learner's
- * chess.com account (`saveChesscomName`, `rememberChesscomName`), or by another tab doing so
- * (`AccountsSync`).
+ * chess.com account (`saveChesscomName`, `rememberChesscomName`, `forgetChesscomName`), or by
+ * another tab doing so (`AccountsSync`).
  *
  * ```ts
  * const { lichess } = useSuspense(getAccounts);
@@ -148,6 +150,19 @@ export const saveChesscomName = new Endpoint(
     return save(name ? { ...rest, chesscom: { username: name } } : rest);
   },
   { schema: SavedAccounts, sideEffect: true, name: 'saveChesscomName' },
+);
+
+/**
+ * Forgets `username` as the learner's chess.com name. Another name stays: another tab may have
+ * saved it since this one showed `username`.
+ */
+export const forgetChesscomName = new Endpoint(
+  async (username: string) => {
+    const { chesscom, ...rest } = saved();
+    const theirs = accountNames({ chesscom }).some(isPerson({ site: 'chess.com', name: username }));
+    return theirs ? save(rest) : record(saved());
+  },
+  { schema: SavedAccounts, sideEffect: true, name: 'forgetChesscomName' },
 );
 
 /**

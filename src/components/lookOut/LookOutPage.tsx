@@ -16,7 +16,7 @@ import { Tip } from '@/components/Tip';
 import { hasWanted } from '@/profile/load';
 import { type ProfileId, profileKey } from '@/profile/profile';
 import { useCostlyMoves } from '@/profile/useCostlyMoves';
-import { getAccounts, rememberChesscomName, saveChesscomName } from '@/resources/accounts';
+import { forgetChesscomName, getAccounts, rememberChesscomName } from '@/resources/accounts';
 import {
   forgetProfile,
   getProfile,
@@ -89,9 +89,9 @@ export function LookOut({ name }: { readonly name?: string }) {
   const keep = async (id: ProfileId) => {
     if (accountNames(accounts).some(isPerson(id))) return;
     if (id.site === 'chess.com' && !accounts.chesscom) {
-      const { chesscom } = await ctrl.fetch(rememberChesscomName, id.name);
-      // Another tab may have kept one meanwhile, which stays.
-      if (chesscom?.username === id.name) return;
+      const kept = await ctrl.fetch(rememberChesscomName, id.name);
+      // Another tab may have kept another meanwhile, which stays.
+      if (accountNames(kept).some(isPerson(id))) return;
     }
     const others = mine.filter((other) => !isPerson(id)(other));
     dispatch({ type: 'chosen', choice: { mine: [id, ...others] } });
@@ -101,7 +101,7 @@ export function LookOut({ name }: { readonly name?: string }) {
     if (others.length < mine.length) dispatch({ type: 'chosen', choice: { mine: others } });
     if (!accountNames(accounts).some(isPerson(id))) return;
     // Their games go with a name (`ProfileLoader`), and chess.com's account is no more than one.
-    if (id.site === 'chess.com') return void ctrl.fetch(saveChesscomName, '');
+    if (id.site === 'chess.com') return void ctrl.fetch(forgetChesscomName, id.name);
     // They stay signed in to lichess, so its games are taken here, unless they also play against them.
     setRemoved(id);
     if (!people.some(isPerson(id))) void ctrl.fetch(forgetProfile, id);
@@ -170,7 +170,7 @@ function Findings({ profile }: { readonly profile: Profile }) {
   // and keep the last ones while older games load. Stockfish starts with those here.
   const [whole, setWhole] = useState<Profile['games']>();
   if (hasWanted(profile) && whole !== games) setWhole(games);
-  const found = useCostlyMoves(whole ?? games);
+  const found = useCostlyMoves(whole ?? games, !!whole);
   // `ProfileGamesLine` says why, with a way to try again.
   const { loading } = useProfileLoading(profile);
   const waiting = (
