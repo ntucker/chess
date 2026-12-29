@@ -119,11 +119,15 @@ export const SHARED: Record<Color, FileImport> = {
  * const shared = useSuspense(getShared, 'white');
  * ```
  */
-export const getShared = new Endpoint(
-  // Trusted: src/resources/lesson.test.ts holds each file to the lesson files.
-  async (side: Color) => (await fileData(SHARED[side])) as SharedGuides,
-  { name: 'getShared', dataExpiryLength: Infinity },
-);
+export const getShared = new Endpoint(readShared, {
+  name: 'getShared',
+  dataExpiryLength: Infinity,
+});
+
+// Trusted: src/resources/lesson.test.ts holds each file to the lesson files.
+async function readShared(side: Color): Promise<SharedGuides> {
+  return (await fileData(SHARED[side])) as SharedGuides;
+}
 
 /** What imports a file of assets/lessons, as Metro makes it a module (src/types/lesson.d.ts). */
 type FileImport = () => Promise<{ readonly default: unknown }>;
@@ -176,15 +180,12 @@ export type TaughtBy = LessonId | Color;
  */
 export const getTaughtMoves = new Endpoint(
   async (from: TaughtBy): Promise<Readonly<Record<PositionKey, readonly Uci[]>>> => {
-    const guides = isSide(from)
-      ? Object.values((await fileData(SHARED[from])) as SharedGuides)
-      : [await readFile(from)];
+    const guides = isSide(from) ? Object.values(await readShared(from)) : [await readFile(from)];
     const taught: Record<PositionKey, Uci[]> = {};
     for (const guide of guides) {
       for (const key of Object.keys(guide.positions)) {
-        const moves = bookMovesAt(guide, key).keys();
-        if (!taught[key]) taught[key] = [];
-        for (const uci of moves) if (!taught[key].includes(uci)) taught[key].push(uci);
+        for (const uci of bookMovesAt(guide, key).keys())
+          if (!taught[key]?.includes(uci)) (taught[key] ??= []).push(uci);
       }
     }
     return taught;

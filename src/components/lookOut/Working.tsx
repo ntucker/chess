@@ -14,7 +14,7 @@ export function Working({
   readonly label: string;
   readonly text: string;
   readonly tip: string;
-  /** Whether what it waits for failed, so nothing is being done until that is tried again. */
+  /** Whether nothing is being done, as after what it waits for failed. */
   readonly stuck?: boolean;
 }) {
   return (

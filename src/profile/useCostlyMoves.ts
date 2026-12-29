@@ -1,5 +1,5 @@
 import { useController, useDLE } from '@data-client/react';
-import { use, useEffect, useEffectEvent } from 'react';
+import { use, useEffect, useEffectEvent, useState } from 'react';
 
 import { useHeldState } from '@/context/inFront';
 import { useNeedsStockfish } from '@/engine/demand';
@@ -75,6 +75,9 @@ export function useCostlyMoves(games: readonly ProfileGame[]) {
     if (freshIds) keepFresh();
   }, [freshIds]);
 
+  // The ids of the moves shown last with none left to check, which keep their places from then on
+  // while more games bring more to check.
+  const [settled, setSettled] = useState<readonly string[]>([]);
   // In the order they were judged, so that each goes after those already found.
   const judged: Judgements = { ...kept, ...fresh };
   const byId = new Map(repeated.map((move) => [move.id, move]));
@@ -82,7 +85,7 @@ export function useCostlyMoves(games: readonly ProfileGame[]) {
   // Lessons are read only for a costly move, one at a time, and that move and those after it wait.
   let unread: TaughtBy | undefined;
   const moves = costlyMoves(inOrder, ({ id }) => judged[id]).flatMap((move): LookOutMove[] => {
-    if (unread) {
+    if (unread && !settled.includes(move.id)) {
       left++;
       return [];
     }
@@ -111,13 +114,22 @@ export function useCostlyMoves(games: readonly ProfileGame[]) {
   // Spread, since TypeScript doesn't match so many ids and null to its two calls.
   useDLE(getTaughtMoves, ...(unread ? ([unread] as const) : ([null] as const)));
 
+  const toCheck = kept ? left : repeated.length;
+  const place = ({ id }: LookOutMove) => {
+    const n = settled.indexOf(id);
+    return n < 0 ? settled.length : n;
+  };
+  const inPlace = toCheck ? [...moves].sort((a, b) => place(a) - place(b)) : costliestFirst(moves);
+  if (!toCheck && inPlace.map(({ id }) => id).join() !== settled.join())
+    setSettled(inPlace.map(({ id }) => id));
+
   return {
-    /** The costliest first once all are found; until then each goes after those found, so they change places only once. */
-    moves: left ? moves : costliestFirst(moves),
+    /** The costliest first once all are found; until then each goes after those shown. */
+    moves: inPlace,
     /** Whether they repeat any move. */
     repeats: repeated.length > 0,
     /** How many moves are still to be checked, all of them until the device says which it has. */
-    left: kept ? left : repeated.length,
+    left: toCheck,
     /** Why some moves could not be checked, if any. */
     failed,
   };

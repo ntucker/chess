@@ -2,7 +2,7 @@ import { useController, useDLE } from '@data-client/react';
 import { Spinner, Text } from '@reactive/silk-native';
 import { StyleSheet, View } from 'react-native';
 
-import { ownNames } from '@/accounts/accounts';
+import { accountNames, ownNames } from '@/accounts/accounts';
 import { HeaderButton } from '@/components/HeaderButton';
 import { LookupFailure } from '@/components/sites/SiteAnswer';
 import { InfoMark, Tip } from '@/components/Tip';
@@ -11,6 +11,7 @@ import {
   MOST_GAMES,
   PROFILE_SPEEDS,
   type ProfileGame,
+  type ProfileId,
   profileRating,
 } from '@/profile/profile';
 import { getAccounts } from '@/resources/accounts';
@@ -34,11 +35,7 @@ export function ProfileGamesLine({
   const ctrl = useController();
   const { site, name, games, complete } = profile;
   const { loading, error, retry } = useProfileLoading(profile);
-  const { people, mine } = useSettings();
-  const accounts = useDLE(getAccounts).data;
-  const isThem = isPerson(profile);
-  // Named as both, they are removed as one, and the other still needs their games (`ProfileLoader`).
-  const both = people.some(isThem) && !!accounts && ownNames(mine, accounts).some(isThem);
+  const removeTip = useRemoveTip(profile);
   const rating = profileRating(games);
   const full = complete || games.length >= MOST_GAMES;
   return (
@@ -74,13 +71,7 @@ export function ProfileGamesLine({
               onPress={() => void ctrl.fetch(wantMoreGames, { site, name })}
             />
           </Tip>
-          <Tip
-            tip={
-              both
-                ? `Remove ${name} here. The games stay on this device, since ${name} is both you and someone you practise against.`
-                : `Remove ${name} and their games from this device.`
-            }
-          >
+          <Tip tip={removeTip}>
             <HeaderButton
               icon="trash-outline"
               iconSize={18}
@@ -95,6 +86,21 @@ export function ProfileGamesLine({
       {error ? <LookupFailure site={site} error={error} retry={retry} /> : null}
     </View>
   );
+}
+
+/** What removing `id` does: their games go with them, unless something still needs them (`ProfileLoader`). */
+function useRemoveTip(id: ProfileId) {
+  const { people, mine } = useSettings();
+  const accounts = useDLE(getAccounts).data ?? {};
+  const isThem = isPerson(id);
+  const { name } = id;
+  if (ownNames(mine, accounts).some(isThem)) {
+    if (people.some(isThem))
+      return `Remove ${name} here. The games stay on this device, since ${name} is both you and someone you practise against.`;
+    if (id.site === 'lichess' && accountNames(accounts).some(isThem))
+      return `Remove ${name}'s games from this device. While you are signed in, they load again the next time you open this page.`;
+  }
+  return `Remove ${name} and their games from this device.`;
 }
 
 function gamesTip(games: readonly ProfileGame[]) {

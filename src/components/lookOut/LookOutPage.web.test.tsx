@@ -219,6 +219,23 @@ it('adds each costly move after those found before it', async () => {
   expect(host.textContent).toMatch(/2\.\.\.f6.*2\.\.\.c6.*2 moves left to check/);
 });
 
+it('leaves the cards where they are while a move of newer games is checked', async () => {
+  const played = (day: number) =>
+    `[Event "Rated"]\n[White "Anna"]\n[Black "Ned"]\n[UTCDate "2026.12.0${day}"]\n[UTCTime "10:00:00"]\n[TimeControl "180+2"]\n\n1. a3 a6 *\n\n`;
+  let answer = (_: string) => {};
+  const newer = new Promise<string>((resolve) => (answer = resolve));
+  globalThis.fetch = async () =>
+    ({ ok: true, status: 200, text: () => newer }) as unknown as Response;
+  const { f7f6, c7c6, ...fine } = JUDGED;
+  // 2...f6 cost them more, though 2...c6 was judged first.
+  await open({ ...fine, c7c6, f7f6 }, GAMES, NO_LESSONS);
+  expect(host.textContent).toMatch(/2\.\.\.f6.*2\.\.\.c6/);
+  expect(host.textContent).not.toContain('left to check');
+  answer([1, 2, 3].map(played).join(''));
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(host.textContent).toMatch(/2\.\.\.f6.*2\.\.\.c6.*1 move left to check/);
+});
+
 it('says nothing of their moves or openings until every game asked for is here', async () => {
   globalThis.fetch = async () => ({ ok: false, status: 500, text: async () => '' }) as Response;
   await open({}, times(2, GAMES[0]), FIXTURE_INDEX, undefined, { lichess: NED }, false);

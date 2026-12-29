@@ -73,12 +73,13 @@ export function PrivacyPolicy() {
           When you open this page, the app asks lichess or chess.com for your own public games,
           under the name you signed in or import with, or one you pick there; a name you type there
           is looked up on both sites, as on Import. It sends a site only the name and the dates to
-          look between, without your account. It keeps a name you pick there, and your games as it
-          does another player&apos;s, on your device only, until you remove them there or other
-          players&apos; games need the room. An account&apos;s games also go when you sign out, or
-          clear your chess.com name on Import, unless you added that name yourself as well. What the
-          engine on your device makes of the moves you repeat is saved there too, without a name,
-          and stays when you remove the games, so that no move has to be checked twice.
+          look between, without your account. It keeps, on your device only, a name you pick there
+          until you remove it, and your games, as it does another player&apos;s, until then or until
+          other players&apos; games need the room. An account&apos;s games also go when you sign
+          out, or clear your chess.com name on Import, unless you practise against that name or
+          picked it here before it was your account. What the engine on your device makes of the
+          moves you repeat is saved there too, without a name, and stays when you remove the games,
+          so that no move has to be checked twice.
         </Section>
         <Section heading="Signing in with lichess">
           You can sign in with your lichess account, so the opportunity finder counts real lichess

@@ -171,7 +171,7 @@ const BELOW = 0.05;
 /** And how many times further than a player at their level strays by luck alone, who then shows about once in 15 openings. */
 const LUCK = 1.5;
 
-/** The openings of `scores` they score below their level in, what each cost over all their games first. */
+/** The openings of `scores` they score below their level in (a gap of just `BELOW` counts, however it rounds), what each cost over all their games first. */
 export const weakOpenings = (scores: readonly OpeningScore[]) =>
   scores
     .filter((opening) => belowBy(opening) >= Math.max(BELOW, LUCK * opening.strays) - ROUNDING)

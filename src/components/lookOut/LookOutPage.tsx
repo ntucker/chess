@@ -86,10 +86,12 @@ export function LookOut({ name }: { readonly name?: string }) {
     void ctrl.fetch(getProfile, id);
   };
   /** Keeps a name they typed in one place, so taking it away there is enough: with their accounts if it is one or can be. */
-  const keep = (id: ProfileId) => {
+  const keep = async (id: ProfileId) => {
     if (accountNames(accounts).some(isPerson(id))) return;
-    if (id.site === 'chess.com' && !accounts.chesscom)
-      return void ctrl.fetch(rememberChesscomName, id.name);
+    if (id.site === 'chess.com' && !accounts.chesscom) {
+      await ctrl.fetch(rememberChesscomName, id.name);
+      return;
+    }
     const others = mine.filter((other) => !isPerson(id)(other));
     dispatch({ type: 'chosen', choice: { mine: [id, ...others] } });
   };
@@ -142,10 +144,8 @@ export function LookOut({ name }: { readonly name?: string }) {
             label="Your name"
             pick="Look at the games of"
             initial={name}
-            onFound={({ id }) => {
-              keep(id);
-              choose(id);
-            }}
+            // Chosen once kept, so another name's games never show meanwhile.
+            onFound={({ id }) => void keep(id).then(() => choose(id))}
           />
         ) : profile ? (
           <ProfileGamesLine
@@ -170,14 +170,14 @@ function Findings({ profile }: { readonly profile: Profile }) {
   const [whole, setWhole] = useState<Profile['games']>();
   if (hasWanted(profile) && whole !== games) setWhole(games);
   const found = useCostlyMoves(whole ?? games);
-  // The line above says why, with a way to try again.
-  const { error } = useProfileLoading(profile);
-  const loading = (
+  // `ProfileGamesLine` says why, with a way to try again.
+  const { loading } = useProfileLoading(profile);
+  const waiting = (
     <Working
       label="Loading your games"
       text="Once your games are here"
       tip="This list counts all the games asked for."
-      stuck={error !== undefined}
+      stuck={!loading}
     />
   );
   return (
@@ -185,12 +185,12 @@ function Findings({ profile }: { readonly profile: Profile }) {
       {/* Where the two stack, the moves go last, since Stockfish adds to them for minutes. */}
       <Stack gap="6" style={styles.list}>
         <List heading="Openings you score below your level in">
-          {whole ? <WeakOpenings games={whole} /> : loading}
+          {whole ? <WeakOpenings games={whole} /> : waiting}
         </List>
       </Stack>
       <View style={styles.list}>
         <List heading="Moves you keep playing that cost you">
-          {whole ? <CostlyMoves {...found} /> : loading}
+          {whole ? <CostlyMoves {...found} /> : waiting}
         </List>
       </View>
     </View>
