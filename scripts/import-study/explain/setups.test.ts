@@ -8,6 +8,7 @@ import type { AnswerIdea } from '../convert/answer';
 import { MODELS, type Ask } from '../convert/ask';
 import { FIND_BAND } from '../finderHost';
 import { SETUP_EXPLAIN, SETUP_REFUSED } from './prompt';
+import { withoutIdeas } from '.';
 import { explainSetups, judgedSetup, setupItems, type SetupAnswer, type SetupItem } from './setups';
 
 /** Shipped Stafford without the names and ideas this step writes. */
@@ -176,6 +177,21 @@ describe('explainSetups', () => {
     const kept = Object.values(lesson.positions).filter((each) => each.setup?.idea);
     expect(report).toMatchObject({ named: ASKED, explained: kept.length });
     expect(kept.length).toBeGreaterThan(0);
+  });
+
+  it('writes a set-up the same again, whatever it held before', async () => {
+    const ask: Ask<SetupItem, SetupAnswer> = async (_model, items) =>
+      new Map(items.map(({ id }) => [id, { ...answer('Pin that backfires'), id }]));
+    const { lesson } = await explainSetups(STAFFORD, ask);
+    const key = keyAfter(...BC5);
+    const { name: _, ...setup } = lesson.positions[key].setup!;
+    const ideaOnly = {
+      ...lesson,
+      positions: { ...lesson.positions, [key]: { ...lesson.positions[key], setup } },
+    };
+    const again = await explainSetups(withoutIdeas(ideaOnly), ask);
+    const written = ({ positions }: Lesson) => JSON.stringify(positions[key].setup);
+    expect(written(again.lesson)).toBe(written(lesson));
   });
 
   it('leaves a set-up as it was when the model has no answer', async () => {

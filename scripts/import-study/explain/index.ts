@@ -125,15 +125,12 @@ export function withoutIdeas(lesson: Lesson): Lesson {
     const notes = move.notes?.filter((note) => !note.generated);
     return { ...move, notes: notes?.length ? notes : undefined };
   });
-  const unnamed = Object.entries(positions).map(([key, position]) => [
-    key,
-    position.setup
-      ? {
-          ...position,
-          setup: { ...position.setup, name: undefined, namedBy: undefined, idea: undefined },
-        }
-      : position,
-  ]);
+  const unnamed = Object.entries(positions).map(([key, position]) => {
+    if (!position.setup) return [key, position];
+    // Left out, not undefined: a key keeps its place, so one written again would land where an import doesn't put it.
+    const { name: _name, namedBy: _namedBy, idea: _idea, ...setup } = position.setup;
+    return [key, { ...position, setup }];
+  });
   return { ...rest, positions: Object.fromEntries(unnamed) };
 }
 
