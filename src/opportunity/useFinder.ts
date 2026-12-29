@@ -15,7 +15,7 @@ import {
   getAnalysis,
   PositionAnalysis,
   useSearch,
-  type WholeSearch,
+  type SingleSearch,
 } from '@/resources/analysis';
 import { PersonProfile, usePerson, useProfileLoading } from '@/resources/profiles';
 import {
@@ -253,13 +253,14 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   const worked = useMemo(() => {
     if (!ask || !state) return undefined;
     const { line, side, source, lesson } = ask;
-    const analysis = (search: WholeSearch, spot: Spot) =>
+    const analysis = (search: SingleSearch, spot: Spot) =>
       ctrl.get(PositionAnalysis, analysisKey(search, spot.line), state);
     const answers: Answers = {
       replies: (spot) => storedReplies(ctrl, source, spot, state),
       estimate: (spot) => storedReplies(ctrl, estimateSource(source), spot, state),
       analysis: (spot, ranks) => analysis(searchOf('sketch', ranks), spot),
       patricia: (spot, ranks) => analysis(searchOf('patricia', ranks), spot),
+      sacrifices: (spot, ranks) => analysis(searchOf('sacrifices', ranks), spot),
       guideMoves: lesson
         ? ({ key }) => {
             const moves = guideOrder(lesson, key, side);
@@ -281,7 +282,7 @@ function useStoreWalk<R extends { readonly requests: readonly Request[] }>(
   }, [ask, ctrl, state, walk]);
 
   const asking = worked?.asking ?? NO_REQUESTS;
-  const stockfish = asking.find(({ kind }) => kind === 'sketch' || kind === 'full');
+  const stockfish = asking.find(({ kind }) => !isRepliesRequest(kind) && kind !== 'patricia');
   const patricia = asking.find(({ kind }) => kind === 'patricia');
   useNeedsStockfish(stockfish !== undefined);
   useNeedsPatricia(patricia !== undefined);
@@ -323,10 +324,11 @@ const repliesAsks = (requests: readonly Request[], source: ReplySource): Replies
 
 /**
  * The search that answers a request of `kind` for `ranks` moves: Patricia's,
- * or Stockfish's, which ranks its own only where it needs more moves than
- * the app's search (`widerRanks`).
+ * Stockfish's of the sacrifices alone, or its usual one, which ranks its own
+ * only where it needs more moves than the app's search (`widerRanks`).
  */
-function searchOf(kind: Request['kind'], ranks: number | undefined): WholeSearch {
+function searchOf(kind: Request['kind'], ranks: number | undefined): SingleSearch {
+  if (kind === 'sacrifices') return { engine: 'stockfish', ranks: ranks!, among: 'sacrifices' };
   const engine = kind === 'patricia' ? 'patricia' : 'stockfish';
   const own = engine === 'patricia' ? ranks : widerRanks(ranks);
   return own ? { engine, ranks: own } : engine;

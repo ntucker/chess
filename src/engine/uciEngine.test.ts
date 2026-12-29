@@ -178,6 +178,57 @@ describe('the engine lifecycle', () => {
     ]);
   });
 
+  it('ranks as many of the moves a watch names as it says, or all where it names fewer', async () => {
+    const { print, depth, sent } = scripted();
+    print('uciok');
+    const two = watch(['e2e4'], { only: ['a7a6', 'h7h6', 'b7b6'], ranks: 2 });
+    await decided();
+    expect(sent.slice(-4)).toEqual([
+      'setoption name MultiPV value 2',
+      'ucinewgame',
+      'position startpos moves e2e4',
+      'go nodes 2000000 searchmoves a7a6 h7h6 b7b6',
+    ]);
+    depth(10, 9_000, ['h7h6', 'a7a6']);
+    print('bestmove h7h6');
+    expect(two.told()).toContainEqual([10, ['h7h6', 'a7a6'], true]);
+    const one = watch(['e2e4'], { only: ['a7a6'], ranks: 2 });
+    await decided();
+    depth(10, 9_000, ['a7a6']);
+    print('bestmove a7a6');
+    expect(one.told()).toContainEqual([10, ['a7a6'], true]);
+  });
+
+  it('answers a watch of no moves with no line, without a search, unless it is stopped first', async () => {
+    const { print, sent } = scripted();
+    print('uciok');
+    await decided();
+    const before = sent.length;
+    const none = watch(['e2e4'], { only: [] });
+    expect(none.told()).toEqual([]);
+    await decided();
+    expect(none.told()).toEqual([[0, [], true]]);
+    const stopped = watch(['e2e4'], { only: [] });
+    stopped.release();
+    await decided();
+    expect(stopped.told()).toEqual([]);
+    expect(sent.length).toBe(before);
+  });
+
+  it('ends a search at the depth a watch sets, apart from the search of the position', async () => {
+    const { print, depth, sent } = scripted();
+    print('uciok');
+    const usual = watch(['e2e4']);
+    const short = watch(['e2e4'], { depth: 10 });
+    await decided();
+    expect(sent.at(-1)).toBe('go nodes 2000000 depth 10');
+    depth(10, 9_000, REPLIES);
+    print('bestmove e7e5');
+    expect(short.told()).toContainEqual([10, REPLIES, true]);
+    expect(usual.told()).toEqual([]);
+    expect(sent.at(-1)).toBe('go nodes 2000000');
+  });
+
   it('ranks only the legal moves where fewer than three are', async () => {
     const { print, depth } = scripted();
     print('uciok');

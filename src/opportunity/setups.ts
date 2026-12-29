@@ -16,7 +16,7 @@
  */
 import { type Analysis, bestScore } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
-import type { SetupEnds, Uci } from '@/lesson/lesson';
+import type { PositionKey, SetupEnds, Uci } from '@/lesson/lesson';
 import { playedOnce } from '@/lesson/share';
 
 import { setupsBestFirst } from './finder';
@@ -31,7 +31,15 @@ import {
 } from './setupMistakes';
 import { type SetupContext, SetupSearches } from './setupSearches';
 import { type Entry, type WayIn, walkSetups } from './setupWalk';
-import { type Answers, legalChild, type Node, openingAt, type Request, resultAt } from './walk';
+import {
+  type Answers,
+  legalChild,
+  type Node,
+  openingAt,
+  type Request,
+  requestId,
+  resultAt,
+} from './walk';
 
 export interface Setup {
   /** The moves from where the finder opens to the set-up, ending with the punishing side's entering move. */
@@ -168,11 +176,44 @@ export function findSetups(input: SetupInput): SetupResult {
  * mistakes give away, weighted by how often each is played, less what the
  * entering move and the moves before it gave away. On the 6.Qa4 London and
  * the Stafford, reach × that estimate correlates 0.96 and 0.90 with the full
- * score, with the same top two. The searches it asks for come nearest first
- * (fewest plies, then most reached), after the board's, so a host answering
- * them in order finds the closest set-ups first.
+ * score, with the same top two. It walks nearest first (fewest plies, then
+ * most reached), after the board, and asks for what judges the moves at each
+ * position as it comes to it, so a host answering in order finds the closest
+ * set-ups first.
+ *
+ * With `Limits.sacrifices` it walks twice, each walk with the whole sketch
+ * budget: with the sacrifices and without. A sacrifice's positions can
+ * then take searches but no place from the others, so every set-up found
+ * without them stays, at its score there or a better one. The two walks share
+ * most of their searches, and the one with the sacrifices asks first, so
+ * those show in their turn and the other asks only for what they crowded out.
+ * Where they reach a position by different lines, each asks by its own: the
+ * app keeps its answers by line, and one line's can fail.
  */
 export function estimateSetups(input: SetupInput): SetupResult {
+  const usual = estimatedWalk({ ...input, limits: { ...input.limits, sacrifices: 0 } });
+  const { sacrifices } = { ...LIMITS, ...input.limits };
+  const walks = sacrifices ? [estimatedWalk(input), usual] : [usual];
+  const requests = new Map(
+    walks
+      .flatMap((walk) => walk.requests)
+      .map((request) => [`${requestId(request)} ${request.spot.line.join(' ')}`, request]),
+  );
+  const best = new Map<PositionKey, Setup>();
+  for (const [key, setup] of walks.flatMap((walk) => walk.found)) {
+    const kept = best.get(key);
+    if (!kept || setupsBestFirst(setup, kept) < 0) best.set(key, setup);
+  }
+  return {
+    setups: [...best.values()].sort(setupsBestFirst),
+    board: usual.board,
+    requests: [...requests.values()],
+    cut: walks.some(({ cut }) => cut),
+  };
+}
+
+/** One walk of `estimateSetups`: what it asked for, and each set-up it found by the position it enters. */
+function estimatedWalk(input: SetupInput) {
   const searches = searchesFor(input);
   const { context } = searches;
   // Asked for first, as `findSetups` does.
@@ -182,10 +223,11 @@ export function estimateSetups(input: SetupInput): SetupResult {
   // kept the set-ups one move away waiting (6.Qa4 Bd6's took 40 searches before any set-up showed).
   const nearest = (node: Node) => node.reach - node.line.length;
   const entries = walkSetups(input, searches, mistakesAt, nearest);
-  const setups = entries.flatMap(
-    (entry) => estimatedSetup(entry, mistakesAt(entry.to, entry.games), board, context) ?? [],
-  );
-  return { setups: setups.sort(setupsBestFirst), board, ...searches.asked() };
+  const found = entries.flatMap((entry): [PositionKey, Setup][] => {
+    const setup = estimatedSetup(entry, mistakesAt(entry.to, entry.games), board, context);
+    return setup ? [[entry.to.key, setup]] : [];
+  });
+  return { found, board, ...searches.asked() };
 }
 
 /**
