@@ -75,11 +75,12 @@ const JUDGED: Record<string, Judgement> = {
   f7f6: { before: 0.45, loss: 0.15, best: 'b8c6' },
 };
 
-/** What other parts of the app do while the page is open: sign out, and bring in a third game of the Stafford. */
+/** What other parts of the app do while the page is open: sign out, and bring in a third game of the Stafford, a rated one. */
 function Elsewhere() {
   const ctrl = useController();
   const bring = () => {
-    const profile = { ...profileOf(...times(3, TRAPPED)), complete: true, checked: Date.now() };
+    const games = [{ ...TRAPPED, rating: 1900 }, ...times(2, TRAPPED)];
+    const profile = { ...profileOf(...games), complete: true, checked: Date.now() };
     void ctrl.set(Profile, profile, profile);
   };
   return (
@@ -667,6 +668,7 @@ it('asks a site that is down no more often after their games were removed', asyn
 describe('traps opponents could set', () => {
   const STAFFORD = readShippedLesson('stafford');
   const openTrapped = () => open({}, times(2, TRAPPED), lessonIndex([STAFFORD]));
+  const NO_TRAPS = 'None found in the openings your moves allow.';
 
   it('lists those their moves lead to', async () => {
     jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
@@ -678,6 +680,55 @@ describe('traps opponents could set', () => {
     expect(mockPush).toHaveBeenCalledWith(
       reviewHref(TRAPPED.moves, 'white', undefined, { ply: 11, mode: 'practice' }),
     );
+  });
+
+  it('says so where they lead to none', async () => {
+    jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
+    const clear = game('white', 'e4', 'e5', 'Nf3', 'Nf6', 'd3');
+    await open({}, [clear, ...times(3, game('white', 'e4', 'e5', 'Nf3'))], lessonIndex([STAFFORD]));
+    expect(host.textContent).toContain(NO_TRAPS);
+  });
+
+  it('says whose moves count where theirs end', async () => {
+    const BLACKMAR = readShippedLesson('blackmar-diemer');
+    jest.spyOn(LESSONS, 'blackmar-diemer').mockResolvedValue({ default: BLACKMAR });
+    const played = game(
+      'black',
+      ...['e4', 'd5', 'd4', 'c6', 'exd5', 'cxd5', 'c4', 'dxc4', 'Bxc4', 'Nf6', 'Nf3', 'Bg4'],
+    );
+    await open({}, [played], lessonIndex([BLACKMAR]));
+    // No rated game tells their level.
+    expect(host.textContent).toContain('~92% play it at 1500');
+    expect(host.textContent).toContain("Maia's guess, as too few players at 1500 have been here.");
+    expect(host.textContent).toContain(
+      "Where none of your games go, as at 5...b5, it counts players at 1500, or Maia's guess where few of those go.",
+    );
+    // The card's own line is all theirs, yet another move order may count.
+    expect(host.textContent).toContain('Where none of your games go, it counts players at 1500');
+    await act(async () => root!.unmount());
+    await open({}, [{ ...played, rating: 1900 }], lessonIndex([BLACKMAR]));
+    expect(host.textContent).toContain('~77% play it at your level');
+    expect(host.textContent).not.toContain('at 1500');
+  });
+
+  it('says whom it counted until newer games are looked through', async () => {
+    const load = jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
+    const short = game('white', 'e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6');
+    await open({}, [short], lessonIndex([STAFFORD]));
+    const counted = () => {
+      expect(host.textContent).toMatch(/[^~]81% play it at 1500/);
+      expect(host.textContent).toContain('Of players at 1500, as none of your games got here.');
+    };
+    counted();
+    let loaded!: (lesson: { default: typeof STAFFORD }) => void;
+    load.mockReturnValueOnce(new Promise((resolve) => (loaded = resolve)));
+    // Its rated game tells their level, which nothing shown yet is counted at.
+    await act(async () => button(/^Bring a game$/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    counted();
+    await act(async () => loaded({ default: STAFFORD }));
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).not.toContain('at 1500');
   });
 
   it('keeps them while newer games are looked through', async () => {
@@ -732,7 +783,7 @@ describe('traps opponents could set', () => {
     load.mockResolvedValue({ default: STAFFORD }).mockRejectedValueOnce(new Error('offline'));
     await openTrapped();
     expect(host.textContent).toContain('Some openings could not be looked through.');
-    expect(host.textContent).not.toContain('None: your moves rarely lead to a trap');
+    expect(host.textContent).not.toContain(NO_TRAPS);
     await act(async () => button(/Try again/)!.click());
     await act(async () => jest.advanceTimersByTimeAsync(1000));
     expect(host.textContent).toContain('Pin that backfires');

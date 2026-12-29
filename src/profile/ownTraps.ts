@@ -10,6 +10,7 @@ import { type LessonIndex, startsWith } from '@/lesson/openings';
 import { rankOpportunities } from '@/lesson/opportunities';
 import { trappedOnce } from '@/lesson/opportunityGuide';
 import { lineKeys, opponentBand } from '@/lesson/select';
+import { moveShare } from '@/lesson/share';
 import type { Opponent } from '@/opponent/opponent';
 import type { Steps } from '@/slices';
 
@@ -33,6 +34,8 @@ export interface OwnTrap {
   readonly reach: number;
   /** How often `mistake` is then played: by them where they were there, else by players at their level. */
   readonly share: number;
+  /** `share` is Maia's estimate, too few players at their level having been there. */
+  readonly estimated: boolean;
   /** In how many of their games they were there, and in how many they played `mistake`. */
   readonly met: number;
   readonly played: number;
@@ -63,7 +66,11 @@ export function lessonsAgainst<Id extends string>(
 
 /** How often they play their own moves of `line` as `side`, by `games`; 0 where they were never asked. */
 const chanceOf = (games: readonly ProfileGame[], side: Color, line: readonly Uci[]) =>
-  playedAlong(games, side, line).reduce((chance, played) => chance * shareOf(played), 1);
+  playedAlong(games, side, line).reduce(
+    // Never asked, they are not known to play it.
+    (chance, { games: played, of }) => chance * (moveShare(played, of) ?? 0),
+    1,
+  );
 
 /** Each of `side`'s moves of `line`: its place there, how many of `games` played it, and how many moved there. */
 function playedAlong(games: readonly ProfileGame[], side: Color, line: readonly Uci[]) {
@@ -74,9 +81,6 @@ function playedAlong(games: readonly ProfileGame[], side: Color, line: readonly 
     return [{ ply, games: gamesOf(here, uci), of: gamesIn(here) }];
   });
 }
-
-const shareOf = ({ games, of }: { readonly games: number; readonly of: number }) =>
-  of ? games / of : 0;
 
 /** The traps of `lesson` that cost them, by their `games`; where they have none, players at `level` count. */
 export function* ownTraps(
@@ -90,7 +94,7 @@ export function* ownTraps(
   const { setups } = yield* rankOpportunities(theirs, band, []);
   return setups.flatMap(({ key, line, cues, reach, reachOnce, score }): OwnTrap[] => {
     // The likeliest comes first. None is played where they were there and never fell for it.
-    const [{ move, share }] = cues;
+    const [{ move, share, estimated }] = cues;
     if (!score || !reach || !share || score < LEAST_COST) return [];
     const here = playedAt(games, key);
     return [
@@ -102,6 +106,7 @@ export function* ownTraps(
         mistake: move.uci,
         reach,
         share,
+        estimated: !!estimated,
         met: gamesIn(here),
         played: gamesOf(here, move.uci),
         cost: score,

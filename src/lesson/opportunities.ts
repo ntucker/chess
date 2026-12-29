@@ -36,7 +36,14 @@ import {
 import { cached, remember } from './cache';
 import { guideMoves, type MarkedMove, markedMoves, mistakeLine } from './mistakes';
 import { guideMove, type LineLeft, lineLeft, type LineStep } from './select';
-import { bandShares, byShare, type CountedShare, measuredIn, playedOnce } from './share';
+import {
+  type BandShare,
+  bandShares,
+  byShare,
+  type CountedShare,
+  measuredIn,
+  playedOnce,
+} from './share';
 import { type OddsMove, type TrapOdds, trapOdds } from './trapOdds';
 
 /** The lesson's list from the board's position (`lessonOpportunities`): two parts, ranked apart. */
@@ -113,9 +120,9 @@ export const setupMeters = (
 /**
  * An opponent's marked mistake, shown in a set-up's row or in a row of its own
  * (`MistakeOpportunity`), with its share of the games at the position it is
- * played in, where counted.
+ * played in, where counted or estimated.
  */
-export interface MistakeCue extends CountedShare {
+export interface MistakeCue extends BandShare {
   /** The marked mistake: its name, cost and gains. */
   readonly move: LessonMove;
   readonly san: string;
@@ -330,8 +337,8 @@ export function* rankOpportunities(
 
 /** `lesson`'s marked mistake `mark` as a cue, its share in `band` where counted. */
 const cueAt = (lesson: Lesson, band: number | undefined, mark: MarkedMove): MistakeCue => {
-  const { share, ofGames } = bandShares(lesson.positions[mark.key], band)(mark.move);
-  return { ...playedCue(lesson, mark), share, ofGames };
+  const shareOf = bandShares(lesson.positions[mark.key], band);
+  return { ...playedCue(lesson, mark), ...shareOf(mark.move) };
 };
 
 /**
@@ -353,7 +360,7 @@ const playedCue = (lesson: Lesson, mark: MarkedMove): PlayedCue =>
       mates: endsInMate(key, punished),
     };
   });
-type PlayedCue = Omit<MistakeCue, 'share' | 'ofGames'>;
+type PlayedCue = Omit<MistakeCue, keyof BandShare>;
 const playedCues = new WeakMap<MarkedMove, Map<string, PlayedCue>>();
 
 /** Where a set-up the guide's walk reaches sits, for its row (`setupOpportunity`). */

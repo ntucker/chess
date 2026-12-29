@@ -493,6 +493,9 @@ async function checkOpponent(browser, origin) {
     : [];
 }
 
+/** The pieces a game starts with, which the pre-rendered home board shows. */
+const PIECES = 32;
+
 /**
  * Checks the pre-rendered home board as the page's head turns it for a learner
  * whose saved side isn't the default (savedSide.ts), before any script draws
@@ -522,7 +525,9 @@ async function checkTurned(browser, origin) {
   const [drawn, turned] = [await middles('black'), await middles('white')];
   await page.screenshot({ path: join(shots, 'home-turned.png') });
   await context.close();
-  if (!drawn.length) return ['home as pre-rendered: its board has no pieces'];
+  if (drawn.length !== PIECES || ![...drawn, ...turned].flat().every(Number.isFinite)) {
+    return [`home as pre-rendered: its board doesn't show all ${PIECES} pieces`];
+  }
   const opposite = (at) => SQUARES - 1 - Math.floor(at) + (at % 1);
   const astray = drawn.filter((middle, piece) =>
     middle.some((at, axis) => Math.abs(turned[piece][axis] - opposite(at)) > 0.02),

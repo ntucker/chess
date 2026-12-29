@@ -76,6 +76,15 @@ describe('ownTraps', () => {
     const band = opponentBand(STAFFORD, 1500);
     const mistake = moves.find((move) => move.uci === uci(...PIN, 'Bg5'))!;
     expect(trap.share).toBe(bandShares(STAFFORD.positions[keyAfter(...PIN)], band)(mistake).share);
+    expect(trap.estimated).toBe(false);
+  });
+
+  it("tells Maia's estimate from a count of players", () => {
+    const opened = ['e4', 'd5', 'd4', 'c6', 'exd5', 'cxd5', 'c4', 'dxc4', 'Bxc4'];
+    const games = [game('black', ...opened, 'Nf6', 'Nf3', 'Bg4', 'Ne5', 'Bh5')];
+    const onB5 = keyAfter(...opened.slice(0, 8), 'Nf3', 'b5', 'a4');
+    const trap = trapAt(games, onB5, readShippedLesson('blackmar-diemer'));
+    expect(trap).toMatchObject({ estimated: true, met: 0, unmetPly: 9 });
   });
 
   it('leaves out one whose mistakes they never made there', () => {
@@ -141,6 +150,7 @@ describe('worstTraps', () => {
     mistake: 'a2a3',
     reach: 1,
     share: 1,
+    estimated: false,
     met: 1,
     played: 1,
     cost,

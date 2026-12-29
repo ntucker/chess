@@ -5,6 +5,7 @@ import { use, useEffect, useMemo, useState } from 'react';
 import { useHeldState, useInFront } from '@/context/inFront';
 import { lessonsAgainst, type OwnTrap, ownTraps, worstTraps } from '@/profile/ownTraps';
 import type { Failure } from '@/profile/failure';
+import { describeOpponent } from '@/opponent/opponent';
 import { levelFor, profileKey, profileRating } from '@/profile/profile';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 import { inSlices } from '@/slices';
@@ -23,13 +24,17 @@ interface OwnTrapsAsk {
  * reads the lesson past the store, which would keep it: a page asks a dozen,
  * each some megabytes, which is more than a phone has room for.
  */
-async function findOwnTraps({ lesson, profile: { site, games } }: OwnTrapsAsk, stop?: AbortSignal) {
-  const level = levelFor(site, profileRating(games)) ?? DEFAULT_SETTINGS.opponent;
+async function findOwnTraps({ lesson, profile }: OwnTrapsAsk, stop?: AbortSignal) {
   // A copy, since what is worked out from a lesson is kept as long as its object, and a browser
   // keeps the file's for good.
   const read = { ...(await readLessonFile(lesson)) };
-  return inSlices(ownTraps(read, games, level), stop);
+  return inSlices(ownTraps(read, profile.games, knownLevel(profile) ?? ASSUMED), stop);
 }
+
+/** The learner's level, where any of their games is rated. */
+const knownLevel = ({ site, games }: Profile) => levelFor(site, profileRating(games));
+/** Whose moves count where theirs is not known. */
+const ASSUMED = DEFAULT_SETTINGS.opponent;
 
 /** `findOwnTraps`, kept. */
 const getOwnTraps = new Endpoint((ask: OwnTrapsAsk) => findOwnTraps(ask), {
@@ -87,6 +92,8 @@ export function useOwnTraps(profile: Profile) {
     setWhole({ profile, failed: failed.length, traps: worstTraps(traps) });
   return {
     traps: whole?.traps ?? [],
+    /** The rating of the players `traps` counts, where the games these were found by don't tell the learner's level. */
+    assumed: knownLevel(whole?.profile ?? profile) ? undefined : describeOpponent(ASSUMED).rating,
     /** How many openings are still to be looked through. */
     left: waiting.length,
     /** Why some could not be, if any. */
