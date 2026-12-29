@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { gameGuides } from '@/lesson/guides';
+import type { Uci } from '@/lesson/lesson';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { lessonIndex } from '@/lesson/openings';
 import { guideLesson, meetingGuides } from '@/lesson/openings.fixture';
@@ -11,14 +12,14 @@ import { startReview } from './screen';
 import { shownReview } from './shown';
 import { judgingGuides } from './theory';
 
-/** The review of `sans` as the side of `guides`, those White's game goes through unless given, having studied `studied`. */
+/** The review of `moves` as the side of `guides`, those White's game goes through unless given, having studied `studied`. */
 const reviewOf = (
-  sans: string[],
+  moves: readonly Uci[],
   studied: readonly string[] = [],
-  guides = playedGuides(meetingGuides(uciLine(...sans)), () => []),
+  guides = playedGuides(meetingGuides(moves), () => []),
 ) =>
   shownReview({
-    moves: uciLine(...sans),
+    moves,
     learner: guides.path.side,
     practice: false,
     guides,
@@ -30,14 +31,14 @@ const reviewOf = (
 describe('shownReview', () => {
   it('keeps the book moves of the openings before the first guide, which nobody leaves', () => {
     // 2.Bc4 is in no opening; 3.Nf3 gets to the Italian.
-    const { book, theory } = reviewOf(['e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Nf6', 'Ng5']);
+    const { book, theory } = reviewOf(uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Nf6', 'Ng5'));
     expect(book.map((label) => !!label)).toEqual([true, false, false, false, false, false, true]);
     expect(theory?.departure).toEqual({ kind: 'followed' });
   });
 
   it('retries leaving a guide only where its own lesson was studied', () => {
     // 4.d3 leaves the Italian, which the Boden-Kieseritzky's game goes on in.
-    const game = ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'd3'];
+    const game = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'd3');
     expect(reviewOf(game, ['boden-kieseritzky']).moments).toEqual([]);
     expect(reviewOf(game, ['italian']).moments).toEqual([7]);
   });
@@ -50,10 +51,10 @@ describe('shownReview', () => {
     ];
     const index = lessonIndex(lessons);
     const against = (reply: string) => {
-      const sans = [...toD3, reply];
-      const path = judgingGuides(index, 'black', 'lucchini', uciLine(...sans));
+      const moves = uciLine(...toD3, reply);
+      const path = judgingGuides(index, 'black', 'lucchini', moves);
       const { theory, book, moments } = reviewOf(
-        sans,
+        moves,
         ['lucchini'],
         gameGuides(index, path, lessons),
       );

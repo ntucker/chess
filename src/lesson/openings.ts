@@ -290,13 +290,13 @@ function* guideChanges(
   guides: ReadonlyMap<PositionKey, readonly Lesson[]>,
 ) {
   for (const [from, before] of guides) {
+    const lineEnd = !having.has(from);
     for (const key of nextPositions(from)) {
       const after = guides.get(key);
+      if (!after) continue;
       // Both are in `hostsFirst`'s order.
-      const same =
-        after?.length === before.length && after.every((lesson, n) => lesson === before[n]);
-      const goesOn = !having.has(from) && having.has(key);
-      if (after && (!same || goesOn)) yield key;
+      const same = after.length === before.length && after.every((it, n) => it === before[n]);
+      if (!same || (lineEnd && having.has(key))) yield key;
     }
   }
 }
