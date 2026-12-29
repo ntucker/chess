@@ -3,6 +3,9 @@ import type { ReactNode } from 'react';
 import { type DimensionValue, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import type { TheirMoves } from '@/lesson/view';
+import { plural } from '@/words';
+
 /**
  * How often a move is played, as a bar in the row's `tone`: of a person's
  * games, with a tick at how often players at their level play it (`level`),
@@ -79,18 +82,12 @@ function Fill({
 }
 
 /**
- * A key to the bars of `name`'s games, whatever each row's tone, or of
- * guesses of their moves (`guessed`), and to the ticks of players `rated` like them.
+ * A key to the bars of a person's moves (`theirs`), whatever each row's tone:
+ * how many games they are counted in, which the rows leave to it, or that
+ * they are guessed. And to the ticks of players rated like them.
  */
-export function ShareKey({
-  name,
-  guessed,
-  rated,
-}: {
-  readonly name: string;
-  readonly guessed: boolean;
-  readonly rated: string;
-}) {
+export function ShareKey({ theirs }: { readonly theirs: TheirMoves }) {
+  const guessed = 'guesses' in theirs;
   const { color } = useTheme().theme.semantic;
   return (
     <View style={styles.key} aria-hidden>
@@ -101,10 +98,10 @@ export function ShareKey({
           </View>
         }
       >
-        {guessed ? `${name}, guessed` : name}
+        {`${theirs.name}, ${guessed ? 'guessed' : plural(theirs.games, 'game')}`}
       </KeyItem>
       <KeyItem mark={<View style={[styles.keyTick, { backgroundColor: color.textPrimary }]} />}>
-        {`rated ${rated}`}
+        {`rated ${theirs.rated}`}
       </KeyItem>
     </View>
   );

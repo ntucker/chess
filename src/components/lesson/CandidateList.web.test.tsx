@@ -212,8 +212,8 @@ describe('CandidateList', () => {
     const texts = rows({ candidates: SHARED, rare: [], verdicts: new Map([['g1f3', nf3]]) });
     // e4 is still being judged: its column waits empty.
     expect(texts.map(([text]) => text)).toEqual([
-      'Nf3Stockfish: Inaccuracy, 0.4 pawns worse for youthe Nf3 line\u22120.460%',
-      'e4the e4 line40%',
+      'Nf3Stockfish: Inaccuracy, 0.4 pawns worse for you\u22120.460%the Nf3 line',
+      'e440%the e4 line',
     ]);
   });
 
@@ -227,7 +227,7 @@ describe('CandidateList', () => {
     // Each title: its move, then its badge or the room for one.
     const titles = render(props, (host) =>
       [...host.querySelectorAll('[role="button"]')].map((row) => {
-        const title = row.firstElementChild!.children[1]!.firstElementChild!;
+        const title = row.firstElementChild!.children[1]!;
         return [...title.children].map((part) => {
           const { width, height } = getComputedStyle(part);
           return part.textContent || `${width} by ${height}`;
@@ -407,7 +407,7 @@ describe('CandidateList', () => {
     ]);
   });
 
-  it("runs a compact row's caption under its numbers, which sit side by side", () => {
+  it("runs a row's caption under its numbers, which sit side by side", () => {
     const nf3 = {
       quality: 'best',
       change: { label: '0.0', description: 'No change' },
@@ -416,12 +416,13 @@ describe('CandidateList', () => {
     const props = {
       candidates: SHARED,
       rare: [],
-      density: 'compact',
       leadsAlways: () => true,
       verdicts: new Map([['g1f3', nf3]]),
     } as const;
     // After the move's line: its score, then its share, then where it leads.
-    expect(rows(props)[0]![0]).toMatch(/^Nf3.*0\.060%the Nf3 line$/);
+    for (const density of ['comfortable', 'compact'] as const) {
+      expect(rows({ ...props, density })[0]![0]).toMatch(/^Nf3.*0\.060%the Nf3 line$/);
+    }
   });
 
   describe('against a person', () => {
@@ -436,14 +437,14 @@ describe('CandidateList', () => {
       leadsTo: () => undefined,
     } satisfies Props;
 
-    it('says in how many of their games they played each move, and which is no habit', () => {
+    it('says in how many of their games they played each move, of how many once, and which is no habit', () => {
       expect(rows(props)).toEqual([
-        [expect.stringMatching(/^Nf38 of 9/), 'Nf3, Played in 8 of their 9 games'],
+        [expect.stringMatching(/^Nf38(?!\/)/), 'Nf3, Played in 8 of their 9 games'],
         [
-          expect.stringMatching(/^e4May not repeat it.*1 of 9/),
+          expect.stringMatching(/^e41(?!\/).*May not repeat it/),
           'e4, May not repeat it, Played in 1 of their 9 games',
         ],
-        [expect.stringMatching(/^d4Never played it0 of 9/), 'd4, Played in none of their 9 games'],
+        [expect.stringMatching(/^d40.*Never played it$/), 'd4, Played in none of their 9 games'],
       ]);
     });
 
@@ -489,7 +490,7 @@ describe('CandidateList', () => {
         `A guess: Ned plays this ${share} of the time, against ${level} for players rated about 1800, as Maia estimates`;
       expect(rows(guessed)).toEqual([
         [
-          expect.stringMatching(/^Nf3From similar positions.*~34%/),
+          expect.stringMatching(/^Nf3~34%.*From similar positions/),
           `Nf3, From similar positions, ${tip('34%', '7%')}`,
         ],
         [expect.stringMatching(/^e4~30%/), `e4, ${tip('30%', '40%')}`],
@@ -516,13 +517,15 @@ describe('CandidateList', () => {
       expect(bars('compact', props.theirs)).toBe(3);
       expect(bars('comfortable', props.theirs)).toBe(3);
       expect(bars('compact', undefined)).toBe(0);
-      expect(render(props, (host) => host.textContent)).toContain('Nedrated 1800–1999');
+      expect(render(props, (host) => host.textContent)).toContain('Ned, 9 gamesrated 1800–1999');
     });
 
     it("says a saved guide's reply rests on one game, with nobody played against now", () => {
       const once = { kind: 'reply', share: 1, ofGames: 1, mates: false, best: false } as const;
       const steps = new Map([['g1f3', { ...once, sharedBy: NED }]]);
-      const [[, label]] = rows({ ...props, theirs: undefined, candidates: [COMMON], steps });
+      const [[text, label]] = rows({ ...props, theirs: undefined, candidates: [COMMON], steps });
+      // No key says of how many games.
+      expect(text).toMatch(/^Nf31\/1/);
       expect(label).toContain('May not repeat it, played in their one game');
     });
 
@@ -531,11 +534,11 @@ describe('CandidateList', () => {
       expect(best[1]).toBe('g3, top engine move, Played in none of their 9 games');
     });
 
-    it('shortens the counts on a compact row, which leaves never to them', () => {
+    it('leaves never playing a move to its count on a compact row', () => {
       const texts = rows({ ...props, density: 'compact' }).map(([text]) => text);
-      expect(texts[0]).toMatch(/^Nf38\/9/);
-      expect(texts[1]).toMatch(/^e41\/9.*May not repeat it/);
-      expect(texts[2]).toMatch(/^d40\/9(?!.*Never)/);
+      expect(texts[0]).toMatch(/^Nf38(?!\/)/);
+      expect(texts[1]).toMatch(/^e41(?!\/).*May not repeat it/);
+      expect(texts[2]).toMatch(/^d40(?!.*Never)/);
     });
 
     it('says how often each move traps them, and under it which is no habit, dimming one never played', () => {
@@ -553,7 +556,7 @@ describe('CandidateList', () => {
       expect(read[1].color).toBe(read[0].color);
       expect(read[2].color).not.toBe(read[0].color);
       const [, , once] = rows({ ...props, steps, density: 'compact' });
-      expect(once[0]).toMatch(/^e41\/9/);
+      expect(once[0]).toMatch(/^e41(?!\/)/);
       expect(once[1]).toBe(
         'e4, Traps with ...Bc5, in 21% of games, May not repeat it, Played in 1 of their 9 games',
       );
@@ -824,7 +827,7 @@ describe('CandidateList', () => {
     } as const;
     const [row] = rows({ candidates: [engine], rare: [], verdicts: new Map([['g1f3', judged]]) });
     expect(row).toEqual([
-      'Nf3Stockfish: Inaccuracy, 0.4 pawns worse for youthe Nf3 line\u22120.4',
+      'Nf3Stockfish: Inaccuracy, 0.4 pawns worse for you\u22120.4the Nf3 line',
       'Nf3, Stockfish: Inaccuracy, 0.4 pawns worse for you, the Nf3 line',
     ]);
     expect(rows({ candidates: [engine], rare: [], verdicts: new Map() })).toEqual([
@@ -845,7 +848,7 @@ describe('CandidateList', () => {
     // A lone guide move shows no share; Nf3 is still being judged, Stockfish's best changes nothing.
     expect(rows(props)).toEqual([
       ['Nf3the Nf3 line', 'Nf3, the Nf3 line'],
-      [`Bb4+${why}the Bb4+ line0.0`, 'Bb4+, top engine move, the Bb4+ line'],
+      [`Bb4+${why}0.0the Bb4+ line`, 'Bb4+, top engine move, the Bb4+ line'],
     ]);
     // Its hint says why to screen readers too.
     expect(hints(props)).toEqual([expect.not.stringContaining(why), expect.stringContaining(why)]);
@@ -881,10 +884,10 @@ describe('CandidateList', () => {
       ]),
       opportunities: new Set(['e1e2']),
     }).map(([text]) => text);
-    expect(texts[0]).toMatch(/0\.0.*91%$/);
+    expect(texts[0]).toMatch(/0\.091%the bxc3 line$/);
     // Kf2 is no reply of the guide's: no share.
-    expect(texts[1]).toMatch(/\+2\.9$/);
-    expect(texts[2]).toMatch(/Then Bg4\+!\+4\.64%$/);
+    expect(texts[1]).toMatch(/\+2\.9the Kf2 line$/);
+    expect(texts[2]).toMatch(/\+4\.64%Then Bg4\+!$/);
   });
 
   it("lists the moves only an opportunity serves after Stockfish's, with hollow dots", () => {

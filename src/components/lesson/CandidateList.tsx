@@ -135,12 +135,13 @@ interface Props extends ListProps {
  * own arrow marks it where it is the best).
  * Against a person with games from here (`theirs`), every row says in how
  * many of them they played its move, beside a tick at how often players at
- * their level do (`ShareBar`), and one they played once says that it is no
- * habit yet. Where they have none and their moves are guessed, the bars are
- * striped, and a move they play more than their level in similar positions
- * says so. A row's progress mark ends it, and a comfortable list's key beside
- * the heading names the marks it shows (a compact one's rows still say
- * theirs to screen readers).
+ * their level do (`ShareBar`); a comfortable list's key says how many games
+ * they have, and a compact one leaves that to each count's tooltip. A move
+ * they played once says that it is no habit yet. Where they have no game and
+ * their moves are guessed, the bars are striped, and a move they play more
+ * than their level in similar positions says so. A row's progress mark ends
+ * it, and a comfortable list's key beside the heading names the marks it
+ * shows (a compact one's rows still say theirs to screen readers).
  */
 export function CandidateList({
   heading,
@@ -196,14 +197,17 @@ export function CandidateList({
     0,
     ...rows.map(({ ofGames, guessed, share }) => {
       const longest = ofGames
-        ? countText({ games: ofGames, of: ofGames }, compact)
+        ? countText({ games: ofGames, of: ofGames }, !!theirs)
         : guessed && playedText({ guessed, share });
       return longest?.length ?? 0;
     }),
     // Room for the guesses before they are in, too, so they move nothing.
     guesses ? guessText(0.5).length : 0,
   );
-  const countWidth = countLength ? monoWidth('caption', countLength) : undefined;
+  // Never narrower than a share: a lone digit would be too small to tap for its tooltip.
+  const countWidth = countLength
+    ? Math.max(COMPACT_SHARE, monoWidth('caption', countLength))
+    : undefined;
   const shownMarks = new Set(
     rows.map(({ candidate }) => marks.get(candidate.move.uci)).filter((mark) => mark !== undefined),
   );
@@ -295,7 +299,7 @@ export function CandidateList({
         ) : (
           <Eyebrow>{title}</Eyebrow>
         )}
-        {theirs ? <ShareKey name={theirs.name} guessed={guesses} rated={theirs.rated} /> : null}
+        {theirs ? <ShareKey theirs={theirs} /> : null}
         <MarkLegend marks={shownMarks} />
       </View>
       <Surface elevation="sunken" border="subtle" radius="md" style={styles.list}>
@@ -544,7 +548,7 @@ function Row({
     </MaybeTip>
   ) : null;
   // Where the move leads, or the trap's step, under it, then whether it is a person's habit;
-  // a compact row's runs under its numbers too. A row that opens has them under it instead
+  // running under its numbers too. A row that opens has them under it instead
   // (`footLines`), since a button can't hold another.
   const caption =
     !odds && (stepText || leads || habitNote) ? (
@@ -626,19 +630,16 @@ function Row({
               hollow ? { borderWidth: 2, borderColor: tone } : { backgroundColor: tone },
             ]}
           />
-          <View style={styles.move}>
-            <View style={styles.title}>
-              <Text
-                role="body"
-                tone={unplayed ? 'secondary' : undefined}
-                style={styles.san}
-                {...SHRINK_TO_LINE}
-              >
-                <Notation>{san}</Notation>
-              </Text>
-              <PartsBeside parts={beside} />
-            </View>
-            {styles.compact ? null : caption}
+          <View style={[styles.title, styles.move]}>
+            <Text
+              role="body"
+              tone={unplayed ? 'secondary' : undefined}
+              style={styles.san}
+              {...SHRINK_TO_LINE}
+            >
+              <Notation>{san}</Notation>
+            </Text>
+            <PartsBeside parts={beside} />
           </View>
           {judged || shareSlot ? (
             <View
@@ -652,7 +653,7 @@ function Row({
               <View
                 style={[
                   styles.numbers,
-                  // "0.0" close to "0/2" would read as one number.
+                  // "0.0" close to "0" would read as one number.
                   styles.compact && countWidth !== undefined && { columnGap: COUNT_GAP },
                 ]}
               >
@@ -677,7 +678,7 @@ function Row({
           ) : null}
           {markSlot ? <MarkSlot mark={mark} /> : null}
         </View>
-        {styles.compact && caption ? <View style={styles.under}>{caption}</View> : null}
+        {caption ? <View style={styles.under}>{caption}</View> : null}
         {loading ? (
           // Silk's track is full width, so the insets go on a view around it.
           <View style={styles.sweep}>
@@ -749,7 +750,7 @@ function describeRow(facts: RowFacts) {
       ? undefined
       : {
           key: 'share',
-          shows: playedText(facts, styles.compact),
+          shows: playedText(facts, compared),
           tip: shareTip,
           // The tooltip says it all where the list compares.
           spoken: compared ? shareTip : `played in ${spokenGames(facts)}`,
@@ -1403,7 +1404,7 @@ interface Metrics {
 /** A density's styles, from its row's sizes, with its badges' size, which they take as a number. */
 function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boolean) {
   const sheet = StyleSheet.create({
-    // A row's line: its dot, move and numbers, over a compact row's caption (`under`).
+    // A row's line: its dot, move and numbers, over its caption (`under`).
     row: { justifyContent: 'center', gap: 1, paddingHorizontal: inset, outlineOffset: -2, ...row },
     // Around a row, its second line and what opens under that (each a `foot`), which line up with its move.
     box: { borderRadius: row.borderRadius },
@@ -1423,7 +1424,7 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     toggle: { paddingLeft: inset + dot + gap },
     // Off the web, too long a move shrinks to its line (`SHRINK_TO_LINE`) rather than push its badge over the share.
     san: { fontFamily: fonts.mono, fontSize: san, flexShrink: 1 },
-    // A compact row's caption runs under its numbers as well as its move.
+    // A row's caption runs under its numbers as well as its move, whose column is too narrow for it.
     under: { paddingLeft: dot + gap },
     // A compact row's numbers, over the bar where one compares them. Where the move needs their
     // room, they give it first, but never narrower than the wider of them, a score or a person's count.
@@ -1466,7 +1467,7 @@ const SAME = StyleSheet.create({
     rowGap: 6,
   },
   list: { overflow: 'hidden', paddingVertical: 4 },
-  move: { flexGrow: 1, flexShrink: 1, gap: 1 },
+  move: { flexGrow: 1, flexShrink: 1 },
   title: { flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP },
   risk: { textTransform: 'capitalize' },
   mate: { fontFamily: fonts.mono, fontWeight: '600' },
