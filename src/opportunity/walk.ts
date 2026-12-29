@@ -590,28 +590,22 @@ export function personReplies(played: readonly PlayedMove[]): SourceReplies {
  * plays whichever of its moves gets there most, so two book moves that meet
  * again count their games once. A game counts where it first gets there, so
  * the start stays 1 and each game counts once, going round no circle twice
- * (`gamesFrom`). With `onGuide`, only guided moves count (`Move.guided`). Given several positions, the share of games
- * that get to any of them, steering toward any. Reach stays derived: nothing
- * stores it. `once` tells whether a reach rests on a single game of the person
+ * (`gamesFrom`). With `onGuide`, only guided moves count (`Move.guided`).
+ * Given several positions, the share of games that get to any of them,
+ * steering toward any. Reach stays derived: nothing stores it. `once` tells whether a reach rests on a single game of the person
  * the moves count: every way there goes through a move they played once
  * (`Move.once`).
  */
 export function reachOf(start: PositionKey, moves: readonly Move[], plies: number) {
   // Each laid out the first time it is asked for, since a lesson asks only on the guide.
-  let all: ReturnType<typeof reachOver> | undefined;
-  let guided: ReturnType<typeof reachOver> | undefined;
-  const over = (onGuide: boolean) =>
-    onGuide
-      ? (guided ??= reachOver(
-          start,
-          moves.filter((move) => move.guided),
-          plies,
-        ))
-      : (all ??= reachOver(start, moves, plies));
-  const listed = (keys: Targets) => (typeof keys === 'string' ? [keys] : keys);
+  let all: ReturnType<typeof reachIn> | undefined;
+  let guided: ReturnType<typeof reachIn> | undefined;
+  const layOut = (played: readonly Move[]) => reachIn(gamesFrom(start, played, plies));
+  const inGames = (onGuide: boolean) =>
+    onGuide ? (guided ??= layOut(moves.filter((move) => move.guided))) : (all ??= layOut(moves));
   return {
-    reach: (keys: Targets, onGuide: boolean) => over(onGuide)(listed(keys)).reach,
-    once: (keys: Targets, onGuide: boolean) => over(onGuide)(listed(keys)).once,
+    reach: (keys: Targets, onGuide: boolean) => inGames(onGuide)(keys).reach,
+    once: (keys: Targets, onGuide: boolean) => inGames(onGuide)(keys).once,
   };
 }
 
@@ -619,14 +613,14 @@ export function reachOf(start: PositionKey, moves: readonly Move[], plies: numbe
 export type Targets = PositionKey | readonly PositionKey[];
 
 /**
- * The reach of each set of positions in the games `moves` allow from `start`
- * (`gamesFrom`), and whether it rests on one game, worked out the first time it
- * is asked for.
+ * `reachOf` over all the moves of games already laid out (`gamesFrom`): the
+ * reach of `keys`, and whether it rests on one game, each worked out the first
+ * time it is asked for.
  */
-function reachOver(start: PositionKey, moves: readonly Move[], plies: number) {
-  const places = gamesFrom(start, moves, plies);
+export function reachIn(places: readonly Place[]) {
+  const start = places[0].at;
   // Most walks count no person's games, so most look for no single one.
-  const counted = moves.some((move) => move.once);
+  const counted = places.some(({ steps }) => steps.some(({ move }) => move.once));
   const measure = (targets: ReadonlySet<PositionKey>) => {
     // A game that reaches a target is counted there, so the start counts whole where it is one.
     if (targets.has(start)) return { reach: 1, once: false };
@@ -637,7 +631,8 @@ function reachOver(start: PositionKey, moves: readonly Move[], plies: number) {
     return { reach: chanceAt(places[0]), once: !!into?.once.length };
   };
   const known = new Map<string, ReturnType<typeof measure>>();
-  return (targets: readonly PositionKey[]) => {
+  return (keys: Targets) => {
+    const targets = typeof keys === 'string' ? [keys] : keys;
     const id = targets.join(' ');
     let reached = known.get(id);
     if (!reached) known.set(id, (reached = measure(new Set(targets))));
@@ -733,7 +728,7 @@ export function gamesFrom<M extends Move>(
       for (const move of played.get(place.at) ?? []) {
         if (place.before.includes(move.to)) continue;
         const before = beforeNext(place, move.to);
-        const id = [move.to, ...before].join('|');
+        const id = before.length ? [move.to, ...before].join('|') : move.to;
         let to = next.get(id);
         if (!to) {
           to = { at: move.to, before, steps: [] };

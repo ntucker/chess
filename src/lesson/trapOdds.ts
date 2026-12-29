@@ -10,7 +10,7 @@
  */
 import { keyTurn, sanAt, unnumberedMove } from '@/game/replay';
 import { type Flow, flowsInto, join, meet, through } from '@/opportunity/flows';
-import { gamesFrom, type Move, type Place, steeredChances } from '@/opportunity/walk';
+import { type Move, type Place, steeredChances } from '@/opportunity/walk';
 
 import type { PositionKey, Uci } from './lesson';
 import type { CountedShare } from './share';
@@ -78,20 +78,14 @@ interface Turn {
 }
 
 /**
- * What follows each of `start`'s moves that lead to a trap, by move, where
- * games play `moves` for up to `plies` moves. The move's own share is left
- * out, since this is what happens once it is played. Only the learner's next
+ * What follows each of the board's moves that lead to a trap, by move, in the
+ * games laid out from it (`gamesFrom`). The move's own share is left out, since this is what happens once it is played. Only the learner's next
  * move splits it: a choice further on is left to best play, as the board
  * shows it once there. Traps of one name, which several move orders can
  * reach, count as one. A move after which no counted game falls into a trap
  * has none.
  */
-export function trapOdds(
-  start: PositionKey,
-  moves: readonly OddsMove[],
-  plies: number,
-): ReadonlyMap<Uci, TrapOdds> {
-  const places = gamesFrom(start, moves, plies);
+export function trapOdds(places: readonly Place<OddsMove>[]): ReadonlyMap<Uci, TrapOdds> {
   const { chanceAt, worth } = steeredChances(places, ({ trap }) => trap !== undefined);
   /** The learner's moves on the way to a trap, best first; ties keep the guide's order. */
   const choicesAt = ({ steps }: Place<OddsMove>) =>
