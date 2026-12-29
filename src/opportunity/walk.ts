@@ -698,7 +698,10 @@ export interface Step<M extends Move = Move> {
  * of a circle still counts where it leads somewhere new. A move back to a
  * position the game went through is left out, and the games that play it go
  * nowhere: the opponent, who answered there already, would answer the same
- * again, so another lap (a check repeated, say) is no new chance.
+ * again, and the learner had the same moves to choose from, so another lap (a
+ * check repeated, say) is no new chance. The places grow with the ways round a
+ * circle, so this is for the small circles of openings: a lesson's have four
+ * to six positions.
  */
 export function gamesFrom<M extends Move>(
   start: PositionKey,
@@ -723,21 +726,24 @@ export function gamesFrom<M extends Move>(
   };
 
   const places: Open[] = [{ at: start, before: NOWHERE, steps: [] }];
-  let level = places.slice();
+  let level = [...places];
   for (let ply = 0; ply < plies && level.length; ply++) {
     const next = new Map<string, Open>();
     for (const place of level) {
       for (const move of played.get(place.at) ?? []) {
         if (place.before.includes(move.to)) continue;
         const before = beforeNext(place, move.to);
-        const id = [move.to, ...before].join(' ');
+        const id = [move.to, ...before].join('|');
         let to = next.get(id);
-        if (!to) next.set(id, (to = { at: move.to, before, steps: [] }));
+        if (!to) {
+          to = { at: move.to, before, steps: [] };
+          next.set(id, to);
+          places.push(to);
+        }
         place.steps.push({ move, to });
       }
     }
     level = [...next.values()];
-    places.push(...level);
   }
   return places;
 }
