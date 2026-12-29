@@ -8,6 +8,7 @@ import { parseUci } from 'chessops/util';
 import { type MoveLoss, moveLoss } from '@/analysis/quality';
 import { type Analysis, type FinalAnalysis, isFinal } from '@/evaluation/evaluation';
 import {
+  afterMove,
   type Color,
   gameResult,
   parsePosition,
@@ -16,6 +17,7 @@ import {
   recordedMove,
 } from '@/game/replay';
 import { groupBy } from '@/group';
+import { cached, remember } from '@/lesson/cache';
 import { circlesFrom } from '@/lesson/circles';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { LikeliestFirst } from '@/lesson/likeliestFirst';
@@ -155,6 +157,7 @@ export const isRepliesRequest = (kind: Request['kind']): kind is 'replies' | 'es
 
 /** A position the walk reached, and the share of games that reach it by the move order the walk took (finds report `reachOf`). */
 export interface Node extends Spot {
+  /** Shared by every walk that comes here (`playedFrom`), so clone it to play on it (`afterMove`). */
   readonly pos: Chess;
   readonly reach: number;
 }
@@ -226,22 +229,15 @@ type Position = Pick<Node, 'pos' | 'key'>;
  * estimate walks twice (`estimateSetups`), and a host walks again after every
  * answer, from the same `lastOpening`. They go when that does.
  */
-const playedFrom = new WeakMap<Chess, Map<Uci, Position | undefined>>();
+const playedFrom = new WeakMap<Chess, Map<string, Position | undefined>>();
 
-function positionAfter(from: Chess, uci: Uci): Position | undefined {
-  const played = playedFrom.get(from) ?? new Map<Uci, Position | undefined>();
-  playedFrom.set(from, played);
-  if (!played.has(uci)) played.set(uci, play(from, uci));
-  return played.get(uci);
-}
-
-function play(from: Chess, uci: Uci): Position | undefined {
-  const move = parseUci(uci);
-  if (!move || !from.isLegal(move)) return undefined;
-  const pos = from.clone();
-  pos.play(move);
-  return { pos, key: positionKey(pos) };
-}
+const positionAfter = (from: Chess, uci: Uci) =>
+  cached(playedFrom, from, uci, (): Position | undefined => {
+    const move = parseUci(uci);
+    if (!move || !from.isLegal(move)) return undefined;
+    const pos = afterMove(from, move);
+    return { pos, key: positionKey(pos) };
+  });
 
 /**
  * The node a move the finder has chosen to play leads to. Every source of one
@@ -275,18 +271,18 @@ export function walkTo(start: string, line: readonly Uci[]): Node | undefined {
   return node;
 }
 
+/** The last opening asked for, kept so that the next walk from it finds the positions played from it (`playedFrom`). */
+const lastOpening = new Map<string, Node>();
+
 /** Where a finder opens: the node `line` reaches from `start` (`walkTo`), which must be legal. */
 export function openingAt(start: string, line: readonly Uci[]): Node {
   const from = `${start} ${line.join(' ')}`;
-  if (lastOpening?.from === from) return lastOpening.opening;
-  const opening = walkTo(start, line);
-  if (!opening) throw new Error(`The start line isn't legal: ${from}`);
-  lastOpening = { from, opening };
-  return opening;
+  return remember(lastOpening, from, 1, () => {
+    const opening = walkTo(start, line);
+    if (!opening) throw new Error(`The start line isn't legal: ${from}`);
+    return opening;
+  });
 }
-
-/** The last opening asked for, kept so that the next walk from it finds the positions played from it (`playedFrom`). */
-let lastOpening: { readonly from: string; readonly opening: Node } | undefined;
 
 /**
  * The erring side's replies at `node`, `bound` the most games a way in brings
