@@ -6,7 +6,8 @@ import { readAsset } from '@/files/readAsset';
 import { NAMED_MOVE } from '@/game/notation';
 import { COLORS, parsePosition, positionKey } from '@/game/replay';
 import { checkLesson } from '@/lesson/check';
-import type { Lesson } from '@/lesson/lesson';
+import { lineGoesOn } from '@/lesson/cleanRun';
+import type { GuidePages, Lesson, PositionKey } from '@/lesson/lesson';
 import { readShippedLesson, readShippedShared, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
 import { markedMoves, markId } from '@/lesson/mistakes';
 import { lessonIndex, startsWith } from '@/lesson/openings';
@@ -116,6 +117,16 @@ describe('shipped lessons', () => {
 
   it.each(COLORS)("shares %s's positions as their files say", (side) => {
     expect(readShippedShared(side)).toEqual(sharedGuides(lessons, side));
+  });
+
+  it.each(COLORS)("goes on in %s's shared file wherever the lesson's line does", (side) => {
+    // A line's end is told from either (`endedAt`).
+    const goesOn = (guide: GuidePages, keys: readonly PositionKey[]) =>
+      keys.filter((key) => lineGoesOn(guide, key));
+    for (const guide of Object.values(readShippedShared(side))) {
+      const keys = Object.keys(guide.positions) as PositionKey[];
+      expect(goesOn(guide, keys)).toEqual(goesOn(readShippedLesson(guide.id), keys));
+    }
   });
 
   it.each(shippedIds)('%s branches from the lesson its file names, if any', (id) => {

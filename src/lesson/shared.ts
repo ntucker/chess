@@ -101,15 +101,18 @@ function around(lesson: Lesson, here: Positions): Positions {
   return found;
 }
 
-/** `lesson`'s moves at `key` as what comes next, each without its counts, risk and notes. */
+/**
+ * `lesson`'s moves at `key` as what comes next, each without its risk and notes. A mistake keeps its
+ * counts, without which the line would end there (`lineGoesOn`); the others drop theirs.
+ */
 const bareMoves = (lesson: Lesson, key: PositionKey): LessonMove[] =>
   withLines(lesson, key, lesson.positions[key].moves).map(
-    ({ uci, book, found, guided, mistake }) => ({
+    ({ uci, book, found, guided, mistake, games }) => ({
       uci,
       ...(book && { book }),
       ...(found && { found }),
       ...(guided && { guided }),
-      ...(mistake && { mistake }),
+      ...(mistake && { mistake, ...(games && { games }) }),
     }),
   );
 
