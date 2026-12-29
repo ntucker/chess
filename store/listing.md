@@ -72,8 +72,8 @@ every image in `screenshots/`, in name order.
   (it stays in memory while the app runs); practising against a lichess or chess.com player, which
   sends the site the name of the player the user typed or picked, or of the opponent in a game the
   user imported and plays on from, with no account or token, and keeps that player's public games on
-  the device until the user removes them or later opponents' games need the room, with what the app
-  works out from them there; and, only for a user who signs in with lichess, the sign-in itself,
+  the device until the user removes them or later opponents' games need the room, and what the app
+  works out from those games until the user removes the player; and, only for a user who signs in with lichess, the sign-in itself,
   then the opening explorer's counts for the positions the finder and the guide's move lists ask
   about, and who the user follows when they look for a player to practise against (kept only in
   memory), both sent with the token the sign-in gave. The username and token stay on the device, and
