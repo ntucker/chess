@@ -345,7 +345,7 @@ describe('asksShares', () => {
     expect(shares(lichess)).toEqual([0.3, 0]);
   });
 
-  it('asks nothing for a lone row, or where every row has a share', () => {
+  it('asks nothing for a lone row, or where every row is counted', () => {
     expect(asksShares([nf6])).toBe(false);
     expect(asksShares([counted(nf6, 0.6), counted(d5, 0.4)])).toBe(false);
   });
@@ -359,6 +359,11 @@ describe('asksShares', () => {
   it("asks where a trap's guide only estimates its reply beside counted rows", () => {
     const rows = [counted(nf6, 0.6), counted(e5, 0.3), d5];
     expect(asksShares(rows, { steps: D5_ESTIMATED })).toBe(true);
+  });
+
+  it('asks where the guides only estimate shares, though each row has one', () => {
+    expect(asksShares([d5, nf6], { steps: D5_ESTIMATED })).toBe(true);
+    expect(asksShares([estimated(nf6, 0.6), estimated(d5, 0.4)])).toBe(true);
   });
 
   it("asks where a lone guide row shows no share beside a trap's reply", () => {

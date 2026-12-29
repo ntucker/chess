@@ -10,10 +10,11 @@ import { useLichessShares } from './useLichessShares';
 /**
  * With a lichess account, the shares of the `rows` a list shows after `line`,
  * where the guides don't count them all (Stockfish's, the opportunities', a
- * lone guide move's: `asksShares`). The openings being picked (`picking`) list
- * without counts, in the index's order (`openingsLesson`), so none is asked
- * there; nor before the deferred step sources are in (`stepsReady`), which say
- * which rows are traps' counted replies.
+ * lone guide move's, those Maia estimates: `asksShares`). The openings being
+ * picked (`picking`) list without counts, in the index's order
+ * (`openingsLesson`), so none is asked there; nor before the deferred step
+ * sources are in (`stepsReady`), which say which rows are traps' counted
+ * replies.
  */
 export function useListShares({
   line,

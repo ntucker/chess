@@ -190,10 +190,11 @@ function comparedText(played: string, atLevel: LevelShare | undefined, rated: st
 
 /**
  * Whether to ask for live shares for `rows`, the list's: they give every row
- * one, and the guides leave some without (`guideShares`). Example: a guide's
- * lone, uncounted move beside Stockfish's best. How many of `rows` are the
- * guide's doesn't change the answer. Not where a person's games are counted
- * instead (`theirs`).
+ * one, and the lesson's games don't count them all (`guideShares`). Example: a
+ * guide's lone, uncounted move beside Stockfish's best. A list of estimates
+ * asks too, so its shares don't switch between them and lichess's counts as
+ * Stockfish's rows come and go. How many of `rows` are the guide's doesn't
+ * change the answer. Not where a person's games are counted instead (`theirs`).
  */
 export const asksShares = (
   rows: readonly Candidate[],
@@ -201,7 +202,7 @@ export const asksShares = (
 ) =>
   !theirs &&
   offersChoice(rows.length) &&
-  guideShares(rows, steps).some((share) => share === undefined);
+  !guideShares(rows, steps).every((share) => share && !share.sharedBy);
 
 /**
  * Rows' own shares show where they offer a choice: more than one row has
