@@ -8,7 +8,7 @@
 import type { EngineVerdict } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
 import type { Opponent } from '@/opponent/opponent';
-import type { Mark, SavedProgress } from '@/progress/progress';
+import type { Mark, MarkedPositions } from '@/progress/progress';
 
 import { type CandidateWords, candidateWords, type Leads } from './candidateWords';
 import { type Guidance, guidance, type GuidanceInput, type LessonSwitches } from './guidance';
@@ -184,7 +184,7 @@ export function guideList({
   readonly opponent: Opponent;
   readonly picking: boolean;
   readonly switches: LessonSwitches;
-  readonly progress: SavedProgress;
+  readonly progress: MarkedPositions;
   readonly verdicts: ReadonlyMap<Uci, EngineVerdict>;
   readonly played?: Uci;
 } & Pick<GuidanceInput, 'steps' | 'stepRows'> &
