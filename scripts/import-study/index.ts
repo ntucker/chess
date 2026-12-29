@@ -298,7 +298,10 @@ async function withNewIdeas(lesson: Lesson): Promise<Lesson> {
     const written = await withIdeas(withoutIdeas(lesson), stockfish.evaluate, explorer, {
       callModel: true,
     });
-    return written.lesson;
+    // A damaged lesson file asks fewer questions, so only one the checker passes drops answers.
+    const passed = checked(written.lesson);
+    written.saveUsed();
+    return passed;
   } finally {
     stockfish.stop();
   }
@@ -681,9 +684,9 @@ const runOf = (
  * the ideas are asked beside the notes the lesson file shows, and `--ideas`
  * asks what an import does. `unanswered` counts the questions with no stored
  * answer where `asking` calls no model; where it does, one left without an
- * answer throws (`ModelRunner.ask`). Drops the answers for ideas the lesson no
- * longer has; not those for claims, since a note reworded before doesn't ask
- * for its answer again.
+ * answer throws (`ModelRunner.ask`). `saveUsed` drops the answers for ideas the
+ * lesson no longer has; not those for claims, since a note reworded before
+ * doesn't ask for its answer again.
  */
 async function withIdeas(
   lesson: Lesson,
@@ -701,11 +704,13 @@ async function withIdeas(
   const named = await explainSetups(explained.lesson, setupNamer.ask);
   console.log(setupsReport(named.report));
   const written = await withPlayClaims(named.lesson, explorer, claims.ask);
-  explainer.saveUsed();
-  setupNamer.saveUsed();
   return {
     lesson: written,
     unanswered: claims.unanswered() + explainer.unanswered() + setupNamer.unanswered(),
+    saveUsed: () => {
+      explainer.saveUsed();
+      setupNamer.saveUsed();
+    },
   };
 }
 

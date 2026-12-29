@@ -215,7 +215,7 @@ describe('modelRunner', () => {
     const asking = runner(cacheFile, { batch: 1 });
     await withClaude(script('failing-claude', failing), async () => {
       await expect(asking.ask(MODELS.convert, comments)).rejects.toThrow(
-        '1 questions left without an answer',
+        'questions left without an answer: 1.',
       );
     });
     expect(lines(cacheFile)).toHaveLength(1);

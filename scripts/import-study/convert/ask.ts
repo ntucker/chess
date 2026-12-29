@@ -206,9 +206,10 @@ export function modelRunner<T extends { readonly id: string }, A extends Answer>
         `${step}: ${++done}/${batches.length} requests, ${cost.toFixed(2)} USD of Claude at list price`,
       );
     });
-    if (unanswered() > 0)
+    const left = unanswered();
+    if (left > 0)
       throw new Error(
-        `${step}: ${unanswered()} questions left without an answer; the others' are stored, so run this again to go on from there`,
+        `${step}: questions left without an answer: ${left}. The others' are stored: run this again to go on from there`,
       );
     return answers;
   };
