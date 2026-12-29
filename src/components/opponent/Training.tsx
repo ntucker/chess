@@ -47,15 +47,16 @@ export function TrainedOn({ person }: { readonly person: PersonProfile }) {
 /**
  * Trains the guesses at a person's moves on their games, tunes them further
  * once there are games they haven't learned, and forgets it all: nothing of
- * that while they are being trained. `onStart` is told as a training starts,
- * which `TrainingProgress` then shows.
+ * that while they are being trained. Either closes the menu it is in
+ * (`onClose`): `TrainingProgress` shows how a training goes, and what is
+ * forgotten takes the pressed button with it.
  */
 export function TrainingActions({
   person,
-  onStart,
+  onClose,
 }: {
   readonly person: PersonProfile;
-  readonly onStart: () => void;
+  readonly onClose: () => void;
 }) {
   const ctrl = useController();
   const run = useTrainingRun();
@@ -70,8 +71,12 @@ export function TrainingActions({
     (data ? undefined : `Looks for what was learned from ${name}'s games before.`) ??
     (trained && !fresh ? `It has learned from all of ${name}'s newest games.` : undefined);
   const train = () => {
-    onStart();
+    onClose();
     void trainOn(ctrl, person, trained);
+  };
+  const forget = () => {
+    onClose();
+    void forgetTraining(ctrl, person);
   };
   return (
     <>
@@ -93,7 +98,7 @@ export function TrainingActions({
         <MenuAction
           icon="arrow-undo"
           tip={`Forget all that was learned from ${name}'s games, and guess their moves from positions like theirs again.`}
-          onPress={() => void forgetTraining(ctrl, person)}
+          onPress={forget}
         >
           Forget the training
         </MenuAction>

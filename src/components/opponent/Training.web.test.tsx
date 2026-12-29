@@ -134,6 +134,7 @@ const ctrl = () => controllers.at(-1)!;
 /** A line none of their games has, and what a list there guessed on each render; the latest last. */
 const LINE = uciLine('e4', 'e5');
 const listed: ReturnType<typeof useGuesses>[] = [];
+const closeMenu = jest.fn();
 
 function Panel({ id }: { readonly id: PersonId }) {
   controllers.push(useController());
@@ -142,7 +143,7 @@ function Panel({ id }: { readonly id: PersonId }) {
   return person ? (
     <>
       <TrainedOn person={person} />
-      <TrainingActions person={person} onStart={() => {}} />
+      <TrainingActions person={person} onClose={closeMenu} />
       <TrainingProgress person={person} />
     </>
   ) : null;
@@ -322,7 +323,10 @@ describe('Training', () => {
     await show(NED);
     await press('Train on ');
     await finish('Ned');
+    closeMenu.mockClear();
     await press('Forget the training');
+    // The button goes with the training: the menu closes, which hands the focus back.
+    expect(closeMenu).toHaveBeenCalledTimes(1);
     expect(isDisabled('Train on ')).toBe(false);
     expect(mockFiles.size).toBe(0);
   });

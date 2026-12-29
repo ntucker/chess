@@ -99,7 +99,7 @@ function Content({
       </View>
       <SpeedChoice person={person} speed={speed} />
       <View>
-        <TrainingActions person={person} onStart={onClose} />
+        <TrainingActions person={person} onClose={onClose} />
         <MenuAction
           icon="download-outline"
           tip={older.tip}
