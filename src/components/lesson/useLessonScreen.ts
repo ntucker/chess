@@ -71,13 +71,13 @@ import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { describePerson, noneCounted } from '@/components/opponent/words';
 import { personLesson } from '@/profile/lesson';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
-import type { PersonGames, PersonId } from '@/profile/person';
+import type { NamedPerson, PersonChoice, PersonGames } from '@/profile/person';
 import { profileKey } from '@/profile/profile';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
-import { usePerson } from '@/resources/profiles';
+import { usePlayedPerson } from '@/resources/profiles';
 import { saveSetup, unsaveSetup, useSavedIn } from '@/resources/savedSetups';
 import {
   opportunityHref,
@@ -246,7 +246,7 @@ export function useLessonScreen({
   const guides = useMemo(() => playedGuides(shippedGuides, savedIn), [shippedGuides, savedIn]);
   const { auto, opponent, profile: whom } = useSettings();
   // Whom the learner plays against: the opportunities' numbers count their games where they have some.
-  const person = usePerson(whom);
+  const person = usePlayedPerson(whom);
   const counted = person ? personLesson(shipped, person.games) : shipped;
   const players = bandPlayers(shipped, opponent);
   // The opponent's band in the file's own counts.
@@ -416,7 +416,7 @@ export function useLessonScreen({
     opponent,
     view,
     book: bookHere,
-    person: person?.name,
+    person,
     marks,
   });
   // A pick's wait shows on its row, so the headline and the list stay put; a
@@ -583,7 +583,7 @@ export function useLessonScreen({
           line: shownLine,
           progress,
           players,
-          person: person?.name,
+          person,
           unmet: person && noneCounted(person, counted, shownLine, players),
           // A history entry of its own, so Back returns to the game as left
           // (`useOpeningsGame`). A row's line replaces the game, an imported
@@ -594,7 +594,7 @@ export function useLessonScreen({
             place && {
               bookmark: openedSetup.bookmark,
               measure: openedSetup.measure,
-              person: guidePerson(person?.name, openedSetup.source),
+              person: guidePerson(person, openedSetup.source),
               source: openedSetup.source,
               onBack: closeOpportunity,
               ...(shown === 'all'
@@ -694,7 +694,7 @@ function useLessonFinder({
   readonly shipped: Lesson;
   readonly opponent: Opponent;
   /** The person played against, whose replies the run then reads. */
-  readonly whom: PersonId | undefined;
+  readonly whom: PersonChoice | undefined;
   readonly shownLine: readonly Uci[];
   readonly listing: boolean;
 }): FinderProps {
@@ -706,8 +706,8 @@ function useLessonFinder({
   const source = useMemo((): ReplySource => {
     const rating = isMaia(opponent) ? opponent : MAIA_RATINGS.at(-1)!;
     if (whom) {
-      const { site, name, also } = whom;
-      return { from: 'person', site, name, also, rating };
+      const { site, name, also, speed } = whom;
+      return { from: 'person', site, name, also, speed, rating };
     }
     return signedIn ? { from: 'lichess', band: explorerBand(opponent) } : { from: 'maia', rating };
   }, [signedIn, opponent, whom]);
@@ -733,8 +733,8 @@ function useLessonFinder({
  * for one saved or found, whoever is played against now; `chosen`, the one
  * played against, for a lesson's own, which `personLesson` counts by them.
  */
-const guidePerson = (chosen: string | undefined, source: ReplySource | undefined) =>
-  !source ? chosen : source.from === 'person' ? source.name : undefined;
+const guidePerson = (chosen: NamedPerson | undefined, source: ReplySource | undefined) =>
+  !source ? chosen : source.from === 'person' ? source : undefined;
 
 /**
  * What a cue's headline names that stays while the board is at it: the
@@ -760,6 +760,7 @@ function useCueFacts(
         person && theirs.length
           ? {
               name: person.name,
+              speed: person.speed,
               games: gamesOf(theirs, mistake),
               of: gamesIn(theirs),
             }

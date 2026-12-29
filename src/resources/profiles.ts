@@ -1,5 +1,5 @@
-import { type Controller, useController, useDLE } from '@data-client/react';
-import { Endpoint, Entity, Invalidate } from '@data-client/rest';
+import { type Controller, useController, useDLE, useQuery } from '@data-client/react';
+import { Endpoint, Entity, Invalidate, Query } from '@data-client/rest';
 import { useEffect, useEffectEvent } from 'react';
 
 import { clearStorage, readStorage, storedKeys, writeStorage } from '@/context/storage';
@@ -7,9 +7,11 @@ import { type Ask, askGames, askKey, nextAsk, withPage } from '@/profile/load';
 import {
   accountsOf,
   gamesOfAll,
+  type PersonChoice,
   type PersonGames,
   type PersonId,
   personKey,
+  playedPerson,
 } from '@/profile/person';
 import {
   GAMES_STEP,
@@ -308,8 +310,20 @@ export const takeInProfile = (ctrl: Controller, id: ProfileId) =>
 /** `id` with their games on the device; undefined until the device answers for every account of theirs. */
 export function usePerson(id: PersonId | undefined): PersonProfile | undefined {
   const person = useDLE(getPerson, id ?? null).data;
-  // An account forgotten since is gone from the list.
-  return person && person.accounts.length === accountsOf(person).length ? person : undefined;
+  return person && hasAccounts(person) ? person : undefined;
+}
+
+/** Whether every account of `person` is there: one forgotten since is gone from the list. */
+const hasAccounts = (person: PersonProfile) => person.accounts.length === accountsOf(person).length;
+
+const queryPlayed = new Query({ person: PersonProfile }, ({ person }, { speed }: PersonChoice) =>
+  person && hasAccounts(person) ? playedPerson(person, speed) : undefined,
+);
+
+/** Whom the learner plays, by the games of theirs that count (`PlayedPerson`); undefined as `usePerson` is. */
+export function usePlayedPerson(choice: PersonChoice | undefined) {
+  useDLE(getPerson, choice ?? null);
+  return useQuery(queryPlayed, ...(choice ? [choice] : [null]));
 }
 
 /**

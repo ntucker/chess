@@ -13,12 +13,13 @@ import { PieceGlyph } from '@/components/PieceGlyph';
 import { NameInput, SETTLE_MS } from '@/components/sites/NameInput';
 import { Reason, SiteAnswer } from '@/components/sites/SiteAnswer';
 import { SiteMark } from '@/components/sites/SiteMark';
+import { SPEED_ICON } from '@/components/speedIcon';
 import { InfoMark, Tip } from '@/components/Tip';
 import { useSettled } from '@/components/useSettled';
 import { type Color, colorName, opposite } from '@/game/replay';
 import { type Mood, sideMood } from '@/game/ending';
 import { GAME_SITES, type GameSite, sideOf } from '@/game/origin';
-import { dayLabel, type ImportedGame, type Speed } from '@/import/game';
+import { dayLabel, type ImportedGame } from '@/import/game';
 import { blankOrUsername, type ImportInput, readInput, USERNAME } from '@/import/input';
 import { lessonOf } from '@/lesson/openings';
 import { getAccounts, rememberChesscomName, saveChesscomName } from '@/resources/accounts';
@@ -33,7 +34,7 @@ import { reviewHref } from '@/review/address';
 import { pieceColors } from '@/theme/pieceColors';
 import { fonts } from '@/theme/theme';
 import { plural } from '@/words';
-import { Icon, type IconName } from '@/components/Icon';
+import { Icon } from '@/components/Icon';
 
 /**
  * Whether a button can read the clipboard: only a browser lets it (a phone
@@ -520,14 +521,6 @@ const BADGES: Record<Mood, { text: string; name: string; tone: (color: SemanticC
     drawn: { text: '½', name: 'Drew', tone: (color) => color.surfaceRaised },
     lost: { text: '0', name: 'Lost', tone: (color) => color.tones.neutral.subtle },
   };
-
-const SPEED_ICON: Record<Speed, IconName> = {
-  bullet: 'rocket-outline',
-  blitz: 'flash-outline',
-  rapid: 'timer-outline',
-  classical: 'hourglass-outline',
-  daily: 'sunny-outline',
-};
 
 /** The page's width at most: room for two sites' lists side by side. */
 const IMPORT_MAX = 1120;

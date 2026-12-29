@@ -1,6 +1,15 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { gamesOfAll, hasAllWanted, isPersonId, loadedShare, parsePersonId } from './person';
+import {
+  choiceKey,
+  gamesOfAll,
+  hasAllWanted,
+  isPersonChoice,
+  isPersonId,
+  loadedShare,
+  parsePersonId,
+  playedPerson,
+} from './person';
 import { newProfile, type ProfileGames } from './profile';
 import { game } from './profile.fixture';
 
@@ -46,5 +55,31 @@ describe("a person's accounts", () => {
     expect(isPersonId({ ...ned, also: [{ site: 'chess.com' }] })).toBe(false);
     expect(isPersonId({ ...ned, also: 'ned_k' })).toBe(false);
     expect([isPersonId(ned), isPersonId(undefined)]).toEqual([true, false]);
+  });
+});
+
+describe('a person played at one pace', () => {
+  const blitz = game('white', 'e4');
+  const rapid = { ...blitz, speed: 'rapid' } as const;
+  const ned = { ...account('lichess'), games: [blitz, rapid] };
+
+  it('counts those games alone, the same list each time, beside all of theirs', () => {
+    const { games, whole } = playedPerson(ned, 'rapid');
+    expect([games, whole]).toEqual([[rapid], ned]);
+    expect(playedPerson({ ...ned }, 'rapid').games).toBe(games);
+    expect(playedPerson(ned).games).toBe(ned.games);
+    expect(playedPerson(ned, 'classical').games).toEqual([]);
+  });
+
+  it('is another choice, of a pace whose games are kept', () => {
+    const at = (speed?: unknown) => ({ site: 'lichess', name: 'Ned', speed }) as const;
+    expect(choiceKey(ned)).toBe('lichess/ned');
+    expect(choiceKey(playedPerson(ned, 'rapid'))).toBe('lichess/ned rapid');
+    expect([at(), at('rapid'), at('bullet'), at(1)].map(isPersonChoice)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
   });
 });

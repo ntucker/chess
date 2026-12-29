@@ -2,8 +2,15 @@ import { isObject, oneOf, parseStoredObject, storageKey } from '@/context/storag
 import { EVALUATION_ENGINES, type EvaluationEngine } from '@/evaluation/evaluation';
 import { type Color, COLORS } from '@/game/replay';
 import { type Opponent, savedOpponent } from '@/opponent/opponent';
-import { hasAccount, parsePersonId, type PersonId, withoutAccount } from '@/profile/person';
-import { idOf, parseProfileId, type ProfileId, profileKey } from '@/profile/profile';
+import type { Speed } from '@/import/game';
+import { hasAccount, parsePersonId, type PersonChoice, withoutAccount } from '@/profile/person';
+import {
+  idOf,
+  parseProfileId,
+  PROFILE_SPEEDS,
+  type ProfileId,
+  profileKey,
+} from '@/profile/profile';
 
 /** The key the settings are saved under. */
 export const SETTINGS_KEY = storageKey('settings');
@@ -14,8 +21,8 @@ export type Theme = (typeof THEMES)[number];
 const NOTATION_STYLES = ['icons', 'letters'] as const;
 export type NotationStyle = (typeof NOTATION_STYLES)[number];
 
-/** Someone the learner practises against, and who plays where they have no game. No two share an account. */
-export interface Person extends PersonId {
+/** Someone the learner practises against, by which of their games, and who plays where they have no game. No two share an account. */
+export interface Person extends PersonChoice {
   readonly level: Opponent;
 }
 
@@ -30,9 +37,9 @@ export interface Settings {
   /**
    * The one of `people` whose moves the opponent plays; undefined is nobody in
    * particular. Kept as the account that names them, and read with the others
-   * they have now (`settingsNow`).
+   * they have now and the games that count (`settingsNow`).
    */
-  readonly profile: PersonId | undefined;
+  readonly profile: PersonChoice | undefined;
   /** The people the learner practises against, the last added first. */
   readonly people: readonly Person[];
   /** The names the learner typed as their own, whose games show what to look out for, the last first; their accounts' come besides. */
@@ -91,6 +98,8 @@ export type SettingsAction =
       readonly level: Opponent | undefined;
     }
   | { readonly type: 'personRemoved'; readonly id: ProfileId }
+  /** Only the person `id`'s games at `speed` count from now on, or all of them without. */
+  | { readonly type: 'speedChosen'; readonly id: ProfileId; readonly speed: Speed | undefined }
   /** `account` is another of the person `id`'s, who plays from now on: whoever else had it has it no more. */
   | { readonly type: 'accountJoined'; readonly id: ProfileId; readonly account: ProfileId }
   /**
@@ -127,6 +136,15 @@ export function settingsReducer(settings: Settings, action: SettingsAction): Set
         profile: settings.profile && isGone(settings.profile) ? undefined : settings.profile,
       };
     }
+    case 'speedChosen': {
+      const isTheirs = isPerson(action.id);
+      return {
+        ...settings,
+        people: settings.people.map((person) =>
+          isTheirs(person) ? { ...person, speed: action.speed } : person,
+        ),
+      };
+    }
     case 'accountJoined': {
       const { id, account } = action;
       const person = settings.people.find(isPerson(id));
@@ -137,7 +155,7 @@ export function settingsReducer(settings: Settings, action: SettingsAction): Set
           if (one === person) return { ...person, also: [...(person.also ?? []), account] };
           if (!hasAccount(account)(one)) return one;
           const left = withoutAccount(one, account);
-          return left ? { ...left, level: one.level } : [];
+          return left ? { ...one, also: undefined, ...left } : [];
         }),
         profile: idOf(person),
       };
@@ -148,7 +166,7 @@ export function settingsReducer(settings: Settings, action: SettingsAction): Set
         people: settings.people.flatMap((person) =>
           isPerson(action.id)(person)
             ? [
-                { ...idOf(person), level: person.level },
+                { ...person, also: undefined },
                 ...(person.also ?? []).map((id) => ({
                   ...id,
                   level: action.levels[profileKey(id)] ?? person.level,
@@ -222,6 +240,7 @@ export function settingsFrom(stored: StoredSettings): Settings {
 /** The person saved as `stored`, or nobody where it is damaged. */
 function personFrom(stored: unknown): Person[] {
   const id = parsePersonId(stored);
-  const level = isObject(stored) ? savedOpponent(stored.level) : undefined;
-  return id ? [{ ...id, level: level ?? DEFAULT_SETTINGS.opponent }] : [];
+  if (!id || !isObject(stored)) return [];
+  const level = savedOpponent(stored.level) ?? DEFAULT_SETTINGS.opponent;
+  return [{ ...id, level, speed: oneOf(PROFILE_SPEEDS, stored.speed) }];
 }

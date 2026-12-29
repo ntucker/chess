@@ -30,7 +30,7 @@ import {
 import { guideMove } from '@/lesson/select';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { isMaiaRating } from '@/maia/ratings';
-import { accountsOf, isPersonId, personKey } from '@/profile/person';
+import { accountsOf, choiceKey, gameNoun, isPersonChoice } from '@/profile/person';
 import { listed } from '@/words';
 
 import { findScore, rankBy } from './finder';
@@ -467,7 +467,7 @@ function isSource(value: unknown): value is ReplySource {
   if (!isObject(value)) return false;
   if (value.from === 'lichess') return (RATING_BANDS as readonly unknown[]).includes(value.band);
   if (!isMaiaRating(value.rating)) return false;
-  return value.from === 'maia' || (value.from === 'person' && isPersonId(value));
+  return value.from === 'maia' || (value.from === 'person' && isPersonChoice(value));
 }
 
 /**
@@ -567,7 +567,7 @@ export function sourceId(source: ReplySource) {
     case 'maia':
       return `maia ${source.rating}`;
     case 'person':
-      return `person ${personKey(source)} ${source.rating}`;
+      return `person ${choiceKey(source)} ${source.rating}`;
   }
 }
 
@@ -581,7 +581,7 @@ export function sourceShares(source: ReplySource) {
     const places = source.also?.length
       ? accountsOf(source).map(({ site, name }) => `${site} (${name})`)
       : [source.site];
-    return `Counted: how often ${source.name} played each move, in their own games on ${listed(places)}.`;
+    return `Counted: how often ${source.name} played each move, in their own ${gameNoun(source)}s on ${listed(places)}.`;
   }
   return `Estimates: how often players rated about ${source.rating} play each move is Maia ${source.rating}'s guess, not counted games.`;
 }

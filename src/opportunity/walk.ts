@@ -23,7 +23,7 @@ import { reachable } from '@/lesson/reachable';
 import { moveShare, playedOnce, thinBy } from '@/lesson/share';
 import { maiaForBand, type MaiaRating } from '@/maia/ratings';
 import { gamesIn, type PlayedMove } from '@/profile/moves';
-import type { PersonId } from '@/profile/person';
+import type { PersonChoice } from '@/profile/person';
 
 import { flowsInto } from './flows';
 import type { Limits } from './limits';
@@ -70,8 +70,8 @@ export type LevelSource =
   | { readonly from: 'lichess'; readonly band: number }
   | { readonly from: 'maia'; readonly rating: MaiaRating };
 
-/** One person's own games, and Maia's estimate at `rating`, their level, where they have none. */
-interface PersonSource extends PersonId {
+/** One person's own games, those that count, and Maia's estimate at `rating`, their level, where they have none. */
+interface PersonSource extends PersonChoice {
   readonly from: 'person';
   readonly rating: MaiaRating;
 }
