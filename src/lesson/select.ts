@@ -156,16 +156,16 @@ export function mainCandidate(candidates: readonly Candidate[]): Candidate | und
  *
  * Where several guides have moves, each move is one row, and the learner's are
  * grouped by the guide that recommends them (`byGuide`). A share is that of the guide that
- * counts the most games there, of those that have the move.
+ * counts the most games there, of those that have the move (`mergedRows`).
  *
  * Against a person, `theirs` are the moves they `played` at `key`, most played
  * first, on the opponent's turn: where there are any they come first, the
  * guide's or not, inside the guide or past it, and every share is of their
  * games. Example: they answer with 4.Bc4 in 8 games of 9 and 4.Nc3 in one, and
  * the guide has 4.Nc3 and 4.Nxe5: the list is 4.Bc4, 4.Nc3, then 4.Nxe5. Each
- * keeps what players at their level do (`atLevel`), from the guide's counts or
- * `level`, those asked for live, whose common moves (`COMMON_SHARE`) are listed
- * too. Where they played none, `theirs` can be `guesses` (`likelyFirst`).
+ * keeps what players at their level do (`atLevel`), and once that is asked for
+ * live (`level`), their common moves (`COMMON_SHARE`) are listed too. Where they
+ * played none, `theirs` can be `guesses` (`likelyFirst`).
  */
 export function candidates(
   guides: readonly GuidePages[],
@@ -209,7 +209,8 @@ export const candidatesAgainst = (
 /**
  * The rows of `lists`, those of each of the guides `having` moves at `key`, with
  * each move once: as the guide that speaks for it has it (`guideMoveAt`), with the share of the
- * one that counts the most games there.
+ * one that counts the most games there. Estimates are that one's alone: two guides' of the same
+ * move can differ (./rowShares.ts).
  */
 function mergedRows(
   having: readonly GuidePages[],
@@ -227,8 +228,12 @@ function mergedRows(
   const ucis = new Set(lists.flatMap((rows) => rows.map(({ move }) => move.uci)));
   return [...ucis].map((uci) => {
     const { guide } = guideMoveAt(having, key, uci)!;
-    const { share, sharedBy } = mostFirst.flatMap((n) => rowOf(n, uci) ?? [])[0];
-    return { ...rowOf(having.indexOf(guide), uci)!, share, sharedBy };
+    const shown = mostFirst
+      .map((n) => rowOf(n, uci))
+      .map((row) => row && ownShare(row))
+      .find((own, place) => own && (place === 0 || isLessonCount(own)));
+    const row = rowOf(having.indexOf(guide), uci)!;
+    return { ...row, share: shown?.share, sharedBy: shown?.sharedBy };
   });
 }
 
@@ -284,6 +289,18 @@ const namedWhereSome = (
       : row;
   });
 
+/**
+ * How often players at the person's level play `row`'s move: as `level` says,
+ * so that every row's comes from one source, else as the guide does. Only
+ * Maia's estimate, all there is while signed out or where few lichess games
+ * reach the position, never replaces a count.
+ */
+function atLevel(row: Candidate, level: LiveShares | undefined) {
+  const own = ownShare(row);
+  if (isLessonCount(own) && level?.source.from === 'maia') return own;
+  return liveShare(row.move.uci, level) ?? own;
+}
+
 /** A move players at the person's level choose at least this often is listed, whoever else plays it. */
 const COMMON_SHARE = 0.1;
 
@@ -303,11 +320,7 @@ function theirsFirst(
     share: games / total,
     sharedBy: undefined,
     theirGames: games,
-    // The guide's count stands whatever is asked for.
-    atLevel:
-      row.share === undefined
-        ? liveShare(row.move.uci, level)
-        : { share: row.share, sharedBy: row.sharedBy },
+    atLevel: atLevel(row, level),
   });
   const theirs = played.flatMap(({ uci, games }) => {
     const row = rowOf(pos, uci, rows);
@@ -360,6 +373,14 @@ const guessedRow = (row: Candidate, { share, level }: Guess, rating: MaiaRating)
   guessed: true as const,
   atLevel: { share: level, sharedBy: { from: 'maia', rating } } satisfies LevelShare,
 });
+
+/** Whether `share` counts the lesson's games, not another source's or an estimate's. */
+export const isLessonCount = (share: Pick<Candidate, 'sharedBy'> | undefined) =>
+  !!share && !share.sharedBy;
+
+/** The share the guide has for a row, and whose it is: none where it has none. */
+export const ownShare = ({ share, sharedBy }: Candidate): LevelShare | undefined =>
+  share === undefined ? undefined : { share, sharedBy };
 
 /** How often `uci` is played by `live`, the shares asked for at a position: a move missing wasn't played, 0. */
 export const liveShare = (uci: Uci, live: LiveShares | undefined): LevelShare | undefined =>

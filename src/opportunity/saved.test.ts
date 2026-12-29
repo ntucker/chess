@@ -103,7 +103,9 @@ describe('parseSavedSetups', () => {
     expect(parseSavedSetups(savedSetupsText({ stafford: [found] }))).toEqual({ stafford: [found] });
     // Its guide's candidate rows count them too, with nobody played against.
     const { steps } = guidePlace(savedGuide(found), lineKeys(found.line));
-    expect(steps.get(NXF7[6])).toMatchObject({ share: 1, ofGames: 1, sharedBy: NED });
+    expect(steps.get(NXF7[6])).toMatchObject({
+      among: [{ share: 1, ofGames: 1, sharedBy: NED }],
+    });
   });
 
   it('reads a measure of no revision as one to do again, unless its lines hold no mistake', () => {

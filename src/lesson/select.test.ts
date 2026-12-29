@@ -282,6 +282,24 @@ describe('candidates', () => {
         ['exd5', 20, 'fewer'],
       ]);
     });
+
+    it("shows one guide's estimates alone beside the counts, as two guides' can differ", () => {
+      const estimated = (id: string, games: number, shares: Record<string, number>) => {
+        const moves = Object.entries(shares).map(([san, share]) =>
+          counted(san, 1, { estimate: Array(5).fill(share) }),
+        );
+        const lesson = guide(id, moves);
+        const entry = { ...lesson.positions[key], games: Array(5).fill(games) };
+        return { ...lesson, positions: { ...lesson.positions, [key]: entry } };
+      };
+      const first = estimated('first', 40, { e5: 0.3, Nc3: 0.2 });
+      const second = estimated('second', 60, { e5: 0.4, exd5: 0.1 });
+      const shares = (...guides: readonly Lesson[]) =>
+        Object.fromEntries(candidates(guides, key, 0).map(({ san, share }) => [san, share]));
+      expect(shares(first, second)).toEqual({ e5: 0.4, exd5: 0.1, Nc3: undefined });
+      const counting = guide('counting', [counted('Nd2', 3)]);
+      expect(shares(first, counting)).toMatchObject({ e5: 0.3, Nc3: 0.2, Nd2: expect.any(Number) });
+    });
   });
 
   describe('rare moves', () => {

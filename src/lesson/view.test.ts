@@ -108,7 +108,7 @@ describe('lessonView', () => {
       expect(view(unmet, { profile: NED })).toEqual(view(unmet));
     });
 
-    it("keeps what players at their level do beside their games: the guide's count, else the one asked for", () => {
+    it("keeps what players at their level do beside their games: the guide's count until lichess's are in", () => {
       const levels = (seen: LessonView) =>
         seen.candidates.map(({ san, theirGames, atLevel }) => [san, theirGames, atLevel?.share]);
       const alone = view(MAIN);
@@ -130,6 +130,46 @@ describe('lessonView', () => {
       expect(levels(filled)).toEqual(
         levels(guided).map(([san, games, share]) => [san, games, share ?? 0.05]),
       );
+
+      // It replaces the guide's own estimates, so every row's come from one source.
+      const key = keyAfter(...MAIN);
+      const few = { ...SAMPLE.positions[key], games: Array(5).fill(50) };
+      const thin = withMoves(
+        { ...SAMPLE, positions: { ...SAMPLE.positions, [key]: few } },
+        key,
+        (moves) => moves.map((move) => ({ ...move, estimate: Array(5).fill(0.3) })),
+      );
+      const thinly = { ...alone, guides: [thin] };
+      expect(levels(againstPerson(thinly, 1500, NED))).toEqual([
+        ['e5', 2, 0.3],
+        ['Nc3', 1, 0.3],
+        ['f3', 1, undefined],
+        ['exd5', 0, 0.3],
+        ['Nd2', 0, 0.3],
+      ]);
+      const estimated = againstPerson(thinly, 1500, NED, {
+        level: maia,
+      });
+      expect(levels(estimated)).toEqual([
+        ['e5', 2, 0.9],
+        ['Nc3', 1, 0],
+        ['f3', 1, 0.05],
+        ['exd5', 0, 0],
+        ['Nd2', 0, 0],
+      ]);
+
+      // lichess's counts replace the guide's, so every row's come from one source.
+      const counted: LiveShares = { ...maia, source: { from: 'lichess', band: 1400 } };
+      const asked = againstPerson(alone, 1500, NED, {
+        level: counted,
+      });
+      expect(levels(asked)).toEqual([
+        ['e5', 2, 0.9],
+        ['Nc3', 1, 0],
+        ['f3', 1, 0.05],
+        ['exd5', 0, 0],
+        ['Nd2', 0, 0],
+      ]);
 
       // Past the guide, the moves common at their level are listed too.
       const line = [...ADVANCE, 'a6'];

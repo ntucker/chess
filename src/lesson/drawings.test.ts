@@ -305,7 +305,7 @@ describe('lessonDrawings', () => {
   it('lights a mistake only a set-up counts in the danger tone, as its row is', () => {
     const view = sampleView(MAIN);
     const [{ move, to }] = view.candidates;
-    const step = { kind: 'reply', cost: 0.3, mates: false, best: false } as const;
+    const step = { kind: 'reply', among: [], cost: 0.3, mates: false, best: false } as const;
     const shown = guidance({
       picking: false,
       view,
