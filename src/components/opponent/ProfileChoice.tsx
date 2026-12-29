@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
 import { focusIn } from '@/components/focusIn';
-import { HeaderButton, iconToEdge } from '@/components/HeaderButton';
+import { buttonOverlap, HeaderButton } from '@/components/HeaderButton';
 import { InnerScroll } from '@/components/InnerScroll';
 import { Tip } from '@/components/Tip';
 import { GAME_SITES } from '@/game/origin';
@@ -22,7 +22,8 @@ import {
 import { getAccounts } from '@/resources/accounts';
 import { takeInProfile, usePerson } from '@/resources/profiles';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
-import { touchOverlap, touchTarget } from '@/theme/touch';
+import { lineHeightOf } from '@/theme/theme';
+import { touchTarget } from '@/theme/touch';
 import { listed } from '@/words';
 
 import { Followed } from './Followed';
@@ -191,17 +192,19 @@ export function ProfileChoice({ onHold }: Props) {
   );
 }
 
-/** The search's icon, and the height its button takes in the heading: the rest of a finger's room reaches past it. */
 const SEARCH_ICON = 18;
-const HEADING_HEIGHT = 28;
+/** The space between the heading, the people and what is known of the one chosen (the Stack's `gap="2"`). */
+const GAP = 8;
 
 const styles = StyleSheet.create({
   heading: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginVertical: touchOverlap(HEADING_HEIGHT),
-    marginRight: iconToEdge(SEARCH_ICON),
+    // Spaced by its text: its button reaches above that into the gap, and below it down to the people.
+    marginTop: buttonOverlap(lineHeightOf('caption')),
+    marginBottom: buttonOverlap(2 * GAP + lineHeightOf('caption')),
+    marginRight: buttonOverlap(SEARCH_ICON),
   },
   title: { flexShrink: 1, minWidth: 0 },
   button: { minWidth: touchTarget, minHeight: touchTarget },

@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { accountNames, ownNames } from '@/accounts/accounts';
 import { BrowserOnly } from '@/components/BrowserOnly';
 import { Eyebrow } from '@/components/Eyebrow';
-import { HeaderButton, iconToEdge } from '@/components/HeaderButton';
+import { buttonOverlap, HeaderButton } from '@/components/HeaderButton';
 import { PersonChip, PersonChips } from '@/components/opponent/PersonChips';
 import { ProfileGamesLine } from '@/components/opponent/ProfileGamesLine';
 import { ProfileSearch } from '@/components/opponent/ProfileSearch';
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    marginRight: iconToEdge(SEARCH_ICON),
+    marginRight: buttonOverlap(SEARCH_ICON),
   },
   // Reversed: side by side, the moves that cost them are on the left.
   lists: { flexDirection: 'row-reverse', flexWrap: 'wrap', columnGap: 48, rowGap: 32 },
