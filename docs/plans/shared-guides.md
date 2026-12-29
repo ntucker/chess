@@ -29,8 +29,7 @@ Nathaniel, 2026-12-28: one state for everything, with moves grouped by guide. Th
   recommend comes first, with no heading and their names as its caption. A move none recommends goes
   under the first guide that lists it. Guides that recommend a move come first, the one with the
   fewest rows leading, so every recommended move is in sight without scrolling; ties keep the
-  index's order. Each move is listed once. With one guide the list looks as it does now, and so it
-  does while an opening is being picked and no guide lists a second move, as at the start.
+  index's order. Each move is listed once. With one guide the list looks as it does now. So it does while an opening is being picked and no guide lists a move it doesn't recommend, and at the start, which goes on leaving such moves out (the Tennison's 1.Nf3).
 - **Opponent's turn.** One list, the most played first, since their replies are one set of shares.
   A reply only some of the guides answer names them.
 - **Notes** of every guide show, each under its guide's name where more than one speaks. While an
@@ -41,8 +40,7 @@ Nathaniel, 2026-12-28: one state for everything, with moves grouped by guide. Th
 - **Practice** accepts a move any guide at the position recommends, and goes on in the guides that
   have the position after it. Any other move leaves the line, even into another guide, and the card
   says both: "The Vienna Gambit plays 3.f4. This goes on in Bishop's System." The opponent may play
-  any reply that counts in at least one guide (`countedReplies` on that guide's own entry), steering
-  to line ends not passed as now.
+  any reply that counts in at least one guide (`countedReplies` on that guide's own entry), steering to line ends not passed as now. Against a chosen person, their own counts apply once, to the list grouped by move: a reply no guide has can still come, and one they never played shows 0%.
 - **Passed.** A clean run that reaches a guide's line end passes it, also where another guide goes on
   from there. A row is passed when every end below it is, in each guide that recommends the move, or
   on the opponent's turn answers it.
@@ -60,8 +58,7 @@ Nathaniel, 2026-12-28: one state for everything, with moves grouped by guide. Th
   line ends there and whether it is picking, for the shared positions, the picking ones and those
   `early` and `joins` list now. The guides at a ply are its entry, or without one, those at the ply
   before (`guidesAt`). It replaces `early`, `joins` and the stretches of `guidesOf`.
-- **One shared file per side**: for each of its 41 positions, every guide's entry exactly as in its
-  lesson, and the line ends below each of that guide's moves, so rows are marked and Practice steers
+- **One shared file per side**: for each of its 41 positions, and the one picking position that only one guide has moves at (1.d4 d5 2.Nf3 Nf6), every guide's entry exactly as in its lesson, and the line ends below each of that guide's moves, so rows are marked and Practice steers
   without loading the lesson. Merging happens on reading, in one place.
 - **Reading.** One lookup answers for a position with what each guide says of it: from the lesson
   where it is loaded, which also holds the learner's saved set-ups, else from the shared file. The
@@ -100,19 +97,17 @@ Rows read every guide's marks of the side.
 The lookup under today's screens, one guide shown as now, and what goes, gone. `LessonIndexContext`'s
 provider supplies the shared data too, so tests can give their own. Tests, each by every order the
 guides reach a shared or picking position in and by one they don't: same picking state and labels;
-1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng1 Nb8 5.Bf1 Nc6 6.Nf3 Ng8 7.Bc4 keeps its book label; the line ends
-where another guide goes on are still earned.
+1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.Ng1 Nb8 5.Bf1 Nc6 6.Nf3 Ng8 7.Bc4 keeps its book label; the line ends where another guide goes on are still earned, the Albin's at 1.d4 d5 2.Nf3 Nf6 too, where the opening is still being picked.
 
 ### Piece D: Moves grouped by guide
 
 The list, notes, review and Practice across guides, as in the mockup, with loading timed on Android.
 Tests: same rows, notes, marks and replies by any order; 1.Nf3 Nc6 2.e4 e5 3.Bc4 Bc5 lists the
-Italian; every line end is still reachable by a steered clean run; 3.Bc4 leaves the Vienna.
+Italian; a steered clean run still reaches every line end it does now; opening rows are passed by the same line ends as now, which count more than steering reaches (the Ruy Lopez's after 2…f6); 3.Bc4 leaves the Vienna.
 
 ### Piece E: Opportunities and transpositions
 
-The opportunity list takes those of every guide at the position, saved and found ones too, each
-set-up once, and rows say where another guide goes on.
+The opportunity list takes those of every guide at the position, saved and found ones too, each set-up once, and rows say where another guide goes on. Where two guides have the same set-up, the first in the index's order gives its numbers, note and guide, whichever loaded first: the Queen's Gambit and the Blackmar-Diemer both have "Bishop sacrifice on f7", with different numbers.
 
 ## Limits
 
