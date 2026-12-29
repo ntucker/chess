@@ -140,7 +140,7 @@ export function listProps({
     stepRows,
     trapsBy: learner === lesson.side ? undefined : lesson.side,
     person,
-    // An opened guide's replies show their shares in every kind of list.
+    // A trap's replies can show their guide's shares in every kind of list (`rowShares`).
     shareTip: shareSource(lesson, opponent),
     theirs: view.theirs,
     marks,

@@ -68,7 +68,7 @@ export interface ShownGuideList {
   readonly list: GuideList;
   /** What the mark on the move played says, where that isn't "Played in the game" (`CandidateList`). */
   readonly playedTip?: string;
-  /** The shares asked for where `list`'s rows lack them, which every row then shows (`rowShares`). */
+  /** The shares asked for (`asksShares`), which every row then shows (`rowShares`). */
   readonly live?: LiveShares;
   /** Whether `list` shows its rare rows (`Guidance.rare`). */
   readonly rareShown: boolean;
