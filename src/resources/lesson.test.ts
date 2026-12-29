@@ -47,17 +47,18 @@ function playedBefore(lesson: Lesson): Map<string, Set<string>> {
 /** The line ends a clean run of `lesson` reaches past a move at one of `picking` that its index entry lacks. */
 function unindexedEnds(lesson: Lesson, picking: ReadonlySet<PositionKey>): string[] {
   const { lines, guide } = LESSON_INDEX[lesson.id as LessonId];
+  const pickingLines = lines.map((line) => ({ ...line, keys: lineKeys(line.moves) }));
   const pastLines = (key: PositionKey, uci: Uci) =>
-    lines
-      .filter(({ moves }) => lineKeys(moves).some((at, i) => at === key && moves[i] === uci))
+    pickingLines
+      .filter(({ moves, keys }) => moves.some((move, i) => move === uci && keys[i] === key))
       .flatMap(({ lineEnds }) => lineEnds);
   // A line can end before it picks a lesson, like the Albin's at 1.d4 d5 2.Nf3 Nf6.
-  const whilePicking = [...picking].map(positionHash).filter((hash) => guide.ends.includes(hash));
+  const pickingEnds = [...picking].map(positionHash).filter((hash) => guide.ends.includes(hash));
   return [...picking].flatMap((key) => {
     const learner = keyTurn(key) === lesson.side;
     const moves = lesson.positions[key]?.moves.filter((move) => inCleanRun(move, learner)) ?? [];
     return moves.flatMap(({ uci }) => {
-      const indexed = [...pastLines(key, uci), ...whilePicking];
+      const indexed = [...pastLines(key, uci), ...pickingEnds];
       return cleanEndHashes(lesson, keyPast(key, uci))
         .filter((end) => !indexed.includes(end))
         .map((end) => `${lesson.id} ${key} ${uci}: ${end}`);

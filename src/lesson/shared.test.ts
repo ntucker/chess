@@ -108,7 +108,7 @@ describe('sharedGuides', () => {
     });
   });
 
-  it('gives no line ends past a move a clean run plays but goes on from to none', () => {
+  it('has an empty list of line ends past a clean-run move that no book move follows', () => {
     // The opponent may play the Bishop's 3...Nf6, but its 4.O-O is no book move.
     expect(shared.bishop.past[met]).toEqual({
       [uci(...MET, 'Nf6')]: { variation: 'bishop', lineEnds: [] },
