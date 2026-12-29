@@ -65,8 +65,8 @@ describe('a line end reached another way', () => {
   });
 
   it('earns its seen mark in Explore', () => {
-    expect(earnedMarks('slav', view.place, { mode: 'explore' }, [])).toEqual([
-      { lesson: 'slav', mark: 'seen' },
+    expect(earnedMarks('slav', view, { mode: 'explore' }, [])).toEqual([
+      { lesson: 'slav', key: view.key, mark: 'seen' },
     ]);
   });
 });

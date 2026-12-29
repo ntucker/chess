@@ -276,6 +276,25 @@ export function endedAt(guides: GameGuides, line: readonly Uci[], ply: number): 
   });
 }
 
+/** A line of a guide that the game played to its end (`endedAt`), and the position it ends at. */
+export interface PlayedEnd {
+  readonly lesson: string;
+  readonly key: PositionKey;
+}
+
+/** The lines that the moves of `line` after the first `from`, up to `to`, played to their end. */
+export const endsPlayed = (
+  guides: GameGuides,
+  line: readonly Uci[],
+  from: number,
+  to: number,
+): readonly PlayedEnd[] =>
+  guides.path.steps
+    .slice(0, to + 1)
+    .flatMap(({ key }, ply) =>
+      ply > from ? endedAt(guides, line, ply).map((lesson) => ({ lesson, key })) : [],
+    );
+
 /**
  * Whether a line of the guide `id` ends at `key`, where the table has one of each of `ends`. Its
  * lesson says so itself, as a set-up of the learner's own may end its line there or carry it on.
@@ -333,11 +352,11 @@ export function leftGuidesAt(
     .filter(({ ucis }) => ucis.length);
   if (!plays.length || plays.some(({ id }) => steps[ply].guides.includes(id))) return undefined;
   // After any reply, listed or not, so that the answer stays the same once the opponent has played one.
-  const played = plays.flatMap(({ ucis }) => ucis);
+  const recommendedUcis = plays.flatMap(({ ucis }) => ucis);
   const held = nextPositions(steps[ply].key).some((key) =>
     guidesAfter(guides, ply, key).some((guide) => {
       const { moves } = nextMoves(guide, key);
-      return played.some((uci) => moves.has(uci));
+      return recommendedUcis.some((uci) => moves.has(uci));
     }),
   );
   const titles = (alike: typeof plays) => alike.map(({ title }) => title);

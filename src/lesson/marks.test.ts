@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { type MarkedPositions, positionHash } from '@/progress/progress';
 
 import type { LinePlace } from './cleanRun';
+import type { PlayedEnd } from './guides';
 import type { Lesson, LessonMove, PositionKey } from './lesson';
 import {
   keyAfter,
@@ -70,26 +71,31 @@ function marksAfter(lessonProgress: MarkedPositions, lesson: Lesson, ...sans: st
 const practice = (clean: boolean) => ({ mode: 'practice', clean, line: [] }) as const;
 
 describe('earnedMarks', () => {
-  const marks = (mark: string, ...lessons: string[]) => lessons.map((lesson) => ({ lesson, mark }));
+  const key = at('e4', 'e5');
+  const board = (place: LinePlace) => ({ place, key });
+  const kieseritzky = { lesson: 'boden-kieseritzky', key: at('e4') };
+  const italian = { lesson: 'italian', key };
 
   it('marks any position of the guide Explore shows as seen, in that lesson alone', () => {
     const explored = (place: LinePlace) =>
-      earnedMarks('italian', place, { mode: 'explore' }, ['boden-kieseritzky']);
-    expect(explored('inside')).toEqual(marks('seen', 'italian'));
-    expect(explored('end')).toEqual(marks('seen', 'italian'));
+      earnedMarks('italian', board(place), { mode: 'explore' }, [kieseritzky]);
+    expect(explored('inside')).toEqual([{ ...italian, mark: 'seen' }]);
+    expect(explored('end')).toEqual([{ ...italian, mark: 'seen' }]);
     expect(explored('beyond')).toEqual([]);
   });
 
-  it('passes each guide whose line a clean Practice run played to its end, and nothing else', () => {
-    const ended = ['boden-kieseritzky', 'italian'];
+  it('passes each line a clean Practice run played to its end, where it ends, and nothing else', () => {
+    const passed = (place: LinePlace, run: boolean, ...ended: PlayedEnd[]) =>
+      earnedMarks('italian', board(place), practice(run), ended);
     // The lesson shown goes on from the other's end, or is one of those that end.
-    expect(earnedMarks('italian', 'inside', practice(true), ended.slice(0, 1))).toEqual(
-      marks('passed', 'boden-kieseritzky'),
-    );
-    expect(earnedMarks('italian', 'end', practice(true), ended)).toEqual(marks('passed', ...ended));
-    expect(earnedMarks('italian', 'end', practice(false), ended)).toEqual([]);
+    expect(passed('inside', true, kieseritzky)).toEqual([{ ...kieseritzky, mark: 'passed' }]);
+    expect(passed('end', true, kieseritzky, italian)).toEqual([
+      { ...kieseritzky, mark: 'passed' },
+      { ...italian, mark: 'passed' },
+    ]);
+    expect(passed('end', false, kieseritzky, italian)).toEqual([]);
     // Its line ends there, but the move that led there isn't its own.
-    expect(earnedMarks('italian', 'end', practice(true), [])).toEqual([]);
+    expect(passed('end', true)).toEqual([]);
   });
 });
 

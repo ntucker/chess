@@ -20,7 +20,7 @@ import {
 } from '@/progress/progress';
 
 import { countedReplies, inCleanRun, walkClean } from './cleanRun';
-import { type GuideSource, isLesson } from './guides';
+import { type GuideSource, isLesson, type PlayedEnd } from './guides';
 import { type BoardEnds, walkTraps, type WalkTraps } from './guideWalk';
 import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
 import { type LessonIndex, linesThrough, sideLessons } from './openings';
@@ -40,20 +40,20 @@ export const sideMarks = (saved: SavedProgress, index: LessonIndex, side: Color)
   marksOf(saved, sideLessons(index, side));
 
 /**
- * The marks the board's position earns now, each with the lesson it is saved
- * under. Explore earns a seen one in lesson `id` wherever its guide has the
- * position. A clean Practice run earns a passed one in each lesson whose line the
- * last move played to its end (`ended`), whether or not that is `id`: a move
- * its guide doesn't have there passes nothing, though the line ends there.
+ * The marks earned with the board at `key`, each with its position and the
+ * lesson it is saved under. Explore earns a seen one there in lesson `id`
+ * wherever its guide has the position. A clean Practice run earns a passed one
+ * for each line it played to its end (`ended`), lesson `id`'s or not: a move a
+ * guide doesn't have passes nothing in it, though a line of it ends there.
  */
 export function earnedMarks(
   id: string,
-  place: LessonView['place'],
+  { place, key }: Pick<LessonView, 'place' | 'key'>,
   mode: ModeState,
-  ended: readonly string[],
-): readonly { readonly lesson: string; readonly mark: Mark }[] {
-  if (mode.mode === 'explore') return place === 'beyond' ? [] : [{ lesson: id, mark: 'seen' }];
-  return mode.clean ? ended.map((lesson) => ({ lesson, mark: 'passed' })) : [];
+  ended: readonly PlayedEnd[],
+): readonly (PlayedEnd & { readonly mark: Mark })[] {
+  if (mode.mode === 'explore') return place === 'beyond' ? [] : [{ lesson: id, key, mark: 'seen' }];
+  return mode.clean ? ended.map((end) => ({ ...end, mark: 'passed' })) : [];
 }
 
 /**

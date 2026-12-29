@@ -3,11 +3,14 @@ import { act, type ReactElement, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { gameReducer, startGame } from '@/game/game';
-import { LessonIndexContext } from '@/resources/lesson';
+import { playedGuides, type SavedSetup } from '@/opportunity/saved';
+import { LESSON_INDEX, LessonIndexContext } from '@/resources/lesson';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 
-import type { Lesson as LessonFile } from './lesson';
-import { keyAfter, SAMPLE, uciLine } from './lesson.fixture';
+import { type GameGuides, gameGuides } from './guides';
+import type { Lesson as LessonFile, Uci } from './lesson';
+import { keyAfter, readShippedLesson, readShippedShared, SAMPLE, uciLine } from './lesson.fixture';
+import { guidePath } from './openings';
 import { FIXTURE_INDEX, FIXTURE_LESSONS } from './openings.fixture';
 import { HOLD_MS } from './peek';
 import type { ModeState } from './practice';
@@ -55,16 +58,21 @@ function Lesson({
   pending = false,
   playedThrough = false,
   of = SAMPLE,
+  through,
 }: {
   readonly start: readonly string[];
   readonly pending?: boolean;
   readonly playedThrough?: boolean;
   readonly of?: LessonFile;
+  /** The guides a game of these moves goes through: `of`'s alone without it. */
+  readonly through?: (moves: readonly Uci[]) => GameGuides;
 }) {
   const screen = useReducer(screenReducer, initialScreen);
-  const shown = useLesson(of, useReducer(gameReducer, start, startGame), screen, {
+  const store = useReducer(gameReducer, start, startGame);
+  const shown = useLesson(of, store, screen, {
     pending,
     playedThrough,
+    guides: through?.(store[0].moves),
   });
   renders.push({ ...shown, modeState: screen[0].mode });
   return null;
@@ -340,5 +348,49 @@ describe('useLesson progress', () => {
   it('marks nothing at the start, whose rows are every lesson', async () => {
     await exploreAfter();
     expect(saved()).toEqual([]);
+  });
+
+  it("passes a line of the learner's own once its guide loads, the opponent having replied or not", async () => {
+    const line = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6'];
+    // Saved in the Boden-Kieseritzky, which has this position by 2...Nf6 3.Bc4 Nc6.
+    const setup: SavedSetup = {
+      line: uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'Ng5'),
+      source: { from: 'maia', rating: 1500 },
+      reach: 0.4,
+      trapped: 0.1,
+      gain: 0.3,
+      lines: [{ uci: 'f6e4', share: 0.1, cost: 0.3, answer: 'c4f7' }],
+      measured: false,
+    };
+    const italian = readShippedLesson('italian');
+    const kieseritzky = readShippedLesson('boden-kieseritzky');
+    const shared = readShippedShared('white');
+    const show = (...loaded: LessonFile[]) =>
+      act(async () =>
+        root!.render(
+          <LessonIndexContext value={LESSON_INDEX}>
+            <Lesson
+              start={uciLine(...line)}
+              of={italian}
+              through={(moves) => {
+                const path = guidePath(LESSON_INDEX, 'white', moves);
+                const guides = gameGuides(LESSON_INDEX, path, [italian, ...loaded], shared);
+                return playedGuides(guides, (id) => (id === kieseritzky.id ? [setup] : []));
+              }}
+            />
+          </LessonIndexContext>,
+        ),
+      );
+    root = createRoot();
+    await show();
+    await act(async () => lesson().chooseMode('practice'));
+    mockFetch.mockClear();
+    await act(async () => lesson().board.onMove('f3', 'g5'));
+    await act(async () => lesson().board.onMove('d7', 'd5'));
+    expect(clean()).toBe(true);
+    expect(saved()).toEqual([]);
+    await show(kieseritzky);
+    expect(lesson().game.ply).toBe(8);
+    expect(saved()).toEqual([['passed', keyAfter(...line, 'Ng5')]]);
   });
 });

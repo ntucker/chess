@@ -528,7 +528,7 @@ describe('playedGuides', () => {
     expect(throughWith(saved, ids, end).ended).toEqual(ids);
   });
 
-  it('tells whether a saved set-up carries a line on before its guide has loaded', () => {
+  it('tells whether a saved set-up carries a line on, alike before and after its guide loads', () => {
     // 2...Nf6 ends the Albin's, which loads after the Anti-London's, in which the game goes on.
     const sans = ['d4', 'd5', 'Nf3', 'Nf6'];
     const line = uciLine(...sans);
@@ -538,6 +538,12 @@ describe('playedGuides', () => {
       lines: [{ uci: 'g1f3', share: 0.05, cost: 0.3, answer: 'g8f6' }],
     };
     const inAnotherLine = { ...past, line: uciLine('d4', 'd5', 'c4', 'e5', 'dxe5', 'd4') };
+    // Its own mistake alone goes on there, a trap past the end.
+    const atTheEnd = {
+      ...past,
+      line,
+      lines: [{ ...past.lines[0], uci: 'f3g1', answer: 'f6g8' }],
+    };
     const unanswered = { ...past, lines: [{ ...past.lines[0], answer: undefined }] };
     const ended = (saved: readonly SavedSetup[], ...loaded: string[]) => {
       const guides = gameGuides(
@@ -553,6 +559,7 @@ describe('playedGuides', () => {
       expect(ended([], ...loaded)).toBe(true);
       expect(ended([past], ...loaded)).toBe(false);
       expect(ended([inAnotherLine], ...loaded)).toBe(true);
+      expect(ended([atTheEnd], ...loaded)).toBe(true);
       expect(ended([unanswered], ...loaded)).toBe(true);
     }
   });
