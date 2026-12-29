@@ -422,7 +422,7 @@ function useGuideList({
             steps,
             stepRows,
             book: bookMovesAt(guides, at),
-            person: profile?.name,
+            person: profile,
           })
         : undefined,
     [

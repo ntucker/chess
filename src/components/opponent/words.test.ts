@@ -19,7 +19,7 @@ describe('describePerson', () => {
     expect(lead({ ...ned, complete: true })).toMatch(/^Past their games, [a-z]/);
     const theirs = { ...ned, games: [game('black', 'e4', 'c5')] };
     expect(lead(theirs)).toMatch(/^Their moves, then [a-z]/);
-    // With no game at the pace chosen, none is to come either.
+    // Nor where none of the games here is at the pace chosen.
     const atRapid = describePerson(
       playedPerson(theirs, 'rapid'),
       'black',
@@ -45,12 +45,14 @@ describe('describePerson', () => {
   });
 });
 
+const STAFFORD = readShippedLesson('stafford');
+
 describe('noneCounted', () => {
   const games = ['Be2', 'Bg5'].map((san) => game('white', ...BC5, san));
   const ned = { ...newProfile({ site: 'lichess', name: 'Ned' }), games };
-  const lesson = personLesson(readShippedLesson('stafford'), games);
+  const lesson = personLesson(STAFFORD, games);
   const said = (...sans: string[]) =>
-    noneCounted(ned, lesson, uciLine(...sans), 'Lichess players rated 1400–1599');
+    noneCounted(playedPerson(ned), lesson, uciLine(...sans), 'Lichess players rated 1400–1599');
 
   it("names the move that leaves a person's games, or says they have none here", () => {
     expect(said(...BC5)).toBeUndefined();
@@ -59,21 +61,30 @@ describe('noneCounted', () => {
     );
     // The learner's own move left them.
     expect(said('e4', 'e5', 'Nf3', 'd6')).toMatch(/^None of Ned's games gets here\. These count/);
-    const atBlitz = noneCounted(
-      playedPerson(ned, 'blitz'),
-      lesson,
-      uciLine('e4', 'e5', 'Nf3', 'd6'),
+    const atBlitz = (...sans: string[]) =>
+      noneCounted(playedPerson(ned, 'blitz'), lesson, uciLine(...sans), undefined);
+    expect(atBlitz('e4', 'e5', 'Bc4')).toBe('Ned plays 2.Bc4 in none of their 2 blitz games.');
+    expect(atBlitz('e4', 'e5', 'Nf3', 'd6')).toBe("None of Ned's blitz games gets here.");
+    // Also with no game at the pace, but not before any loads.
+    const atRapid = (all: typeof games) =>
+      noneCounted(
+        playedPerson({ ...ned, games: all }, 'rapid'),
+        personLesson(STAFFORD, []),
+        [],
+        undefined,
+      );
+    expect([atRapid(games), atRapid([])]).toEqual([
+      "None of Ned's rapid games gets here.",
       undefined,
-    );
-    expect(atBlitz).toBe("None of Ned's blitz games gets here.");
+    ]);
   });
 
   it('says nothing of a move they play that the lesson leaves out', () => {
     const bishop = ['e4', 'e5', 'Bc4', 'Nf6'];
     const played = [...games, ...['Nc3', 'Qe2'].map((san) => game('white', ...bishop, san))];
-    const stafford = personLesson(readShippedLesson('stafford'), played);
+    const stafford = personLesson(STAFFORD, played);
     const after = (...sans: string[]) =>
-      noneCounted({ ...ned, games: played }, stafford, uciLine(...sans), undefined);
+      noneCounted(playedPerson({ ...ned, games: played }), stafford, uciLine(...sans), undefined);
     expect(after('e4', 'e5', 'Bc4')).toBeUndefined();
     // A later move they never play still leaves them.
     expect(after(...bishop, 'd3')).toBe('Ned plays 3.d3 in none of their 2 games.');

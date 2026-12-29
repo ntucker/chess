@@ -54,5 +54,7 @@ describe('gameCountText', () => {
       'their one game',
       'none of their one game',
     ]);
+    expect(gameCountText({ games: 1, of: 1 }, 'rapid game')).toBe('their one rapid game');
+    expect(gameCountText({ games: 0, of: 9 }, 'rapid game')).toBe('none of their 9 rapid games');
   });
 });

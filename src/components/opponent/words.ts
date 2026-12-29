@@ -5,7 +5,7 @@ import { gameCountText } from '@/lesson/share';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import { pastTheirGames } from '@/profile/opponent';
-import { gameNoun, type PersonGames, type PlayedPerson } from '@/profile/person';
+import { gameNoun, type PlayedPerson } from '@/profile/person';
 import { profileKey } from '@/profile/profile';
 
 /** What the opponent's strength is for with a person chosen: they play their own moves first. */
@@ -53,7 +53,7 @@ export function describePerson(
  * (`personAhead`).
  */
 export function noneCounted(
-  person: PersonGames,
+  person: PlayedPerson,
   lesson: Lesson,
   line: readonly Uci[],
   players: string | undefined,
@@ -67,9 +67,10 @@ export function noneCounted(
   // The last of their turns the line shares with their games, as it can leave them, come back and leave again.
   const last = theirs.slice(0, -1).findLastIndex((played) => played.length > 0);
   const leaves = last !== -1 && !theirs.at(-1)!.length && !gamesOf(theirs[last], line[last]);
-  if (!leaves && !(person.games.length && pastTheirGames(person, side, line))) return undefined;
+  if (!leaves && !(person.whole.games.length && pastTheirGames(person, side, line)))
+    return undefined;
   const why = leaves
-    ? `${person.name} plays ${numberedMove(lineSans(line)[last], last + 1)} in ${gameCountText({ games: 0, of: gamesIn(theirs[last]) })}.`
+    ? `${person.name} plays ${numberedMove(lineSans(line)[last], last + 1)} in ${gameCountText({ games: 0, of: gamesIn(theirs[last]) }, gameNoun(person))}.`
     : `None of ${person.name}'s ${gameNoun(person)}s gets here.`;
   return players ? `${why} These count ${players}.` : why;
 }

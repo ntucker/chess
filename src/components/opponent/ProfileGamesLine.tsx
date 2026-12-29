@@ -189,7 +189,7 @@ function gamesTip({ games: all, complete }: ProfileGames, speed: Speed | undefin
  * less, the buttons go under it. On most phones the panel has just this much beside them.
  */
 const ACCOUNT_WIDTH = 160;
-/** The buttons beside the accounts, and the least width of each: a finger's target takes more where there is some. */
+/** How many buttons are beside the accounts, and the least width of each: a finger's target takes more where there is some. */
 const ACTIONS = 4;
 const ACTION_WIDTH = 36;
 

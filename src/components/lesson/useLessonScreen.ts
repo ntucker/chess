@@ -71,7 +71,7 @@ import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { describePerson, noneCounted } from '@/components/opponent/words';
 import { personLesson } from '@/profile/lesson';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
-import type { PersonChoice, PersonGames } from '@/profile/person';
+import type { NamedPerson, PersonChoice, PersonGames } from '@/profile/person';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/resources/lesson';
@@ -412,7 +412,7 @@ export function useLessonScreen({
     opponent,
     view,
     book: bookHere,
-    person: person?.name,
+    person,
     marks,
   });
   // A pick's wait shows on its row, so the headline and the list stay put; a
@@ -579,7 +579,7 @@ export function useLessonScreen({
           line: shownLine,
           progress,
           players,
-          person: person?.name,
+          person,
           unmet: person && noneCounted(person, counted, shownLine, players),
           // A history entry of its own, so Back returns to the game as left
           // (`useOpeningsGame`). A row's line replaces the game, an imported
@@ -590,7 +590,7 @@ export function useLessonScreen({
             place && {
               bookmark: openedSetup.bookmark,
               measure: openedSetup.measure,
-              person: guidePerson(person?.name, openedSetup.source),
+              person: guidePerson(person, openedSetup.source),
               source: openedSetup.source,
               onBack: closeOpportunity,
               ...(shown === 'all'
@@ -729,8 +729,8 @@ function useLessonFinder({
  * for one saved or found, whoever is played against now; `chosen`, the one
  * played against, for a lesson's own, which `personLesson` counts by them.
  */
-const guidePerson = (chosen: string | undefined, source: ReplySource | undefined) =>
-  !source ? chosen : source.from === 'person' ? source.name : undefined;
+const guidePerson = (chosen: NamedPerson | undefined, source: ReplySource | undefined) =>
+  !source ? chosen : source.from === 'person' ? source : undefined;
 
 /**
  * What a cue's headline names that stays while the board is at it: the
@@ -756,6 +756,7 @@ function useCueFacts(
         person && theirs.length
           ? {
               name: person.name,
+              speed: person.speed,
               games: gamesOf(theirs, mistake),
               of: gamesIn(theirs),
             }

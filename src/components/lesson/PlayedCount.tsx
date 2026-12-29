@@ -21,19 +21,19 @@ export const countText = ({ games, of }: GameCount, compact: boolean) =>
 export const PLAYED_ONCE = {
   // Short, since the count beside it says "1 of 9" and a phone's row is narrow.
   text: 'May not repeat it',
-  tip: 'Played in only one of their games, so next time they may play something else',
+  tip: 'Played in only one of the games counted, so next time they may play something else',
   /** Of a chance whose every trap rests on such a move (`Trapped.once`). */
   chanceTip:
-    'Each trap behind it rests on a move they played in only one of their games, so next time they may play something else',
+    'Each trap behind it rests on a move they played in only one of the games counted, so next time they may play something else',
 } as const;
 
 /** Why an opportunity is in doubt, as its mark says. */
 export const DOUBT_TIPS: Readonly<Record<Doubt, string>> = {
   restsOnce:
-    'Rests on a move they played in only one of their games, so next time they may play something else',
+    'Rests on a move they played in only one of the games counted, so next time they may play something else',
   playedOnce: PLAYED_ONCE.tip,
   passedOnce:
-    'They played something else in their only game from there, so next time they may play into this',
+    'They played something else in the only game counted from there, so next time they may play into this',
 };
 
 /** `text`, read aloud with what a move played once means. */

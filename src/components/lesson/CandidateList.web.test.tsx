@@ -1019,7 +1019,7 @@ describe('CandidateList', () => {
       const marks = (opens: TrapOdds) =>
         opened(opens)
           .join(' ')
-          .match(/only one of their games/g)?.length ?? 0;
+          .match(/only one of the games counted/g)?.length ?? 0;
       const one = { ...A, once: true } as const;
       const option = { ...BC5, traps: [one, { ...B, once: true }] } as const;
       // The row's own mark covers all it opens to.

@@ -5,6 +5,7 @@ import { finePercent, fineShare, shareText } from '@/analysis/quality';
 import { type Color, colorName, opposite } from '@/game/replay';
 import type { MeterValues } from '@/lesson/opportunities';
 import { gameCountText, personCount } from '@/lesson/share';
+import { gameNoun, type NamedPerson } from '@/profile/person';
 import type { TrapBranch } from '@/lesson/trapOdds';
 import { fonts } from '@/theme/theme';
 
@@ -35,12 +36,12 @@ export const TRAPPED_ICON = 'fish-outline';
  * against, before other players'. Example: "Traps them, with ...Bc5", "Traps
  * White, with ...Bc5".
  */
-export function trapWords(by?: Color, person?: string) {
+export function trapWords(by?: Color, person?: NamedPerson) {
   const side = by && colorName(by);
   const rival = by ? colorName(opposite(by)) : 'the opponent';
   const players = 'players at the chosen level';
   const follows = person
-    ? `${person} plays the moves that follow or, where ${person} has no game from there, ${players} do`
+    ? `${person.name} plays the moves that follow or, where ${person.name} has no ${gameNoun(person)} from there, ${players} do`
     : `${players} play ${rival}'s moves that follow`;
   return {
     /** The caption of a move after which the next sets the trap `name`. */

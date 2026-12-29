@@ -48,5 +48,6 @@ export function PersonAction({
   );
 }
 
+/** Each takes as much of the row as the next. */
 const SHARE = { flex: 1 } as const;
 const BUTTON = { width: '100%', minHeight: touchTarget } as const;

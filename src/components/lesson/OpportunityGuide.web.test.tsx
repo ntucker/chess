@@ -149,7 +149,7 @@ describe('OpportunityGuide (plan, piece 7)', () => {
   it('says whose replies its percentages are, where the person played against has no game', () => {
     const tips = (props: Partial<Props>) => {
       let html = '';
-      render({ person: 'Ned', ...props }, (host) => void (html = host.innerHTML));
+      render({ person: { name: 'Ned' }, ...props }, (host) => void (html = host.innerHTML));
       return html;
     };
     expect(tips({})).toContain('of other players');
@@ -473,7 +473,7 @@ describe('OpportunityGuide, in Practice (plan, piece 9)', () => {
   });
 
   it('marks and says that its meters rest on a single game', () => {
-    const doubt = 'Rests on a move they played in only one of their games';
+    const doubt = 'Rests on a move they played in only one of the games counted';
     const header = (props: Partial<Props>) => {
       let said = '';
       render({ meters: METERS, ...props }, (host) => {

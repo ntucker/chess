@@ -7,8 +7,8 @@ import { lineKeys } from '@/lesson/select';
 
 import type { Guess } from './habits';
 import { playedAt } from './moves';
-import { choiceKey, type PersonGames } from './person';
-import { type ProfileId, profileKey } from './profile';
+import { choiceKey, type PersonChoice, type PersonGames } from './person';
+import { profileKey } from './profile';
 
 /** A move of theirs, with the position it leads to. */
 interface TheirReply {
@@ -83,13 +83,13 @@ export function pastTheirGames({ games }: PersonGames, side: Color, line: readon
  * would likely play: the likeliest of the moves met least so far. Example: they answer 1.e4 with
  * 1...c5 in 8 games and 1...e5 in 2. The first run meets 1...c5, the second
  * 1...e5, the third 1...c5 again. It remembers while the caller keeps it, each
- * person's moves apart; the same `line` array asked again (a retry) gives the
- * same move, while it is still among theirs.
+ * person's moves apart, and those at each pace; the same `line` array asked
+ * again (a retry) gives the same move, while it is still among theirs.
  */
-export function leastMet(): (person: ProfileId) => PickReply {
+export function leastMet(): (person: PersonChoice) => PickReply {
   const picks = new Map<string, PickReply>();
   return (person) => {
-    const key = profileKey(person);
+    const key = choiceKey(person);
     const pick = picks.get(key) ?? leastMetOf();
     picks.set(key, pick);
     return pick;

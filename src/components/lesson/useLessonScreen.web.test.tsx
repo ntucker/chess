@@ -890,7 +890,7 @@ describe('useLessonScreen', () => {
     it('names whose replies its guide lists: who it was saved against, not who is played now', async () => {
       const named = async (source: ReplySource) => {
         await open({ ...SEED, source, measured: true });
-        return shown().opportunities!.opened!.person;
+        return shown().opportunities!.opened!.person?.name;
       };
       expect(await named(NED)).toBe('Ned');
       playAgainst(newProfile({ site: 'lichess', name: 'Ann' }));
@@ -901,7 +901,7 @@ describe('useLessonScreen', () => {
       await mount(
         <Screen picked={GUIDED} start={uciLine(...BC5)} opportunity={keyAfter(...BC5)} />,
       );
-      expect(shown().opportunities!.opened!.person).toBe('Ann');
+      expect(shown().opportunities!.opened!.person?.name).toBe('Ann');
     });
 
     it('asks no measure once measured', async () => {

@@ -546,7 +546,7 @@ describe('useReview', () => {
     const listed = async (learner: 'white' | 'black') => {
       await render(true, moves, { lesson, opensAt: moves.length, learner, practice: false });
       const { owner, person } = reviews.at(-1)!.guideList!.list;
-      return { owner, person };
+      return { owner, person: person?.name };
     };
     // `person`: whose games the traps' chances count.
     expect(await listed('black')).toEqual({ owner: 'Ned', person: 'Ned' });

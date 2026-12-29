@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { SPEED_ICON } from '@/components/speedIcon';
+import { oneOf } from '@/context/storage';
 import type { Speed } from '@/import/game';
 import { gameNoun, gamesAt } from '@/profile/person';
 import { PROFILE_SPEEDS } from '@/profile/profile';
@@ -82,7 +83,7 @@ export function SpeedChoice({
                 dispatch({
                   type: 'speedChosen',
                   id: person,
-                  speed: PROFILE_SPEEDS.find((speed) => speed === value),
+                  speed: oneOf(PROFILE_SPEEDS, value),
                 })
               }
             >

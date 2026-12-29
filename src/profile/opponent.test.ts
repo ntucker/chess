@@ -4,6 +4,7 @@ import type { GameOpponent } from '@/game/game';
 import { keyAfter, uciLine } from '@/lesson/lesson.fixture';
 
 import { playedAt } from './moves';
+import type { PersonGames } from './person';
 import { leastMet, pastTheirGames, profileOpponent } from './opponent';
 import type { ProfileGame } from './profile';
 import { game, profileOf } from './profile.fixture';
@@ -158,11 +159,13 @@ describe('profileOpponent', () => {
     const pickFor = leastMet();
     const ned = profileOf(game('black', 'e4', 'c5'));
     const anna = { ...profileOf(game('black', 'e4', 'e5')), name: 'anna' };
-    const run = (person: typeof ned) =>
+    const run = (person: PersonGames) =>
       profileOpponent(person, none, engine(), pickFor(person)).reply(E4);
     expect(await run(ned)).toBe('c7c5');
     expect(await run(anna)).toBe('e7e5');
     expect(await run(ned)).toBe('c7c5');
+    // The same person at one pace starts over, from their most played move there.
+    expect(await run({ ...ned, speed: 'blitz' })).toBe('c7c5');
   });
 });
 

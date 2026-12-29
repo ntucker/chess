@@ -12,6 +12,8 @@ import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
 import type { TrapStep } from './opportunityGuide';
 import { type Candidate, type LevelShare, liveShare } from './select';
+import { gameNoun } from '@/profile/person';
+
 import { type CountedShare, gameCountText, theirGamesText } from './share';
 import type { TheirGames } from './view';
 
@@ -82,15 +84,16 @@ export function rowShares({
 /** Each of `rows` with the games `theirs` have of its move: all they played are candidates, so any other row has none. */
 function theirShares(
   rows: readonly Candidate[],
-  { name, games: ofGames, rated, level }: TheirGames,
+  { name, speed, games: ofGames, rated, level }: TheirGames,
 ) {
+  const noun = gameNoun({ speed });
   const shown = rows.map((candidate) => {
     // A row they are counted in holds their share, so its level's is only `atLevel`.
     const [share, atLevel] =
       candidate.theirGames === undefined
         ? [0, liveShare(candidate.move.uci, level)]
         : [candidate.share, candidate.atLevel];
-    const played = gameCountText({ games: candidate.theirGames ?? 0, of: ofGames });
+    const played = gameCountText({ games: candidate.theirGames ?? 0, of: ofGames }, noun);
     return {
       candidate,
       share,
@@ -101,7 +104,7 @@ function theirShares(
   });
   return {
     rows: shown,
-    headingTip: `How often ${name} played each move, in ${theirGamesText(ofGames)} from here. The ticks: how often players at their level do.`,
+    headingTip: `How often ${name} played each move, in ${theirGamesText(ofGames, noun)} from here. The ticks: how often players at their level do.`,
   };
 }
 

@@ -31,6 +31,9 @@ export interface PersonChoice extends PersonId {
   readonly speed?: Speed;
 }
 
+/** What texts call a person, and the games of theirs that count (`gameNoun`). */
+export type NamedPerson = Pick<PersonChoice, 'name' | 'speed'>;
+
 /** The games of a person that count, from every account of theirs. An account's own (`ProfileGames`) are a person's with one. */
 export interface PersonGames extends PersonChoice {
   /** Newest first. */
