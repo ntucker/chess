@@ -9,7 +9,7 @@ import { lessonHref, variationHref } from '@/lesson/openings';
 import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
 import type { SavedSetup } from '@/opportunity/saved';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { opportunityHref, opportunityName, playOnHref } from '@/review/address';
+import { exploreHref, opportunityHref, opportunityName, playOnHref } from '@/review/address';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 
 import {
@@ -96,6 +96,14 @@ const open = (url: string) =>
     url,
   );
 const { moves, play } = gameSteps(() => latest.store);
+/** The game after a reload: the page opened afresh at the address it shows. */
+const reloaded = async () => {
+  const params = Object.entries(shown.params).filter(
+    (param): param is [string, string] => param[0] !== 'id' && typeof param[1] === 'string',
+  );
+  await open(`${shown.path}?${new URLSearchParams(params)}`);
+  return latest.store[0];
+};
 
 afterEach(() => {
   closeRouter();
@@ -300,13 +308,6 @@ describe('useOpeningsGame on the router', () => {
     const opened = opportunityHref('cue', played.moves, 3, 'black', 'caro-kann', played);
     await open(lessonHref('caro-kann'));
     await run(() => router.push(opened));
-    const reloaded = async () => {
-      const params = Object.entries(shown.params).filter(
-        (param): param is [string, string] => param[0] !== 'id' && typeof param[1] === 'string',
-      );
-      await open(`${shown.path}?${new URLSearchParams(params)}`);
-      return latest.store[0];
-    };
     // A step: the move shown, the game played elsewhere still its own.
     await run(() => latest.store[1]({ type: 'goto', ply: 4 }));
     expect(shown.params).toMatchObject(
@@ -325,6 +326,26 @@ describe('useOpeningsGame on the router', () => {
     });
     expect([await reloaded(), latest.played]).toMatchObject([
       { moves: row, ply: row.length },
+      undefined,
+    ]);
+  });
+
+  it('keeps a game opened at the start in the lesson its moves pick, held, through a reload', async () => {
+    const game = uciLine('e4', 'c6', 'd4', 'd5', 'e5');
+    const { pathname, params } = exploreHref(game, game.slice(0, 3), 'black');
+    await open(`${pathname}?${new URLSearchParams(params)}`);
+    expect([latest.id, latest.played]).toEqual(['caro-kann', { moves: game }]);
+    expect(await reloaded()).toMatchObject({ moves: game, ply: 3 });
+    expect([latest.id, latest.played, latest.side]).toEqual([
+      'caro-kann',
+      { moves: game },
+      'black',
+    ]);
+    // A move that leaves the game drops it from the address.
+    await play('d7d6');
+    expect([latest.played, shown.params.moves, shown.params.held]).toEqual([
+      undefined,
+      undefined,
       undefined,
     ]);
   });

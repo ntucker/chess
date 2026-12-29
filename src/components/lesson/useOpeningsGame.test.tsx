@@ -153,11 +153,14 @@ describe('useOpeningsGame', () => {
       result: '0-1',
     };
     expect(latest().played).toEqual(played);
-    // The game picks the Caro-Kann, and the lesson's address takes the start's place:
-    // Back to moves that pick it would only pick it again.
-    expect(mockRouter.replace).toHaveBeenCalledWith('/lesson/caro-kann', AT_ONCE);
+    // The game picks the Caro-Kann, and the lesson's address takes the start's place, naming the
+    // game still: Back to moves that pick it would only pick it again.
+    expect(mockRouter.replace).toHaveBeenCalledWith(
+      { pathname: '/lesson/caro-kann', params: { moves: 'e2e4 c7c6 d2d4', ...origin } },
+      AT_ONCE,
+    );
     expect(mockRouter.push).not.toHaveBeenCalled();
-    await replace('caro-kann');
+    await render('caro-kann', undefined, '0.1', { moves: 'e2e4 c7c6 d2d4', ...origin });
     expect(latest().played).toEqual(played);
     // Stepping back keeps it; a move from there leaves it, even the game's own.
     await act(() => latest().store[1]({ type: 'goto', ply: 1 }));
