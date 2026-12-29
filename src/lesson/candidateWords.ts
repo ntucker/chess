@@ -3,7 +3,8 @@
  * heading, where each row leads, and the guides a row names. The lesson screen and the review list
  * the guides' moves alike. Example: after 1.e4 c6 in the Caro-Kann the list
  * is "White's likely replies", and 2.Nc3's row leads to "Two Knights". Against
- * a person with games from there it is theirs: "ned_example's likely replies".
+ * a person with games from there, or whose replies are guessed, it is theirs:
+ * "ned_example's likely replies".
  */
 import { type Color, colorName, opposite } from '@/game/replay';
 
@@ -125,7 +126,8 @@ export function candidateWords<Id extends string>({
     inGuide: {
       leadsTo,
       leadsAlways: (row) =>
-        picking || (isGuideRow(row) ? goesOn(row) !== undefined : !!row.theirGames),
+        picking ||
+        (isGuideRow(row) ? goesOn(row) !== undefined : !!(row.theirGames || row.guessed)),
     },
     offGuide: { leadsTo: rejoins, leadsAlways: () => true },
   };

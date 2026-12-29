@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { EngineVerdict, MoveQuality } from '@/analysis/quality';
 import { sanAt } from '@/game/replay';
+import type { Guess } from '@/profile/habits';
 import { game, profileOf } from '@/profile/profile.fixture';
 import type { AnalysisSearch, MovesSearch, SearchState } from '@/resources/analysis';
 import type { LiveShares } from '@/opportunity/walk';
@@ -374,13 +375,26 @@ describe('guidance', () => {
       expect(listed(false)).toEqual([]);
     });
 
+    it("lists Stockfish's top moves past the guide until a person's are guessed", () => {
+      const past = [...ADVANCE, 'a6'];
+      const { top } = engineView(past, { top: ['g1f3', 'f1d3'] });
+      const listed = (...guesses: Guess[]) => {
+        const ned = profileOf(game('white', 'd4'));
+        const guessed = { rating: 1500, guesses } as const;
+        const view = againstPerson(sampleView(past), 1500, ned, { guessed });
+        return listedEngineMoves(view, 'explore', false, top, false).map(({ san }) => san);
+      };
+      expect(listed()).toEqual(['Nf3', 'Bd3']);
+      expect(listed({ uci: 'f2f4', share: 0.9, level: 0.1, played: 3, expected: 1 })).toEqual([]);
+    });
+
     it("draws Stockfish's best where only players at the person's level play it, listed once", () => {
       const past = [...ADVANCE, 'a6'];
       const played = profileOf(game('white', ...past, 'f4'));
       const level = { shares: { g1f3: 0.5 }, source: { from: 'lichess', band: 1400 } } as const;
       const engine = engineView(past, { top: ['g1f3'], best: 'g1f3', final: true });
       const shownWith = (shares?: LiveShares) => {
-        const view = againstPerson(sampleView(past), 1500, played, shares);
+        const view = againstPerson(sampleView(past), 1500, played, { level: shares });
         const top = listedEngineMoves(view, 'explore', false, engine.top, true);
         const list = { view, mode: 'explore', switches: ALL_ON, picking: false } as const;
         const board = guidance({ ...list, engine: { ...engine, top } });

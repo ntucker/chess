@@ -10,8 +10,10 @@ import type { BookLabel } from '@/analysis/quality';
 import type { AnalysisLine } from '@/evaluation/evaluation';
 import { keyPast, keyTurn, parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
+import type { MaiaRating } from '@/maia/ratings';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { estimateSource, type LiveShares, type ReplySource } from '@/opportunity/walk';
+import { type Guess, type GuessedMoves, likely, likelyAtLevel } from '@/profile/habits';
 import { gamesIn, type PlayedMove } from '@/profile/moves';
 import { listed } from '@/words';
 
@@ -66,7 +68,8 @@ export interface Candidate {
   /**
    * The move's share of the candidates' games in the band, from 0 to 1;
    * undefined when the band has no games for this move or for any of them.
-   * Against a person who has games from the position, of theirs instead.
+   * Against a person who has games from the position, of theirs instead, or
+   * where they have none, how likely they are to play it (`guessed`).
    */
   readonly share?: number;
   /** Whose replies `share` estimates, where it isn't a count of the band's games (`estimatedBy`). */
@@ -76,7 +79,9 @@ export interface Candidate {
    * how many they played the move, 0 for one they never played (the guide's, or common at their level).
    */
   readonly theirGames?: number;
-  /** With `theirGames`, how often players at the person's level play the move, to compare; none where nothing counts it. */
+  /** Whether `share` is a guess of how likely the person is to play the move, where they have no game from the position. */
+  readonly guessed?: true;
+  /** With `theirGames` or `guessed`, how often players at the person's level play the move, to compare; none where nothing counts it. */
   readonly atLevel?: LevelShare;
   /**
    * An opponent's move played under `RARE_SHARE` of the time, in a long list
@@ -123,12 +128,14 @@ export const ALWAYS_LISTED = 5;
 export const FEWEST_RARE = 3;
 
 /**
- * The candidate to look at first: a person's most played, or the book move, or
- * else the most played. Where several guides recommend a move of their own, it
+ * The candidate to look at first: a person's most played or likeliest, or the
+ * book move, or else the most played. Where several guides recommend a move of their own, it
  * is the most played of those.
  */
 export function mainCandidate(candidates: readonly Candidate[]): Candidate | undefined {
-  const advised = candidates.filter(({ move, theirGames }) => theirGames || move.book);
+  const advised = candidates.filter(
+    ({ move, theirGames, guessed }) => theirGames || guessed || move.book,
+  );
   // The first of each guide: a study's safe choice comes before its sharp one.
   const first = advised.filter((row, i) => i === 0 || row.under !== advised[i - 1].under);
   return first.reduce(
@@ -151,21 +158,20 @@ export function mainCandidate(candidates: readonly Candidate[]): Candidate | und
  * grouped by the guide that recommends them (`byGuide`). A share is that of the guide that
  * counts the most games there, of those that have the move.
  *
- * Against a person, `theirs` are the moves they played at `key`, most played
+ * Against a person, `theirs` are the moves they `played` at `key`, most played
  * first, on the opponent's turn: where there are any they come first, the
  * guide's or not, inside the guide or past it, and every share is of their
  * games. Example: they answer with 4.Bc4 in 8 games of 9 and 4.Nc3 in one, and
  * the guide has 4.Nc3 and 4.Nxe5: the list is 4.Bc4, 4.Nc3, then 4.Nxe5. Each
  * keeps what players at their level do (`atLevel`), from the guide's counts or
  * `level`, those asked for live, whose common moves (`COMMON_SHARE`) are listed
- * too.
+ * too. Where they played none, `theirs` can be `guesses` (`likelyFirst`).
  */
 export function candidates(
   guides: readonly GuidePages[],
   key: PositionKey,
   band: number | undefined,
-  theirs: readonly PlayedMove[] = [],
-  level?: LiveShares,
+  theirs?: TheirReplies,
 ): Candidate[] {
   const pos = parsePositionKey(key);
   if (!pos || !guides.length) return [];
@@ -176,7 +182,19 @@ export function candidates(
   const rows =
     lists.length > 1 ? arranged(having, mergedRows(having, lists, key, band), key) : lists.flat();
   if (learner) return rows;
-  return rareLast(theirs.length ? theirsFirst(pos, theirs, rows, level) : rows);
+  if (!theirs) return rareLast(rows);
+  return rareLast(
+    'guesses' in theirs ? likelyFirst(pos, theirs, rows) : theirsFirst(pos, theirs, rows),
+  );
+}
+
+/** What a person plays in a position. */
+export type TheirReplies = PlayedReplies | GuessedMoves;
+
+/** The moves they played there, at least one, beside how often players at their `level` play each, once that is asked for. */
+interface PlayedReplies {
+  readonly played: readonly PlayedMove[];
+  readonly level?: LiveShares;
 }
 
 /** `candidates` of `guides` in the band that counts for `opponent` (`opponentBand`): every lesson counts the same ones. */
@@ -184,16 +202,9 @@ export const candidatesAgainst = (
   opponent: Opponent,
   guides: readonly GuidePages[],
   key: PositionKey,
-  theirs?: readonly PlayedMove[],
-  level?: LiveShares,
+  theirs?: TheirReplies,
 ): Candidate[] =>
-  candidates(
-    guides,
-    key,
-    guides.length ? opponentBand(guides[0], opponent) : undefined,
-    theirs,
-    level,
-  );
+  candidates(guides, key, guides.length ? opponentBand(guides[0], opponent) : undefined, theirs);
 
 /**
  * The rows of `lists`, those of each of the guides `having` moves at `key`, with
@@ -278,16 +289,15 @@ const COMMON_SHARE = 0.1;
 
 /**
  * The guide's `rows` at `pos` and the moves common at `level`, with the moves
- * `theirs` a person played there first, then those they never played, the most
+ * a person `played` there first, then those they never played, the most
  * common at their level first.
  */
 function theirsFirst(
   pos: Chess,
-  theirs: readonly PlayedMove[],
+  { played, level }: PlayedReplies,
   rows: readonly Candidate[],
-  level: LiveShares | undefined,
 ): Candidate[] {
-  const total = gamesIn(theirs);
+  const total = gamesIn(played);
   const counted = (row: Candidate, games: number): Candidate => ({
     ...row,
     share: games / total,
@@ -299,24 +309,57 @@ function theirsFirst(
         ? liveShare(row.move.uci, level)
         : { share: row.share, sharedBy: row.sharedBy },
   });
-  const rowOf = (uci: Uci): Candidate | undefined =>
-    rows.find(({ move }) => move.uci === uci) ?? candidateRow(pos, { uci });
-  const played = theirs.flatMap(({ uci, games }) => {
-    const row = rowOf(uci);
+  const theirs = played.flatMap(({ uci, games }) => {
+    const row = rowOf(pos, uci, rows);
     return row ? [counted(row, games)] : [];
   });
   const common = Object.entries(level?.shares ?? {}).flatMap(([uci, share]) =>
     share >= COMMON_SHARE ? [uci] : [],
   );
   const unplayed = [...new Set([...rows.map(({ move }) => move.uci), ...common])]
-    .filter((uci) => !theirs.some((move) => move.uci === uci))
+    .filter((uci) => !played.some((move) => move.uci === uci))
     .flatMap((uci) => {
-      const row = rowOf(uci);
+      const row = rowOf(pos, uci, rows);
       return row ? [counted(row, 0)] : [];
     })
     .sort((a, b) => (b.atLevel?.share ?? -1) - (a.atLevel?.share ?? -1));
-  return [...played, ...unplayed];
+  return [...theirs, ...unplayed];
 }
+
+/** The guide's row of `uci` among `rows`, or one of its own; none where it is illegal at `pos`. */
+const rowOf = (pos: Chess, uci: Uci, rows: readonly Candidate[]): Candidate | undefined =>
+  rows.find(({ move }) => move.uci === uci) ?? candidateRow(pos, { uci });
+
+/**
+ * All of the guide's `rows` at `pos`, and the moves that a person or players
+ * at their level are likely to play there, the likeliest for the person first.
+ * Each compares with the level the guess starts from, not the guide's count:
+ * against another count a move could stand out that they play like everyone.
+ */
+function likelyFirst(
+  pos: Chess,
+  { guesses, rating }: GuessedMoves,
+  rows: readonly Candidate[],
+): Candidate[] {
+  const shown = new Set([
+    ...rows.map(({ move }) => move.uci),
+    ...likely(guesses).map(({ uci }) => uci),
+    ...guesses.filter(likelyAtLevel).map(({ uci }) => uci),
+  ]);
+  return guesses.flatMap((guess) => {
+    const row = shown.has(guess.uci) && rowOf(pos, guess.uci, rows);
+    return row ? [guessedRow(row, guess, rating)] : [];
+  });
+}
+
+/** `row` with how likely a person is to play its move, and players at their level are, as Maia at `rating` estimates it. */
+const guessedRow = (row: Candidate, { share, level }: Guess, rating: MaiaRating) => ({
+  ...row,
+  share,
+  sharedBy: undefined,
+  guessed: true as const,
+  atLevel: { share: level, sharedBy: { from: 'maia', rating } } satisfies LevelShare,
+});
 
 /** How often `uci` is played by `live`, the shares asked for at a position: a move missing wasn't played, 0. */
 export const liveShare = (uci: Uci, live: LiveShares | undefined): LevelShare | undefined =>

@@ -3,25 +3,33 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
+import type { Color } from '@/game/replay';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { parseHabits } from '@/profile/habits';
 import type { PersonGames } from '@/profile/person';
-import { newProfile, type ProfileGames, profileStorageKey, profileText } from '@/profile/profile';
+import {
+  newProfile,
+  type ProfileGame,
+  type ProfileGames,
+  profileStorageKey,
+  profileText,
+} from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
 
-import { forgetHabits, habitGuesses, useHabitsLoading } from './habits';
+import { forgetHabits, habitGuesses, useGuesses, useHabitsLoading } from './habits';
 import { ProfilesSync } from './profiles';
 
 /**
  * Maia's shares: people seldom play 1...b5 anywhere, and the higher their level the more they play 1...e5. To
  * one level, every position is like every other of as many moves; another level's fingerprints don't compare.
  */
-const mockExpects = jest.fn(async (rating: number, line: readonly string[]) => ({
+const answer = async (rating: number, line: readonly string[]) => ({
   shares: { b7b5: 0.1, e7e5: rating / 4000, a7a6: 0.9 - rating / 4000 },
   fingerprint: Float32Array.from({ length: 64 }, (_, i) =>
     i === line.length || i === 10 + rating / 100 ? 1 : 0,
   ),
-}));
+});
+const mockExpects = jest.fn(answer);
 jest.mock('@/maia/engine', () => ({
   maiaExpects: (rating: number, line: readonly string[]) => mockExpects(rating, line),
 }));
@@ -33,8 +41,13 @@ let root: Root;
 const controllers: ReturnType<typeof useController>[] = [];
 const failures: (Error | undefined)[] = [];
 
+/** What a list would show of the guesses after `asked`, once it is wanted; the latest last. */
+const listed: ReturnType<typeof useGuesses>[] = [];
+let asked: { readonly line: readonly string[]; readonly wanted: boolean };
+
 function Loader({ profile }: { readonly profile: PersonGames }) {
   controllers.push(useController());
+  listed.push(useGuesses(profile, asked.line, asked.wanted));
   failures.push(useHabitsLoading(profile).error);
   return null;
 }
@@ -67,6 +80,10 @@ async function reopen() {
 /** Lets the store take in what is answered. */
 const settled = () => act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
 
+/** Lets Maia go on from where a test has it wait for `released`. */
+let release = () => {};
+const released = () => new Promise<void>((resolve) => (release = resolve));
+
 /** What `person` would play after `sans`. */
 async function guess(person: PersonGames, ...sans: string[]) {
   const guesses = habitGuesses(controllers.at(-1)!, person)(uciLine(...sans));
@@ -82,9 +99,15 @@ beforeEach(() => {
   mockExpects.mockClear();
   controllers.length = 0;
   failures.length = 0;
+  listed.length = 0;
+  asked = { line: [], wanted: false };
   root = createRoot(document.createElement('div'));
 });
 afterEach(async () => {
+  // A reading left waiting would hold up the next test's.
+  mockExpects.mockReset().mockImplementation(answer);
+  release();
+  await settled();
   await act(async () => root.unmount());
   jest.restoreAllMocks();
 });
@@ -210,6 +233,120 @@ it('guesses nothing where nothing tells: before a position is read, as White, or
   const shuffle = ['Nf3', 'Nf6', 'Ng1', 'Ng8'];
   expect(await guess(NED, ...Array(8).fill(shuffle).flat(), 'Nf3')).toEqual([]);
   expect(mockExpects).not.toHaveBeenCalled();
+});
+
+it('gives a list every move, the same the opponent plays first', async () => {
+  asked = { line: uciLine('Nf3'), wanted: true };
+  await load(NED);
+  const { rating, guesses } = listed.at(-1)!;
+  expect(rating).toBe(1500);
+  expect(guesses.map(({ uci }) => uci).sort()).toEqual(['a7a6', 'b7b5', 'e7e5']);
+  expect(guesses[0]).toMatchObject({ uci: 'b7b5', played: expect.any(Number) });
+  expect((await guess(NED, 'Nf3'))[0]).toEqual(guesses[0]);
+  // Until they are in, it has none yet.
+  expect(listed.find((guessed) => guessed)).toEqual({ rating: 1500, guesses: [] });
+});
+
+it('gives a list guesses once half of their positions are read, then only when all are', async () => {
+  asked = { line: uciLine('Nf3'), wanted: true };
+  const theirsRead = () =>
+    mockExpects.mock.calls.filter(([, line]) => line.join() !== asked.line.join()).length;
+  // Each batch waits for the test before its first position.
+  mockExpects.mockImplementation(async (rating, line) => {
+    if (line.join() !== asked.line.join() && theirsRead() % 25 === 1) await released();
+    return answer(rating, line);
+  });
+  const once = FIRST.slice(2).flatMap((san) =>
+    ['h3', 'h4', 'Nh3', 'g4', 'b4'].map((second) =>
+      game('black', san, 'b5', second, 'Bb7', 'Na3', 'a6'),
+    ),
+  );
+  const older = Array<ProfileGame>(50).fill(game('black', 'c3', 'e5'));
+  const withOlder = profileOf(
+    ...[...once, ...once, ...once, ...once, ...older].map((played, i) => ({ ...played, at: -i })),
+  );
+  // As many as are read.
+  const longer = { ...withOlder, games: withOlder.games.slice(0, 200) };
+  await load(longer);
+  const at: Record<number, ReturnType<typeof useGuesses>> = {};
+  for (const read of [25, 50, 75, 100, 110]) {
+    release();
+    await settled();
+    // A page of games too old to be read brings those that are in a new list.
+    if (read === 100) await load(withOlder);
+    expect(Object.keys(kept()!.readings)).toHaveLength(read);
+    at[read] = listed.at(-1);
+  }
+  expect([at[25], at[50]]).toEqual([undefined, undefined]);
+  expect(at[75]!.guesses).not.toEqual([]);
+  expect(at[100]).toEqual(at[75]);
+  expect(at[110]).not.toEqual(at[75]);
+  // The last is what a list that starts now shows.
+  const last = at[110];
+  await act(async () => root.unmount());
+  root = createRoot(document.createElement('div'));
+  await load(withOlder);
+  expect(listed.at(-1)).toEqual(last);
+});
+
+it('starts the guesses of a list anew once the games they rest on change', async () => {
+  asked = { line: uciLine('Nf3'), wanted: true };
+  // All at one time: when they were played tells nothing of which they are.
+  const answered = (san: string) => ({ ...game('black', san, 'b5'), from: san });
+  const played = () => listed.at(-1)!.guesses.find(({ uci }) => uci === 'b7b5')!.played;
+  await load(profileOf(answered('a4'), answered('a3')));
+  expect(played()).toBeCloseTo(2, 5);
+  // A newer game, whose position Maia is still to read, takes the place of the one after 1.a3.
+  mockExpects.mockImplementationOnce(async (...position) => {
+    await released();
+    return answer(...position);
+  });
+  await load(profileOf(answered('c4'), answered('a4')));
+  expect(played()).toBeCloseTo(1, 5);
+  release();
+  await settled();
+  expect(played()).toBeCloseTo(2, 5);
+});
+
+it('gives a list nothing of the player before, whose games were against this one', async () => {
+  asked = { line: uciLine('Nf3'), wanted: true };
+  mockExpects.mockImplementation(async (rating, line) => {
+    if (line.join() === uciLine('c4', 'b5').join()) await released();
+    return answer(rating, line);
+  });
+  const games = (side: Color, ...sans: string[]) =>
+    sans.map((san) => ({ ...game(side, san, 'b5', 'h3'), from: san }));
+  const ned = profileOf(...games('black', 'c4', 'a4', 'a3'));
+  await load(ned);
+  const other = newProfile({ site: 'lichess', name: 'Other' });
+  await load({ ...other, games: games('white', 'a4', 'a3') });
+  // Three of their four positions are read.
+  const partlyRead = { ...other, games: games('white', 'c4', 'a4', 'a3') };
+  await load(partlyRead);
+  await load(ned);
+  expect(listed.at(-1)!.guesses[0].uci).toBe('b7b5');
+  await load(partlyRead);
+  expect(listed.at(-1)).toBeUndefined();
+});
+
+it('gives a list no guesses where Maia fails', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  await load(NED);
+  asked = { line: uciLine('Nf3'), wanted: true };
+  mockExpects.mockRejectedValueOnce(new Error('no network'));
+  await load(NED);
+  expect(mockExpects).toHaveBeenLastCalledWith(1500, asked.line);
+  expect(listed.at(-1)).toBeUndefined();
+});
+
+it.each([
+  ['unless wanted', { line: uciLine('Nf3'), wanted: false }],
+  ['where nothing is like it', { line: [], wanted: true }],
+  ['late in a game', { line: Array<string>(33).fill('g1f3'), wanted: true }],
+])('gives a list no guesses %s', async (_case, at) => {
+  asked = at;
+  await load(NED);
+  expect(listed.at(-1)).toBeUndefined();
 });
 
 it('says when Maia fails, keeping what it read before', async () => {

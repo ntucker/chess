@@ -73,6 +73,7 @@ import { describePerson, noneCounted } from '@/components/opponent/words';
 import { personLesson } from '@/profile/lesson';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import type { PersonGames, PersonId } from '@/profile/person';
+import { profileKey } from '@/profile/profile';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/resources/lesson';
@@ -340,7 +341,10 @@ export function useLessonScreen({
   const learner = lesson.side;
   const rival = opposite(learner);
   const described = describeOpponent(opponent);
-  const asPerson = replier && describePerson(replier, rival, shownLine, opponent, game.guessedBy);
+  // The list guesses their next move, as the game may have their last.
+  const listGuesses = !!view.theirs && 'guesses' in view.theirs;
+  const guessedBy = replier && listGuesses ? profileKey(replier) : game.guessedBy;
+  const asPerson = replier && describePerson(replier, rival, shownLine, opponent, guessedBy);
   const shown = opportunitiesShown(mode, !!walk);
   // A Practice run inside an open guide starts once its opening is picked (`pickingMoves`):
   // nobody replies before that.
