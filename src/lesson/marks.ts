@@ -3,11 +3,12 @@
  * lesson of the side together (`sideMarks`), so a position marked in one guide
  * is marked in each that has it. A row is seen once Explore has shown the
  * position its move leads to. It is passed once clean Practice runs have
- * reached every guide line end that counts through it (`cleanRun.ts`): a clean run plays only the learner's
- * book moves, so the line ends below a learner's non-book move never count,
- * and that move's own row can't be passed; nor do the ends below an
- * opponent's rare reply. The same walk steers a clean Practice run's
- * opponent to the lines still to pass (`steering`).
+ * reached every guide line end that counts through it (`cleanRun.ts`), in any
+ * order of moves: a clean run plays only the learner's book moves, so the line
+ * ends below a learner's non-book move never count, and that move's own row
+ * can't be passed; nor do the ends below an opponent's rare reply. The same
+ * walk steers a clean Practice run's opponent to the lines still to pass
+ * (`steering`).
  */
 import type { Color } from '@/game/replay';
 import {
@@ -52,7 +53,7 @@ export function rowMarks(
   progress: MarkedPositions,
   view: Pick<LessonView, 'candidates' | 'learnerToMove'>,
 ): ReadonlyMap<Uci, Mark> {
-  const sets = markSets(progress, lesson);
+  const sets = markSets(progress, lesson.side);
   return marksBy(view, ({ move, next }) => moveMark(lesson, sets, move, next, view.learnerToMove));
 }
 
@@ -68,7 +69,7 @@ export function opportunityMarks(
   progress: MarkedPositions,
   { setups, mistakes }: LessonOpportunities,
 ): { readonly setups: (Mark | undefined)[]; readonly mistakes: (Mark | undefined)[] } {
-  const sets = markSets(progress, lesson);
+  const sets = markSets(progress, lesson.side);
   return {
     setups: setups.map(({ entering, key }) => moveMark(lesson, sets, entering, key, true)),
     mistakes: mistakes.map(({ move, next }) => moveMark(lesson, sets, move, next, false)),
@@ -107,7 +108,7 @@ export function guideMarks(
   progress: MarkedPositions,
   guide: OpportunityGuide,
 ): ReadonlyMap<string, Mark> {
-  const sets = markSets(progress, walk);
+  const sets = markSets(progress, walk.side);
   const marks = new Map<string, Mark>();
   for (const row of guideRows(guide)) {
     // "Get there" (none) carries no mark.
@@ -192,7 +193,7 @@ export function steering(
   traps?: () => WalkTraps,
 ): ReplyChoice | undefined {
   if (mode.mode !== 'practice' || !mode.clean) return undefined;
-  const { passed } = markSets(progress, lesson);
+  const { passed } = markSets(progress, lesson.side);
   return (replies, keys) => {
     // A rare reply's lines don't count toward passing, so nothing steers there.
     const entry = lesson.positions[keys.at(-1)!];
@@ -278,9 +279,9 @@ type MarkSets = Readonly<Record<Mark, ReadonlySet<string>>>;
  * built once per list, and passed comes from `passedSet`, which reuses the
  * side's set while its passed list is unchanged.
  */
-const markSets = (progress: MarkedPositions, lesson: Lesson): MarkSets => ({
+const markSets = (progress: MarkedPositions, side: Color): MarkSets => ({
   seen: hashSet(progress.seen),
-  passed: passedSet(lesson.side, progress.passed),
+  passed: passedSet(side, progress.passed),
 });
 
 /** A list of hashes as a set, built once per list: neither saved lists nor `sideMarks` change. */
