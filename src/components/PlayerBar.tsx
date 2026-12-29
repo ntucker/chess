@@ -25,7 +25,7 @@ import { Icon } from '@/components/Icon';
 interface Props {
   readonly name: string;
   readonly detail: string;
-  /** What a narrow page shows for `detail`, if not the same: '' where `detailControl` says enough. */
+  /** What a narrow page shows for `detail`, if not the same: a word it shows whole, or '' where `detailControl` says enough. */
   readonly narrowDetail?: string;
   /** A control that ends the detail's line, such as the opponent's strength. */
   readonly detailControl?: ReactNode;
@@ -151,7 +151,7 @@ export function PlayerBar({
             </Text>
             <CapturesChip captures={captures} color={color} />
           </View>
-          <View style={[styles.detail, narrowDetail === '' && styles.controlOnly]}>
+          <View style={[styles.detail, narrowDetail !== undefined && styles.shortDetail]}>
             <Text
               {...caption}
               {...part(narrowDetail !== undefined && 'wide-only', styles.detailText)}
@@ -337,10 +337,10 @@ const STYLES = narrowStyles((px) => ({
   // name's line's 1, kept far above it, so a short name ("White") stays whole
   // beside a switch at the bar's end.
   detail: { flexDirection: 'row', alignItems: 'baseline', gap: 4, flexShrink: 1000, minWidth: 0 },
-  // Where only its control shows (a narrow page with no `narrowDetail`), it keeps
-  // its width: the name's line gives way instead, its chip first. A wide page
+  // Where a narrow page shows a word at most beside the control (`narrowDetail`), it
+  // keeps its width: the name's line gives way instead, its chip first. A wide page
   // stacks the two lines in a bar tall enough for both, so it changes nothing there.
-  controlOnly: { flexShrink: 0 },
+  shortDetail: { flexShrink: 0 },
   // Within it, the words end in an ellipsis; a control stays whole.
   detailText: { flexShrink: 1, minWidth: 0 },
   // The captured pieces give way first (see CapturesChip), then the name ends in

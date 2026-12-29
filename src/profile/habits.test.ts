@@ -135,7 +135,8 @@ describe('guesses', () => {
     const weights = positionsLike(two, ned, 'black', pointing(0)).map(({ weight }) => weight);
     expect(weights).toHaveLength(2);
     expect(Math.max(...weights)).toBe(1);
-    expect(Math.min(...weights)).toBeCloseTo(1 / 3, 1);
+    // e to the power of -(the difference, as kept) / 0.03.
+    expect(Math.min(...weights)).toBeCloseTo(0.34735, 4);
   });
 
   it("starts from Maia at their level and a step either side, an end of Maia's range counted twice", () => {

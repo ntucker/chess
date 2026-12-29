@@ -34,9 +34,9 @@ import {
 
 /**
  * How many of their newest games are read: about 9 positions each, which take
- * a laptop 20 milliseconds a position and a phone some 25 times as long (as
- * Node does without its compiler; not measured on a phone). 100
- * games give four fifths of what 200 add to Maia; 500 would add little more.
+ * a laptop 20 milliseconds a position and the Android app half a second (on a
+ * fast PC's emulator; a phone may take longer). 100 games give four fifths of
+ * what 200 add to Maia; 500 would add little more.
  */
 const HABIT_GAMES = process.env.EXPO_OS === 'web' ? 200 : 100;
 
@@ -46,7 +46,7 @@ export const GUESSED_PLIES = 32;
 /** How alike (the cosine of the fingerprints' angle) the closest position must be: with less, the guess is hardly better than Maia's. */
 const ALIKE = 0.85;
 
-/** How fast a position counts for less than the closest one: at this much less alike, a third as much. */
+/** How fast a position counts for less than the closest one: at this much less alike, about a third as much. */
 const FALLOFF = 0.03;
 
 /** Added to the games counted and expected, so that a move of one game doesn't outweigh the level. */

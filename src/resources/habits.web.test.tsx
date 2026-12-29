@@ -65,6 +65,8 @@ const kept = () => parseHabits(localStorage.getItem('remakeable/habits/lichess/n
 beforeEach(() => {
   localStorage.clear();
   mockExpects.mockClear();
+  controllers.length = 0;
+  failures.length = 0;
   root = createRoot(document.createElement('div'));
 });
 afterEach(async () => act(async () => root.unmount()));

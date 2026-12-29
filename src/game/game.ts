@@ -17,7 +17,7 @@ export interface GameOpponent {
   reply(line: readonly string[]): Promise<Reply>;
 }
 
-/** An opponent's move (UCI), and where it is only a guess at what a person would play, whom (an id). */
+/** An opponent's move (UCI). A guess at what a person would play says whose move it guesses, by an id. */
 export type Reply = string | { readonly uci: string; readonly guessed: string };
 
 /** Who played a move. */
