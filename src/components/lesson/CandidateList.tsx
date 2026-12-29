@@ -580,12 +580,14 @@ function Row({
       <HabitNote icon={habit.icon} shows={habit.shows} size={styles.badgeSize - 2} />
     </MaybeTip>
   ) : null;
-  // Where the move leads, or the trap's step, then whether it is a person's habit: a line under
-  // the row's. A row that opens has them in `footLines` instead, since a button can't hold another.
+  // The guides it names, where the move leads or the trap's step, then whether it is a person's
+  // habit: a line under the row's. A row that opens has them in `footLines` instead, since a
+  // button can't hold another.
   const caption =
-    !odds && (stepText || leads || habitNote) ? (
+    !odds && (guides || stepText || leads || habitNote) ? (
       // What the line has no room for goes under the rest.
       <View style={[styles.title, STATIC.wraps]}>
+        {guides?.shows}
         {stepText}
         {leads ? (
           <Text role="caption" tone="secondary" numberOfLines={1} style={styles.step}>
@@ -598,19 +600,22 @@ function Row({
     ) : null;
   const footLines = odds ? (
     <>
-      <View style={styles.title}>
-        <TrapsToggle
-          // The words it shows come first, so saying them by voice presses it, not the row.
-          label={sentences([stepPart?.spoken, `Traps after ${san}`])}
-          open={opened}
-          onOpen={onOpen}
-          onFocus={point}
-          onTabOut={onTabOut}
-          tone={stepTone(candidate)}
-        >
-          {stepText}
-        </TrapsToggle>
-        {afterTip}
+      <View style={[styles.title, STATIC.wraps]}>
+        {guides?.shows}
+        <View style={[styles.title, STATIC.shrinks]}>
+          <TrapsToggle
+            // The words it shows come first, so saying them by voice presses it, not the row.
+            label={sentences([stepPart?.spoken, `Traps after ${san}`])}
+            open={opened}
+            onOpen={onOpen}
+            onFocus={point}
+            onTabOut={onTabOut}
+            tone={stepTone(candidate)}
+          >
+            {stepText}
+          </TrapsToggle>
+          {afterTip}
+        </View>
       </View>
       {/* In a line of its own, so a tap beside it is the row's, not its tooltip's. */}
       {habitNote && <View style={styles.title}>{habitNote}</View>}
@@ -662,20 +667,16 @@ function Row({
               hollow ? { borderWidth: 2, borderColor: tone } : { backgroundColor: tone },
             ]}
           />
-          <View style={[styles.title, styles.move, STATIC.wraps]}>
-            <View style={[styles.title, STATIC.shrinks]}>
-              <Text
-                role="body"
-                tone={unplayed ? 'secondary' : undefined}
-                style={styles.san}
-                {...SHRINK_TO_LINE}
-              >
-                <Notation>{san}</Notation>
-              </Text>
-              <PartsBeside parts={beside} />
-            </View>
-            {/* A wide panel names the guides beside the move, or under it where they don't fit. */}
-            {styles.compact ? null : guides?.shows}
+          <View style={[styles.title, styles.move]}>
+            <Text
+              role="body"
+              tone={unplayed ? 'secondary' : undefined}
+              style={styles.san}
+              {...SHRINK_TO_LINE}
+            >
+              <Notation>{san}</Notation>
+            </Text>
+            <PartsBeside parts={beside} />
           </View>
           {judged || shareSlot ? (
             <View
@@ -714,12 +715,7 @@ function Row({
           ) : null}
           {markSlot ? <MarkSlot mark={mark} /> : null}
         </View>
-        {caption || (styles.compact && guides) ? (
-          <View style={styles.under}>
-            {styles.compact ? guides?.shows : null}
-            {caption}
-          </View>
-        ) : null}
+        {caption ? <View style={styles.under}>{caption}</View> : null}
         {loading ? (
           // Silk's track is full width, so the insets go on a view around it.
           <View style={styles.sweep}>

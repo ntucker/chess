@@ -248,7 +248,7 @@ describe('CandidateList', () => {
     // Each title: its move, then its badge or the room for one.
     const titles = render(props, (host) =>
       [...host.querySelectorAll('[role="button"]')].map((row) => {
-        const title = row.firstElementChild!.children[1]!.firstElementChild!;
+        const title = row.firstElementChild!.children[1]!;
         return [...title.children].map((part) => {
           const { width, height } = getComputedStyle(part);
           return part.textContent || `${width} by ${height}`;
@@ -444,32 +444,26 @@ describe('CandidateList', () => {
       }
     });
 
-    it('names the guides of a move, beside it on a wide panel and under it on a phone', () => {
+    it('names the guides of a move under it, in the line of where it leads', () => {
       const candidates = [
         { ...NF3, named: ['Vienna'] },
         { ...E4, named: ['Evans', 'Italian'] },
         D4,
       ];
-      const lines = (density: Density) =>
-        render({ candidates, rare: [], density }, (host) =>
-          [...host.querySelectorAll('[role="button"]')].map((row) => {
-            // Its move and what is beside it, past its dot.
-            const beside = row.firstElementChild!.children[1]!;
-            return [beside.textContent, row.getAttribute('aria-label')];
-          }),
+      for (const density of ['comfortable', 'compact'] as const) {
+        const drawn = render({ candidates, rare: [], density, leadsAlways: () => true }, (host) =>
+          [...host.querySelectorAll('[role="button"]')].map((row) => [
+            row.children[0]!.textContent,
+            [...(row.children[1]?.firstElementChild?.children ?? [])].map((it) => it.textContent),
+            row.getAttribute('aria-label'),
+          ]),
         );
-      const both = 'Evans, Italian';
-      const labels = ['Nf3, Vienna', `e4, ${both}`, 'd4'];
-      expect(lines('compact')).toEqual([
-        ['Nf3', labels[0]],
-        ['e4', labels[1]],
-        ['d4', labels[2]],
-      ]);
-      expect(lines('comfortable').map(([beside]) => beside)).toEqual([
-        'Nf3Vienna',
-        `e4${both}`,
-        'd4',
-      ]);
+        expect(drawn).toEqual([
+          ['Nf3', ['Vienna', 'the Nf3 line'], 'Nf3, Vienna, the Nf3 line'],
+          ['e4', ['Evans, Italian', 'the e4 line'], 'e4, Evans, Italian, the e4 line'],
+          ['d4', ['the d4 line'], 'd4, the d4 line'],
+        ]);
+      }
     });
   });
 
@@ -662,7 +656,7 @@ describe('CandidateList', () => {
       const steps = new Map(props.candidates.map(({ move }) => [move.uci, step]));
       const read = render({ ...props, steps }, (host) =>
         [...host.querySelectorAll('[aria-label*="Traps after"]')].map((toggle) => ({
-          under: toggle.parentElement!.parentElement!.textContent,
+          under: toggle.parentElement!.parentElement!.parentElement!.textContent,
           color: getComputedStyle(toggle.firstElementChild!).color,
         })),
       );
@@ -1023,7 +1017,7 @@ describe('CandidateList', () => {
           : [];
 
     /** The caption's line, of which `toggle` is only a part. */
-    const lineOf = (toggle: HTMLElement) => toggle.parentElement!.parentElement!;
+    const lineOf = (toggle: HTMLElement) => toggle.parentElement!.parentElement!.parentElement!;
     /** What opens under the caption, by group: each line, with its chance. */
     const linesUnder = (toggle: HTMLElement) =>
       [...(lineOf(toggle).nextElementSibling?.firstElementChild?.children ?? [])].map((group) =>
