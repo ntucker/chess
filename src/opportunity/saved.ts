@@ -62,7 +62,18 @@ export interface SavedSetup {
   readonly lines: GuideLines;
   /** Whether a measure walked `lines` (`withMeasure`). */
   readonly measured: boolean;
+  /**
+   * An older version measured it, which counted a repeated check again each
+   * time round. It is measured again when opened, and until that is whole its
+   * numbers and lines stay in use: one saved against a person removed since
+   * can't be measured any more.
+   */
+  readonly outdated?: true;
 }
+
+/** Whether `setup` is to be measured when opened: it never was, or by an older version. */
+export const needsMeasure = ({ measured, outdated }: Pick<SavedSetup, 'measured' | 'outdated'>) =>
+  !measured || !!outdated;
 
 /** Every lesson's saved set-ups, by lesson id. */
 export type SavedSetups = Readonly<Record<string, readonly SavedSetup[]>>;
@@ -149,12 +160,22 @@ export function withMeasure(
     whole,
   }: { readonly setup?: Setup; readonly walked?: WalkedLines; readonly whole: boolean },
 ): SavedSetup {
-  if (seed.measured) return seed;
+  if (!needsMeasure(seed)) return seed;
   const lines = walked ? walkedLines(walked.lines, walked.defence) : [];
   if (whole) {
     const { trapped, trappedOnce, gain } = setup ?? { trapped: 0, trappedOnce: undefined, gain: 0 };
-    return rounded({ ...seed, trapped, trappedOnce, gain, lines, measured: true });
+    return rounded({
+      ...seed,
+      trapped,
+      trappedOnce,
+      gain,
+      lines,
+      measured: true,
+      outdated: undefined,
+    });
   }
+  // One measured before keeps its whole lines meanwhile.
+  if (seed.measured) return seed;
   // Lines with no mistake yet (only the best defence searched) keep the seed's, so the guide
   // keeps its cause and a save keeps the mistake `parseSavedSetups` asks of it.
   return holdsMistake(lines) ? rounded({ ...seed, lines }) : seed;
@@ -188,8 +209,9 @@ export const withoutSaved = (saved: SavedSetups, lesson: string, key: PositionKe
 
 /**
  * `saved` with `measured` in place of the lesson `lesson`'s set-up of the
- * same key and source while that one is still unmeasured: a measure never
- * brings back a set-up forgotten meanwhile, nor replaces another source's.
+ * same key and source while that one still needs it (`needsMeasure`): a
+ * measure never brings back a set-up forgotten meanwhile, nor replaces
+ * another source's.
  */
 export function withMeasured(
   saved: SavedSetups,
@@ -199,7 +221,7 @@ export function withMeasured(
   const key = savedKey(measured);
   const replaces = (setup: SavedSetup) =>
     savedKey(setup) === key &&
-    !setup.measured &&
+    needsMeasure(setup) &&
     sourceId(setup.source) === sourceId(measured.source);
   if (!saved[lesson]?.some(replaces)) return saved;
   return withLesson(saved, lesson, (setups) =>
@@ -223,8 +245,7 @@ const without = (setups: readonly SavedSetup[], key: PositionKey) =>
 
 /**
  * What `savedSetupsText` writes. Version 1 held single mistakes
- * (`readVersion1`); version 2's measures counted a repeated check again each
- * time round (`toMeasureAgain`).
+ * (`readVersion1`); version 2's measures are outdated (`SavedSetup.outdated`).
  */
 const VERSION = 3;
 
@@ -236,9 +257,9 @@ export const savedSetupsText = (saved: SavedSetups) =>
  * The saved set-ups kept as `text` (`savedSetupsText`). A version-1 save, a
  * single mistake, reads as its set-up, not yet measured, so it is measured
  * again when opened; those at one set-up join (`onePerSetup`). A version-2
- * set-up is measured again too, unless its lines hold no mistake. Another
- * version reads as none; a set-up missing a field, or whose moves don't
- * play, is dropped, so a damaged save loses only what it damaged.
+ * set-up's measure reads as outdated (`outdate`). Another version reads as
+ * none; a set-up missing a field, or whose moves don't play, is dropped, so a
+ * damaged save loses only what it damaged.
  */
 export function parseSavedSetups(text: string): SavedSetups {
   const saved = parseStoredObject(text);
@@ -246,7 +267,7 @@ export function parseSavedSetups(text: string): SavedSetups {
     saved.version === VERSION
       ? (setups) => setups.flatMap(readSetup)
       : saved.version === 2
-        ? (setups) => setups.flatMap(readSetup).map(toMeasureAgain)
+        ? (setups) => setups.flatMap(readSetup).map(outdate)
         : saved.version === 1
           ? (setups) => onePerSetup(setups.flatMap(readVersion1))
           : undefined;
@@ -259,9 +280,9 @@ export function parseSavedSetups(text: string): SavedSetups {
   );
 }
 
-/** `setup` as not yet measured; one with no mistake on its lines stays as it is, since it has nothing to trap with. */
-const toMeasureAgain = (setup: SavedSetup): SavedSetup =>
-  holdsMistake(setup.lines) ? { ...setup, measured: false } : setup;
+/** `setup` with its measure, if any, outdated; one with no mistake on its lines stays as it is, since it has nothing to trap with. */
+const outdate = (setup: SavedSetup): SavedSetup =>
+  setup.measured && holdsMistake(setup.lines) ? { ...setup, outdated: true } : setup;
 
 const START = Chess.default();
 
@@ -294,7 +315,8 @@ function onePerSetup(setups: readonly SavedSetup[]): SavedSetup[] {
 /** `value` as a saved set-up, in a list for `flatMap`: empty where it isn't one. */
 function readSetup(value: unknown): SavedSetup[] {
   if (!isObject(value)) return [];
-  const { line, source, reach, reachOnce, trapped, trappedOnce, gain, lines, measured } = value;
+  const { line, source, reach, reachOnce, trapped, trappedOnce, gain, lines, measured, outdated } =
+    value;
   if (
     !isMoves(line) ||
     !line.length ||
@@ -304,7 +326,8 @@ function readSetup(value: unknown): SavedSetup[] {
     !isNumber(trapped) ||
     !isMark(trappedOnce) ||
     !isNumber(gain) ||
-    typeof measured !== 'boolean'
+    typeof measured !== 'boolean' ||
+    !isMark(outdated)
   )
     return [];
   const pos = START.clone();
@@ -325,6 +348,7 @@ function readSetup(value: unknown): SavedSetup[] {
       gain,
       lines: read,
       measured,
+      outdated,
     },
   ];
 }

@@ -292,8 +292,8 @@ export function punishingReply(answers: Answers, cue: Node): Uci | undefined {
  * candidates: the share of lines that reach a concrete advantage
  * (`concreteShare`) and their summed share × score (`concrete`), the share of
  * lines that don't, and those lines' summed share × what the punishing side's
- * own moves gave away on them. It doesn't depend on the board, so set-ups
- * share it.
+ * own moves gave away on them. It doesn't depend on the board the payoff
+ * counts from, but does on the positions the line went through.
  */
 interface Outcome {
   readonly concrete: number;

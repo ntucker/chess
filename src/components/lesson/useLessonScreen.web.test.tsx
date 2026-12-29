@@ -828,6 +828,31 @@ describe('useLessonScreen', () => {
       expect(shown().opportunities!.opened!.guide.key).toBe(key);
     });
 
+    it.each([
+      ['a trap', 0.05, false],
+      ['no trap', 0, true],
+    ])(
+      "shows and practices an outdated save's old measure, of %s, until its new one is whole",
+      async (_, trapped, noTrap) => {
+        const save = { ...SEED, trapped, gain: 0, measured: true, outdated: true } as const;
+        // Its measure never gets anywhere: the person it was saved against was removed.
+        await open({ ...save, source: NED });
+        expect(mockUseMeasure).toHaveBeenLastCalledWith(expect.objectContaining({ source: NED }));
+        expect(openedAs('all').meters).toMatchObject({ share: trapped });
+        expect(!openedAs('all').guide.cause).toBe(noTrap);
+        await act(async () => shown().settings.onMode('practice'));
+        expect(practiced().map(({ san }) => san)).toEqual(['Nxf7']);
+        expect(mockFetch).not.toHaveBeenCalledWith(keepMeasure, expect.anything());
+        await act(async () => shown().settings.onMode('explore'));
+        mockUseMeasure.mockReturnValue(measureOf(MEASURED));
+        await open(save);
+        expect(openedAs('all').meters).toMatchObject({ share: 0.1, gain: 0.7 });
+        const [, kept] = mockFetch.mock.calls.find(([endpoint]) => endpoint === keepMeasure)!;
+        expect(kept).toMatchObject({ measured: { gain: 0.7, outdated: undefined } });
+        mockUseMeasure.mockReturnValue(mockUnmeasured);
+      },
+    );
+
     it('practices inside its guide once measured: the replies its source plays 10% or more', async () => {
       const [nf3, qe2] = [uci(...SAN.slice(0, 6), 'Nf3'), uci(...SAN.slice(0, 6), 'Qe2')];
       await open({

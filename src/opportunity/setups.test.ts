@@ -511,6 +511,31 @@ describe('measureSetup', () => {
     });
   });
 
+  it("leaves the guide's move for one that traps more, where the guide's only repeats", () => {
+    // After 6.Be3 the guide's 6...Bb6 7.Bc1 Bc5 comes back to the set-up's 8%; 6...Bd6 traps 40% once.
+    const { games, lines, answers } = answering(stafford);
+    const setUp = `${OPENING} d3 Bc5`;
+    games(setUp, { Be3: 920, Bg5: 80 });
+    lines(setUp, [['Be3', 0.5]]);
+    lines(`${setUp} Be3`, [
+      ['Bd6', 0.5],
+      ['Bb6', 0.5],
+    ]);
+    games(`${setUp} Be3 Bb6`, { Bc1: 1000 });
+    lines(`${setUp} Be3 Bb6`, [['Bc1', 0.5]]);
+    lines(`${setUp} Be3 Bb6 Bc1`, [['Bc5', 0.5]]);
+    games(`${setUp} Be3 Bd6`, { Be2: 600, Bg5: 400 });
+    lines(`${setUp} Be3 Bd6`, [['Be2', 0.5]]);
+    lines(`${setUp} Be3 Bd6 Bg5`, [['Nxe4', '#-3']]);
+    const { line } = at(setUp);
+    const fork = at(`${setUp} Be3`).key;
+    const guideMoves = ({ key }: Spot) => (key === fork ? ['c5b6'] : []);
+    const guided = { ...answers, guideMoves };
+    const { setup } = measureSetup({ start: START, line, side: 'black', answers: guided });
+    expect(setup?.lines).toHaveProperty('replies.0.then.uci', 'c5d6');
+    expect(setup?.ends?.won).toBeCloseTo(0.08 + 0.92 * 0.4);
+  });
+
   it('counts what follows a position by the line that reached it, where only one line went through it before', () => {
     // From 6.Be3 Bb6 7.Bd2 and 6.Bf4 Bb6 7.Bd2 alike, 7...Bc5 8.Be3 follows: back for the first
     // line, new for the second, which goes on to a last 30% of 9.Bg5.

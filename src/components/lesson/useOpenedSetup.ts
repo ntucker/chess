@@ -10,7 +10,14 @@ import { guidesOf, lessonsAfter, openingsId, openingsLesson } from '@/lesson/ope
 import { type MeterValues, setupMeters } from '@/lesson/opportunities';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { lineKeys } from '@/lesson/select';
-import { type SavedSetup, savedGuide, savedKey, sourceId, withMeasure } from '@/opportunity/saved';
+import {
+  needsMeasure,
+  type SavedSetup,
+  savedGuide,
+  savedKey,
+  sourceId,
+  withMeasure,
+} from '@/opportunity/saved';
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { getLesson, isLessonId, type LessonId, LessonIndexContext } from '@/resources/lesson';
@@ -64,9 +71,11 @@ export interface OpenedSetup {
  * saved measured opens at once. Any other is measured (`useSetupMeasure`)
  * while the screen is in front, its lines filling in as Stockfish searches;
  * a saved one's measure, once whole, is kept on the device (`keepMeasure`),
- * so it is measured once. One saved against a person the learner has removed
- * since isn't measured: it stays as saved. Practice plays its walk once its
- * lines are whole. None where the name is none of these: the list shows.
+ * so it is measured once. One an older version measured opens at once too, and
+ * its new measure takes its place once whole. One saved against a person the
+ * learner has removed since isn't measured: it stays as saved. Practice plays
+ * its walk once its lines are whole. None where the name is none of these: the
+ * list shows.
  */
 export function useOpenedSetup({
   id,
@@ -83,7 +92,7 @@ export function useOpenedSetup({
   const at = opened === undefined ? undefined : readOpportunity(opened);
   const seed = useLearnersSetup({ id, shipped, at, board, found });
   const { home, loading } = useHome(shipped, seed && at);
-  const measuring = !!seed && !seed.measured;
+  const measuring = !!seed && needsMeasure(seed);
   const { setup, walked, whole, running, retry } = useSetupMeasure(
     measuring && !loading
       ? {
@@ -99,11 +108,11 @@ export function useOpenedSetup({
     [seed, setup, walked, whole],
   );
 
-  // A saved set-up's whole measure is kept, in place of the unmeasured save, where it read its
-  // lesson's guide.
+  // A saved set-up's whole measure is kept, in place of the save that needed it, where it read
+  // its lesson's guide.
   const keepIn = at?.from === 'saved' && measuring && home ? at.lesson : undefined;
   useEffect(() => {
-    if (keepIn && shown?.measured) {
+    if (keepIn && shown && !needsMeasure(shown)) {
       void ctrl.fetch(keepMeasure, { lesson: keepIn, measured: shown });
     }
   }, [ctrl, keepIn, shown]);

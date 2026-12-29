@@ -99,14 +99,18 @@ describe('parseSavedSetups', () => {
     expect(steps.get(NXF7[6])).toMatchObject({ share: 1, ofGames: 1, sharedBy: NED });
   });
 
-  it('reads a version-2 set-up as one to be measured again, unless its lines hold no mistake', () => {
+  it("reads a version-2 set-up's measure as outdated, unless its lines hold no mistake", () => {
     const measured = { ...OFF_GUIDE, trapped: 0.33, measured: true };
     // Its lines won too little to count as a trap, which leaving repeated ones out can change.
     const cleared = { ...measured, trapped: 0, gain: 0 };
     const noMistake = { ...cleared, lines: [] };
-    expect(parseSavedSetups(text(2, measured, cleared, noMistake))).toEqual({
-      stafford: [{ ...measured, measured: false }, { ...cleared, measured: false }, noMistake],
+    const read = parseSavedSetups(text(2, measured, OFF_GUIDE, cleared, noMistake));
+    const outdated = true;
+    expect(read).toEqual({
+      stafford: [{ ...measured, outdated }, OFF_GUIDE, { ...cleared, outdated }, noMistake],
     });
+    // Still so once the device keeps them again, as any save writes them all.
+    expect(parseSavedSetups(savedSetupsText(read))).toEqual(read);
   });
 
   it('reads a version-1 find as the set-up its line enters, to be measured again', () => {
@@ -282,6 +286,17 @@ describe('estimatedSetup and withMeasure', () => {
     // Its best defence searched, its mistakes not yet judged: the seed's mistakes stay.
     const defence = at(`${OPENING} d3 Bc5 Be2`).line.at(-1)!;
     expect(withMeasure(seed, { walked: { lines: pending, defence }, whole: false })).toBe(seed);
+  });
+
+  it('keeps an outdated measure whole until a new one is, which takes its place', () => {
+    const measured = withMeasure(estimatedSetup(from, setup!, MAIA), measure);
+    const outdated = { ...measured, trapped: 0.8, outdated: true as const };
+    expect(withMeasure(outdated, { walked: measure.walked, whole: false })).toBe(outdated);
+    const again = withMeasure(outdated, measure);
+    expect(again).toEqual(measured);
+    expect(withMeasured({ stafford: [outdated] }, 'stafford', again)).toEqual({
+      stafford: [measured],
+    });
   });
 
   it('keeps that how often a person gets there rests on one of their games', () => {
