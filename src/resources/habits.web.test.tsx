@@ -255,6 +255,8 @@ it('gives a list guesses once half of their positions are read, then only when a
   for (const read of [25, 50, 75, 100, 110]) {
     nextBatch();
     await settled();
+    // An account looked up again, with no newer game, brings the same games in a new list.
+    if (read === 100) await show({ ...longer, games: [...longer.games] });
     expect(Object.keys(kept()!.readings)).toHaveLength(read);
     at[read] = listed.at(-1);
   }
@@ -274,7 +276,7 @@ it('gives a list guesses once half of their positions are read, then only when a
 it('starts the guesses of a list anew once the games they rest on change', async () => {
   asked = { line: uciLine('Nf3'), wanted: true };
   // All at one time: when they were played tells nothing of which they are.
-  const answered = (san: string) => game('black', san, 'b5');
+  const answered = (san: string) => ({ ...game('black', san, 'b5'), from: san });
   const played = () => listed.at(-1)!.guesses.find(({ uci }) => uci === 'b7b5')!.played;
   await load(profileOf(answered('a4'), answered('a3')));
   expect(played()).toBeCloseTo(2, 5);

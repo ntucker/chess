@@ -34,7 +34,7 @@ import {
   withReadings,
 } from '@/profile/habits';
 import { accountsOf, type PersonGames, type PersonId, personKey } from '@/profile/person';
-import { idOf, type ProfileId, profileKey, profileStorageKey } from '@/profile/profile';
+import { gameKey, idOf, type ProfileId, profileKey, profileStorageKey } from '@/profile/profile';
 import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
@@ -243,9 +243,11 @@ export function useGuesses(
       positionsLike(habits, profile, moverAt(line.length), fingerprint),
     [habits, profile, fingerprint, line.length],
   );
+  // Told apart by their names: an account looked up again brings the same games in a new list.
+  const games = useMemo(() => profile?.games.map(gameKey).join(), [profile?.games]);
   const first = useFirstWhile(
     read < 1,
-    [profile?.games, rating, line.join(' ')],
+    [games, rating, line.join(' ')].join(' '),
     alikeSoFar?.length ? alikeSoFar : undefined,
   );
   const alike = first ?? alikeSoFar;
@@ -265,12 +267,11 @@ export function useGuesses(
   }, [rating, failed, alike, lowShares, middleShares, highShares]);
 }
 
-/** The first `value` there was with these `inputs`, for as long as it is `growing`; the latest otherwise. */
-function useFirstWhile<T>(growing: boolean, inputs: readonly unknown[], value: T | undefined) {
-  const [first, setFirst] = useState({ inputs, value });
-  const same = inputs.every((input, i) => input === first.inputs[i]);
-  const kept = growing && same ? (first.value ?? value) : value;
-  if (!same || first.value !== kept) setFirst({ inputs, value: kept });
+/** The first `value` there was of `what`, for as long as it is `growing`; the latest otherwise. */
+function useFirstWhile<T>(growing: boolean, what: string, value: T | undefined) {
+  const [first, setFirst] = useState({ what, value });
+  const kept = growing && first.what === what ? (first.value ?? value) : value;
+  if (first.what !== what || first.value !== kept) setFirst({ what, value: kept });
   return kept;
 }
 
