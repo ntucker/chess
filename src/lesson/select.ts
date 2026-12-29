@@ -142,8 +142,10 @@ export function mainCandidate(candidates: readonly Candidate[]): Candidate | und
   );
   // The first of each guide: a study's safe choice comes before its sharp one.
   const first = advised.filter((row, i) => i === 0 || row.under !== advised[i - 1].under);
-  const among = first.length ? first : candidates;
-  return among.reduce((main, row) => ((row.share ?? 0) > (main.share ?? 0) ? row : main), among[0]);
+  return first.reduce(
+    (main, row) => ((row.share ?? 0) > (main.share ?? 0) ? row : main),
+    advised[0] ?? candidates[0],
+  );
 }
 
 /**
@@ -157,8 +159,9 @@ export function mainCandidate(candidates: readonly Candidate[]): Candidate | und
  * opponent's turn the rare ones are marked and come last (`rareLast`).
  *
  * Where several guides have moves, each move is one row, with the share `mergedRows` gives it and
- * the heading it goes under in the list (`underHeadings`). The learner's come grouped so (`byGuide`);
- * the opponent's stay in the order they are played, which picks the reply (`lessonOpponent`).
+ * the heading it goes under in the list (`underHeadings`). The learner's come by heading (`byGuide`);
+ * the opponent's stay the most played first, as the main one (`mainCandidate`) and the reply
+ * played (`lessonOpponent`) go by it.
  *
  * Against a person, `theirs` are the moves they `played` at `key`, most played
  * first, on the opponent's turn: where there are any they come first, the

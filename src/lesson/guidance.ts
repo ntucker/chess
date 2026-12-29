@@ -585,7 +585,7 @@ export function listedEngineMoves(
  * A list's rows, in order: the guide's (or Stockfish's), Stockfish's best
  * after them, the opportunities' moves nothing else lists, then the rare ones
  * while shown. Where the rows have headings, each comes with the others under its
- * own, the headings in the order `candidates` has them.
+ * own, those of the guide titled `home` before other guides' (`underHeadings`).
  */
 export const shownRows = ({
   candidates,
@@ -593,19 +593,20 @@ export const shownRows = ({
   stepRows,
   rare,
   rareShown,
+  home,
 }: {
   readonly candidates: readonly Candidate[];
   readonly engineBest?: Candidate;
   readonly stepRows: readonly Candidate[];
   readonly rare: readonly Candidate[];
   readonly rareShown: boolean;
+  /** The title of the guide the page is on. */
+  readonly home?: string;
 }) =>
-  underHeadings([
-    ...candidates,
-    ...(engineBest ? [engineBest] : []),
-    ...stepRows,
-    ...(rareShown ? rare : []),
-  ]);
+  underHeadings(
+    [...candidates, ...(engineBest ? [engineBest] : []), ...stepRows, ...(rareShown ? rare : [])],
+    home,
+  );
 
 /**
  * Whether the opponent's replies are listed: in Explore, where the moves pick

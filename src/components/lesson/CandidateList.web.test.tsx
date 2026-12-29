@@ -90,6 +90,7 @@ const DEFAULTS: Parameters<typeof CandidateList>[0] = {
   heading: 'Likely replies',
   owner: undefined,
   position: 'start',
+  home: 'Evans',
   candidates: [COMMON],
   engineBest: undefined,
   main: undefined,

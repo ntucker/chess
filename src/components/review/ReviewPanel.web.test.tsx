@@ -514,6 +514,7 @@ describe('ReviewPanel against the guide', () => {
     heading: owner ? 'likely replies' : 'Your candidates',
     owner,
     position: 'here',
+    home: 'The guide',
     played: undefined,
     candidates,
     rare: [],

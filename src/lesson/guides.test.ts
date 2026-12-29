@@ -43,6 +43,7 @@ import {
   MEETING_LESSONS,
   MEETING_LINE,
 } from './openings.fixture';
+import { shownRows } from './guidance';
 import { mistakeLine } from './mistakes';
 import { isDrawn } from './otherOrder';
 import { type Candidate, candidatesAgainst, mainCandidate } from './select';
@@ -319,11 +320,8 @@ const viewOf = (through: GameGuides, line: readonly Uci[]) =>
   });
 
 /** What the screen says at `view`'s position, past picking, whichever moves led there: its rows with their marks, its notes, and the reply a clean run steers to. */
-const byUci = (a: Candidate, b: Candidate) => a.move.uci.localeCompare(b.move.uci);
-
 const saidAt = (view: LessonView, side: Color, progress: MarkedPositions) => ({
-  // The page's own guide leads the list, so another order of the moves can give another order of rows.
-  rows: view.candidates.toSorted(byUci).map((row) => {
+  rows: view.candidates.map((row) => {
     const { mistake } = row.move;
     const guide = view.guides.find(({ id }) => id === row.guide)!;
     // The shared file stores the line, which a lesson's guide goes on to tell.
@@ -336,11 +334,7 @@ const saidAt = (view: LessonView, side: Color, progress: MarkedPositions) => ({
     before === undefined ? [[id, note.text]] : [],
   ),
   marks: listMarks({ side, index: INDEX, progress, view, picking: false }),
-  reply: steering(side, progress, CLEAN)!(
-    candidatesAgainst(1500, view.guides, view.key),
-    view.keys,
-    view.guides,
-  )?.san,
+  reply: steering(side, progress, CLEAN)!(view.candidates, view.keys, view.guides)?.san,
 });
 
 /** Practice in a clean run. */
@@ -490,10 +484,20 @@ describe('the shipped guides', () => {
   };
 
   /** Each heading of the list after White's game of `sans`, with the moves under it. */
-  const groupsAfter = (...sans: string[]) =>
-    Object.entries(
-      Object.groupBy(played(...sans).view.candidates, ({ under }) => under ?? 'none'),
-    ).map(([heading, rows]) => [heading, rows!.map(({ san }) => san)]);
+  const groupsAfter = (...sans: string[]) => {
+    const { through, view } = played(...sans);
+    return listGroups(view.candidates, shownLesson(through, view.ply)!.title);
+  };
+  /** Each heading of a list of `rows`, rare ones shown, on the page of the guide titled `home`, with its moves. */
+  const listGroups = (rows: readonly Candidate[], home: string) => {
+    const [rare, candidates] = [true, false].map((is) => rows.filter((row) => !!row.rare === is));
+    const groups: [string | undefined, string[]][] = [];
+    for (const row of shownRows({ candidates, stepRows: [], rare, rareShown: true, home })) {
+      if (groups.at(-1)?.[0] !== row.under) groups.push([row.under, []]);
+      groups.at(-1)![1].push(row.san);
+    }
+    return groups;
+  };
 
   it('list the moves of each guide at a position under its name, those of the one the page is on first', () => {
     const evans = ['Evans Gambit', ['b4']];
@@ -513,11 +517,36 @@ describe('the shipped guides', () => {
     ]);
   });
 
-  it('order the replies by heading in the list alone: the most played is still the first to look at and to play', () => {
-    const { view } = played('e4', 'e5', 'Bc4', 'Nf6', 'Nf3');
-    expect(view.candidates[0].san).toBe('d6');
-    const [first] = candidatesAgainst(1500, view.guides, view.key);
-    expect([first.san, mainCandidate(view.candidates)?.san]).toEqual(['Nc6', 'Nc6']);
+  /** The list after White's game of `sans` against a person who played each reply of `games` so often. */
+  const against = (sans: readonly string[], games: Readonly<Record<string, number>>) => {
+    const { view } = played(...sans);
+    const theirs = Object.entries(games).map(([san, n]) => ({ uci: uci(...sans, san), games: n }));
+    return candidatesAgainst(1500, view.guides, view.key, { played: theirs });
+  };
+
+  it('leave the main reply to how often each is played, whichever leads the list', () => {
+    const sans = ['e4', 'e5', 'Bc4', 'Nf6', 'Nf3'];
+    expect(mainCandidate(played(...sans).view.candidates)?.san).toBe('Nc6');
+    // Of two they played as often, the first they count, though d6 is the page's guide's.
+    for (const games of [
+      { Nc6: 1, d6: 1 },
+      { d6: 1, Nc6: 1 },
+    ]) {
+      const rows = against(sans, games);
+      expect(mainCandidate(rows)?.san).toBe(Object.keys(games)[0]);
+      expect(listGroups(rows, "Bishop's System (Bowdler)")[0][1]).toEqual(['d6']);
+    }
+  });
+
+  it("keep the page's guide before the others where all its replies are rare", () => {
+    const sans = ['e4', 'e5', 'Bc4', 'Nf6', 'd3', 'Nc6', 'Nf3', 'Bc5', 'c3'];
+    const games = { d6: 20, 'O-O': 15, h6: 10, d5: 8, Bb6: 5, b5: 1, Be7: 1, a5: 1 };
+    const rows = against(sans, games);
+    expect(rows.find(({ san }) => san === 'a6')?.rare).toBe(true);
+    expect(listGroups(rows, "Bishop's System (Bowdler)").slice(0, 2)).toEqual([
+      ["Bishop's System (Bowdler)", ['a6']],
+      ['Italian Game', expect.arrayContaining(['d6'])],
+    ]);
   });
 
   it("tell a move no guide there recommends, though another opening's guide goes on", () => {
