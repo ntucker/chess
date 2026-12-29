@@ -245,7 +245,7 @@ async function main() {
   if (first === '--ideas') {
     const [file] = readCommand({ usage: USAGE, names: 1, flags: {} }, rest).names;
     if (!file) throw new UsageError(USAGE);
-    // Claude is the backup for when Codex fails, so a machine without Codex doesn't start.
+    // Claude is the backup for when Codex fails, not for a machine where it was never set up.
     cloudEnvironment();
     const read = readLessonFile(file);
     if (!read.popularity)
@@ -270,10 +270,9 @@ async function main() {
     if (!file) throw new UsageError(USAGE);
     const lesson = readLessonFile(file);
     const claims = claimsRunner(runOf(lesson, '-claims', { callModel: true }));
-    writeLesson(
-      file,
-      checked(await withPlayClaims(lesson, lichessExplorer({ asks: 'none' }), claims.ask)),
-    );
+    const reworded = await withPlayClaims(lesson, lichessExplorer({ asks: 'none' }), claims.ask);
+    refuseUnanswered(claims);
+    writeLesson(file, checked(reworded));
     return;
   }
   if (first === '--compact') {

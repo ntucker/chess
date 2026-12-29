@@ -7,7 +7,7 @@ import type { Schema } from './schema';
 
 /**
  * Who writes the ideas no guide gives, the first that answers: Codex, or Opus
- * where Codex fails, as past its plan's limit. Graded blind on a
+ * where Codex fails, such as past its plan's limit. Graded blind on a
  * sample of 60 moves and set-ups, neither did clearly worse than Fable, at little or none of its cost.
  */
 export const IDEA_WRITERS: readonly AiWriter[] = [
