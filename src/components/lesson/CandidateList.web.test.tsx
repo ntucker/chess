@@ -502,7 +502,7 @@ describe('CandidateList', () => {
       const striped = (host: HTMLElement) => host.querySelectorAll('svg path').length;
       expect(render(guessed, striped)).toBe(4);
       expect(render(props, striped)).toBe(0);
-      expect(render(guessed, (host) => host.textContent)).toContain('Ned, guessedrated about 1800');
+      expect(render(guessed, (host) => host.textContent)).toContain('Ned,guessedrated about 1800');
     });
 
     it("draws every row's bar and the key before its level's shares arrive, so those move nothing", () => {
@@ -517,7 +517,9 @@ describe('CandidateList', () => {
       expect(bars('compact', props.theirs)).toBe(3);
       expect(bars('comfortable', props.theirs)).toBe(3);
       expect(bars('compact', undefined)).toBe(0);
-      expect(render(props, (host) => host.textContent)).toContain('Ned, 9 gamesrated 1800–1999');
+      expect(render(props, (host) => host.textContent)).toContain(
+        'Ned,9 games hererated 1800–1999',
+      );
     });
 
     it("says a saved guide's reply rests on one game, with nobody played against now", () => {

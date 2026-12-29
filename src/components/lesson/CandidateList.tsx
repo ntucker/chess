@@ -204,7 +204,7 @@ export function CandidateList({
     // Room for the guesses before they are in, too, so they move nothing.
     guesses ? guessText(0.5).length : 0,
   );
-  // Never narrower than a share: a lone digit would be too small to tap for its tooltip.
+  // Never narrower than a share, so that a lone digit's tooltip isn't harder to tap than one.
   const countWidth = countLength
     ? Math.max(COMPACT_SHARE, monoWidth('caption', countLength))
     : undefined;

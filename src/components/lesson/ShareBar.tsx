@@ -83,8 +83,9 @@ function Fill({
 
 /**
  * A key to the bars of a person's moves (`theirs`), whatever each row's tone:
- * how many games they are counted in, which the rows leave to it, or that
- * they are guessed. And to the ticks of players rated like them.
+ * how many games they are counted in (theirs that reached this position),
+ * which the rows leave to it, or that they are guessed. And to the ticks of
+ * players rated like them.
  */
 export function ShareKey({ theirs }: { readonly theirs: TheirMoves }) {
   const guessed = 'guesses' in theirs;
@@ -97,8 +98,9 @@ export function ShareKey({ theirs }: { readonly theirs: TheirMoves }) {
             <Fill guessed={guessed} tone={color.textSecondary} width="100%" />
           </View>
         }
+        name={`${theirs.name},`}
       >
-        {`${theirs.name}, ${guessed ? 'guessed' : plural(theirs.games, 'game')}`}
+        {guessed ? 'guessed' : `${plural(theirs.games, 'game')} here`}
       </KeyItem>
       <KeyItem mark={<View style={[styles.keyTick, { backgroundColor: color.textPrimary }]} />}>
         {`rated ${theirs.rated}`}
@@ -107,13 +109,29 @@ export function ShareKey({ theirs }: { readonly theirs: TheirMoves }) {
   );
 }
 
-function KeyItem({ mark, children }: { readonly mark: ReactNode; readonly children: string }) {
+/** What a `mark` stands for. Short of room, only the `name` before the words is cut. */
+function KeyItem({
+  mark,
+  name,
+  children,
+}: {
+  readonly mark: ReactNode;
+  readonly name?: string;
+  readonly children: string;
+}) {
   return (
-    <View style={styles.item}>
+    <View style={[styles.item, name !== undefined && styles.shrinks]}>
       {mark}
-      <Text role="caption" tone="secondary" numberOfLines={1} style={styles.words}>
-        {children}
-      </Text>
+      <View style={[styles.words, name !== undefined && styles.shrinks]}>
+        {name === undefined ? null : (
+          <Text role="caption" tone="secondary" numberOfLines={1} style={styles.shrinks}>
+            {name}
+          </Text>
+        )}
+        <Text role="caption" tone="secondary" numberOfLines={1} style={styles.whole}>
+          {children}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -140,8 +158,10 @@ const styles = StyleSheet.create({
   stripes: { position: 'absolute', top: 0, left: 0 },
   tick: { position: 'absolute', top: 0, width: TICK, height: TICK_HEIGHT, borderRadius: TICK / 2 },
   key: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
-  words: { flexShrink: 1 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  words: { flexDirection: 'row', gap: 4 },
+  shrinks: { flexShrink: 1 },
+  whole: { flexShrink: 0 },
   keyBar: { width: 16, height: TRACK },
   keyTick: { width: TICK, height: TICK_HEIGHT, borderRadius: TICK / 2 },
 });
