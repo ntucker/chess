@@ -4,6 +4,7 @@ import { StyleSheet } from 'react-native';
 
 import { MaybeTip } from '@/components/Tip';
 import { pillShadow } from '@/theme/shadow';
+import { DISABLED } from '@/theme/theme';
 
 interface PillOption<T extends string> {
   readonly value: T;
@@ -46,6 +47,9 @@ export function PillChoice<T extends string>({
     >
       {options.map((option) => {
         const selected = option.value === value;
+        const tip = iconsOnly ? option.label : option.tip;
+        // Labelled options share the pill's width, or the triggers of their tips do.
+        const share = iconsOnly ? undefined : styles.labelOption;
         const pressable = (
           <Pressable
             accessibilityRole="radio"
@@ -55,27 +59,26 @@ export function PillChoice<T extends string>({
             onPress={() => onChange(option.value)}
             style={[
               styles.option,
-              iconsOnly ? styles.iconOption : !option.tip && styles.labelOption,
-              option.disabled && styles.disabled,
+              iconsOnly ? styles.iconOption : !tip && share,
+              option.disabled && DISABLED,
               selected && { backgroundColor: color.surfaceRaised, ...pillShadow(theme) },
             ]}
           >
             {option.icon?.(selected ? color.textPrimary : color.textSecondary)}
             {iconsOnly ? null : (
-              <Text role="label" tone={selected ? 'primary' : 'secondary'}>
+              <Text
+                role="label"
+                tone={selected ? 'primary' : 'secondary'}
+                numberOfLines={1}
+                style={styles.label}
+              >
                 {option.label}
               </Text>
             )}
           </Pressable>
         );
-        const tip = iconsOnly ? option.label : option.tip;
         return (
-          <MaybeTip
-            key={option.value}
-            tip={tip}
-            style={!iconsOnly && styles.labelOption}
-            focusable={option.disabled}
-          >
+          <MaybeTip key={option.value} tip={tip} style={share} focusable={option.disabled}>
             {pressable}
           </MaybeTip>
         );
@@ -102,10 +105,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingVertical: 8,
   },
-  /** As silk's controls show they do nothing now. */
-  disabled: { opacity: 0.4 },
-  // Labelled options share the pill's width.
   labelOption: { flex: 1 },
+  label: { flexShrink: 1 },
   // A round slot as tall as a labelled option, and as wide. Set no `flex`: `flex: 1` natively
   // and `flex: 0` on React Native Web each set a flex basis of 0, which overrides `width`.
   iconOption: { width: ICON_OPTION },

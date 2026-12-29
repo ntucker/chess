@@ -499,6 +499,9 @@ async function checkOpponent(browser, origin) {
   await playNed(context, origin);
   const page = await context.newPage();
   await page.goto(`${origin}/play`);
+  // The page as pre-rendered takes no press yet.
+  await page.locator(BOARD).waitFor();
+  await settle(page);
   await page.getByRole('button', { name: /opponent strength/ }).click();
   const popover = page.getByRole('dialog', { name: 'Opponent' });
   const past = {};

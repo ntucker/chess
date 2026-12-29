@@ -17,20 +17,18 @@ import { listed, plural } from '@/words';
 export function PersonAccounts({
   person: { accounts },
   speed,
+  marked = false,
 }: {
   readonly person: PersonProfile;
   /** The time format whose games alone count. */
   readonly speed?: Speed;
+  /** Each account's site shows, where nothing around says it. */
+  readonly marked?: boolean;
 }) {
   return (
     <View style={styles.accounts}>
       {accounts.map((account) => (
-        <AccountGames
-          key={profileKey(account)}
-          account={account}
-          speed={speed}
-          marked={accounts.length > 1}
-        />
+        <AccountGames key={profileKey(account)} account={account} speed={speed} marked={marked} />
       ))}
     </View>
   );
@@ -48,7 +46,7 @@ function AccountFailure({ account }: { readonly account: Profile }) {
   return error ? <LookupFailure site={account.site} error={error} retry={retry} /> : null;
 }
 
-/** An account's rating and games, after its site's mark where it is one of several (`marked`). */
+/** An account's rating and games, after its site's mark if `marked`. */
 function AccountGames({
   account,
   speed,

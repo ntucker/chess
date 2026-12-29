@@ -163,6 +163,18 @@ async function pickNed() {
 }
 
 describe('ProfileChoice', () => {
+  it('names the button that adds a player until there is one', async () => {
+    pages = [() => answered(pgns(5).join(''))];
+    await act(async () => host.querySelector<HTMLElement>('[aria-expanded]')!.click());
+    expect(named('Add a player')!.textContent).toBe('Add a player');
+    await press('Add a player');
+    await press('Stop adding a player');
+    await search('ned');
+    await press('Practise against Ned from lichess');
+    await pass(100);
+    expect(named('Add a player')!.textContent).toBe('');
+  });
+
   it('finds a name on each site, and plays as the one picked, near their rating', async () => {
     pages = [() => answered(pgns(100).join('')), () => answered(pgns(130).slice(99).join(''))];
     await act(async () => host.querySelector<HTMLElement>('[aria-expanded]')!.click());
@@ -210,9 +222,8 @@ describe('ProfileChoice', () => {
     // Whoever else is played plays by all of theirs.
     await press('Anyone');
     expect(named('Rapid')).toBeUndefined();
-    await pressNed();
-
-    await pressNed();
+    await press('Ned');
+    await press('Ned, rapid games only');
     await press('All');
     expect(settings().people[0].speed).toBeUndefined();
     expect(menu()!.textContent).toContain('1437 · 5 games');
@@ -260,6 +271,8 @@ describe('ProfileChoice', () => {
     await pressNed();
     expect(menu()!.textContent).toContain('100 games');
     expect(popover()!.textContent).toContain('lichess asked to wait a minute.');
+    // Nothing is on its way, so nothing says so.
+    expect(document.querySelector('[aria-label^="Loading Ned\'s games"]')).toBeNull();
     await press('Try again');
     await pass(100);
     expect(menu()!.textContent).toContain('130 games');
@@ -461,6 +474,12 @@ describe('ProfileChoice', () => {
     const theirs = profileText({ ...saved('chess.com')!, complete: false, wanted: 8 });
     await savedElsewhere(theirs, 'chess.com');
     expect(named('Load older games')!.getAttribute('aria-disabled')).not.toBe('true');
+    // How that goes shows under the names, which the menu would cover.
+    await press('Load older games');
+    expect(menu()).toBeNull();
+    await pressNed();
+    expect(named('Load older games')!.getAttribute('aria-disabled')).toBe('true');
+    expect(menu()!.textContent).toContain('Waits for the games already asked for.');
   });
 
   it('keeps the focus on the choice when what had it goes away', async () => {
@@ -471,6 +490,20 @@ describe('ProfileChoice', () => {
     await act(async () => named('Remove Ned')!.focus());
     await press('Remove Ned');
     expect(document.activeElement).toBe(named('Anyone'));
+  });
+
+  it('hands the focus back from either end of their menu, which it closes', async () => {
+    pages = [() => answered(pgns(5).join(''))];
+    await pickNed();
+    for (const end of [0, 1]) {
+      await pressNed();
+      expect(document.activeElement).toBe(named('All'));
+      const ends = menu()!.querySelectorAll<HTMLElement>('[aria-hidden="true"][tabindex="0"]');
+      expect(ends).toHaveLength(2);
+      await act(async () => ends[end].focus());
+      expect(menu()).toBeNull();
+      expect(document.activeElement).toBe(named('Ned'));
+    }
   });
 
   it('forgets a person and their games, even those still on their way', async () => {

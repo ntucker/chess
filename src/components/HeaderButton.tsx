@@ -1,9 +1,10 @@
 import { a11yState, Pressable, type PressableProps, useTheme } from '@reactive/silk-native';
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import { type StyleProp, StyleSheet, type View, type ViewStyle } from 'react-native';
+import type { StyleProp, View, ViewStyle } from 'react-native';
 
 import { narrowCalc, narrowLength, narrowStyles } from '@/theme/narrow';
 import { useNarrowStyles } from '@/theme/Narrow';
+import { DISABLED } from '@/theme/theme';
 import { TOUCH_TARGET, touchTarget } from '@/theme/touch';
 import { Icon, type IconName } from '@/components/Icon';
 
@@ -27,7 +28,6 @@ interface Base extends Pick<
   | 'accessibilityRole'
   | 'accessibilityLabel'
   | 'accessibilityHint'
-  | 'aria-expanded'
   | 'href'
   | 'hrefAttrs'
   | 'onPress'
@@ -59,7 +59,7 @@ export function HeaderButton({ icon, iconSize, face, checked, style, ...pressabl
       style={({ pressed, hovered }) => [
         styles.button,
         pressable.disabled
-          ? STATIC.disabled
+          ? DISABLED
           : (pressed || hovered) && { backgroundColor: color.tones.neutral.subtle },
         style,
       ]}
@@ -96,8 +96,3 @@ const STYLES = narrowStyles((px) => ({
     justifyContent: 'center',
   },
 }));
-
-const STATIC = StyleSheet.create({
-  /** As silk's controls show they do nothing now. */
-  disabled: { opacity: 0.4 },
-});

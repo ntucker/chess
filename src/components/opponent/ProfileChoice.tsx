@@ -1,17 +1,14 @@
 import { useController, useDLE } from '@data-client/react';
-import { Spinner, Stack, useTheme } from '@reactive/silk-native';
+import { Spinner, Stack } from '@reactive/silk-native';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import type { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
 import { focusIn } from '@/components/focusIn';
-import { Icon } from '@/components/Icon';
 import { InnerScroll } from '@/components/InnerScroll';
-import { SPEED_ICON } from '@/components/speedIcon';
 import { GAME_SITES } from '@/game/origin';
-import type { Speed } from '@/import/game';
 import { hasMouse } from '@/pointing';
-import { hasAccount, hasAllWanted, sitesOf, sitesWithout } from '@/profile/person';
+import { hasAccount, sitesOf, sitesWithout } from '@/profile/person';
 import {
   idOf,
   levelFor,
@@ -21,7 +18,12 @@ import {
   profileRating,
 } from '@/profile/profile';
 import { getAccounts } from '@/resources/accounts';
-import { type PersonProfile, takeInProfile, usePerson } from '@/resources/profiles';
+import {
+  type PersonProfile,
+  takeInProfile,
+  usePerson,
+  useProfileLoading,
+} from '@/resources/profiles';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { listed } from '@/words';
 
@@ -106,48 +108,53 @@ export function ProfileChoice({ onHold }: Props) {
   };
   return (
     <Stack gap="2">
-      <InnerScroll
-        // Two rows of people and half of the next, which says there are more.
-        maxHeight={2.5 * chipHeight + 2 * CHIP_GAP}
-      >
-        <PersonChips ref={chips} label="Who you play">
-          <PersonChip chosen={!whose} onPress={() => choose(undefined)}>
-            Anyone
-          </PersonChip>
-          {people.map((one) => {
-            const id = profileKey(one);
-            const isChosen = id === whose;
-            return (
-              <PersonChip
-                key={id}
-                ref={isChosen ? chosenChip : undefined}
-                sites={hasNamesake(one, people) ? sitesOf(one) : undefined}
-                chosen={isChosen}
-                menu={
-                  isChosen
-                    ? {
-                        open: isMenuOpen,
-                        hint: 'Opens their games and what to do with them',
-                        marks: person && <PersonMarks person={person} speed={chosen?.speed} />,
-                      }
-                    : undefined
-                }
-                onPress={() => (isChosen ? toggleMenu() : choose(idOf(one)))}
-              >
-                {one.name}
+      <View style={styles.choice}>
+        <View style={styles.names}>
+          <InnerScroll
+            // Two rows of people and half of the next, which says there are more.
+            maxHeight={2.5 * chipHeight + 2 * CHIP_GAP}
+          >
+            <PersonChips ref={chips} label="Who you play">
+              <PersonChip chosen={!whose} onPress={() => choose(undefined)}>
+                Anyone
               </PersonChip>
-            );
-          })}
-          <AddPersonChip
-            open={searching}
-            label={
-              searching ? `Stop adding ${joining ? 'an account' : 'a player'}` : 'Add a player'
-            }
-            tip="Practise against a lichess or chess.com player: the opponent makes the moves they play."
-            onPress={() => openSearch(searching ? undefined : 'person')}
-          />
-        </PersonChips>
-      </InnerScroll>
+              {people.map((one) => {
+                const id = profileKey(one);
+                const isChosen = id === whose;
+                return (
+                  <PersonChip
+                    key={id}
+                    ref={isChosen ? chosenChip : undefined}
+                    sites={hasNamesake(one, people) ? sitesOf(one) : undefined}
+                    chosen={isChosen}
+                    only={isChosen ? chosen?.speed : undefined}
+                    menu={
+                      isChosen
+                        ? {
+                            open: isMenuOpen,
+                            hint: 'Opens their games and what to do with them',
+                            mark: person && <LoadingMark {...person} />,
+                          }
+                        : undefined
+                    }
+                    onPress={() => (isChosen ? toggleMenu() : choose(idOf(one)))}
+                  >
+                    {one.name}
+                  </PersonChip>
+                );
+              })}
+            </PersonChips>
+          </InnerScroll>
+        </View>
+        {/* Beside the names, so it stays in view however many there are. */}
+        <AddPersonChip
+          open={searching}
+          label={searching ? `Stop adding ${joining ? 'an account' : 'a player'}` : 'Add a player'}
+          named={!people.length && !searching}
+          tip="Practise against a lichess or chess.com player: the opponent makes the moves they play."
+          onPress={() => openSearch(searching ? undefined : 'person')}
+        />
+      </View>
       {person ? (
         <PersonMenu
           person={person}
@@ -174,22 +181,22 @@ export function ProfileChoice({ onHold }: Props) {
         />
       ) : null}
       {joining ? (
-        <Eyebrow numberOfLines={2}>
-          {`${joining.name}'s ${listed(sitesWithout(joining))} account`}
-        </Eyebrow>
-      ) : null}
-      {joining ? (
-        <ProfileSearch
-          // Starts anew, from the new name, when another tab chooses someone else.
-          key={`account ${whose}`}
-          sites={sitesWithout(joining)}
-          label={`${joining.name}'s ${listed(sitesWithout(joining))} name`}
-          // Many have the same name on both, and a phone's keyboard would cover who has it.
-          initial={joining.name}
-          autoFocus={hasMouse()}
-          pick={`Count as ${joining.name}:`}
-          onFound={add}
-        />
+        <>
+          <Eyebrow numberOfLines={2}>
+            {`${joining.name}'s ${listed(sitesWithout(joining))} account`}
+          </Eyebrow>
+          <ProfileSearch
+            // Starts anew, from the new name, when another tab chooses someone else.
+            key={`account ${whose}`}
+            sites={sitesWithout(joining)}
+            label={`${joining.name}'s ${listed(sitesWithout(joining))} name`}
+            // Many have the same name on both, and a phone's keyboard would cover who has it.
+            initial={joining.name}
+            autoFocus={hasMouse()}
+            pick={`Count as ${joining.name}:`}
+            onFound={add}
+          />
+        </>
       ) : searching ? (
         <ProfileSearch
           key="person"
@@ -217,24 +224,20 @@ export function ProfileChoice({ onHold }: Props) {
   );
 }
 
-/** What of a person's menu shows on their chip: that games of theirs still load, and the pace that alone counts. */
-function PersonMarks({
-  person: { name, accounts },
-  speed,
-}: {
-  readonly person: PersonProfile;
-  readonly speed: Speed | undefined;
-}) {
-  const { accent } = useTheme().theme.semantic.color.tones;
-  return (
-    <>
-      {hasAllWanted(accounts) ? null : (
-        <Spinner size="sm" tone="accent" label={`Loading ${name}'s games`} />
-      )}
-      {speed ? <Icon name={SPEED_ICON[speed]} size={14} color={accent.text} /> : null}
-    </>
-  );
+/** That games of `name`'s are on their way from any of `accounts`, not where all that miss some failed (`LoadFailures`). */
+function LoadingMark({
+  name,
+  accounts: [account, ...others],
+}: Readonly<Pick<PersonProfile, 'name' | 'accounts'>>) {
+  const { loading } = useProfileLoading(account);
+  if (loading) return <Spinner size="sm" tone="accent" label={`Loading ${name}'s games`} />;
+  return others.length ? <LoadingMark name={name} accounts={others} /> : null;
 }
+
+const styles = StyleSheet.create({
+  choice: { flexDirection: 'row', alignItems: 'flex-start', gap: CHIP_GAP },
+  names: { flexShrink: 1 },
+});
 
 /** Whether another of `people` has the same name, so that their sites tell them apart. */
 const hasNamesake = ({ name }: ProfileId, people: readonly ProfileId[]) =>

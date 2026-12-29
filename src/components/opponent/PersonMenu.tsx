@@ -1,7 +1,9 @@
-import { Popover, useTheme } from '@reactive/silk-native';
-import type { ComponentRef, RefObject } from 'react';
+import { Popover, Separator } from '@reactive/silk-native';
+import { type ComponentRef, type RefObject, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { focusIn } from '@/components/focusIn';
+import { TipsUnder } from '@/components/Tip';
 import type { Speed } from '@/import/game';
 import { sitesWithout } from '@/profile/person';
 import type { PersonProfile } from '@/resources/profiles';
@@ -35,21 +37,42 @@ interface Props {
  */
 export function PersonMenu({ open, onClose, anchor, ...content }: Props) {
   const fontScale = useFontScale();
+  const menu = useRef<ComponentRef<typeof View>>(null);
   return (
     <Popover.Root open={open} onOpenChange={onClose} anchor={anchor}>
       <Popover.Content
+        ref={menu}
         role="dialog"
         aria-label={`${content.person.name}'s games`}
         align="start"
+        onOpenAutoFocus={(event) => {
+          // Past the `TabEnd`, which Silk would find first.
+          event.preventDefault();
+          focusIn(menu.current, '[aria-checked="true"]');
+        }}
         style={[styles.menu, { width: WIDTH * fontScale }]}
       >
         {/* A phone on its side has no room for all of it. */}
+        <TabEnd onReach={onClose} />
         <FadingScroll contentStyle={styles.content}>
-          <Content {...content} onClose={onClose} />
+          <TipsUnder value={menu}>
+            <Content {...content} onClose={onClose} />
+          </TipsUnder>
         </FadingScroll>
+        <TabEnd onReach={onClose} />
       </Popover.Content>
     </Popover.Root>
   );
+}
+
+/**
+ * An end of the menu, for the Tab key on the web: the menu is drawn at the end
+ * of the page, so Tab past it would leave the page. Closing it instead hands
+ * the focus back to what it opened from.
+ */
+function TabEnd({ onReach }: { readonly onReach: () => void }) {
+  if (process.env.EXPO_OS !== 'web') return null;
+  return <View aria-hidden tabIndex={0} onFocus={onReach} style={styles.tabEnd} />;
 }
 
 function Content({
@@ -60,7 +83,6 @@ function Content({
   onSplit,
   onRemove,
 }: Omit<Props, 'open' | 'anchor'>) {
-  const { color } = useTheme().theme.semantic;
   const { name, accounts } = person;
   const older = useOlderGames(person);
   const removeTip = useRemoveTip(person);
@@ -72,13 +94,17 @@ function Content({
   return (
     <>
       <View style={styles.known}>
-        <PersonAccounts person={person} speed={speed} />
+        <PersonAccounts person={person} speed={speed} marked />
         <TrainedOn person={person} />
       </View>
       <SpeedChoice person={person} speed={speed} />
       <View>
         <TrainingActions person={person} onStart={onClose} />
-        <MenuAction icon="download-outline" tip={older.tip} onPress={older.load}>
+        <MenuAction
+          icon="download-outline"
+          tip={older.tip}
+          onPress={older.load && closing(older.load)}
+        >
           Load older games
         </MenuAction>
         {missing.length ? (
@@ -100,7 +126,7 @@ function Content({
             Split accounts
           </MenuAction>
         )}
-        <View style={[styles.rule, { backgroundColor: color.borderSubtle }]} />
+        <Separator style={styles.rule} />
         <MenuAction
           icon="trash-outline"
           label={`Remove ${name}`}
@@ -119,7 +145,10 @@ const WIDTH = 284;
 
 const styles = StyleSheet.create({
   menu: { padding: 0 },
+  // The foot's is in place of the pane's room for its fade (`FadingScroll`).
   content: { padding: 6, paddingBottom: 6, gap: 6 },
+  tabEnd: { position: 'absolute' },
   known: { paddingHorizontal: 10, paddingVertical: 8, gap: 6 },
-  rule: { height: StyleSheet.hairlineWidth, marginVertical: 4, marginHorizontal: 10 },
+  // Silk's is as wide as what holds it, margins aside.
+  rule: { width: 'auto', marginVertical: 4, marginHorizontal: 10 },
 });

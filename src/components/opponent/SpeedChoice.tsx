@@ -30,7 +30,9 @@ export function SpeedChoice({
         {
           value: ALL,
           label: 'All',
-          tip: `All ${plural(games.length, 'game')} count as moves ${name} plays.`,
+          tip: games.length
+            ? `All ${plural(games.length, 'game')} count as moves ${name} plays.`
+            : `${name} has no games here.`,
         },
         ...PROFILE_SPEEDS.map((speed) => {
           const noun = gameNoun({ speed });

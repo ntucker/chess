@@ -20,7 +20,7 @@ import { FadingScroll } from '@/theme/Narrow';
 import { focusIn } from './focusIn';
 import { ProfileChoice } from './opponent/ProfileChoice';
 import type { DiscDownload } from './PlayerBar';
-import { OpponentStrength } from './StrengthSlider';
+import { OpponentStrength, SLIDER_FOOT } from './StrengthSlider';
 import { TIPPED_TEXT } from './Tip';
 import { Icon } from '@/components/Icon';
 
@@ -273,6 +273,6 @@ const styles = StyleSheet.create({
   underlined: { textDecorationLine: 'underline' },
   // As wide as a 360 px phone allows (Silk keeps 8 px from each edge).
   popover: { width: 344, padding: 0 },
-  // The foot's is in place of the pane's room for its fade (`FadingScroll`); the slider's tooltip opens past it (`POPOVER_EDGE`).
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16, gap: 20 },
+  // The foot's is in place of the pane's room for its fade (`FadingScroll`); the slider's tooltip opens past it.
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: SLIDER_FOOT, gap: 20 },
 });

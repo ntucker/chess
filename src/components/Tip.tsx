@@ -1,6 +1,6 @@
 import { Text, Tooltip, useTheme } from '@reactive/silk-native';
-import type { ReactNode } from 'react';
-import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
+import { type ComponentRef, createContext, type ReactNode, type RefObject, use } from 'react';
+import type { StyleProp, TextStyle, View, ViewStyle } from 'react-native';
 
 import { Notation } from '@/components/Notation';
 import { spokenOnly } from '@/theme/narrow';
@@ -23,6 +23,14 @@ interface Props {
 }
 
 /**
+ * The view that the tips inside it open under, where one beside its own row
+ * would cover the row above, and take its press: a menu.
+ */
+export const TipsUnder = createContext<RefObject<ComponentRef<typeof View> | null> | undefined>(
+  undefined,
+);
+
+/**
  * `children` with `tip` beside them while asked for: a mouse resting on
  * them, keyboard focus landing inside them, or a tap. Screen readers read
  * the tip after `children`, so the words reach everyone without taking room
@@ -37,14 +45,15 @@ interface Props {
  * ```
  */
 export function Tip({ tip, children, style, focusable, open, onOpenChange }: Props) {
+  const under = use(TipsUnder);
   return (
-    <Tooltip.Root open={open} onOpenChange={onOpenChange}>
+    <Tooltip.Root open={open} onOpenChange={onOpenChange} anchor={under}>
       <Tooltip.Trigger style={style} focusable={focusable}>
         {children}
         <Text style={spokenOnly}>{tip}</Text>
       </Tooltip.Trigger>
       {/* As Silk sets a string, with any move it names in the learner's notation. */}
-      <Tooltip.Content>
+      <Tooltip.Content {...(under && { side: 'bottom', align: 'start' })}>
         <Text role="label">
           <Notation>{tip}</Notation>
         </Text>

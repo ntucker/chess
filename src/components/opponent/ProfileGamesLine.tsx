@@ -34,8 +34,7 @@ export function ProfileGamesLine({
             icon="download-outline"
             label="Load older games"
             tip={older.tip}
-            disabled={!older.load}
-            onPress={() => older.load?.()}
+            onPress={older.load}
           />
           <PersonAction
             icon="trash-outline"

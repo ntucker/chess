@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { Tip } from '@/components/Tip';
+import { DISABLED } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
 
 /** One of the things to do in a `PersonMenu`, a row; without `onPress` it can't be done now, and `tip` says why. */
@@ -30,7 +31,7 @@ export function MenuAction({
         onPress={onPress}
         style={({ hovered, pressed }) => [
           styles.row,
-          !onPress && styles.disabled,
+          !onPress && DISABLED,
           onPress && (hovered || pressed) && { backgroundColor: color.tones.neutral.subtle },
         ]}
       >
@@ -54,6 +55,4 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   text: { flexShrink: 1 },
-  /** As silk's controls show they do nothing now. */
-  disabled: { opacity: 0.4 },
 });

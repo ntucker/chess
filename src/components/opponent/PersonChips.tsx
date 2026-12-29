@@ -7,8 +7,10 @@ import { useSpokenHint } from '@/components/SpokenHint';
 import { SiteMark } from '@/components/sites/SiteMark';
 import { Tip } from '@/components/Tip';
 import type { GameSite } from '@/game/origin';
+import type { Speed } from '@/import/game';
 import { useFontScale } from '@/theme/Narrow';
 import { lineHeightOf } from '@/theme/theme';
+import { touchOverlap, touchTarget } from '@/theme/touch';
 
 /** The people one is chosen from, each a `PersonChip`, in rows. */
 export function PersonChips({
@@ -34,6 +36,7 @@ export function PersonChip({
   chosen,
   onPress,
   sites = [],
+  only,
   menu,
   children,
 }: {
@@ -42,6 +45,8 @@ export function PersonChip({
   readonly onPress: () => void;
   /** Where they play, each site's mark before the name; none where the name says enough. */
   readonly sites?: readonly GameSite[];
+  /** The pace whose games alone count, if one does: "Ned blitz". */
+  readonly only?: Speed;
   /** For one whose press opens a menu, once chosen. */
   readonly menu?: ChipMenu;
   readonly children: string;
@@ -53,7 +58,7 @@ export function PersonChip({
     <Pressable
       ref={ref}
       accessibilityRole="radio"
-      accessibilityLabel={[children, ...sites].join(', ')}
+      accessibilityLabel={[children, ...sites, ...(only ? [`${only} games only`] : [])].join(', ')}
       {...a11yState({ checked: chosen })}
       {...hinted}
       onPress={onPress}
@@ -75,9 +80,14 @@ export function PersonChip({
       <Text role="label" tone={chosen ? 'primary' : 'secondary'} numberOfLines={1}>
         {children}
       </Text>
+      {only ? (
+        <Text role="label" style={{ color: accent.text }}>
+          {only}
+        </Text>
+      ) : null}
       {menu ? (
         <>
-          {menu.marks}
+          {menu.mark}
           <Icon name={menu.open ? 'chevron-up' : 'chevron-down'} size={12} color={accent.text} />
           {hintText}
         </>
@@ -91,19 +101,22 @@ interface ChipMenu {
   readonly open: boolean;
   /** What it is for, for screen readers. */
   readonly hint: string;
-  /** What is going on with the person that the menu tells more of, in a mark or two. */
-  readonly marks?: ReactNode;
+  /** What is going on with the person that the menu tells more of. */
+  readonly mark?: ReactNode;
 }
 
-/** Ends the chips: opens a search for someone to add to them, and closes it while it shows (`open`). */
+/** After the chips: opens a search for someone to add to them, and closes it while it shows (`open`). */
 export function AddPersonChip({
   open,
   label,
+  named,
   tip,
   onPress,
 }: {
   readonly open: boolean;
   readonly label: string;
+  /** Its label shows, for a learner who has added nobody yet. */
+  readonly named: boolean;
   readonly tip: string;
   readonly onPress: () => void;
 }) {
@@ -115,16 +128,26 @@ export function AddPersonChip({
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={onPress}
-        // Up to the chips around it, which makes it a finger's size.
-        hitSlop={CHIP_GAP - 1}
-        style={({ hovered, pressed }) => [
-          styles.chip,
-          styles.add,
-          { borderColor: neutral.border },
-          (hovered || pressed) && { backgroundColor: neutral.subtle },
-        ]}
+        style={[styles.addTarget, !named && styles.roundTarget]}
       >
-        <Icon name={open ? 'close' : 'add'} size={18} color={color.textSecondary} />
+        {({ hovered, pressed }) => (
+          <View
+            style={[
+              styles.chip,
+              styles.add,
+              !named && styles.round,
+              { borderColor: neutral.border },
+              (hovered || pressed) && { backgroundColor: neutral.subtle },
+            ]}
+          >
+            <Icon name={open ? 'close' : 'add'} size={18} color={color.textSecondary} />
+            {named ? (
+              <Text role="label" tone="secondary">
+                {label}
+              </Text>
+            ) : null}
+          </View>
+        )}
       </Pressable>
     </Tip>
   );
@@ -152,5 +175,14 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: BORDER,
   },
-  add: { width: HEIGHT, paddingHorizontal: 0, justifyContent: 'center', borderStyle: 'dashed' },
+  // A finger's size: what that adds on each side stays within the gap there (`CHIP_GAP`).
+  addTarget: {
+    minHeight: touchTarget,
+    marginVertical: touchOverlap(HEIGHT),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  roundTarget: { minWidth: touchTarget, marginHorizontal: touchOverlap(HEIGHT) },
+  add: { borderStyle: 'dashed' },
+  round: { width: HEIGHT, paddingHorizontal: 0, justifyContent: 'center' },
 });

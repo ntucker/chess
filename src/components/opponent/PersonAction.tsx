@@ -7,8 +7,8 @@ interface Props {
   readonly icon: IconName;
   readonly label: string;
   readonly tip: string;
-  readonly disabled?: boolean;
-  readonly onPress: () => void;
+  /** None where it can't be done now, which `tip` then says why. */
+  readonly onPress: (() => void) | undefined;
 }
 
 /** The size of its icon. */
@@ -17,15 +17,15 @@ export const ACTION_ICON = 18;
 export const ACTION_WIDTH = 36;
 
 /** An icon button beside what is told of a person: those in one row share its room. */
-export function PersonAction({ icon, label, tip, disabled = false, onPress }: Props) {
+export function PersonAction({ icon, label, tip, onPress }: Props) {
   return (
-    <Tip tip={tip} focusable={disabled} style={SHARE}>
+    <Tip tip={tip} focusable={!onPress} style={SHARE}>
       <HeaderButton
         icon={icon}
         iconSize={ACTION_ICON}
         accessibilityRole="button"
         accessibilityLabel={label}
-        disabled={disabled}
+        disabled={!onPress}
         style={BUTTON}
         onPress={onPress}
       />

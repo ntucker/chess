@@ -107,7 +107,7 @@ function StrengthSlider({ isFallback, value, onChoose }: StrengthProps) {
   const fontScale = useFontScale();
   const heading = (
     <View style={styles.heading}>
-      <View style={[styles.readout, { height: lineHeightOf('heading') * fontScale }]}>
+      <View style={[styles.readout, fontScale > 1 ? undefined : styles.oneLine]}>
         <Text role="heading" numberOfLines={1}>
           {preset ?? level}
         </Text>
@@ -191,10 +191,10 @@ const STOP_SIZE = 6;
 const BREAK = { width: 9, height: 6 } as const;
 /** The mark that the heading has more to say. */
 const INFO_SIZE = 16;
-/** A popover's padding and border under the slider (OpponentPicker's). */
-const POPOVER_EDGE = 17;
-/** From the slider's foot to the tooltip: past a popover's edge around it, and 5 px on. */
-const TIP_OFFSET = POPOVER_EDGE + 5;
+/** The room a popover that ends with the slider leaves under it. */
+export const SLIDER_FOOT = 16;
+/** From the slider's foot to the tooltip: past that room and the popover's border, and 5 px on. */
+const TIP_OFFSET = SLIDER_FOOT + 1 + 5;
 
 interface TrackProps {
   readonly steps: readonly Opponent[];
@@ -202,8 +202,8 @@ interface TrackProps {
   readonly shownAt: number;
 }
 
-/** Where each engine's stops but the first's start among `steps` (easiest first). */
-function engineStarts(steps: readonly Opponent[]) {
+/** The stops among `steps` (easiest first) with another engine's right before them. */
+function engineChanges(steps: readonly Opponent[]) {
   const names = steps.map((step) => describeOpponent(step).name);
   return names.flatMap((name, start) => (start && names[start - 1] !== name ? [start] : []));
 }
@@ -233,14 +233,14 @@ function Track({ steps, shownAt }: TrackProps) {
           ]}
         />
       ))}
-      {engineStarts(steps).map((start) => (
+      {engineChanges(steps).map((index) => (
         <View
-          key={start}
+          key={index}
           style={[
             styles.break,
             // The popover's own surface, so the track looks cut.
             { backgroundColor: elevationBackground(theme, 'overlay') },
-            at(start - 0.5, -BREAK.width / 2),
+            at(index - 0.5, -BREAK.width / 2),
           ]}
         />
       ))}
@@ -250,16 +250,17 @@ function Track({ steps, shownAt }: TrackProps) {
 
 const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  // One line: what doesn't fit beside a long name ("Grandmaster") wraps out of sight whole,
-  // `fallback` first, which the tip says too.
   readout: {
     flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'baseline',
     columnGap: 8,
-    overflow: 'hidden',
   },
+  // At the usual text size, what doesn't fit beside a long name ("Grandmaster") wraps out of
+  // sight whole, so the slider stays put as the name changes: only ever `fallback`, which the
+  // tip says too. Larger text shows it all.
+  oneLine: { height: lineHeightOf('heading'), overflow: 'hidden' },
   fallback: { marginLeft: 'auto' },
   // Beside the small text, which stands on the large name's line, under the middle of the row.
   info: { top: 4 },

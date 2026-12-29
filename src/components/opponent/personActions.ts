@@ -18,7 +18,10 @@ export function useOlderGames(person: PersonProfile) {
   // Those not loading already: a site that is down holds back only its own.
   const ready = unfinished.filter(hasWanted);
   return {
-    tip: olderTip(person, (ready.length ? ready : unfinished).length),
+    tip:
+      unfinished.length && !ready.length
+        ? 'Waits for the games already asked for.'
+        : olderTip(person, ready.length),
     load: ready.length
       ? () => {
           for (const account of ready) void ctrl.fetch(wantMoreGames, idOf(account));
