@@ -89,6 +89,9 @@ function settle(
   return result;
 }
 
+/** The last move of `sans`. */
+const uci = (sans: string) => at(sans).line.at(-1)!;
+
 describe('setupPayoff and setupTrapped', () => {
   const ends = { won: 0.4, score: 0.9, cost: 0.02 };
 
@@ -237,7 +240,6 @@ describe('setupWorth', () => {
 });
 
 describe('the lines a set-up keeps', () => {
-  const uci = (sans: string) => at(sans).line.at(-1)!;
   const SETUP = `${OPENING} d3 Bc5`;
 
   it('keeps each reply walked from the set-up, with its share, its mistake and its end', () => {
@@ -385,10 +387,9 @@ describe('measureSetup', () => {
 
   it("counts the part of Maia's share of a mistake its players make, and the rest as the best defence", () => {
     const line = at(`${OPENING} d3 Bc5`).line;
-    const last = (sans: string) => at(sans).line.at(-1)!;
     const shares = ({ key }: Spot) =>
       key === at(`${OPENING} d3 Bc5`).key
-        ? { [last(`${OPENING} d3 Bc5 Be2`)]: 0.7, [last(`${OPENING} d3 Bc5 Bg5`)]: 0.3 }
+        ? { [uci(`${OPENING} d3 Bc5 Be2`)]: 0.7, [uci(`${OPENING} d3 Bc5 Bg5`)]: 0.3 }
         : ({} as Record<string, number>);
     const answers: Answers = { ...known, replies: (spot) => maiaReplies(shares(spot), 1500) };
     const input = { start: START, side: 'black', answers } as const;

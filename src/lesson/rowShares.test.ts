@@ -37,6 +37,17 @@ const ALL_ESTIMATED = d5Reply(
   ...[NF6, D5, E5].map((reply) => ({ ...reply, sharedBy: maia.source })),
 );
 
+/** A list of the guide's alone, whose case sets what it's about. */
+const LIST = {
+  stepRows: [],
+  rare: [],
+  rareShown: false,
+  steps: undefined,
+  shareTip: 'guide',
+  theirs: undefined,
+  opportunities: new Set<string>(),
+};
+
 describe('rowShares', () => {
   type Case = Partial<Parameters<typeof rowShares>[0]> & {
     readonly candidates: readonly Candidate[];
@@ -180,12 +191,7 @@ describe('rowShares', () => {
     ],
   ])('shows %s', (_, { shows, heading, ...list }) => {
     const { rows, headingTip } = rowShares({
-      stepRows: [],
-      rare: [],
-      rareShown: false,
-      steps: undefined,
-      shareTip: 'guide',
-      theirs: undefined,
+      ...LIST,
       ...list,
     });
     expect(rows.map(({ share, shareTip }) => [share, shareTip])).toEqual(
@@ -195,29 +201,23 @@ describe('rowShares', () => {
   });
 });
 
-describe('live shares beside an opened trap', () => {
-  const live: LiveShares = { ...maia, shares: { g8f6: 0.6, d7d5: 0.2 } };
-  const sharesOf = (shown: LiveShares, cost?: number) =>
+describe('live shares of a mistake', () => {
+  const live: LiveShares = { ...maia, shares: { g8f6: 0.6, d7d5: 0.2 }, mistakesMade: 0.75 };
+  const sharesOf = (shown: LiveShares, ...opportunities: string[]) =>
     rowShares({
+      ...LIST,
       candidates: [nf6, d5],
-      stepRows: [],
-      rare: [],
-      rareShown: false,
       live: shown,
-      steps: new Map<string, TrapStep>([
-        ['d7d5', { kind: 'reply', among: [], cost, mates: false, best: false }],
-      ]),
-      shareTip: 'guide',
-      theirs: undefined,
+      opportunities: new Set(opportunities),
     }).rows.map(({ share }) => share);
 
-  it("shows the part of Maia's share its players make, on the trap's mistake alone", () => {
-    expect(sharesOf(live, 0.3)).toEqual([0.6, 0.2 * 0.75]);
+  it("shows the part of Maia's share its players make, on the opportunity's row alone", () => {
+    expect(sharesOf(live, 'd7d5')).toEqual([0.6, 0.2 * 0.75]);
     expect(sharesOf(live)).toEqual([0.6, 0.2]);
   });
 
   it("leaves lichess's counts as they are", () => {
-    expect(sharesOf({ ...live, source: lichess.source }, 0.3)).toEqual([0.6, 0.2]);
+    expect(sharesOf({ shares: live.shares, source: lichess.source }, 'd7d5')).toEqual([0.6, 0.2]);
   });
 });
 
@@ -225,26 +225,19 @@ describe('a person’s games', () => {
   const theirs = { name: 'Ned', games: 9, rated: '1800–1999' };
   const listOf = (...candidates: Candidate[]) =>
     rowShares({
+      ...LIST,
       candidates,
       engineBest: e5,
-      stepRows: [],
-      rare: [],
-      rareShown: false,
       live: lichess,
       steps: D5_REPLY,
-      shareTip: 'guide',
       theirs,
     });
 
   it("counts an opened guide's reply in the games of the person it was found against", () => {
     const { rows } = rowShares({
+      ...LIST,
       candidates: [d5],
-      stepRows: [],
-      rare: [],
-      rareShown: false,
       steps: d5Reply({ ...D5, share: 1, ofGames: 1, sharedBy: NED }),
-      shareTip: 'guide',
-      theirs: undefined,
     });
     expect(rows[0]).toMatchObject({
       share: 1,
@@ -276,16 +269,12 @@ describe('a person’s games', () => {
   describe('beside what players at their level do', () => {
     const listed = (atLevel: LevelShare) =>
       rowShares({
+        ...LIST,
         candidates: [
           { ...nf6, theirGames: 8, share: 8 / 9, atLevel },
           { ...d5, theirGames: 1, share: 1 / 9, atLevel },
         ],
         engineBest: e5,
-        stepRows: [],
-        rare: [],
-        rareShown: false,
-        steps: undefined,
-        shareTip: 'guide',
         theirs: { ...theirs, level: lichess },
       });
 
@@ -323,13 +312,10 @@ describe('a person’s games', () => {
     });
     const listed = (...guesses: Guess[]) =>
       rowShares({
+        ...LIST,
         candidates: [nf6, d5],
         engineBest: e5,
-        stepRows: [],
-        rare: [],
-        rareShown: false,
         steps: D5_REPLY,
-        shareTip: 'guide',
         theirs: { name: 'Ned', speed: 'rapid', rated: 'about 1800', rating: 1800, guesses },
       });
 
@@ -382,13 +368,8 @@ describe('a person’s games', () => {
     it('says that a trained network guesses, where one does', () => {
       const move = { uci: nf6.move.uci, share: 0.4, level: 0.1 };
       const { rows, headingTip } = rowShares({
+        ...LIST,
         candidates: [nf6],
-        engineBest: undefined,
-        stepRows: [],
-        rare: [],
-        rareShown: false,
-        steps: undefined,
-        shareTip: 'guide',
         theirs: { name: 'Ned', rated: 'about 1800', rating: 1800, trainedOn: 60, guesses: [move] },
       });
       expect(headingTip).toContain('by Maia, trained on 60 games of theirs');
@@ -415,12 +396,9 @@ describe('asksShares', () => {
     const rows = [...lone.candidates, d5];
     const shares = (live?: LiveShares) =>
       rowShares({
+        ...LIST,
         ...lone,
-        rareShown: false,
         live,
-        steps: undefined,
-        shareTip: 'guide',
-        theirs: undefined,
       }).rows.map(({ share }) => share);
     expect(asksShares(rows)).toBe(true);
     expect(shares()).toEqual([undefined, undefined]);

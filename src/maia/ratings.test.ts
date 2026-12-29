@@ -9,7 +9,7 @@ describe('maiaForBand', () => {
 });
 
 describe('mistakesMade', () => {
-  it('counts less of the mistakes expected the higher the rating, never none or more than all', () => {
+  it('counts less of the mistakes a network expects the higher its rating', () => {
     expect([1100, 1500, 1900].map((rating) => mistakesMade(rating as MaiaRating))).toEqual(
       [0.91, 0.75, 0.59].map((part) => expect.closeTo(part, 10)),
     );

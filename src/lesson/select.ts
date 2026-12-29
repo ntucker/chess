@@ -10,7 +10,7 @@ import type { BookLabel } from '@/analysis/quality';
 import type { AnalysisLine } from '@/evaluation/evaluation';
 import { keyPast, keyTurn, parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
-import { type MaiaRating, mistakesMade } from '@/maia/ratings';
+import type { MaiaRating } from '@/maia/ratings';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { estimateSource, type LiveShares, type ReplySource } from '@/opportunity/walk';
 import { type Guess, type GuessedMoves, likely, likelyAtLevel } from '@/profile/habits';
@@ -392,8 +392,8 @@ export const ownShare = ({ share, sharedBy }: Candidate): LevelShare | undefined
 
 /**
  * How often `uci` is played by `live`, the shares asked for at a position: a
- * move missing wasn't played, 0. A known `mistake` counts at the part of
- * Maia's share its players make, as the trap's guide counts it.
+ * move missing wasn't played, 0. A known `mistake` counts at the part of the
+ * share that `live.mistakesMade` says, as the finder counts it.
  */
 export function liveShare(
   uci: Uci,
@@ -401,9 +401,8 @@ export function liveShare(
   mistake = false,
 ): LevelShare | undefined {
   if (!live) return undefined;
-  const { shares, source } = live;
-  const made = mistake && source.from === 'maia' ? mistakesMade(source.rating) : 1;
-  return { share: (shares[uci] ?? 0) * made, sharedBy: source };
+  const { shares, mistakesMade = 1, source } = live;
+  return { share: (shares[uci] ?? 0) * (mistake ? mistakesMade : 1), sharedBy: source };
 }
 
 /**

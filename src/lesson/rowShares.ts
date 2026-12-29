@@ -14,7 +14,7 @@ import { plural } from '@/words';
 
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
-import { isCountedMistake, type SharedReply } from './opportunityGuide';
+import type { SharedReply } from './opportunityGuide';
 import { type Candidate, isLessonCount, type LevelShare, liveShare, ownShare } from './select';
 import { type CountedShare, gameCountText, theirGamesText } from './share';
 import type { TheirGames, TheirGuesses } from './view';
@@ -44,7 +44,8 @@ interface SharedRow extends CountedShare {
 /**
  * The rows a list shows (`shownRows`), each with its share, and the one source
  * of them all, which the list's heading names (`headingTip`): `live`, the
- * shares asked for, once they are in; until then the guide's (`guideShares`).
+ * shares asked for, once they are in, a mistake's (`opportunities`) as the
+ * finder counts it; until then the guide's (`guideShares`).
  * `shareTip` says whose games a share counts that names no other source
  * (`sharedBy`). Where the person played against has games from the position
  * (`theirs`), every row says in how many of them they played its move, a lone
@@ -56,9 +57,10 @@ export function rowShares({
   steps,
   shareTip,
   theirs,
+  opportunities,
   ...list
 }: Parameters<typeof shownRows>[0] &
-  Pick<ListProps, 'steps' | 'shareTip' | 'theirs'> & {
+  Pick<ListProps, 'steps' | 'shareTip' | 'theirs' | 'opportunities'> & {
     readonly live?: LiveShares;
   }): {
   readonly rows: readonly SharedRow[];
@@ -71,7 +73,7 @@ export function rowShares({
   // The list's candidates, whose shares are of the games at the position.
   const guided = list.candidates.length + (list.rareShown ? list.rare.length : 0);
   const shares: Shares = live
-    ? rows.map(({ move }) => liveShare(move.uci, live, isCountedMistake(steps?.get(move.uci))))
+    ? rows.map(({ move }) => liveShare(move.uci, live, opportunities.has(move.uci)))
     : guideShares(rows, steps, guided);
   const first = shares.findIndex((shown) => shown !== undefined);
   const source = shares[first]?.sharedBy;

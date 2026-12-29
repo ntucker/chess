@@ -16,7 +16,7 @@ import { type CountedShare, playedOnce } from '@/lesson/share';
 
 import { GUIDE_MARGIN } from './limits';
 import { obviouslyWon } from './payoff';
-import type { MistakesAt } from './setupMistakes';
+import type { MistakesAt, SetupMistake } from './setupMistakes';
 import type { SetupContext } from './setupSearches';
 import { type Answers, legalChild, type Node, type Replies, repliesAt, resultAt } from './walk';
 
@@ -158,9 +158,7 @@ export function linesFrom(
     // Judged as a set-up's mistakes are, so the payoff waits on their full searches too.
     const mistakes = mistakesAt(node, games);
     const mistakeBy = new Map(mistakes?.map((mistake) => [mistake.uci, mistake]));
-    const shareOf = (uci: Uci, replied: Replies) =>
-      mistakeBy.get(uci)?.share ?? replied.shares[uci] ?? 0;
-    const erring = erringMoves(node, games, shareOf, context);
+    const erring = erringMoves(node, games, mistakeBy, context);
     if (!erring) return PENDING;
     const { moves, replies } = erring;
     if (!moves.length) return OPEN;
@@ -170,7 +168,7 @@ export function linesFrom(
       const mistake = mistakeBy.get(uci);
       const reply: LineReply = {
         uci,
-        share: shareOf(uci, replies),
+        share: mistake?.share ?? replies.shares[uci] ?? 0,
         ...(replies.ofGames && { ofGames: replies.ofGames }),
         ...(replies.estimated && { estimated: true }),
         weight,
@@ -206,15 +204,15 @@ export function linesFrom(
 
 /**
  * The erring side's moves at `node` and their weights, each with a bound on
- * the games after it: each over the share floor at the share `shareOf` counts
- * it, the rest of the games on its best move. The replies are the counts, or
- * Maia's estimate where too few games reach `node` (`repliesAt`, which
- * `games` bounds).
+ * the games after it: each over the share floor, those judged a mistake
+ * (`mistakeBy`) at the mistake's share, the rest of the games on its best
+ * move. The replies are the counts, or Maia's estimate where too few games
+ * reach `node` (`repliesAt`, which `games` bounds).
  */
 function erringMoves(
   node: Node,
   games: number | undefined,
-  shareOf: (uci: Uci, replies: Replies) => number,
+  mistakeBy: ReadonlyMap<Uci, SetupMistake>,
   context: SetupContext,
 ):
   | {
@@ -228,7 +226,7 @@ function erringMoves(
   const best = analysis.lines[0]?.uci;
   const kept = Object.entries(replies.shares)
     .filter(([, share]) => share >= context.limits.shareFloor)
-    .map(([uci]) => [uci, shareOf(uci, replies)] as const);
+    .map(([uci, share]) => [uci, mistakeBy.get(uci)?.share ?? share] as const);
   const after = (share: number) => replies.games && replies.games * share;
   const rest = 1 - kept.reduce((total, [, share]) => total + share, 0);
   const weighted: [Uci, number, number | undefined][] = kept.map(([uci, share]) => [

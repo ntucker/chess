@@ -24,7 +24,7 @@ jest.mock('@/maia/engine', () => ({
 
 const LINE = uciLine('e4', 'c6', 'd4', 'd5', 'e5', 'a6');
 const ACCOUNT = { username: 'player', token: 'token' };
-const FROM_MAIA = { shares: MAIA, source: { from: 'maia', rating: 1500 } };
+const FROM_MAIA = { shares: MAIA, mistakesMade: 0.75, source: { from: 'maia', rating: 1500 } };
 
 let root: Root | undefined;
 const answers: (LiveShares | undefined)[] = [];

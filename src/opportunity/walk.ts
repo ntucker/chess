@@ -84,7 +84,7 @@ interface PersonSource extends PersonChoice {
 export type ReplySource = LevelSource | PersonSource;
 
 /** A position's replies asked for live, for a list to show (`rowShares`), and where they come from. */
-export interface LiveShares extends Pick<Replies, 'shares'> {
+export interface LiveShares extends Pick<Replies, 'shares' | 'mistakesMade'> {
   readonly source: ReplySource;
 }
 
