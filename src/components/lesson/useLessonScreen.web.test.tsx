@@ -51,7 +51,7 @@ import type { Setup } from '@/opportunity/setups';
 import type { FinderAsk, SetupMeasureRun, SetupRun } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { game, NED, profileOf } from '@/profile/profile.fixture';
-import { newProfile, type ProfileGames } from '@/profile/profile';
+import { newProfile, type ProfileId } from '@/profile/profile';
 import { addMark } from '@/resources/progress';
 import { keepMeasure, saveSetup, unsaveSetup } from '@/resources/savedSetups';
 
@@ -104,8 +104,8 @@ const mockFetch = jest.fn(async (..._args: unknown[]) => {});
 // Whether lichess is signed in (`getLichessSignedIn`), and the saved set-ups: neither unless a test signs in or saves.
 let mockSignedIn = false;
 let mockSaved: SavedSetups | undefined;
-// The person played against (`getProfile`): nobody unless a test picks one.
-let mockPerson: ProfileGames | undefined;
+// The one person whose games the device has (`getProfile`): nobody unless a test plays against one (`playAgainst`).
+let mockPerson: ReturnType<typeof newProfile> | undefined;
 // The learner's marks (`getProgress`), which `addMark` adds to in the test that plays for them.
 let mockProgress: SavedProgress = {};
 jest.mock('@data-client/react', () => ({
@@ -114,7 +114,10 @@ jest.mock('@data-client/react', () => ({
   useDLE: (endpoint: { name: string }, args?: unknown) => {
     if (endpoint.name === 'getSavedSetups') return { data: { lessons: mockSaved } };
     if (endpoint.name === 'getLesson') return mockHome(args as LessonId | null);
-    if (endpoint.name === 'getProfile') return { data: mockPerson };
+    if (endpoint.name === 'getProfile') {
+      const asked = args as ProfileId | null;
+      return { data: asked?.name === mockPerson?.name ? mockPerson : undefined };
+    }
     return { data: mockSignedIn };
   },
 }));
@@ -130,6 +133,11 @@ beforeEach(() => {
 });
 const mockSettings = { ...DEFAULT_SETTINGS, auto: false };
 jest.mock('@/settings/SettingsProvider', () => mockStandIns().settingsProvider(() => mockSettings));
+/** Picks `person`, whose games the device has, as who the learner plays against. */
+const playAgainst = (person: ReturnType<typeof newProfile>) => {
+  mockPerson = person;
+  mockSettings.profile = { site: person.site, name: person.name };
+};
 
 const CARO_KANN = FIXTURE_LESSONS['caro-kann'] as Lesson;
 /** The Stafford as shipped, its set-ups storing their lines. */
@@ -264,6 +272,7 @@ afterEach(async () => {
   mockPush.mockClear();
   mockSignedIn = false;
   mockPerson = undefined;
+  mockSettings.profile = undefined;
   mockProgress = {};
   mockFetch.mockImplementation(async () => {});
   mockLichessShares.mockReset();
@@ -446,7 +455,7 @@ describe('useLessonScreen', () => {
   });
 
   it("goes on counting a person's games in the guide the game goes on in", async () => {
-    mockPerson = profileOf(game('black', ...MEETING_LINE));
+    playAgainst(profileOf(game('black', ...MEETING_LINE)));
     const line = uciLine(...MEETING_LINE);
     await act(async () => {
       root = createRoot();
@@ -809,7 +818,7 @@ describe('useLessonScreen', () => {
         return shown().opportunities!.opened!.person;
       };
       expect(await named(NED)).toBe('Ned');
-      mockPerson = newProfile({ site: 'lichess', name: 'Ann' });
+      playAgainst(newProfile({ site: 'lichess', name: 'Ann' }));
       expect(await named(NED)).toBe('Ned');
       expect(await named({ from: 'maia', rating: 1500 })).toBeUndefined();
       expect(await named({ from: 'lichess', band: 1400 })).toBeUndefined();
