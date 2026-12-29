@@ -1,6 +1,6 @@
 import type { Controller } from '@data-client/react';
 import { useController, useDLE } from '@data-client/react';
-import { Endpoint, Entity } from '@data-client/rest';
+import { Endpoint } from '@data-client/rest';
 
 import {
   clearStorage,
@@ -32,6 +32,7 @@ import { idOf, type ProfileId, profileKey, profileStorageKey } from '@/profile/p
 import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
+import { KeptEntity } from './keptEntity';
 import { estimateKey, getMaiaShares } from './maia';
 import { changingProfiles, savedProfile } from './savedProfile';
 
@@ -42,7 +43,7 @@ import { changingProfiles, savedProfile } from './savedProfile';
 const keyOf = (account: string) => remakeableKey(`habits/${account}`);
 
 /** An account's habits on the device (src/profile/habits.ts). */
-export class ProfileHabits extends Entity implements AccountHabits {
+export class ProfileHabits extends KeptEntity implements AccountHabits {
   readonly site: ProfileId['site'] = 'lichess';
   readonly name: string = '';
   readonly rating: MaiaRating | undefined = undefined;

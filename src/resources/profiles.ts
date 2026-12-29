@@ -28,6 +28,7 @@ import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
 import { forgetHabits, habitsRemoved, ProfileHabits } from './habits';
+import { KeptEntity } from './keptEntity';
 import { changingProfiles, savedProfile, savedUnder } from './savedProfile';
 import { StorageSync } from './storageSync';
 
@@ -35,7 +36,7 @@ import { StorageSync } from './storageSync';
 const OPENED = Date.now();
 
 /** An account's games on the device (src/profile/profile.ts). */
-export class Profile extends Entity implements ProfileGames {
+export class Profile extends KeptEntity implements ProfileGames {
   readonly site: ProfileId['site'] = 'lichess';
   readonly name: string = '';
   readonly games: readonly ProfileGame[] = [];
@@ -55,17 +56,6 @@ export class Profile extends Entity implements ProfileGames {
    */
   static shouldReorder() {
     return false;
-  }
-
-  /**
-   * Kept while nothing shows it, whatever brought it last: `getPerson`, which
-   * keeps its answer for good, would find the account gone and not ask again.
-   */
-  static mergeMetaWithStore(
-    ...[before, now, existing, incoming]: Parameters<typeof Entity.mergeMetaWithStore>
-  ) {
-    const meta = super.mergeMetaWithStore(before, now, existing, incoming);
-    return { ...meta, expiresAt: Infinity };
   }
 
   static key = 'Profile';
@@ -238,19 +228,28 @@ export const wantMoreGames = new Endpoint(
 
 /**
  * Takes in the games another tab loads, so each tab plays from all of them
- * (`StorageSync`). Of an account it removes, only the habits need to go. The
- * settings, which tabs share too, no longer name it; one the learner is still
- * signed in to stays on show here until it is asked for again (`wantMoreGames`).
+ * (`StorageSync`). An account it removes loses its habits here too, and loads
+ * no more (`stopped`). The settings, which tabs share too, no longer name it; one
+ * the learner is still signed in to stays on show here until it is asked for
+ * again (`wantMoreGames`).
  */
 export class ProfilesSync extends StorageSync {
   constructor() {
     super(PROFILES, (controller, key, removed) => {
+      const account = key.slice(PROFILES.length);
       // First, since the account may have been added again since.
-      if (removed) habitsRemoved(controller, key.slice(PROFILES.length));
-      const profile = savedUnder(key);
+      if (removed) habitsRemoved(controller, account);
+      const profile = savedUnder(key) ?? (removed ? stopped(controller, account) : undefined);
       if (profile) controller.setResponse(getProfile, idOf(profile), profile);
     });
   }
+}
+
+/** What this tab has of `account` (its `profileKey`), missing nothing: a page of it would have nowhere to be saved. */
+function stopped(ctrl: Controller, account: string): ProfileGames | undefined {
+  const [site, name] = account.split('/') as [ProfileId['site'], string];
+  const shown = ctrl.get(Profile, { site, name }, ctrl.getState());
+  return shown && { ...shown, wanted: shown.games.length, checked: Date.now() };
 }
 
 /** A page of an account's games to ask its site for. */

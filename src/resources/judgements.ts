@@ -1,5 +1,5 @@
 import { useDLE } from '@data-client/react';
-import { Endpoint, Entity } from '@data-client/rest';
+import { Endpoint } from '@data-client/rest';
 
 import {
   isObject,
@@ -9,6 +9,8 @@ import {
   writeStorage,
 } from '@/context/storage';
 import type { Judgement, RepeatedMove } from '@/profile/lookOut';
+
+import { KeptEntity } from './keptEntity';
 
 /** Where the judgements are kept. */
 const KEY = remakeableKey('judgements');
@@ -22,7 +24,7 @@ export type Judgements = Readonly<Record<RepeatedMove['id'], Judgement>>;
  * What Stockfish made of the moves the learner repeats (`RepeatedMove.id`): a
  * minute or two of searches on a phone, which it takes only once.
  */
-export class DeviceJudgements extends Entity {
+export class DeviceJudgements extends KeptEntity {
   readonly moves: Judgements = {};
 
   pk() {

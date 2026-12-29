@@ -1,4 +1,4 @@
-import { Endpoint, Entity, Query } from '@data-client/rest';
+import { Endpoint, Query } from '@data-client/rest';
 
 import {
   accountNames,
@@ -13,13 +13,14 @@ import { fetchOk } from '@/files/fetchOk';
 import { LICHESS, LICHESS_CLIENT_ID } from '@/lichess/oauth';
 import { isPerson } from '@/settings/settings';
 
+import { KeptEntity } from './keptEntity';
 import { StorageSync } from './storageSync';
 
 /** Where the accounts are saved (`accountsText`). */
 const KEY = storageKey('accounts');
 
 /** The accounts the device keeps (src/accounts/accounts.ts): one record, whatever is signed in. */
-export class SavedAccounts extends Entity {
+export class SavedAccounts extends KeptEntity {
   readonly lichess: LichessAccount | undefined = undefined;
   readonly chesscom: ChesscomAccount | undefined = undefined;
 

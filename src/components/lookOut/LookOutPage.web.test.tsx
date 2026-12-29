@@ -28,6 +28,7 @@ import {
   LessonIndexContext,
   SHARED,
 } from '@/resources/lesson';
+import { ProfilesSync } from '@/resources/profiles';
 import { AnalysisManager } from '@/resources/analysis';
 import { signOutLichess } from '@/resources/accounts';
 import { keepJudgements } from '@/resources/judgements';
@@ -156,7 +157,9 @@ async function open(
   root = createRoot(host);
   await act(async () =>
     root!.render(
-      <DataProvider managers={() => [new AnalysisManager(), ...getDefaultManagers()]}>
+      <DataProvider
+        managers={() => [new AnalysisManager(), new ProfilesSync(), ...getDefaultManagers()]}
+      >
         <LessonIndexContext value={index}>
           <SilkProvider theme={themes.dark}>
             <SettingsProvider>
@@ -353,7 +356,7 @@ it('leaves out a move whose lesson fails to load, says so, and tries again', asy
 
 /** A game of someone named Olga. */
 const OLGA =
-  '[Event "Rated"]\n[White "Olga"]\n[Black "Anna"]\n[TimeControl "180+2"]\n\n1. e4 e5 *\n\n';
+  '[Event "Rated"]\n[UTCDate "2026.12.01"]\n[UTCTime "10:00:00"]\n[White "Olga"]\n[Black "Anna"]\n[TimeControl "180+2"]\n\n1. e4 e5 *\n\n';
 /** Whose games the device keeps. */
 const keptOf = () => Object.keys(localStorage).filter((key) => key.startsWith('profile/'));
 const chips = () =>
@@ -388,12 +391,14 @@ it('keeps a name typed beside the others, until they take it away', async () => 
 
 it("shows a name's games again long after they looked at another", async () => {
   await openTyped();
+  expect(host.textContent).toContain('1 game');
   await act(async () => button(/^Ned$/)!.click());
   // Longer than the store keeps what nothing shows.
   await act(async () => jest.advanceTimersByTimeAsync(11 * 60_000));
   await act(async () => button(/^Remove Ned/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(button(/^Remove Olga/)).toBeDefined();
+  expect(host.textContent).toContain('1 game');
 });
 
 it('keeps their account away while they look at another name and take that away too', async () => {
@@ -531,6 +536,24 @@ it.each([
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(button(/^Remove Ned/)).toBeDefined();
   expect(keptOf()).toEqual(['profile/lichess/ned']);
+});
+
+it('lets their games load again after another tab removes them while a page is on its way', async () => {
+  const answer = lichessWaits();
+  await open(JUDGED, GAMES, FIXTURE_INDEX, undefined, { lichess: NED }, false);
+  const older = () => button(/^Load older games$/)!;
+  expect(older().getAttribute('aria-disabled')).toBe('true');
+  const key = 'profile/lichess/ned';
+  localStorage.removeItem(key);
+  await act(async () => window.dispatchEvent(new StorageEvent('storage', { key, newValue: null })));
+  answer(GAMES.map(() => played('1. a3 a6')(1)).join(''));
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(keptOf()).toEqual([]);
+  expect(host.textContent).toContain('2...f6');
+  await act(async () => older().click());
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(keptOf()).toEqual([key]);
+  expect(host.textContent).not.toContain('2...f6');
 });
 
 it('takes their games off the device', async () => {
