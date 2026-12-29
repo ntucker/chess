@@ -38,6 +38,14 @@ const kept = () =>
     .map((key) => key.split('/').at(-1))
     .sort();
 
+it('asks for the games again when another tab took them off the device', async () => {
+  // This tab still shows them, with its button for older ones.
+  expect(await wantMoreGames(lichess('ned'))).toEqual([
+    { ...newProfile(lichess('ned')), wanted: 2 * GAMES_STEP },
+  ]);
+  expect(await getProfile(lichess('ned'))).toMatchObject({ wanted: 2 * GAMES_STEP });
+});
+
 describe("the room for people's games", () => {
   it('keeps everyone who fits', async () => {
     keep('anna', 2, 0.4);

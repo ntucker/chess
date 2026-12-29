@@ -931,8 +931,7 @@ export function guideSetup(
 ): SetupOpportunity | undefined {
   const listFrom = (moves: readonly Uci[]) => lessonOpportunities(lesson, band, moves);
   // Not only at the set-up: its lines can lead back to it, by checks that repeat.
-  const been = lineKeys(board).includes(key);
-  const onTheWay = !been && listFrom(board).ahead.traps.has(key);
-  const list = listFrom(onTheWay ? board : line.slice(0, -1));
+  const here = lineKeys(board).includes(key) ? undefined : listFrom(board);
+  const list = here?.ahead.traps.has(key) ? here : listFrom(line.slice(0, -1));
   return list.setups.find((setup) => setup.key === key);
 }

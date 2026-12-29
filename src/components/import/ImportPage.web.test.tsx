@@ -204,6 +204,26 @@ describe('Importer', () => {
     unmount();
   });
 
+  it('leads to what to look out for, in the games of the name typed', async () => {
+    const press = (host: HTMLElement) =>
+      act(() =>
+        Array.from(host.querySelectorAll<HTMLElement>('button, [role="button"]'))
+          .find((button) => button.textContent!.includes('What to look out for'))!
+          .click(),
+      );
+    const typed = await render('TryingHard87');
+    press(typed.host);
+    expect(mockFollow).toHaveBeenLastCalledWith({
+      pathname: '/look-out',
+      params: { name: 'TryingHard87' },
+    });
+    typed.unmount();
+    const empty = await render('');
+    press(empty.host);
+    expect(mockFollow).toHaveBeenLastCalledWith({ pathname: '/look-out', params: {} });
+    empty.unmount();
+  });
+
   it("finds a chess.com link's game in the archive of the player named, as their side", async () => {
     chesscom({
       [`${CHESSCOM}/ana/games/archives`]: { json: { archives: [`${CHESSCOM}/ana/games/2026/11`] } },
