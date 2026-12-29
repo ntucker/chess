@@ -18,10 +18,13 @@ describe('getLesson on the web', () => {
   type Lessons = typeof import('./lesson');
   let getLesson: Lessons['getLesson'];
   let getLessons: Lessons['getLessons'];
+  let getShared: Lessons['getShared'];
   let LESSONS: Lessons['LESSONS'];
+  let SHARED: Lessons['SHARED'];
   beforeEach(() => {
     jest.resetModules();
-    ({ getLesson, getLessons, LESSONS } = jest.requireActual<Lessons>('./lesson'));
+    ({ getLesson, getLessons, getShared, LESSONS, SHARED } =
+      jest.requireActual<Lessons>('./lesson'));
     mockReplaced = false;
   });
 
@@ -35,6 +38,15 @@ describe('getLesson on the web', () => {
       name: 'NewVersionError',
       cause: missing,
     });
+  });
+
+  it('fails the same way for a side’s shared file, and else answers with its data', async () => {
+    const load = jest.spyOn(SHARED, 'white').mockRejectedValueOnce(missing);
+    mockReplaced = true;
+    await expect(getShared('white')).rejects.toMatchObject({ name: 'NewVersionError' });
+    const shared = {};
+    load.mockResolvedValueOnce({ default: shared });
+    expect(await getShared('white')).toBe(shared);
   });
 
   it('answers with the data the lesson’s script holds', async () => {

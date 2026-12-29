@@ -13,7 +13,7 @@ import { lessonIndex, meets } from '@/lesson/openings';
 import { measuredIn } from '@/lesson/share';
 import { RATING_BANDS } from '@/lichess/explorer';
 
-import { getLesson, LESSON_INDEX, type LessonId, LESSONS } from './lesson';
+import { getLesson, getShared, LESSON_INDEX, type LessonId, LESSONS, SHARED } from './lesson';
 
 jest.mock('@/files/readAsset', () => ({ readAsset: jest.fn() }));
 
@@ -135,6 +135,15 @@ describe('getLesson on Android', () => {
     const text = async () => JSON.stringify(SAMPLE);
     jest.mocked(readAsset).mockResolvedValueOnce({ text } as Awaited<ReturnType<typeof readAsset>>);
     expect(await getLesson('caro-kann')).toEqual(SAMPLE);
+    expect(readAsset).toHaveBeenCalledWith(asset);
+  });
+
+  it("reads a side's shared file the same way", async () => {
+    const asset = 8;
+    jest.spyOn(SHARED, 'white').mockResolvedValueOnce({ default: asset });
+    const text = async () => '{"london":{}}';
+    jest.mocked(readAsset).mockResolvedValueOnce({ text } as Awaited<ReturnType<typeof readAsset>>);
+    expect(await getShared('white')).toEqual({ london: {} });
     expect(readAsset).toHaveBeenCalledWith(asset);
   });
 });

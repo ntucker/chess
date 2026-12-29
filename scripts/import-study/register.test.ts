@@ -7,7 +7,7 @@ import { SAMPLE } from '@/lesson/lesson.fixture';
 import { lessonIndex } from '@/lesson/openings';
 import { LESSONS } from '@/resources/lesson';
 
-import { indexedWith, registered, writeIndex } from './register';
+import { derive, indexedWith, registered, rederive, writeDerived } from './register';
 
 const tempFile = (name: string) => join(mkdtempSync(join(tmpdir(), 'register-')), name);
 
@@ -30,7 +30,7 @@ describe('registered', () => {
   });
 });
 
-describe('indexedWith and writeIndex', () => {
+describe('indexedWith and writeDerived', () => {
   it('adds the lesson to those its index lists, read from their files beside it', () => {
     const file = tempFile('index.json');
     // White's lesson on the same moves, its own moves booked so they pick it.
@@ -43,7 +43,7 @@ describe('indexedWith and writeIndex', () => {
     const other = { ...SAMPLE, id: 'other', title: 'Other', side: 'white' as const, positions };
     writeFileSync(join(dirname(file), 'other.lesson'), JSON.stringify(other));
     writeFileSync(file, JSON.stringify({ other: {} }));
-    writeIndex(file, lessonIndex(indexedWith(file, SAMPLE)));
+    writeDerived(file, derive(indexedWith(file, SAMPLE)));
     // Indexed again, it takes the lesson's place rather than adding it twice.
     expect(indexedWith(file, SAMPLE)).toEqual([other, SAMPLE]);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(lessonIndex([other, SAMPLE]));

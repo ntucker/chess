@@ -1,11 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 
 import INDEX_FILE from '@/assets/lessons/index.json';
-import type { Color } from '@/game/replay';
+import { afterMove, type Color, legalMoves, positionKey, readPositionKey } from '@/game/replay';
 import { positionHash } from '@/progress/progress';
 
 import { checkLesson } from './check';
-import type { Lesson } from './lesson';
+import type { Lesson, PositionKey } from './lesson';
 import {
   keyAfter,
   readShippedLesson,
@@ -62,6 +62,7 @@ const INDEX = {
     sources: [study('Kampf')],
     variations: [],
     early: [],
+    guide: { moves: [], ends: [] },
     lines: [line(['e4'])],
   },
   slav: {
@@ -70,6 +71,7 @@ const INDEX = {
     sources: [study('Matkun')],
     variations: [],
     early: [],
+    guide: { moves: [], ends: [] },
     lines: [line(['d4', 'd5', 'c4'], ['a'])],
   },
   'anti-london': {
@@ -78,6 +80,7 @@ const INDEX = {
     sources: [study('Cold')],
     variations: [],
     early: [],
+    guide: { moves: [], ends: [] },
     lines: [line(['d4', 'd5', 'Bf4'], ['b']), line(['d4', 'd5', 'Nf3'])],
   },
   london: {
@@ -86,6 +89,7 @@ const INDEX = {
     sources: [study('Enjoyer')],
     variations: [],
     early: [],
+    guide: { moves: [], ends: [] },
     lines: [line(['d4'], ['c'])],
   },
 } as const;
@@ -480,6 +484,59 @@ describe('lessonIndex', () => {
       side: 'black',
       sources: SAMPLE.sources,
     });
+  });
+
+  describe('guide', () => {
+    const lessons = [
+      ...Object.values(MEETING_LESSONS),
+      // Meets the Italian at 1.e4 e5 2.Nf3 Nc6 3.Bc4, and goes on in it after 3...Bc5.
+      guideLesson('bishop', 'white', ['e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Bc5']),
+      ...Object.values(FIXTURE_LESSONS),
+    ];
+    const index = lessonIndex(lessons);
+    const listed = (side: Color) =>
+      Object.entries(index).filter(([, entry]) => entry.side === side);
+    const guidesWith = (part: 'moves' | 'ends', side: Color, key: PositionKey) =>
+      listed(side)
+        .filter(([, { guide }]) => guide[part].includes(positionHash(key)))
+        .map(([id]) => id);
+
+    it('lists where several guides have moves, with each', () => {
+      const met = keyAfter('e4', 'e5', 'Nf3', 'Nc6', 'Bc4');
+      expect(guidesWith('moves', 'white', met)).toEqual(['italian', 'bishop']);
+    });
+
+    it("lists where a guide's line ends and another goes on", () => {
+      const end = keyAfter('e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6');
+      expect(guidesWith('moves', 'white', end)).toEqual(['italian']);
+      expect(guidesWith('ends', 'white', end)).toEqual(['boden-kieseritzky']);
+    });
+
+    it('lists where the opening is picked', () => {
+      expect(guidesWith('moves', 'black', keyAfter('d4', 'd5'))).toEqual(['slav', 'anti-london']);
+    });
+
+    it.each(['white', 'black'] as const)(
+      "names %s's guides at each one's position a legal move from another, or none changed",
+      (side) => {
+        const ofSide = lessons.filter((lesson) => lesson.side === side);
+        const having = (key: PositionKey) =>
+          ofSide.filter((lesson) => lesson.positions[key]?.moves.length).map(({ id }) => id);
+        let changed = 0;
+        for (const from of new Set(ofSide.flatMap(({ positions }) => Object.keys(positions)))) {
+          const pos = readPositionKey(from)!;
+          for (const move of legalMoves(pos)) {
+            const key = positionKey(afterMove(pos, move));
+            const there = having(key);
+            if (!there.length) continue;
+            const table = guidesWith('moves', side, key);
+            expect(table.length ? table : having(from)).toEqual(there);
+            if (table.length) changed++;
+          }
+        }
+        expect(changed).toBeGreaterThan(0);
+      },
+    );
   });
 
   describe('branchOf', () => {
