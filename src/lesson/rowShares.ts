@@ -81,26 +81,26 @@ export function rowShares({
 
 /**
  * The shares the guides have for `rows`. The counts of the lesson's games come
- * first, on each row that has one: its own, where the rows offer a choice of
- * them (`offersChoice`, of the guide's `guided` rows), or a trap's guide's for
- * its reply there (`TrapStep`). Without any, the shares of whichever guide
- * `coversMore`. Never some of two guides' estimates, which can put the same
- * move at different shares, each right only beside its own. Example: in the
- * Vienna Gambit after 4...Bb4, the lesson's Ne7 is 13% and the trap's 6%, both
- * of them Maia's.
+ * first, on each row that has one, its own or a trap's guide's for its reply
+ * there (`TrapStep`); without them, the shares of whichever guide `coversMore`.
+ * The rows' own show only where they offer a choice (`offersChoice`, of the
+ * guide's `guided` rows). Never some of two guides' estimates, which can put
+ * the same move at different shares, each right only beside its own. Example:
+ * in the Vienna Gambit after 4...Bb4, the lesson's Ne7 is 13% and the trap's
+ * 6%, both of them Maia's.
  */
 function guideShares(rows: readonly Candidate[], steps: ListProps['steps'], guided = 0): Shares {
   const own: Shares = rows.map(ownShare);
-  const guides = [
-    offersChoice(countOf(own), guided) ? own : rows.map(() => undefined),
-    ...[...(steps?.values() ?? [])].flatMap((step) =>
-      step.kind === 'reply' ? [rows.map((row) => replyShare(row, step.among))] : [],
-    ),
-  ];
-  const counts = rows.map((_, n) => guides.map((shares) => shares[n]).find(isLessonCount));
-  return countOf(counts)
-    ? counts
-    : guides.reduce((most, shares) => (coversMore(shares, most) ? shares : most));
+  const traps: readonly Shares[] = [...(steps?.values() ?? [])].flatMap((step) =>
+    step.kind === 'reply' ? [rows.map((row) => replyShare(row, step.among))] : [],
+  );
+  const offered = (shares: Shares) => offersChoice(countOf(shares), guided);
+  const counts = rows.map((_, n) => [own, ...traps].map((shares) => shares[n]).find(isLessonCount));
+  if (offered(counts) || traps.some((shares) => shares.some(isLessonCount))) return counts;
+  return traps.reduce(
+    (most, shares) => (coversMore(shares, most) ? shares : most),
+    offered(own) ? own : rows.map(() => undefined),
+  );
 }
 
 /** Whether `shares` give more rows one than `most`, or as many that make up more of the games. */
@@ -212,7 +212,7 @@ type SourcedShare = CountedShare & Pick<Candidate, 'sharedBy'>;
 type Shares = readonly (SourcedShare | undefined)[];
 
 /** The share `row`'s move has among a trap's `replies`. */
-function replyShare({ move }: Candidate, replies: readonly SharedReply[]) {
+export function replyShare({ move }: Candidate, replies: readonly SharedReply[]) {
   const reply = replies.find((listed) => listed.move.uci === move.uci);
   return reply?.share === undefined ? undefined : reply;
 }

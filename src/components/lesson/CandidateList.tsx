@@ -27,7 +27,7 @@ import type { ListProps } from '@/lesson/guideList';
 import { shownRows } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
 import { isWayToTrap, type TrapStep } from '@/lesson/opportunityGuide';
-import { rowShares } from '@/lesson/rowShares';
+import { replyShare, rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate, neverPlayed } from '@/lesson/select';
 import { type CountedShare, playedOnce } from '@/lesson/share';
 import type { TrapChance, TrapOdds, TrapOption } from '@/lesson/trapOdds';
@@ -794,15 +794,18 @@ const oddsOf = (step: TrapStep | undefined) => (step && isWayToTrap(step) ? step
 /**
  * What a row says of a move that is no habit of the person's: one they played
  * once, which they may not repeat, or never; or, of a guessed one, that it is.
+ * With nobody played against, a saved guide's reply played once says so
+ * whatever source the list's shares come from.
  * A compact row leaves never to its count. A row of Stockfish's says neither.
  */
-function habitPart({ candidate, guessedFrom, styles, ...played }: RowFacts) {
+function habitPart({ candidate, compared, step, guessedFrom, styles, ...played }: RowFacts) {
   if (guessedFrom) {
     const { icon, text, short } = GUESSED_HABIT;
     const shows = styles.compact ? short : text;
     return { key: 'habit', icon, shows, spoken: text, tip: guessedFrom };
   }
-  if (playedOnce(played)) {
+  const reply = !compared && step?.kind === 'reply' ? replyShare(candidate, step.among) : undefined;
+  if (playedOnce(played) || (reply && playedOnce(reply))) {
     const { text, tip } = PLAYED_ONCE;
     return { key: 'habit', icon: DOUBT_ICON, shows: text, spoken: text, tip };
   }

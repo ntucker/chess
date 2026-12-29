@@ -115,8 +115,9 @@ export function useStepSources(
   }, [lesson, band, saved, found]);
   // From null: React doesn't defer to an undefined start.
   const deferred = useDeferredValue(sources, null);
-  // Never the last lesson's while the new one's are worked out.
-  return deferred && deferred.lesson === lesson ? deferred : undefined;
+  // Never the last lesson's or band's, whose shares the list would show, while the new one's are
+  // worked out.
+  return deferred && deferred.lesson === lesson && deferred.band === band ? deferred : undefined;
 }
 
 /**

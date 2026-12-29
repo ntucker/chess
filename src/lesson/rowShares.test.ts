@@ -104,6 +104,26 @@ describe('rowShares', () => {
       },
     ],
     [
+      "a lone guide row's count beside a trap's counted reply",
+      {
+        candidates: [counted(nf6, 0.6)],
+        stepRows: [d5],
+        steps: D5_REPLY,
+        shows: [[0.6, 'guide'], [0.05]],
+        heading: 'guide',
+      },
+    ],
+    [
+      "a trap's guide's estimates, where a lone count would compare with nothing",
+      {
+        candidates: [counted(nf6, 0.6)],
+        stepRows: [d5],
+        steps: D5_ESTIMATED,
+        shows: [[0.55, MAIA], [0.05]],
+        heading: MAIA,
+      },
+    ],
+    [
       "the lesson's counts alone, where a trap's guide estimates more rows",
       {
         candidates: [counted(nf6, 0.6), counted(e5, 0.4)],
@@ -370,7 +390,7 @@ describe('asksShares', () => {
     expect(asksShares([estimated(nf6, 0.6), estimated(d5, 0.4)])).toBe(true);
   });
 
-  it("asks where a lone guide row shows no share beside a trap's reply", () => {
-    expect(asksShares([counted(nf6, 0.6), d5], { steps: D5_REPLY })).toBe(true);
+  it("asks nothing where a lone guide row is counted beside a trap's counted reply", () => {
+    expect(asksShares([counted(nf6, 0.6), d5], { steps: D5_REPLY })).toBe(false);
   });
 });

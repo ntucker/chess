@@ -397,7 +397,7 @@ export function withoutAnswersAt(
  * a move that serves an opportunity is always listed, in `steps`' order.
  * They carry no share of their own: `rowShares` gives them the one asked for
  * live (`useLichessShares`), and until then a set-up's reply the one its guide
- * counts.
+ * has, where that compares with the list's others.
  * Example: past the Stafford's guide, a found set-up's entering move that
  * isn't among Stockfish's top three.
  */

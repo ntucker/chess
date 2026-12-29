@@ -174,7 +174,8 @@ interface PlayedReplies {
 /**
  * How often players at the person's level play `row`'s move: as `level` says,
  * so that every row's comes from one source, else as the guide does. Only
- * Maia's estimate, all there is while signed out, never replaces a count.
+ * Maia's estimate, all there is while signed out or where few lichess games
+ * reach the position, never replaces a count.
  */
 function atLevel(row: Candidate, level: LiveShares | undefined) {
   const own = ownShare(row);

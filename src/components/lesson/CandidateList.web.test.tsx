@@ -545,6 +545,27 @@ describe('CandidateList', () => {
       expect(label).toContain('May not repeat it, played in their one game');
     });
 
+    it("says so whatever source the list's shares come from", () => {
+      const steps = replySteps([COMMON, { share: 1 / 3, ofGames: 3, sharedBy: NED }]);
+      const best = engineRow('f8b4', 'Bb4+');
+      const labelsOf = (props: Pick<Props, 'candidates' | 'live'>) =>
+        rows({ rare: [], engineBest: best, steps, ...props }).map(([, label]) => label);
+      const once = expect.stringContaining('May not repeat it');
+      expect(labelsOf({ candidates: SHARED })).toEqual([
+        once,
+        expect.not.stringContaining('repeat'),
+        expect.not.stringContaining('repeat'),
+      ]);
+      for (const source of [
+        { from: 'lichess', band: 1400 },
+        { from: 'maia', rating: 1500 },
+      ] as const) {
+        const live = { shares: { g1f3: 0.5 }, source };
+        const [label] = labelsOf({ candidates: SHARED, live });
+        expect(label).toMatch(/May not repeat it.*50%/);
+      }
+    });
+
     it("says nothing of a habit on Stockfish's best, which is no reply of the guide's or theirs", () => {
       const [, , , best] = rows({ ...props, engineBest: candidate('g2g3', 'g3') });
       expect(best[1]).toBe('g3, top engine move, Played in none of their 9 games');
