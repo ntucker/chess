@@ -1,12 +1,15 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { gameGuides } from '@/lesson/guides';
 import { uciLine } from '@/lesson/lesson.fixture';
-import { meetingGuides } from '@/lesson/openings.fixture';
+import { lessonIndex } from '@/lesson/openings';
+import { guideLesson, meetingGuides } from '@/lesson/openings.fixture';
 import { playedGuides } from '@/opportunity/saved';
 
 import { listing } from './review.fixture';
 import { startReview } from './screen';
 import { shownReview } from './shown';
+import { judgingGuides } from './theory';
 
 /** The review of White's game of `sans` against the guides it goes through, White having studied `studied`. */
 const reviewOf = (sans: string[], studied: readonly string[] = []) => {
@@ -35,6 +38,31 @@ describe('shownReview', () => {
     const game = ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'd3'];
     expect(reviewOf(game, ['boden-kieseritzky']).moments).toEqual([]);
     expect(reviewOf(game, ['italian']).moments).toEqual([7]);
+  });
+
+  it("retries leaving a named lesson the game never got to, but not for another guide's book move", () => {
+    const toD3 = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3'];
+    const lessons = [
+      guideLesson('open-game', 'black', [...toD3, 'd6']),
+      guideLesson('lucchini', 'black', ['e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6', 'd3', 'f5']),
+    ];
+    const index = lessonIndex(lessons);
+    const against = (reply: string) => {
+      const moves = uciLine(...toD3, reply);
+      const { theory, book, moments } = shownReview({
+        moves,
+        learner: 'black',
+        practice: false,
+        guides: gameGuides(index, judgingGuides(index, 'black', 'lucchini', moves), lessons),
+        studied: ({ id }) => id === 'lucchini',
+        screen: startReview('', 0),
+        searches: { analysis: () => undefined, error: () => undefined },
+      }).view;
+      return [theory?.departure.kind, book[7], moments];
+    };
+    expect(against('f5')).toEqual(['followed', 'book', []]);
+    expect(against('d6')).toEqual(['left', 'book', []]);
+    expect(against('h6')).toEqual(['left', undefined, [8]]);
   });
 
   it("doesn't label a side line's moves with the book moves given for the game's", () => {

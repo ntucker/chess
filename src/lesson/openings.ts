@@ -83,13 +83,14 @@ export interface IndexEntry extends Pick<Lesson, 'title' | 'side' | 'sources'> {
  * A lesson's part of its side's table of guides, which says what guides a game
  * is in. At a position whose hash is in any of the side's `moves` or `ends`,
  * they are the lessons with it in `moves`, or where none has, those with it in
- * `ends`. At any other position, they are those of a move before.
+ * `ends`. At any other position, they are those of a move before, except that a
+ * game goes back to the ones it was in past an end of another's line.
  *
  * So the table lists just the positions where they can change: those several of
  * the side's guides have moves for, those where the opening is picked, those near
  * the start (`earlyPositions`), and each guide's position or line end that a legal
- * move gets to from one with other guides. A game off every guide, past their line ends too, joins
- * one again only at a position of the table.
+ * move gets to from one with other guides, or from a line end of its own to where it
+ * has moves. A game off every guide joins another only at a position of the table.
  *
  * Positions are kept by their `positionHash`, sorted.
  */
@@ -211,7 +212,7 @@ function placesOf(
   const having = lessonsHaving(lessons);
   const picking = pickingPositions(picks);
   const early = earlyPositions(lessons, picking).filter((key) => having.has(key));
-  const changes = guideChanges(withLineEnds(lessons, having));
+  const changes = guideChanges(having, withLineEnds(lessons, having));
   const table = new Set([...sharedPositions(having, picking), ...early, ...changes]);
   return lessons.map((lesson) => {
     const hashes = (listed: (key: PositionKey) => boolean) =>
@@ -280,17 +281,22 @@ function withLineEnds(
 }
 
 /**
- * Each position of `guides` (`withLineEnds`) that a legal move gets to from one
- * with other guides. Any legal move counts, the guide's last on a line or one
- * it doesn't have.
+ * Each position of `guides` (`withLineEnds` of `having`) that a legal move gets to
+ * from one with other guides, or from a line end to where a guide has moves. Any
+ * legal move counts, the guide's last on a line or one it doesn't have.
  */
-function* guideChanges(guides: ReadonlyMap<PositionKey, readonly Lesson[]>) {
+function* guideChanges(
+  having: ReadonlyMap<PositionKey, readonly Lesson[]>,
+  guides: ReadonlyMap<PositionKey, readonly Lesson[]>,
+) {
   for (const [from, before] of guides) {
     for (const key of nextPositions(from)) {
       const after = guides.get(key);
       // Both are in `hostsFirst`'s order.
       const same =
-        after?.length === before.length && after.every((lesson, n) => lesson === before[n]);
+        after?.length === before.length &&
+        after.every((lesson, n) => lesson === before[n]) &&
+        (having.has(from) || !having.has(key));
       if (after && !same) yield key;
     }
   }
@@ -582,7 +588,7 @@ export interface PathStep<Id extends string = string> {
   /**
    * The position's guides, first one first (`hostsFirst`), as the table has them
    * (`GuidePlaces`): at a position it doesn't list, which may be in no guide,
-   * those of the step before. None while picking, nor before the game gets to
+   * those the game was in. None while picking, nor before the game gets to
    * a guide. Then the lesson `named` here, if it isn't one of them.
    */
   readonly guides: readonly Id[];
@@ -637,6 +643,10 @@ function findPath<Id extends string>(
   const rows = openingRows(index, side);
   const { moves, ends, picked } = guideTable(index, side);
   const steps: PathStep<Id>[] = [];
+  // Where the game last joined a guide: one with moves there, one a line ending there picks, or its
+  // first. Past an end of another's line it goes back to that one: 1.e4 e6 2.d4 c5 ends a line of
+  // the Sicilian, and 3.e5 d5 is the French again.
+  let joined: PathStep<Id> | undefined;
   const stepAt = (key: PositionKey): PathStep<Id> => {
     const from = steps.at(-1);
     const hash = positionHash(key);
@@ -649,15 +659,18 @@ function findPath<Id extends string>(
       const last = from?.opening;
       const known = last !== undefined && (having?.includes(last) || ending?.includes(last));
       const back = steps.some((step) => step.picking && step.key === key);
-      if (!known || back) return { key, picking: true, guides: [], shared: false };
+      if (!known || back) {
+        joined = undefined;
+        return { key, picking: true, guides: [], shared: false };
+      }
     }
     const guides = having ?? ending;
     if (!guides) {
-      const { guides = [], opening } = from ?? {};
+      const { guides = [], opening } = joined ?? {};
       return { key, picking: false, guides, shared: false, opening };
     }
     const through = guides.find((id) => id === from?.opening);
-    return {
+    const step = {
       key,
       picking: false,
       guides,
@@ -665,6 +678,8 @@ function findPath<Id extends string>(
       shared: guides.length > 1 && !!having,
       opening: picked.get(hash) ?? through ?? guides[0],
     };
+    if (having || picked.has(hash) || !joined) joined = step;
+    return step;
   };
   const pos = Chess.default();
   for (let ply = 0; ply <= line.length; ply++) {

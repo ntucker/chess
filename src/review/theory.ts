@@ -35,8 +35,9 @@ export function judgingGuides<Id extends string>(
 ): GuidePath<Id> {
   if (named === undefined) {
     const own = guidePath(index, learner, line);
+    if (firstGuidePly(own) !== undefined) return own;
     const others = guidePath(index, opposite(learner), line);
-    return firstGuidePly(own) === undefined && firstGuidePly(others) !== undefined ? others : own;
+    return firstGuidePly(others) === undefined ? own : others;
   }
   const { side } = index[named];
   const path = guidePath(index, side, line);

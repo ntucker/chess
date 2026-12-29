@@ -727,6 +727,33 @@ describe('guidePath', () => {
     expect(openingsAlong(index, 'white', ...slow).slice(0, 2)).toEqual(['slow 3', 'fast 7']);
   });
 
+  it("goes back to the guide the game was in past an end of another's line", () => {
+    const shipped = INDEX_FILE as LessonIndex<string>;
+    const named = (...sans: string[]) =>
+      guidePath(shipped, 'black', uciLine(...sans)).steps.map(({ opening }) => opening);
+    // 2...c5 ends a line of the Sicilian; 3.e5 d5 is the French's Advance, which 4.Nf3 goes on in.
+    const advance = named('e4', 'e6', 'd4', 'c5', 'e5', 'd5', 'Nf3');
+    expect(advance.slice(2)).toEqual(['french', 'french', 'sicilian', ...Array(3).fill('french')]);
+  });
+
+  it('goes on in a guide from the end of its line, where another order of its moves goes on', () => {
+    // 4.d4 ends the second line of the Queen's Pawn, whose first has a move after 4...d5.
+    const lessons = [
+      guideLesson('reti', 'white', ['Nf3', 'e6', 'e3', 'Nf6', 'Be2', 'Be7', 'b3', 'd5']),
+      guideLesson(
+        'queens-pawn',
+        'white',
+        ['d4', 'd5', 'Nf3', 'Nf6', 'e3', 'e6', 'Be2', 'Be7', 'O-O'],
+        ['d4', 'e6', 'Nf3', 'Nf6', 'e3', 'Be7', 'Be2'],
+      ),
+    ];
+    const order = ['Nf3', 'e6', 'e3', 'Nf6', 'Be2', 'Be7', 'd4', 'd5'];
+    expect(openingsAlong(lessonIndex(lessons), 'white', ...order)).toEqual([
+      'reti 1',
+      'queens-pawn 7',
+    ]);
+  });
+
   it('stays in the guide the game was in after a move none has, until it is back to pick again', () => {
     // No guide has 3.a3 there.
     const off = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'a3');
