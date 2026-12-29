@@ -275,6 +275,12 @@ export interface NetworkFile {
 /** Where a .bin file's tensors start, after "MAIA", its version, and the number of blocks and of two kinds of channels. */
 const TENSORS_AT = 12;
 
+/** A layer is two tensors, its weights and its biases. The input has one layer, each block two convolutions and two dense ones, and the policy head two. */
+const tensorsBeforeValue = (blocks: number) => 2 * (1 + 4 * blocks + 2);
+
+/** The value head has three layers. */
+const VALUE_TENSORS = 6;
+
 /** Reads the numbers of a .bin file, which has each as 16 bits between its tensor's smallest and largest. */
 export function readNetworkFile(bytes: ArrayBuffer | Uint8Array): NetworkFile {
   const view =
@@ -303,11 +309,14 @@ export function readNetworkFile(bytes: ArrayBuffer | Uint8Array): NetworkFile {
     }
     tensors.push(values);
   }
-  return { hasValue: version === 2, blocks: view.getUint16(6, true), tensors };
+  const hasValue = version === 2;
+  const blocks = view.getUint16(6, true);
+  // One cut short between two tensors reads well so far.
+  if (tensors.length !== tensorsBeforeValue(blocks) + (hasValue ? VALUE_TENSORS : 0)) {
+    throw new Error('Not a whole Maia network file');
+  }
+  return { hasValue, blocks, tensors };
 }
-
-/** A layer is two tensors, its weights and its biases. The input has one layer, each block two convolutions and two dense ones, and the policy head two. */
-const tensorsBeforeValue = (blocks: number) => 2 * (1 + 4 * blocks + 2);
 
 /** `file` without its value head, if it has one. */
 export const withoutValue = ({ blocks, tensors }: NetworkFile): NetworkFile => ({

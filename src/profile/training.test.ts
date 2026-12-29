@@ -79,6 +79,12 @@ describe('planTraining', () => {
     const plan = planTraining([account(NED, games(1100, 200))], 1600, TRAINED);
     expect(plan).toMatchObject({ from: undefined, rating: 1600, games: 200 });
   });
+
+  it('starts over once all the games to learn are new, however many it learned from', () => {
+    const trained = { ...TRAINED, games: 501, accounts: [{ ...NED, since: 500, until: 1000 }] };
+    const plan = planTraining([account(NED, games(1501, 1002))], 1600, trained);
+    expect(plan).toMatchObject({ from: undefined, games: 500 });
+  });
 });
 
 it('has the likeliest move first', () => {

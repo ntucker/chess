@@ -34,16 +34,23 @@ export default function TunerView({
   onError,
 }: Props) {
   useEffect(
-    () =>
-      startTuner(
-        script,
-        { ...tuning, network: decodeBase64(network).buffer },
-        {
-          onProgress: (done) => void onProgress(done),
-          onTuned: (tuned) => void onTuned(encodeBase64(tuned)),
-          onError: (message) => void onError(message),
-        },
-      ),
+    () => {
+      try {
+        return startTuner(
+          script,
+          { ...tuning, network: decodeBase64(network).buffer },
+          {
+            onProgress: (done) => void onProgress(done),
+            onTuned: (tuned) => void onTuned(encodeBase64(tuned)),
+            onError: (message) => void onError(message),
+          },
+        );
+      } catch (error) {
+        // The app waits outside the web view, where this isn't thrown.
+        void onError(String(error));
+        return undefined;
+      }
+    },
     // Once: a page that starts again starts over.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],

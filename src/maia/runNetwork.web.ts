@@ -26,14 +26,15 @@ const pending = new Map<number, Pending>();
 function getRunner(): Runner {
   if (runner) return runner;
   const worker = new Worker(new URL('./maia.worker.ts', import.meta.url));
-  worker.onmessage = ({ data: { id, output } }: MessageEvent<MaiaResponse>) => {
-    pending.get(id)?.resolve(output);
-    pending.delete(id);
+  worker.onmessage = ({ data }: MessageEvent<MaiaResponse>) => {
+    const request = pending.get(data.id);
+    pending.delete(data.id);
+    if ('output' in data) request?.resolve(data.output);
+    else request?.reject(new Error(data.error));
   };
   worker.onerror = (event) => {
-    // A worker that fails to start or crashes, as on a file that isn't a
-    // network's, answers nothing: fail every request and start a new worker
-    // next time.
+    // A worker that fails to start or crashes answers nothing: fail every
+    // request and start a new worker next time.
     const error = new Error(event.message || STOPPED);
     for (const request of pending.values()) request.reject(error);
     pending.clear();

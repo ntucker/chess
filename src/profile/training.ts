@@ -7,7 +7,8 @@
  * Measured with the first 12 moves of one chess.com player's games, in
  * positions of later games that were new to them: over moves 1 to 8 its
  * likeliest move was theirs 62% of the time after 500 games, 55% after 100 and
- * 52% after 50, and Maia's 47%. 1,000 games gave no more than 500.
+ * 52% after 50, and Maia's 47%. 1,000 games gave no more than 500. That was in
+ * PyTorch: the app's own code reached 61% after 500.
  */
 import { isObject, parseStoredObject } from '@/context/storage';
 import type { Expectation } from '@/maia/engine';
@@ -99,8 +100,8 @@ export interface TrainingPlan {
 /**
  * The plan to train on a person's `accounts` from Maia at `rating`, or, where
  * there is one already, to tune `trained` further to the rest (`newGames`). With as
- * many new games as it learned from before it starts over: going on from 100
- * games to 500 guessed 59% right, where starting over with the 500 guessed 62%.
+ * many new games as it learned from before, or only new ones to learn, it
+ * starts over: going on from 100 games to 500 guessed 59% right, where starting over with the 500 guessed 62%.
  */
 export function planTraining(
   accounts: Accounts,
@@ -110,7 +111,7 @@ export function planTraining(
   const games = gamesToLearn(accounts);
   const learned = learnedAccounts(accounts, new Set(games));
   const fresh = trained ? newGames(accounts, trained) : games;
-  if (!trained || fresh.length >= trained.games) {
+  if (!trained || fresh.length >= Math.min(trained.games, games.length)) {
     return {
       from: undefined,
       rating,

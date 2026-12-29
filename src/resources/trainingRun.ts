@@ -11,14 +11,7 @@ import type { ProfileId } from '@/profile/profile';
 import { planTraining } from '@/profile/training';
 
 import type { PersonProfile } from './profiles';
-import {
-  getTraining,
-  holdTraining,
-  NoRoomError,
-  saveTraining,
-  sweepTrainings,
-  trainedNetwork,
-} from './training';
+import { getTraining, keepTraining, NoRoomError, trainedNetwork } from './training';
 
 /** Why a training failed: a newer build of the web app replaced its files, or the device can't keep it. */
 type TrainingFailure = 'outdated' | 'noRoom' | 'other';
@@ -76,18 +69,18 @@ export async function trainOn(ctrl: Controller, person: PersonProfile) {
       trained,
     );
     const file = await (from ? trainedNetwork(from) : maiaNetwork(rating)).read();
-    // As large as what comes of it.
-    const network = await holdTraining(file);
     let shown = 0;
-    const tuned = await tuneNetwork(
-      { ...tuning, network: file },
-      (done) => {
-        const percent = Math.floor(done * 100);
-        if (percent > shown) report({ percent: (shown = percent) });
-      },
+    const onProgress = (done: number) => {
+      const percent = Math.floor(done * 100);
+      if (percent > shown) report({ percent: (shown = percent) });
+    };
+    await keepTraining(
+      { rating, games, accounts },
+      // As large as what comes of it.
+      file,
+      () => tuneNetwork({ ...tuning, network: file }, onProgress, stop.signal),
       stop.signal,
     );
-    await saveTraining({ network, rating, games, accounts }, tuned);
     await ctrl.expireAll(getTraining);
     report({});
   } catch (error) {
@@ -97,7 +90,6 @@ export async function trainOn(ctrl: Controller, person: PersonProfile) {
       console.error(error);
       report({ failure: await failureOf(error) });
     }
-    await sweepTrainings();
   } finally {
     running = undefined;
   }

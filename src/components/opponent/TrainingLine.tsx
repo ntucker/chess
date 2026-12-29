@@ -66,8 +66,8 @@ function Trained({
           <LineAction
             icon="arrow-undo"
             label="Forget the training"
-            tip={`Forget the training, and guess ${name}'s moves from positions like theirs again.`}
-            onPress={() => void forgetTraining(ctrl, trained)}
+            tip={`Forget all that was learned from ${name}'s games, and guess their moves from positions like theirs again.`}
+            onPress={() => void forgetTraining(ctrl, person)}
           />
         </View>
       ) : null}

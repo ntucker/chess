@@ -19,7 +19,7 @@ import {
 import { game } from '@/profile/profile.fixture';
 import { personGuesses, useGuesses } from '@/resources/guesses';
 import { forgetPerson, ProfilesSync, usePerson } from '@/resources/profiles';
-import { TrainingSync } from '@/resources/training';
+import { forgetTraining, TrainingSync } from '@/resources/training';
 import { themes } from '@/theme/theme';
 
 import { TrainingLine } from './TrainingLine';
@@ -30,10 +30,13 @@ jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 /** The files the device keeps, in the place of the browser's caches, which jsdom lacks. */
 const mockFiles = new Map<string, ArrayBuffer>();
 let mockHasRoom = true;
+/** What a write waits for before it is done. */
+let mockWriting = Promise.resolve();
 jest.mock('@/files/savedFile', () => ({
   readSavedFile: async (name: string) => mockFiles.get(name),
   writeSavedFile: async (name: string, bytes: ArrayBuffer) => {
     if (!mockHasRoom) throw new Error('Quota exceeded');
+    await mockWriting;
     mockFiles.set(name, bytes);
   },
   removeSavedFile: async (name: string) => void mockFiles.delete(name),
@@ -168,6 +171,7 @@ beforeEach(() => {
   mockTunings.length = 0;
   mockIsReplaced = false;
   mockHasRoom = true;
+  mockWriting = Promise.resolve();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -240,14 +244,45 @@ describe('TrainingLine', () => {
     expect(mockFiles.size).toBe(0);
   });
 
-  it('says that the device has no room before it trains, not after', async () => {
+  it('keeps nothing of a training stopped while it is saved', async () => {
+    keepGames(NED, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    let written = () => {};
+    mockWriting = new Promise((resolve) => (written = resolve));
+    await finish('Ned');
+    await press('Stop the training');
+    written();
+    await settled();
+    expect(host.textContent).not.toContain('Trained on');
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it.each([
+    ['its file', () => void (mockHasRoom = false)],
+    [
+      'what is known of it',
+      () => {
+        const { setItem } = Storage.prototype;
+        jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+          this: Storage,
+          key,
+          text,
+        ) {
+          if (key.startsWith('training')) throw new Error('Quota exceeded');
+          setItem.call(this, key, text);
+        });
+      },
+    ],
+  ])('says that the device has no room for %s before it trains, not after', async (_, fill) => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
-    mockHasRoom = false;
+    fill();
     keepGames(NED, 60, 1000);
     await show(NED);
     await press('Train on this player');
     expect(mockTunings).toHaveLength(0);
     expect(host.textContent).toContain('no room');
+    expect(mockFiles.size).toBe(0);
   });
 
   it('forgets a training at a press', async () => {
@@ -258,6 +293,58 @@ describe('TrainingLine', () => {
     await press('Forget the training');
     expect(isDisabled('Train on this player')).toBe(false);
     expect(mockFiles.size).toBe(0);
+  });
+
+  it('forgets what was trained on each account of theirs', async () => {
+    keepGames(NED, 60, 1000);
+    keepGames(NED_K, 70, 1000);
+    for (const id of [NED, NED_K]) {
+      await show(id);
+      await press('Train on this player');
+      await finish(id.name);
+    }
+    await show(JOINED);
+    expect(host.textContent).toContain('Trained on 70 games');
+    await press('Forget the training');
+    expect(host.textContent).not.toContain('Trained on');
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it("doesn't bring back what another tab forgot while it was tuned further", async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    keepGames(NED, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    await finish('Ned');
+    keepGames(NED, 62, 1002);
+    await reopen(NED);
+    await press('Further tune');
+    await act(async () => void forgetTraining(ctrl(), NED));
+    await settled();
+    await finish('Ned, further');
+    expect(button('Train on this player')).toBeDefined();
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it('clears what an app closed while it trained left', async () => {
+    keepGames(NED, 60, 1000);
+    keepGames(NED_K, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    // As it is on the device then.
+    const left = [...mockFiles.keys()];
+    expect(left).toHaveLength(1);
+    const held = Object.entries(localStorage).filter(([key]) => key.startsWith('training'));
+    await press('Stop the training');
+    mockFiles.set(left[0], bytes('Maia'));
+    held.forEach(([key, text]) => localStorage.setItem(key, text as string));
+
+    await reopen(NED);
+    expect(button('Train on this player')).toBeDefined();
+    await show(NED_K);
+    await press('Train on this player');
+    await finish('ned_k');
+    expect([...mockFiles.values()].map(text)).toEqual(['ned_k']);
   });
 
   it('shows who is trained, and stops it, with another person chosen', async () => {

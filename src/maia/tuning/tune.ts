@@ -58,6 +58,7 @@ export function tune(
   if (at !== weights.length) throw new Error("The network isn't of the shape the tuner knows");
 
   const moves = games.flatMap(movesToLearn);
+  // Each step takes a whole batch: the last one's rest begins another pass.
   const steps = Math.ceil((moves.length * passes) / BATCH);
   const takeStep = adam(weights, gradient);
   let queue: LearnedMove[] = [];

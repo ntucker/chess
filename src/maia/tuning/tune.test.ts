@@ -49,6 +49,12 @@ it("writes a network's file as it read it", () => {
   expect(Buffer.from(networkFileBytes(readNetworkFile(MAIA))).equals(MAIA)).toBe(true);
 });
 
+it('refuses a file cut short between two of its tensors', () => {
+  const { blocks, tensors } = readNetworkFile(MAIA);
+  const cut = networkFileBytes({ hasValue: false, blocks, tensors: tensors.slice(0, 11) });
+  expect(() => readNetworkFile(cut)).toThrow('Not a whole');
+});
+
 describe('tune', () => {
   it('learns what one side plays, tells how far it is, and gives a file the app reads', () => {
     // Someone who starts with 1.g4, against whom people play 1...d5.
