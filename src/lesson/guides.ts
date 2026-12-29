@@ -247,9 +247,9 @@ export const bookMoves = (guides: GameGuides, line: readonly Uci[]): BookLabels 
 
 /**
  * The lessons whose opportunities the page lists after `ply` moves: those loaded of the guides at
- * the position, the first guide's first, so that it speaks for what several have whichever loaded
- * first; and `home`, the one the page names, which may have no moves there. While an opening is
- * picked, `home` alone.
+ * the position, whichever loaded first; and before them `home`, the one the page names, which may
+ * have no moves there. The first speaks for a set-up that several have. While an opening is picked,
+ * `home` alone.
  */
 export function lessonsAt(guides: GameGuides, ply: number, home: Lesson): readonly Lesson[] {
   const { index, lessons, path } = guides;
@@ -258,7 +258,7 @@ export function lessonsAt(guides: GameGuides, ply: number, home: Lesson): readon
   );
   // The same list from move to move, so what is worked out from it stays.
   if (!beside.length) return cached(alone, home, '', () => [home]);
-  return index ? inGuideOrder(index, [home, ...beside]) : [home, ...beside];
+  return [home, ...(index ? inGuideOrder(index, beside) : beside)];
 }
 const alone = new WeakMap<Lesson, Map<string, readonly Lesson[]>>();
 

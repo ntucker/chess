@@ -329,13 +329,11 @@ function GuideChoice({
   const aloneTip = picking ? PICKING_TIP : loading ? LOADING_TIP : ONE_GUIDE_TIP;
   const options = () => [
     { value: ALL, label: 'All guides', count: countAll(lessons, line) },
-    ...[...lessons]
-      .sort((a, b) => Number(b.shipped === home) - Number(a.shipped === home))
-      .map((each) => ({
-        value: each.shipped.id,
-        label: each.shipped.title,
-        count: countAll([each], line),
-      })),
+    ...lessons.map((each) => ({
+      value: each.shipped.id,
+      label: each.shipped.title,
+      count: countAll([each], line),
+    })),
   ];
   return (
     <CountMenu

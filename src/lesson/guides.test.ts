@@ -144,15 +144,24 @@ describe('shownLesson and homeLesson', () => {
 });
 
 describe('lessonsAt', () => {
-  it('is the loaded guides at the position in the order of the index, whichever is home or loaded first', () => {
+  it('is home, then the other loaded guides at the position in the order of the index, whichever loaded first', () => {
     // 1.e4 e5 2.Bc4 Nc6 3.Nf3 is in the Italian, and the Evans Gambit, which branches from it, has it too.
     const line = uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Nf3');
     const [italian, evans] = ['italian', 'evans-gambit'].map((id) => readShippedLesson(id));
     const ids = (home: Lesson, ...loaded: Lesson[]) =>
       lessonsAt(guidesThrough(INDEX, 'white', line, loaded), line.length, home).map(({ id }) => id);
-    for (const home of [italian, evans]) {
-      expect(ids(home, italian, evans)).toEqual(['italian', 'evans-gambit']);
-      expect(ids(home, evans, italian)).toEqual(['italian', 'evans-gambit']);
+    for (const loaded of [
+      [italian, evans],
+      [evans, italian],
+    ]) {
+      expect(ids(italian, ...loaded)).toEqual(['italian', 'evans-gambit']);
+      expect(ids(evans, ...loaded)).toEqual(['evans-gambit', 'italian']);
+      // It may have no moves there.
+      expect(ids(MEETING_LESSONS['boden-kieseritzky'], ...loaded)).toEqual([
+        'boden-kieseritzky',
+        'italian',
+        'evans-gambit',
+      ]);
     }
     expect(ids(italian, italian)).toEqual(['italian']);
   });
