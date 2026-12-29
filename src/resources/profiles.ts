@@ -326,7 +326,8 @@ export function useProfileLoading(profile: Profile | undefined) {
     if (page) await ctrl.fetch(loadProfilePage, page).catch(() => {});
   };
   // An answer brings the next page with it, so one for a page still missing is from before the
-  // account was forgotten and kept again, and the store would not ask while it is fresh.
+  // account was forgotten and kept again, and the store would not ask while it is fresh. By its
+  // key, as the page after it may have such an answer too.
   const outdated = page && data && !error ? loadProfilePage.key(page) : undefined;
   const loadAgain = useEffectEvent(load);
   useEffect(() => {

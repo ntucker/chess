@@ -530,6 +530,10 @@ describe('CandidateList', () => {
           bars: before.bars.map((bar) => ({ ...bar, ticks: 1 })),
         });
         expect(before.key).toBe(density === 'comfortable');
+        if (density === 'compact') {
+          show({ ...props, density, theirs: undefined });
+          expect(drawn().bars).toEqual([]);
+        }
         unmount();
       }
     });
