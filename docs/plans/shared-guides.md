@@ -3,9 +3,9 @@
 A position shows the moves of every guide of the learner's side that has it, whatever order the
 moves came in, grouped by the guide they come from, so the learner sees where each move leads and
 how openings transpose. Example: after 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5, 4.b4 is under Evans Gambit and
-4.c3 under Italian Game. Today a game is in one guide at a time (`guidesOf`): 1.e4 e5 2.Nf3 Nc6
-3.Bc4 f5 4.d3 Nf6 lists only the Italian's 5.O-O, and the same board by 2.Bc4 Nc6 3.d3 f5 4.Nf3 Nf6
-only the Bishop's System's 5.Ng5. Mockup: https://claude.ai/artifact/6EsWKc6rUHY5kVFPs1XZAZ.
+4.c3 under Italian Game. Before #532 a game was in one guide at a time (`guidesOf`): 1.e4 e5 2.Nf3
+Nc6 3.Bc4 f5 4.d3 Nf6 listed only the Italian's 5.O-O, and the same board by 2.Bc4 Nc6 3.d3 f5 4.Nf3
+Nf6 only the Bishop's System's 5.Ng5. Mockup: https://claude.ai/artifact/6EsWKc6rUHY5kVFPs1XZAZ.
 
 ## What was measured (main 312c0cd, 23 lessons)
 
@@ -32,10 +32,11 @@ plan's. "First guide" means the index's order with branches last (`hostsFirst`).
   come before the others, and of those the one with the fewest rows leads, so its move isn't pushed
   out of sight; ties go to the first guide. Each move is listed once. With one guide the list looks
   as it does now.
-- **Opponent's turn.** One list, the most played first. Each reply's share is that of the guide
-  that counts the most games for the position among those that list the reply. Estimates come from
-  one guide only, since two guides' can differ (#543), so a reply that guide lacks then shows no
-  share. A reply only some of the guides list names them.
+- **Opponent's turn.** One list, the most played first. Each reply's share is that of the guide that
+  counts the most games for the position among those that list the reply. The lesson's own estimates
+  come from one guide only, since two guides' can differ (#543): a reply that guide lacks gets no
+  estimate from another. Where lichess is asked, its shares replace them all. A reply only some of
+  the guides list names them.
 - **Notes.** The card shows the notes on the move just played from every guide that lists it, also
   one whose line ends here, then drawn notes from another order, led by "If 2…d5 came last:" as
   now, then every guide's notes on the position. Each is under its guide's name where more than one
@@ -57,9 +58,9 @@ plan's. "First guide" means the index's order with branches last (`hostsFirst`).
   any reply that counts in at least one guide (`countedReplies` on that guide's own entry), steering
   to line ends not passed as now. Against a chosen person, their own counts apply once, to the list
   grouped by move: a reply no guide has can still come, and one they never played shows "0 of 9".
-- **Passed.** A clean run passes a guide's line end where that guide lists the move that led there,
-  as now, also where another guide goes on from there. A row is passed when every line end below it
-  is, in each guide whose clean runs play the move (`inCleanRun`).
+- **Passed.** A clean run passes a guide's line end where that guide's own clean runs play the move
+  that led there (`inCleanRun`), also where another guide goes on from there. A row is passed when
+  every line end below it is, in each guide whose clean runs play the move.
 - **Header, address and links** name one opening: the one whose picking line ends at the position
   (`OpeningLine.picked`), else the guide the game came through if that is among the position's,
   else the first of them. While picking they name none. The header is that of the position shown;
@@ -99,14 +100,15 @@ plan's. "First guide" means the index's order with branches last (`hostsFirst`).
   takes now: with the learner's saved set-ups for the board, and as the person played against plays
   them (`personLesson`) for opportunities and trap chances. Walks over a guide's own lines (clean
   runs, line ends, an opened opportunity) keep taking one `Lesson`.
-- **Loading.** The screen waits for the lesson of each guide at any position of the game so far,
-  since it labels the moves played there, unless the shared file has the guide's entry or the
-  opening is still being picked. Being in the table is not enough: 1.e4 c6 is there, but its moves
-  are only in the Caro-Kann's lesson. Past the picking, the web loads the position's other guides
-  behind the screen. Android doesn't, since loading a lesson stalls the app (`LESSONS_DOWNLOAD`),
-  except a guide the learner saved a set-up in: only its lesson tells whether the lines past a
-  saved move are passed. Until a guide loads, its rows lack the trap chances found further down. The
-  shared file loads at the first position that needs it, not at the start.
+- **Loading.** The screen waits for the lesson of the opening the game is in at each position so
+  far, since it labels the moves played there, and for that of each other guide there unless the
+  shared file has its entry (`neededGuides`). While an opening is picked it waits only for the
+  lesson the address names. Being in the table is not enough: 1.e4 c6 is there, but its moves are
+  only in the Caro-Kann's lesson. Past the picking, the web loads the position's other guides behind
+  the screen. Android doesn't, since loading a lesson stalls the app (`LESSONS_DOWNLOAD`), except a
+  guide the learner saved a set-up in: only its lesson tells whether the lines past a saved move are
+  passed. Until a guide loads, its rows lack the trap chances found further down. The shared file
+  loads at the first position that needs it, not at the start.
 - **Data Client.** `getShared(side)` loads like `getLesson`, without a schema: the files never
   change, and storing each position as an entity takes the Caro-Kann's load from 35 ms to 83 ms for
   no update to share.
@@ -140,8 +142,9 @@ Done: #526.
 
 The lookup under today's screens, still listing one guide's moves, with picking by position, marks
 saved as under "Progress", credits, and "What goes" removed. Until piece D, every position on the
-lines that pick an opening is still picking, and lists the openings' rows. `LessonIndexContext`'s
-provider supplies the shared data too, so tests can give their own. Tests:
+lines that pick an opening is still picking, and lists the openings' rows. `LessonIndexContext`
+gives the index, and `useLoadedGuides` joins to it the lessons and the shared file once loaded
+(`GameGuides`). Tests:
 
 - Each shared or picking position has the same picking state, and each move from it the same Book
   label, by every order the guides reach it in and by one they don't, except where an opening
@@ -170,8 +173,8 @@ opening is left, and loading timed on Android. Tests:
 - The rows that pick an opening are passed by the same line ends as now. They count some that
   steering never reaches: the Ruy Lopez's after 1.e4 e5 2.Nf3 f6.
 
-Done: #538. Loading another guide's lesson would pause an Android app for about a quarter of a second
-(273 ms at 3.Bc4 in the Italian), so there it happens only where the board needs it.
+Done: #538. On Android the app pauses for 273 ms at 3.Bc4 in the Italian, where that lesson loads
+(54 ms before, when it loaded later). A second guide's lesson was not timed alone.
 
 ### Piece E: Opportunities and transpositions
 
