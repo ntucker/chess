@@ -193,8 +193,8 @@ export const useSavedGuides = (guides: GameGuides, saved: (id: string) => boolea
 /**
  * `guides` with the lessons of the others at the position after `ply` moves too, once they have
  * loaded: their rows then say what only a lesson tells, like how often the opponent falls into a
- * trap past them. Not in an app that has the lessons on the device, which loading one holds up
- * (`LESSONS_DOWNLOAD`).
+ * trap past them. Only where lessons download (`LESSONS_DOWNLOAD`): elsewhere loading one holds up
+ * the app, so `guides` stays as it is.
  *
  * ```ts
  * const beside = useGuidesBeside(guides, ply);

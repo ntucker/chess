@@ -4,7 +4,6 @@ import { positionHash } from '@/progress/progress';
 
 import type { Lesson, Note } from './lesson';
 import { keyAfter, uci, withMoves } from './lesson.fixture';
-import {} from './openings';
 import { guideLesson, withVariation } from './openings.fixture';
 import { sharedGuides } from './shared';
 

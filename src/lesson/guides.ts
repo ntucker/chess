@@ -291,10 +291,11 @@ export function leftGuidesAt(
     .slice(ply, ply + 2)
     .flatMap(({ key }, n) => guidesAt(guides, ply + n).map((guide) => nextMoves(guide, key).moves));
   const held = plays.some(({ ucis }) => ucis.some((uci) => toFind.some((next) => next.has(uci))));
-  const alike = groupBy(plays, ({ ucis }) => (held ? '' : ucis.join()));
-  const recommended = [...alike.values()].map((group) => ({
-    titles: group.map(({ title }) => title),
-    moves: held ? [] : group[0].ucis.map((uci) => numberedMove(sanAt(from.key, uci), ply)),
+  const titles = (guides: typeof plays) => guides.map(({ title }) => title);
+  if (held) return { recommended: [{ titles: titles(plays), moves: [] }], goesOnIn: into };
+  const recommended = [...groupBy(plays, ({ ucis }) => ucis.join()).values()].map((alike) => ({
+    titles: titles(alike),
+    moves: alike[0].ucis.map((uci) => numberedMove(sanAt(from.key, uci), ply)),
   }));
   return { recommended, goesOnIn: into };
 }

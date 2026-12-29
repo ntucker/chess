@@ -75,15 +75,14 @@ export function useSavedIn(): (id: string | undefined) => readonly SavedSetup[] 
   return useCallback((id) => (id && lessons?.[id]) || NO_SETUPS, [lessons]);
 }
 
-/** The guides of a game in both forms its readers take, along one path. */
+/** The guides of a game in both forms its readers take, along the path the learner's set-ups give it. */
 export interface GuidesPlayed {
-  /** Its lessons as they ship. */
+  /** Its lessons as they ship, along `played`'s path. */
   readonly shipped: GameGuides;
   /** Its lessons with the learner's set-ups in them (`playedGuides`). */
   readonly played: GameGuides;
 }
 
-/** `guides` as they ship, along the path the learner's set-ups in them give it, and as played. */
 function withPlayed(
   guides: GameGuides,
   savedIn: (id: string) => readonly SavedSetup[],
