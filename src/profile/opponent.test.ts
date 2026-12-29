@@ -156,10 +156,12 @@ describe('profileOpponent', () => {
     const e5 = game('black', 'e4', 'e5');
     expect(id(e5)).not.toBe(id());
     expect(id(e5, e5)).toBe(id(e5));
-    // Any of theirs, though none is at the pace chosen: guesses learn from those too.
+    // The first at any pace, which guesses learn from, then the first at the one chosen.
     const rapid = (...games: ProfileGame[]) =>
       profileOpponent(playedPerson(profileOf(...games), 'rapid'), none, engine()).id;
-    expect(rapid(e5)).not.toBe(rapid());
+    const counted = { ...e5, speed: 'rapid' as const };
+    expect(new Set([rapid(), rapid(e5), rapid(e5, counted)]).size).toBe(3);
+    expect(rapid(e5, counted, counted)).toBe(rapid(e5, counted));
   });
 
   it("answers the same turn by the new person's moves once another is chosen", async () => {

@@ -46,10 +46,16 @@ export const profileOpponent = (
   beyond: GameOpponent,
   pick?: PickReply,
 ): GameOpponent => ({
-  // Another at another pace, once their first games load, or as Practice starts or ends, so a
-  // reply still on its way is asked for again; more games don't ask again. Any of their games, as
-  // guesses learn from those at every pace.
-  id: [choiceKey(profile), !profile.whole.games.length && 'no games', pick && 'picked', beyond.id]
+  // Another at another pace, once their first games load, which guesses learn from, and the first
+  // that count, or as Practice starts or ends, so a reply still on its way is asked for again;
+  // more games don't ask again.
+  id: [
+    choiceKey(profile),
+    !profile.whole.games.length && 'no games',
+    !profile.games.length && 'none that count',
+    pick && 'picked',
+    beyond.id,
+  ]
     .filter(Boolean)
     .join(':'),
   name: profile.name,
