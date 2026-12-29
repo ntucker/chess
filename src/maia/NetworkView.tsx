@@ -51,16 +51,16 @@ export default function NetworkView({
   onUnread,
   onError,
 }: Props) {
-  const started = useRef<ScriptWorker & { readonly compiled: WebAssembly.Module }>(null);
+  const running = useRef<ScriptWorker & { readonly compiled: WebAssembly.Module }>(null);
   useDOMImperativeHandle(
     // Calls cross from the app as JSON; NetworkViewRef says which.
     ref as Ref<DOMImperativeFactory>,
     () => {
-      const post = (request: MaiaRequest) => started.current?.worker.postMessage(request);
+      const post = (request: MaiaRequest) => running.current?.worker.postMessage(request);
       const calls: NetworkViewRef = {
         load(network, file) {
-          if (!started.current) return;
-          const { compiled } = started.current;
+          if (!running.current) return;
+          const { compiled } = running.current;
           post({ network, file: decodeBase64(file).buffer, compiled });
         },
         read: (id, network, line) => post({ id, network, line }),
@@ -81,14 +81,14 @@ export default function NetworkView({
         void onRead(data.id, { ...reading, fingerprint: Array.from(fingerprint) });
       };
       worker.onerror = (event) => void onError(event.message || "Maia's worker stopped");
-      started.current = { worker, stop, compiled };
+      running.current = { worker, stop, compiled };
       void onStarted();
     };
     // The app, outside the web view, sees nothing thrown here.
     start().catch((error: unknown) => onError(String(error)));
     return () => {
       left = true;
-      started.current?.stop();
+      running.current?.stop();
     };
     // Once per page load.
     // eslint-disable-next-line react-hooks/exhaustive-deps

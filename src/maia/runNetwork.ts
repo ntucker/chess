@@ -22,14 +22,17 @@ let send: ((id: number, request: Request) => void) | undefined;
 
 let needed = false;
 const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
 
 /** Whether anything has asked for a network, for `NetworkHost` to run them from then on. */
 export const useNetworksNeeded = (): boolean =>
   useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe,
     () => needed,
     () => false,
   );
@@ -53,7 +56,7 @@ export const runNetwork = (
     for (const listener of listeners) listener();
   });
 
-/** Takes a request that has its answer off the list, if another web view's answer hasn't. */
+/** Takes a request off the list, unless an earlier answer to it has. */
 function settle(id: number): Request | undefined {
   const request = waiting.get(id);
   waiting.delete(id);
@@ -89,7 +92,7 @@ export const networkEvents = {
   gone() {
     send = undefined;
   },
-  /** What runs the networks failed, which another web view may too: nothing waits on. */
+  /** What runs the networks failed, as it may in the next web view too: every request fails. */
   failed(message: string) {
     send = undefined;
     for (const id of [...waiting.keys()]) settle(id)?.reject(new Error(message));
