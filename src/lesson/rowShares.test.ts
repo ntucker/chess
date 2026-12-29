@@ -28,6 +28,8 @@ const NF6 = { move: { uci: 'g8f6', san: 'Nf6', ply: 4 }, share: 0.55 };
 const E5 = { move: { uci: 'e7e5', san: 'e5', ply: 4 }, share: 0.3 };
 /** Its guide counts d5 in 5% of games. */
 const D5_REPLY = d5Reply(D5);
+/** Its guide counts all three. */
+const ALL_COUNTED = d5Reply(NF6, D5, E5);
 /** Its guide has Maia's estimates, of ...Nf6 as well. */
 const D5_ESTIMATED = d5Reply({ ...D5, sharedBy: maia.source }, { ...NF6, sharedBy: maia.source });
 /** Its guide has Maia's estimates of all three. */
@@ -110,6 +112,16 @@ describe('rowShares', () => {
         stepRows: [d5],
         steps: D5_REPLY,
         shows: [[0.6, 'guide'], [0.05]],
+        heading: 'guide',
+      },
+    ],
+    [
+      "a trap's guide's counts alone, where they cover every row and the lesson's don't",
+      {
+        candidates: [counted(nf6, 0.6)],
+        stepRows: [d5],
+        steps: ALL_COUNTED,
+        shows: [[0.55, 'guide'], [0.05]],
         heading: 'guide',
       },
     ],

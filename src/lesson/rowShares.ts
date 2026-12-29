@@ -1,8 +1,9 @@
 /**
  * Which share of the games (how often a move is played) each row of a
  * candidate list shows, whose games it counts, and so whether to ask for more
- * (`asksShares`). One source counts every share a list shows, so its rows
- * compare and never add up to more than all the games.
+ * (`asksShares`). One source has every share a list shows, so its rows compare
+ * and add up to about all the games at most. Lesson counts are one source,
+ * though two guides' may be of different days.
  */
 import { chanceText, shareText } from '@/analysis/quality';
 import { sourceShares } from '@/opportunity/saved';
@@ -81,9 +82,10 @@ export function rowShares({
 
 /**
  * The shares the guides have for `rows`. The counts of the lesson's games come
- * first, on each row that has one, its own or a trap's guide's for its reply
- * there (`TrapStep`); without them, the shares of whichever guide `coversMore`.
- * The rows' own show only where they offer a choice (`offersChoice`, of the
+ * first: those of one guide, the rows' own or a trap's for its reply there
+ * (`TrapStep`), where it counts every row, else each row's from the first that
+ * counts it. Without counts, the shares of whichever guide `coversMore`. The
+ * rows' own alone show only where they offer a choice (`offersChoice`, of the
  * guide's `guided` rows). Never some of two guides' estimates, which can put
  * the same move at different shares, each right only beside its own. Example:
  * in the Vienna Gambit after 4...Bb4, the lesson's Ne7 is 13% and the trap's
@@ -95,7 +97,10 @@ function guideShares(rows: readonly Candidate[], steps: ListProps['steps'], guid
     step.kind === 'reply' ? [rows.map((row) => replyShare(row, step.among))] : [],
   );
   const offered = (shares: Shares) => offersChoice(countOf(shares), guided);
-  const counts = rows.map((_, n) => [own, ...traps].map((shares) => shares[n]).find(isLessonCount));
+  const guides = [own, ...traps];
+  const counts =
+    guides.find((shares) => shares.every(isLessonCount)) ??
+    rows.map((_, n) => guides.map((shares) => shares[n]).find(isLessonCount));
   if (offered(counts) || traps.some((shares) => shares.some(isLessonCount))) return counts;
   return traps.reduce(
     (most, shares) => (coversMore(shares, most) ? shares : most),

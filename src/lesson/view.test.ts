@@ -132,9 +132,20 @@ describe('lessonView', () => {
       );
 
       // It replaces the guide's own estimates, so every row's come from one source.
-      const thin = withMoves(SAMPLE, keyAfter(...MAIN), (moves) =>
-        moves.map((move) => ({ ...move, games: [], estimate: Array(5).fill(0.3) })),
+      const key = keyAfter(...MAIN);
+      const few = { ...SAMPLE.positions[key], games: Array(5).fill(50) };
+      const thin = withMoves(
+        { ...SAMPLE, positions: { ...SAMPLE.positions, [key]: few } },
+        key,
+        (moves) => moves.map((move) => ({ ...move, estimate: Array(5).fill(0.3) })),
       );
+      expect(levels(againstPerson(alone, { lesson: thin, opponent: 1500 }, NED))).toEqual([
+        ['e5', 2, 0.3],
+        ['Nc3', 1, 0.3],
+        ['f3', 1, undefined],
+        ['exd5', 0, 0.3],
+        ['Nd2', 0, 0.3],
+      ]);
       const estimated = againstPerson(alone, { lesson: thin, opponent: 1500 }, NED, {
         level: maia,
       });
