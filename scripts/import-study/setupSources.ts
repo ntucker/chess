@@ -60,9 +60,16 @@ const EXIT_CANDIDATES = 3;
  * live list (`LIVE_SETUP_LIMITS`, 6 plies and `LIVE_SETUP_SKETCHES`), since a
  * lesson ships what it finds once. From the Italian's 7...Nxe4 at 1800 they
  * find 8.O-O Nxc3 9.bxc3 Bxc3 10.Ng5 and 9.Re1+, though not 11...Na5 12.d6,
- * nine plies on, which the live list finds from 11.d5.
+ * nine plies on, which the live list finds from 11.d5. It looks for no
+ * sacrifices, as when the lessons were built: with them, a rebuild could change
+ * what a lesson ships.
  */
-const EXIT_LIMITS: Partial<Limits> = { ...LIVE_SETUP_LIMITS, maxPlies: 10, sketches: 1_000 };
+const EXIT_LIMITS: Partial<Limits> = {
+  ...LIVE_SETUP_LIMITS,
+  maxPlies: 10,
+  sketches: 1_000,
+  sacrifices: 0,
+};
 
 /**
  * `lesson`'s book moves and exits, most reached first, ties nearest the start

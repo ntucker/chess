@@ -76,9 +76,11 @@ ICONS = [
     'sparkles',
     'sunny-outline',
     'swap-vertical',
+    'time-outline',
     'timer-outline',
     'trash-outline',
     'trophy-outline',
+    'unlink-outline',
     'videocam-outline',
     'warning',
 ]

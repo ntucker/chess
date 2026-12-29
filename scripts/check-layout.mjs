@@ -84,6 +84,13 @@ const STATES = [
     path: '/review?moves=e2e4 e7e5 g1f3 b8c6&side=white',
     foot: true,
   },
+  // Practice's holds twice the controls.
+  {
+    name: 'review-practice',
+    path: '/review?moves=e2e4 e7e5 g1f3 b8c6&side=white&mode=practice',
+    foot: true,
+    shows: 'Show best',
+  },
 ];
 
 /**

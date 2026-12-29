@@ -376,16 +376,16 @@ describe('lessonOpportunities', () => {
     expect(top.map(({ line }) => line)).toEqual([
       after('Nc3', 'Bc5', 'Bc4', 'Ng4'),
       after('Nc3', 'Bc5', 'Bc4', 'Ng4', 'O-O', 'Qh4'),
-      after('d3', 'Bc5', 'h3', 'Bxf2+', 'Kxf2', 'Nxe4+'),
+      after('Nc3', 'Bc5', 'Bc4', 'Ng4', 'O-O', 'Qh4', 'h3', 'Nxf2'),
     ]);
     // By what each pays, not by reach alone: 5...Bc5 after 5.Nc3 comes more often than 6...Ng4,
     // but from the start it first pays back the pawn 3...Nc6 gives.
     const bc5 = setups.find(({ line }) => line.join() === after('Nc3', 'Bc5').join())!;
     expect(setups.indexOf(bc5)).toBeGreaterThan(2);
     expect(bc5.reach).toBeGreaterThan(top[0].reach!);
-    expect(top.map(({ cues }) => cues.some(({ mates }) => mates))).toEqual([false, true, true]);
-    // The likeliest cue's punishing reply, from the guide: 7.O-O? Qh4 and 8.Kg1? Qd4+.
-    expect([top[0], top[2]].map(({ cues }) => cues[0].reply)).toEqual(['d8h4', 'd8d4']);
+    expect(top.map(({ cues }) => cues.some(({ mates }) => mates))).toEqual([false, true, false]);
+    // The likeliest cue's punishing reply, from the guide: 7.O-O? Qh4 and 9.Qf3? Nxh3+.
+    expect([top[0], top[2]].map(({ cues }) => cues[0].reply)).toEqual(['d8h4', 'f2h3']);
   });
 });
 

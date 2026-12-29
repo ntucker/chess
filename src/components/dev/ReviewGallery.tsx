@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { evaluationFromScore } from '@/engine/uci';
 import type { FinalAnalysis } from '@/evaluation/evaluation';
+import { PlayOn } from '@/components/review/PlayOn';
 import { ReviewPanel } from '@/components/review/ReviewPanel';
 import { type ReviewView, sideNames } from '@/components/review/reviewView';
 import type { Uci } from '@/lesson/lesson';
@@ -228,7 +229,7 @@ function StateCard({
           eyebrow="Review · Caro-Kann"
           learner="black"
           review={review}
-          lesson="caro-kann"
+          playOn={<PlayOn review={review} learner="black" lesson="caro-kann" />}
         />
       </Surface>
     </DevCard>

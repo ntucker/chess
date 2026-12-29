@@ -15,11 +15,12 @@ import { BoardColumn, Stage } from '@/components/Stage';
 import { useBackToReview } from '@/components/useBackToReview';
 import { usePlayAddress } from '@/components/usePlayAddress';
 import { type Color, colorName, opposite } from '@/game/replay';
-import { useGame } from '@/game/useGame';
+import { useGame, useShownLine } from '@/game/useGame';
 import { describeOpponent } from '@/opponent/opponent';
 import { profileOpponent } from '@/profile/opponent';
+import { habitGuesses } from '@/resources/habits';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
-import { useProfile } from '@/resources/profiles';
+import { usePlayedPerson } from '@/resources/profiles';
 import { reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 import { Icon } from '@/components/Icon';
@@ -27,25 +28,31 @@ import { Icon } from '@/components/Icon';
 /**
  * A free game against the opponent of the settings, from its address
  * (`usePlayAddress`): at the start, or the review's "Play on from here". A
- * person chosen there plays their own moves first (`profileOpponent`).
+ * person chosen there plays their own moves first, then likely ones (`profileOpponent`).
  */
 export default function PlayScreen() {
   const ctrl = useController();
   const { opponent, profile: chosen, evaluationEngine } = useSettings();
-  const profile = useProfile(chosen);
+  const profile = usePlayedPerson(chosen);
   const opponentDownload = useOpponentDownload();
   const labelled = useLabelled();
   const { store, side: playerColor, setSide: setPlayerColor } = usePlayAddress();
   const back = useBackToReview();
   useWarmOpponent(opponent);
   const engine = gameOpponent(ctrl, opponent);
-  const game = useGame(store, profile ? profileOpponent(profile, engine) : engine, {
-    side: playerColor,
-    judge: evaluationEngine,
-  });
+  const game = useGame(
+    store,
+    profile ? profileOpponent(profile, habitGuesses(ctrl, profile.whole), engine) : engine,
+    {
+      side: playerColor,
+      judge: evaluationEngine,
+    },
+  );
   const { moves, ply, current, thinking, goto } = game;
   const rivalColor = opposite(playerColor);
-  const person = profile && describePerson(profile, rivalColor, moves, opponent);
+  const shownLine = useShownLine(store);
+  const person =
+    profile && describePerson(profile, rivalColor, shownLine, opponent, game.guessedBy);
   const { name, lead } = person ?? describeOpponent(opponent);
   // Not `game`, which changes every move, so `newGame` and the header's restart don't either.
   const restart = game.newGame;
@@ -67,6 +74,8 @@ export default function PlayScreen() {
           rival={{
             name,
             detail: `${colorName(rivalColor)} · ${lead.toLowerCase()}`,
+            // Beside a name, a phone has no room for the words of a guess.
+            narrowDetail: person?.marker || undefined,
             detailControl: <OpponentPicker />,
             download: opponentDownload,
           }}

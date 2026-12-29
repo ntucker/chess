@@ -3,26 +3,57 @@ import { describe, expect, it } from '@jest/globals';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import { personLesson } from '@/profile/lesson';
+import { playedPerson } from '@/profile/person';
 import { newProfile, type ProfileGames } from '@/profile/profile';
 import { game } from '@/profile/profile.fixture';
 
 import { describePerson, noneCounted } from './words';
 
 describe('describePerson', () => {
-  it('says whether their games are still to come, or there are none', () => {
+  it('says whether their games are still to come, are past, or a move was guessed', () => {
     const ned = newProfile({ site: 'lichess', name: 'Ned' });
-    const lead = (profile: ProfileGames) => describePerson(profile, 'black', ['e2e4'], 1500).lead;
+    const described = (profile: ProfileGames, guessedBy?: string) =>
+      describePerson(playedPerson(profile), 'black', ['e2e4'], 1500, guessedBy);
+    const lead = (profile: ProfileGames) => described(profile).lead;
     expect(lead(ned)).toMatch(/^Until their games load, [a-z]/);
     expect(lead({ ...ned, complete: true })).toMatch(/^Past their games, [a-z]/);
+    const theirs = { ...ned, games: [game('black', 'e4', 'c5')] };
+    expect(lead(theirs)).toMatch(/^Their moves, then [a-z]/);
+    // Nor where none of the games here is at the pace chosen.
+    const atRapid = describePerson(
+      playedPerson(theirs, 'rapid'),
+      'black',
+      ['e2e4'],
+      1500,
+      undefined,
+    );
+    expect(atRapid.lead).toMatch(/^Past their games, [a-z]/);
+    const past = { ...ned, games: [game('black', 'd4', 'd5')] };
+    expect(lead(past)).toMatch(/^Past their games, [a-z]/);
+    expect(described(past)).toMatchObject({ marker: '' });
+    // Also once a page of their games has come with the position it was guessed in.
+    for (const profile of [past, theirs]) {
+      expect(described(profile, 'lichess/ned')).toMatchObject({
+        lead: expect.stringMatching(/^Guessed moves, then [a-z]/),
+        marker: 'Guessed ·',
+      });
+    }
+    // A guess at another person's move, chosen before: also one with the same name elsewhere.
+    for (const other of ['lichess/erik', 'chess.com/ned']) {
+      expect(described(past, other)).toEqual(described(past));
+    }
   });
 });
+
+const STAFFORD = readShippedLesson('stafford');
+const LONDON = readShippedLesson('london');
 
 describe('noneCounted', () => {
   const games = ['Be2', 'Bg5'].map((san) => game('white', ...BC5, san));
   const ned = { ...newProfile({ site: 'lichess', name: 'Ned' }), games };
-  const lesson = personLesson(readShippedLesson('stafford'), games);
+  const lesson = personLesson(STAFFORD, games);
   const said = (...sans: string[]) =>
-    noneCounted(ned, lesson, uciLine(...sans), 'Lichess players rated 1400–1599');
+    noneCounted(playedPerson(ned), lesson, uciLine(...sans), 'Lichess players rated 1400–1599');
 
   it("names the move that leaves a person's games, or says they have none here", () => {
     expect(said(...BC5)).toBeUndefined();
@@ -31,14 +62,31 @@ describe('noneCounted', () => {
     );
     // The learner's own move left them.
     expect(said('e4', 'e5', 'Nf3', 'd6')).toMatch(/^None of Ned's games gets here\. These count/);
+    const atBlitz = (...sans: string[]) =>
+      noneCounted(playedPerson(ned, 'blitz'), lesson, uciLine(...sans), undefined);
+    expect(atBlitz('e4', 'e5', 'Bc4')).toBe('Ned plays 2.Bc4 in none of their 2 blitz games.');
+    expect(atBlitz('e4', 'e5', 'Nf3', 'd6')).toBe("None of Ned's blitz games gets here.");
+    // Also with no game at the pace, but not before any loads.
+    // They move first in the one lesson, and the learner does in the other.
+    for (const shipped of [STAFFORD, LONDON]) {
+      const atRapid = (all: typeof games) =>
+        noneCounted(
+          playedPerson({ ...ned, games: all }, 'rapid'),
+          personLesson(shipped, []),
+          [],
+          undefined,
+        );
+      expect(atRapid(games)).toBe("None of Ned's rapid games gets here.");
+      expect(atRapid([])).toBeUndefined();
+    }
   });
 
   it('says nothing of a move they play that the lesson leaves out', () => {
     const bishop = ['e4', 'e5', 'Bc4', 'Nf6'];
     const played = [...games, ...['Nc3', 'Qe2'].map((san) => game('white', ...bishop, san))];
-    const stafford = personLesson(readShippedLesson('stafford'), played);
+    const stafford = personLesson(STAFFORD, played);
     const after = (...sans: string[]) =>
-      noneCounted({ ...ned, games: played }, stafford, uciLine(...sans), undefined);
+      noneCounted(playedPerson({ ...ned, games: played }), stafford, uciLine(...sans), undefined);
     expect(after('e4', 'e5', 'Bc4')).toBeUndefined();
     // A later move they never play still leaves them.
     expect(after(...bishop, 'd3')).toBe('Ned plays 3.d3 in none of their 2 games.');

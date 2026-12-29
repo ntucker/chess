@@ -17,7 +17,7 @@ import { rowFamily } from '@/opportunity/families';
 import { estimatedSetup, type SavedSetup } from '@/opportunity/saved';
 import type { Setup } from '@/opportunity/setups';
 import { personLesson } from '@/profile/lesson';
-import { game } from '@/profile/profile.fixture';
+import { game, NED } from '@/profile/profile.fixture';
 import { positionHash, UNTOUCHED } from '@/progress/progress';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
@@ -221,7 +221,7 @@ describe('OpportunityList', () => {
     const said = labels();
     expect(said).toHaveLength(listed);
     expect(said[0]).toMatch(
-      /^5\.\.\.Bc5, after 4\.\.\.dxc6 5\.d3, set up in 30% of games, trapped 24% of the time, knowing it gains 61%, punished with mate$/,
+      /^5\.\.\.Bc5, after 4\.\.\.dxc6 5\.Nc3, set up in 27% of games, trapped 26% of the time, knowing it gains 61%, punished with mate$/,
     );
   });
 
@@ -283,7 +283,7 @@ describe('OpportunityList', () => {
           return { never, color: getComputedStyle(name).color };
         }),
       );
-    const his = names({ lesson, person: 'Ned' });
+    const his = names({ lesson, person: NED });
     const colors = (rows: typeof his, never: boolean) =>
       new Set(rows.filter((row) => row.never === never).map(({ color }) => color));
     expect([colors(his, true).size, colors(his, false).size]).toEqual([1, 1]);
@@ -293,14 +293,14 @@ describe('OpportunityList', () => {
 
   it('keeps what a single game of theirs passed by in doubt', () => {
     const lesson = personLesson(STAFFORD, [game('white', ...BC5)]);
-    const doubt = 'only game from there';
+    const doubt = 'only game counted from there';
     const never = (props: Partial<Props>) =>
       labels(props).filter((label) => label!.includes('set up in 0% of games'));
-    const once = never({ lesson, person: 'Ned' });
+    const once = never({ lesson, person: NED });
     expect(once.length).toBeGreaterThan(0);
     for (const label of once) expect(label).toContain(doubt);
     const toTrap = game('white', ...BC5);
-    const twice = never({ lesson: personLesson(STAFFORD, [toTrap, toTrap]), person: 'Ned' });
+    const twice = never({ lesson: personLesson(STAFFORD, [toTrap, toTrap]), person: NED });
     for (const label of twice) expect(label).not.toContain(doubt);
   });
 
@@ -309,10 +309,12 @@ describe('OpportunityList', () => {
       labels({
         lesson: personLesson(SHIPPED, games),
         line: uciLine(...BC5.slice(0, -1)),
-        person: 'Ned',
+        person: NED,
       }).find((label) => label!.includes('5...Bc5, '));
     const there = game('white', ...BC5);
-    expect(said(there)).toContain('after 5.d3, played in their one game, may not repeat it');
+    expect(said(there)).toContain(
+      'after 5.d3, played in their one counted game, may not repeat it',
+    );
     expect(said(there, there)).not.toContain('may not repeat it');
   });
 
@@ -325,7 +327,7 @@ describe('OpportunityList', () => {
         {
           lesson: personLesson(STAFFORD, [other, other, ...games]),
           line: uciLine('e4', 'e5'),
-          person: 'Ned',
+          person: NED,
         },
         (host) => {
           const found = rowsIn(host).find((each) =>
@@ -339,8 +341,8 @@ describe('OpportunityList', () => {
           };
         },
       );
-    const fell = 'in only one of their games';
-    const passed = 'only game from there';
+    const fell = 'in only one of the games counted';
+    const passed = 'only game counted from there';
     const once = row(there('Bg5'));
     expect(once.said).toContain('set up in 0% of games');
     expect(once.said).toContain('may not repeat it');
@@ -358,10 +360,11 @@ describe('OpportunityList', () => {
   });
 
   it("names the person's games in its tip, or says why none counts from the board on", () => {
-    expect(text({ person: 'Ned' })).toContain(
+    expect(text({ person: NED })).toContain(
       'against Ned, by their own games and, where they have none, Lichess players rated 1400–1599',
     );
-    const unmet = text({ person: 'Ned', unmet: 'Ned plays 1...e5 in none of their 12 games.' });
+    expect(text({ person: { ...NED, speed: 'rapid' } })).toContain('by their own rapid games');
+    const unmet = text({ person: NED, unmet: 'Ned plays 1...e5 in none of their 12 games.' });
     expect(unmet).toContain('Ned plays 1...e5');
     expect(unmet).not.toContain('by their own games');
   });
@@ -372,7 +375,7 @@ describe('OpportunityList', () => {
     const said = text({
       lesson: personLesson(STAFFORD, games),
       line: uciLine('e4', 'e5'),
-      person: 'Ned',
+      person: NED,
       unmet: 'Ned plays 1.e4 in none of their one game.',
     });
     expect(said).toContain('by their own games');
@@ -661,6 +664,8 @@ describe('OpportunityList', () => {
     expect(shown.labels).toHaveLength(listed + 2);
     expect(shown.labels.at(-2)).toMatch(/^7\.O-O, likeliest mistake 7…Bg4/);
     expect(shown.labels.at(-1)).toMatch(/^6\.\.\.Qd4/);
+    const byNed = { ...SAVED, source: { ...NED, speed: 'rapid' as const } };
+    expect(text({ saved: { ...NONE_SAVED, setups: [byNed] } })).toContain('Ned · rapid');
   });
 
   it("doesn't call a run empty that found only set-ups listed above", () => {
@@ -731,6 +736,14 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   const GUIDED = SHIPPED;
   const key = positionAfter(uciLine(...BC5));
   const guide = opportunityGuide(GUIDED, key, BAND)!;
+  /** Where in the list's `labels` 5...Bc5's row stands, and where the rows set in under it end: at the count of the rest. */
+  const rowIn = (labels: readonly string[]) => {
+    const at = labels.findIndex((label) =>
+      label.startsWith(`${guide.name}, 5...Bc5, likeliest mistake 6.Bg5`),
+    );
+    const further = labels.findIndex((label, i) => i > at && label.endsWith('further down'));
+    return { at, further };
+  };
 
   it('reads as cause and effect, and opens in place with the game where it is', () => {
     const onGuide = jest.fn<Props['onGuide']>();
@@ -834,13 +847,11 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     const onGuide = jest.fn<Props['onGuide']>();
     const labels = render({ lesson: GUIDED, onGuide }, (host) => {
       const buttons = [...host.querySelectorAll<HTMLElement>('[role="button"]')];
-      act(() => buttons.find((each) => each.textContent?.endsWith('further down'))!.click());
-      return buttons.map((each) => each.getAttribute('aria-label') ?? '');
+      const named = buttons.map((each) => each.getAttribute('aria-label') ?? '');
+      act(() => buttons[rowIn(named).further].click());
+      return named;
     });
-    const at = labels.findIndex((label) =>
-      label.startsWith(`${guide.name}, 5...Bc5, likeliest mistake 6.Bg5`),
-    );
-    const further = labels.findIndex((label) => label.endsWith('further down'));
+    const { at, further } = rowIn(labels);
     // Between them, 6.Bg5 Nxe4 among the rows set in under it, after its name.
     const nxe4 = opportunityGuide(GUIDED, keyAfter(...BC5, 'Bg5', 'Nxe4'), BAND)!;
     const prefix = `${nxe4.name}, 6...Nxe4, `;
@@ -865,19 +876,19 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
         (each) => each.getAttribute('aria-label') ?? '',
       ),
     );
-    const at = labels.findIndex((label) =>
-      label.startsWith(`${guide.name}, 5...Bc5, likeliest mistake 6.Bg5`),
-    );
-    const further = labels.findIndex((label) => label.endsWith('further down'));
+    const { at, further } = rowIn(labels);
     const setIn = labels.slice(at + 1, further);
-    // 5...Bc5 is the first row, so every listed set-up its guide reaches is set in under it.
-    expect(setIn).toHaveLength(reached.length);
-    for (const each of reached) {
-      const { san, line } = listed.get(each)!;
-      const { name } = opportunityGuide(GUIDED, each, BAND)!;
-      const label = `${name}, ${numberedMove(san, line.length)}, `;
-      expect(setIn.filter((each) => each.startsWith(label))).toHaveLength(1);
-    }
+    // Each listed set-up its guide reaches is there once, set in under it or under a higher row that reaches it too.
+    const labelOf = (key: string) => {
+      const { san, line } = listed.get(key)!;
+      const { name } = opportunityGuide(GUIDED, key, BAND)!;
+      return `${name}, ${numberedMove(san, line.length)}, `;
+    };
+    const starting = reached.map(labelOf);
+    for (const start of starting)
+      expect(labels.slice(0, further).filter((label) => label.startsWith(start))).toHaveLength(1);
+    for (const label of setIn) expect(starting.some((start) => label.startsWith(start))).toBe(true);
+    expect(setIn.some((label) => label.startsWith(labelOf(hxg4)))).toBe(true);
   });
 });
 

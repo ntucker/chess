@@ -1,5 +1,5 @@
 /**
- * Loading a person's games a page at a time: what to ask their site next, and
+ * Loading an account's games a page at a time: what to ask their site next, and
  * what its answer adds. Each page is saved as it arrives, so loading stops and
  * carries on anywhere, and a site is asked for each stretch of games once.
  */
@@ -16,6 +16,8 @@ import { positionHash } from '@/progress/progress';
 import { SiteFailure } from '@/sites/answer';
 
 import {
+  gameKey,
+  hasWanted,
   type LoadedSpan,
   MOST_GAMES,
   PROFILE_PLIES,
@@ -43,10 +45,6 @@ export function nextAsk(profile: ProfileGames, opened: number): Ask | undefined 
   if (checks) return { after: loaded.to };
   return hasWanted(profile) ? undefined : { before: loaded.from };
 }
-
-/** Whether as many of `profile`'s games as wanted are loaded, or all they have played. */
-export const hasWanted = ({ complete, games, wanted }: ProfileGames) =>
-  complete || games.length >= wanted;
 
 /** Names what an ask asks, so two asks for one page are known as one. */
 export const askKey = (ask: Ask) =>
@@ -96,8 +94,6 @@ function joined(kept: readonly ProfileGame[], added: readonly ProfileGame[]): Pr
   );
 }
 
-const gameKey = ({ at, from }: ProfileGame) => `${at} ${from}`;
-
 /** Asks `id`'s site for a page of their games. */
 export const askGames = (id: ProfileId, ask: Ask): Promise<Page> =>
   id.site === 'lichess' ? askLichess(id.name, ask) : askChesscom(id.name, ask);
@@ -111,7 +107,7 @@ async function askLichess(name: string, ask: Ask): Promise<Page> {
     speeds: PROFILE_SPEEDS,
     ...('after' in ask ? { since: ask.after } : { until: ask.before }),
   });
-  const read = await readGames(splitPgn(pgn), name);
+  const read = await readGames(splitPgn(pgn), { site: 'lichess', name });
   const times = read.map(({ at }) => at);
   return {
     games: read.flatMap(({ game }) => game ?? []),
@@ -140,7 +136,7 @@ async function askChesscom(name: string, ask: Ask): Promise<Page> {
     if (!(error instanceof SiteFailure && error.status === 404)) throw error;
     return [];
   });
-  const read = await readGames(pgns, name);
+  const read = await readGames(pgns, { site: 'chess.com', name });
   return {
     games: read.flatMap(({ game }) => game ?? []),
     covers: { from: starts[index], to: starts[index + 1] ?? starts[index] },
@@ -170,20 +166,20 @@ function monthStart(month: string) {
 
 /**
  * The games of `pgns`, one each, by when each started, with what practising against
- * `name` needs of it, unless it doesn't count: another pace, a variant, no
+ * `player` needs of it, unless it doesn't count: another pace, a variant, no
  * move of theirs, or neither player theirs. It reads a slice at a time
  * between frames, since replaying a page's games takes a phone a while.
  */
 async function readGames(
   pgns: readonly string[],
-  name: string,
+  player: ProfileId,
 ): Promise<{ at: number; game?: ProfileGame }[]> {
   const read: { at: number; game?: ProfileGame }[] = [];
   let until = performance.now() + SLICE_MS;
   for (const pgn of pgns) {
     const [parsed] = parsePgn(pgn);
     const at = parsed && startedAt(parsed);
-    if (at !== undefined) read.push({ at, game: readGame(parsed, at, name) });
+    if (at !== undefined) read.push({ at, game: readGame(parsed, at, player) });
     if (performance.now() < until) continue;
     await new Promise((resolve) => setTimeout(resolve));
     until = performance.now() + SLICE_MS;
@@ -194,7 +190,11 @@ async function readGames(
 /** How long a slice of reading takes: half of a frame. */
 const SLICE_MS = 8;
 
-function readGame(parsed: Game<PgnNodeData>, at: number, name: string): ProfileGame | undefined {
+function readGame(
+  parsed: Game<PgnNodeData>,
+  at: number,
+  { site, name }: ProfileId,
+): ProfileGame | undefined {
   const speed = paceOf(parsed);
   // Before its moves are replayed, which most of the time goes to.
   if (!speed || !PROFILE_SPEEDS.includes(speed)) return undefined;
@@ -206,7 +206,7 @@ function readGame(parsed: Game<PgnNodeData>, at: number, name: string): ProfileG
   if (!movedIn.length) return undefined;
   const rating = ratings[side];
   const against = ratings[opposite(side)];
-  return { at, side, moves, movedIn, rating, against, result, opening, from };
+  return { at, site, speed, side, moves, movedIn, rating, against, result, opening, from };
 }
 
 /** The positions of `moves`, legal from the start, in which `side` made one of them. */

@@ -9,6 +9,7 @@ import type { Uci } from '@/lesson/lesson';
 import * as load from '@/profile/load';
 import {
   type AnalysisEngine,
+  analysisKey,
   AnalysisManager,
   getAnalysis,
   PositionAnalysis,
@@ -16,7 +17,7 @@ import {
 import { estimateKey, getMaiaShares } from '@/resources/maia';
 import { game, NED, profileOf } from '@/profile/profile.fixture';
 import { type ProfileGames, profileText } from '@/profile/profile';
-import { getProfile } from '@/resources/profiles';
+import { getPerson } from '@/resources/profiles';
 import { listing } from '@/review/review.fixture';
 import type { Settings } from '@/settings/settings';
 
@@ -72,7 +73,10 @@ jest.mock('@/patricia/engine', () => ({
 // Maia's shares: every position's first legal move is all it plays.
 const mockShares = jest.fn(async (_rating: number, _line: readonly string[]) => ({ a7a6: 1 }));
 jest.mock('@/maia/engine', () => ({
-  maiaShares: (rating: number, line: readonly string[]) => mockShares(rating, line),
+  maiaExpects: async (rating: number, line: readonly string[]) => ({
+    shares: await mockShares(rating, line),
+    fingerprint: new Float32Array(),
+  }),
   maiaMove: jest.fn(),
   maiaEvaluation: jest.fn(),
 }));
@@ -127,6 +131,13 @@ const analyse = (
     controllers[0].set(PositionAnalysis, args, { ...args, ...listing([best, 0.6]) });
   });
 
+/** Stores Stockfish's search of the sacrifices after `line`, which found none. */
+const noSacrifices = (line: readonly Uci[]) =>
+  act(async () => {
+    const args = analysisKey({ engine: 'stockfish', ranks: 2, among: 'sacrifices' }, line);
+    controllers[0].set(PositionAnalysis, args, { ...args, lines: [], depth: 0, final: true });
+  });
+
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
@@ -179,6 +190,15 @@ describe('useSetupFinder', () => {
     expect(mockPatricia).toEqual([watched(STAFFORD, { behind: true, ranks: 5 })]);
     await analyse(STAFFORD, 'd2d3', 5, 'patricia');
     expect(mockNeedsPatricia.at(-1)).toBe(false);
+  });
+
+  it('searches the two best sacrifices where its side moves, once that position is sketched', async () => {
+    await render(ASK);
+    await analyse(STAFFORD, 'd2d3', 5);
+    const sacrifices = watched(STAFFORD, { behind: true, ranks: 2 });
+    expect(mockWatched).not.toContainEqual(sacrifices);
+    await analyse(STAFFORD, 'd2d3');
+    expect(mockWatched).toContainEqual(sacrifices);
   });
 
   it('asks for nothing behind another screen, and starts once its screen is in front', async () => {
@@ -247,6 +267,7 @@ describe('useSetupFinder', () => {
     mockShares.mockImplementationOnce(() => new Promise(() => {}));
     await analyse(STAFFORD, 'd2d3');
     await analyse(STAFFORD, 'd2d3', 5);
+    await noSacrifices(STAFFORD);
     expect(runs.at(-1)!.running).toBe(true);
     await act(async () => {
       controllers[0].setError(
@@ -425,8 +446,8 @@ describe('useSetupMeasure', () => {
     const ned = { site: NED.site, name: NED.name, level: 1500 } as const;
     const store = (profile: ProfileGames) =>
       act(async () => {
-        const { site, name } = NED;
-        controllers[0].setResponse(getProfile, { site, name }, profile);
+        const id = { site: NED.site, name: NED.name };
+        controllers[0].setResponse(getPerson, id, { ...id, accounts: [profile] });
       });
     /** Into 5.d3, which his game answers. */
     const line: Uci[] = [...STAFFORD, 'd2d3'];
@@ -514,7 +535,7 @@ describe('useSetupMeasure', () => {
 
       await act(async () => root?.unmount());
       root = undefined;
-      const asks = jest.spyOn(getProfile, 'fetch');
+      const asks = jest.spyOn(getPerson, 'fetch');
       await measureNed();
       expect(measures.at(-1)).toEqual(stopped);
       expect(asks).not.toHaveBeenCalled();

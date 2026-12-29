@@ -3,15 +3,16 @@ import { expect, it, jest } from '@jest/globals';
 import { lineKeys } from '@/lesson/select';
 
 import { game } from '@/profile/profile.fixture';
+import type { Speed } from '@/import/game';
 import { newProfile } from '@/profile/profile';
 
 import { ExplorerCounts } from './explorer';
-import { Profile } from './profiles';
+import { getPerson } from './profiles';
 import { storedReplies } from './replies';
 import { newController } from './testing';
 
 // Maia runs on a worklet runtime, which Jest doesn't have; nothing here asks it.
-jest.mock('@/maia/engine', () => ({ maiaShares: jest.fn() }));
+jest.mock('@/maia/engine', () => ({ maiaExpects: jest.fn() }));
 
 it("works out a position's replies once until its counts change", async () => {
   const ctrl = newController();
@@ -39,16 +40,20 @@ it("works out a position's replies once until its counts change", async () => {
 it("reads a person's own games, one of them enough, and leaves the rest to the estimate", async () => {
   const ctrl = newController();
   const ned = { site: 'lichess', name: 'Ned' } as const;
-  const read = (line: string[]) =>
+  const read = (line: string[], speed?: Speed) =>
     storedReplies(
       ctrl,
-      { from: 'person', ...ned, rating: 1500 },
+      { from: 'person', ...ned, speed, rating: 1500 },
       { line, key: lineKeys(line).at(-1)! },
       ctrl.getState(),
     );
 
   expect(read([])).toBeUndefined();
-  await ctrl.set(Profile, ned, { ...newProfile(ned), games: [game('white', 'e4', 'e5')] });
+  const games = [game('white', 'e4', 'e5')];
+  await ctrl.setResponse(getPerson, ned, { ...ned, accounts: [{ ...newProfile(ned), games }] });
   expect(read([])).toEqual({ shares: { e2e4: 1 }, ofGames: 1, thin: false });
   expect(read(['d2d4', 'd7d5'])).toMatchObject({ shares: {}, thin: true });
+  // Their only game is a blitz one.
+  expect(read([], 'blitz')).toMatchObject({ ofGames: 1 });
+  expect(read([], 'rapid')).toMatchObject({ shares: {}, thin: true });
 });

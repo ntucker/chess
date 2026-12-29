@@ -7,6 +7,7 @@ import type { Analysis } from '@/evaluation/evaluation';
 import { fullStockfish, liteStockfish } from './engine';
 import { FULL_LOADER } from './fullFiles';
 import { type NodeEngine, sendTo, startNodeEngine } from './node';
+import { sacrificesOnly } from './sacrifices';
 
 // The real engine the app ships, driven through the app's protocol, with a
 // smaller search than the app's so the tests stay quick.
@@ -88,6 +89,16 @@ describe('Stockfish', () => {
     expect(final).toBe(true);
     expect(lines.map(({ uci }) => uci).sort()).toEqual(['a2a3', 'c4f7', 'e1g1']);
     expect(lines.at(-1)?.uci).toBe('c4f7');
+  }, 30_000);
+
+  it('names the best sacrifices, and none where there are none', async () => {
+    // 1.e4 e5 2.Nf3 Nc6: Nxe5 and Ng5 lose the knight for a pawn or less.
+    const line = 'e2e4 e7e5 g1f3 b8c6'.split(' ');
+    const best = await liteStockfish.analysis(line, sacrificesOnly(line, 2));
+    expect(best).toMatchObject({ depth: 10, final: true });
+    expect(best.lines).toHaveLength(2);
+    for (const { uci } of best.lines) expect(sacrificesOnly(line, 2).only).toContain(uci);
+    expect((await liteStockfish.analysis([], sacrificesOnly([], 2))).lines).toEqual([]);
   }, 30_000);
 
   it('ranks the moves it is asked about where the game is drawn by repetition', async () => {

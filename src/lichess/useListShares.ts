@@ -2,18 +2,19 @@ import type { Uci } from '@/lesson/lesson';
 import type { TrapStep } from '@/lesson/opportunityGuide';
 import { asksShares } from '@/lesson/rowShares';
 import { type Candidate, explorerBand } from '@/lesson/select';
-import type { TheirGames } from '@/lesson/view';
+import type { TheirMoves } from '@/lesson/view';
 import type { Opponent } from '@/opponent/opponent';
 
 import { useLichessShares } from './useLichessShares';
 
 /**
- * With a lichess account, the shares of the `rows` a list shows after `line`
- * that the lesson counts no games for (Stockfish's, the opportunities', a
- * lone guide move's), where the list would show them (`asksShares`). The
- * openings being picked (`picking`) list without counts, in the index's order
- * (`withOpenings`), so none is asked there; nor before the deferred step
- * sources are in (`stepsReady`), which say which rows are traps' counted replies.
+ * With a lichess account, the shares of the `rows` a list shows after `line`,
+ * where the guides don't count them all (Stockfish's, the opportunities', a
+ * lone guide move's, those Maia estimates: `asksShares`). The openings being
+ * picked (`picking`) list without counts, in the index's order
+ * (`openingsLesson`), so none is asked there; nor before the deferred step
+ * sources are in (`stepsReady`), which say which rows are traps' counted
+ * replies.
  */
 export function useListShares({
   line,
@@ -30,7 +31,7 @@ export function useListShares({
   readonly stepsReady: boolean;
   readonly rows: readonly Candidate[];
   readonly steps?: ReadonlyMap<Uci, TrapStep>;
-  readonly theirs?: TheirGames;
+  readonly theirs?: TheirMoves;
 }) {
   return useLichessShares(
     line,

@@ -19,14 +19,15 @@ const bare = { positions: {} } as unknown as Lesson;
 describe('noteParts', () => {
   it('leaves a note naming nothing as its words', () => {
     const after = keyAfter('e4');
-    expect(noteParts(SAMPLE, { note: note('A solid answer.'), after })).toEqual([
+    expect(noteParts({ lesson: SAMPLE, note: note('A solid answer.'), after })).toEqual([
       'A solid answer.',
     ]);
   });
 
   it('shows a square lit in the note’s position, even where a pawn could move to it', () => {
     const after = keyAfter('e4', 'c6', 'd4', 'd5', 'e5');
-    const parts = noteParts(SAMPLE, {
+    const parts = noteParts({
+      lesson: SAMPLE,
       note: note('Strike at the base of the chain, d4.'),
       after,
     });
@@ -40,7 +41,8 @@ describe('noteParts', () => {
   it('shows a move played from the position the note’s move was played in', () => {
     // The note on 3.Nd2 names the move White could have played instead.
     const before = keyAfter('e4', 'c6', 'd4', 'd5');
-    const parts = noteParts(SAMPLE, {
+    const parts = noteParts({
+      lesson: SAMPLE,
       note: note('Same idea as Nc3, keeping the c-pawn free.'),
       after: keyAfter('e4', 'c6', 'd4', 'd5', 'Nd2'),
       before,
@@ -56,7 +58,11 @@ describe('noteParts', () => {
 
   it('looks a ply on along the guide for a move not legal yet, and reads dots as Black’s', () => {
     const after = keyAfter('e4', 'c6', 'd4', 'd5', 'e5', 'Bf5');
-    const parts = noteParts(SAMPLE, { note: note('White answers Nc3, then ...e6.'), after });
+    const parts = noteParts({
+      lesson: SAMPLE,
+      note: note('White answers Nc3, then ...e6.'),
+      after,
+    });
     expect(parts).toEqual([
       'White answers ',
       {
@@ -88,11 +94,7 @@ describe('noteParts', () => {
         { type: 'trap', moves: ['g8f6', 'e4d6'], verdict: 'losesMaterial', learnerFalls: true },
       ],
     });
-    const [, , , mate] = noteParts(bare, {
-      note: trap,
-      after,
-      before,
-    });
+    const [, , , mate] = noteParts({ lesson: bare, note: trap, after, before });
     expect(mate).toEqual({
       text: 'Nd6',
       key: 'r1bqkb1r/pp1npppp/2pN1n2/8/3P4/8/PPP1QPPP/R1B1KBNR b KQkq -',
@@ -107,10 +109,7 @@ describe('noteParts', () => {
     const line = note('Then ...Nc6.', {
       ideas: [{ type: 'line', moves: ['e2e4', 'g8f6', 'b1c3', 'b8c6'], verdict: 'equal' }],
     });
-    const [, mention] = noteParts(bare, {
-      note: line,
-      after: keyAfter(),
-    });
+    const [, mention] = noteParts({ lesson: bare, note: line, after: keyAfter() });
     expect(mention).toMatchObject({ key: keyAfter('e4', 'Nf6', 'Nc3', 'Nc6'), lit: ['b8', 'c6'] });
   });
 
@@ -119,7 +118,8 @@ describe('noteParts', () => {
     const before = 'r1bqkb1r/pp2pppp/2n2n2/3p4/8/1B1P1N2/PPP2PPP/RNBQK2R b KQkq -' as PositionKey;
     const pos = readPositionKey(before)!;
     playMove(pos, 'e7e5');
-    const parts = noteParts(bare, {
+    const parts = noteParts({
+      lesson: bare,
       note: note('You still play ...e5 and answer Bg5 with ...Be7.'),
       after: positionKey(pos),
       before,
@@ -129,7 +129,7 @@ describe('noteParts', () => {
 
   it('shows a route written square to square as its move', () => {
     const after = keyAfter('e4', 'c6', 'd4', 'd5', 'e5');
-    const [, mention] = noteParts(SAMPLE, { note: note('Then c6-c5 hits d4.'), after });
+    const [, mention] = noteParts({ lesson: SAMPLE, note: note('Then c6-c5 hits d4.'), after });
     expect(mention).toEqual({
       text: 'c6-c5',
       key: keyAfter('e4', 'c6', 'd4', 'd5', 'e5', 'c5'),
@@ -142,9 +142,11 @@ describe('noteParts', () => {
   describe('leaves a move it can’t place as words', () => {
     it('when no position within reach has it', () => {
       const after = '4r1k1/5ppp/8/8/8/8/5PPP/R5K1 w - -' as PositionKey;
-      expect(noteParts(bare, { note: note('Not Qh5 here.'), after })).toEqual(['Not Qh5 here.']);
+      expect(noteParts({ lesson: bare, note: note('Not Qh5 here.'), after })).toEqual([
+        'Not Qh5 here.',
+      ]);
       // Only White's rook reaches d1, so the note means it.
-      expect(noteParts(bare, { note: note('Watch Rd1.'), after })[1]).toMatchObject({
+      expect(noteParts({ lesson: bare, note: note('Watch Rd1.'), after })[1]).toMatchObject({
         lit: ['a1', 'd1'],
       });
     });
@@ -155,20 +157,22 @@ describe('noteParts', () => {
       const threat = note('Watch Rd1.', {
         ideas: [{ type: 'threat', side: 'black', move: 'd8d1' }],
       });
-      expect(noteParts(bare, { note: threat, after })).toEqual(['Watch Rd1.']);
+      expect(noteParts({ lesson: bare, note: threat, after })).toEqual(['Watch Rd1.']);
     });
 
     it('when the side not to move could make it too, as notes name either side’s moves', () => {
       // Black's knight on d5 can go to c3, but the note may mean White's Nc3.
       const after = 'rnbqkb1r/pppppppp/8/3n4/8/8/PPPPPPPP/RNBQKBNR b KQkq -' as PositionKey;
-      expect(noteParts(bare, { note: note('Nc3 controls d5.'), after })[0]).toBe('Nc3 controls ');
+      expect(noteParts({ lesson: bare, note: note('Nc3 controls d5.'), after })[0]).toBe(
+        'Nc3 controls ',
+      );
     });
 
     it('when the side not to move reads it as a different move than a later position does', () => {
       // White can't play Nc3 here, Black's knight can, and White's could before e4.
       const after = 'rnbqkb1r/pppppppp/8/3n4/4P3/8/PPPP1PPP/R1BQKBNR w KQkq -' as PositionKey;
       const before = 'rnbqkb1r/pppppppp/8/3n4/8/8/PPPPPPPP/RNBQKBNR w KQkq -' as PositionKey;
-      expect(noteParts(bare, { note: note('Nc3 controls d5.'), after, before })[0]).toBe(
+      expect(noteParts({ lesson: bare, note: note('Nc3 controls d5.'), after, before })[0]).toBe(
         'Nc3 controls ',
       );
     });
@@ -176,7 +180,7 @@ describe('noteParts', () => {
     it('when the only reading takes a piece the SAN doesn’t say it takes', () => {
       // A recap: White's queen already stands on e3, and only Black's could go there, taking it.
       const after = 'r1b1k2r/p3b1pp/2p2p2/1pn1p3/3qP2N/1B2Q3/PPP2PPP/R1B2RK1 w kq -' as PositionKey;
-      expect(noteParts(bare, { note: note('Qe3 is the cautious choice.'), after })[0]).toBe(
+      expect(noteParts({ lesson: bare, note: note('Qe3 is the cautious choice.'), after })[0]).toBe(
         'Qe3 is the cautious choice.',
       );
     });
@@ -185,7 +189,7 @@ describe('noteParts', () => {
   it('keeps a capture plain where the square it takes on stands empty', () => {
     // White's knight can go to e5, but takes nothing there.
     const after = keyAfter('e4', 'd5', 'Nf3');
-    expect(noteParts(bare, { note: note('Nxe5 comes later.'), after })[0]).toBe(
+    expect(noteParts({ lesson: bare, note: note('Nxe5 comes later.'), after })[0]).toBe(
       'Nxe5 comes later.',
     );
   });
@@ -197,7 +201,7 @@ describe('noteParts', () => {
     const pos = readPositionKey(before)!;
     playMove(pos, 'd8b6');
     const after = positionKey(pos);
-    const parts = noteParts(bare, { note: note('Qb6 is the usual move.'), after, before });
+    const parts = noteParts({ lesson: bare, note: note('Qb6 is the usual move.'), after, before });
     expect(parts[0]).toEqual({
       text: 'Qb6',
       key: after,
@@ -209,7 +213,11 @@ describe('noteParts', () => {
 
   it('keeps a diagonal’s name as words, and a numbered move’s number in its mention', () => {
     const after = keyAfter('e4');
-    const parts = noteParts(SAMPLE, { note: note('The b1-h7 diagonal; 1...c6 next.'), after });
+    const parts = noteParts({
+      lesson: SAMPLE,
+      note: note('The b1-h7 diagonal; 1...c6 next.'),
+      after,
+    });
     expect(parts).toEqual([
       'The b1-h7 diagonal; ',
       { text: '1...c6', key: keyAfter('e4', 'c6'), lit: ['c7', 'c6'], kind: 'move', uci: 'c7c6' },

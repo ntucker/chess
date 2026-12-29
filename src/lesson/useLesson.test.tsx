@@ -32,7 +32,14 @@ jest.mock('@/resources/opponent', () => ({
   ...mockStandIns().opponent,
   useWarmOpponent: (opponent: unknown) => mockWarmed.push(opponent),
 }));
+// Maia runs on a worklet runtime, which Jest doesn't have; nothing here asks it.
+jest.mock('@/maia/engine', () => ({}));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
+jest.mock('@/lichess/useLevelShares', () => ({ useLevelShares: () => undefined }));
+jest.mock('@/resources/habits', () => ({
+  ...jest.requireActual<object>('@/resources/habits'),
+  useGuesses: () => undefined,
+}));
 const mockFetch = jest.fn(async (..._args: unknown[]) => {});
 jest.mock('@data-client/react', () => mockStandIns().dataClient(() => ({ fetch: mockFetch })));
 const mockSettings = { ...DEFAULT_SETTINGS, auto: false };

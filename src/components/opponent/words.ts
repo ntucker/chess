@@ -5,33 +5,44 @@ import { gameCountText } from '@/lesson/share';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import { pastTheirGames } from '@/profile/opponent';
-import type { ProfileGames } from '@/profile/profile';
+import { gameNoun, type PlayedPerson } from '@/profile/person';
+import { profileKey } from '@/profile/profile';
 
 /** What the opponent's strength is for with a person chosen: they play their own moves first. */
-export const BEYOND_THEIR_GAMES = 'Where they have no game';
+export const BEYOND_THEIR_GAMES = "Where their games don't say";
 
 /**
  * Whose moves `profile`, playing `side`, makes after `line`, in the words the
  * bar puts before how the engine plays: their own, no longer, or not yet.
  */
-function theirMoves(profile: ProfileGames, side: Color, line: readonly string[]) {
-  if (!profile.games.length && !profile.complete) return 'Until their games load,';
+function theirMoves(profile: PlayedPerson, side: Color, line: readonly string[]) {
+  if (!profile.whole.games.length && !profile.complete) return 'Until their games load,';
   return pastTheirGames(profile, side, line) ? 'Past their games,' : 'Their moves, then';
 }
 
 /**
  * How `profile` plays `side` after `line`, as `describeOpponent` words
- * it: their own moves, then `opponent`'s where they have no game.
+ * it: their own moves, then guesses at them, then `opponent`'s where their
+ * games don't say. `guessedBy` is who the game says guessed the last move
+ * (`useGame`): `marker` says it where there is room for little else.
  */
 export function describePerson(
-  profile: ProfileGames,
+  profile: PlayedPerson,
   side: Color,
   line: readonly string[],
   opponent: Opponent,
+  guessedBy: string | undefined,
 ) {
-  const whose = theirMoves(profile, side, line);
+  // Someone else's guess stays on the board when another person is chosen.
+  const guessed = guessedBy === profileKey(profile);
+  const whose = guessed ? 'Guessed moves, then' : theirMoves(profile, side, line);
   const { lead, style } = describeOpponent(opponent);
-  return { name: profile.name, lead: `${whose} ${lead.toLowerCase()}`, style: `${whose} ${style}` };
+  return {
+    name: profile.name,
+    lead: `${whose} ${lead.toLowerCase()}`,
+    style: `${whose} ${style}`,
+    marker: guessed ? 'Guessed ·' : '',
+  };
 }
 
 /**
@@ -42,7 +53,7 @@ export function describePerson(
  * (`personAhead`).
  */
 export function noneCounted(
-  person: ProfileGames,
+  person: PlayedPerson,
   lesson: Lesson,
   line: readonly Uci[],
   players: string | undefined,
@@ -56,9 +67,10 @@ export function noneCounted(
   // The last of their turns the line shares with their games, as it can leave them, come back and leave again.
   const last = theirs.slice(0, -1).findLastIndex((played) => played.length > 0);
   const leaves = last !== -1 && !theirs.at(-1)!.length && !gamesOf(theirs[last], line[last]);
-  if (!leaves && !(person.games.length && pastTheirGames(person, side, line))) return undefined;
+  if (!leaves && !(person.whole.games.length && pastTheirGames(person, side, line)))
+    return undefined;
   const why = leaves
-    ? `${person.name} plays ${numberedMove(lineSans(line)[last], last + 1)} in ${gameCountText({ games: 0, of: gamesIn(theirs[last]) })}.`
-    : `None of ${person.name}'s games gets here.`;
+    ? `${person.name} plays ${numberedMove(lineSans(line)[last], last + 1)} in ${gameCountText({ games: 0, of: gamesIn(theirs[last]) }, gameNoun(person))}.`
+    : `None of ${person.name}'s ${gameNoun(person)}s gets here.`;
   return players ? `${why} These count ${players}.` : why;
 }

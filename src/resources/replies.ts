@@ -13,11 +13,11 @@ import {
   type Spot,
 } from '@/opportunity/walk';
 import { playedAt } from '@/profile/moves';
-import type { ProfileId } from '@/profile/profile';
+import { gamesAt, type PersonChoice } from '@/profile/person';
 
 import { countsKey, ExplorerCounts, getExplorerCounts } from './explorer';
 import { estimateKey, getMaiaShares, MaiaEstimate } from './maia';
-import { getProfile, Profile } from './profiles';
+import { getPerson, PersonProfile } from './profiles';
 
 // How a position is replied to, from lichess's counts (`explorer.ts`), Maia's
 // estimate (`maia.ts`) or one person's games (`profiles.ts`): the finder reads
@@ -61,19 +61,27 @@ export const queryBandShares = new Query(
     if (!thin) return { thin, live: { shares, source: { from: 'lichess', band: counts.band } } };
     return {
       thin,
-      live: estimate && {
-        shares: estimate.shares,
-        source: { from: 'maia', rating: estimate.rating },
-      },
+      live: estimate && maiaLive(estimate),
     };
   },
 );
 
-/** The replies a person's own games give (`personReplies`) at `position`. */
+/** How often players at a rating play each move, by Maia's estimate alone, for one signed out of lichess. An object, as `queryExplorerReplies`'s schema. */
+export const queryMaiaShares = new Query(
+  { estimate: MaiaEstimate },
+  ({ estimate }): LiveShares | undefined => estimate && maiaLive(estimate),
+);
+
+const maiaLive = ({ shares, rating }: MaiaEstimate): LiveShares => ({
+  shares,
+  source: { from: 'maia', rating },
+});
+
+/** The replies that a person's own games, those that count, give (`personReplies`) at `position`. */
 const queryPersonReplies = new Query(
-  { profile: Profile },
-  ({ profile }, { position }: ProfileId & { readonly position: PositionKey }) =>
-    profile && personReplies(playedAt(profile.games, position)),
+  { person: PersonProfile },
+  ({ person }, { speed, position }: PersonChoice & { readonly position: PositionKey }) =>
+    person && personReplies(playedAt(gamesAt(person.games, speed), position)),
 );
 
 /** Where the store keeps `source`'s replies at `spot`: the endpoint that asks for them, its key, and how they are read. */
@@ -96,15 +104,13 @@ function recordAt(source: ReplySource, { line, key: position }: Spot) {
           ctrl.get(queryExplorerReplies, key, state),
       };
     }
-    case 'person': {
-      const key = { site: source.site, name: source.name };
+    case 'person':
       return {
-        endpoint: getProfile,
-        key,
+        endpoint: getPerson,
+        key: source,
         read: (ctrl: Controller, state: State<unknown>) =>
-          ctrl.get(queryPersonReplies, { ...key, position }, state),
+          ctrl.get(queryPersonReplies, { ...source, position }, state),
       };
-    }
   }
 }
 

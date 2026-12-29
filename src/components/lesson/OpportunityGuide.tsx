@@ -33,6 +33,7 @@ import type { GuideRowPreview } from '@/lesson/view';
 import { nextBoard, type RowFamily, trapChipName } from '@/opportunity/families';
 import type { SetupMeasureRun } from '@/opportunity/useFinder';
 import { estimateSource, type ReplySource } from '@/opportunity/walk';
+import { gameNoun, type NamedPerson } from '@/profile/person';
 import type { Mark } from '@/progress/progress';
 import { type Density, FadingScroll, useKeepInView } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
@@ -55,7 +56,7 @@ interface Frame {
   /** Its measure on this device, while it runs or once it stopped short; none once its lines are whole. */
   readonly measure?: Pick<SetupMeasureRun, 'running' | 'retry'>;
   /** The person whose replies it lists, where they have games; none where it was measured against players at a level. */
-  readonly person?: string;
+  readonly person?: NamedPerson;
   /** Where a saved or found one's shares come from; none for a lesson's own, whose counts they are. */
   readonly source?: ReplySource;
 }
@@ -195,10 +196,10 @@ function RepliesHead({
   return (
     <>
       <Section
-        label={`${person ?? colorName(opponent)}'s replies`}
+        label={`${person?.name ?? colorName(opponent)}'s replies`}
         tip={
           person &&
-          `A count like 8/9 is of ${person}'s own games. Where ${person} has no game, a percentage is ${others}.`
+          `A count like 8/9 is of ${person.name}'s own ${gameNoun(person)}s. Where ${person.name} has none, a percentage is ${others}.`
         }
       />
       {noTrap ? (

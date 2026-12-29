@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { ADVANCE, MAIN, SAMPLE, uci, uciLine, WITH_RARE } from '@/lesson/lesson.fixture';
 import { lessonIndex } from '@/lesson/openings';
+import type { ProfileGames } from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
 import { positionHash, UNTOUCHED } from '@/progress/progress';
 
@@ -11,15 +12,17 @@ import { guideList, listProps } from './guideList';
 import { rowMarks } from './marks';
 import type { TrapStep } from './opportunityGuide';
 import { engineCandidates, shareSource } from './select';
-import { lessonView } from './view';
+import { againstPerson, lessonView } from './view';
 
 const EVEN = { score: 0.5, pawns: 0 };
 const SWITCHES = { auto: false, showMoves: true, showTraps: true } as const;
 const index = lessonIndex([SAMPLE]);
 /** After 3.e5, where the learner picks Black's move. */
 const ADVANCE_LINE = uciLine(...ADVANCE);
-const viewAt = (line: string[], lesson = SAMPLE, profile?: ReturnType<typeof profileOf>) =>
-  lessonView({ lesson, line, ply: line.length, opponent: 1500, profile });
+const viewAt = (line: string[], lesson = SAMPLE, profile?: ProfileGames) => {
+  const at = { lesson, line, ply: line.length, opponent: 1500 } as const;
+  return profile ? againstPerson(lessonView(at), at, profile) : lessonView(at);
+};
 const guideListAt = (
   line: string[],
   {
@@ -33,13 +36,13 @@ const guideListAt = (
     lesson,
     index,
     view: viewAt(line, lesson),
-    line,
     learner,
     opponent: 1500,
     picking: false,
     switches: SWITCHES,
     progress,
     verdicts: new Map(),
+    book: new Map(),
     person: undefined,
     ...rest,
   });
@@ -136,7 +139,9 @@ describe('guideList', () => {
     // 3...h6 leaves the guide; 4.Nf3 there.
     const line = uciLine(...ADVANCE, 'h6');
     const nf3 = uci(...ADVANCE, 'h6', 'Nf3');
-    const steps = new Map<string, TrapStep>([[nf3, { kind: 'reply', mates: false, best: false }]]);
+    const steps = new Map<string, TrapStep>([
+      [nf3, { kind: 'reply', among: [], mates: false, best: false }],
+    ]);
     const rows = stepRows(viewAt(line).key, steps, []);
     const list = listAt(line, { steps, stepRows: rows });
     expect(list.candidates).toEqual([]);
@@ -156,7 +161,6 @@ describe('guideList', () => {
       lesson: SAMPLE,
       index,
       view,
-      line: ADVANCE_LINE,
       learner: SAMPLE.side,
       picking: false,
     });
@@ -179,7 +183,6 @@ describe('listProps', () => {
       lesson: SAMPLE,
       index,
       view,
-      line,
       learner: SAMPLE.side,
       picking: false,
     });
@@ -202,6 +205,7 @@ describe('listProps', () => {
       },
       words,
       stepsHeading,
+      book: new Map(),
       person: undefined,
       lesson: SAMPLE,
       learner: SAMPLE.side,
@@ -243,7 +247,9 @@ describe('listProps', () => {
   });
 
   it("heads the opportunities' rows alone with `stepsHeading`, and lists nothing without any", () => {
-    const steps = new Map<string, TrapStep>([[NF3, { kind: 'reply', mates: false, best: false }]]);
+    const steps = new Map<string, TrapStep>([
+      [NF3, { kind: 'reply', among: [], mates: false, best: false }],
+    ]);
     const rows = stepRows(viewAt(OFF).key, steps, []);
     expect(propsAt(OFF, [], { steps, stepRows: rows })).toMatchObject({
       ...stepsHeading,

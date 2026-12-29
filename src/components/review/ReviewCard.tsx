@@ -1,9 +1,8 @@
 import { Stack } from '@reactive/silk-native';
+import type { ReactNode } from 'react';
 
 import { lossDetail } from '@/components/QualityBadge';
 import type { Color } from '@/game/replay';
-import type { LessonId } from '@/resources/lesson';
-import { playOnHref } from '@/review/address';
 import { lostBy } from '@/review/review';
 
 import { DepartureRow, MoveCard, type MoveTheory, type ShownGuideList } from './MoveCard';
@@ -37,8 +36,8 @@ export function ReviewCard(props: Props) {
 interface Props {
   readonly learner: Color;
   readonly review: ReviewView;
-  /** The lesson the game was played in, if any: "Play on from here" opens its page. */
-  readonly lesson?: LessonId;
+  /** The move card's "Play on from here" (`PlayOn`). */
+  readonly playOn?: ReactNode;
   /** What the tally calls each side (`sideNames`). */
   readonly names: SideNames;
 }
@@ -49,7 +48,7 @@ type ShownSideMove = NonNullable<NonNullable<ReviewView['side']>['shown']>;
 function SideMoveCard({
   learner,
   review,
-  lesson,
+  playOn,
   shown,
 }: Props & { readonly shown: ShownSideMove }) {
   const { move } = shown;
@@ -61,7 +60,7 @@ function SideMoveCard({
       qualityDetail={lossDetail(lostBy(move))}
       hidden={review.hidden}
       guideList={shownGuideList(review, 'Played in your line')}
-      playOn={playOnHref(review.shownLine, learner, lesson)}
+      playOn={playOn}
       pointed={review.pointed}
       onPoint={review.point}
       onPlay={review.instead}
@@ -70,7 +69,7 @@ function SideMoveCard({
 }
 
 /** The game's move shown, or at the start each side's tally. */
-function GameCard({ learner, review, lesson, names }: Props) {
+function GameCard({ learner, review, playOn, names }: Props) {
   const { plies, ply, moves, comparison, pointed, moment, point, theory, goto } = review;
   const move = ply > 0 ? moves[ply - 1] : undefined;
   // Where the game stopped following the guide, as a row that goes there.
@@ -98,7 +97,7 @@ function GameCard({ learner, review, lesson, names }: Props) {
       hidden={review.hidden}
       tries={moment.tries}
       guide={moment.revealed ? moment.answer : undefined}
-      playOn={moment.playOn && playOnHref(moment.playOn, learner, lesson)}
+      playOn={playOn}
       theory={moveTheory}
       guideList={shownGuideList(review)}
       pointed={pointed}

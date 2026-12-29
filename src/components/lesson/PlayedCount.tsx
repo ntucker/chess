@@ -1,7 +1,7 @@
 import { useTheme } from '@reactive/silk-native';
 import type { ComponentProps } from 'react';
 
-import { shareText } from '@/analysis/quality';
+import { chanceText, shareText } from '@/analysis/quality';
 import { Icon } from '@/components/Icon';
 import { Tip } from '@/components/Tip';
 import type { Doubt } from '@/lesson/doubt';
@@ -21,32 +21,49 @@ export const countText = ({ games, of }: GameCount, compact: boolean) =>
 export const PLAYED_ONCE = {
   // Short, since the count beside it says "1 of 9" and a phone's row is narrow.
   text: 'May not repeat it',
-  tip: 'Played in only one of their games, so next time they may play something else',
+  tip: 'Played in only one of the games counted, so next time they may play something else',
   /** Of a chance whose every trap rests on such a move (`Trapped.once`). */
   chanceTip:
-    'Each trap behind it rests on a move they played in only one of their games, so next time they may play something else',
+    'Each trap behind it rests on a move they played in only one of the games counted, so next time they may play something else',
+} as const;
+
+/** Said of a guessed move that a person plays more than others in positions like the one on the board. */
+export const GUESSED_HABIT = {
+  icon: 'analytics-outline',
+  text: 'From similar positions',
+  short: 'Similar positions',
 } as const;
 
 /** Why an opportunity is in doubt, as its mark says. */
 export const DOUBT_TIPS: Readonly<Record<Doubt, string>> = {
   restsOnce:
-    'Rests on a move they played in only one of their games, so next time they may play something else',
+    'Rests on a move they played in only one of the games counted, so next time they may play something else',
   playedOnce: PLAYED_ONCE.tip,
   passedOnce:
-    'They played something else in their only game from there, so next time they may play into this',
+    'They played something else in the only game counted from there, so next time they may play into this',
 };
 
 /** `text`, read aloud with what a move played once means. */
 export const spokenOnce = (text: string) => `${text}, ${PLAYED_ONCE.text.toLowerCase()}`;
 
-/** How often a move is played, as a row shows it: "36%" of a band's games, "3/9" of a person's, or "3 of 9" where there is room for it. */
-export function playedText(played: CountedShare, compact = true): string | undefined {
+/**
+ * How often a move is played, as a row shows it: "36%" of a band's games, "3/9"
+ * of a person's, or "3 of 9" where there is room for it, "~36%" where it is `guessed`.
+ */
+export function playedText(
+  { guessed, ...played }: CountedShare & { readonly guessed?: true },
+  compact = true,
+): string | undefined {
   const count = personCount(played);
   if (count) return countText(count, compact);
-  return played.share === undefined ? undefined : shareText(played.share);
+  if (played.share === undefined) return undefined;
+  return guessed ? guessText(played.share) : shareText(played.share);
 }
 
-/** `playedText` as a screen reader says it: "36% of games", "3 of their 9 games". */
+/** A guess as a percentage: "~36%", but "<1%", which says as much already. */
+export const guessText = (share: number) => chanceText(share).replace(/^(?!<)/, '~');
+
+/** `playedText` as a screen reader says it: "36% of games", "3 of their 9 counted games". */
 export function spokenGames(played: CountedShare): string | undefined {
   const count = personCount(played);
   if (count) return gameCountText(count);
@@ -75,10 +92,11 @@ export function DoubtMark({ tip }: { readonly tip: string }) {
   );
 }
 
+/** What marks what rests on a single game. */
+export const DOUBT_ICON = 'help-circle-outline' as const;
+
 /** `DoubtMark` for a caller with a tooltip of its own. */
 export function DoubtIcon({ size, style }: Pick<ComponentProps<typeof Icon>, 'size' | 'style'>) {
   const { color } = useTheme().theme.semantic;
-  return (
-    <Icon name="help-circle-outline" size={size} color={color.tones.accent.text} style={style} />
-  );
+  return <Icon name={DOUBT_ICON} size={size} color={color.tones.accent.text} style={style} />;
 }

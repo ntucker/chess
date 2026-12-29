@@ -60,17 +60,20 @@ export async function siteAnswer(
   { missing, unreachable = `${site} could not be reached.` }: Failures,
   headers?: Record<string, string>,
 ) {
-  const throwUnreachable = () => {
+  const throwUnreachable = (): never => {
     throw new SiteFailure(unreachable);
   };
+  const signal = AbortSignal.timeout(ANSWER_LIMIT);
   const response = await fetch(url, {
     headers: { ...APP, ...headers },
-    signal: AbortSignal.timeout(ANSWER_LIMIT),
+    signal,
   }).catch(throwUnreachable);
   if (!response.ok) {
     throw new SiteFailure(refusal(site, response.status, missing), response.status);
   }
-  return response.text().catch(throwUnreachable);
+  const text = await response.text().catch(throwUnreachable);
+  // Android ends a body the limit cuts off as if it were whole.
+  return signal.aborted ? throwUnreachable() : text;
 }
 
 /** How long a site that answers 429 asks to wait. */

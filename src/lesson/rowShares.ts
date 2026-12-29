@@ -1,34 +1,49 @@
 /**
  * Which share of the games (how often a move is played) each row of a
  * candidate list shows, whose games it counts, and so whether to ask for more
- * (`asksShares`). A row can have a share of its own, the guide's count or one
- * asked for live, and an opened guide's reply the one its guide counts.
+ * (`asksShares`). One source has every share a list shows, so its rows compare
+ * and add up to about all the games at most. Lesson counts are one source,
+ * though two guides' may be of different days.
  */
+import { chanceText, shareText } from '@/analysis/quality';
 import { sourceShares } from '@/opportunity/saved';
 import type { LiveShares } from '@/opportunity/walk';
+import { type Guess, isTheirOwn } from '@/profile/habits';
+import { gameNoun } from '@/profile/person';
+import { plural } from '@/words';
 
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
-import type { TrapStep } from './opportunityGuide';
-import type { Candidate } from './select';
-import { type CountedShare, theirGamesText } from './share';
-import type { TheirGames } from './view';
+import type { SharedReply } from './opportunityGuide';
+import { type Candidate, isLessonCount, type LevelShare, liveShare, ownShare } from './select';
+import { type CountedShare, gameCountText, theirGamesText } from './share';
+import type { TheirGames, TheirGuesses } from './view';
 
 /** A row as the list shows it, with its share: none where the row has none, or its own has no other to compare it with. */
 interface SharedRow extends CountedShare {
   readonly candidate: Candidate;
-  /** Whose games it counts, on the first row of each source: on every row it would repeat to screen readers. */
+  /**
+   * Whose games it counts, on the first row with a share: on every row it would repeat to
+   * screen readers. Against a person (`theirs`), every row's own numbers instead.
+   */
   readonly shareTip: string | undefined;
+  /** Beside a person's games, or a guess of their move, how often players at their level play it, from 0 to 1. */
+  readonly level?: number;
+  /** `share` is a guess of how likely the person is to play it. */
+  readonly guessed?: true;
+  /** Why the guess is much likelier than for their level, where it is: what they played in positions like this one. */
+  readonly guessedFrom?: string;
 }
 
 /**
- * The rows a list shows (`shownRows`), each with its share, and the source
- * the list's heading names (`headingTip`): the first own share's, passing
- * over a trap reply's, whose row says its own; else the first share's.
- * `live` are the shares asked for, and `shareTip` says whose games a share
- * counts that names no other source (`sharedBy`). Where the person played
- * against has games from the position (`theirs`), every row says in how many of
- * them they played its move, a lone row's too.
+ * The rows a list shows (`shownRows`), each with its share, and the one source
+ * of them all, which the list's heading names (`headingTip`): `live`, the
+ * shares asked for, once they are in; until then the guide's (`guideShares`).
+ * `shareTip` says whose games a share counts that names no other source
+ * (`sharedBy`). Where the person played against has games from the position
+ * (`theirs`), every row says in how many of them they played its move, a lone
+ * row's too, and how often players at their level do; where they have none and
+ * their moves are guessed, how likely each is.
  */
 export function rowShares({
   live,
@@ -39,63 +54,158 @@ export function rowShares({
 }: Parameters<typeof shownRows>[0] &
   Pick<ListProps, 'steps' | 'shareTip' | 'theirs'> & {
     readonly live?: LiveShares;
-  }): { readonly rows: readonly SharedRow[]; readonly headingTip: string | undefined } {
+  }): {
+  readonly rows: readonly SharedRow[];
+  readonly headingTip: string | undefined;
+} {
   const rows = shownRows(list);
-  if (theirs) return theirShares(rows, theirs);
+  if (theirs) {
+    return 'guesses' in theirs ? guessedShares(rows, theirs) : theirShares(rows, theirs);
+  }
   // The list's candidates, whose shares are of the games at the position.
   const guided = list.candidates.length + (list.rareShown ? list.rare.length : 0);
-  const owned = rows.map((row) => ownShare(row, live));
-  const showsOwn = offersChoice(owned.filter(({ share }) => share !== undefined).length, guided);
-  const shown = rows.map(({ move }, n) => {
-    const reply = replyShare(steps?.get(move.uci));
-    const { asked, ...row } = owned[n];
-    // A reply's share shows wherever it is listed (how likely the trap is), over a live one, as the guide says it.
-    const own = showsOwn && row.share !== undefined && !(asked && reply);
-    const shows: SourcedShare = own ? row : (reply ?? {});
-    const { share, ofGames, sharedBy } = shows;
-    const counted = sharedBy ? sourceShares(sharedBy) : shareTip;
-    const tip = share === undefined ? undefined : counted;
-    return { own, share, ofGames, tip };
-  });
-  const named = shown.find(({ own }) => own) ?? shown.find(({ share }) => share !== undefined);
-  return {
-    rows: shown.map(({ share, ofGames, tip }, n) => ({
-      candidate: rows[n],
-      share,
-      ofGames,
-      shareTip: shown.findIndex((row) => row.tip === tip) === n ? tip : undefined,
-    })),
-    headingTip: named?.tip,
-  };
-}
-
-/** Each of `rows` with the games `theirs` have of its move: all they played are candidates, so any other row has none. */
-function theirShares(rows: readonly Candidate[], { name, games: ofGames }: TheirGames) {
-  const tip = `How often ${name} played each move, in ${theirGamesText(ofGames)} from here.`;
+  const shares: Shares = live
+    ? rows.map(({ move }) => liveShare(move.uci, live))
+    : guideShares(rows, steps, guided);
+  const first = shares.findIndex((shown) => shown !== undefined);
+  const source = shares[first]?.sharedBy;
+  const headingTip = first < 0 ? undefined : source ? sourceShares(source) : shareTip;
   return {
     rows: rows.map((candidate, n) => ({
       candidate,
-      share: candidate.theirGames === undefined ? 0 : candidate.share,
-      ofGames,
-      shareTip: n === 0 ? tip : undefined,
+      share: shares[n]?.share,
+      ofGames: shares[n]?.ofGames,
+      shareTip: n === first ? headingTip : undefined,
     })),
-    headingTip: tip,
+    headingTip,
   };
 }
 
 /**
- * Whether to ask for live shares for `rows`, the list's: some has none to
- * show, and with them, which give every row one, the list would show them.
- * Example: a guide's lone, uncounted move beside Stockfish's best. Not where
- * a person's games are counted instead (`theirs`).
+ * The shares the guides have for `rows`. The counts of the lesson's games come
+ * first: those of one guide, the rows' own or a trap's for its reply there
+ * (`TrapStep`), where it counts every row, else each row's from the first that
+ * counts it. Without counts, the shares of whichever guide `coversMore`. The
+ * rows' own alone show only where they offer a choice (`offersChoice`, of the
+ * guide's `guided` rows). Never some of two guides' estimates, which can put
+ * the same move at different shares, each right only beside its own. Example:
+ * in the Vienna Gambit after 4...Bb4, the lesson's Ne7 is 13% and the trap's
+ * 6%, both of them Maia's.
+ */
+function guideShares(rows: readonly Candidate[], steps: ListProps['steps'], guided = 0): Shares {
+  const own: Shares = rows.map(ownShare);
+  const traps: readonly Shares[] = [...(steps?.values() ?? [])].flatMap((step) =>
+    step.kind === 'reply' ? [rows.map((row) => replyShare(row, step.among))] : [],
+  );
+  const offered = (shares: Shares) => offersChoice(countOf(shares), guided);
+  const guides = [own, ...traps];
+  const counts =
+    guides.find((shares) => shares.every(isLessonCount)) ??
+    rows.map((_, n) => guides.map((shares) => shares[n]).find(isLessonCount));
+  if (offered(counts) || traps.some((shares) => shares.some(isLessonCount))) return counts;
+  return traps.reduce(
+    (most, shares) => (coversMore(shares, most) ? shares : most),
+    offered(own) ? own : rows.map(() => undefined),
+  );
+}
+
+/** Whether `shares` give more rows one than `most`, or as many that make up more of the games. */
+function coversMore(shares: Shares, most: Shares) {
+  const more = countOf(shares) - countOf(most);
+  return more > 0 || (more === 0 && totalOf(shares) > totalOf(most));
+}
+const countOf = (shares: Shares) => shares.filter(Boolean).length;
+const totalOf = (shares: Shares) => shares.reduce((sum, shown) => sum + (shown?.share ?? 0), 0);
+
+/** Each of `rows` with the games `theirs` have of its move: all they played are candidates, so any other row has none. */
+function theirShares(
+  rows: readonly Candidate[],
+  { name, speed, games: ofGames, rated, level }: TheirGames,
+) {
+  const noun = gameNoun({ speed });
+  const shown = rows.map((candidate) => {
+    // A row they are counted in holds their share, so its level's is only `atLevel`.
+    const [share, atLevel] =
+      candidate.theirGames === undefined
+        ? [0, liveShare(candidate.move.uci, level)]
+        : [candidate.share, candidate.atLevel];
+    const played = gameCountText({ games: candidate.theirGames ?? 0, of: ofGames }, noun);
+    return {
+      candidate,
+      share,
+      ofGames,
+      level: atLevel?.share,
+      shareTip: comparedText(played, atLevel, rated),
+    };
+  });
+  return {
+    rows: shown,
+    headingTip: `How often ${name} played each move, in ${theirGamesText(ofGames, noun)} from here. The ticks: how often players at their level do.`,
+  };
+}
+
+/** Each of `rows` with how likely the person is to play its move, which every legal move has once the guesses are in. */
+function guessedShares(rows: readonly Candidate[], { name, speed, guesses, rated }: TheirGuesses) {
+  const shown = rows.map((candidate) => {
+    const guess = guesses.find(({ uci }) => uci === candidate.move.uci);
+    if (!guess) return { candidate, shareTip: undefined };
+    const { share, level } = guess;
+    return {
+      candidate,
+      share,
+      level,
+      guessed: true as const,
+      guessedFrom: isTheirOwn(guess) ? habitText(name, guess, rated) : undefined,
+      // Not "in 34% of their games", as none of those got here.
+      shareTip: `A guess: ${name} plays this ${chanceText(share)} of the time, against ${chanceText(level)} for players rated ${rated}, as Maia estimates`,
+    };
+  });
+  return {
+    rows: shown,
+    headingTip: `${name} has no ${gameNoun({ speed })} from here. The bars guess how likely each move is, from what ${name} played in similar positions. The ticks: how often players at their level play it, as Maia estimates.`,
+  };
+}
+
+/**
+ * What a guess rests on: "In similar positions Ned played this about 5 times.
+ * Players rated about 1800 would have about once." Where the rounded counts
+ * would tell no difference, it says only that they play it more often.
+ */
+function habitText(name: string, { played, expected }: Guess, rated: string) {
+  const [times, level] = [Math.round(played), Math.round(expected)];
+  if (times <= level) return `${name} plays this more often than players rated ${rated}`;
+  const others = level < 1 ? 'less than once' : `about ${timesText(level)}`;
+  return `In similar positions ${name} played this about ${timesText(times)}. Players rated ${rated} would have ${others}.`;
+}
+
+const timesText = (times: number) => (times === 1 ? 'once' : plural(times, 'time'));
+
+/**
+ * How a person's games of a move (`played`) compare with players' at their level: "Played
+ * in 6 of their 9 games, and in 7% of lichess games at 1800–1999". Only
+ * theirs where nothing counts the level's yet.
+ */
+function comparedText(played: string, atLevel: LevelShare | undefined, rated: string) {
+  const theirs = `Played in ${played}`;
+  if (!atLevel) return theirs;
+  const { share, sharedBy } = atLevel;
+  return sharedBy?.from === 'maia'
+    ? `${theirs}, and in about ${shareText(share)} of games at ${sharedBy.rating}, as Maia estimates`
+    : `${theirs}, and in ${shareText(share)} of lichess games at ${rated}`;
+}
+
+/**
+ * Whether to ask for live shares for `rows`, the list's: they give every row
+ * one, and the lesson's games don't count them all (`guideShares`). Example: a
+ * guide's lone, uncounted move beside Stockfish's best. A list of estimates
+ * asks too, so its shares don't switch between them and lichess's counts as
+ * Stockfish's rows come and go. How many of `rows` are the guide's doesn't
+ * change the answer. Not where a person's games are counted instead (`theirs`).
  */
 export const asksShares = (
   rows: readonly Candidate[],
   { steps, theirs }: Partial<Pick<ListProps, 'steps' | 'theirs'>> = {},
-) =>
-  !theirs &&
-  offersChoice(rows.length) &&
-  rows.some(({ move, share }) => share === undefined && !replyShare(steps?.get(move.uci)));
+) => !theirs && offersChoice(rows.length) && !guideShares(rows, steps).every(isLessonCount);
 
 /**
  * Rows' own shares show where they offer a choice: more than one row has
@@ -105,23 +215,11 @@ const offersChoice = (shared: number, guided = 0) => shared > 1 || (guided > 1 &
 
 /** A share, and whose replies it counts or estimates where not the lesson's games. */
 type SourcedShare = CountedShare & Pick<Candidate, 'sharedBy'>;
+/** Each listed row's share, where it has one. */
+type Shares = readonly (SourcedShare | undefined)[];
 
-/**
- * `row`'s own share at its position: the guide's, or where the guide has
- * none, the one of `live`, the shares asked for there (`asked`; a move
- * missing wasn't played: 0). Where too few games reach the position
- * (`MIN_GAMES`), `live` is Maia's estimate and every row takes it, the
- * guide's own too, so one source ranks them. Example: past the guide,
- * Stockfish's rows take lichess's counts for the opponent's band.
- */
-function ownShare(
-  { move, share, sharedBy }: Candidate,
-  live: LiveShares | undefined,
-): SourcedShare & { readonly asked?: true } {
-  if (!live || (share !== undefined && live.source.from === 'lichess')) return { share, sharedBy };
-  return { share: live.shares[move.uci] ?? 0, sharedBy: live.source, asked: true };
+/** The share `row`'s move has among a trap's `replies`. */
+export function replyShare({ move }: Candidate, replies: readonly SharedReply[]) {
+  const reply = replies.find((listed) => listed.move.uci === move.uci);
+  return reply?.share === undefined ? undefined : reply;
 }
-
-/** The share a trap's reply shows, as its guide counts it (`TrapStep`); none for other steps. */
-const replyShare = (step: TrapStep | undefined): SourcedShare | undefined =>
-  step?.kind === 'reply' && step.share !== undefined ? step : undefined;

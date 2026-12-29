@@ -9,10 +9,8 @@ import type { BookLabel, BookLabels } from '@/analysis/quality';
 import { finalOnly } from '@/evaluation/evaluation';
 import { captures } from '@/game/material';
 import { analyze, type Color, placeDests, replay } from '@/game/replay';
-import { bookMoves, type LessonStretch } from '@/lesson/guides';
+import { bookMoves, bookMovesAt, type GameGuides, homeLesson } from '@/lesson/guides';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { guideAt, isOpenings } from '@/lesson/openings';
-import { bookMovesAt } from '@/lesson/select';
 
 import { gameAccuracy } from './accuracy';
 import { compareMove } from './comparison';
@@ -26,17 +24,17 @@ import { gameTheory, learnerLeft } from './theory';
 const NO_BOOK: ReadonlyMap<Uci, BookLabel> = new Map();
 
 /** What `shownReview` reads. */
-export interface ShownReviewOf<Guide extends LessonStretch = LessonStretch> {
+export interface ShownReviewOf {
   /** The game's moves, from the starting position. */
   readonly moves: readonly Uci[];
   /** The learner's side. */
   readonly learner: Color;
   /** Whether the game was played in Practice: only there does a mistake hide the other moves for a retry. */
   readonly practice: boolean;
-  /** The guides the game is compared with, those it goes through and the openings before them, as the lesson's screen plays them (`playedGuides`): their moves are book. */
-  readonly guides?: readonly Guide[];
-  /** The guides the side line offered goes through; without them, those the game was in where it left. */
-  readonly sideGuides?: readonly Guide[];
+  /** The guides the game is compared with, as the lesson's screen plays them (`playedGuides`): what any recommends is book. */
+  readonly guides?: GameGuides;
+  /** The same for the side line offered, with what is loaded of them. */
+  readonly sideGuides?: GameGuides;
   /** The game's book moves where no `guides` say them. */
   readonly book?: BookLabels;
   /** Whether leaving the guide of `lesson` is a moment to retry (`learnerLeft`): the learner chose or studied it. */
@@ -47,22 +45,20 @@ export interface ShownReviewOf<Guide extends LessonStretch = LessonStretch> {
 }
 
 /** The review at `screen`: its `view`, but for the guide's list, which the lesson's hooks make (`useReview`). */
-export function shownReview<Guide extends LessonStretch>({
+export function shownReview({
   moves,
   learner,
   practice,
-  guides = [],
-  sideGuides: loadedGuides,
+  guides,
+  sideGuides,
   book = [],
   studied = () => false,
   screen,
   searches,
-}: ShownReviewOf<Guide>) {
+}: ShownReviewOf) {
   const { ply } = screen;
-  // A side line leaves the game at `ply`: it never gets to the guides the game goes on in.
-  const sideGuides = loadedGuides ?? guides.filter((guide) => guide.ply <= ply);
-  const judge = (line: Line, through: readonly LessonStretch[], given: BookLabels) =>
-    judgeLine(line, through.length ? bookMoves(through, line.moves, line.keys) : given, searches);
+  const judge = (line: Line, through: GameGuides | undefined, given: BookLabels) =>
+    judgeLine(line, through ? bookMoves(through, line.moves) : given, searches);
   const game = judge(lineOf(moves), guides, book);
   const offered = offeredLine(screen);
   // Its own moves aren't the ones `book` labels.
@@ -71,18 +67,16 @@ export function shownReview<Guide extends LessonStretch>({
   /** The line whose move the board shows, the side line or the game, and that move's ply from the start. */
   const stepped = side && at !== undefined ? { line: side, ply: ply + at } : { line: game, ply };
   const guidesIn = (line: JudgedLine) => (line === side ? sideGuides : guides);
-  // The openings are no guide to leave.
-  const taught = guides.filter(({ lesson }) => !isOpenings(lesson));
-  const theory = gameTheory(taught, game.moves, game.keys);
+  const theory = guides && gameTheory(guides, game.moves);
   const leftAt =
-    theory && learnerLeft(theory, learner, game.book, (n) => studied(guideAt(taught, n)!.lesson));
+    theory && learnerLeft(theory, learner, game.book, (n) => studied(homeLesson(guides, n)!));
   // The board's ply after each moment's move.
   const shownMoments = moments(game.judged, learner, leftAt).map((move) => move + 1);
 
-  /** The guide's book moves where the move leading to `line.plies[target]` was played. */
+  /** The guides' book moves where the move leading to `line.plies[target]` was played. */
   const bookBefore = (line: JudgedLine, target: number) => {
-    const guide = guideAt(guidesIn(line), target - 1);
-    return guide ? bookMovesAt(guide.lesson, line.keys[target - 1]) : NO_BOOK;
+    const through = target > 0 ? guidesIn(line) : undefined;
+    return through ? bookMovesAt(through, target - 1) : NO_BOOK;
   };
   const triesAt = (target: number) =>
     (screen.tries.get(target) ?? []).map((uci) => [...game.lines[target - 1], uci]);
@@ -98,9 +92,9 @@ export function shownReview<Guide extends LessonStretch>({
       book: bookBefore(game, view.ply),
       // The guide's move is the answer only where the learner left it.
       guide:
-        leftAt !== undefined && view.ply - 1 === leftAt
+        guides && leftAt !== undefined && view.ply - 1 === leftAt
           ? // The learner left the guide the game was in there.
-            guideAnswer(guideAt(guides, leftAt)!.lesson, game.lines[leftAt])
+            guideAnswer(homeLesson(guides, leftAt)!, game.lines[leftAt])
           : undefined,
       screen: view,
       answered: shown,
@@ -192,6 +186,13 @@ export function shownReview<Guide extends LessonStretch>({
     current,
     /** The moves to the position the board shows: the game's to `ply`, at a moment its retry's, or the side line's. */
     shownLine,
+    /**
+     * The line "Play on from here" starts from: to the position the board shows. None at the
+     * game's start, on a retry, whose move is still to find, or where the game is over.
+     */
+    playOnFrom: retrying || current.result || !shownLine.length ? undefined : shownLine,
+    /** The line Explore opens the board after: to the position shown. None on a retry, whose answer that board lists. */
+    exploreFrom: retrying ? undefined : shownLine,
     /** What each side is up and has taken by the position the board shows (`captures`). */
     captures: captures(shownPlies, shownAt),
     /** The position the move card's moves are played from, which a row pointed at previews a move on, and `instead` plays them on. */
@@ -247,10 +248,8 @@ export function shownReview<Guide extends LessonStretch>({
     // The rest is for the hook alone, to pick the next search and play moves.
     /** The game, and the side line offered (`offeredLine`) from the start of the game, as judged so far. */
     judged: { game, side },
-    /** The line and the ply the move stepper is at. */
-    stepped,
-    /** The guide that move was played in; none where it was in none. */
-    playedIn: guideAt(guidesIn(stepped.line), Math.max(stepped.ply - 1, 0)),
+    /** The line and the ply the move stepper is at, and the guides that line goes through. */
+    stepped: { ...stepped, guides: guidesIn(stepped.line) },
     /** The moves to the position after each of the moment's tries. */
     tryLines,
     /** The answers still hidden (`hiddenAnswers`). */

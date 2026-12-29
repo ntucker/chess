@@ -1,13 +1,14 @@
-import { useDLE, useSuspense } from '@data-client/react';
+import { useDLE, useFetch, useSuspense } from '@data-client/react';
 import { Endpoint } from '@data-client/rest';
-import { createContext, useMemo } from 'react';
+import { createContext, use, useMemo } from 'react';
 
 import INDEX from '@/assets/lessons/index.json';
 import { explainLoadFailure } from '@/files/newVersion';
 import type { Color } from '@/game/replay';
-import { type Lesson, readLesson } from '@/lesson/lesson';
-import type { LessonStretch } from '@/lesson/guides';
-import type { GuideStretch, LessonIndex } from '@/lesson/openings';
+import { type Lesson, type PositionKey, readLesson, type Uci } from '@/lesson/lesson';
+import { gameGuides, type GameGuides, neededGuides } from '@/lesson/guides';
+import type { GuidePath, LessonIndex } from '@/lesson/openings';
+import { bookLabel } from '@/lesson/select';
 import type { SharedGuides } from '@/lesson/shared';
 import { loadOnce } from '@/maia/loadOnce';
 
@@ -42,6 +43,7 @@ export const LESSONS = {
   'tennison-gambit': () => import('@/assets/lessons/tennison-gambit.lesson'),
   'leonhardt-gambit': () => import('@/assets/lessons/leonhardt-gambit.lesson'),
   'blackmar-diemer': () => import('@/assets/lessons/blackmar-diemer.lesson'),
+  scandinavian: () => import('@/assets/lessons/scandinavian.lesson'),
 };
 
 export type LessonId = keyof typeof LESSONS;
@@ -84,8 +86,8 @@ export const getLesson = new Endpoint((id: LessonId) => loadLesson(id), {
 });
 
 /**
- * The lessons of the guides a game goes through (`guidesOf`), in its order,
- * each the same object `getLesson` gives.
+ * Several lessons, those a game needs (`neededGuides`), each the same object
+ * `getLesson` gives.
  *
  * ```ts
  * const lessons = useSuspense(getLessons, ['boden-kieseritzky', 'italian']);
@@ -136,31 +138,75 @@ async function fileData(load: FileImport): Promise<unknown> {
 }
 
 /**
- * `guides`, those a game goes through (`guidesOf`), with their lessons loaded
- * (it suspends meanwhile): the same array while `guides` stays.
+ * The guides `path` goes through (`guidePath`), once what it needs of them has
+ * loaded (`neededGuides`; it suspends meanwhile): the same object while `path`
+ * stays.
  *
  * ```ts
- * const loaded = useLoadedGuides(guidesOf(index, side, moves));
+ * const guides = useLoadedGuides(guidePath(index, side, moves));
  * ```
  */
-export function useLoadedGuides(
-  guides: readonly GuideStretch<LessonId>[],
-): readonly LessonStretch[] {
-  const lessons = useSuspense(getLessons, idsOf(guides));
-  return useMemo(() => stretchesOf(guides, lessons ?? []), [guides, lessons]);
+export function useLoadedGuides(path: GuidePath<LessonId>): GameGuides {
+  const index = use(LessonIndexContext);
+  const [ids, side] = argsOf(path);
+  // Asked for beside the lessons, rather than once they have loaded.
+  useFetch(getShared, side);
+  const lessons = useSuspense(getLessons, ids);
+  const shared = useSuspense(getShared, side);
+  return useMemo(() => gameGuides(index, path, lessons, shared), [index, path, lessons, shared]);
 }
 
-/** `useLoadedGuides` without waiting: undefined until all of them have loaded, and where one can't or there are none. */
+/**
+ * `useLoadedGuides` without waiting, for a `path` beside a game whose guides are
+ * `loaded`: with those alone until its own have loaded, or where one can't. None
+ * without a `path`.
+ */
 export function useGuidesOnceLoaded(
-  guides: readonly GuideStretch<LessonId>[],
-): readonly LessonStretch[] | undefined {
-  const { data } = useDLE(getLessons, idsOf(guides));
-  return useMemo(() => data && stretchesOf(guides, data), [guides, data]);
+  path: GuidePath<LessonId> | undefined,
+  loaded: GameGuides,
+): GameGuides | undefined {
+  const index = use(LessonIndexContext);
+  const [ids, side] = argsOf(path);
+  const { data: lessons } = useDLE(getLessons, ids);
+  const { data: shared } = useDLE(getShared, side);
+  return useMemo(() => {
+    if (!path) return undefined;
+    const own = gameGuides(index, path, lessons, shared ?? loaded.shared);
+    return { ...own, lessons: { ...loaded.lessons, ...own.lessons } };
+  }, [index, path, lessons, shared, loaded]);
 }
 
-/** What `getLessons` asks for; null, which asks nothing, without a guide. */
-const idsOf = (guides: readonly GuideStretch<LessonId>[]) =>
-  guides.length ? guides.map(({ id }) => id) : null;
+/** What `getLessons` and `getShared` ask for of `path`; null asks nothing. */
+function argsOf(path?: GuidePath<LessonId>) {
+  if (!path) return [null, null] as const;
+  const { lessons, shared } = neededGuides(path);
+  return [lessons.length ? lessons : null, shared ? path.side : null] as const;
+}
 
-const stretchesOf = (guides: readonly GuideStretch<LessonId>[], lessons: readonly Lesson[]) =>
-  guides.map(({ ply }, n) => ({ lesson: lessons[n], ply }));
+/** What teaches moves: a lesson, or a side's guides at the positions they share (`getShared`). */
+export type TaughtBy = LessonId | Color;
+
+/** The moves taught in a position, the main one first, each with the lessons that teach it. */
+export type TaughtMoves = Readonly<Record<Uci, readonly LessonId[]>>;
+
+/**
+ * The moves `from` teaches, by position. It reads the file past the store and
+ * `loadLesson`, which would keep it: on Android a page that asks several lessons
+ * would hold megabytes of each, more than a phone has room for.
+ */
+export const getTaughtMoves = new Endpoint(
+  async (from: TaughtBy): Promise<Readonly<Record<PositionKey, TaughtMoves>>> => {
+    const guides = isSide(from) ? await getShared(from) : { [from]: await readFile(from) };
+    const taught: Record<PositionKey, Record<Uci, LessonId[]>> = {};
+    for (const [id, guide] of Object.entries(guides)) {
+      for (const key of Object.keys(guide.positions)) {
+        for (const move of guide.positions[key].moves)
+          if (bookLabel(move)) ((taught[key] ??= {})[move.uci] ??= []).push(id as LessonId);
+      }
+    }
+    return taught;
+  },
+  { name: 'getTaughtMoves', dataExpiryLength: Infinity },
+);
+
+const isSide = (from: TaughtBy): from is Color => from === 'white' || from === 'black';

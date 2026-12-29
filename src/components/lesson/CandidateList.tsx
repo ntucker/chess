@@ -11,6 +11,7 @@ import {
   useTheme,
 } from '@reactive/silk-native';
 import {
+  type ComponentProps,
   type ComponentRef,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -26,7 +27,7 @@ import type { ListProps } from '@/lesson/guideList';
 import { shownRows } from '@/lesson/guidance';
 import type { Uci } from '@/lesson/lesson';
 import { isWayToTrap, type TrapStep } from '@/lesson/opportunityGuide';
-import { rowShares } from '@/lesson/rowShares';
+import { replyShare, rowShares } from '@/lesson/rowShares';
 import { bookLabel, type Candidate, neverPlayed } from '@/lesson/select';
 import { type CountedShare, playedOnce } from '@/lesson/share';
 import type { TrapChance, TrapOdds, TrapOption } from '@/lesson/trapOdds';
@@ -34,7 +35,7 @@ import type { LiveShares } from '@/opportunity/walk';
 import { hovers, keyboardFocused } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
-import { chanceText, type EngineVerdict, lostPercent } from '@/analysis/quality';
+import { type BookLabel, chanceText, type EngineVerdict, lostPercent } from '@/analysis/quality';
 import { QualityBadge, qualityTip, verdictText } from '@/components/QualityBadge';
 import { useSpokenHint } from '@/components/SpokenHint';
 import { HeadingTip, InfoMark, MaybeTip, Tip, TIPPED_TEXT } from '@/components/Tip';
@@ -56,8 +57,11 @@ import {
 } from './OpportunityMeters';
 import {
   countText,
+  DOUBT_ICON,
   DoubtIcon,
   DoubtMark,
+  GUESSED_HABIT,
+  guessText,
   OnceMark,
   PLAYED_ONCE,
   playedText,
@@ -65,11 +69,12 @@ import {
   spokenOnce,
 } from './PlayedCount';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
+import { ShareBar, ShareKey } from './ShareBar';
 import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
 
 interface Props extends ListProps {
-  /** The shares asked for at the position for rows the guide doesn't count (`rowShares`). */
+  /** The shares asked for at the position, which every row shows once they are in (`rowShares`). */
   readonly live?: LiveShares;
   /** The `rare` rows show. */
   readonly rareShown: boolean;
@@ -126,10 +131,14 @@ interface Props extends ListProps {
  * move when it's the learner's to play. Each row's dot matches its arrow on
  * the board; the dot of a row the board draws no arrow for is hollow: a rare
  * row's, an opportunity's added row, one of Stockfish's top moves but its
- * best, or a move the person played against has never played.
+ * best, or a move the person played against has never played (Stockfish's
+ * own arrow marks it where it is the best).
  * Against a person with games from here (`theirs`), every row says in how
- * many of them they played its move, and one they played once says that it is
- * no habit yet. A row's progress mark ends it, and a comfortable list's key beside
+ * many of them they played its move, beside a tick at how often players at
+ * their level do (`ShareBar`), and one they played once says that it is no
+ * habit yet. Where they have none and their moves are guessed, the bars are
+ * striped, and a move they play more than their level in similar positions
+ * says so. A row's progress mark ends it, and a comfortable list's key beside
  * the heading names the marks it shows (a compact one's rows still say
  * theirs to screen readers).
  */
@@ -141,6 +150,7 @@ export function CandidateList({
   position,
   candidates,
   engineBest,
+  book,
   verdicts,
   opportunities,
   steps,
@@ -177,15 +187,21 @@ export function CandidateList({
     theirs,
   });
   // Every row keeps room for a share once one has one, so the columns line up.
-  const shareSlot = rows.some(({ share }) => share !== undefined);
+  const shareSlot = !!theirs || rows.some(({ share }) => share !== undefined);
+  const guesses = !!theirs && 'guesses' in theirs;
   const compact = density === 'compact';
   // Counts are as wide as the longest there could be, so the bars line up too. Larger text gets
   // them no more room than that, as the moves need it: they shrink to it (`COUNT_TO_LINE`).
   const countLength = Math.max(
     0,
-    ...rows.map(({ ofGames }) =>
-      ofGames ? countText({ games: ofGames, of: ofGames }, compact).length : 0,
-    ),
+    ...rows.map(({ ofGames, guessed, share }) => {
+      const longest = ofGames
+        ? countText({ games: ofGames, of: ofGames }, compact)
+        : guessed && playedText({ guessed, share });
+      return longest?.length ?? 0;
+    }),
+    // Room for the guesses before they are in, too, so they move nothing.
+    guesses ? guessText(0.5).length : 0,
   );
   const countWidth = countLength ? monoWidth('caption', countLength) : undefined;
   const shownMarks = new Set(
@@ -205,40 +221,47 @@ export function CandidateList({
   // (a deeper search re-ranking Stockfish's) still glide.
   const list = (
     <MotionList key={position} layoutDependency={`${rareShown} ${openedHere}`}>
-      {rows.map(({ candidate, share, ofGames, shareTip: tip }, index) => (
-        <MotionView key={candidate.move.uci} id={candidate.move.uci}>
-          <Row
-            candidate={candidate}
-            main={candidate === main}
-            topEngine={candidate === engineBest}
-            added={stepRows.includes(candidate)}
-            judged={verdicts !== undefined}
-            verdict={verdicts?.get(candidate.move.uci)}
-            opportunity={opportunities.has(candidate.move.uci)}
-            step={steps?.get(candidate.move.uci)}
-            words={words}
-            opened={candidate.move.uci === openedHere}
-            onOpen={(open) => setOpened(open ? { position, uci: candidate.move.uci } : undefined)}
-            pointed={candidate.move.uci === pointed}
-            loading={candidate.move.uci === loadingMove}
-            playedTip={candidate.move.uci === played ? playedTip : undefined}
-            mark={marks.get(candidate.move.uci)}
-            // Every row keeps room for a mark once one has one, so their shares line up.
-            markSlot={shownMarks.size > 0}
-            leadsTo={compact && !leadsAlways(candidate) ? undefined : leadsTo(candidate)}
-            styles={styles}
-            share={share}
-            ofGames={ofGames}
-            shareSlot={shareSlot}
-            countWidth={countWidth}
-            shareTip={rowTip(tip)}
-            playable={playable}
-            onPlay={onPlay}
-            onPoint={onPoint}
-            onTabOut={!rare.length && index === rows.length - 1 ? onTabOut : undefined}
-          />
-        </MotionView>
-      ))}
+      {rows.map(
+        ({ candidate, share, ofGames, level, guessed, guessedFrom, shareTip: tip }, index) => (
+          <MotionView key={candidate.move.uci} id={candidate.move.uci}>
+            <Row
+              candidate={candidate}
+              main={candidate === main}
+              topEngine={candidate === engineBest}
+              added={stepRows.includes(candidate)}
+              book={book.get(candidate.move.uci) ?? bookLabel(candidate.move)}
+              judged={verdicts !== undefined}
+              verdict={verdicts?.get(candidate.move.uci)}
+              opportunity={opportunities.has(candidate.move.uci)}
+              step={steps?.get(candidate.move.uci)}
+              words={words}
+              opened={candidate.move.uci === openedHere}
+              onOpen={(open) => setOpened(open ? { position, uci: candidate.move.uci } : undefined)}
+              pointed={candidate.move.uci === pointed}
+              loading={candidate.move.uci === loadingMove}
+              playedTip={candidate.move.uci === played ? playedTip : undefined}
+              mark={marks.get(candidate.move.uci)}
+              // Every row keeps room for a mark once one has one, so their shares line up.
+              markSlot={shownMarks.size > 0}
+              leadsTo={compact && !leadsAlways(candidate) ? undefined : leadsTo(candidate)}
+              styles={styles}
+              share={share}
+              ofGames={ofGames}
+              level={level}
+              guessed={guessed}
+              guessedFrom={guessedFrom}
+              shareSlot={shareSlot}
+              compared={theirs !== undefined}
+              countWidth={countWidth}
+              shareTip={rowTip(tip)}
+              playable={playable}
+              onPlay={onPlay}
+              onPoint={onPoint}
+              onTabOut={!rare.length && index === rows.length - 1 ? onTabOut : undefined}
+            />
+          </MotionView>
+        ),
+      )}
       {rare.length ? (
         <MotionView id={RARE_TOGGLE}>
           <RareToggle
@@ -272,6 +295,7 @@ export function CandidateList({
         ) : (
           <Eyebrow>{title}</Eyebrow>
         )}
+        {theirs ? <ShareKey name={theirs.name} guessed={guesses} rated={theirs.rated} /> : null}
         <MarkLegend marks={shownMarks} />
       </View>
       <Surface elevation="sunken" border="subtle" radius="md" style={styles.list}>
@@ -333,8 +357,12 @@ const tabOut = (onTabOut?: () => void) => (event: unknown) => {
 /** What a row says of its move (`describeRow`), with the move's share of the games, when worth showing. */
 interface RowFacts extends CountedShare {
   readonly candidate: Candidate;
+  /** The list compares a person's shares with their level's (`level`), so every bar is drawn, and every row spoken, for that: also before the level's arrive, so a tick moves nothing. */
+  readonly compared: boolean;
   /** One of Stockfish's moves listed after the guide's: marked as its top move. */
   readonly topEngine: boolean;
+  /** Its label where it is a book move: a guide's, or one an opportunity's line adds. */
+  readonly book?: BookLabel;
   /**
    * Stockfish judges the list's moves, so the row shows how its move changes
    * the position for the learner, in pawns ("+2.9"), and `verdict`'s badge,
@@ -353,6 +381,10 @@ interface RowFacts extends CountedShare {
   readonly mark?: Mark;
   /** Whose games the share counts, in a tooltip on it. */
   readonly shareTip?: string;
+  /** The share guesses how likely a person is to play the move. */
+  readonly guessed?: true;
+  /** What such a guess rests on, where the person plays the move more than others (`rowShares`). */
+  readonly guessedFrom?: string;
   /** Where the move leads, where the list says so at its density. */
   readonly leadsTo?: string;
   readonly playable: boolean;
@@ -374,7 +406,9 @@ interface RowProps extends RowFacts {
   readonly markSlot: boolean;
   /** Some row of the list shows a share, so this one keeps room for one. */
   readonly shareSlot: boolean;
-  /** The width each row keeps for its count where the list shows counts (`countText`). */
+  /** Beside a person's games, how often players at their level play its move. */
+  readonly level?: number;
+  /** The width each row keeps for its count or guess where the list shows either (`playedText`). */
   readonly countWidth?: number;
   readonly onPlay: (candidate: Candidate) => void;
   /** As the list's `onPoint`. */
@@ -388,6 +422,7 @@ function Row({
   main,
   topEngine,
   added,
+  book,
   judged,
   verdict,
   opportunity,
@@ -404,7 +439,11 @@ function Row({
   styles,
   share,
   ofGames,
+  level,
+  guessed,
+  guessedFrom,
   shareSlot,
+  compared,
   countWidth,
   shareTip,
   playable,
@@ -437,6 +476,7 @@ function Row({
   } = describeRow({
     candidate,
     topEngine,
+    book,
     judged,
     verdict,
     opportunity,
@@ -446,6 +486,9 @@ function Row({
     mark,
     share,
     ofGames,
+    guessed,
+    guessedFrom,
+    compared,
     shareTip,
     leadsTo,
     playable,
@@ -469,6 +512,16 @@ function Row({
     wasOpen.current = opened;
   }, [opened]);
 
+  const bar = (
+    <ShareBar
+      share={share}
+      guessed={guessed}
+      compared={compared}
+      level={level}
+      tone={tone}
+      width={styles.compact ? undefined : compared ? COMPARED_BAR : BAR}
+    />
+  );
   const stepText = stepPart && (
     <Text
       role="caption"
@@ -487,7 +540,7 @@ function Row({
   ) : null;
   const habitNote = habit ? (
     <MaybeTip tip={habit.tip} style={STATIC.tipped}>
-      <HabitNote shows={habit.shows} tipped={!!habit.tip} size={styles.badgeSize - 2} />
+      <HabitNote icon={habit.icon} shows={habit.shows} size={styles.badgeSize - 2} />
     </MaybeTip>
   ) : null;
   // Where the move leads, or the trap's step, under it, then whether it is a person's habit;
@@ -589,31 +642,37 @@ function Row({
           </View>
           {judged || shareSlot ? (
             <View
-              style={[
-                styles.numbers,
-                styles.compact &&
-                  countWidth !== undefined && {
-                    minWidth: Math.max(COMPACT_SCORE, countWidth),
-                    // "0.0" close to "0/2" would read as one number.
-                    columnGap: COUNT_GAP,
-                  },
-              ]}
+              style={
+                styles.compact && [
+                  styles.numbersOverBar,
+                  countWidth !== undefined && { minWidth: Math.max(COMPACT_SCORE, countWidth) },
+                ]
+              }
             >
-              {judged ? (
-                <Text role="caption" tone="secondary" style={styles.evaluation}>
-                  {verdict?.change.label ?? ''}
-                </Text>
-              ) : null}
-              {shareSlot ? (
-                <ShareCell
-                  share={share}
-                  text={shareCell?.shows}
-                  countWidth={countWidth}
-                  tip={shareTip}
-                  tone={tone}
-                  styles={styles}
-                />
-              ) : null}
+              <View
+                style={[
+                  styles.numbers,
+                  // "0.0" close to "0/2" would read as one number.
+                  styles.compact && countWidth !== undefined && { columnGap: COUNT_GAP },
+                ]}
+              >
+                {judged ? (
+                  <Text role="caption" tone="secondary" style={styles.evaluation}>
+                    {verdict?.change.label ?? ''}
+                  </Text>
+                ) : null}
+                {shareSlot ? (
+                  <ShareCell
+                    bar={styles.compact ? undefined : bar}
+                    text={shareCell?.shows}
+                    countWidth={countWidth}
+                    tip={shareTip}
+                    styles={styles}
+                  />
+                ) : null}
+              </View>
+              {/* A compact row draws its bar under its numbers, and only to compare. */}
+              {styles.compact && compared ? bar : null}
             </View>
           ) : null}
           {markSlot ? <MarkSlot mark={mark} /> : null}
@@ -675,7 +734,8 @@ const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip;
  * keyboard focus explains (`explained`).
  */
 function describeRow(facts: RowFacts) {
-  const { candidate, step, words, mark, share, shareTip, leadsTo, playable, styles } = facts;
+  const { candidate, step, words, mark, share, compared, shareTip, leadsTo, playable, styles } =
+    facts;
   const beside = partsBeside(facts);
   const stepped = step && stepCaption(step, words, styles.compact);
   const caption = stepped ? { key: 'step', shows: stepped, spoken: stepped } : undefined;
@@ -691,7 +751,8 @@ function describeRow(facts: RowFacts) {
           key: 'share',
           shows: playedText(facts, styles.compact),
           tip: shareTip,
-          spoken: `played in ${spokenGames(facts)}`,
+          // The tooltip says it all where the list compares.
+          spoken: compared ? shareTip : `played in ${spokenGames(facts)}`,
         };
   const parts: readonly RowPart[] = [
     ...beside,
@@ -732,31 +793,39 @@ const oddsOf = (step: TrapStep | undefined) => (step && isWayToTrap(step) ? step
 
 /**
  * What a row says of a move that is no habit of the person's: one they played
- * once, which they may not repeat, or never. A compact row leaves never to its count.
- * A row of Stockfish's says neither.
+ * once, which they may not repeat, or never; or, of a guessed one, that it is.
+ * With nobody played against, a saved guide's reply played once says so
+ * whatever source the list's shares come from.
+ * A compact row leaves never to its count. A row of Stockfish's says neither.
  */
-function habitPart({ candidate, styles, ...played }: RowFacts) {
-  if (playedOnce(played)) {
+function habitPart({ candidate, compared, step, guessedFrom, styles, ...played }: RowFacts) {
+  if (guessedFrom) {
+    const { icon, text, short } = GUESSED_HABIT;
+    const shows = styles.compact ? short : text;
+    return { key: 'habit', icon, shows, spoken: text, tip: guessedFrom };
+  }
+  const reply = !compared && step?.kind === 'reply' ? replyShare(candidate, step.among) : undefined;
+  if (playedOnce(played) || (reply && playedOnce(reply))) {
     const { text, tip } = PLAYED_ONCE;
-    return { key: 'habit', shows: text, spoken: text, tip };
+    return { key: 'habit', icon: DOUBT_ICON, shows: text, spoken: text, tip };
   }
   if (!neverPlayed(candidate) || styles.compact) return undefined;
   // Its count says it to a screen reader.
   return { key: 'habit', shows: 'Never played it', spoken: undefined, tip: undefined };
 }
 
-/** A row's `habitPart`: the move played once stands out, with a mark. */
+/** A row's `habitPart`: what its `icon` marks stands out. */
 function HabitNote({
   shows,
-  tipped,
+  icon,
   size,
 }: {
   readonly shows: string;
-  readonly tipped: boolean;
+  readonly icon?: ComponentProps<typeof Icon>['name'];
   readonly size: number;
 }) {
   const { color } = useTheme().theme.semantic;
-  if (!tipped) {
+  if (!icon) {
     return (
       <Text role="caption" tone="secondary" numberOfLines={1}>
         {shows}
@@ -765,7 +834,7 @@ function HabitNote({
   }
   return (
     <>
-      <DoubtIcon size={size} />
+      <Icon name={icon} size={size} color={color.tones.accent.text} />
       <Text
         role="caption"
         numberOfLines={1}
@@ -806,6 +875,7 @@ function afterStep(step: TrapStep | undefined, words: TrapWords, size: number, t
 /** What a row draws after its move, in order. */
 function partsBeside({
   candidate: { move },
+  book,
   judged,
   verdict,
   topEngine,
@@ -815,8 +885,6 @@ function partsBeside({
   playedTip,
   styles,
 }: RowFacts): RowPart[] {
-  // The guide's book move, or one an opportunity's line adds.
-  const book = bookLabel(move);
   const reply = step?.kind === 'reply' ? step : undefined;
   const mates = (step?.kind === 'reply' || step?.kind === 'answer') && step.mates;
   // The row's # says more than any cost. Said in the badge's tooltip, not on
@@ -1148,19 +1216,18 @@ function Explanations({ parts }: { readonly parts: readonly ExplainedPart[] }) {
 }
 
 /**
- * A row's share of the games: a bar, unless the row is compact, and the
- * `text` of it, with `tip` saying whose games it counts. Without `share` it is
- * empty, keeping the room a share takes so the list's columns line up.
+ * A row's share of the games: its `bar`, unless the row draws that elsewhere,
+ * and the `text` of it, with `tip` saying whose games it counts. Without a share
+ * it is empty, keeping the room a share takes so the list's columns line up.
  */
 function ShareCell({
-  share,
+  bar,
   text = '',
   countWidth,
   tip,
-  tone,
   styles,
 }: {
-  readonly share?: number;
+  readonly bar?: ReactNode;
   readonly text?: string;
   readonly tip?: string;
   /**
@@ -1168,26 +1235,11 @@ function ShareCell({
    * and so does the web's, whose text doesn't shrink.
    */
   readonly countWidth?: number;
-  /** The bar's color, the row's dot's. */
-  readonly tone: string;
   readonly styles: Styles;
 }) {
-  const { theme } = useTheme();
   return (
     <View style={styles.share}>
-      {/* A compact row has no room for the bar. */}
-      {styles.compact ? null : (
-        <View
-          style={[
-            styles.track,
-            share !== undefined && { backgroundColor: theme.semantic.color.tones.neutral.subtle },
-          ]}
-        >
-          {share === undefined ? null : (
-            <View style={[styles.fillBar, { width: `${share * 100}%`, backgroundColor: tone }]} />
-          )}
-        </View>
-      )}
+      {bar}
       <MaybeTip tip={tip} style={STATIC.tipped}>
         {/* Marked where a tap explains it; in a span, as TIPPED_TEXT asks. */}
         <Text
@@ -1328,6 +1380,10 @@ const SHRINK_TO_LINE = NARROW_CSS_LOADS
  */
 const COUNT_TO_LINE = NARROW_CSS_LOADS ? {} : { ...SHRINK_TO_LINE, minimumFontScale: 0.45 };
 
+/** A comfortable row's bar, and where a tick compares it, wide enough to tell the two apart. */
+const BAR = 52;
+const COMPARED_BAR = 84;
+
 /** Space between a compact row's score and a person's count. */
 const COUNT_GAP = 8;
 
@@ -1372,10 +1428,11 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     san: { fontFamily: fonts.mono, fontSize: san, flexShrink: 1 },
     // A compact row's caption runs under its numbers as well as its move.
     under: { paddingLeft: dot + gap },
+    // A compact row's numbers, over the bar where one compares them. Where the move needs their
+    // room, they give it first, but never narrower than the wider of them, a score or a person's count.
+    numbersOverBar: { flexShrink: 100, minWidth: COMPACT_SCORE },
     // With the caption under them, a compact row's numbers sit side by side as
-    // columns; where the move needs their room, they give it first (`flexShrink`),
-    // the share going over the score (`wrap-reverse`), but never narrower than
-    // the wider of them, a score or a person's count.
+    // columns; narrowed (`numbersOverBar`), the share goes over the score (`wrap-reverse`).
     numbers: compact
       ? {
           flexDirection: 'row',
@@ -1383,8 +1440,6 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
           justifyContent: 'flex-end',
           // Half the row's gap: a right-aligned number rarely fills its width.
           columnGap: gap / 2,
-          flexShrink: 100,
-          minWidth: COMPACT_SCORE,
         }
       : { flexDirection: 'row', alignItems: 'center', gap },
     percent: {
@@ -1422,8 +1477,6 @@ const SAME = StyleSheet.create({
   // under it first, except beside a toggle.
   step: { flexShrink: 1 },
   share: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  track: { width: 52, height: 4, borderRadius: 2, overflow: 'hidden' },
-  fillBar: { height: '100%', borderRadius: 2 },
 });
 
 type Styles = ReturnType<typeof rowStyles>;

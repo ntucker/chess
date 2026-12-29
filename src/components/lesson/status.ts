@@ -5,6 +5,7 @@ import type { Color, GameResult } from '@/game/replay';
 import type { Acts } from '@/lesson/cue';
 import { type GameCount, gameCountText, theirGamesText } from '@/lesson/share';
 import type { LessonView } from '@/lesson/view';
+import { gameNoun, type NamedPerson } from '@/profile/person';
 import { qualityLooks } from '@/theme/moveQuality';
 
 /** The name of the screen where the openings are picked. */
@@ -18,7 +19,7 @@ const LINE_END = 'End of this line';
 export const LOADING = { title: 'Setting the stage…', detail: 'Loading the lesson.' } as const;
 
 interface StatusInput {
-  /** Whether the board shows where the openings are picked (`isPicking`). */
+  /** Whether the board shows where the openings are picked (`PathStep.picking`). */
   readonly picking: boolean;
   /** The next page has been loading long enough to say so, with no row of the list showing it. */
   readonly loading: boolean;
@@ -40,7 +41,9 @@ interface StatusInput {
   readonly canPlay: boolean;
   /** The headline tells of a guide line's end (`Guidance.lineEnded`). */
   readonly lineEnded: boolean;
-  /** The title of another lesson whose line the game has just played to its end, going on in this one (`endedInto`). */
+  /** That line was played to its end by the guide's own move (`endedAt`), so a clean run passes it. */
+  readonly lineCompleted: boolean;
+  /** The title of another lesson whose line the game has just played to its end, going on in this one (`endedAt`). */
   readonly wentOnFrom?: string;
   /**
    * No move of the learner's comes before the board's position: the learner
@@ -65,7 +68,7 @@ export interface CueStatus extends Pick<Acts, 'replied' | 'payoff'> {
   /** How often players in the opponent's band play the mistake there (0 to 1), where counted. */
   readonly share?: number;
   /** The person played against, where they have games from there: in how many they made the mistake. */
-  readonly person?: GameCount & { readonly name: string };
+  readonly person?: GameCount & NamedPerson;
 }
 
 /** The panel's headline, as `describeStatus` gives it. */
@@ -100,6 +103,7 @@ export function describeStatus(
     auto,
     canPlay,
     lineEnded,
+    lineCompleted,
     wentOnFrom,
     startsRun,
     practice,
@@ -120,7 +124,7 @@ export function describeStatus(
   if (cue) return { eyebrow, ...cueHeadline(cue) };
   // Beyond the guide with auto play off, nobody replies: the learner moves both sides.
   const playOn = auto ? `play on against ${engine}` : 'play on, moving both sides';
-  if (lineEnded && practice?.clean)
+  if (lineEnded && lineCompleted && practice?.clean)
     return {
       eyebrow,
       title: 'Line complete.',
@@ -137,9 +141,10 @@ export function describeStatus(
     return {
       eyebrow,
       title: `${LINE_END}.`,
-      detail: practice
-        ? 'This run wasn’t clean: a slip, a take-back, or Practice chosen after your first move. Go back to your first move and play it through.'
-        : `The guide stops here. Step back to try another branch, or ${playOn}.`,
+      detail:
+        practice && !practice.clean
+          ? 'This run wasn’t clean: a slip, a take-back, or Practice chosen after your first move. Go back to your first move and play it through.'
+          : `The guide stops here. Step back to try another branch, or ${playOn}.`,
       pastGuide: LINE_END,
     };
   // An `end` place is always a line end the headline tells (see above).
@@ -233,9 +238,10 @@ const YOUR_MOVE = {
 } as const;
 
 /** How often the person played against made a cue's mistake, and that once may not be a habit. */
-function personCue({ name, games, of }: NonNullable<CueStatus['person']>) {
-  if (!games) return `${name} never made this mistake in ${theirGamesText(of)} from here.`;
-  const made = `${name} made this mistake in ${gameCountText({ games, of })} from here`;
+function personCue({ name, speed, games, of }: NonNullable<CueStatus['person']>) {
+  const noun = gameNoun({ speed });
+  if (!games) return `${name} never made this mistake in ${theirGamesText(of, noun)} from here.`;
+  const made = `${name} made this mistake in ${gameCountText({ games, of }, noun)} from here`;
   return games > 1 ? `${made}.` : `${made}, so next time they may play something else.`;
 }
 

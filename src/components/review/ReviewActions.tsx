@@ -1,4 +1,5 @@
 import { Button } from '@reactive/silk-native';
+import type { Href } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -7,6 +8,7 @@ import { Tip } from '@/components/Tip';
 import { ANSWER_OWNERS } from '@/review/retry';
 import { TOUCH_TARGET } from '@/theme/touch';
 
+import { Explore } from './Explore';
 import type { ReviewView } from './reviewView';
 import { Icon } from '@/components/Icon';
 
@@ -62,14 +64,20 @@ export function ReviewActions(props: Props) {
 }
 
 /**
- * The same actions on a narrow page, fixed at the screen's foot so they stay
- * in reach while the panel scrolls: buttons a thumb's height, sharing the
- * width, each with its icon and its name. Alone, Next moment has the width
- * for its whole name.
+ * The same actions and Explore on a narrow page, fixed at the screen's foot
+ * so they stay in reach while the panel scrolls: buttons a thumb's height, sharing the
+ * width, each with its icon and its name. In Practice, whose bar holds four,
+ * Explore is its icon alone and Next moment one word.
  */
-export function ReviewActionBar(props: Props) {
-  const { ply, nextMoment, goto } = props;
+export function ReviewActionBar(
+  props: Props & {
+    /** Where Explore goes (`exploreHref`); without one it is disabled. */
+    readonly explore?: Href;
+  },
+) {
+  const { ply, nextMoment, goto, explore } = props;
   const actions = retryActions(props);
+  const crowded = actions.length > 0;
   return (
     <View role="toolbar" aria-label="Review actions" style={styles.bar}>
       {actions.map(({ icon, name, tip, onPress }) => (
@@ -86,12 +94,13 @@ export function ReviewActionBar(props: Props) {
           </Button>
         </Tip>
       ))}
+      <Explore href={explore} compact={crowded} box={styles.grow} style={styles.barButton} />
       <View style={styles.grow}>
         <NextMoment
           ply={ply}
           nextMoment={nextMoment}
           goto={goto}
-          short={actions.length > 0}
+          short={crowded}
           style={styles.barButton}
         />
       </View>

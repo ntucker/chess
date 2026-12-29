@@ -5,9 +5,10 @@
  * with it, and the review its own (`guideList`), so a reviewed position's
  * list is the one the lesson shows there.
  */
-import type { EngineVerdict } from '@/analysis/quality';
+import type { BookLabel, EngineVerdict } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
 import type { Opponent } from '@/opponent/opponent';
+import type { NamedPerson } from '@/profile/person';
 import type { Mark, MarkedPositions } from '@/progress/progress';
 
 import { type CandidateWords, candidateWords, type Leads } from './candidateWords';
@@ -17,7 +18,7 @@ import { listMarks } from './marks';
 import type { LessonIndex } from './openings';
 import type { TrapStep } from './opportunityGuide';
 import { type Candidate, isGuideRow, shareSource } from './select';
-import type { LessonView, TheirGames } from './view';
+import type { LessonView, TheirMoves } from './view';
 
 /**
  * What the lesson's list and the review's both say, for `CandidateList`.
@@ -40,6 +41,11 @@ export interface ListProps extends Leads {
   readonly rare: readonly Candidate[];
   /** The candidate the board draws as the main one (see `candidateDrawings`). */
   readonly main: Candidate | undefined;
+  /**
+   * The moves the guides at the position recommend, with their labels (`bookMovesAt`): also
+   * another guide's than the one listed. A row an opportunity adds says its own.
+   */
+  readonly book: ReadonlyMap<Uci, BookLabel>;
   /**
    * Stockfish's verdict on each row, by move, from its latest search: a badge after its
    * move, whose tooltip says the verdict, and the change for the learner in pawns at
@@ -67,12 +73,12 @@ export interface ListProps extends Leads {
   readonly stepRows: readonly Candidate[];
   /** Whose traps `steps` serve, where not the learner's (`trapWords`). */
   readonly trapsBy: Color | undefined;
-  /** The name of the person whose own games the steps' chances count first, if one's do (`personLesson`). */
-  readonly person: string | undefined;
+  /** The person whose own games the steps' chances count first, if one's do (`personLesson`). */
+  readonly person: NamedPerson | undefined;
   /** Whose games the shares count on rows that name no source of their own (`Candidate.sharedBy`): `shareSource`, said in a tooltip on the heading, or compact on each share. */
   readonly shareTip: string | undefined;
-  /** The person whose games every share counts instead, where they have any from here (`LessonView.theirs`). */
-  readonly theirs: TheirGames | undefined;
+  /** The person whose games every share counts instead, or whose moves it guesses, where the list is theirs (`LessonView.theirs`). */
+  readonly theirs: TheirMoves | undefined;
   /** Each row's progress mark, by its move (`rowMarks`). */
   readonly marks: ReadonlyMap<Uci, Mark>;
 }
@@ -93,6 +99,7 @@ export function listProps({
   learner,
   opponent,
   view,
+  book,
   person,
   marks,
 }: {
@@ -103,7 +110,7 @@ export function listProps({
   readonly learner: Color;
   readonly opponent: Opponent;
   readonly view: Pick<LessonView, 'key' | 'candidates' | 'theirs'>;
-} & Pick<ListProps, 'person' | 'marks'>): ListProps | undefined {
+} & Pick<ListProps, 'book' | 'person' | 'marks'>): ListProps | undefined {
   const { candidates, top, stepRows } = shown;
   if (!candidates.length && !top.length && !stepRows.length) return undefined;
   // Beside candidates, Stockfish's rows are at most its best (`listedEngineMoves`).
@@ -126,6 +133,7 @@ export function listProps({
     ...listed,
     position: view.key,
     rare: shown.rare,
+    book,
     // Past the guide too, the opportunities' rows are judged like the guide's.
     verdicts: shown.verdicts,
     opportunities: shown.opportunities,
@@ -133,7 +141,7 @@ export function listProps({
     stepRows,
     trapsBy: learner === lesson.side ? undefined : lesson.side,
     person,
-    // An opened guide's replies show their shares in every kind of list.
+    // A trap's replies can show their guide's shares in every kind of list (`rowShares`).
     shareTip: shareSource(lesson, opponent),
     theirs: view.theirs,
     marks,
@@ -149,13 +157,12 @@ export interface GuideList extends ListProps {
 }
 
 /**
- * `lesson`'s list at `view`'s position as Explore lists it, which `line` reaches, for the
+ * `lesson`'s list at `view`'s position as Explore lists it, for the
  * `learner` (whose moves it calls "Your") against `opponent`, with
- * Stockfish's `verdicts` on its rows (`useRowVerdicts`). `lesson` is as the
- * lesson screen plays it, with the other openings' first moves
- * (`withOpenings`). `played`, the move a reviewed game played there, is
+ * Stockfish's `verdicts` on its rows (`useRowVerdicts`). `lesson` is the one the
+ * lesson screen shows there (`shownLesson`). `played`, the move a reviewed game played there, is
  * marked, and listed with the common rows even where rare (`guidance`).
- * `picking`: the moves there pick the opening (`isPicking`). `steps` and
+ * `picking`: the moves there pick the opening (`PathStep.picking`). `steps` and
  * `stepRows` are what the moves do for the opportunities (`useListSteps`):
  * past the guide's moves only those rows list, and undefined where none do;
  * their chances count the games of `person` first.
@@ -164,7 +171,6 @@ export function guideList({
   lesson,
   index,
   view,
-  line,
   learner,
   opponent,
   picking,
@@ -174,12 +180,12 @@ export function guideList({
   played,
   steps,
   stepRows,
+  book,
   person,
 }: {
   readonly lesson: Lesson;
   readonly index: LessonIndex;
   readonly view: LessonView;
-  readonly line: readonly Uci[];
   readonly learner: Color;
   readonly opponent: Opponent;
   readonly picking: boolean;
@@ -188,7 +194,7 @@ export function guideList({
   readonly verdicts: ReadonlyMap<Uci, EngineVerdict>;
   readonly played?: Uci;
 } & Pick<GuidanceInput, 'steps' | 'stepRows'> &
-  Pick<ListProps, 'person'>): GuideList | undefined {
+  Pick<ListProps, 'book' | 'person'>): GuideList | undefined {
   const list = listProps({
     shown: guidance({
       view,
@@ -200,14 +206,15 @@ export function guideList({
       steps,
       stepRows,
     }),
-    words: candidateWords({ lesson, index, view, line, learner, picking }),
+    words: candidateWords({ lesson, index, view, learner, picking }),
     stepsHeading: TRAPS_HEADING,
     lesson,
     learner,
     opponent,
     view,
+    book,
     person,
-    marks: listMarks({ lesson, index, line, progress, view, picking }),
+    marks: listMarks({ lesson, index, progress, view, picking }),
   });
   return list && { ...list, played };
 }

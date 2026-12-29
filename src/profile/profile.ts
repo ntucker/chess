@@ -1,13 +1,23 @@
 /**
- * A person: a player of lichess or chess.com whose games the device keeps,
- * for the app to play as they do. It is read and saved through
- * src/resources/profiles.ts, loaded a page at a time by `load.ts`, and plays
- * through `opponent.ts`.
+ * An account on lichess or chess.com whose games the device keeps, for the
+ * app to play as its player does. It is read and saved through
+ * src/resources/profiles.ts, and loaded a page at a time by `load.ts`. A
+ * person (`person.ts`) has one or more, and plays through `opponent.ts`.
  */
-import { isObject, oneOf, parseStoredObject } from '@/context/storage';
-import { GAME_SITES, type GameSite, type PgnResult, pgnResult } from '@/game/origin';
+import { isObject, oneOf, parseStoredObject, storageKey } from '@/context/storage';
+import {
+  chesscomComputerPage,
+  GAME_SITES,
+  gameLink,
+  type GameLinkTarget,
+  type GameOrigin,
+  type GameSite,
+  type PgnResult,
+  pgnResult,
+} from '@/game/origin';
 import { type Color, COLORS, moverAt } from '@/game/replay';
 import type { Speed } from '@/import/game';
+import { USERNAME } from '@/import/input';
 import type { Uci } from '@/lesson/lesson';
 import { describeOpponent, type Opponent, opponentEngine, OPPONENTS } from '@/opponent/opponent';
 
@@ -17,10 +27,38 @@ export interface ProfileId {
   readonly name: string;
 }
 
+/** A player met in a game or a list of them, and how strong they are there, when it says. */
+export interface MetPlayer {
+  readonly id: ProfileId;
+  readonly rating: number | undefined;
+}
+
+/** The player who had `side` in a game played elsewhere: none where its site isn't known, or nobody there has that name. */
+export function playerOf(
+  { players, ratings, from }: GameOrigin,
+  side: Color,
+): MetPlayer | undefined {
+  const name = players?.[side];
+  const link = gameLink(from);
+  if (!link || !name || !USERNAME.test(name) || isNobody(link, name)) return undefined;
+  return { id: { site: link.site, name }, rating: ratings?.[side] };
+}
+
+/**
+ * Whether `name`, which reads like an account's, is nobody's: what lichess
+ * calls whoever played without one, or a chess.com computer player.
+ */
+const isNobody = ({ site, url }: GameLinkTarget, name: string) =>
+  site === 'lichess' ? name.toLowerCase() === 'anonymous' : chesscomComputerPage(url);
+
 /** One of their games, as far as the app reads it. */
 export interface ProfileGame {
   /** When it started, in seconds since 1970. */
   readonly at: number;
+  /** Where it was played, which `rating` and `against` are of. */
+  readonly site: GameSite;
+  /** Its pace, one of `PROFILE_SPEEDS`. */
+  readonly speed: Speed;
   /** The side they played. */
   readonly side: Color;
   /** Its first `PROFILE_PLIES` moves, both sides'. */
@@ -32,7 +70,6 @@ export interface ProfileGame {
   readonly movedIn: readonly string[];
   /** Their rating then, on their site. */
   readonly rating?: number;
-  // Nothing reads the next three yet, but games loaded without them would all have to load again.
   /** Their opponent's rating then. */
   readonly against?: number;
   /** How it ended. */
@@ -43,7 +80,10 @@ export interface ProfileGame {
   readonly from?: string;
 }
 
-/** A person's games on the device, and how far their site has been asked. */
+/** Tells a game from any other: two can have started in the same second. */
+export const gameKey = ({ at, from }: ProfileGame) => `${at} ${from}`;
+
+/** An account's games on the device, and how far its site has been asked. */
 export interface ProfileGames extends ProfileId {
   /** Newest first. */
   readonly games: readonly ProfileGame[];
@@ -78,13 +118,22 @@ export const PROFILE_PLIES = 24;
 /** How many games load at first, and how many more each time the learner asks. */
 export const GAMES_STEP = 500;
 
-/** The most of a person's games the device keeps, about 450 characters each: the web gives the app 5 million. */
+/** The most of an account's games the device keeps, about 450 characters each: the web gives the app 5 million. */
 export const MOST_GAMES = 2000;
 
-/** Names a person across the app: the same for a name typed in any case. */
+/** Names an account across the app: the same for a name typed in any case. */
 export const profileKey = ({ site, name }: ProfileId) => `${site}/${name.toLowerCase()}`;
 
-/** A person none of whose games are loaded yet. */
+/** The account that names `id`, a person or an account with more to it. */
+export const idOf = ({ site, name }: ProfileId): ProfileId => ({ site, name });
+
+/** What every account's games are kept under. */
+export const PROFILES = storageKey('profile/');
+
+/** Where an account's games are kept (`profileText`). */
+export const profileStorageKey = (id: ProfileId) => `${PROFILES}${profileKey(id)}`;
+
+/** An account none of whose games are loaded yet. */
 export const newProfile = ({ site, name }: ProfileId): ProfileGames => ({
   site,
   name,
@@ -94,6 +143,10 @@ export const newProfile = ({ site, name }: ProfileId): ProfileGames => ({
   wanted: GAMES_STEP,
   checked: 0,
 });
+
+/** Whether as many of `profile`'s games as wanted are loaded, or all they have played. */
+export const hasWanted = ({ complete, games, wanted }: ProfileGames) =>
+  complete || games.length >= wanted;
 
 /** Their rating in their latest rated game, if any has one. */
 export const profileRating = (games: readonly Pick<ProfileGame, 'rating'>[]) =>
@@ -106,9 +159,14 @@ export const profileRating = (games: readonly Pick<ProfileGame, 'rating'>[]) =>
  */
 const CHESSCOM_BELOW = 150;
 
-/** The opponent whose strength is nearest `rating` on `site`: who plays where the person has no game. */
-export function levelFor(site: GameSite, rating: number): Opponent {
-  const strength = site === 'chess.com' ? rating + CHESSCOM_BELOW : rating;
+/** `rating` on `site` as the lichess rating of someone as strong. */
+export const lichessRating = (site: GameSite, rating: number) =>
+  site === 'chess.com' ? rating + CHESSCOM_BELOW : rating;
+
+/** The opponent whose strength is nearest `rating` on `site`, if it is known: who plays where the person's games don't say. */
+export function levelFor(site: GameSite, rating: number | undefined): Opponent | undefined {
+  if (!rating) return undefined;
+  const strength = lichessRating(site, rating);
   const away = (opponent: Opponent) => Math.abs(describeOpponent(opponent).rating - strength);
   return PEOPLES_LEVELS.reduce((best, step) => (away(step) < away(best) ? step : best));
 }
@@ -118,47 +176,52 @@ const PEOPLES_LEVELS = OPPONENTS.filter((opponent) =>
   ['maia', 'patricia'].includes(opponentEngine(opponent).engine),
 );
 
-/** The shape `profileText` writes; a save in another version reads as nothing, and loads again. */
-const VERSION = 2;
+/** The shape `profileText` writes; a save in another version reads as one without games, and loads as many again. */
+const VERSION = 3;
 
-/** `profile` as the text the device keeps, each game's lists in one string, which takes a third less room. */
+/** `profile` as the text the device keeps, each game's lists in one string, which takes a third less room, and the site once. */
 export const profileText = (profile: ProfileGames) =>
   JSON.stringify({
     version: VERSION,
     ...profile,
     games: profile.games.map((game) => ({
       ...game,
+      site: undefined,
       moves: game.moves.join(' '),
       movedIn: game.movedIn.join(' '),
     })),
   });
 
-/** The person saved as `text` (`profileText`), without any game that is damaged. */
+/** The account saved as `text` (`profileText`), without any game that is damaged. */
 export function parseProfile(text: string): ProfileGames | undefined {
   const { version, games, loaded, complete, wanted, checked, ...saved } = parseStoredObject(text);
   const id = parseProfileId(saved);
-  if (version !== VERSION || !id || !Array.isArray(games)) return undefined;
+  if (!id || !Array.isArray(games)) return undefined;
+  const empty = { ...newProfile(id), wanted: parseWanted(wanted) };
+  if (version !== VERSION) return empty;
   return {
-    ...id,
-    games: games.flatMap((game: unknown) => parseGame(game) ?? []),
+    ...empty,
+    games: games.flatMap((game: unknown) => parseGame(id.site, game) ?? []),
     loaded:
       isObject(loaded) && typeof loaded.from === 'number' && typeof loaded.to === 'number'
         ? { from: loaded.from, to: loaded.to }
         : undefined,
     complete: complete === true,
-    wanted: typeof wanted === 'number' ? wanted : GAMES_STEP,
     checked: typeof checked === 'number' ? checked : 0,
   };
 }
 
-/** A person as saved, in a setting or with their games. */
+const parseWanted = (saved: unknown) =>
+  typeof saved === 'number' && saved > 0 ? Math.min(saved, MOST_GAMES) : GAMES_STEP;
+
+/** An account as saved, in a setting or with its games. */
 export function parseProfileId(saved: unknown): ProfileId | undefined {
   if (!isObject(saved) || typeof saved.name !== 'string') return undefined;
   const site = oneOf(GAME_SITES, saved.site);
   return site && { site, name: saved.name };
 }
 
-function parseGame(saved: unknown): ProfileGame | undefined {
+function parseGame(site: GameSite, saved: unknown): ProfileGame | undefined {
   if (
     !isObject(saved) ||
     typeof saved.at !== 'number' ||
@@ -168,13 +231,16 @@ function parseGame(saved: unknown): ProfileGame | undefined {
     return undefined;
   }
   const side = oneOf(COLORS, saved.side);
-  if (!side) return undefined;
+  const speed = oneOf(PROFILE_SPEEDS, saved.speed);
+  if (!side || !speed) return undefined;
   const moves = saved.moves.split(' ');
   const movedIn = saved.movedIn.split(' ');
   // One position for each move of theirs, which counting them relies on.
   if (movedIn.length !== movesOf(side, moves).length) return undefined;
   return {
     at: saved.at,
+    site,
+    speed,
     side,
     moves,
     movedIn,

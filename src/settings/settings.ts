@@ -2,7 +2,15 @@ import { isObject, oneOf, parseStoredObject, storageKey } from '@/context/storag
 import { EVALUATION_ENGINES, type EvaluationEngine } from '@/evaluation/evaluation';
 import { type Color, COLORS } from '@/game/replay';
 import { type Opponent, savedOpponent } from '@/opponent/opponent';
-import { parseProfileId, type ProfileId, profileKey } from '@/profile/profile';
+import type { Speed } from '@/import/game';
+import { hasAccount, parsePersonId, type PersonChoice, withoutAccount } from '@/profile/person';
+import {
+  idOf,
+  parseProfileId,
+  PROFILE_SPEEDS,
+  type ProfileId,
+  profileKey,
+} from '@/profile/profile';
 
 /** The key the settings are saved under. */
 export const SETTINGS_KEY = storageKey('settings');
@@ -13,8 +21,8 @@ export type Theme = (typeof THEMES)[number];
 const NOTATION_STYLES = ['icons', 'letters'] as const;
 export type NotationStyle = (typeof NOTATION_STYLES)[number];
 
-/** Someone the learner practises against, and who plays where they have no game. */
-export interface Person extends ProfileId {
+/** Someone the learner practises against, by which of their games, and who plays where they have no game. No two share an account. */
+export interface Person extends PersonChoice {
   readonly level: Opponent;
 }
 
@@ -26,10 +34,16 @@ export interface Settings {
    * person has their own of.
    */
   readonly opponent: Opponent;
-  /** The one of `people` whose moves the opponent plays; undefined is nobody in particular. */
-  readonly profile: ProfileId | undefined;
+  /**
+   * The one of `people` whose moves the opponent plays; undefined is nobody in
+   * particular. Kept as the account that names them, and read with the others
+   * they have now and the games that count (`settingsNow`).
+   */
+  readonly profile: PersonChoice | undefined;
   /** The people the learner practises against, the last added first. */
   readonly people: readonly Person[];
+  /** The names the learner typed as their own, whose games show what to look out for, the last first; their accounts' come besides. */
+  readonly mine: readonly ProfileId[];
   /** Who judges positions for the evaluation bar. */
   readonly evaluationEngine: EvaluationEngine;
   /** In a lesson, the opponent replies by itself (auto play); off, the learner picks its move. */
@@ -56,6 +70,7 @@ export const DEFAULT_SETTINGS: Settings = {
   opponent: 1500,
   profile: undefined,
   people: [],
+  mine: [],
   evaluationEngine: 'stockfish',
   auto: true,
   showMoves: true,
@@ -75,14 +90,28 @@ export type SettingsAction =
   /**
    * The learner found a person to play, who plays from now on: at `level`, or
    * the learner's own opponent where nothing says how strong they are. One
-   * they have already stays as set.
+   * they have already, by any account, stays as set.
    */
   | {
       readonly type: 'personAdded';
       readonly id: ProfileId;
       readonly level: Opponent | undefined;
     }
-  | { readonly type: 'personRemoved'; readonly id: ProfileId };
+  | { readonly type: 'personRemoved'; readonly id: ProfileId }
+  /** Only the person `id`'s games at `speed` count from now on, or all of them without. */
+  | { readonly type: 'speedChosen'; readonly id: ProfileId; readonly speed: Speed | undefined }
+  /** `account` is another of the person `id`'s, who plays from now on: whoever else had it has it no more. */
+  | { readonly type: 'accountJoined'; readonly id: ProfileId; readonly account: ProfileId }
+  /**
+   * The person `id`'s accounts are different people's after all: each is one,
+   * the one that names them as set, and each other at its level in `levels`
+   * (by `profileKey`), or theirs where nothing says how strong it is.
+   */
+  | {
+      readonly type: 'accountsSplit';
+      readonly id: ProfileId;
+      readonly levels: Readonly<Record<string, Opponent | undefined>>;
+    };
 
 export function settingsReducer(settings: Settings, action: SettingsAction): Settings {
   switch (action.type) {
@@ -92,11 +121,11 @@ export function settingsReducer(settings: Settings, action: SettingsAction): Set
       return choose(settings, action.choice);
     case 'personAdded': {
       const { id, level = settings.opponent } = action;
-      const known = settings.people.some(isPerson(id));
+      const known = settings.people.find(hasAccount(id));
       return {
         ...settings,
         people: known ? settings.people : [{ ...id, level }, ...settings.people],
-        profile: id,
+        profile: known ? idOf(known) : id,
       };
     }
     case 'personRemoved': {
@@ -107,6 +136,45 @@ export function settingsReducer(settings: Settings, action: SettingsAction): Set
         profile: settings.profile && isGone(settings.profile) ? undefined : settings.profile,
       };
     }
+    case 'speedChosen': {
+      const isTheirs = isPerson(action.id);
+      return {
+        ...settings,
+        people: settings.people.map((person) =>
+          isTheirs(person) ? { ...person, speed: action.speed } : person,
+        ),
+      };
+    }
+    case 'accountJoined': {
+      const { id, account } = action;
+      const person = settings.people.find(isPerson(id));
+      if (!person || hasAccount(account)(person)) return settings;
+      return {
+        ...settings,
+        people: settings.people.flatMap((one) => {
+          if (one === person) return { ...person, also: [...(person.also ?? []), account] };
+          if (!hasAccount(account)(one)) return one;
+          const left = withoutAccount(one, account);
+          return left ? { ...one, also: undefined, ...left } : [];
+        }),
+        profile: idOf(person),
+      };
+    }
+    case 'accountsSplit':
+      return {
+        ...settings,
+        people: settings.people.flatMap((person) =>
+          isPerson(action.id)(person)
+            ? [
+                { ...person, also: undefined },
+                ...(person.also ?? []).map((id) => ({
+                  ...id,
+                  level: action.levels[profileKey(id)] ?? person.level,
+                })),
+              ]
+            : person,
+        ),
+      };
   }
 }
 
@@ -125,15 +193,16 @@ function choose(settings: Settings, { opponent, ...choice }: Partial<Settings>):
 
 /**
  * The settings as the app reads them, from `settings` as they are kept, whose
- * `opponent` is the one for nobody in particular, so it is back when no person plays.
+ * `opponent` is the one for nobody in particular, so it is back when no person
+ * plays, and whose `profile` only names the person.
  */
 export function settingsNow(settings: Settings): Settings {
   const { profile, people } = settings;
   const person = profile && people.find(isPerson(profile));
-  return person ? { ...settings, opponent: person.level } : settings;
+  return person ? { ...settings, opponent: person.level, profile: person } : settings;
 }
 
-/** Whether a person is `a`: on the same site, by the same name. */
+/** Whether a person is `a`: named by the same account. */
 export const isPerson = (a: ProfileId) => (b: ProfileId) => profileKey(a) === profileKey(b);
 
 /** Settings as saved: any field may be missing or hold anything. */
@@ -156,6 +225,7 @@ export function settingsFrom(stored: StoredSettings): Settings {
     opponent: savedOpponent(stored.opponent) ?? DEFAULT_SETTINGS.opponent,
     profile: profile && people.some(isPerson(profile)) ? profile : undefined,
     people,
+    mine: Array.isArray(stored.mine) ? stored.mine.flatMap((id) => parseProfileId(id) ?? []) : [],
     evaluationEngine:
       oneOf(EVALUATION_ENGINES, stored.evaluationEngine) ?? DEFAULT_SETTINGS.evaluationEngine,
     auto: oneOf(BOOLEANS, stored.auto) ?? DEFAULT_SETTINGS.auto,
@@ -169,7 +239,8 @@ export function settingsFrom(stored: StoredSettings): Settings {
 
 /** The person saved as `stored`, or nobody where it is damaged. */
 function personFrom(stored: unknown): Person[] {
-  const id = parseProfileId(stored);
-  const level = isObject(stored) ? savedOpponent(stored.level) : undefined;
-  return id ? [{ ...id, level: level ?? DEFAULT_SETTINGS.opponent }] : [];
+  const id = parsePersonId(stored);
+  if (!id || !isObject(stored)) return [];
+  const level = savedOpponent(stored.level) ?? DEFAULT_SETTINGS.opponent;
+  return [{ ...id, level, speed: oneOf(PROFILE_SPEEDS, stored.speed) }];
 }

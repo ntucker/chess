@@ -4,11 +4,12 @@
 import type { Color } from '@/game/replay';
 import type { LessonId } from '@/resources/lesson';
 
-import type { LessonStretch } from './guides';
+import { gameGuides, type GameGuides } from './guides';
 import type { Lesson, LessonMove, Uci, VariationId } from './lesson';
 import { keyAfter, SAMPLE, uciLine } from './lesson.fixture';
-import { guidesOf, type LessonIndex, lessonIndex } from './openings';
+import { guidePath, type LessonIndex, lessonIndex } from './openings';
 import { lineKeys } from './select';
+import type { SharedGuides } from './shared';
 
 /** A lesson of `side` whose guide plays each of `lines` (in SAN) and nothing else, its learner's moves all book. */
 export function guideLesson(id: string, side: Color, ...lines: string[][]): Lesson {
@@ -160,12 +161,20 @@ export const MEETING_LESSONS = {
 /** The index of `MEETING_LESSONS`. */
 export const MEETING_INDEX = lessonIndex(Object.values(MEETING_LESSONS)) as LessonIndex<LessonId>;
 
-/** The guides White's game of `moves` goes through, among `lessons`. */
+/** The guides `side`'s game of `line` goes through in `index`, with `lessons` loaded, and `shared` where given. */
+export const guidesThrough = (
+  index: LessonIndex,
+  side: Color,
+  line: readonly Uci[],
+  lessons: readonly Lesson[],
+  shared?: SharedGuides,
+): GameGuides => gameGuides(index, guidePath(index, side, line), lessons, shared);
+
+/** The guides White's game of `line` goes through, among `lessons`. */
 export const meetingGuides = (
-  moves: readonly Uci[],
+  line: readonly Uci[],
   lessons: Partial<Record<LessonId, Lesson>> = MEETING_LESSONS,
-): LessonStretch[] =>
-  guidesOf(MEETING_INDEX, 'white', moves).map(({ id, ply }) => ({ lesson: lessons[id]!, ply }));
+) => guidesThrough(MEETING_INDEX, 'white', line, Object.values(lessons));
 
 /** A game from the first of `MEETING_LESSONS` into the other, after its sixth move. */
 export const MEETING_LINE = ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'Ng5', 'd5'];

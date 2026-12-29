@@ -3,7 +3,8 @@
  * heading, and where each row leads. The lesson screen and the review list
  * the guide's moves alike. Example: after 1.e4 c6 in the Caro-Kann the list
  * is "White's likely replies", and 2.Nc3's row leads to "Two Knights". Against
- * a person with games from there it is theirs: "ned_example's likely replies".
+ * a person with games from there, or whose replies are guessed, it is theirs:
+ * "ned_example's likely replies".
  */
 import { type Color, colorName, opposite } from '@/game/replay';
 
@@ -36,29 +37,27 @@ export interface Leads {
 }
 
 /**
- * `lesson`'s words for its list at `view`'s position, which `line` (its
- * moves) reaches, for the `learner`: "Your" means theirs, so a review judged
- * by the other side's lesson names its candidates by colour. `picking`: the
- * moves there pick the opening (`isPicking`).
+ * `lesson`'s words for its list at `view`'s position, for the `learner`: "Your"
+ * means theirs, so a review judged by the other side's lesson names its
+ * candidates by colour. `picking`: the moves there pick the opening
+ * (`PathStep.picking`).
  */
 export function candidateWords<Id extends string>({
   lesson,
   index,
   view,
-  line,
   learner,
   picking,
 }: {
   readonly lesson: Lesson;
   readonly index: LessonIndex<Id>;
   readonly view: LessonView;
-  readonly line: readonly Uci[];
   readonly learner: Color;
   readonly picking: boolean;
 }): CandidateWords<Id> {
   const rivalMoves = !picking ? 'likely replies' : view.ply ? 'next move' : 'first move';
   const openings = (uci: Uci): Id[] =>
-    picking ? lessonsAfter(index, lesson.side, [...line, uci]) : [];
+    picking ? lessonsAfter(index, lesson.side, view.key, uci) : [];
   const within = view.variation.at(-1);
   // While picking, the header names no line, so a caption keeps its groups.
   const shortName = (variation: VariationId) =>
@@ -84,7 +83,7 @@ export function candidateWords<Id extends string>({
     openings,
     inGuide: {
       leadsTo,
-      leadsAlways: (row) => picking || (!!row.theirGames && !isGuideRow(row)),
+      leadsAlways: (row) => picking || (!!(row.theirGames || row.guessed) && !isGuideRow(row)),
     },
     offGuide: { leadsTo: rejoins, leadsAlways: () => true },
   };

@@ -178,7 +178,7 @@ export interface GuidanceInput {
   readonly switches: LessonSwitches;
   /**
    * The line is among the moves the lessons share, where its moves pick the
-   * opening (`isPicking` in ./openings.ts): the start, at least.
+   * opening (`PathStep.picking` in ./openings.ts): the start, at least.
    */
   readonly picking: boolean;
   /** The move the learner's pointer previews (`preview` in ./view.ts). */
@@ -395,9 +395,9 @@ export function withoutAnswersAt(
  * Rows for the moves of `steps` at `key` that `listed` (the guide's
  * candidates, rare ones too, and Stockfish's rows the list shows) lacks, so
  * a move that serves an opportunity is always listed, in `steps`' order.
- * They carry no share of their own: `rowShares` gives a set-up's reply the
- * share its guide counts, and any other row the one asked for live
- * (`useLichessShares`).
+ * They carry no share of their own: `rowShares` gives them the one asked for
+ * live (`useLichessShares`), and until then a set-up's reply the one its guide
+ * has, where that compares with the list's others.
  * Example: past the Stafford's guide, a found set-up's entering move that
  * isn't among Stockfish's top three.
  */
@@ -419,9 +419,11 @@ export const showsStockfish = (mode: LessonMode) => mode === 'explore';
 
 /**
  * Whether Stockfish's moves are what there is to follow: past the guide's
- * moves, and past the games of a person played against.
+ * moves, and where nothing tells what a person played against plays: neither
+ * their games nor a guess, or not yet.
  */
-const isPastMoves = ({ place, theirs }: LessonView) => place !== 'inside' && !theirs;
+const isPastMoves = ({ place, theirs, candidates }: LessonView) =>
+  place !== 'inside' && !(theirs && candidates.length);
 
 /** Whether Stockfish's top moves are listed: past the moves to follow (`isPastMoves`), where they show (`showsStockfish`). */
 const listsTopMoves = (view: LessonView, mode: LessonMode) =>
@@ -536,18 +538,18 @@ function rowSearch(
 /**
  * Whether Stockfish's best move `uci` is tagged as the best: past the moves
  * to follow (`isPastMoves`) as soon as it arrives; else, where the candidates
- * are what is highlighted, only when it isn't one of them (rare ones included), and only
+ * are what is highlighted, only when it isn't one of them (rare ones included, `isMarked`), and only
  * once its search is final: in about a quarter of lesson positions an earlier
  * depth names a move outside the guide that the final one doesn't.
  */
 const tagsBest = (view: LessonView, final: boolean | undefined, uci: Uci) =>
-  isPastMoves(view) || (final === true && !isCandidate(view, uci));
+  isPastMoves(view) || (final === true && !isMarked(view, uci));
 
 /**
  * Stockfish's rows the list shows (`EngineView.top`), from its top three, in
  * Explore: past the moves to follow all three, in the
  * candidates' place (`listsTopMoves`); else, on the opponent's turn, its
- * best after the candidates, when the board tags it (`tagsBest`). The
+ * best after the candidates, when the board tags it (`tagsBest`) and no candidate's row is it. The
  * guide's reply often teaches a trick, so the learner can practice both it
  * and the strongest reply. Example: in the Urusov Gambit,
  * after 1.e4 e5 2.Bc4 Nf6 3.d4 exd4 4.Nf3, the guide lists only 4...Nxe4 and
@@ -568,7 +570,8 @@ export function listedEngineMoves(
     !picking &&
     !view.learnerToMove &&
     best !== undefined &&
-    tagsBest(view, final, best.move.uci);
+    tagsBest(view, final, best.move.uci) &&
+    !isCandidate(view, best.move.uci);
   return listsBest ? [best] : NO_ROWS;
 }
 
@@ -591,6 +594,18 @@ export const shownRows = ({
   readonly rareShown: boolean;
 }) => [...candidates, ...(engineBest ? [engineBest] : []), ...stepRows, ...(rareShown ? rare : [])];
 
+/**
+ * Whether the opponent's replies are listed: in Explore, where the moves pick
+ * the opening (a choice, not a quiz), and in Practice while the learner plays them.
+ */
+export const listsReplies = ({
+  mode,
+  picking,
+  switches,
+}: Pick<GuidanceInput, 'mode' | 'picking'> & {
+  readonly switches: Pick<GuidanceInput['switches'], 'auto'>;
+}) => mode === 'explore' || picking || !switches.auto;
+
 export function guidance(input: GuidanceInput): Guidance {
   const {
     view,
@@ -605,8 +620,7 @@ export function guidance(input: GuidanceInput): Guidance {
   } = input;
   const explore = mode === 'explore';
   const movesShown = switches.showMoves || !movesSwitchApplies(mode);
-  // Where the moves pick the opening they are a choice, not a quiz.
-  const choices = explore || picking || (!view.learnerToMove && !switches.auto);
+  const choices = view.learnerToMove ? explore || picking : listsReplies(input);
   // An opportunity row previews only where the opportunity list shows.
   const previewShown = previewedOpportunity(pointerPreview) ? listsOpportunities(mode) : choices;
   const preview = previewShown ? pointerPreview : undefined;
@@ -887,6 +901,14 @@ const punishes = (step: TrapStep) => step.kind === 'answer' && !!step.punishes;
 
 /** Whether `shown` is a marked mistake's trap. */
 const isTrap = ({ idea }: ShownIdea) => idea.type === 'trap';
+
+/**
+ * Whether `uci` is a candidate, which the candidates' own arrows mark: a rare
+ * one too, whose arrow waits, but not a listed one the person played against
+ * never plays, which draws none (`boardShown`).
+ */
+const isMarked = (view: LessonView, uci: Uci) =>
+  view.candidates.some((row) => row.move.uci === uci && (row.rare || !neverPlayed(row)));
 
 const isCandidate = (view: LessonView, uci: Uci | undefined) =>
   view.candidates.some(({ move }) => move.uci === uci);

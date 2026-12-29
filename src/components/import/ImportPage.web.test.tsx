@@ -40,6 +40,7 @@ const PGN = `[White "Lance5500"]
 const MOVES = ['d2d4', 'd7d5', 'c2c4', 'c7c6'];
 const ORIGIN = {
   players: { white: 'Lance5500', black: 'TryingHard87' },
+  ratings: { white: 1612, black: 1580 },
   from: 'https://lichess.org/q7ZvsdUF',
   result: '0-1',
 } as const;
@@ -201,6 +202,26 @@ describe('Importer', () => {
     expect(byLabel(host, 'chess.com')).not.toBeNull();
     expect(byLabel(host, 'Review TryingHard87 – ana as White')).not.toBeNull();
     unmount();
+  });
+
+  it('leads to what to look out for, in the games of the name typed', async () => {
+    const press = (host: HTMLElement) =>
+      act(() =>
+        Array.from(host.querySelectorAll<HTMLElement>('button, [role="button"]'))
+          .find((button) => button.textContent!.includes('What to look out for'))!
+          .click(),
+      );
+    const typed = await render('TryingHard87');
+    press(typed.host);
+    expect(mockFollow).toHaveBeenLastCalledWith({
+      pathname: '/look-out',
+      params: { name: 'TryingHard87' },
+    });
+    typed.unmount();
+    const empty = await render('');
+    press(empty.host);
+    expect(mockFollow).toHaveBeenLastCalledWith({ pathname: '/look-out', params: {} });
+    empty.unmount();
   });
 
   it("finds a chess.com link's game in the archive of the player named, as their side", async () => {

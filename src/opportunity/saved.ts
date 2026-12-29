@@ -12,10 +12,10 @@ import { Chess } from 'chessops/chess';
 import { INITIAL_FEN } from 'chessops/fen';
 
 import { isObject, parseStoredObject } from '@/context/storage';
-import { type Color, lastStep, playMove } from '@/game/replay';
+import { lastStep, playMove } from '@/game/replay';
 import { cached, latest } from '@/lesson/cache';
 import { findPlays, thousandths, writeFinds } from '@/lesson/finds';
-import type { LessonStretch } from '@/lesson/guides';
+import type { GameGuides } from '@/lesson/guides';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import {
   type GuideLine,
@@ -27,11 +27,11 @@ import {
   outlineOf,
   walkedLines,
 } from '@/lesson/opportunityGuide';
-import { type LessonIndex, openingsLesson, withOpenings } from '@/lesson/openings';
 import { guideMove } from '@/lesson/select';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { isMaiaRating } from '@/maia/ratings';
-import { parseProfileId, profileKey } from '@/profile/profile';
+import { accountsOf, choiceKey, gameNoun, isPersonChoice } from '@/profile/person';
+import { listed } from '@/words';
 
 import { findScore, rankBy } from './finder';
 import { LIMITS } from './limits';
@@ -62,7 +62,30 @@ export interface SavedSetup {
   readonly lines: GuideLines;
   /** Whether a measure walked `lines` (`withMeasure`). */
   readonly measured: boolean;
+  /** The `MEASURE_REVISION` that measured it: none before there were any. */
+  readonly revision?: number;
 }
+
+/**
+ * Raised when a measure starts to answer differently, so that older ones are
+ * done again (`needsMeasure`). 1: a line ends where it comes back to a
+ * position it went through, so a repeated check counts once.
+ */
+export const MEASURE_REVISION = 1;
+
+/**
+ * Whether `setup` is to be measured when opened: it never was, or its measure
+ * is outdated, of an older revision. One with no mistake on its lines has
+ * nothing to trap with by any revision. An outdated measure stays in use until
+ * a new one is whole: a set-up saved against a person removed since can't be
+ * measured any more.
+ */
+export const needsMeasure = ({
+  measured,
+  revision = 0,
+  lines,
+}: Pick<SavedSetup, 'measured' | 'revision' | 'lines'>) =>
+  !measured || (revision < MEASURE_REVISION && holdsMistake(lines));
 
 /** Every lesson's saved set-ups, by lesson id. */
 export type SavedSetups = Readonly<Record<string, readonly SavedSetup[]>>;
@@ -149,11 +172,20 @@ export function withMeasure(
     whole,
   }: { readonly setup?: Setup; readonly walked?: WalkedLines; readonly whole: boolean },
 ): SavedSetup {
-  if (seed.measured) return seed;
+  // An outdated one keeps its old lines until the new ones are whole.
+  if (!needsMeasure(seed) || (seed.measured && !whole)) return seed;
   const lines = walked ? walkedLines(walked.lines, walked.defence) : [];
   if (whole) {
     const { trapped, trappedOnce, gain } = setup ?? { trapped: 0, trappedOnce: undefined, gain: 0 };
-    return rounded({ ...seed, trapped, trappedOnce, gain, lines, measured: true });
+    return rounded({
+      ...seed,
+      trapped,
+      trappedOnce,
+      gain,
+      lines,
+      measured: true,
+      revision: MEASURE_REVISION,
+    });
   }
   // Lines with no mistake yet (only the best defence searched) keep the seed's, so the guide
   // keeps its cause and a save keeps the mistake `parseSavedSetups` asks of it.
@@ -188,8 +220,9 @@ export const withoutSaved = (saved: SavedSetups, lesson: string, key: PositionKe
 
 /**
  * `saved` with `measured` in place of the lesson `lesson`'s set-up of the
- * same key and source while that one is still unmeasured: a measure never
- * brings back a set-up forgotten meanwhile, nor replaces another source's.
+ * same key and source while that one still needs it (`needsMeasure`): a
+ * measure never brings back a set-up forgotten meanwhile, nor replaces
+ * another source's.
  */
 export function withMeasured(
   saved: SavedSetups,
@@ -199,7 +232,7 @@ export function withMeasured(
   const key = savedKey(measured);
   const replaces = (setup: SavedSetup) =>
     savedKey(setup) === key &&
-    !setup.measured &&
+    needsMeasure(setup) &&
     sourceId(setup.source) === sourceId(measured.source);
   if (!saved[lesson]?.some(replaces)) return saved;
   return withLesson(saved, lesson, (setups) =>
@@ -221,7 +254,12 @@ function withLesson(
 const without = (setups: readonly SavedSetup[], key: PositionKey) =>
   setups.filter((setup) => savedKey(setup) !== key);
 
-/** The shape `savedSetupsText` writes; version 1 held single mistakes (`readVersion1`). */
+/**
+ * What `savedSetupsText` writes; version 1 held single mistakes
+ * (`readVersion1`). Raise it only where an older version can't read the text:
+ * a tab still on that one takes it for no saves, and its next save replaces
+ * them all.
+ */
 const VERSION = 2;
 
 /** `saved` as the text the device keeps. */
@@ -283,7 +321,8 @@ function onePerSetup(setups: readonly SavedSetup[]): SavedSetup[] {
 /** `value` as a saved set-up, in a list for `flatMap`: empty where it isn't one. */
 function readSetup(value: unknown): SavedSetup[] {
   if (!isObject(value)) return [];
-  const { line, source, reach, reachOnce, trapped, trappedOnce, gain, lines, measured } = value;
+  const { line, source, reach, reachOnce, trapped, trappedOnce, gain, lines, measured, revision } =
+    value;
   if (
     !isMoves(line) ||
     !line.length ||
@@ -293,7 +332,8 @@ function readSetup(value: unknown): SavedSetup[] {
     !isNumber(trapped) ||
     !isMark(trappedOnce) ||
     !isNumber(gain) ||
-    typeof measured !== 'boolean'
+    typeof measured !== 'boolean' ||
+    !isOptionalNumber(revision)
   )
     return [];
   const pos = START.clone();
@@ -314,6 +354,7 @@ function readSetup(value: unknown): SavedSetup[] {
       gain,
       lines: read,
       measured,
+      revision,
     },
   ];
 }
@@ -426,7 +467,7 @@ function isSource(value: unknown): value is ReplySource {
   if (!isObject(value)) return false;
   if (value.from === 'lichess') return (RATING_BANDS as readonly unknown[]).includes(value.band);
   if (!isMaiaRating(value.rating)) return false;
-  return value.from === 'maia' || (value.from === 'person' && parseProfileId(value) !== undefined);
+  return value.from === 'maia' || (value.from === 'person' && isPersonChoice(value));
 }
 
 /**
@@ -526,7 +567,7 @@ export function sourceId(source: ReplySource) {
     case 'maia':
       return `maia ${source.rating}`;
     case 'person':
-      return `person ${profileKey(source)} ${source.rating}`;
+      return `person ${choiceKey(source)} ${source.rating}`;
   }
 }
 
@@ -535,8 +576,13 @@ export function sourceShares(source: ReplySource) {
   if (source.from === 'lichess') {
     return `Counted: how often lichess players rated ${bandRatings(source.band)} play each move, from lichess's opening explorer with your account.`;
   }
-  if (source.from === 'person')
-    return `Counted: how often ${source.name} played each move, in their own games on ${source.site}.`;
+  if (source.from === 'person') {
+    // Each account by its name, since two saves may differ in only one of theirs.
+    const places = source.also?.length
+      ? accountsOf(source).map(({ site, name }) => `${site} (${name})`)
+      : [source.site];
+    return `Counted: how often ${source.name} played each move, in their own ${gameNoun(source)}s on ${listed(places)}.`;
+  }
   return `Estimates: how often players rated about ${source.rating} play each move is Maia ${source.rating}'s guess, not counted games.`;
 }
 
@@ -545,40 +591,25 @@ const sourceOrder = (source: ReplySource) =>
   SOURCES.indexOf(source.from) * 10_000 + (source.from === 'lichess' ? source.band : source.rating);
 const SOURCES: readonly ReplySource['from'][] = ['person', 'lichess', 'maia'];
 
-/** What `playedGuides` makes of each lesson: marked by the learner's set-ups, then with the openings it is picked among. */
+/** Each lesson with the learner's saved set-ups marked in it (`playedGuides`). */
 const marked = new WeakMap<Lesson, { input: readonly SavedSetup[]; value: Lesson }>();
-const picked = new WeakMap<Lesson, { input: LessonIndex; value: Lesson }>();
-
-/** A guide a game goes through, its `lesson` as its screen plays it (`playedGuides`). */
-export interface PlayedStretch extends LessonStretch {
-  /** The lesson as its file has it, or the openings before one is picked. */
-  readonly shipped: Lesson;
-}
 
 /**
- * The guides a game of `side`'s is in from its start, each as its screen
- * plays it: with the mistakes the learner's saved set-ups measured
- * (`withSavedSetups`), and where the game is in it from the start, with the
- * first moves of the openings it is picked among (`withOpenings`). One the
- * game gets to later keeps its own counts there, which say what is played
- * most. The openings (`openingsLesson`) come first where the game starts in
- * none of `guides`. The lesson screen and the review list its moves alike. A
- * lesson is the same object while what the learner saved in it and `index`
- * stay, since what is worked out of a lesson is kept by lesson.
+ * `guides` as the board plays them: each lesson with the mistakes the learner's
+ * saved set-ups measured (`withSavedSetups`). The lesson screen and the review
+ * list its moves alike. A lesson is the same object while what the learner saved
+ * in it stays, since what is worked out of a lesson is kept by lesson.
  */
 export const playedGuides = (
-  guides: readonly LessonStretch[],
+  guides: GameGuides,
   savedIn: (id: string) => readonly SavedSetup[],
-  index: LessonIndex,
-  side: Color,
-): readonly PlayedStretch[] => {
-  const played = guides.map(({ lesson: shipped, ply }) => {
-    const saved = savedIn(shipped.id);
-    const own = latest(marked, shipped, saved, () => withSavedSetups(shipped, saved));
-    const lesson = ply > 0 ? own : latest(picked, own, index, () => withOpenings(own, index));
-    return { lesson, shipped, ply };
-  });
-  if (guides[0]?.ply === 0) return played;
-  const openings = openingsLesson(index, side);
-  return [{ lesson: openings, shipped: openings, ply: 0 }, ...played];
-};
+): GameGuides => ({
+  ...guides,
+  lessons: Object.fromEntries(
+    Object.values(guides.lessons).flatMap((lesson) => {
+      if (!lesson) return [];
+      const saved = savedIn(lesson.id);
+      return [[lesson.id, latest(marked, lesson, saved, () => withSavedSetups(lesson, saved))]];
+    }),
+  ),
+});

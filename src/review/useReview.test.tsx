@@ -3,19 +3,22 @@ import { Controller, DataProvider, getDefaultManagers, useController } from '@da
 import { act, useMemo } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
+import INDEX_FILE from '@/assets/lessons/index.json';
 import { InFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
+import { type GameGuides, guideAlone } from '@/lesson/guides';
 import type { Lesson, PositionKey } from '@/lesson/lesson';
 import {
   ADVANCE,
   readShippedLesson,
   SAMPLE,
-  throughout,
   uci,
   uciLine,
   WITH_RARE,
 } from '@/lesson/lesson.fixture';
+import type { LessonIndex } from '@/lesson/openings';
 import { lineKeys } from '@/lesson/select';
+import { guidesThrough } from '@/lesson/openings.fixture';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import type { SavedSetup } from '@/opportunity/saved';
 import { AnalysisManager, movesSearch } from '@/resources/analysis';
@@ -23,6 +26,7 @@ import { getLessons, type LessonId } from '@/resources/lesson';
 import { addMark } from '@/resources/progress';
 import { saveSetup } from '@/resources/savedSetups';
 import { giveUp, storeAnalysis } from '@/resources/analysis.fixture';
+import { type PlayedPerson, playedPerson } from '@/profile/person';
 import { game, profileOf } from '@/profile/profile.fixture';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { searched, searchedAs } from '@/stockfish/engine.fixture';
@@ -32,11 +36,18 @@ import { type Review, useReview } from './useReview';
 
 // Every position the review has Stockfish search, by the moves before it; none answers.
 jest.mock('@/stockfish/engine', () => jest.requireActual('@/stockfish/engine.fixture'));
-jest.mock('@/maia/engine', () => ({ maiaEvaluation: jest.fn() }));
+const mockShares = jest.fn(async (..._args: unknown[]) => ({}));
+jest.mock('@/maia/engine', () => ({
+  maiaEvaluation: jest.fn(),
+  maiaExpects: async (rating: number, line: readonly string[]) => ({
+    shares: await mockShares(rating, line),
+    fingerprint: new Float32Array(64),
+  }),
+}));
 jest.mock('@/engine/demand', () => ({ useNeedsStockfish: () => {} }));
 /** The person chosen in the settings, with their games. */
-let mockProfile: ReturnType<typeof profileOf> | undefined;
-jest.mock('@/resources/profiles', () => ({ useProfile: (id?: object) => id && mockProfile }));
+let mockProfile: PlayedPerson | undefined;
+jest.mock('@/resources/profiles', () => ({ usePlayedPerson: (id?: object) => id && mockProfile }));
 jest.mock('@/settings/SettingsProvider', () => {
   const actual = jest.requireActual<typeof import('@/settings/SettingsProvider')>(
     '@/settings/SettingsProvider',
@@ -57,18 +68,26 @@ const managers = () => [new AnalysisManager(), ...getDefaultManagers()];
 function Reviewed({
   lesson,
   guessed = false,
+  through,
   ...props
 }: {
   readonly moves: string[];
   readonly lesson?: Lesson;
   /** The address names no lesson. */
   readonly guessed?: boolean;
+  /** The guides the game goes through, where not all in `lesson`. */
+  readonly through?: GameGuides;
   readonly opensAt?: number;
   readonly practice?: boolean;
   readonly learner?: 'white' | 'black';
 }) {
   controllers.push(useController());
-  const guides = useMemo(() => throughout(lesson), [lesson]);
+  const guides = useMemo(
+    () =>
+      through ??
+      (lesson ? guideAlone(lesson, props.moves) : guidesThrough({}, 'black', props.moves, [])),
+    [through, lesson, props.moves],
+  );
   const named = guessed ? undefined : (lesson?.id as LessonId | undefined);
   reviews.push(useReview({ practice: true, learner: 'black', guides, named, ...props }));
   return null;
@@ -128,6 +147,22 @@ afterEach(async () => {
 });
 
 describe('useReview', () => {
+  it("lists another guide's book move as one, by either order to the position", async () => {
+    const lessons = ['open-game', 'lucchini'].map(readShippedLesson);
+    for (const sans of [
+      ['e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6', 'd3', 'f5'],
+      ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3', 'f5'],
+    ]) {
+      const moves = uciLine(...sans);
+      const through = guidesThrough(INDEX_FILE as LessonIndex<string>, 'black', moves, lessons);
+      await render(true, moves, { through, opensAt: moves.length, practice: false });
+      const { played, candidates, book } = reviews.at(-1)!.guideList!.list;
+      expect(played).toBe('f7f5');
+      expect(candidates.map(({ move }) => move.uci)).toContain('f7f5');
+      expect(book.get('f7f5')).toBe('book');
+    }
+  });
+
   it('asks for one position at a time, moving on as each sketch lands', async () => {
     await render();
     expect(searched).toEqual(['']);
@@ -378,7 +413,9 @@ describe('useReview', () => {
       await controllers[0].fetch(saveSetup, { lesson: 'stafford', setup });
     });
     const { list } = reviews.at(-1)!.guideList!;
-    expect(list.steps?.get(moves[6])).toMatchObject({ share: 0.05, sharedBy: setup.source });
+    expect(list.steps?.get(moves[6])).toMatchObject({
+      among: [{ share: 0.05, sharedBy: setup.source }],
+    });
     expect([...list.opportunities]).toEqual([moves[6]]);
   });
 
@@ -515,16 +552,27 @@ describe('useReview', () => {
   it("counts the chosen person's games for the replies to the learner's lesson, not to the other side's", async () => {
     const lesson = readShippedLesson('stafford');
     const moves = uciLine(...BC5, 'Be2');
-    mockProfile = profileOf(game('white', ...BC5, 'Be2'));
+    const blitz = game('white', ...BC5, 'Be2');
+    mockProfile = playedPerson(profileOf({ ...blitz, speed: 'rapid' }, blitz, blitz), 'rapid');
     const listed = async (learner: 'white' | 'black') => {
       await render(true, moves, { lesson, opensAt: moves.length, learner, practice: false });
-      const { owner, person } = reviews.at(-1)!.guideList!.list;
-      return { owner, person };
+      const { owner, person, theirs } = reviews.at(-1)!.guideList!.list;
+      return { owner, person: person && [person.name, person.speed], theirs };
     };
-    // `person`: whose games the traps' chances count.
-    expect(await listed('black')).toEqual({ owner: 'Ned', person: 'Ned' });
+    // `person`: whose games the traps' chances count, only those at the format chosen.
+    expect(await listed('black')).toEqual({
+      owner: 'Ned',
+      person: ['Ned', 'rapid'],
+      theirs: expect.objectContaining({ games: 1 }),
+    });
+    // Players at their level, beside them: Maia's estimate, signed out.
+    expect(mockShares.mock.lastCall).toEqual([expect.any(Number), moves.slice(0, -1)]);
     // Judged by Black's lesson, White's moves are the learner's own.
-    expect(await listed('white')).toEqual({ owner: 'White', person: undefined });
+    expect(await listed('white')).toEqual({
+      owner: 'White',
+      person: undefined,
+      theirs: undefined,
+    });
   });
 
   it("tries a move other than the game's at the position before a moment still hidden", async () => {
@@ -637,9 +685,11 @@ describe('useReview', () => {
       practice: false,
       learner: 'white',
     });
-    await act(async () => void controllers.at(-1)!.setResponse(getLessons, ids, lessons));
     await act(async () => reviews.at(-1)!.instead('b8c6'));
     await act(async () => reviews.at(-1)!.drag.drop('f3', 'g5'));
+    // Until its lesson loads, no guide's list stands in for it.
+    expect(reviews.at(-1)!.guideList).toBeUndefined();
+    await act(async () => void controllers.at(-1)!.setResponse(getLessons, ids, lessons));
     const { candidates, played } = reviews.at(-1)!.guideList!.list;
     expect(played).toBe('f3g5');
     expect(candidates.find(({ move }) => move.uci === played)?.move.book).toBeTruthy();

@@ -14,16 +14,19 @@ import type { StillGame } from '@/components/StillBoard';
 import { usePages } from '@/components/usePages';
 import { NewVersionError } from '@/files/newVersion';
 import { type Color, colorName, fenAfter, opposite } from '@/game/replay';
-import type { GameLinkTarget, PgnResult, Players } from '@/game/origin';
+import { gameLink, type GameOrigin } from '@/game/origin';
 import type { LessonMode } from '@/lesson/guidance';
+import { homeLesson } from '@/lesson/guides';
 import type { Uci } from '@/lesson/lesson';
-import { type GuideStretch, lessonHref } from '@/lesson/openings';
+import { type GuidePath, latestOpening, lessonHref } from '@/lesson/openings';
+import { playerOf } from '@/profile/profile';
 import { isLessonId, LessonIndexContext, type LessonId, useLoadedGuides } from '@/resources/lesson';
 import {
   addressMoves,
-  addressOrigin,
   addressPly,
   addressMode,
+  exploreHref,
+  readOrigin,
   type ReviewAddress,
   reviewHref,
 } from '@/review/address';
@@ -32,7 +35,9 @@ import { REVIEW_ENGINE, useReview } from '@/review/useReview';
 import { useFontScale, useLayout } from '@/theme/Narrow';
 
 import { accuracyNamed, AccuracyMark } from './Accuracy';
+import { Explore } from './Explore';
 import { PhoneReview } from './PhoneReview';
+import { PlayOn } from './PlayOn';
 import { ReviewActionBar } from './ReviewActions';
 import { ReviewPanel } from './ReviewPanel';
 import { sideNames } from './reviewView';
@@ -78,8 +83,8 @@ function AddressedReview(address: ReviewAddress) {
   }
   const played = addressMoves(moves);
   if (!played.length) return <ReviewMissing message={NO_GAME} lesson={lesson} />;
-  const guides = judgingGuides(index, side, lesson, played);
-  const guide = guides.at(-1)?.id;
+  const path = judgingGuides(index, side, lesson, played);
+  const guide = latestOpening(path);
   return (
     <AsyncBoundary
       // A review opens at the start (`startReview`).
@@ -92,10 +97,10 @@ function AddressedReview(address: ReviewAddress) {
         moves={played}
         learner={side}
         lesson={lesson}
-        guides={guides}
+        path={path}
         opensAt={addressPly(ply)}
         mode={addressMode(address)}
-        {...addressOrigin(address)}
+        origin={readOrigin(address)}
       />
     </AsyncBoundary>
   );
@@ -107,38 +112,35 @@ function ReviewScreen({
   moves,
   learner,
   lesson,
-  guides,
+  path,
   opensAt,
   mode,
-  players,
-  link,
-  ended,
+  origin = {},
 }: {
   readonly moves: readonly Uci[];
   readonly learner: Color;
   readonly lesson?: LessonId;
   /** The guides the review judges by (`judgingGuides`). */
-  readonly guides: readonly GuideStretch<LessonId>[];
+  readonly path: GuidePath<LessonId>;
   /** The move the review opens at (`?ply=`, a shared link's); the start without one. */
   readonly opensAt?: number;
   /** The lesson's mode the game was played in (`?mode=`): only Practice's review hides each mistake's answer for a retry. */
   readonly mode?: LessonMode;
-  /** Who played each side, for a game played elsewhere: the name bars and the tally name them. */
-  readonly players: Players;
-  /** The game's own page on lichess or chess.com: the review links to it and keeps it in its Share link. */
-  readonly link?: GameLinkTarget;
-  /** How it ended there, when the board doesn't show it (`summaryHeadline`). */
-  readonly ended?: PgnResult;
+  /**
+   * Where a game played elsewhere came from, which the Share link keeps: the review names its
+   * players, links to its page, and says how it ended when the board doesn't show it.
+   */
+  readonly origin?: GameOrigin;
 }) {
-  const loaded = useLoadedGuides(guides);
+  const guides = useLoadedGuides(path);
   const review = useReview({
     moves,
     learner,
-    guides: loaded,
+    guides,
     named: lesson,
     opensAt,
     practice: mode === 'practice',
-    ended,
+    ended: origin.result,
   });
   const { plies, ply, current, pointed, pointedFrom, moment, side, steps } = review;
   const preview = pointed && pointedFrom ? fenAfter(pointedFrom, pointed) : undefined;
@@ -151,16 +153,16 @@ function ReviewScreen({
   const [room, setRoom] = useState(Infinity);
   const named = accuracyNamed(room, useFontScale());
   const scoresheetShown = page === 'scoresheet';
-  const { place, eyebrow } = reviewNames(loaded.at(-1)?.lesson.title);
-  const share = reviewHref(moves, learner, lesson, {
-    ply,
-    mode,
-    players,
-    from: link?.url,
-    result: ended,
-  });
+  const { place, eyebrow } = reviewNames(homeLesson(guides, moves.length)?.title);
+  const share = reviewHref(moves, learner, lesson, { ply, mode, ...origin });
+  const explore =
+    review.exploreFrom && exploreHref(moves, review.exploreFrom, learner, lesson, origin);
+  const link = gameLink(origin.from);
   const other = opposite(learner);
-  const names = sideNames(learner, players);
+  const names = sideNames(learner, origin.players);
+  const playOn = (
+    <PlayOn review={review} learner={learner} lesson={lesson} opponent={playerOf(origin, other)} />
+  );
   return (
     <Stage
       paged
@@ -228,7 +230,7 @@ function ReviewScreen({
             eyebrow={eyebrow}
             learner={learner}
             review={review}
-            lesson={lesson}
+            playOn={playOn}
             page={page}
             onPage={show}
             share={share}
@@ -240,14 +242,15 @@ function ReviewScreen({
             eyebrow={eyebrow}
             learner={learner}
             review={review}
-            lesson={lesson}
+            playOn={playOn}
             share={share}
             names={names}
             link={link}
           />
         )
       }
-      programFoot={<ReviewActionBar {...review} />}
+      programHead={<Explore href={explore} size="sm" />}
+      programFoot={<ReviewActionBar {...review} explore={explore} />}
     />
   );
 }

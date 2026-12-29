@@ -7,6 +7,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { OpponentPicker } from '@/components/OpponentPicker';
+import { SETTLE_MS } from '@/components/sites/NameInput';
+import { parseHabits } from '@/profile/habits';
 import { parseProfile, profileText } from '@/profile/profile';
 import { ProfilesSync } from '@/resources/profiles';
 import { SettingsProvider } from '@/settings/SettingsProvider';
@@ -16,6 +18,10 @@ import { ProfileLoader } from './ProfileLoader';
 
 // Its font loads through Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
+// Its networks are files that only Metro resolves.
+jest.mock('@/maia/engine', () => ({
+  maiaExpects: async () => ({ shares: { e2e4: 1 }, fingerprint: new Float32Array(64).fill(1) }),
+}));
 // The search offers signing in to lichess, whose request needs the browser's crypto (Followed.web.test.tsx).
 jest.mock('expo-auth-session', () => ({
   ResponseType: { Code: 'code' },
@@ -24,12 +30,12 @@ jest.mock('expo-auth-session', () => ({
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** Ned's games on lichess, newest first: `count`, a second apart, alternately as White and Black. */
-const pgns = (count: number) =>
+/** Ned's games, newest first: `count`, a second apart, alternately as White and Black, rated 1437 at 3+2 unless said. */
+const pgns = (count: number, pace = '180+2', rating = 1437) =>
   Array.from({ length: count }, (_, n) => {
     const time = new Date((1700000000 - n) * 1000).toISOString();
     const [mine, other] = n % 2 ? ['Black', 'White'] : ['White', 'Black'];
-    return `[Event "Rated"]\n[${mine} "Ned"]\n[${other} "Anna"]\n[${mine}Elo "1437"]\n[UTCDate "${time.slice(0, 10).replaceAll('-', '.')}"]\n[UTCTime "${time.slice(11, 19)}"]\n[TimeControl "180+2"]\n\n1. e4 e5 *\n\n`;
+    return `[Event "Rated"]\n[${mine} "Ned"]\n[${other} "Anna"]\n[${mine}Elo "${rating}"]\n[UTCDate "${time.slice(0, 10).replaceAll('-', '.')}"]\n[UTCTime "${time.slice(11, 19)}"]\n[TimeControl "${pace}"]\n\n1. e4 e5 *\n\n`;
   });
 
 /** What fetching gives; jsdom has no Response of its own. */
@@ -43,6 +49,10 @@ let host: HTMLElement;
 /** What each page of games asked of lichess answers, in order: the next, until released, waits. */
 let pages: (() => Response | Promise<Response>)[] = [];
 
+/** The games of the only month of chess.com's Ned, whom it has only in a test that sets them. */
+let chesscom: string[] | undefined;
+const MONTH = 'https://api.chess.com/pub/player/ned/games/2023/11';
+
 const realFetch = globalThis.fetch;
 beforeEach(async () => {
   jest.useFakeTimers();
@@ -50,9 +60,16 @@ beforeEach(async () => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
   localStorage.clear();
   pages = [];
+  chesscom = undefined;
   globalThis.fetch = async (address: RequestInfo | URL) => {
     const url = new URL(String(address));
-    if (url.host !== 'lichess.org') return answered('', 404);
+    if (url.host !== 'lichess.org') {
+      if (!chesscom) return answered('', 404);
+      const games = chesscom.map((pgn) => ({ pgn })).reverse();
+      return answered(
+        JSON.stringify(url.href.endsWith('/archives') ? { archives: [MONTH] } : { games }),
+      );
+    }
     // Import's list, which the search reads.
     if (!url.searchParams.has('perfType')) return answered(pgns(20).join(''));
     return pages.shift()!();
@@ -83,26 +100,35 @@ afterEach(async () => {
 
 const popover = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const named = (name: string | RegExp) =>
-  [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role="radio"]')].find(
-    (control) => {
-      const label = control.getAttribute('aria-label') ?? control.textContent!;
-      return typeof name === 'string' ? label === name : name.test(label);
-    },
-  );
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      'button, [role="button"], [role="radio"], [role="option"]',
+    ),
+  ].find((control) => {
+    const label = control.getAttribute('aria-label') ?? control.textContent!;
+    return typeof name === 'string' ? label === name : name.test(label);
+  });
 const press = (name: string | RegExp) => act(async () => named(name)!.click());
 const pass = (ms: number) => act(async () => jest.advanceTimersByTimeAsync(ms));
 const settings = () => JSON.parse(localStorage.getItem('settings') ?? '{}');
-const saved = () => parseProfile(localStorage.getItem('profile/lichess/ned') ?? '');
+const saved = (site = 'lichess') => parseProfile(localStorage.getItem(`profile/${site}/ned`) ?? '');
+
+/** Has another tab save `text` as Ned's games on `site`. */
+async function savedElsewhere(text: string, site = 'lichess') {
+  const key = `profile/${site}/ned`;
+  localStorage.setItem(key, text);
+  await act(async () => window.dispatchEvent(new StorageEvent('storage', { key, newValue: text })));
+}
 
 /** Types a name into the search and waits for the sites. */
-async function search(name: string) {
+async function search(name: string, wait = 1000) {
   await press('Add a player');
   const box = document.querySelector<HTMLInputElement>('input')!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, name);
     box.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  await pass(1000);
+  await pass(wait);
 }
 /** Opens the opponent's popover and picks Ned from lichess. */
 async function pickNed() {
@@ -123,8 +149,8 @@ describe('ProfileChoice', () => {
     await pass(100);
     // Both pages, whose edge repeats a game.
     expect(popover()!.textContent).toContain('1437 · 130 games');
-    expect(popover()!.textContent).toContain('65 as White and 65 as Black');
-    expect(popover()!.textContent).toContain('Where they have no game');
+    expect(popover()!.textContent).toContain('65 as White and 65 as Black: 130 blitz.');
+    expect(popover()!.textContent).toContain("Where their games don't say");
     expect(saved()!.games).toHaveLength(130);
     expect(named('Load older games')!.getAttribute('aria-disabled')).toBe('true');
 
@@ -133,6 +159,33 @@ describe('ProfileChoice', () => {
     expect(popover()!.textContent).toContain('Opponent strength');
     await press('Ned');
     expect(settings().profile).toEqual({ site: 'lichess', name: 'Ned' });
+  });
+
+  it('counts the games at one pace alone, until all count again', async () => {
+    const older = pgns(5, '600+0', 1520).slice(2);
+    pages = [() => answered([...pgns(2), ...older].join(''))];
+    await pickNed();
+    expect(popover()!.textContent).toContain('1437 · 5 games');
+    await press('Time format: all');
+    expect(named('All formats, 5 games')!.getAttribute('aria-selected')).toBe('true');
+    expect(named('Classical, 0 games')!.getAttribute('aria-disabled')).toBe('true');
+
+    await press('Rapid, 3 games');
+    expect(named('Rapid, 3 games')).toBeUndefined();
+    expect(settings().people[0].speed).toBe('rapid');
+    expect(popover()!.textContent).toContain('1520 · 3 games');
+    expect(popover()!.textContent).toContain(
+      'Their latest rapid rating here is 1520. 2 as White and 1 as Black.',
+    );
+    // Whoever else is played plays by all of theirs.
+    await press('Anyone');
+    expect(named(/^Time format/)).toBeUndefined();
+    await press('Ned');
+
+    await press('Time format: rapid');
+    await press('All formats, 5 games');
+    expect(settings().people[0].speed).toBeUndefined();
+    expect(popover()!.textContent).toContain('1437 · 5 games');
   });
 
   it('keeps a strength of theirs, near their rating until another is set, beside the one for anyone', async () => {
@@ -196,10 +249,7 @@ describe('ProfileChoice', () => {
     await pickNed();
     const ned = saved()!;
     const older = ned.games.map((game) => ({ ...game, at: game.at - 100 }));
-    const text = profileText({ ...ned, games: [...ned.games, ...older] });
-    localStorage.setItem('profile/lichess/ned', text);
-    const event = new StorageEvent('storage', { key: 'profile/lichess/ned' });
-    await act(async () => window.dispatchEvent(event));
+    await savedElsewhere(profileText({ ...ned, games: [...ned.games, ...older] }));
     expect(popover()!.textContent).toContain('10 games');
   });
 
@@ -226,7 +276,7 @@ describe('ProfileChoice', () => {
       pages = [() => new Promise((resolve) => (answer = resolve))];
       await pickNed();
       let done = () => {};
-      void request(`${KEY} change`, () => new Promise<void>((resolve) => (done = resolve)));
+      void request('profile/ change', () => new Promise<void>((resolve) => (done = resolve)));
       await act(async () => answer(answered(pgns(5).join(''))));
       await pass(100);
       expect(saved()!.games).toHaveLength(0);
@@ -247,6 +297,123 @@ describe('ProfileChoice', () => {
       expect(saved()).toMatchObject({ wanted: 1000 });
       expect(saved()!.games).toHaveLength(5);
     });
+
+    it('counts the first page of one account that comes while another joins', async () => {
+      let answer = (_: Response) => {};
+      pages = [() => new Promise((resolve) => (answer = resolve))];
+      chesscom = pgns(8);
+      await pickNed();
+      await press("Add Ned's chess.com account");
+      await pass(1000);
+      let done = () => {};
+      const change = 'profile/ change';
+      void request(change, () => new Promise<void>((resolve) => (done = resolve)));
+      await press('Count as Ned: Ned from chess.com');
+      await act(async () => answer(answered(pgns(5).join(''))));
+      await pass(100);
+      await act(async () => done());
+      await pass(100);
+      expect(popover()!.textContent).toContain('1437 · 5 games');
+      expect(popover()!.textContent).toContain('1437 · 8 games');
+    });
+
+    it('counts the games the other brings one account while another joins', async () => {
+      pages = [() => answered(pgns(5).join(''))];
+      chesscom = pgns(8);
+      await pickNed();
+      await press("Add Ned's chess.com account");
+      await pass(1000);
+      let done = () => {};
+      const change = 'profile/ change';
+      void request(change, () => new Promise<void>((resolve) => (done = resolve)));
+      await press('Count as Ned: Ned from chess.com');
+      await pass(100);
+      const ned = saved()!;
+      const older = ned.games.map((game) => ({ ...game, at: game.at - 100 }));
+      await savedElsewhere(profileText({ ...ned, games: [...ned.games, ...older] }));
+      await act(async () => done());
+      await pass(100);
+      expect(popover()!.textContent).toContain('1437 · 10 games');
+      expect(popover()!.textContent).toContain('1437 · 8 games');
+    });
+  });
+
+  it("counts a person's games on both sites, loading each site's, until split or removed", async () => {
+    pages = [() => answered(pgns(5).join(''))];
+    chesscom = pgns(8, '600');
+    await pickNed();
+    await press("Add Ned's chess.com account");
+    expect(popover()!.textContent).toContain("Ned's chess.com account");
+    // The button pressed is gone, and a phone's keyboard stays away.
+    expect(document.activeElement).toBe(named('Ned'));
+    // The same name first, on the site they have none on yet.
+    expect(document.querySelector('input')!.value).toBe('Ned');
+    await pass(1000);
+    expect(named(/from lichess/)).toBeUndefined();
+    await press('Count as Ned: Ned from chess.com');
+    await pass(100);
+    const lichess = { site: 'lichess', name: 'Ned' };
+    const other = { site: 'chess.com', name: 'Ned' };
+    expect(settings().people).toEqual([{ ...lichess, also: [other], level: 1400 }]);
+    expect(settings().profile).toEqual(lichess);
+    expect(popover()!.textContent).toContain('1437 · 5 games');
+    expect(popover()!.textContent).toContain('1437 · 8 games');
+    expect(popover()!.textContent).toMatch(
+      /Ned on chess\.com\..* 4 as White and 4 as Black: 8 rapid\./,
+    );
+    expect(saved('chess.com')!.games).toHaveLength(8);
+    expect(document.activeElement).toBe(named('Ned'));
+
+    await press("Split Ned's accounts");
+    expect(settings().people).toEqual([
+      { ...lichess, level: 1400 },
+      // Near its own rating, which chess.com counts lower.
+      { ...other, level: 1600 },
+    ]);
+    expect(popover()!.textContent).toContain('1437 · 5 games');
+    expect(popover()!.textContent).not.toContain('8 games');
+
+    await press("Add Ned's chess.com account");
+    await pass(1000);
+    await press('Count as Ned: Ned from chess.com');
+    await pass(100);
+    expect(settings().people).toHaveLength(1);
+    expect(popover()!.textContent).toContain('8 games');
+    await press('Remove Ned');
+    await pass(100);
+    expect(settings().people).toEqual([]);
+    expect([saved(), saved('chess.com')]).toEqual([undefined, undefined]);
+  });
+
+  it('takes in the games on their way as another account joins', async () => {
+    let answer = (_: Response) => {};
+    pages = [() => new Promise((resolve) => (answer = resolve))];
+    chesscom = pgns(8);
+    await pickNed();
+    await press("Add Ned's chess.com account");
+    await pass(1000);
+    await press('Count as Ned: Ned from chess.com');
+    await pass(100);
+    expect(popover()!.textContent).toContain('8 games');
+    await act(async () => answer(answered(pgns(5).join(''))));
+    await pass(100);
+    expect(popover()!.textContent).toContain('1437 · 5 games');
+  });
+
+  it("says why one site's games stopped, and plays from the other's", async () => {
+    pages = [() => answered('', 429)];
+    chesscom = pgns(8);
+    await pickNed();
+    await press("Add Ned's chess.com account");
+    await pass(1000);
+    await press('Count as Ned: Ned from chess.com');
+    await pass(100);
+    expect(popover()!.textContent).toContain('lichess asked to wait a minute.');
+    expect(popover()!.textContent).toContain('8 games');
+    // The site that answers can go on.
+    const theirs = profileText({ ...saved('chess.com')!, complete: false, wanted: 8 });
+    await savedElsewhere(theirs, 'chess.com');
+    expect(named('Load older games')!.getAttribute('aria-disabled')).not.toBe('true');
   });
 
   it('keeps the focus on the choice when what had it goes away', async () => {
@@ -270,12 +437,32 @@ describe('ProfileChoice', () => {
     expect(settings().profile).toBeUndefined();
     expect(named('Ned')).toBeUndefined();
 
-    // Added again, they start over.
+    // Added again, they start over, and say so, though a page answered not a second before.
+    const spinner = () => document.querySelector('[aria-label^="Loading Ned\'s games"]');
+    for (const count of [5, 4]) {
+      pages = [() => new Promise((resolve) => (answer = resolve))];
+      await search('ned', SETTLE_MS);
+      await press('Practise against Ned from lichess');
+      await pass(100);
+      expect(spinner()).not.toBeNull();
+      await act(async () => answer(answered(pgns(count).join(''))));
+      await pass(100);
+      expect(popover()!.textContent).toContain(`${count} games`);
+      expect(spinner()).toBeNull();
+      await press('Remove Ned');
+    }
+  });
+
+  it("has Maia read a person's games, and forgets that with them", async () => {
     pages = [() => answered(pgns(5).join(''))];
-    await search('ned');
-    await press('Practise against Ned from lichess');
+    await pickNed();
+    const readings = () =>
+      parseHabits(localStorage.getItem('remakeable/habits/lichess/ned') ?? '')?.readings;
+    // Before 1.e4, which they play as White, and after it.
+    expect(Object.keys(readings()!)).toHaveLength(2);
+    await press('Remove Ned');
     await pass(100);
-    expect(popover()!.textContent).toContain('5 games');
+    expect(readings()).toBeUndefined();
   });
 
   it('keeps a popover opened by pointing while a name is typed in it', async () => {
