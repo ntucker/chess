@@ -21,6 +21,7 @@ import {
   type GuessedMoves,
   guesses,
   guessRating,
+  habitGames,
   habitRating,
   type Habits,
   habitsOfAll,
@@ -231,7 +232,7 @@ export function useGuesses(
     () => accounts && profile && habitsOfAll(accounts, profile),
     [accounts, profile],
   );
-  const read = habits && profile ? partRead(profile, habits) : 0;
+  const readAll = !!habits && !!profile && partRead(profile, habits) === 1;
   const rating = habits && profile && guessRating(habits, profile, line.length);
   const here = useEstimate(rating, line);
   const fingerprint = here.data?.fingerprint;
@@ -243,11 +244,11 @@ export function useGuesses(
       positionsLike(habits, profile, moverAt(line.length), fingerprint),
     [habits, profile, fingerprint, line.length],
   );
-  // Told apart by their names: an account looked up again brings the same games in a new list.
-  const games = useMemo(() => profile?.games.map(gameKey).join(), [profile?.games]);
+  // By their names, as their list is a new one with each page of older games, and each look for newer ones.
+  const sample = useMemo(() => profile && habitGames(profile.games).map(gameKey).join(), [profile]);
   const first = useFirstWhile(
-    read < 1,
-    [games, rating, line.join(' ')].join(' '),
+    !readAll,
+    [sample, rating, line.join(' ')].join(' '),
     alikeSoFar?.length ? alikeSoFar : undefined,
   );
   const alike = first ?? alikeSoFar;

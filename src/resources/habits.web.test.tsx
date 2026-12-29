@@ -6,7 +6,13 @@ import { createRoot, type Root } from 'react-dom/client';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { parseHabits } from '@/profile/habits';
 import type { PersonGames } from '@/profile/person';
-import { newProfile, type ProfileGames, profileStorageKey, profileText } from '@/profile/profile';
+import {
+  newProfile,
+  type ProfileGame,
+  type ProfileGames,
+  profileStorageKey,
+  profileText,
+} from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
 
 import { forgetHabits, habitGuesses, useGuesses, useHabitsLoading } from './habits';
@@ -243,20 +249,22 @@ it('gives a list guesses once half of their positions are read, then only when a
       await new Promise<void>((resolve) => (nextBatch = resolve));
     return expects(rating, line);
   });
-  const longer = profileOf(
-    ...FIRST.slice(2).flatMap((san) =>
-      ['h3', 'h4', 'Nh3', 'g4', 'b4'].map((second) =>
-        game('black', san, 'b5', second, 'Bb7', 'Na3', 'a6'),
-      ),
+  const once = FIRST.slice(2).flatMap((san) =>
+    ['h3', 'h4', 'Nh3', 'g4', 'b4'].map((second) =>
+      game('black', san, 'b5', second, 'Bb7', 'Na3', 'a6'),
     ),
   );
+  // 200 games, as many as are read.
+  const longer = profileOf(...once, ...once, ...once, ...once);
+  const older = Array<ProfileGame>(50).fill(game('black', 'c3', 'e5'));
+  const withOlder = { ...longer, games: [...longer.games, ...older] };
   await load(longer);
   const at: Record<number, ReturnType<typeof useGuesses>> = {};
   for (const read of [25, 50, 75, 100, 110]) {
     nextBatch();
     await settled();
-    // An account looked up again, with no newer game, brings the same games in a new list.
-    if (read === 100) await show({ ...longer, games: [...longer.games] });
+    // A page of games too old to be read brings those that are in a new list.
+    if (read === 100) await load(withOlder);
     expect(Object.keys(kept()!.readings)).toHaveLength(read);
     at[read] = listed.at(-1);
   }
@@ -269,7 +277,7 @@ it('gives a list guesses once half of their positions are read, then only when a
   const last = at[110];
   await act(async () => root.unmount());
   root = createRoot(document.createElement('div'));
-  await load(longer);
+  await load(withOlder);
   expect(listed.at(-1)).toEqual(last);
 });
 

@@ -35,6 +35,9 @@ import { lichessRating, parseProfileId, type ProfileGame, type ProfileId } from 
  */
 const HABIT_GAMES = process.env.EXPO_OS === 'web' ? 200 : 100;
 
+/** Those of a person's `games` that are read for their habits. */
+export const habitGames = (games: readonly ProfileGame[]) => games.slice(0, HABIT_GAMES);
+
 /** How many moves into a game, both sides', a guess is worth its wait: past them hardly any position is like one of theirs. */
 const GUESSED_PLIES = 32;
 
@@ -138,9 +141,9 @@ const UNRATED = 1500;
  * of it, since another level starts all of the reading over.
  */
 export function habitRating({ games }: PersonGames, readAt?: MaiaRating): MaiaRating {
-  const ratings = games
-    .slice(0, HABIT_GAMES)
-    .flatMap(({ site, rating }) => (rating ? lichessRating(site, rating) : []));
+  const ratings = habitGames(games).flatMap(({ site, rating }) =>
+    rating ? lichessRating(site, rating) : [],
+  );
   const rating = ratings.sort((a, b) => a - b).at(ratings.length >> 1);
   const now = nearestMaia(rating ?? UNRATED);
   return readAt !== undefined && Math.abs(readAt - now) <= 100 ? readAt : now;
@@ -174,7 +177,7 @@ export const guessRating = (
 const positionsIn = (games: readonly ProfileGame[]): ReadonlyMap<string, MovedIn> =>
   cached(positions, games, '', () => {
     const found = new Map<string, MovedIn>();
-    for (const { side, moves, movedIn } of games.slice(0, HABIT_GAMES)) {
+    for (const { side, moves, movedIn } of habitGames(games)) {
       for (const [turn, position] of movedIn.entries()) {
         const line = moves.slice(0, 2 * turn + COLORS.indexOf(side));
         if (!found.has(position)) found.set(position, { position, side, line });
