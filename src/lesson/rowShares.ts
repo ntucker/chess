@@ -5,13 +5,14 @@
  * compare and never add up to more than all the games.
  */
 import { chanceText, shareText } from '@/analysis/quality';
-import { sourceId, sourceShares } from '@/opportunity/saved';
+import { sourceShares } from '@/opportunity/saved';
 import type { LiveShares } from '@/opportunity/walk';
 import { type Guess, isTheirOwn } from '@/profile/habits';
 import { plural } from '@/words';
 
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
+import type { SharedReply } from './opportunityGuide';
 import { type Candidate, type LevelShare, liveShare } from './select';
 import { type CountedShare, gameCountText, theirGamesText } from './share';
 import type { TheirGames, TheirGuesses } from './view';
@@ -61,7 +62,7 @@ export function rowShares({
   }
   // The list's candidates, whose shares are of the games at the position.
   const guided = list.candidates.length + (list.rareShown ? list.rare.length : 0);
-  const shares: readonly (SourcedShare | undefined)[] = live
+  const shares: Shares = live
     ? rows.map(({ move }) => liveShare(move.uci, live))
     : guideShares(rows, steps, guided);
   const first = shares.findIndex((shown) => shown !== undefined);
@@ -79,23 +80,31 @@ export function rowShares({
 }
 
 /**
- * The shares the guides count for `rows`: each row's own where they offer a
- * choice (`offersChoice`, of the guide's `guided` rows), else the one a trap's
- * reply has in its guide (`TrapStep`), a lone reply's too. All are from one
- * source, the own shares' if any: a share from another is left out. Example: a
- * saved set-up's reply that Maia estimates, beside moves the lesson counts.
+ * The shares the guides have for `rows`: the rows' own where they offer a
+ * choice (`offersChoice`, of the guide's `guided` rows), or those a trap's
+ * guide has for its replies there (`TrapStep`), whichever `coversMore`.
+ * Never some of each: the two can put the same move at different shares, each
+ * right only beside its own. Example: in the Vienna Gambit after 4...Bb4, the
+ * guide's Ne7 is 13% and the trap's 5%, both of them Maia's estimates.
  */
-function guideShares(
-  rows: readonly Candidate[],
-  steps: ListProps['steps'],
-  guided = 0,
-): readonly (SourcedShare | undefined)[] {
+function guideShares(rows: readonly Candidate[], steps: ListProps['steps'], guided = 0): Shares {
   const own = rows.map(ownShare);
-  const showsOwn = offersChoice(own.filter(Boolean).length, guided);
-  const shares = rows.map((row, n) => (showsOwn ? own[n] : undefined) ?? replyShare(row, steps));
-  const first = (showsOwn ? own : shares).find(Boolean);
-  return shares.map((share) => (share && first && sameSource(share, first) ? share : undefined));
+  const shown = offersChoice(countOf(own), guided) ? own : rows.map(() => undefined);
+  const traps = new Set(
+    [...(steps?.values() ?? [])].flatMap((step) => (step.kind === 'reply' ? [step.among] : [])),
+  );
+  return [...traps]
+    .map((replies) => rows.map((row) => replyShare(row, replies)))
+    .reduce((most, shares) => (coversMore(shares, most) ? shares : most), shown);
 }
+
+/** Whether `shares` give more rows one than `most`, or as many that make up more of the games. */
+function coversMore(shares: Shares, most: Shares) {
+  const more = countOf(shares) - countOf(most);
+  return more > 0 || (more === 0 && totalOf(shares) > totalOf(most));
+}
+const countOf = (shares: Shares) => shares.filter(Boolean).length;
+const totalOf = (shares: Shares) => shares.reduce((sum, shown) => sum + (shown?.share ?? 0), 0);
 
 /** Each of `rows` with the games `theirs` have of its move: all they played are candidates, so any other row has none. */
 function theirShares(
@@ -176,8 +185,9 @@ function comparedText(played: string, atLevel: LevelShare | undefined, rated: st
 /**
  * Whether to ask for live shares for `rows`, the list's: they give every row
  * one, and the guides leave some without (`guideShares`). Example: a guide's
- * lone, uncounted move beside Stockfish's best. Not where a person's games are
- * counted instead (`theirs`).
+ * lone, uncounted move beside Stockfish's best. How many of `rows` are the
+ * guide's doesn't change the answer. Not where a person's games are counted
+ * instead (`theirs`).
  */
 export const asksShares = (
   rows: readonly Candidate[],
@@ -195,17 +205,15 @@ const offersChoice = (shared: number, guided = 0) => shared > 1 || (guided > 1 &
 
 /** A share, and whose replies it counts or estimates where not the lesson's games. */
 type SourcedShare = CountedShare & Pick<Candidate, 'sharedBy'>;
+/** Each listed row's share, where it has one. */
+type Shares = readonly (SourcedShare | undefined)[];
 
 /** The share the guide gives `row`'s move at the position. */
 const ownShare = ({ share, sharedBy }: Candidate): SourcedShare | undefined =>
   share === undefined ? undefined : { share, sharedBy };
 
-/** The share `row`'s move has as a trap's reply, as its guide counts it (`TrapStep`). */
-function replyShare({ move }: Candidate, steps: ListProps['steps']): SourcedShare | undefined {
-  const step = steps?.get(move.uci);
-  return step?.kind === 'reply' && step.share !== undefined ? step : undefined;
+/** The share `row`'s move has among a trap's `replies`. */
+function replyShare({ move }: Candidate, replies: readonly SharedReply[]) {
+  const reply = replies.find((listed) => listed.move.uci === move.uci);
+  return reply?.share === undefined ? undefined : reply;
 }
-
-/** Whether `a` and `b` count or estimate the same players' replies. */
-const sameSource = ({ sharedBy: a }: SourcedShare, { sharedBy: b }: SourcedShare) =>
-  a && b ? sourceId(a) === sourceId(b) : a === b;

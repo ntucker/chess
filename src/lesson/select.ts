@@ -171,6 +171,17 @@ interface PlayedReplies {
   readonly level?: LiveShares;
 }
 
+/**
+ * How often players at the person's level play `row`'s move: as `level` says,
+ * so that every row's comes from one source, else as the guide does. Only
+ * Maia's estimate, all there is while signed out, never replaces a count.
+ */
+function atLevel({ move, share, sharedBy }: Candidate, level: LiveShares | undefined) {
+  const guides = share === undefined ? undefined : { share, sharedBy };
+  const stands = guides && !sharedBy && level?.source.from === 'maia';
+  return stands ? guides : (liveShare(move.uci, level) ?? guides);
+}
+
 /** A move players at the person's level choose at least this often is listed, whoever else plays it. */
 const COMMON_SHARE = 0.1;
 
@@ -190,11 +201,7 @@ function theirsFirst(
     share: games / total,
     sharedBy: undefined,
     theirGames: games,
-    // lichess's answer counts every row, so they compare; Maia's estimate never replaces a count.
-    atLevel:
-      row.share === undefined || level?.source.from === 'lichess'
-        ? liveShare(row.move.uci, level)
-        : { share: row.share, sharedBy: row.sharedBy },
+    atLevel: atLevel(row, level),
   });
   const theirs = played.flatMap(({ uci, games }) => {
     const row = rowOf(pos, uci, rows);

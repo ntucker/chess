@@ -131,6 +131,21 @@ describe('lessonView', () => {
         levels(guided).map(([san, games, share]) => [san, games, share ?? 0.05]),
       );
 
+      // It replaces the guide's own estimates, so every row's come from one source.
+      const thin = withMoves(SAMPLE, keyAfter(...MAIN), (moves) =>
+        moves.map((move) => ({ ...move, games: [], estimate: Array(5).fill(0.3) })),
+      );
+      const estimated = againstPerson(alone, { lesson: thin, opponent: 1500 }, NED, {
+        level: maia,
+      });
+      expect(levels(estimated)).toEqual([
+        ['e5', 2, 0.9],
+        ['Nc3', 1, 0],
+        ['f3', 1, 0.05],
+        ['exd5', 0, 0],
+        ['Nd2', 0, 0],
+      ]);
+
       // lichess's counts replace the guide's, so every row's come from one source.
       const counted: LiveShares = { ...maia, source: { from: 'lichess', band: 1400 } };
       const asked = againstPerson(alone, { lesson: SAMPLE, opponent: 1500 }, NED, {
