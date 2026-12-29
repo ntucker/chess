@@ -117,16 +117,17 @@ const NAME_START = 'trained-';
 
 /**
  * Keeps the network that `train` makes as `plan` says, in the place of any other
- * trained on an account of its own. It goes through only while what it learns
- * from stays as it is: it holds a place on the device from before it trains, and
- * whatever forgets, replaces or removes what it learns from, in any tab, takes
- * that place away; it then rejects, as it does once `signal` is aborted, and
- * leaves nothing. With the place comes its room, for a file as large as `like`,
- * so a device without any says so (`NoRoomError`) before minutes of work, not
- * after. One at a time: the next takes the place.
+ * trained on an account of its own. It goes through only while what it was
+ * planned from stays as it is: it holds a place on the device from before it
+ * trains, and whatever forgets, replaces or removes what is trained on them, or
+ * their games, in any tab, takes that place away. It then rejects, as it does
+ * once `signal` is aborted, and leaves nothing. With the place comes its room,
+ * for a file as large as `like`, so a device without any says so
+ * (`NoRoomError`) before minutes of work, not after. One at a time: the next
+ * takes the place.
  */
 export async function keepTraining(
-  { from, rating, games, accounts }: TrainingPlan,
+  { replaces, rating, games, accounts }: TrainingPlan,
   like: ArrayBuffer,
   train: () => Promise<ArrayBuffer>,
   signal: AbortSignal,
@@ -137,7 +138,7 @@ export async function keepTraining(
   const isThis = isNetwork(trained);
   try {
     await changingProfiles(async () => {
-      const isKept = !from || savedTrained(TRAININGS).some(isNetwork(from));
+      const isKept = !replaces || savedTrained(TRAININGS).some(isNetwork(replaces));
       if (signal.aborted || !isKept || !accounts.every(savedProfile)) {
         throw new Error('Stopped, or gone before it was trained on');
       }

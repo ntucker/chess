@@ -57,7 +57,12 @@ jest.mock('@/files/savedFile', () => ({
 const bytes = (of: string) => Uint8Array.from(of, (letter) => letter.charCodeAt(0)).buffer;
 const text = (file: ArrayBuffer) => String.fromCharCode(...new Uint8Array(file));
 const mockMaia = bytes('Maia');
-jest.mock('@/files/assetBytes', () => ({ assetBytes: async () => mockMaia }));
+jest.mock('@/files/assetBytes', () => ({
+  assetBytes: async () => {
+    await mockReading;
+    return mockMaia;
+  },
+}));
 
 /** No newer build has replaced the page, unless a test says so: finding out needs what jsdom lacks. */
 let mockIsReplaced = false;
@@ -338,13 +343,16 @@ describe('TrainingLine', () => {
     expect(mockFiles.size).toBe(0);
   });
 
-  it("doesn't bring back what another tab forgot as it was about to be tuned further", async () => {
+  it.each([
+    ['tuned further', 62],
+    ['started over', 120],
+  ])("doesn't bring back what another tab forgot as it was about to be %s", async (_, count) => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     keepGames(NED, 60, 1000);
     await show(NED);
     await press('Train on this player');
     await finish('Ned');
-    keepGames(NED, 62, 1002);
+    keepGames(NED, count, 940 + count);
     await reopen(NED);
     let read = () => {};
     mockReading = new Promise((resolve) => (read = resolve));

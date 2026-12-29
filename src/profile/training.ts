@@ -88,6 +88,8 @@ const learnedAccounts = (
 
 /** What to teach a network, and what is known of it once it has learned that. */
 export interface TrainingPlan {
+  /** What there is already, whose place it takes. */
+  readonly replaces: Trained | undefined;
   /** The trained network to go on from; undefined to start from Maia at `rating`. */
   readonly from: Trained | undefined;
   readonly rating: MaiaRating;
@@ -113,6 +115,7 @@ export function planTraining(
   const fresh = trained ? newGames(accounts, trained) : games;
   if (!trained || fresh.length >= Math.min(trained.games, games.length)) {
     return {
+      replaces: trained,
       from: undefined,
       rating,
       tuning: { games: games.map(asLearned), passes: 2, rate: 2e-4 },
@@ -123,6 +126,7 @@ export function planTraining(
   const isNew = new Set(fresh);
   const older = shuffled(games.filter((game) => !isNew.has(game)));
   return {
+    replaces: trained,
     from: trained,
     rating: trained.rating,
     // Gentler and shorter: more would lose what it knows of the older ones.
