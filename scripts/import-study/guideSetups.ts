@@ -224,14 +224,15 @@ function bandTail(lesson: Lesson, band: number) {
   const rows = [...scored(setups, true), ...scored(mistakes, false)].sort(
     (a, b) => b.score - a.score,
   );
-  /** The scores of this row and every row below it. */
-  let fromHere = rows.reduce((sum, { score }) => sum + score, 0);
-  const floor = NEGLIGIBLE_SHARE * fromHere;
+  // From the lowest row up, so the sum of the tail is added and never left by subtracting.
+  const total = rows.reduce((sum, { score }) => sum + score, 0);
+  const floor = NEGLIGIBLE_SHARE * total;
   const tail: PositionKey[] = [];
   const rest: PositionKey[] = [];
-  for (const { key, score, isSetup } of rows) {
+  let fromHere = 0;
+  for (const { key, score, isSetup } of rows.toReversed()) {
+    fromHere += score;
     if (isSetup) (fromHere < floor ? tail : rest).push(key);
-    fromHere -= score;
   }
   return { tail, rest };
 }
@@ -496,7 +497,7 @@ function keptSetup(lesson: Lesson, entered: Node, measured: readonly (Setup | un
 }
 
 /** Whether `lesson` marks a mistake at `key`: a study trap, or a find the opportunities step marked. */
-export const marksMistake = (lesson: Lesson, key: PositionKey) =>
+const marksMistake = (lesson: Lesson, key: PositionKey) =>
   !!lesson.positions[key]?.moves.some(({ mistake }) => mistake);
 
 const NONE: SetupEnds = { won: 0, score: 0, cost: 0 };

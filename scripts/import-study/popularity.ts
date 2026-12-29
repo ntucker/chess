@@ -291,6 +291,28 @@ export function withEstimates(lesson: Lesson, shares: BandShares): Lesson {
   };
 }
 
+/**
+ * `withEstimates` with shares that `shares` answers in time, asked side by
+ * side: for Maia's threads, which wait their turn at the CPU gate.
+ */
+export async function withEstimatesFrom(
+  lesson: Lesson,
+  shares: (line: readonly Uci[], band: number) => Promise<Readonly<Record<Uci, number>>>,
+): Promise<Lesson> {
+  const asked = new Map<string, { line: readonly Uci[]; band: number }>();
+  const id = (line: readonly Uci[], band: number) => [band, ...line].join(' ');
+  withEstimates(lesson, (line, band) => {
+    asked.set(id(line, band), { line, band });
+    return {};
+  });
+  const answers = new Map(
+    await Promise.all(
+      [...asked].map(async ([key, { line, band }]) => [key, await shares(line, band)] as const),
+    ),
+  );
+  return withEstimates(lesson, (line, band) => answers.get(id(line, band))!);
+}
+
 /** What the explorer said about one position: games per move (one count per band, as `moves`), and reaching it. */
 interface Measured {
   readonly moves: readonly (readonly number[])[];
