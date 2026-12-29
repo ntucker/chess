@@ -52,10 +52,10 @@ export interface GameGuides {
   /** The index `path` was found in, which says where a move off it leads. None where the game stays in one guide (`guideAlone`). */
   readonly index?: LessonIndex;
   /**
-   * Whether the learner saved a set-up in guide `id` (`playedGuides`): its line may go on past an
-   * end the table has, so where its lines end waits for its lesson.
+   * Whether a set-up the learner saved in guide `id` carries its line on from `key`
+   * (`playedGuides`), told without its lesson.
    */
-  readonly hasSaved?: (id: string) => boolean;
+  readonly savedGoesOn?: (id: string, key: PositionKey) => boolean;
 }
 
 /** The guides `path` goes through, with the `lessons` and the `shared` file loaded of them. */
@@ -278,18 +278,19 @@ export function endedAt(guides: GameGuides, line: readonly Uci[], ply: number): 
 
 /**
  * Whether a line of the guide `id` ends at `key`, where the table has one of each of `ends`. Its
- * lesson says so itself, as a set-up of the learner's own may end its line there or carry it on: with
- * one saved, none ends until the lesson has loaded.
+ * lesson says so itself, as a set-up of the learner's own may end its line there or carry it on.
+ * Until that has loaded, the set-ups alone tell (`savedGoesOn`), so that a line's end is passed, or
+ * isn't, as the board gets there.
  */
 function endsLineAt(
-  { lessons, hasSaved }: GameGuides,
+  { lessons, savedGoesOn }: GameGuides,
   id: string,
   key: PositionKey,
   ends: readonly string[],
 ): boolean {
   const lesson = lessons[id];
   if (lesson) return linePlace(lesson, key) === 'end';
-  return ends.includes(id) && !hasSaved?.(id);
+  return ends.includes(id) && !savedGoesOn?.(id, key);
 }
 
 /** What the guides recommend where the learner played another move, and the opening the game goes on in. */
@@ -332,10 +333,13 @@ export function leftGuidesAt(
     .filter(({ ucis }) => ucis.length);
   if (!plays.length || plays.some(({ id }) => steps[ply].guides.includes(id))) return undefined;
   // After any reply, listed or not, so that the answer stays the same once the opponent has played one.
-  const toFind = nextPositions(steps[ply].key).flatMap((key) =>
-    guidesAfter(guides, ply, key).map((guide) => nextMoves(guide, key).moves),
+  const played = plays.flatMap(({ ucis }) => ucis);
+  const held = nextPositions(steps[ply].key).some((key) =>
+    guidesAfter(guides, ply, key).some((guide) => {
+      const { moves } = nextMoves(guide, key);
+      return played.some((uci) => moves.has(uci));
+    }),
   );
-  const held = plays.some(({ ucis }) => ucis.some((uci) => toFind.some((next) => next.has(uci))));
   const titles = (alike: typeof plays) => alike.map(({ title }) => title);
   if (held) return { recommended: [{ titles: titles(plays), moves: [] }], goesOnIn: into };
   const recommended = [...groupBy(plays, ({ ucis }) => ucis.join()).values()].map((alike) => ({

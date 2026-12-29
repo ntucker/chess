@@ -602,6 +602,8 @@ const SOURCES: readonly ReplySource['from'][] = ['person', 'lichess', 'maia'];
 interface SavedPlaces {
   readonly moves: ReadonlySet<PositionKey>;
   readonly ends: ReadonlySet<PositionKey>;
+  /** Those they go on from: all of `moves` but where the opponent makes the mistake. */
+  readonly goesOn: ReadonlySet<PositionKey>;
 }
 
 /** Where the marks `withSavedSetups` writes for `saved` go. */
@@ -609,13 +611,17 @@ const savedPlaces = (saved: readonly SavedSetup[]): SavedPlaces =>
   cached(placesFound, saved, '', () => {
     const moves = new Set<PositionKey>();
     const ends = new Set<PositionKey>();
+    const goesOn = new Set<PositionKey>();
     for (const setup of saved)
       for (const { uci, answer } of answeredMistakes(setup)) {
         const keys = lineKeys([...setup.line, uci, answer]);
         ends.add(keys.pop()!);
-        for (const key of keys) moves.add(key);
+        for (const [ply, key] of keys.entries()) {
+          moves.add(key);
+          if (ply !== setup.line.length) goesOn.add(key);
+        }
       }
-    return { moves, ends };
+    return { moves, ends, goesOn };
   });
 const placesFound = new WeakMap<readonly SavedSetup[], Map<string, SavedPlaces>>();
 
@@ -671,6 +677,6 @@ export const playedGuides = (
     ...guides,
     lessons,
     path: throughSaved(guides.path, places),
-    hasSaved: (id) => savedIn(id).length > 0,
+    savedGoesOn: (id, key) => savedPlaces(savedIn(id)).goesOn.has(key),
   };
 };
