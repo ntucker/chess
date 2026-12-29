@@ -48,7 +48,7 @@ export function PlayOn({
   const href = playOnHref(review.playOnFrom, learner, picked);
   const pushOver = onPlainPress(() => push(href));
   const against = opponent
-    ? `${opponent.id.name}, who plays as they do on ${opponent.id.site}`
+    ? `${opponent.id.name} from ${opponent.id.site}, who plays as in their own games`
     : 'the opponent you chose';
   return (
     <Tip

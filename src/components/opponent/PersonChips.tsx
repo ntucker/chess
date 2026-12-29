@@ -29,13 +29,13 @@ export function PersonChips({
 export function PersonChip({
   chosen,
   onPress,
-  site,
+  sites = [],
   children,
 }: {
   readonly chosen: boolean;
   readonly onPress: () => void;
-  /** Where they play, its mark before the name; none for nobody in particular. */
-  readonly site?: GameSite;
+  /** Where they play, each site's mark before the name; none for nobody in particular. */
+  readonly sites?: readonly GameSite[];
   readonly children: string;
 }) {
   const { color } = useTheme().theme.semantic;
@@ -57,7 +57,9 @@ export function PersonChip({
         },
       ]}
     >
-      {site ? <SiteMark site={site} /> : null}
+      {sites.map((site) => (
+        <SiteMark key={site} site={site} />
+      ))}
       <Text role="label" tone={chosen ? 'primary' : 'secondary'} numberOfLines={1}>
         {children}
       </Text>

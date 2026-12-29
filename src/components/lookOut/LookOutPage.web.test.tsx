@@ -3,7 +3,7 @@
 import { DataProvider, getDefaultManagers, useController } from '@data-client/react';
 import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { accountsText, parseAccounts } from '@/accounts/accounts';
@@ -94,6 +94,17 @@ function StopPractising() {
   );
 }
 
+/** The page, and a way to leave it and open it again. */
+function Visits({ name }: { readonly name?: string }) {
+  const [visit, setVisit] = useState(0);
+  return (
+    <>
+      <button onClick={() => setVisit(visit + 1)}>Open the page again</button>
+      <LookOut key={visit} name={name} />
+    </>
+  );
+}
+
 const NED = { username: 'Ned', token: 'secret' };
 
 let root: Root | undefined;
@@ -153,7 +164,7 @@ async function open(
               <SignOut />
               <StopPractising />
               <FindFine />
-              <LookOut name={name} />
+              <Visits name={name} />
             </SettingsProvider>
           </SilkProvider>
         </LessonIndexContext>
@@ -484,6 +495,28 @@ it('leaves the games of someone they also practise against, until that is over t
   await act(async () => button(/^Stop practising/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(keptOf()).toEqual([]);
+});
+
+it('leaves the games of an account of someone they also practise against', async () => {
+  const kim = { site: 'chess.com', name: 'Kim', also: [{ site: 'lichess', name: 'Ned' }] };
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify({ people: [{ ...kim, level: 1500 }] }));
+  await open(JUDGED);
+  await act(async () => button(/^Remove Ned/)!.click());
+  await act(async () => button(/^Sign out/)!.click());
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(host.textContent).not.toContain('2...f6');
+  expect(keptOf()).toEqual(['profile/lichess/ned']);
+});
+
+it("asks for their account's games again the next time the page opens", async () => {
+  await open(JUDGED);
+  await act(async () => button(/^Remove Ned/)!.click());
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(keptOf()).toEqual([]);
+  await act(async () => button(/^Open the page again/)!.click());
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(button(/^Remove Ned/)).toBeDefined();
+  expect(keptOf()).toEqual(['profile/lichess/ned']);
 });
 
 it('takes their games off the device', async () => {

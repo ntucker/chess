@@ -1,14 +1,16 @@
-import { DataProvider, useController } from '@data-client/react';
-import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
+import { DataProvider, getDefaultManagers, useController } from '@data-client/react';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { uciLine } from '@/lesson/lesson.fixture';
 import { parseHabits } from '@/profile/habits';
-import { type ProfileGames, profileStorageKey, profileText } from '@/profile/profile';
+import type { PersonGames } from '@/profile/person';
+import { newProfile, type ProfileGames, profileStorageKey, profileText } from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
 
-import { habitGuesses, useHabitsLoading } from './habits';
+import { forgetHabits, habitGuesses, useHabitsLoading } from './habits';
+import { ProfilesSync } from './profiles';
 
 /**
  * Maia's shares: people seldom play 1...b5 anywhere, and the higher their level the more they play 1...e5. To
@@ -31,7 +33,7 @@ let root: Root;
 const controllers: ReturnType<typeof useController>[] = [];
 const failures: (Error | undefined)[] = [];
 
-function Loader({ profile }: { readonly profile: ProfileGames }) {
+function Loader({ profile }: { readonly profile: PersonGames }) {
   controllers.push(useController());
   failures.push(useHabitsLoading(profile).error);
   return null;
@@ -40,9 +42,15 @@ function Loader({ profile }: { readonly profile: ProfileGames }) {
 /** Shows `profile`'s loading until nothing more of it changes. */
 async function load(profile: ProfileGames) {
   localStorage.setItem(profileStorageKey(profile), profileText(profile));
+  await show(profile);
+}
+
+const managers = () => [new ProfilesSync(), ...getDefaultManagers()];
+
+async function show(profile: PersonGames) {
   await act(async () =>
     root.render(
-      <DataProvider>
+      <DataProvider managers={managers}>
         <Loader profile={profile} />
       </DataProvider>,
     ),
@@ -50,17 +58,24 @@ async function load(profile: ProfileGames) {
   await settled();
 }
 
+/** Starts the next visit, whose store is empty. */
+async function reopen() {
+  await act(async () => root.unmount());
+  root = createRoot(document.createElement('div'));
+}
+
 /** Lets the store take in what is answered. */
 const settled = () => act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
 
 /** What `person` would play after `sans`. */
-async function guess(person: ProfileGames, ...sans: string[]) {
+async function guess(person: PersonGames, ...sans: string[]) {
   const guesses = habitGuesses(controllers.at(-1)!, person)(uciLine(...sans));
   await settled();
   return guesses;
 }
 
-const kept = () => parseHabits(localStorage.getItem('remakeable/habits/lichess/ned') ?? '');
+const kept = (account = 'lichess/ned') =>
+  parseHabits(localStorage.getItem(`remakeable/habits/${account}`) ?? '');
 
 beforeEach(() => {
   localStorage.clear();
@@ -69,7 +84,10 @@ beforeEach(() => {
   failures.length = 0;
   root = createRoot(document.createElement('div'));
 });
-afterEach(async () => act(async () => root.unmount()));
+afterEach(async () => {
+  await act(async () => root.unmount());
+  jest.restoreAllMocks();
+});
 
 /** 1.a3, 1.a4, 1.b3 and so on, each met with 1...b5. */
 const FIRST = ['a3', 'a4', 'b3', 'c3', 'c4', 'd3', 'd4', 'e3', 'e4', 'f3', 'f4', 'g3'];
@@ -85,10 +103,93 @@ it('reads every position they moved in once, batch after batch, and keeps it', a
   expect(mockExpects).toHaveBeenCalledTimes(72);
   expect(Object.keys(kept()!.readings)).toHaveLength(72);
   // The next visit reads nothing again.
-  await act(async () => root.unmount());
-  root = createRoot(document.createElement('div'));
+  await reopen();
   await load(NED);
   expect(mockExpects).toHaveBeenCalledTimes(72);
+});
+
+describe('of a person with two accounts', () => {
+  const OTHER_ID = { site: 'chess.com', name: 'ned_k' } as const;
+  /** Rated as NED is, by what chess.com counts lower: after 1.g4, and after 1.a3, which NED met too. */
+  const OTHER = {
+    ...newProfile(OTHER_ID),
+    games: [game('black', 'g4', 'b5'), game('black', 'a3', 'b5')].map((played) => ({
+      ...played,
+      site: OTHER_ID.site,
+      rating: 1350,
+    })),
+  };
+  const NED_RATED = { ...NED, games: NED.games.map((played) => ({ ...played, rating: 1500 })) };
+  const JOINED = { ...NED_RATED, also: [OTHER_ID], games: [...OTHER.games, ...NED_RATED.games] };
+  const readings = (account: string) => Object.keys(kept(account)?.readings ?? {}).length;
+  beforeEach(() => {
+    for (const account of [NED_RATED, OTHER]) {
+      localStorage.setItem(profileStorageKey(account), profileText(account));
+    }
+  });
+
+  // Also what this visit alone kept, which no cleared storage takes along.
+  afterEach(() => [NED_RATED, OTHER].forEach(forgetHabits));
+
+  it('keeps what it reads with the account whose games it is from', async () => {
+    await show(JOINED);
+    expect(mockExpects).toHaveBeenCalledTimes(73);
+    expect([readings('lichess/ned'), readings('chess.com/ned_k')]).toEqual([72, 2]);
+    expect((await guess(JOINED, 'Nf3'))[0].uci).toBe('b7b5');
+    // Split, neither has anything of the other's, nor anything to read again.
+    mockExpects.mockClear();
+    await show(OTHER);
+    expect(mockExpects).not.toHaveBeenCalled();
+  });
+
+  it('reads no position again where the device has room for one account only', async () => {
+    await show(JOINED);
+    const room = localStorage.getItem('remakeable/habits/lichess/ned')!.length;
+    localStorage.removeItem('remakeable/habits/lichess/ned');
+    localStorage.removeItem('remakeable/habits/chess.com/ned_k');
+    await reopen();
+    mockExpects.mockClear();
+    const { setItem } = Storage.prototype;
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      text: string,
+    ) {
+      const others = Object.keys(this).filter((at) => at !== key && at.startsWith('remakeable/'));
+      const taken = others.reduce((sum, at) => sum + this.getItem(at)!.length, text.length);
+      if (key.startsWith('remakeable/') && taken > room) throw new Error('QuotaExceededError');
+      setItem.call(this, key, text);
+    });
+    // Each batch takes longer than the store keeps its answer.
+    const { now } = Date;
+    jest.spyOn(Date, 'now').mockImplementation(() => now() + mockExpects.mock.calls.length * 100);
+    await show(JOINED);
+    expect(mockExpects).toHaveBeenCalledTimes(73);
+    expect((await guess(JOINED, 'Nf3'))[0].uci).toBe('b7b5');
+  });
+
+  it('reads on at the level of the games there are, where an account has none left', async () => {
+    await show(OTHER);
+    await reopen();
+    // That account's games made room for another person's, and the player is stronger in the other's.
+    localStorage.setItem(profileStorageKey(OTHER), profileText({ ...OTHER, games: [] }));
+    const games = NED.games.map((played) => ({ ...played, rating: 1800 }));
+    localStorage.setItem(profileStorageKey(NED), profileText({ ...NED, games }));
+    mockExpects.mockClear();
+    await show({ ...OTHER, also: [{ site: NED.site, name: NED.name }], games });
+    expect(mockExpects).toHaveBeenCalledTimes(72);
+  });
+
+  it('keeps nothing of an account split off and removed while Maia reads', async () => {
+    const read = mockExpects.getMockImplementation()!;
+    mockExpects.mockImplementationOnce(async (...asked) => {
+      localStorage.removeItem(profileStorageKey(OTHER));
+      return read(...asked);
+    });
+    await show(JOINED);
+    expect(Object.keys(kept()!.readings)).not.toContain(OTHER.games[0].movedIn[0]);
+    expect(kept('chess.com/ned_k')).toBeUndefined();
+  });
 });
 
 it('guesses the move they play in positions like a new one', async () => {
@@ -131,6 +232,37 @@ it('keeps nothing of a person removed while Maia reads', async () => {
   expect(kept()).toBeUndefined();
 });
 
+it.each([
+  ['later', false],
+  ['before this one hears of it', true],
+])('reads a person anew whom another tab removed and added again %s', async (_, before) => {
+  // Only this visit keeps what is read.
+  const { setItem } = Storage.prototype;
+  jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+    this: Storage,
+    key: string,
+    text: string,
+  ) {
+    if (key.startsWith('remakeable/')) throw new Error('QuotaExceededError');
+    setItem.call(this, key, text);
+  });
+  const rated = (rating: number) =>
+    profileOf(...NED.games.slice(0, 1).map((played) => ({ ...played, rating })));
+  await load(rated(1500));
+  expect(mockExpects.mock.calls.map(([rating]) => rating)).toEqual([1500, 1500]);
+
+  mockExpects.mockClear();
+  // A step stronger, which would leave readings from before at their level.
+  const again = rated(1600);
+  localStorage.removeItem(profileStorageKey(NED));
+  if (before) localStorage.setItem(profileStorageKey(NED), profileText(again));
+  const event = new StorageEvent('storage', { key: profileStorageKey(NED), newValue: null });
+  await act(async () => window.dispatchEvent(event));
+  await load(again);
+  expect(mockExpects.mock.calls.map(([rating]) => rating)).toEqual([1600, 1600]);
+  forgetHabits(NED);
+});
+
 it("keeps what was read before their games made room for another person's", async () => {
   const read = mockExpects.getMockImplementation()!;
   for (let i = 0; i < 25; i++) mockExpects.mockImplementationOnce(read);
@@ -161,8 +293,7 @@ it('keeps only what is in the games of a person removed and added again while Ma
   expect(mockExpects).toHaveBeenCalledTimes(50);
   // That game's positions were all in the first batch, whose readings went with the person.
   expect(kept()!.readings).toEqual({});
-  await act(async () => root.unmount());
-  root = createRoot(document.createElement('div'));
+  await reopen();
   await load(again);
   expect(Object.keys(kept()!.readings)).toHaveLength(again.games[0].movedIn.length);
 });

@@ -13,15 +13,16 @@ import { ProfileSearch } from '@/components/opponent/ProfileSearch';
 import { Page } from '@/components/Page';
 import { textColumn } from '@/components/PageIntro';
 import { Tip } from '@/components/Tip';
-import { hasWanted } from '@/profile/load';
-import { type ProfileId, profileKey } from '@/profile/profile';
+import { GAME_SITES } from '@/game/origin';
+import { hasAccount } from '@/profile/person';
+import { hasWanted, idOf, type ProfileId, profileKey } from '@/profile/profile';
 import { useCostlyMoves } from '@/profile/useCostlyMoves';
 import { forgetChesscomName, getAccounts, rememberChesscomName } from '@/resources/accounts';
 import {
   forgetProfile,
-  getProfile,
   type Profile,
-  useProfile,
+  takeInProfile,
+  usePerson,
   useProfileLoading,
 } from '@/resources/profiles';
 import { isPerson } from '@/settings/settings';
@@ -76,14 +77,14 @@ export function LookOut({ name }: { readonly name?: string }) {
   // `name` until they pick one, taken as theirs on whichever site they are known by it.
   const typed = left.find((id) => id.name.toLowerCase() === name?.toLowerCase());
   const chosen = (picked && left.find(isPerson(picked))) ?? typed ?? left[0];
-  const profile = useProfile(chosen);
+  const person = usePerson(chosen);
   if (!accounts) return null;
 
   const choose = (id: ProfileId) => {
     setLooking(false);
     setPicked(id);
     if (removed && isPerson(removed)(id)) setRemoved(undefined);
-    void ctrl.fetch(getProfile, id);
+    void takeInProfile(ctrl, id);
   };
   /** Keeps a name they typed in one place, so taking it away there is enough: with their accounts if it is one or can be. */
   const keep = async (id: ProfileId) => {
@@ -103,7 +104,7 @@ export function LookOut({ name }: { readonly name?: string }) {
     if (id.site === 'chess.com') return void ctrl.fetch(forgetChesscomName, id.name);
     // They stay signed in to lichess, so its games are taken here, unless they also play against them.
     setRemoved(id);
-    if (!people.some(isPerson(id))) void ctrl.fetch(forgetProfile, id);
+    if (!people.some(hasAccount(id))) void ctrl.fetch(forgetProfile, id);
   };
   const searching = looking ?? (name !== undefined && !picked && !typed);
   const picking = searching || !chosen;
@@ -116,7 +117,7 @@ export function LookOut({ name }: { readonly name?: string }) {
               {names.map((id) => (
                 <PersonChip
                   key={profileKey(id)}
-                  site={id.site}
+                  sites={[id.site]}
                   chosen={id === chosen}
                   onPress={() => choose(id)}
                 >
@@ -140,23 +141,27 @@ export function LookOut({ name }: { readonly name?: string }) {
         </View>
         {picking ? (
           <ProfileSearch
+            sites={GAME_SITES}
             placeholder="Your lichess or chess.com name"
             label="Your name"
             pick="Look at the games of"
             initial={name}
+            // A name typed already has its answers below, which a phone's keyboard would cover.
+            autoFocus={!name}
             // Chosen once kept, so another name's games never show meanwhile.
             onFound={({ id }) => void keep(id).then(() => choose(id))}
           />
-        ) : profile ? (
+        ) : person ? (
           <ProfileGamesLine
-            key={profileKey(profile)}
-            profile={profile}
-            onRemove={() => remove({ site: profile.site, name: profile.name })}
+            key={profileKey(person)}
+            person={person}
+            onRemove={() => remove(idOf(person))}
           />
         ) : null}
       </Stack>
-      {!picking && profile?.games.length ? (
-        <Findings key={profileKey(profile)} profile={profile} />
+      {!picking && person?.games.length ? (
+        // Each name of theirs is one account.
+        <Findings key={profileKey(person)} profile={person.accounts[0]} />
       ) : null}
     </>
   );

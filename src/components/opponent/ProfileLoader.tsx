@@ -2,10 +2,11 @@ import { useController, useDLE } from '@data-client/react';
 import { useEffect, useEffectEvent, useRef } from 'react';
 
 import { ownNames } from '@/accounts/accounts';
-import type { ProfileId } from '@/profile/profile';
+import { accountsOf } from '@/profile/person';
+import { type ProfileId, profileKey } from '@/profile/profile';
 import { getAccounts } from '@/resources/accounts';
 import { useHabitsLoading } from '@/resources/habits';
-import { forgetProfile, useProfile, useProfileLoading } from '@/resources/profiles';
+import { forgetProfile, type Profile, usePerson, useProfileLoading } from '@/resources/profiles';
 import { isPerson } from '@/settings/settings';
 import { useSettings } from '@/settings/SettingsProvider';
 import { RETRY_AFTER_MS } from '@/sites/answer';
@@ -18,10 +19,17 @@ import { RETRY_AFTER_MS } from '@/sites/answer';
  * the device once nobody needs them (`useForgetting`). Draws nothing.
  */
 export function ProfileLoader() {
-  const profile = useProfile(useSettings().profile);
-  useRetry(useProfileLoading(profile));
-  useRetry(useHabitsLoading(profile));
+  const person = usePerson(useSettings().profile);
+  useRetry(useHabitsLoading(person));
   useForgetting();
+  return person?.accounts.map((account) => (
+    <AccountLoader key={profileKey(account)} account={account} />
+  ));
+}
+
+/** Loads one account's games: beside the others', so a site that is down holds back only its own. */
+function AccountLoader({ account }: { readonly account: Profile }) {
+  useRetry(useProfileLoading(account));
   return null;
 }
 
@@ -41,8 +49,8 @@ function useRetry({
 }
 
 /**
- * Takes a person's games off the device once the learner names them nowhere:
- * neither practises against them (`Settings.people`) nor is them, by a name
+ * Takes an account's games off the device once the learner names it nowhere:
+ * neither as someone's they practise against (`Settings.people`) nor as their own, by a name
  * typed (`Settings.mine`) or an account. Signing out counts too, and so does
  * correcting the chess.com name on Import: the games load again if it comes back.
  */
@@ -50,17 +58,17 @@ function useForgetting() {
   const ctrl = useController();
   const { people, mine } = useSettings();
   const accounts = useDLE(getAccounts).data;
-  // Only who was named here before: the settings may still be on their way.
+  // Only what was named here before: the settings may still be on their way.
   const before = useRef<readonly ProfileId[]>([]);
   useEffect(() => {
+    const theirs = people.flatMap(accountsOf);
     if (!accounts) {
       // Those removed before the accounts are read go once they are.
-      before.current = [...before.current, ...people, ...mine];
+      before.current = [...before.current, ...theirs, ...mine];
       return;
     }
-    const named = [...people, ...ownNames(mine, accounts)];
-    for (const { site, name } of before.current) {
-      const id = { site, name };
+    const named = [...theirs, ...ownNames(mine, accounts)];
+    for (const id of before.current) {
       if (!named.some(isPerson(id))) void ctrl.fetch(forgetProfile, id);
     }
     before.current = named;

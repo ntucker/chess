@@ -6,46 +6,50 @@ import { StyleSheet, View } from 'react-native';
 import { NameInput, SETTLE_MS } from '@/components/sites/NameInput';
 import { Reason, SiteAnswer } from '@/components/sites/SiteAnswer';
 import { useSettled } from '@/components/useSettled';
-import { GAME_SITES, type GameSite, sidePlayed } from '@/game/origin';
+import { type GameSite, sidePlayed } from '@/game/origin';
 import { dayLabel, type ImportedGame } from '@/import/game';
 import { partOfUsername, USERNAME } from '@/import/input';
 import { type MetPlayer, PROFILE_SPEEDS } from '@/profile/profile';
 import { PLAYER_GAMES } from '@/resources/imported';
 import { useAppearInView } from '@/theme/Narrow';
+import { listed } from '@/words';
 
 import { PersonRow } from './PersonRow';
 import { SiteRow } from './SiteRow';
 
 interface Props {
-  /** What the empty box asks for: "Their lichess or chess.com name". */
-  readonly placeholder: string;
+  /** The sites asked for the name. */
+  readonly sites: readonly GameSite[];
+  /** What the empty box asks for. */
+  readonly placeholder?: string;
   /** The box's name, for screen readers. */
   readonly label: string;
-  /** A name already typed elsewhere, which the box starts with. */
+  /** A name the box starts with. */
   readonly initial?: string;
-  /** Whether the box takes the focus as it opens, which brings up a phone's keyboard; unless a name is typed already, it does. */
-  readonly autoFocus?: boolean;
-  /** People to pick without asking the sites, under the box: those whose name has what is typed in it. */
-  readonly people?: (typed: string) => ReactNode;
   /** What a row does with its player, before their name: "Practise against". */
   readonly pick: string;
+  /** Whether the box takes the focus as it opens, which brings up a phone's keyboard. */
+  readonly autoFocus: boolean;
+  /** People to pick without asking the sites, under the box: those whose name has what is typed in it. */
+  readonly people?: (typed: string) => ReactNode;
   /** Someone was picked: with their latest rating, when a game gives one. */
   readonly onFound: (player: MetPlayer) => void;
 }
 
 /**
- * A box for a player's name and, once typing stops, who has it on lichess and
- * on chess.com, each a row that picks them: one name is often two people. All
+ * A box for a player's name and, once typing stops, who has it on each of
+ * `sites`, each a row that picks them: one name is often two people. All
  * of it comes into view as it opens and with each letter typed, from the box
  * down where it is too tall: a phone's keyboard leaves little room.
  */
 export function ProfileSearch({
-  placeholder,
+  sites,
+  placeholder = `Their ${listed(sites, 'or')} name`,
   label,
   initial = '',
-  autoFocus = !initial,
-  people,
   pick,
+  autoFocus,
+  people,
   onFound,
 }: Props) {
   const [typed, setTyped] = useState(initial);
@@ -70,7 +74,7 @@ export function ProfileSearch({
       </View>
       {people?.(name)}
       {settled && USERNAME.test(name) ? (
-        <Answers key={name.toLowerCase()} name={name} pick={pick} onFound={onFound} />
+        <Answers key={name.toLowerCase()} name={name} sites={sites} pick={pick} onFound={onFound} />
       ) : null}
     </Stack>
   );
@@ -79,12 +83,13 @@ export function ProfileSearch({
 /** Each site's answer for `name`. */
 function Answers({
   name,
+  sites,
   pick,
   onFound,
-}: Pick<Props, 'pick' | 'onFound'> & { readonly name: string }) {
+}: Pick<Props, 'sites' | 'pick' | 'onFound'> & { readonly name: string }) {
   return (
     <Stack gap="1">
-      {GAME_SITES.map((site) => (
+      {sites.map((site) => (
         <SiteRow key={site} site={site}>
           <SiteAnswer site={site} ask={PLAYER_GAMES[site]} arg={name}>
             <Found site={site} typed={name} pick={pick} onFound={onFound} />

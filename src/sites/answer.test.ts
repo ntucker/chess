@@ -85,4 +85,15 @@ describe('siteAnswer', () => {
     timeUp();
     await expect(failure).rejects.toEqual(new SiteFailure('Not there.'));
   });
+
+  it('gives up an answer the time limit cuts off, though its body ends as if whole', async () => {
+    globalThis.fetch = async () =>
+      answer(200, async () => {
+        timeUp();
+        return '1. e4';
+      });
+    await expect(siteAnswer('lichess', ADDRESS, FAILURES)).rejects.toEqual(
+      new SiteFailure('lichess could not be reached.'),
+    );
+  });
 });

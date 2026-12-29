@@ -61,14 +61,17 @@ export function PrivacyPolicy() {
         </Section>
         <Section heading="Practising against a lichess or chess.com player">
           When you type a player&apos;s name to practise against them, the app looks for it on both
-          sites, as Import does. If you add the player, or play on from a review of a game you
-          imported against them, it asks their site for their public games, and again for new ones
-          each time you open the app while they are your opponent. It keeps, on your device only,
-          the name until you remove the player, and each game&apos;s first moves, opening, date,
-          result, link and both players&apos; ratings until then or until later opponents&apos;
-          games need the room. Until you remove the player it also keeps there what it works out
-          from those games: what the player would likely do in positions they haven&apos;t had. It
-          sends the site only their name and the dates to look between, without your account.
+          sites, as Import does. When you go to add a player&apos;s account on the other site, it
+          looks there for the name you know them by, before you type another. If you add the player,
+          or play on from a review of a game you imported against them, it asks their site for their
+          public games, and again for new ones each time you open the app while they are your
+          opponent. It keeps, on your device only, the name until you remove the player, and each
+          game&apos;s first moves, opening, time format, date, result, link and both players&apos;
+          ratings until then or until later opponents&apos; games need the room. Until you remove
+          the player it also keeps there what it works out from those games: what the player would
+          likely do in positions they haven&apos;t had. A set-up you save from their games keeps the
+          names of the accounts it counted until you remove the set-up. It sends the site only their
+          name and the dates to look between, without your account.
         </Section>
         <Section heading="What to look out for in your own games">
           When you open this page, the app asks lichess or chess.com for your own public games,

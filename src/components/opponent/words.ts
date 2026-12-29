@@ -5,7 +5,8 @@ import { gameCountText } from '@/lesson/share';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import { pastTheirGames } from '@/profile/opponent';
-import { profileKey, type ProfileGames } from '@/profile/profile';
+import type { PersonGames } from '@/profile/person';
+import { profileKey } from '@/profile/profile';
 
 /** What the opponent's strength is for with a person chosen: they play their own moves first. */
 export const BEYOND_THEIR_GAMES = "Where their games don't say";
@@ -14,7 +15,7 @@ export const BEYOND_THEIR_GAMES = "Where their games don't say";
  * Whose moves `profile`, playing `side`, makes after `line`, in the words the
  * bar puts before how the engine plays: their own, no longer, or not yet.
  */
-function theirMoves(profile: ProfileGames, side: Color, line: readonly string[]) {
+function theirMoves(profile: PersonGames, side: Color, line: readonly string[]) {
   if (!profile.games.length && !profile.complete) return 'Until their games load,';
   return pastTheirGames(profile, side, line) ? 'Past their games,' : 'Their moves, then';
 }
@@ -26,7 +27,7 @@ function theirMoves(profile: ProfileGames, side: Color, line: readonly string[])
  * (`useGame`): `marker` says it where there is room for little else.
  */
 export function describePerson(
-  profile: ProfileGames,
+  profile: PersonGames,
   side: Color,
   line: readonly string[],
   opponent: Opponent,
@@ -52,7 +53,7 @@ export function describePerson(
  * (`personAhead`).
  */
 export function noneCounted(
-  person: ProfileGames,
+  person: PersonGames,
   lesson: Lesson,
   line: readonly Uci[],
   players: string | undefined,

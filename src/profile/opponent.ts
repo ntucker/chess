@@ -7,7 +7,8 @@ import { lineKeys } from '@/lesson/select';
 
 import type { Guess } from './habits';
 import { playedAt } from './moves';
-import { type ProfileGames, type ProfileId, profileKey } from './profile';
+import { type PersonGames, personKey } from './person';
+import { type ProfileId, profileKey } from './profile';
 
 /** A move of theirs, with the position it leads to. */
 interface TheirReply {
@@ -40,14 +41,14 @@ type GuessMoves = (line: readonly string[]) => Promise<readonly Pick<Guess, 'uci
  * ```
  */
 export const profileOpponent = (
-  profile: ProfileGames,
+  profile: PersonGames,
   guess: GuessMoves,
   beyond: GameOpponent,
   pick?: PickReply,
 ): GameOpponent => ({
   // Another once their first games load, or as Practice starts or ends, so a
   // reply still on its way is asked for again; more games don't ask again.
-  id: [profileKey(profile), !profile.games.length && 'no games', pick && 'picked', beyond.id]
+  id: [personKey(profile), !profile.games.length && 'no games', pick && 'picked', beyond.id]
     .filter(Boolean)
     .join(':'),
   name: profile.name,
@@ -72,7 +73,7 @@ export const profileOpponent = (
  * Whether `profile`, playing `side`, has no game from the position they last
  * replied in, or reply in next, after `line`: a guess or the engine plays there.
  */
-export function pastTheirGames({ games }: ProfileGames, side: Color, line: readonly string[]) {
+export function pastTheirGames({ games }: PersonGames, side: Color, line: readonly string[]) {
   const key = lineKeys(line).findLast((at) => keyTurn(at) === side);
   return key !== undefined && !playedAt(games, key).length;
 }

@@ -46,7 +46,7 @@ jest.mock('@/maia/engine', () => ({
 jest.mock('@/engine/demand', () => ({ useNeedsStockfish: () => {} }));
 /** The person chosen in the settings, with their games. */
 let mockProfile: ReturnType<typeof profileOf> | undefined;
-jest.mock('@/resources/profiles', () => ({ useProfile: (id?: object) => id && mockProfile }));
+jest.mock('@/resources/profiles', () => ({ usePerson: (id?: object) => id && mockProfile }));
 jest.mock('@/settings/SettingsProvider', () => {
   const actual = jest.requireActual<typeof import('@/settings/SettingsProvider')>(
     '@/settings/SettingsProvider',
