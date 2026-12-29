@@ -919,7 +919,8 @@ describe('CandidateList', () => {
         const event = new MouseEvent(type, { bubbles: true, cancelable: true });
         act(() => void chance.dispatchEvent(Object.assign(event, { pointerType: 'touch' })));
       }
-      expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('how often');
+      const tooltip = document.querySelector('[role="tooltip"]')?.textContent;
+      expect(tooltip).toContain('how often players at the chosen level play');
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
       expect(onPlay).not.toHaveBeenCalled();
       list.unmount();
