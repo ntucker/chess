@@ -70,6 +70,32 @@ describe('runNetwork', () => {
     await expect(asked).rejects.toThrow('Crashed');
   });
 
+  it("doesn't wait for a network's file once what it was for is gone", async () => {
+    let arrives!: (file: ArrayBuffer) => void;
+    const slow = new Promise<ArrayBuffer>((resolve) => (arrives = resolve));
+    const read = jest.fn(network('a').read).mockReturnValueOnce(slow);
+    const [stopped, next] = [page(), page()];
+    networkEvents.started(stopped.post);
+    const reading = runNetwork({ id: 'a', read }, []);
+    await settled();
+    networkEvents.gone();
+    networkEvents.started(next.post);
+    await settled();
+    answer(next.asked[0], LOADED);
+    await settled();
+    answer(next.asked[1], { reading: READING });
+    await expect(reading).resolves.toBe(READING);
+    arrives(FILE);
+    await settled();
+    expect(stopped.asked).toEqual([]);
+
+    read.mockReturnValueOnce(new Promise(() => {}));
+    const failing = runNetwork({ id: 'b', read }, []);
+    await settled();
+    networkEvents.failed('Crashed');
+    await expect(failing).rejects.toThrow('Crashed');
+  });
+
   it('tries a network again that did not load', async () => {
     const { asked, post } = page();
     networkEvents.started(post);

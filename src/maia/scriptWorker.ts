@@ -11,12 +11,18 @@ export interface ScriptWorker {
  */
 export function startScript(script: string): ScriptWorker {
   const address = URL.createObjectURL(new Blob([script], { type: 'text/javascript' }));
-  const worker = new Worker(address);
-  return {
-    worker,
-    stop() {
-      worker.terminate();
-      URL.revokeObjectURL(address);
-    },
-  };
+  const free = () => URL.revokeObjectURL(address);
+  try {
+    const worker = new Worker(address);
+    return {
+      worker,
+      stop() {
+        worker.terminate();
+        free();
+      },
+    };
+  } catch (error) {
+    free();
+    throw error;
+  }
 }

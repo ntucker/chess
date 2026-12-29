@@ -65,10 +65,10 @@ static void convolve(const float *restrict in, int inputs, const float *restrict
       v128_t bias = wasm_f32x4_splat(biases ? biases[o] : 0);
       v128_t a0 = bias, a1 = bias, b0 = bias, b1 = bias, c0 = bias, c1 = bias, d0 = bias, d1 = bias;
       const float *w = weights + o * inputs * 9;
-      for (const float *row = in + y * 10, *end = row + inputs * GRID; row < end; row += GRID)
+      for (int i = 0; i < inputs; i++)
         for (int k = 0; k < 9; k++, w++) {
           v128_t weight = wasm_v128_load32_splat(w);
-          const float *p = row + k / 3 * 10 + k % 3;
+          const float *p = in + i * GRID + (y + k / 3) * 10 + k % 3;
           ADD_PRODUCT(a0, weight, LOAD(p));
           ADD_PRODUCT(a1, weight, LOAD(p + 4));
           ADD_PRODUCT(b0, weight, LOAD(p + 10));

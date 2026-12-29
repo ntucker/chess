@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { uciLine } from '@/lesson/lesson.fixture';
 
 import { prepareInput, readPosition, slotsPlayedFirst } from '../maia';
-import { networkFileBytes, readNetworkFile, startNetwork } from '../network';
+import { layWeights, networkFileBytes, readNetworkFile, startNetwork } from '../network';
 import { type GradientNetwork, startGradient } from './gradient';
 import { tune } from './tune';
 
@@ -26,8 +26,7 @@ beforeAll(async () => {
 
 describe('the gradient network', () => {
   it("finds moves as likely as the app's own network does", () => {
-    const { tensors } = readNetworkFile(MAIA);
-    network.weights.set(tensors.flatMap((tensor) => [...tensor]).slice(0, network.weights.length));
+    layWeights(readNetworkFile(MAIA), network.weights);
     const lines = [
       { line: [], played: 'g2g4' },
       { line: uciLine('e4', 'c6', 'd4', 'd5'), played: 'e4d5' },
@@ -38,8 +37,8 @@ describe('the gradient network', () => {
     for (const { line, played } of lines) {
       const { pos, planes } = prepareInput(line);
       const expected = sharesOf(MAIA, line);
-      const share = expected[played === 'e1g1' ? 'e1h1' : played] ?? expected[played];
-      expect(network.learn(planes, slotsPlayedFirst(pos, played))).toBeCloseTo(share, 4);
+      const share = network.learn(planes, slotsPlayedFirst(pos, played));
+      expect(share).toBeCloseTo(expected[played], 4);
     }
   });
 });

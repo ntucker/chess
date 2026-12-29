@@ -24,11 +24,13 @@ import { build } from 'esbuild';
 const CLANG = '18.1';
 const NETWORK = {
   from: 'scripts/maia/network.c',
+  includes: [],
   to: 'src/maia/network.wasm',
   exports: ['forward', 'weightsAt', 'weightCount', 'planesAt', 'topAt', 'headAt', 'scoresAt'],
 };
 const GRADIENT = {
   from: 'scripts/maia/gradient.c',
+  includes: ['scripts/maia/network.c'],
   to: 'src/maia/tuning/gradient.wasm',
   exports: ['learn', 'weightsAt', 'gradientAt', 'weightCount', 'planesAt', 'slotsAt'],
 };
@@ -47,9 +49,9 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 
 /** A hash of what `buildWasm` builds from, which the built file keeps in a section of this name. */
 const SOURCE = 'source';
-function sourceHash({ exports }) {
+function sourceHash({ from, includes, exports }) {
   const hash = createHash('sha256').update(JSON.stringify([CLANG, FLAGS, exports]));
-  for (const { from } of [NETWORK, GRADIENT]) hash.update(readFileSync(root + from));
+  for (const file of [from, ...includes]) hash.update(readFileSync(root + file));
   return hash.digest();
 }
 

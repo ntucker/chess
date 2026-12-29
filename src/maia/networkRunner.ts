@@ -13,9 +13,10 @@ export interface NetworkRunner {
   stop(error: Error): void;
 }
 
+/** A request to the worker that has no answer yet. */
 interface Pending {
   resolve(answer: MaiaAnswer): void;
-  reject(error: Error): void;
+  reject(error: unknown): void;
 }
 
 /** Counted across workers, so that a late answer of one can't be taken for another's. */
@@ -24,13 +25,16 @@ let nextId = 0;
 /** A worker's runner, which sends it requests through `post`. */
 export function networkRunner(post: (request: MaiaRequest) => void): NetworkRunner {
   const pending = new Map<number, Pending>();
+  /** How to fail each `read` in hand, wherever it is: its network's file may still be on its way. */
+  const reads = new Set<(error: Error) => void>();
   let stopped: Error | undefined;
   const ask = (send: (id: number) => void) =>
     new Promise<MaiaAnswer>((resolve, reject) => {
+      // Its network's file came after the worker went.
       if (stopped) return reject(stopped);
       const id = nextId++;
-      pending.set(id, { resolve, reject });
       send(id);
+      pending.set(id, { resolve, reject });
     });
   const load = loadOnce(
     async ({ id: network, read }: NetworkSource) => {
@@ -39,13 +43,21 @@ export function networkRunner(post: (request: MaiaRequest) => void): NetworkRunn
     },
     ({ id }) => id,
   );
+  const read: NetworkRunner['read'] = async (network, line) => {
+    await load(network);
+    const answer = await ask((id) => post({ id, network: network.id, line }));
+    if ('reading' in answer) return answer.reading;
+    throw new Error("Maia's worker answered another question");
+  };
   return {
-    async read(network, line) {
-      await load(network);
-      const answer = await ask((id) => post({ id, network: network.id, line }));
-      if ('reading' in answer) return answer.reading;
-      throw new Error("Maia's worker answered another question");
-    },
+    read: (network, line) =>
+      new Promise((resolve, reject) => {
+        if (stopped) return reject(stopped);
+        reads.add(reject);
+        read(network, line)
+          .then(resolve, reject)
+          .finally(() => reads.delete(reject));
+      }),
     answered(response) {
       const request = pending.get(response.id);
       pending.delete(response.id);
@@ -54,7 +66,8 @@ export function networkRunner(post: (request: MaiaRequest) => void): NetworkRunn
     },
     stop(error) {
       stopped = error;
-      for (const request of pending.values()) request.reject(error);
+      for (const fail of reads) fail(error);
+      reads.clear();
       pending.clear();
     },
   };

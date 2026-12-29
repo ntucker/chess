@@ -32,12 +32,13 @@ export function maiaRepliesAt(rating: MaiaRating): (line: readonly Uci[]) => Sou
   return (line) => maiaReplies(shares(line));
 }
 
+let compiled: WebAssembly.Module | undefined;
 /** Each rating's network, read the first time a position asks for it. */
 const networks = new Map<MaiaRating, RunNetwork>();
 function network(rating: MaiaRating) {
   let run = networks.get(rating);
   if (!run) {
-    const compiled = new WebAssembly.Module(readFileSync(NETWORK_WASM));
+    compiled ??= new WebAssembly.Module(readFileSync(NETWORK_WASM));
     run = startNetwork(compiled, readFileSync(networkFile(rating)));
     networks.set(rating, run);
   }
