@@ -184,6 +184,7 @@ import {
   lichessExplorer,
   type LichessExplorer,
   withEstimates,
+  withEstimatesFrom,
 } from './popularity';
 import {
   derive,
@@ -526,7 +527,7 @@ async function buildWithEngines(
   if (counting) {
     // The guide's moves past each set-up are picked by their counts, as the finds' are.
     const counted = await addPopularity(lesson, explorer.ask, sourcesOf(explorer));
-    const { hosts, scouts, stop } = await bandHosts(counted, RATING_BANDS, explorer, ENGINES);
+    const { hosts, scouts, maia, stop } = await bandHosts(counted, RATING_BANDS, explorer, ENGINES);
     try {
       // Past the exits, the moves that pick the lesson, after which the app keeps it off the guide.
       const picks = lessonIndex(indexedWith(INDEX_FILE, counted))[lesson.id].lines.map(
@@ -541,11 +542,12 @@ async function buildWithEngines(
         boardScores(all, hosts[0]),
         addPopularity(all, explorer.ask, sourcesOf(explorer)),
       ]);
-      const { kept, dropped } = splitNegligible(
-        lesson,
-        estimated(withBestPlay(allCounted, boards)),
-        found.setups,
+      // With Maia's estimates where counts are thin, as the written lesson gets them, from the
+      // hosts' threads, which wait at the CPU gate as `yarn stats` needs.
+      const judged = await withEstimatesFrom(withBestPlay(allCounted, boards), (line, band) =>
+        maia.shares(maiaForBand(band), line),
       );
+      const { kept, dropped } = splitNegligible(lesson, judged, found.setups);
       lesson = withBestPlay(writeSetups(lesson, kept, found.bestPlay), boards);
       const measured = sources.slice(0, sources.length - found.skipped.length);
       const tally = (of: readonly SetupSource[]) => {
