@@ -464,7 +464,7 @@ async function checkWidePlaying(browser, origin) {
 /** A phone on its side: too short for all of the opponent's popover, its search open. */
 const SHORT_SCREEN = { width: 844, height: 390 };
 
-/** Checks that the opponent's popover scrolls to its foot, the strength slider, and returns what's wrong. */
+/** Checks that the strength slider, at the foot of the opponent's popover, scrolls into view, and returns what's wrong. */
 async function checkOpponent(browser, origin) {
   const page = await browser.newPage({ viewport: SHORT_SCREEN });
   await page.goto(`${origin}/play`);
@@ -474,13 +474,13 @@ async function checkOpponent(browser, origin) {
   const slider = popover.getByRole('slider');
   await slider.scrollIntoViewIfNeeded();
   await page.screenshot({ path: join(shots, 'opponent-short.png') });
-  const [around, thumb] = [await popover.boundingBox(), await slider.boundingBox()];
+  const panel = await popover.boundingBox();
+  const thumb = await slider.boundingBox();
   await page.close();
-  const past = Math.round(thumb.y + thumb.height - (around.y + around.height));
+  const foot = Math.min(panel.y + panel.height, SHORT_SCREEN.height);
+  const past = Math.round(thumb.y + thumb.height - foot);
   return past > SLACK
-    ? [
-        `${SHORT_SCREEN.width}x${SHORT_SCREEN.height} opponent: the slider is ${past}px past its foot`,
-      ]
+    ? [`${SHORT_SCREEN.width}x${SHORT_SCREEN.height} opponent: the slider is ${past}px out of view`]
     : [];
 }
 

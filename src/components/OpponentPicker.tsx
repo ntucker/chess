@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
   underlined: { textDecorationLine: 'underline' },
   // Room for five ratings to sit apart, and as wide as a 360 px phone allows (Silk keeps 8 px from each edge).
   popover: { width: 344, padding: 0 },
-  // The space the slider keeps under its ratings already clears the fade.
+  // In place of the pane's room for its fade (`FadingScroll`): the slider keeps enough under its ratings.
   content: { padding: 6, paddingBottom: 6 },
   // Level with the slider's heading under it.
   who: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 10 },

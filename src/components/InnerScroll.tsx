@@ -17,6 +17,12 @@ export function InnerScroll({
 }: Pick<ViewProps, 'accessibilityLabel' | 'children'> & { readonly maxHeight: number }) {
   if (use(InSheet)) return <View {...props} />;
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight }} {...props} />
+    <ScrollView
+      // Without it, Android gives each swipe to the panel when that scrolls too.
+      nestedScrollEnabled
+      keyboardShouldPersistTaps="handled"
+      style={{ flexGrow: 0, maxHeight }}
+      {...props}
+    />
   );
 }
