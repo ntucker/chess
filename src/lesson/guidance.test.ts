@@ -385,7 +385,7 @@ describe('guidance', () => {
         return listedEngineMoves(view, 'explore', false, top, false).map(({ san }) => san);
       };
       expect(listed()).toEqual(['Nf3', 'Bd3']);
-      expect(listed({ uci: 'f2f4', share: 0.9, level: 0.1, played: 3, expected: 1 })).toEqual([]);
+      expect(listed({ uci: 'f2f4', share: 0.9, level: 0.1 })).toEqual([]);
     });
 
     it("draws Stockfish's best where only players at the person's level play it, listed once", () => {

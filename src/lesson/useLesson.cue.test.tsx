@@ -41,8 +41,8 @@ const mockGuesses = new Map<string, string>();
 /** Whose games the opponent's guesses learned from last, and the list's where it wanted some. */
 let mockLearnedFrom: PersonGames | undefined;
 let mockListedFrom: PersonGames | undefined;
-jest.mock('@/resources/habits', () => ({
-  habitGuesses: (_ctrl: unknown, person: PersonGames) => {
+jest.mock('@/resources/guesses', () => ({
+  personGuesses: (_ctrl: unknown, person: PersonGames) => {
     mockLearnedFrom = person;
     return async (line: readonly string[]) => {
       const uci = mockGuesses.get(line.join(' '));
@@ -53,9 +53,7 @@ jest.mock('@/resources/habits', () => ({
     mockGuessed.push(wanted);
     if (wanted) mockListedFrom = person;
     const uci = mockGuesses.get(line.join(' '));
-    return wanted && uci
-      ? { rating: 1500, guesses: [{ uci, share: 1, level: 0.5, played: 0, expected: 0 }] }
-      : undefined;
+    return wanted && uci ? { rating: 1500, guesses: [{ uci, share: 1, level: 0.5 }] } : undefined;
   },
 }));
 /** Whether the list wanted guesses on each render; the latest last. */

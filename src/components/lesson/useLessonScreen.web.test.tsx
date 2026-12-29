@@ -75,8 +75,8 @@ const mockPush = jest.fn();
 jest.mock('@/components/navigation', () => ({ usePushUnlessNavigating: () => mockPush }));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
 jest.mock('@/lichess/useLevelShares', () => ({ useLevelShares: () => undefined }));
-jest.mock('@/resources/habits', () => ({
-  ...jest.requireActual<object>('@/resources/habits'),
+jest.mock('@/resources/guesses', () => ({
+  ...jest.requireActual<object>('@/resources/guesses'),
   useGuesses: () => undefined,
 }));
 // No lichess account unless a test answers: asking would load Maia's networks.

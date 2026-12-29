@@ -1,12 +1,20 @@
-import { assetUrl } from '@/files/assetUrl';
 import { explainLoadFailure } from '@/files/newVersion';
 
+import { loadOnce } from './loadOnce';
 import type { MaiaRequest, MaiaResponse } from './maia.worker';
-import { MODELS } from './models';
-import type { MaiaRating } from './ratings';
+import type { NetworkSource } from './models';
 import type { NetworkOutput } from './network';
 
-let worker: Worker | undefined;
+/** The worker that runs the networks, and those it was sent. */
+interface Runner {
+  readonly post: (request: MaiaRequest, transfer: Transferable[]) => void;
+  /** Sends it a network's file, once. */
+  readonly load: (network: NetworkSource) => Promise<void>;
+}
+
+const STOPPED = "Maia's worker stopped";
+
+let runner: Runner | undefined;
 let nextId = 0;
 interface Pending {
   resolve(output: NetworkOutput): void;
@@ -14,41 +22,55 @@ interface Pending {
 }
 const pending = new Map<number, Pending>();
 
-/** The worker that runs the network, started on first use. */
-function getWorker(): Worker {
-  if (worker) return worker;
-  const started = new Worker(new URL('./maia.worker.ts', import.meta.url));
-  started.onmessage = ({ data }: MessageEvent<MaiaResponse>) => {
+/** The runner, started on first use. */
+function getRunner(): Runner {
+  if (runner) return runner;
+  const worker = new Worker(new URL('./maia.worker.ts', import.meta.url));
+  worker.onmessage = ({ data }: MessageEvent<MaiaResponse>) => {
     const request = pending.get(data.id);
     pending.delete(data.id);
     if ('output' in data) request?.resolve(data.output);
     else request?.reject(new Error(data.error));
   };
-  started.onerror = (event) => {
+  worker.onerror = (event) => {
     // A worker that fails to start or crashes answers nothing: fail every
     // request and start a new worker next time.
-    const error = new Error(event.message || "Maia's worker stopped");
+    const error = new Error(event.message || STOPPED);
     for (const request of pending.values()) request.reject(error);
     pending.clear();
-    started.terminate();
-    worker = undefined;
+    worker.terminate();
+    runner = undefined;
   };
-  return (worker = started);
+  const post: Runner['post'] = (request, transfer) => worker.postMessage(request, transfer);
+  const load = loadOnce(
+    async ({ id: network, read }: NetworkSource) => {
+      const file = await read();
+      post({ network, file }, [file]);
+    },
+    ({ id }) => id,
+  );
+  return (runner = { post, load });
 }
 
 /**
- * `forward` for `rating`'s network, run in a Web Worker. Once a newer deploy
- * has removed the worker's file or the network's, it fails with a
- * NewVersionError.
+ * `forward` for `network`, run in a Web Worker. Once a newer deploy has
+ * removed the worker's file or the network's, it fails with a NewVersionError.
  */
-export function runNetwork(rating: MaiaRating, planes: Float32Array): Promise<NetworkOutput> {
-  return new Promise<NetworkOutput>((resolve, reject) => {
-    // Inside the promise, so a bad address rejects and gets explained too.
-    const url = assetUrl(MODELS[rating]);
-    const id = nextId++;
-    pending.set(id, { resolve, reject });
-    getWorker().postMessage({ id, url, planes } satisfies MaiaRequest, [planes.buffer]);
-  }).catch(async (error: unknown) => {
+export async function runNetwork(
+  network: NetworkSource,
+  planes: Float32Array,
+): Promise<NetworkOutput> {
+  try {
+    const started = getRunner();
+    await started.load(network);
+    // It may have stopped meanwhile, as when its own file is gone, and answers nothing then.
+    if (runner !== started) throw new Error(STOPPED);
+    return await new Promise((resolve, reject) => {
+      const id = nextId++;
+      pending.set(id, { resolve, reject });
+      started.post({ id, network: network.id, planes }, [planes.buffer]);
+    });
+  } catch (error) {
     throw await explainLoadFailure(error);
-  });
+  }
 }

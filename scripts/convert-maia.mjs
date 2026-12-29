@@ -22,6 +22,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
+import { networkFileBytes } from '../src/maia/network.ts';
+
 const SOURCE = 'https://raw.githubusercontent.com/CSSLab/maia-chess/master';
 const RATINGS = [1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900];
 // The networks that judge positions for the evaluation bar
@@ -124,18 +126,14 @@ function convert(gzipped, withValue) {
   const weights = message(net, 10);
   const residual = weights.get(2) ?? [];
   const [inputWeights, inputBiases] = convBlock(message(weights, 1));
-  const channels = inputBiases.length;
   const tensors = [inputWeights, inputBiases];
-  let seChannels = 0;
   for (const block of residual.map(readMessage)) {
     const se = message(block, 3);
-    const b1 = layer(message(se, 2));
-    seChannels = b1.length;
     tensors.push(
       ...convBlock(message(block, 1)),
       ...convBlock(message(block, 2)),
       layer(message(se, 1)),
-      b1,
+      layer(message(se, 2)),
       layer(message(se, 3)),
       layer(message(se, 4)),
     );
@@ -148,32 +146,8 @@ function convert(gzipped, withValue) {
     );
   }
 
-  const size = 12 + tensors.reduce((sum, t) => sum + 12 + t.length * 2, 0);
-  const out = new DataView(new ArrayBuffer(size));
-  let at = 0;
-  for (const c of 'MAIA') out.setUint8(at++, c.charCodeAt(0));
-  for (const n of [withValue ? 2 : 1, residual.length, channels, seChannels]) {
-    out.setUint16(at, n, true);
-    at += 2;
-  }
-  for (const tensor of tensors) {
-    let min = Infinity;
-    let max = -Infinity;
-    for (const v of tensor) {
-      if (v < min) min = v;
-      if (v > max) max = v;
-    }
-    if (min === max) max = min + 1;
-    out.setFloat32(at, min, true);
-    out.setFloat32(at + 4, max, true);
-    out.setUint32(at + 8, tensor.length, true);
-    at += 12;
-    for (const v of tensor) {
-      out.setUint16(at, Math.round(((v - min) / (max - min)) * 0xffff), true);
-      at += 2;
-    }
-  }
-  return new Uint8Array(out.buffer);
+  const bytes = networkFileBytes({ hasValue: withValue, blocks: residual.length, tensors });
+  return new Uint8Array(bytes);
 }
 
 async function download(path) {
