@@ -126,10 +126,9 @@ jest.mock('@data-client/react', () => ({
     if (endpoint.name === 'getSavedSetups') return { data: { lessons: mockSaved } };
     if (endpoint.name === 'getLesson') return mockHome(args as LessonId | null);
     if (endpoint.name === 'getPerson') return { data: mockMet(args as ProfileId | null) };
-    if (endpoint.name === 'getLessons')
-      return { data: args ? mockBeside(args as LessonId[]) : undefined };
     return { data: mockSignedIn };
   },
+  useCache: (_: unknown, ids: LessonId[] | null) => (ids ? mockBeside(ids) : undefined),
   // The one derived view read here: the person's games that count (`usePlayedPerson`).
   useQuery: (query: { process: (data: object, args: unknown) => unknown }, id: ProfileId | null) =>
     id ? query.process({ person: mockMet(id) }, id) : undefined,

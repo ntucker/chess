@@ -28,7 +28,8 @@ jest.mock('../CandidateList', () => {
   };
 });
 jest.mock('../IdeaCard', () => ({ IdeaCard: () => 'idea', IdeaAside: () => 'aside' }));
-let mockListProps: { onOpen: OpenOpportunity; onGuide: (opportunity: string) => void } | undefined;
+let mockListProps:
+  { onOpen: OpenOpportunity; onGuide: (opportunity: string) => void; shown: boolean } | undefined;
 jest.mock('../OpportunityList', () => ({
   OpportunityList: (props: typeof mockListProps) => {
     mockListProps = props;
@@ -124,6 +125,17 @@ describe('PhoneLesson', () => {
       opportunities: { onOpen: () => {}, home: {} },
     } as unknown as LessonScreenModel);
     expect(dots()).toBe(3);
+  });
+
+  it('tells the opportunity list whether its page shows, as it loads lessons only then', () => {
+    const model = {
+      ...MODEL,
+      opportunities: { onOpen: () => {}, home: {} },
+    } as unknown as LessonScreenModel;
+    render('opportunities', model);
+    expect(mockListProps!.shown).toBe(true);
+    render('lesson', model);
+    expect(mockListProps!.shown).toBe(false);
   });
 
   it("ends the scoresheet's page above the dots, as its table doesn't fade at its foot", () => {

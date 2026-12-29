@@ -35,6 +35,13 @@ import { pointer, press } from './pointing.fixture';
 
 // Its font needs Expo's asset registry too.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
+/** The lessons the list asks for. */
+let mockAsked: readonly string[] = [];
+jest.mock('@/resources/lesson', () => ({
+  useLessonsLoading: (ids: readonly string[]) => {
+    mockAsked = ids;
+  },
+}));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const SHIPPED = readShippedLesson('stafford');
@@ -143,7 +150,7 @@ const CONTROLS = [FIND_TIP, UNSAVE_TIP, SAVE_TIP, 'Guides: all'];
 /** A list of `lesson`'s opportunities, the one the page names, then those of the guides `beside` it. */
 const listing = (lesson: Lesson, ...beside: Lesson[]) => {
   const lessons = [lesson, ...beside].map((each) => ({ shipped: each, lesson: each, band: BAND }));
-  return { lessons, home: lesson, filter: { lessons, onChange: () => {} } };
+  return { lessons, home: lesson, filter: { lessons, onChange: () => {}, picking: false } };
 };
 /** `setups` saved in `lesson`. */
 const savedIn = (lesson: Lesson, ...setups: SavedSetup[]): SavedProps => ({
@@ -164,6 +171,8 @@ function mount(props: Partial<Props>) {
           <SettingsProvider>
             <OpportunityPanel
               {...listing(STAFFORD)}
+              loading={[]}
+              shown
               line={BOARD}
               progress={UNTOUCHED}
               players="Lichess players rated 1400–1599"
@@ -824,6 +833,14 @@ describe('of several guides', () => {
     ]);
     const said = labels({ ...both, line }).filter((label) => label!.endsWith(IN_EVANS));
     expect(said).toHaveLength(named.length);
+  });
+
+  it('loads the guides that are missing, once it shows', () => {
+    const { update, unmount } = mount({ loading: ['evans-gambit'], shown: false });
+    expect(mockAsked).toEqual([]);
+    update({ loading: ['evans-gambit'] });
+    expect(mockAsked).toEqual(['evans-gambit']);
+    unmount();
   });
 });
 

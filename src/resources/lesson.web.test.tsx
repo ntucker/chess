@@ -23,8 +23,10 @@ let mockLoaded = false;
 jest.mock('@data-client/react', () => ({
   useDLE: (_endpoint: unknown, ids: readonly LessonId[] | null) => {
     mockAsked = ids;
-    return { data: ids && mockLoaded ? ids.map((id) => mockLessons()[id]) : undefined };
+    return {};
   },
+  useCache: (_endpoint: unknown, ids: readonly LessonId[] | null) =>
+    ids && mockLoaded ? ids.map((id) => mockLessons()[id]) : undefined,
 }));
 const mockLessons = () => LESSONS as Partial<Record<LessonId, (typeof LESSONS)['italian']>>;
 beforeEach(() => {
@@ -72,9 +74,12 @@ describe('useGuidesBeside', () => {
     expect(mockAsked).toBeNull();
   });
 
-  it('loads none on a device that holds them', () => {
+  it('asks for none on a device that holds them, and has those something else loaded', () => {
     mockDownload = false;
-    beside(LINE);
+    expect(Object.keys(beside(LINE).lessons)).toEqual(['boden-kieseritzky']);
+    expect(mockAsked).toBeNull();
+    mockLoaded = true;
+    expect(beside(LINE).lessons).toEqual(LESSONS);
     expect(mockAsked).toBeNull();
   });
 });

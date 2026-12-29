@@ -34,6 +34,7 @@ import {
 } from '@/lesson/opportunityList';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
+import { type LessonId, useLessonsLoading } from '@/resources/lesson';
 import { type SavedSetup, type SetupsIn, sourceId, sourceShares } from '@/opportunity/saved';
 import { bandRatings } from '@/lichess/explorer';
 import type { SetupRun } from '@/opportunity/useFinder';
@@ -63,7 +64,13 @@ interface Props {
   readonly filter: {
     readonly lessons: readonly CountedLesson[];
     readonly onChange: (filter: GuideFilter) => void;
+    /** Whether an opening is still being picked at the position: then the page's own guide is the only one listed. */
+    readonly picking: boolean;
   };
+  /** The other guides' lessons at the position that haven't loaded: their opportunities join as they do. */
+  readonly loading: readonly LessonId[];
+  /** Whether the learner sees the list, which then loads those. */
+  readonly shown: boolean;
   /** The board's moves from the lesson's start: the rows are the mistakes still ahead, reached from there. */
   readonly line: readonly Uci[];
   /** The side's marks (`sideMarks`), which each row's own is worked out from. */
@@ -163,6 +170,8 @@ export function OpportunityList({
   lessons,
   home,
   filter,
+  loading,
+  shown: inView,
   line,
   progress,
   players,
@@ -177,6 +186,7 @@ export function OpportunityList({
   finder,
   density,
 }: Props) {
+  useLessonsLoading(inView ? loading : []);
   // Worked out after the screen shows, and again after a change of lessons,
   // band, person, the board's position or progress, since a big lesson's walk takes a moment.
   const asked = useMemo(
@@ -240,7 +250,13 @@ export function OpportunityList({
         <View style={[STATIC.line, STATIC.headWrap]}>
           <ListHeading players={listed.players} person={doubt ? undefined : listed.person} />
           {doubt ? <DoubtMark tip={doubt} /> : null}
-          <GuideChoice {...filter} listed={lessons} home={home} line={line} />
+          <GuideChoice
+            {...filter}
+            listed={lessons}
+            home={home}
+            line={line}
+            loading={loading.length > 0}
+          />
           {anyRow ? <ColumnHeads styles={styles} /> : null}
         </View>
         {compact ? (
@@ -300,13 +316,17 @@ function ListHeading({
 function GuideChoice({
   lessons,
   onChange,
+  picking,
   listed,
   home,
   line,
-}: Props['filter'] & Pick<Props, 'home' | 'line'> & { readonly listed: Props['lessons'] }) {
+  loading,
+}: Props['filter'] &
+  Pick<Props, 'home' | 'line'> & { readonly listed: Props['lessons']; readonly loading: boolean }) {
   const { accent } = useTheme().theme.semantic.color.tones;
   const only = listed.length < lessons.length ? listed[0].shipped : undefined;
   const alone = lessons.length === 1;
+  const aloneTip = picking ? PICKING_TIP : loading ? LOADING_TIP : ONE_GUIDE_TIP;
   const options = () => [
     { value: ALL, label: 'All guides', count: countAll(lessons, line) },
     ...[...lessons]
@@ -329,10 +349,7 @@ function GuideChoice({
       }
     >
       {({ ref, expanded, toggle }) => (
-        <Tip
-          tip={alone ? ONE_GUIDE_TIP : only ? `Only ${only.title}'s` : FILTER_TIP}
-          focusable={alone}
-        >
+        <Tip tip={alone ? aloneTip : only ? `Only ${only.title}'s` : FILTER_TIP} focusable={alone}>
           <HeaderButton
             ref={ref}
             face={(ink) => (
@@ -360,6 +377,9 @@ const ALL = 'all';
 /** What its longest row needs, a guide's title with three figures. */
 const GUIDE_MENU_WIDTH = 260;
 const FILTER_TIP = "Show one guide's alone";
+// Why there is one guide alone to list, so none to choose.
+const PICKING_TIP = "Only this guide's traps, until the moves settle on an opening";
+const LOADING_TIP = 'Loading the other guides that have this position';
 const ONE_GUIDE_TIP = 'Only one guide has this position';
 
 /** How many opportunities `lessons` have together after `line`. */

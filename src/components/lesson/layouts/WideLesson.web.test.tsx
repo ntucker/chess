@@ -17,12 +17,14 @@ jest.mock('../CueCards', () => ({ CueCard: () => null, OpportunityCard: () => nu
 jest.mock('../TrapCard', () => ({ TrapCard: () => null }));
 jest.mock('../IdeaCard', () => ({ IdeaCard: () => 'idea' }));
 let mockOnOpen: ((line: unknown, key: unknown) => void) | undefined;
+let mockShown: boolean | undefined;
 jest.mock('../OpportunityList', () => ({
   OpportunityPlaceholder: () => 'placeholder',
 }));
 jest.mock('../OpportunityPanel', () => ({
-  OpportunityPanel: ({ onOpen }: { onOpen: typeof mockOnOpen }) => {
+  OpportunityPanel: ({ onOpen, shown }: { onOpen: typeof mockOnOpen; shown: boolean }) => {
     mockOnOpen = onOpen;
+    mockShown = shown;
     return 'opportunities';
   },
 }));
@@ -122,7 +124,9 @@ describe('WideLesson', () => {
     layOut(TWO_COLUMNS.least - 1);
     expect(host.querySelector('[role="tablist"]')).not.toBeNull();
     expect(shows('opportunities')).toBe(false);
+    expect(mockShown).toBe(false);
     layOut(TWO_COLUMNS.least);
+    expect(mockShown).toBe(true);
     expect(host.querySelector('[role="tablist"]')).toBeNull();
     expect(shows('moves')).toBe(true);
     expect(shows('opportunities')).toBe(true);

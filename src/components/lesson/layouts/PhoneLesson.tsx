@@ -92,6 +92,7 @@ export function PhoneLesson({
                 <FadingScroll key={opportunities.opened?.guide.key} style={styles.list}>
                   <OpportunityPanel
                     {...opportunities}
+                    shown={page === 'opportunities'}
                     // A row that plays its line opens back on the lesson's page, where the cue's moves and idea show; a guide opens on this one.
                     onOpen={(line, key) => {
                       opportunities.onOpen(line, key);

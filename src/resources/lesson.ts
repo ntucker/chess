@@ -1,4 +1,4 @@
-import { useDLE, useFetch, useSuspense } from '@data-client/react';
+import { useCache, useDLE, useFetch, useSuspense } from '@data-client/react';
 import { Endpoint } from '@data-client/rest';
 import { createContext, use, useMemo } from 'react';
 
@@ -194,23 +194,37 @@ export const useSavedGuides = (guides: GameGuides, saved: (id: string) => boolea
 /**
  * `guides` with the lessons of the others at the position after `ply` moves too, once they have
  * loaded: their rows then say what only a lesson tells, like how often the opponent falls into a
- * trap past them. Only where lessons download (`LESSONS_DOWNLOAD`): elsewhere loading one holds up
- * the app, so `guides` stays as it is, as it does with no `ply`.
+ * trap past them. It asks for them only where lessons download (`LESSONS_DOWNLOAD`): elsewhere
+ * loading one holds up the app, so there `guides` has those something else loaded
+ * (`useLessonsLoading`). None with no `ply`.
  *
  * ```ts
  * const beside = useGuidesBeside(guides, ply);
  * ```
  */
 export const useGuidesBeside = (guides: GameGuides, ply?: number): GameGuides =>
-  useLessonsToo(guides, LESSONS_DOWNLOAD && ply !== undefined ? guides.path.steps[ply].guides : []);
+  useLessonsToo(guides, ply === undefined ? [] : guides.path.steps[ply].guides, LESSONS_DOWNLOAD);
 
-/** `guides` with the lessons `ids` too, once they have loaded. Nothing waits for them. */
-function useLessonsToo(guides: GameGuides, ids: readonly string[]): GameGuides {
-  const others = [...new Set(ids)].filter((id) => !guides.lessons[id]);
-  // The ids of the index, which `GameGuides` holds as text.
-  const { data } = useDLE(getLessons, others.length ? (others as LessonId[]) : null);
+/**
+ * Loads the lessons `ids`, for those who read them with `useGuidesBeside` where lessons don't
+ * download: the opportunity list calls it while it shows, as it lists every guide's.
+ */
+export function useLessonsLoading(ids: readonly LessonId[]) {
+  useDLE(getLessons, ids.length ? ids : null);
+}
+
+/** `guides` with the lessons `ids` too, once they have loaded, which it asks for with `load`. Nothing waits for them. */
+function useLessonsToo(guides: GameGuides, ids: readonly string[], load = true): GameGuides {
+  const missing = missingLessons(guides, ids);
+  useLessonsLoading(load ? missing : []);
+  const data = useCache(getLessons, missing.length ? missing : null);
   return useMemo(() => (data ? withLessons(guides, data) : guides), [guides, data]);
 }
+
+/** Those of `ids` whose lessons `guides` lacks. */
+export const missingLessons = (guides: GameGuides, ids: readonly string[]): readonly LessonId[] =>
+  // The ids of the index, which `GameGuides` holds as text.
+  [...new Set(ids)].filter((id) => !guides.lessons[id]) as LessonId[];
 
 /** What `getLessons` and `getShared` ask for of `path`; null asks nothing. */
 function argsOf(path?: GuidePath<LessonId>) {

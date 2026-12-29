@@ -94,6 +94,7 @@ export function WideLesson({ model }: { readonly model: LessonScreenModel }) {
               <View style={[styles.opportunities, hidden('opportunities')]}>
                 <OpportunityPanel
                   {...opportunities}
+                  shown={!hidden('opportunities')}
                   // A row that plays its line shows the next move, where the cue's moves and idea show.
                   onOpen={(line, key) => {
                     opportunities.onOpen(line, key);

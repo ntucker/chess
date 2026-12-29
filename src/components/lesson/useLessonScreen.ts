@@ -78,7 +78,13 @@ import type { NamedPerson, PersonChoice, PersonGames } from '@/profile/person';
 import { profileKey } from '@/profile/profile';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
-import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/resources/lesson';
+import {
+  getLessons,
+  getShared,
+  LessonIndexContext,
+  type LessonId,
+  missingLessons,
+} from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
 import { usePlayedPerson } from '@/resources/profiles';
 import { saveSetup, unsaveSetup, useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
@@ -200,7 +206,7 @@ export interface LessonScreenModel {
    * can be played (`opportunitiesShown`).
    * Not `opportunity`, the Practice card after the learner's move at a cue.
    */
-  readonly opportunities: Omit<ComponentProps<typeof OpportunityPanel>, 'density'> | null;
+  readonly opportunities: Omit<ComponentProps<typeof OpportunityPanel>, 'density' | 'shown'> | null;
   /** The game's moves. */
   readonly scoresheet: Omit<ComponentProps<typeof Scoresheet>, 'fill'>;
   readonly settings: Pick<ComponentProps<typeof LessonControls>, 'mode' | 'onMode'>;
@@ -608,7 +614,12 @@ export function useLessonScreen({
       ? {
           lessons: filtered,
           home: shipped,
-          filter: { lessons, onChange: setGuideFilter },
+          filter: {
+            lessons,
+            onChange: setGuideFilter,
+            picking: guidesPath.steps[shownPly].picking,
+          },
+          loading: missingLessons(shippedGuides, guidesPath.steps[shownPly].guides),
           line: shownLine,
           progress,
           players,
