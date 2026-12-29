@@ -15,6 +15,8 @@ import { BC5, START, storingLines, withLines } from './opportunityGuide.fixture'
 import { at, START as START_FEN } from '@/opportunity/opportunity.fixture';
 import { measureSetup } from '@/opportunity/setups';
 import { deeper, OPENING } from '@/opportunity/setups.fixture';
+import { personLesson } from '@/profile/lesson';
+import { game } from '@/profile/profile.fixture';
 
 import {
   cueGuide,
@@ -303,6 +305,22 @@ describe('opportunityGuide', () => {
     // In its lines, it reads as reached.
     const inside = guideSetup(STAFFORD, BAND_1400, uciLine(...BC5, 'Bg5', 'Nxe4'), guide);
     expect(inside).toMatchObject({ key: guide.key, reach: 1, trapped: fromStart!.trapped });
+  });
+
+  it('measures it from the board alike whichever order of moves led there', () => {
+    const games = [game('white', ...START, 'd3', 'Bd6'), game('white', ...START, 'a3')];
+    const his = personLesson(SHIPPED, games);
+    const guide = lessonGuide(his, BC5, BAND_1400);
+    const reached = (...sans: string[]) => {
+      const { reach, reachOnce } = guideSetup(his, BAND_1400, uciLine(...sans), guide)!;
+      return { reach, reachOnce };
+    };
+    const other = ['Nf3', 'e5', 'e4', ...START.slice(3)];
+    for (const order of [START, other]) {
+      expect(reached(...order)).toEqual({ reach: 0.5, reachOnce: true });
+      expect(reached(...order, 'd3')).toEqual({ reach: 1, reachOnce: undefined });
+      expect(reached(...order, 'd3', 'Bc5')).toEqual({ reach: 1, reachOnce: undefined });
+    }
   });
 });
 

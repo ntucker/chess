@@ -36,7 +36,6 @@ import {
   type SetupNode,
   type Uci,
 } from './lesson';
-import { startsWith } from './openings';
 import {
   endsInMate,
   lessonOpportunities,
@@ -916,9 +915,10 @@ function readRowPreview(guide: OpportunityGuide, row?: GuideReply): GuideRowPrev
 
 /**
  * `guide`'s set-up as the list measures it in `band`: from `board` (the
- * moves from the start) while the board is on the way there, else from just
- * before the entering move, where the learner reaches it, so its numbers
- * stay once the board goes into its lines. None where the list has no row for it.
+ * moves from the start) while the board is on the way there, by any order of
+ * moves, else from just before the entering move, where the learner reaches
+ * it, so its numbers stay once the board goes into its lines. None where the
+ * list has no row for it.
  */
 export function guideSetup(
   lesson: Lesson,
@@ -926,6 +926,8 @@ export function guideSetup(
   board: readonly Uci[],
   { key, line }: OpportunityGuide,
 ): SetupOpportunity | undefined {
-  const from = board.length < line.length && startsWith(line, board) ? board : line.slice(0, -1);
-  return lessonOpportunities(lesson, band, from).setups.find((setup) => setup.key === key);
+  const setupFrom = (moves: readonly Uci[]) =>
+    lessonOpportunities(lesson, band, moves).setups.find((setup) => setup.key === key);
+  const reached = lineKeys(board).at(-1) === key;
+  return (reached ? undefined : setupFrom(board)) ?? setupFrom(line.slice(0, -1));
 }
