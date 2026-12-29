@@ -2,7 +2,10 @@ import { a11yState, Pressable, Text, useTheme } from '@reactive/silk-native';
 import type { ComponentRef, ReactNode, Ref } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
+import { useSpokenHint } from '@/components/SpokenHint';
 import { SiteMark } from '@/components/sites/SiteMark';
+import { Tip } from '@/components/Tip';
 import type { GameSite } from '@/game/origin';
 import { useFontScale } from '@/theme/Narrow';
 import { lineHeightOf } from '@/theme/theme';
@@ -27,23 +30,32 @@ export function PersonChips({
 
 /** One of the people to choose from, as a pill, outlined in the accent while chosen. */
 export function PersonChip({
+  ref,
   chosen,
   onPress,
   sites = [],
+  menu,
   children,
 }: {
+  readonly ref?: Ref<ComponentRef<typeof View>>;
   readonly chosen: boolean;
   readonly onPress: () => void;
-  /** Where they play, each site's mark before the name; none for nobody in particular. */
+  /** Where they play, each site's mark before the name; none where the name says enough. */
   readonly sites?: readonly GameSite[];
+  /** For one whose press opens a menu, once chosen. */
+  readonly menu?: ChipMenu;
   readonly children: string;
 }) {
+  const [hinted, hintText] = useSpokenHint(menu?.hint);
   const { color } = useTheme().theme.semantic;
   const { accent, neutral } = color.tones;
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="radio"
+      accessibilityLabel={[children, ...sites].join(', ')}
       {...a11yState({ checked: chosen })}
+      {...hinted}
       onPress={onPress}
       style={({ hovered, pressed }) => [
         styles.chip,
@@ -63,7 +75,58 @@ export function PersonChip({
       <Text role="label" tone={chosen ? 'primary' : 'secondary'} numberOfLines={1}>
         {children}
       </Text>
+      {menu ? (
+        <>
+          {menu.marks}
+          <Icon name={menu.open ? 'chevron-up' : 'chevron-down'} size={12} color={accent.text} />
+          {hintText}
+        </>
+      ) : null}
     </Pressable>
+  );
+}
+
+/** The menu a chosen `PersonChip` opens. */
+interface ChipMenu {
+  readonly open: boolean;
+  /** What it is for, for screen readers. */
+  readonly hint: string;
+  /** What is going on with the person that the menu tells more of, in a mark or two. */
+  readonly marks?: ReactNode;
+}
+
+/** Ends the chips: opens a search for someone to add to them, and closes it while it shows (`open`). */
+export function AddPersonChip({
+  open,
+  label,
+  tip,
+  onPress,
+}: {
+  readonly open: boolean;
+  readonly label: string;
+  readonly tip: string;
+  readonly onPress: () => void;
+}) {
+  const { color } = useTheme().theme.semantic;
+  const { neutral } = color.tones;
+  return (
+    <Tip tip={tip}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        // Up to the chips around it, which makes it a finger's size.
+        hitSlop={CHIP_GAP - 1}
+        style={({ hovered, pressed }) => [
+          styles.chip,
+          styles.add,
+          { borderColor: neutral.border },
+          (hovered || pressed) && { backgroundColor: neutral.subtle },
+        ]}
+      >
+        <Icon name={open ? 'close' : 'add'} size={18} color={color.textSecondary} />
+      </Pressable>
+    </Tip>
   );
 }
 
@@ -89,4 +152,5 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: BORDER,
   },
+  add: { width: HEIGHT, paddingHorizontal: 0, justifyContent: 'center', borderStyle: 'dashed' },
 });

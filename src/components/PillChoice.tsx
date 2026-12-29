@@ -1,8 +1,8 @@
 import { a11yState, Pressable, Surface, Text, useTheme } from '@reactive/silk-native';
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { Tip } from '@/components/Tip';
+import { MaybeTip } from '@/components/Tip';
 import { pillShadow } from '@/theme/shadow';
 
 interface PillOption<T extends string> {
@@ -10,6 +10,10 @@ interface PillOption<T extends string> {
   readonly label: string;
   /** Drawn before the label, in the label's ink: the primary when chosen, else the secondary. */
   readonly icon?: (ink: string) => ReactNode;
+  /** What choosing it does, in a tooltip; an icon alone has its label there instead. */
+  readonly tip?: string;
+  /** It can't be chosen now. */
+  readonly disabled?: boolean;
 }
 
 interface Props<T extends string> {
@@ -47,10 +51,12 @@ export function PillChoice<T extends string>({
             accessibilityRole="radio"
             accessibilityLabel={iconsOnly ? option.label : undefined}
             {...a11yState({ checked: selected })}
+            disabled={option.disabled}
             onPress={() => onChange(option.value)}
             style={[
               styles.option,
-              iconsOnly ? styles.iconOption : styles.labelOption,
+              iconsOnly ? styles.iconOption : !option.tip && styles.labelOption,
+              option.disabled && styles.disabled,
               selected && { backgroundColor: color.surfaceRaised, ...pillShadow(theme) },
             ]}
           >
@@ -62,13 +68,16 @@ export function PillChoice<T extends string>({
             )}
           </Pressable>
         );
-        // An icon alone names its option in a tooltip.
-        return iconsOnly ? (
-          <Tip key={option.value} tip={option.label}>
+        const tip = iconsOnly ? option.label : option.tip;
+        return (
+          <MaybeTip
+            key={option.value}
+            tip={tip}
+            style={!iconsOnly && styles.labelOption}
+            focusable={option.disabled}
+          >
             {pressable}
-          </Tip>
-        ) : (
-          <Fragment key={option.value}>{pressable}</Fragment>
+          </MaybeTip>
         );
       })}
     </Surface>
@@ -93,6 +102,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingVertical: 8,
   },
+  /** As silk's controls show they do nothing now. */
+  disabled: { opacity: 0.4 },
   // Labelled options share the pill's width.
   labelOption: { flex: 1 },
   // A round slot as tall as a labelled option, and as wide. Set no `flex`: `flex: 1` natively

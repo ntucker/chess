@@ -377,12 +377,12 @@ async function openTyped() {
 it('keeps a name typed beside the others, until they take it away', async () => {
   await openTyped();
   expect(chips()).toEqual(['Olga', 'Ned']);
-  await act(async () => button(/^Ned$/)!.click());
+  await act(async () => button(/^Ned, lichess$/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(host.textContent).toContain('2...f6');
   expect(chips()).toEqual(['Olga', 'Ned']);
   expect(keptOf()).toEqual(['profile/lichess/ned', 'profile/lichess/olga']);
-  await act(async () => button(/^Olga$/)!.click());
+  await act(async () => button(/^Olga, lichess$/)!.click());
   await act(async () => button(/^Remove Olga/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(chips()).toEqual(['Ned']);
@@ -392,7 +392,7 @@ it('keeps a name typed beside the others, until they take it away', async () => 
 it("shows a name's games again long after they looked at another", async () => {
   await openTyped();
   expect(host.textContent).toContain('1 game');
-  await act(async () => button(/^Ned$/)!.click());
+  await act(async () => button(/^Ned, lichess$/)!.click());
   // Longer than the store keeps what nothing shows.
   await act(async () => jest.advanceTimersByTimeAsync(11 * 60_000));
   await act(async () => button(/^Remove Ned/)!.click());
@@ -403,7 +403,7 @@ it("shows a name's games again long after they looked at another", async () => {
 
 it('keeps their account away while they look at another name and take that away too', async () => {
   await openTyped();
-  for (const name of [/^Ned$/, /^Remove Ned/, /^Olga$/, /^Remove Olga/]) {
+  for (const name of [/^Ned, lichess$/, /^Remove Ned/, /^Olga, lichess$/, /^Remove Olga/]) {
     await act(async () => button(name)!.click());
     await act(async () => jest.advanceTimersByTimeAsync(1000));
   }

@@ -22,7 +22,7 @@ import { forgetAccount, ProfilesSync, usePerson } from '@/resources/profiles';
 import { forgetTraining, TrainingSync } from '@/resources/training';
 import { themes } from '@/theme/theme';
 
-import { TrainingLine } from './TrainingLine';
+import { TrainedOn, TrainingActions, TrainingProgress } from './Training';
 
 // Its font loads through Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
@@ -139,7 +139,13 @@ function Panel({ id }: { readonly id: PersonId }) {
   controllers.push(useController());
   const person = usePerson(id);
   listed.push(useGuesses(person, LINE, true));
-  return person ? <TrainingLine person={person} /> : null;
+  return person ? (
+    <>
+      <TrainedOn person={person} />
+      <TrainingActions person={person} onStart={() => {}} />
+      <TrainingProgress person={person} />
+    </>
+  ) : null;
 }
 
 const managers = () => [new ProfilesSync(), new TrainingSync(), ...getDefaultManagers()];
@@ -208,11 +214,11 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
-describe('TrainingLine', () => {
+describe('Training', () => {
   it('trains on their games at a press, and guesses by that from then on', async () => {
     keepGames(NED, 60, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     expect(mockTunings[0].request.games).toHaveLength(60);
     expect(text(mockTunings[0].request.network)).toBe('Maia');
     await act(async () => mockTunings[0].progress(0.426));
@@ -239,7 +245,7 @@ describe('TrainingLine', () => {
   it('tunes further on new games, only at a press', async () => {
     keepGames(NED, 60, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     await finish('Ned');
 
     keepGames(NED, 62, 1002);
@@ -259,21 +265,21 @@ describe('TrainingLine', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     keepGames(NED, 60, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     await press('Stop the training');
     expect(host.textContent).not.toContain('failed');
-    await press('Train on this player');
+    await press('Train on ');
     mockTunings[1].fail(new Error('Out of memory'));
     await settled();
     expect(host.textContent).toContain('The training failed.');
-    expect(isDisabled('Train on this player')).toBe(false);
+    expect(isDisabled('Train on ')).toBe(false);
     expect(mockFiles.size).toBe(0);
   });
 
   it('keeps nothing of a training stopped while it is saved', async () => {
     keepGames(NED, 60, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     let written = () => {};
     mockWriting = new Promise((resolve) => (written = resolve));
     await finish('Ned');
@@ -305,7 +311,7 @@ describe('TrainingLine', () => {
     fill();
     keepGames(NED, 60, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     expect(mockTunings).toHaveLength(0);
     expect(host.textContent).toContain('no room');
     expect(mockFiles.size).toBe(0);
@@ -314,10 +320,10 @@ describe('TrainingLine', () => {
   it('forgets a training at a press', async () => {
     keepGames(NED, 60, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     await finish('Ned');
     await press('Forget the training');
-    expect(isDisabled('Train on this player')).toBe(false);
+    expect(isDisabled('Train on ')).toBe(false);
     expect(mockFiles.size).toBe(0);
   });
 
@@ -326,7 +332,7 @@ describe('TrainingLine', () => {
     keepGames(NED_K, 70, 1000);
     for (const id of [NED, NED_K]) {
       await show(id);
-      await press('Train on this player');
+      await press('Train on ');
       await finish(id.name);
     }
     await show(JOINED);
@@ -340,7 +346,7 @@ describe('TrainingLine', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     keepGames(NED, 60, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     await finish('Ned');
     keepGames(NED, 62, 1002);
     await reopen(NED);
@@ -348,7 +354,7 @@ describe('TrainingLine', () => {
     await act(async () => void forgetTraining(ctrl(), NED));
     await settled();
     await finish('Ned, further');
-    expect(button('Train on this player')).toBeDefined();
+    expect(button('Train on ')).toBeDefined();
     expect(mockFiles.size).toBe(0);
   });
 
@@ -359,7 +365,7 @@ describe('TrainingLine', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     keepGames(NED, 60, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     await finish('Ned');
     keepGames(NED, count, 940 + count);
     await reopen(NED);
@@ -371,7 +377,7 @@ describe('TrainingLine', () => {
     read();
     await settled();
     expect(mockTunings).toHaveLength(1);
-    expect(button('Train on this player')).toBeDefined();
+    expect(button('Train on ')).toBeDefined();
     expect(mockFiles.size).toBe(0);
   });
 
@@ -381,7 +387,7 @@ describe('TrainingLine', () => {
       jest.spyOn(console, 'error').mockImplementation(() => {});
       keepGames(NED, 60, 1000);
       await show(NED);
-      await press('Train on this player');
+      await press('Train on ');
       await finish('Ned');
       keepGames(NED, count, 940 + count);
       await reopen(NED);
@@ -393,7 +399,7 @@ describe('TrainingLine', () => {
       list();
       await settled();
       await finish('Ned, further');
-      expect(button('Train on this player')).toBeDefined();
+      expect(button('Train on ')).toBeDefined();
       expect(mockFiles.size).toBe(0);
     },
   );
@@ -403,10 +409,10 @@ describe('TrainingLine', () => {
     let list = () => {};
     mockListing = new Promise((resolve) => (list = resolve));
     await show(NED);
-    expect(isDisabled('Train on this player')).toBe(true);
+    expect(isDisabled('Train on ')).toBe(true);
     list();
     await settled();
-    await press('Train on this player');
+    await press('Train on ');
     await finish('Ned');
     expect(host.textContent).toContain('Trained on 60 games');
   });
@@ -415,7 +421,7 @@ describe('TrainingLine', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     keepGames(NED, 60, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     await finish('Ned');
     keepGames(NED, 62, 1002);
     await reopen(NED);
@@ -428,7 +434,7 @@ describe('TrainingLine', () => {
     expect(host.textContent).not.toContain('Trained on');
 
     mockRemoves = true;
-    await press('Train on this player');
+    await press('Train on ');
     await finish('Ned, again');
     expect([...mockFiles.values()].map(text)).toEqual(['Ned, again']);
   });
@@ -437,7 +443,7 @@ describe('TrainingLine', () => {
     keepGames(NED, 60, 1000);
     keepGames(NED_K, 60, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     // As it is on the device then.
     const left = [...mockFiles.keys()];
     expect(left).toHaveLength(1);
@@ -447,9 +453,9 @@ describe('TrainingLine', () => {
     held.forEach(([key, text]) => localStorage.setItem(key, text as string));
 
     await reopen(NED);
-    expect(button('Train on this player')).toBeDefined();
+    expect(button('Train on ')).toBeDefined();
     await show(NED_K);
-    await press('Train on this player');
+    await press('Train on ');
     await finish('ned_k');
     expect([...mockFiles.values()].map(text)).toEqual(['ned_k']);
   });
@@ -458,12 +464,12 @@ describe('TrainingLine', () => {
     keepGames(NED, 60, 1000);
     keepGames(NED_K, 60, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     await show(NED_K);
     expect(host.textContent).toContain('Training on Ned · 0%');
-    expect(isDisabled('Train on this player')).toBe(true);
+    expect(isDisabled('Train on ')).toBe(true);
     await press('Stop the training');
-    expect(isDisabled('Train on this player')).toBe(false);
+    expect(isDisabled('Train on ')).toBe(false);
   });
 
   it('offers a reload when a newer build took the files it needs', async () => {
@@ -471,7 +477,7 @@ describe('TrainingLine', () => {
     mockIsReplaced = true;
     keepGames(NED, 60, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     mockTunings[0].fail(new Error('HTTP 404'));
     await settled();
     expect(host.textContent).toContain('A new version is out.');
@@ -481,7 +487,7 @@ describe('TrainingLine', () => {
   it('waits for enough games to learn from', async () => {
     keepGames(NED, 49, 1000);
     await show(NED);
-    expect(isDisabled('Train on this player')).toBe(true);
+    expect(isDisabled('Train on ')).toBe(true);
     expect(host.textContent).toContain('Ned has 49');
   });
 
@@ -489,7 +495,7 @@ describe('TrainingLine', () => {
     keepGames(NED, 60, 1000);
     keepGames(NED_K, 5, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     await finish('Ned');
     await show(JOINED);
     expect(host.textContent).toContain('Trained on 60 games');
@@ -497,7 +503,7 @@ describe('TrainingLine', () => {
     await finish('Both');
     expect(host.textContent).toContain('Trained on 65 games');
     await show(NED);
-    expect(button('Train on this player')).toBeDefined();
+    expect(button('Train on ')).toBeDefined();
     await show(JOINED);
     expect(host.textContent).toContain('Trained on 65 games');
   });
@@ -505,7 +511,7 @@ describe('TrainingLine', () => {
   it('forgets what was trained on someone removed, and what is being trained', async () => {
     keepGames(NED, 60, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     await finish('Ned');
     await forget(NED);
     expect(mockFiles.size).toBe(0);
@@ -515,7 +521,7 @@ describe('TrainingLine', () => {
     await show(JOINED);
     await show(NED);
     expect(host.textContent).not.toContain('Trained on');
-    await press('Train on this player');
+    await press('Train on ');
     await forget(NED);
     await finish('Ned');
     expect(mockFiles.size).toBe(0);
@@ -543,10 +549,10 @@ describe('TrainingLine', () => {
   it('counts a network whose file is gone for nothing', async () => {
     keepGames(NED, 60, 1000);
     await show(NED);
-    await press('Train on this player');
+    await press('Train on ');
     await finish('Ned');
     mockFiles.clear();
     await reopen(NED);
-    expect(button('Train on this player')).toBeDefined();
+    expect(button('Train on ')).toBeDefined();
   });
 });

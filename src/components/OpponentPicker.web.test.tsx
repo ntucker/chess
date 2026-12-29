@@ -126,13 +126,12 @@ describe('OpponentPicker', () => {
     expect(trigger().textContent).toBe('1100');
   });
 
-  it('names the stop under the thumb and its rating', () => {
+  it('names the stop under the thumb, its engine and its rating', () => {
     act(() => trigger().click());
-    expect(popover()!.textContent).toContain('Club1500');
+    expect(popover()!.textContent).toContain('ClubMaia 1500');
     press('End');
-    expect(popover()!.textContent).toContain(
-      `Full strength≈${describeOpponent('stockfish-full').rating}`,
-    );
+    const { name, rating } = describeOpponent('stockfish-full');
+    expect(popover()!.textContent).toContain(`Full strength${name} ≈${rating}`);
   });
 
   // jsdom has no PointerEvent, so React Native Web hovers by mouse events.

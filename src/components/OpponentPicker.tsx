@@ -271,8 +271,8 @@ const styles = StyleSheet.create({
   failure: { flexShrink: 1, minWidth: 0 },
   reload: { flexShrink: 0 },
   underlined: { textDecorationLine: 'underline' },
-  // Room for five ratings to sit apart, and as wide as a 360 px phone allows (Silk keeps 8 px from each edge).
+  // As wide as a 360 px phone allows (Silk keeps 8 px from each edge).
   popover: { width: 344, padding: 0 },
   // The foot's is in place of the pane's room for its fade (`FadingScroll`); the slider's tooltip opens past it (`POPOVER_EDGE`).
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, gap: 16 },
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16, gap: 20 },
 });
