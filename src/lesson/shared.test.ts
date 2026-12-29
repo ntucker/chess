@@ -4,7 +4,7 @@ import { positionHash } from '@/progress/progress';
 
 import type { Lesson, Note } from './lesson';
 import { keyAfter, uci, withMoves } from './lesson.fixture';
-import { lessonIndex } from './openings';
+import {} from './openings';
 import { guideLesson, withVariation } from './openings.fixture';
 import { sharedGuides } from './shared';
 
@@ -57,7 +57,7 @@ describe('sharedGuides', () => {
   );
   const caro = guideLesson('caro', 'black', ['e4', 'c6']);
   const lessons = [italian, bishop, caro];
-  const shared = sharedGuides(lessons, lessonIndex(lessons), 'white');
+  const shared = sharedGuides(lessons, 'white');
   const met = keyAfter(...MET);
   const past = keyAfter(...MET, 'Nf6');
   const end = (...sans: string[]) => positionHash(keyAfter(...MET, ...sans));
@@ -101,8 +101,8 @@ describe('sharedGuides', () => {
     expect(shared.bishop.lineEnds[met]).toEqual({ [uci(...MET, 'Nf6')]: [] });
   });
 
-  it('leaves out the line ends where the opening is picked, which the index has', () => {
-    expect(shared.italian.lineEnds).not.toHaveProperty([keyAfter('e4', 'e5')]);
+  it('says them where the opening is picked too, where a game may have picked one already', () => {
+    expect(shared.italian.lineEnds).toHaveProperty([keyAfter('e4', 'e5')]);
   });
 
   it('keeps the moves with a drawn note into one of them from a position only that guide has', () => {

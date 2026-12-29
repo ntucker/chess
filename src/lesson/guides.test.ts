@@ -1,3 +1,4 @@
+import { cleanEndHashes } from './cleanRun';
 import { describe, expect, it } from '@jest/globals';
 
 import INDEX_FILE from '@/assets/lessons/index.json';
@@ -33,15 +34,7 @@ import {
   withMoves,
 } from './lesson.fixture';
 import { listMarks, sideMarks, steering } from './marks';
-import {
-  firstGuidePly,
-  guidePath,
-  lessonIndex,
-  type LessonIndex,
-  lessonsHaving,
-  namedPath,
-  pickingPositions,
-} from './openings';
+import { firstGuidePly, guidePath, lessonIndex, type LessonIndex, namedPath } from './openings';
 import {
   guideLesson,
   guidesThrough,
@@ -276,7 +269,7 @@ describe('bookMoves', () => {
       lessons: ['boden-kieseritzky'],
       shared: true,
     });
-    const shared = sharedGuides(lessons, index, 'white');
+    const shared = sharedGuides(lessons, 'white');
     const played = guidesThrough(index, 'white', line, [both], shared);
     expect([...bookMovesAt(played, 6)]).toEqual([
       ['d2d3', 'book'],
@@ -387,7 +380,13 @@ const pickedBefore = (side: Color, line: readonly Uci[]) =>
   (firstGuidePly(guidePath(INDEX, side, line)) ?? line.length) < line.length;
 
 /** The positions `side`'s openings are picked from. */
-const pickedFrom = (side: Color) => pickingPositions(INDEX, side, lessonsHaving(sideGuides(side)));
+const pickedFrom = (side: Color): ReadonlySet<PositionKey> =>
+  new Set(
+    Object.values(INDEX)
+      .filter((entry) => entry.side === side)
+      .flatMap(({ lines }) => lines.flatMap(({ moves }) => guidePath(INDEX, side, moves).steps))
+      .flatMap(({ key, picking }) => (picking ? [key] : [])),
+  );
 
 describe('the shipped guides', () => {
   // Every line to a position several share, or where the opening is picked, by the guides' moves, and
@@ -454,6 +453,26 @@ describe('the shipped guides', () => {
       }
     },
   );
+
+  it('mark a move alike before and after the other lessons load, also where others pick', () => {
+    // The Open Game is picked, and the board is back on the lines that pick Black's openings.
+    const sans = ['e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6'];
+    const line = uciLine(...sans);
+    const through = shippedGuides('black', line);
+    expect(pickedFrom('black')).toContain(through.path.steps.at(-1)!.key);
+    const marks = (...ids: string[]) => {
+      const passed = ids.flatMap((id) =>
+        cleanEndHashes(readShippedLesson(id), keyAfter(...sans, 'd3')),
+      );
+      const progress = sideMarks({ 'open-game': { seen: [], passed } }, INDEX, 'black');
+      return [through, withLessons(through, line.length)].map((guides) =>
+        saidAt(viewOf(guides, line), 'black', progress).marks.get('d2d3'),
+      );
+    };
+    // The Lucchini goes on past 4.d3 too.
+    expect(marks('open-game')).toEqual([undefined, undefined]);
+    expect(marks('open-game', 'lucchini')).toEqual(['passed', 'passed']);
+  });
 
   /** White's game of `sans` through the shipped guides, and what the board shows after it. */
   const played = (...sans: string[]) => {

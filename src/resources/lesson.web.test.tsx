@@ -8,7 +8,7 @@ import { uciLine } from '@/lesson/lesson.fixture';
 import { guideLesson, guidesThrough, MEETING_LESSONS } from '@/lesson/openings.fixture';
 import { lessonIndex } from '@/lesson/openings';
 
-import { type LessonId, useGuidesBeside } from './lesson';
+import { type LessonId, useGuidesBeside, useSavedGuides } from './lesson';
 
 // Whether lessons download, as on the web, or are on the device, as on Android.
 let mockDownload = true;
@@ -33,7 +33,8 @@ beforeEach(() => {
 });
 
 /** Both have 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6: the Boden-Kieseritzky by 2...Nf6 3.Bc4 Nc6. */
-const LINE = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6');
+const SANS = ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6'];
+const LINE = uciLine(...SANS);
 const LESSONS = {
   italian: MEETING_LESSONS.italian,
   'boden-kieseritzky': guideLesson('boden-kieseritzky', 'white', [
@@ -42,12 +43,12 @@ const LESSONS = {
 };
 const INDEX = lessonIndex(Object.values(LESSONS));
 
-/** What the hook gives after `line`, with the Boden-Kieseritzky's lesson loaded for the game and a set-up saved in each of `saved`. */
-function beside(line: readonly Uci[], saved: readonly string[] = []): GameGuides {
+/** What `useGuides` makes of the guides of `line`, with the Boden-Kieseritzky's lesson loaded for the game. */
+function loaded(line: readonly Uci[], useGuides: (guides: GameGuides) => GameGuides): GameGuides {
   const guides = guidesThrough(INDEX, 'white', line, [LESSONS['boden-kieseritzky']]);
   let given = guides;
   function Beside() {
-    given = useGuidesBeside(guides, line.length, (id) => saved.includes(id));
+    given = useGuides(guides);
     return null;
   }
   const root = createRoot(document.createElement('div'));
@@ -57,6 +58,9 @@ function beside(line: readonly Uci[], saved: readonly string[] = []): GameGuides
 }
 
 describe('useGuidesBeside', () => {
+  const beside = (line: readonly Uci[]) =>
+    loaded(line, (guides) => useGuidesBeside(guides, line.length));
+
   it('loads the other guides at the position behind the screen, where one is no longer picked', () => {
     expect(Object.keys(beside(LINE).lessons)).toEqual(['boden-kieseritzky']);
     expect(mockAsked).toEqual(['italian']);
@@ -68,11 +72,23 @@ describe('useGuidesBeside', () => {
     expect(mockAsked).toBeNull();
   });
 
-  it('loads on a device that holds them only those a set-up is saved in', () => {
+  it('loads none on a device that holds them', () => {
     mockDownload = false;
     beside(LINE);
     expect(mockAsked).toBeNull();
-    beside(LINE, ['italian']);
+  });
+});
+
+describe('useSavedGuides', () => {
+  it('loads those a set-up is saved in, wherever in the game they come, on a device too', () => {
+    mockDownload = false;
+    const savedIn = (...saved: string[]) =>
+      loaded([...LINE, ...uciLine(...SANS, 'd3').slice(-1)], (guides) =>
+        useSavedGuides(guides, (id) => saved.includes(id)),
+      );
+    savedIn();
+    expect(mockAsked).toBeNull();
+    savedIn('italian');
     expect(mockAsked).toEqual(['italian']);
   });
 });

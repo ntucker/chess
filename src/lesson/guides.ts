@@ -22,7 +22,7 @@ import {
   pickedFrom,
   stepAfter,
 } from './openings';
-import { bookLabel, guideMove } from './select';
+import { bookLabel, entryWithMoves, guideMove } from './select';
 import type { SharedGuide, SharedGuides } from './shared';
 
 /** What one guide says of the positions a game gets to: its lesson, or its part of the shared file. */
@@ -175,7 +175,7 @@ export const guidesAfter = (
  * in the Italian Game.
  */
 export function goesOnIn(
-  { index, path }: GameGuides,
+  { index, path, lessons }: GameGuides,
   ply: number,
   key: PositionKey,
   from?: string,
@@ -185,7 +185,12 @@ export function goesOnIn(
   // At a position the table doesn't list, a move from here stays in the same guide or leaves them
   // all.
   if (picking || !ends || opening === undefined) return undefined;
-  if (from !== undefined && (guides.includes(from) || !ends.includes(from))) return undefined;
+  if (from !== undefined) {
+    // A set-up of the learner's own may carry the guide's line on past the table's end.
+    const lesson = lessons[from];
+    const carriedOn = guides.includes(from) || (lesson && entryWithMoves(lesson, key));
+    if (carriedOn || !ends.includes(from)) return undefined;
+  }
   return index[opening].title;
 }
 

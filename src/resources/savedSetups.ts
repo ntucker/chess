@@ -17,7 +17,7 @@ import {
   withSaved,
 } from '@/opportunity/saved';
 
-import { useGuidesBeside } from './lesson';
+import { useGuidesBeside, useSavedGuides } from './lesson';
 import { StorageSync } from './storageSync';
 
 /** Where the saved set-ups are kept (`savedSetupsText`), under the name the first saved finds took. */
@@ -75,23 +75,41 @@ export function useSavedIn(): (id: string | undefined) => readonly SavedSetup[] 
   return useCallback((id) => (id && lessons?.[id]) || NO_SETUPS, [lessons]);
 }
 
+/** The guides of a game in both forms its readers take, along one path. */
+export interface GuidesPlayed {
+  /** Its lessons as they ship. */
+  readonly shipped: GameGuides;
+  /** Its lessons with the learner's set-ups in them (`playedGuides`). */
+  readonly played: GameGuides;
+}
+
+/** `guides` as they ship, along the path the learner's set-ups in them give it, and as played. */
+function withPlayed(
+  guides: GameGuides,
+  savedIn: (id: string) => readonly SavedSetup[],
+): GuidesPlayed {
+  const played = playedGuides(guides, savedIn);
+  return { shipped: { ...guides, path: played.path }, played };
+}
+
 /**
- * The game's guides `loaded` for the board after `ply` moves, with those of the others there once
- * they load (`useGuidesBeside`): as `shipped`, and as `played`, with the learner's set-ups in them
- * (`playedGuides`). The lesson screen and the review list a position's moves alike by it.
- *
- * ```ts
- * const { played } = useGuidesPlayed(guides, ply, useSavedIn());
- * ```
+ * The game's guides `loaded`, with the lesson of each the learner saved a set-up in
+ * (`useSavedGuides`).
  */
 export function useGuidesPlayed(
   loaded: GameGuides,
-  ply: number,
   savedIn: (id: string) => readonly SavedSetup[],
-): { readonly shipped: GameGuides; readonly played: GameGuides } {
-  const shipped = useGuidesBeside(loaded, ply, (id) => savedIn(id).length > 0);
-  const played = useMemo(() => playedGuides(shipped, savedIn), [shipped, savedIn]);
-  return { shipped, played };
+): GuidesPlayed {
+  const guides = useSavedGuides(loaded, (id) => savedIn(id).length > 0);
+  return useMemo(() => withPlayed(guides, savedIn), [guides, savedIn]);
+}
+
+/**
+ * `useGuidesPlayed`'s `guides` for the board after `ply` moves, with the lessons of the others there
+ * once they load (`useGuidesBeside`). The lesson screen and the review list a position's moves alike by it.
+ */
+export function useGuidesShown({ shipped, played }: GuidesPlayed, ply: number): GuidesPlayed {
+  return { shipped: useGuidesBeside(shipped, ply), played: useGuidesBeside(played, ply) };
 }
 
 /**

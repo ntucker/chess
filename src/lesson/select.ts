@@ -54,13 +54,7 @@ export interface Candidate {
   readonly to: SquareName;
   /** The position the move leads to. */
   readonly next: PositionKey;
-  /**
-   * The variation of `guide` a guide move leads into: `next`'s, or where `next`
-   * has no entry (the move ends its line), the variation it is played in. Any
-   * other row has none here: `rowVariation` looks it up.
-   */
-  readonly variation?: VariationId;
-  /** The guide, by its lesson's id, that `move` and `variation` are from (`guideMoveAt`). None on a row that is no guide's. */
+  /** The guide, by its lesson's id, that `move` is from (`guideMoveAt`). None on a row that is no guide's. */
   readonly guide?: string;
   /** Where the list groups the moves of several guides, the title of the one this row goes under (`byGuide`). */
   readonly under?: string;
@@ -97,8 +91,8 @@ export interface Candidate {
 /** How often players in the opponent's band play a move, and whose replies estimate that where it isn't a count of their games. */
 export type LevelShare = Required<Pick<Candidate, 'share'>> & Pick<Candidate, 'sharedBy'>;
 
-/** Whether `row` is a guide's move, which alone has a variation (`Candidate.variation`), not one only a person's games add. */
-export const isGuideRow = ({ variation }: Candidate) => variation !== undefined;
+/** Whether `row` is a guide's move, not one only a person's games or Stockfish add. */
+export const isGuideRow = ({ guide }: Candidate) => guide !== undefined;
 
 /** Whether `row` is a move the person played against has never played from here, though they have games. */
 export const neverPlayed = ({ theirGames }: Candidate) => theirGames === 0;
@@ -360,7 +354,6 @@ function guideCandidates(
     return {
       ...row,
       guide: lesson.id,
-      variation: guideMoveVariation(lesson, entry, row.next),
       share,
       sharedBy: estimated && maia,
     };
@@ -650,9 +643,8 @@ export function lineVariationId(
 }
 
 /**
- * The variation a list row's move leads into, from a line in `within`: a
- * guide row's `variation`, which every guide row has (`guideMoveVariation`),
- * or for any other row (Stockfish's, an opportunity's), the one
+ * The variation the move of a row that is no guide's (Stockfish's, an opportunity's) leads into
+ * in `lesson`, from a line in `within`: the one
  * `lineVariationId` gives where the guide knows where it leads; undefined
  * where it leaves the guide. Looked up only for the rows a list shows: a
  * move off the guide's entries needs every line end (`impliedEnds`), which a
@@ -663,7 +655,6 @@ export function rowVariation(
   within: VariationId | undefined,
   row: Candidate,
 ): VariationId | undefined {
-  if (row.variation !== undefined) return row.variation;
   return guideKnows(lesson, row.next) ? knownVariation(lesson, row.next, within) : undefined;
 }
 

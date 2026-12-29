@@ -176,24 +176,36 @@ export function useGuidesOnceLoaded(
 }
 
 /**
- * `guides` with the lessons of the others at the position after `ply` moves too, once they have
- * loaded: their rows then say what only a lesson tells, like how often the opponent falls into a
- * trap past them. Nothing waits for them. Loading one holds up an app that has them on the device
- * (`LESSONS_DOWNLOAD`), which loads only those the learner `saved` a set-up in.
+ * `guides` with the lesson of every guide at a position of the game that the learner has `saved` a
+ * set-up in, once they have loaded: its moves are the learner's own, which the shared file lacks,
+ * and label those the game played wherever the board is stepped to.
  *
  * ```ts
- * const beside = useGuidesBeside(guides, ply, (id) => savedIn(id).length > 0);
+ * const own = useSavedGuides(guides, (id) => savedIn(id).length > 0);
  * ```
  */
-export function useGuidesBeside(
-  guides: GameGuides,
-  ply: number,
-  saved: (id: string) => boolean,
-): GameGuides {
-  const step = guides.path.steps[ply];
-  const others = step.picking
-    ? []
-    : step.guides.filter((id) => !guides.lessons[id] && (LESSONS_DOWNLOAD || saved(id)));
+export const useSavedGuides = (guides: GameGuides, saved: (id: string) => boolean): GameGuides =>
+  useLessonsToo(
+    guides,
+    guides.path.steps.flatMap((step) => [...step.guides, ...(step.ends ?? [])].filter(saved)),
+  );
+
+/**
+ * `guides` with the lessons of the others at the position after `ply` moves too, once they have
+ * loaded: their rows then say what only a lesson tells, like how often the opponent falls into a
+ * trap past them. Not in an app that has the lessons on the device, which loading one holds up
+ * (`LESSONS_DOWNLOAD`).
+ *
+ * ```ts
+ * const beside = useGuidesBeside(guides, ply);
+ * ```
+ */
+export const useGuidesBeside = (guides: GameGuides, ply: number): GameGuides =>
+  useLessonsToo(guides, LESSONS_DOWNLOAD ? guides.path.steps[ply].guides : []);
+
+/** `guides` with the lessons `ids` too, once they have loaded. Nothing waits for them. */
+function useLessonsToo(guides: GameGuides, ids: readonly string[]): GameGuides {
+  const others = [...new Set(ids)].filter((id) => !guides.lessons[id]);
   // The ids of the index, which `GameGuides` holds as text.
   const { data } = useDLE(getLessons, others.length ? (others as LessonId[]) : null);
   return useMemo(() => {

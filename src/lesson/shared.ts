@@ -19,7 +19,7 @@ import type {
 } from './lesson';
 import { noteParts } from './mentions';
 import { boardNote, mistakeLine } from './mistakes';
-import { type LessonIndex, lessonsHaving, pickingPositions, sharedPositions } from './openings';
+import { lessonsHaving, sharedPositions } from './openings';
 import { isDrawn } from './otherOrder';
 import type { NotePlace } from './view';
 
@@ -36,33 +36,20 @@ export interface SharedGuide extends GuidePages {
   /**
    * At each shared position, the `positionHash` of every line end a clean Practice run can
    * reach through a move (`cleanEndHashes`). None for a move no clean run plays
-   * (`inCleanRun`), nor where the opening is picked, whose rows the index has
-   * them for (`OpeningLine.lineEnds`).
+   * (`inCleanRun`).
    */
   readonly lineEnds: Readonly<Record<PositionKey, Readonly<Record<Uci, readonly string[]>>>>;
 }
 
-/** The shared file of `side`'s lessons among `lessons`, which `index` is the index of. */
-export function sharedGuides(
-  lessons: readonly Lesson[],
-  index: LessonIndex,
-  side: Color,
-): SharedGuides {
+/** The shared file of `side`'s lessons among `lessons`. */
+export function sharedGuides(lessons: readonly Lesson[], side: Color): SharedGuides {
   const ofSide = lessons.filter((lesson) => lesson.side === side);
-  const having = lessonsHaving(ofSide);
-  const shared = sharedPositions(having);
-  const picking = pickingPositions(index, side, having);
-  return Object.fromEntries(
-    ofSide.map((lesson) => [lesson.id, sharedGuide(lesson, shared, picking)]),
-  );
+  const shared = sharedPositions(lessonsHaving(ofSide));
+  return Object.fromEntries(ofSide.map((lesson) => [lesson.id, sharedGuide(lesson, shared)]));
 }
 
-/** What `lesson` says of the positions `shared`, `picking` among them. */
-function sharedGuide(
-  lesson: Lesson,
-  shared: ReadonlySet<PositionKey>,
-  picking: ReadonlySet<PositionKey>,
-): SharedGuide {
+/** What `lesson` says of the positions `shared`. */
+function sharedGuide(lesson: Lesson, shared: ReadonlySet<PositionKey>): SharedGuide {
   const { id, title, side, variations, popularity } = lesson;
   // In the order of the lesson's file.
   const here = Object.fromEntries(
@@ -78,9 +65,7 @@ function sharedGuide(
     ...(popularity && { popularity }),
     positions: withMentions(lesson, { ...here, ...around(lesson, here) }),
     lineEnds: Object.fromEntries(
-      Object.entries(here)
-        .filter(([key]) => !picking.has(key))
-        .map(([key, { moves }]) => [key, lineEnds(lesson, key, moves)]),
+      Object.entries(here).map(([key, { moves }]) => [key, lineEnds(lesson, key, moves)]),
     ),
   };
 }

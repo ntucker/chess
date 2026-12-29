@@ -21,16 +21,16 @@ import {
 } from './lesson.fixture';
 import { BC5 } from './opportunityGuide.fixture';
 import {
+  ALWAYS_LISTED,
   bookLabel,
   candidates,
   captionName,
   engineCandidates,
+  entryWithMoves,
   explorerBand,
   FEWEST_RARE,
-  RARE_SHARE,
-  ALWAYS_LISTED,
   guideMove,
-  entryWithMoves,
+  guideMoveVariation,
   lineKeys,
   lineLeft,
   lineVariation,
@@ -38,9 +38,10 @@ import {
   mainCandidate,
   nameWithin,
   opponentBand,
-  shareSource,
   pathNames,
+  RARE_SHARE,
   rowVariation,
+  shareSource,
   variationPath,
 } from './select';
 
@@ -130,7 +131,6 @@ describe('candidates', () => {
       from: 'e4',
       to: 'e5',
       next: keyAfter(...MAIN, 'e5'),
-      variation: 'advance',
     });
     expect(advance.share).toBeCloseTo(960 / (960 + 820 + 690 + 280));
   });
@@ -212,11 +212,8 @@ describe('candidates', () => {
   });
 
   it('keeps the variation it is played in for a move that ends its line', () => {
-    const ending = withMoves(SAMPLE, key, (moves) => [...moves, { uci: 'f1c4' }]);
-    expect(candidates([ending], key, 2).at(-1)).toMatchObject({
-      san: 'Bc4',
-      variation: SAMPLE.positions[key].variation,
-    });
+    const { [key]: entry } = SAMPLE.positions;
+    expect(guideMoveVariation(SAMPLE, entry, keyAfter(...MAIN, 'Bc4'))).toBe(entry.variation);
   });
   describe('of several guides', () => {
     const guide = (id: string, moves: readonly LessonMove[]): Lesson => ({
@@ -407,11 +404,6 @@ describe('rowVariation', () => {
     const line = uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Nf3');
     expect(keyAfter('e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Bc5') in bc4.positions).toBe(false);
     expect(engineRow(bc4, line, 'f8c5')).toBe('bishop-s-opening-classical-defence');
-  });
-
-  it("is a guide row's own variation", () => {
-    const [row] = candidates([SAMPLE], keyAfter('e4'), undefined);
-    expect(rowVariation(SAMPLE, undefined, row)).toBe(row.variation);
   });
 });
 

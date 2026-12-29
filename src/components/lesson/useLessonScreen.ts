@@ -78,7 +78,13 @@ import { getLichessSignedIn } from '@/resources/accounts';
 import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
 import { useProfile } from '@/resources/profiles';
-import { saveSetup, unsaveSetup, useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
+import {
+  saveSetup,
+  unsaveSetup,
+  useGuidesPlayed,
+  useGuidesShown,
+  useSavedIn,
+} from '@/resources/savedSetups';
 import {
   opportunityHref,
   opportunityName,
@@ -233,10 +239,9 @@ export function useLessonScreen({
   const { path: guidesPath } = loadedGuides;
   const [{ ply: shownPly }] = store;
   const savedIn = useSavedIn();
-  const { shipped: shippedGuides, played: guides } = useGuidesPlayed(
-    loadedGuides,
+  const { shipped: shippedGuides, played: guides } = useGuidesShown(
+    useGuidesPlayed(loadedGuides, savedIn),
     shownPly,
-    savedIn,
   );
   // The lesson whose opportunities the page lists, also stepped back to where it is picked.
   const picked = homeLesson(shippedGuides, shownPly);

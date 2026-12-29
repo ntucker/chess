@@ -230,26 +230,6 @@ function placesOf(
 const beforePicks = (picks: readonly (readonly Uci[])[]) =>
   new Set(picks.flatMap((line) => lineKeys(line).slice(0, -1)));
 
-/**
- * The positions where an opening of `side` is picked: those on the lines that pick
- * its lessons (`linesOf` its index), before their last move, while more than one opening has moves
- * there (`having`, from `lessonsHaving`); the start always. A lesson that branches from another
- * counts as that one, so the opening is picked once only they go on: after 1.e4 e5
- * 2.Nf3 Nc6 3.Bc4 the Italian is, though a later move picks its Evans Gambit.
- */
-export const pickingPositions = (
-  index: LessonIndex,
-  side: Color,
-  having: ReadonlyMap<PositionKey, readonly Lesson[]>,
-): ReadonlySet<PositionKey> =>
-  new Set(
-    [...beforePicks(linesOf(index, side).map(({ line }) => line.moves))].filter(
-      (key, n) =>
-        n === 0 ||
-        severalOpenings((having.get(key) ?? []).map(({ id, branchOf }) => branchOf ?? id)),
-    ),
-  );
-
 /** Whether lessons are of more than one opening, by each one's: the lesson it branches from, or itself. */
 const severalOpenings = (openings: readonly string[]) => new Set(openings).size > 1;
 
@@ -591,7 +571,7 @@ const linesOf = <Id extends string>(index: LessonIndex<Id>, side: Color): Openin
 export interface PathStep<Id extends string = string> {
   readonly key: PositionKey;
   /**
-   * The opening is picked here (`pickingPositions`): the board lists the openings,
+   * The opening is picked here (`openingRows`): the board lists the openings,
    * whichever moves led here. Not where the guide of an opening already picked knows the
    * position too, unless the game is back where it picked.
    */
@@ -849,7 +829,13 @@ interface OpeningRow<Id extends string> {
   readonly line: OpeningLine;
 }
 
-/** The lines of `side`'s lessons through each position where the opening is picked, by the move they play there, in the index's order. */
+/**
+ * The lines of `side`'s lessons through each position where the opening is picked, by the move they
+ * play there, in the index's order: the positions on the lines that pick a lesson, before their
+ * last move, while more than one opening has moves there, and the start always. A lesson that
+ * branches from another counts as that one, so the opening is picked once only they go on: after
+ * 1.e4 e5 2.Nf3 Nc6 3.Bc4 the Italian is, though a later move picks its Evans Gambit.
+ */
 type OpeningRows<Id extends string> = ReadonlyMap<
   PositionKey,
   ReadonlyMap<Uci, readonly OpeningRow<Id>[]>
@@ -862,7 +848,7 @@ const openingRows = <Id extends string>(index: LessonIndex<Id>, side: Color): Op
     for (const row of linesOf(index, side)) {
       const keys = lineKeys(row.line.moves);
       for (const [n, uci] of row.line.moves.entries()) {
-        // Where one opening is left, it is picked (`pickingPositions`).
+        // Where one opening is left, it is picked (`GuideTable.several`).
         if (n > 0 && !several.has(positionHash(keys[n]))) continue;
         const moves = at.get(keys[n]) ?? new Map<Uci, OpeningRow<Id>[]>();
         at.set(keys[n], moves.set(uci, [...(moves.get(uci) ?? []), row]));

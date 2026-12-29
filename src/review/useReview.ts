@@ -18,7 +18,7 @@ import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView } from '@/lesson/view';
 import { useListShares } from '@/lichess/useListShares';
-import { playedGuides, type SavedSetup } from '@/opportunity/saved';
+import { type SavedSetup } from '@/opportunity/saved';
 import { type SavedProgress, touched } from '@/progress/progress';
 import {
   analysisError,
@@ -32,7 +32,12 @@ import {
 import { type LessonId, LessonIndexContext, useGuidesOnceLoaded } from '@/resources/lesson';
 import { useProfile } from '@/resources/profiles';
 import { getProgress } from '@/resources/progress';
-import { useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
+import {
+  type GuidesPlayed,
+  useGuidesPlayed,
+  useGuidesShown,
+  useSavedIn,
+} from '@/resources/savedSetups';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { type JudgedLine, type Searches, sideLineOf } from './line';
@@ -127,7 +132,7 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
   const index = use(LessonIndexContext);
   const savedIn = useSavedIn();
   // Each lesson as its screen plays it.
-  const asPlayed = useMemo(() => playedGuides(guides, savedIn), [guides, savedIn]);
+  const own = useGuidesPlayed(guides, savedIn);
   // The same for the side line offered, which can get to a guide the game never does.
   const offered = offeredLine(screen);
   const sideMoves = offered && sideLineOf(moves, ply, offered).moves;
@@ -136,10 +141,8 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     [index, learner, named, moves, sideMoves],
   );
   const sideGuides = useGuidesOnceLoaded(judging, guides);
-  const asTried = useMemo(
-    () => sideGuides && playedGuides(sideGuides, savedIn),
-    [sideGuides, savedIn],
-  );
+  const tried = useGuidesPlayed(sideGuides ?? guides, savedIn);
+  const asTried = sideGuides && tried.played;
   // Read from the device, as the lesson's list reads it.
   const progress = useSuspense(getProgress);
 
@@ -151,7 +154,7 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     moves,
     learner,
     practice,
-    guides: asPlayed,
+    guides: own.played,
     sideGuides: asTried,
     studied: ({ id }) => id === named || touched(progress[id]),
     screen,
@@ -172,7 +175,7 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     ply: stepped.ply,
     before: stepped.line.final[stepped.ply - 1],
     hidden: view.hidden !== undefined,
-    shippedGuides: (stepped.line === judged.side && sideGuides) || guides,
+    gameGuides: stepped.line === judged.side && sideGuides ? tried : own,
     savedIn,
     learner,
     withheld,
@@ -336,7 +339,7 @@ export type Review = ReturnType<typeof useReview>;
  * (`useListSteps`; the set-up finder runs only in the lesson, so its unsaved
  * finds are left out), and marked by the learner's `progress` in every lesson
  * of its side, its rare rows shown where it lists the position `rareAt`. The
- * guides are those of `shippedGuides` there, as the lesson screen plays them
+ * guides are those of `gameGuides` there, as the lesson screen plays them
  * (`playedGuides`). None at the start, while `hidden`, until the guide has loaded,
  * or where it lists nothing. It says nothing yet of a move that leads to one of the
  * `withheld` positions (`useListSteps`).
@@ -344,7 +347,7 @@ export type Review = ReturnType<typeof useReview>;
  */
 function useGuideList({
   hidden,
-  shippedGuides,
+  gameGuides,
   savedIn,
   moves,
   plies,
@@ -356,7 +359,7 @@ function useGuideList({
   rareAt,
 }: {
   readonly hidden: boolean;
-  readonly shippedGuides: GameGuides;
+  readonly gameGuides: GuidesPlayed;
   readonly savedIn: (id: string) => readonly SavedSetup[];
   readonly moves: readonly Uci[];
   readonly plies: readonly Ply[];
@@ -372,10 +375,10 @@ function useGuideList({
   const { opponent } = settings;
   // The position the move was played in, `plies[at]`, and the moves to it.
   const at = Math.max(ply - 1, 0);
-  const { shipped: beside, played } = useGuidesPlayed(shippedGuides, at, savedIn);
+  const { shipped: beside, played } = useGuidesShown(gameGuides, at);
   const guides = hidden ? undefined : played;
   const lesson = guides && shownLesson(guides, at);
-  const shipped = shownLesson(shippedGuides, at) ?? shippedGuides.openings;
+  const shipped = shownLesson(beside, at) ?? beside.openings;
   // The person played against is no rival of the other side's lesson: its rivals are the learner.
   const profile = useProfile(lesson?.side === learner ? settings.profile : undefined);
   const line = useMemo(() => moves.slice(0, at), [moves, at]);

@@ -3,7 +3,7 @@ import { NED } from '@/profile/profile.fixture';
 
 import { checkLesson } from '@/lesson/check';
 import { thousandths } from '@/lesson/finds';
-import { endedAt, gameGuides, guideAlone } from '@/lesson/guides';
+import { endedAt, gameGuides, goesOnIn, guideAlone } from '@/lesson/guides';
 import { personCount } from '@/lesson/share';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
@@ -494,7 +494,11 @@ describe('playedGuides', () => {
     const { played } = throughWith(saved, ids, shared);
     expect(played.path.steps.at(-1)!.guides).toEqual(['italian', 'boden-kieseritzky']);
     // Its line ends with the set-up's answer now, not where its guide did.
-    expect(throughWith(saved, ids, shared.slice(0, 6)).ended).toEqual([]);
+    const { played: before, ended } = throughWith(saved, ids, shared.slice(0, 6));
+    expect(ended).toEqual([]);
+    const { key } = played.path.steps[6];
+    expect(goesOnIn(gameGuides(LESSON_INDEX, before.path), 5, key, ids[0])).toBe('Italian Game');
+    expect(goesOnIn(before, 5, key, ids[0])).toBeUndefined();
     expect(throughWith(saved, ids, [...shared, 'h6', 'Nxf7']).ended).toEqual(['boden-kieseritzky']);
   });
 
