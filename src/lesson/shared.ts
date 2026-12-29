@@ -74,8 +74,8 @@ type Positions = Readonly<Record<PositionKey, LessonPosition>>;
 
 /**
  * The positions a move away from those `here`, with what a row or a note there reads of them:
- * - where a move leads, its variation, its own notes, and its moves (what
- *   Practice still tests, `nextMoves`) without their notes and counts;
+ * - where a move leads, its variation, its own notes, and its moves (`bareMoves`), which are what
+ *   Practice still tests (`nextMoves`);
  * - where a move with a drawn note into one comes from, that move: the note holds
  *   after another order too (./otherOrder.ts). Example: the Bishop's System draws 3.Nc3 after 1.e4
  *   e5 2.Bc4 Nc6, a position of its own, and 2.Nc3 Nc6 3.Bc4 gets there too.
