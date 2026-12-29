@@ -9,6 +9,7 @@ import type { Chess } from 'chessops/chess';
 import { parseUci } from 'chessops/util';
 
 import { keyTurn, positionKey, readPositionKey } from '@/game/replay';
+import { positionHash } from '@/progress/progress';
 
 import {
   type Lesson,
@@ -122,6 +123,14 @@ export function cleanLineEnds(lesson: Lesson, start: PositionKey): PositionKey[]
   });
   return ends;
 }
+
+/**
+ * The `positionHash` of each line end a clean run from `start` can reach
+ * (`cleanLineEnds`), as the index and the shared files store them: in order of
+ * hash, so a file changes only where a line end does.
+ */
+export const cleanEndHashes = (lesson: Lesson, start: PositionKey) =>
+  cleanLineEnds(lesson, start).map(positionHash).sort();
 
 /**
  * The opponent's marked mistakes a clean run from `start` can play (those

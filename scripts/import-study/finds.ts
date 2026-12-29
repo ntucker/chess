@@ -14,7 +14,7 @@
  */
 import { moveLoss } from '@/analysis/quality';
 import { isFinal } from '@/evaluation/evaluation';
-import { parsePositionKey, playLine, positionKey } from '@/game/replay';
+import { keyPast, playLine, positionKey } from '@/game/replay';
 import { type MarkMeasure, writeFinds } from '@/lesson/finds';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { keepMistakeLines, markedMoves, markId, mistakeLine } from '@/lesson/mistakes';
@@ -227,7 +227,7 @@ export async function addPathCounts(
     ...finds.flatMap(({ find }) => markedPositions(lesson, find)),
     ...markedMoves(lesson)
       .filter(({ key, move }) => !found.has(markId(key, move.uci)))
-      .flatMap(({ key, move }) => [key, positionKey(played(parsePositionKey(key)!, move.uci))])
+      .flatMap(({ key, move }) => [key, keyPast(key, move.uci)])
       .filter((key) => lesson.positions[key]),
   ]);
   return recountKeepingLines(lesson, keys, explorer);
