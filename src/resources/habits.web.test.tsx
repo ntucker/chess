@@ -142,6 +142,9 @@ it("keeps what was read before their games made room for another person's", asyn
   await load(NED);
   expect(mockExpects).toHaveBeenCalledTimes(50);
   expect(Object.keys(kept()!.readings)).toHaveLength(25);
+  // Until their games are back, nothing is asked of Maia for a guess.
+  expect(await guess(profileOf(), 'Nf3')).toEqual([]);
+  expect(mockExpects).toHaveBeenCalledTimes(50);
 });
 
 it('keeps only what is in the games of a person removed and added again while Maia reads', async () => {

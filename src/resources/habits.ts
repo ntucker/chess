@@ -164,8 +164,10 @@ function nextBatch(profile: ProfileGames, habits: Habits): HabitsBatch | undefin
 export const habitGuesses =
   (ctrl: Controller, profile: ProfileGames) =>
   async (line: readonly string[]): Promise<readonly Guess[]> => {
+    // Their games may be gone while what was read of them is kept (`keep`).
+    if (!profile.games.length || line.length >= GUESSED_PLIES) return [];
     const habits = await ctrl.fetchIfStale(getHabits, idOf(profile));
-    if (habits.rating === undefined || line.length >= GUESSED_PLIES) return [];
+    if (habits.rating === undefined) return [];
     const estimate = (rating: MaiaRating) =>
       ctrl.fetchIfStale(getMaiaShares, estimateKey(rating, line));
     const { fingerprint } = await estimate(habits.rating);
