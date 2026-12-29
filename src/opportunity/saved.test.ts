@@ -111,6 +111,8 @@ describe('parseSavedSetups', () => {
     });
     // Still so once the device keeps them again, as any save writes them all.
     expect(parseSavedSetups(savedSetupsText(read))).toEqual(read);
+    // A set-up never measured has none to be out of date.
+    expect(parseSavedSetups(text(3, { ...OFF_GUIDE, outdated }))).toEqual({});
   });
 
   it('reads a version-1 find as the set-up its line enters, to be measured again', () => {
@@ -221,7 +223,7 @@ describe('withSaved, withoutSaved and withMeasured', () => {
     expect(withoutSaved(again, 'slav', savedKey(OFF_GUIDE))).toEqual(again);
   });
 
-  it('puts a measure only in place of the same unmeasured set-up from the same source', () => {
+  it('puts a measure only in place of the same set-up from the same source that needs one', () => {
     const saved = withSaved({}, 'stafford', OFF_GUIDE);
     const measured = { ...OFF_GUIDE, gain: 0.7, measured: true };
     expect(withMeasured(saved, 'stafford', measured)).toEqual({ stafford: [measured] });

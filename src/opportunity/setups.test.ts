@@ -512,7 +512,8 @@ describe('measureSetup', () => {
   });
 
   it("leaves the guide's move for one that traps more, where the guide's only repeats", () => {
-    // After 6.Be3 the guide's 6...Bb6 7.Bc1 Bc5 comes back to the set-up's 8%; 6...Bd6 traps 40% once.
+    // After 6.Be3 the guide's 6...Bb6 traps 8%, then 7.Bd2 Bd4 8.Be3 Bb6 is back; 6...Bd6 traps
+    // 40%. Counted again each time round, the 8% would add up to within `GUIDE_MARGIN` of that.
     const { games, lines, answers } = answering(stafford);
     const setUp = `${OPENING} d3 Bc5`;
     games(setUp, { Be3: 920, Bg5: 80 });
@@ -521,9 +522,13 @@ describe('measureSetup', () => {
       ['Bd6', 0.5],
       ['Bb6', 0.5],
     ]);
-    games(`${setUp} Be3 Bb6`, { Bc1: 1000 });
-    lines(`${setUp} Be3 Bb6`, [['Bc1', 0.5]]);
-    lines(`${setUp} Be3 Bb6 Bc1`, [['Bc5', 0.5]]);
+    games(`${setUp} Be3 Bb6`, { Bd2: 920, Bg5: 80 });
+    lines(`${setUp} Be3 Bb6`, [['Bd2', 0.5]]);
+    lines(`${setUp} Be3 Bb6 Bg5`, [['Nxe4', '#-3']]);
+    lines(`${setUp} Be3 Bb6 Bd2`, [['Bd4', 0.5]]);
+    games(`${setUp} Be3 Bb6 Bd2 Bd4`, { Be3: 1000 });
+    lines(`${setUp} Be3 Bb6 Bd2 Bd4`, [['Be3', 0.5]]);
+    lines(`${setUp} Be3 Bb6 Bd2 Bd4 Be3`, [['Bb6', 0.5]]);
     games(`${setUp} Be3 Bd6`, { Be2: 600, Bg5: 400 });
     lines(`${setUp} Be3 Bd6`, [['Be2', 0.5]]);
     lines(`${setUp} Be3 Bd6 Bg5`, [['Nxe4', '#-3']]);

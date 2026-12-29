@@ -832,24 +832,16 @@ describe('useLessonScreen', () => {
       ['a trap', 0.05, false],
       ['no trap', 0, true],
     ])(
-      "shows and practices an outdated save's old measure, of %s, until its new one is whole",
+      "shows and practices an outdated save's old measure, of %s, where no new one comes",
       async (_, trapped, noTrap) => {
-        const save = { ...SEED, trapped, gain: 0, measured: true, outdated: true } as const;
-        // Its measure never gets anywhere: the person it was saved against was removed.
-        await open({ ...save, source: NED });
+        // The person it was saved against was removed.
+        await open({ ...SEED, source: NED, trapped, gain: 0, measured: true, outdated: true });
         expect(mockUseMeasure).toHaveBeenLastCalledWith(expect.objectContaining({ source: NED }));
         expect(openedAs('all').meters).toMatchObject({ share: trapped });
         expect(!openedAs('all').guide.cause).toBe(noTrap);
         await act(async () => shown().settings.onMode('practice'));
         expect(practiced().map(({ san }) => san)).toEqual(['Nxf7']);
         expect(mockFetch).not.toHaveBeenCalledWith(keepMeasure, expect.anything());
-        await act(async () => shown().settings.onMode('explore'));
-        mockUseMeasure.mockReturnValue(measureOf(MEASURED));
-        await open(save);
-        expect(openedAs('all').meters).toMatchObject({ share: 0.1, gain: 0.7 });
-        const [, kept] = mockFetch.mock.calls.find(([endpoint]) => endpoint === keepMeasure)!;
-        expect(kept).toMatchObject({ measured: { gain: 0.7, outdated: undefined } });
-        mockUseMeasure.mockReturnValue(mockUnmeasured);
       },
     );
 
@@ -926,6 +918,42 @@ describe('useLessonScreen', () => {
       // Earned in the lesson the game is in, where the line ended.
       const key = keyAfter(...MEETING_LINE.slice(0, 7));
       expect(passes()).toContainEqual([addMark, { lesson: 'italian', key, mark: 'passed' }]);
+    });
+
+    it('measures an outdated save again outside Practice alone, so its run stays clean', async () => {
+      const line = uciLine(...MEETING_LINE.slice(0, 5));
+      const [nc6, ng5] = uciLine(...MEETING_LINE).slice(5);
+      const lines = [{ uci: nc6, share: 1, cost: 0.3, answer: ng5 }];
+      const save = { ...SEED, line, lines, measured: true, outdated: true } as const;
+      mockSaved = { 'boden-kieseritzky': [save] };
+      const name = savedIn('boden-kieseritzky', keyAfter(...MEETING_LINE.slice(0, 5)));
+      const start = line.slice(0, 4);
+      mockHome = () => ({ data: MEETING_LESSONS['boden-kieseritzky'], loading: false });
+      await mount(
+        <Following start={start} side="white" lessons={MEETING_LESSONS} opportunity={name} />,
+        MEETING_INDEX,
+      );
+      expect(mockUseMeasure).toHaveBeenLastCalledWith(expect.objectContaining({ line }));
+      await act(async () => shown().settings.onMode('practice'));
+      const play = (uci: string) => act(async () => followed.at(-1)![1]({ type: 'move', uci }));
+      await play(line[4]);
+      // Every answer its new measure needs is in, its replies' shares not the old ones.
+      const then = { end: { kind: 'won', score: 0.9 }, uci: ng5 } as const;
+      const replies = [{ uci: nc6, share: 0.5, weight: 1, cost: 0.3, then }];
+      const setup = { ...MEASURED, line: line.slice(4), lines: { replies } };
+      mockUseMeasure.mockImplementation((ask) => (ask ? measureOf(setup) : mockUnmeasured));
+      await play(nc6);
+      await play(ng5);
+      const key = keyAfter(...MEETING_LINE.slice(0, 7));
+      expect(mockFetch).toHaveBeenCalledWith(addMark, { lesson: 'italian', key, mark: 'passed' });
+      expect(mockFetch).not.toHaveBeenCalledWith(keepMeasure, expect.anything());
+      await act(async () => shown().settings.onMode('explore'));
+      expect(openedAs('all').meters).toMatchObject({ share: MEASURED.trapped });
+      expect(mockFetch).toHaveBeenCalledWith(keepMeasure, {
+        lesson: 'boden-kieseritzky',
+        measured: expect.objectContaining({ measured: true, outdated: undefined }),
+      });
+      mockUseMeasure.mockImplementation(() => mockUnmeasured);
     });
 
     it('keeps its guide where starting over leaves its lesson, and into another its line leads to', async () => {

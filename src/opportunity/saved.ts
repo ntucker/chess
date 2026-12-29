@@ -160,7 +160,8 @@ export function withMeasure(
     whole,
   }: { readonly setup?: Setup; readonly walked?: WalkedLines; readonly whole: boolean },
 ): SavedSetup {
-  if (!needsMeasure(seed)) return seed;
+  // An outdated one keeps its old lines until the new ones are whole.
+  if (!needsMeasure(seed) || (seed.measured && !whole)) return seed;
   const lines = walked ? walkedLines(walked.lines, walked.defence) : [];
   if (whole) {
     const { trapped, trappedOnce, gain } = setup ?? { trapped: 0, trappedOnce: undefined, gain: 0 };
@@ -174,8 +175,6 @@ export function withMeasure(
       outdated: undefined,
     });
   }
-  // One measured before keeps its whole lines meanwhile.
-  if (seed.measured) return seed;
   // Lines with no mistake yet (only the best defence searched) keep the seed's, so the guide
   // keeps its cause and a save keeps the mistake `parseSavedSetups` asks of it.
   return holdsMistake(lines) ? rounded({ ...seed, lines }) : seed;
@@ -327,7 +326,9 @@ function readSetup(value: unknown): SavedSetup[] {
     !isMark(trappedOnce) ||
     !isNumber(gain) ||
     typeof measured !== 'boolean' ||
-    !isMark(outdated)
+    !isMark(outdated) ||
+    // Only a measure can be out of date.
+    (outdated && !measured)
   )
     return [];
   const pos = START.clone();

@@ -44,6 +44,8 @@ interface Input {
   readonly band: number | undefined;
   /** The board's moves from the start, which a lesson set-up's meters count from (`guideSetup`). */
   readonly board: readonly Uci[];
+  /** The learner is in Practice, whose run may be playing the opened set-up's walk. */
+  readonly practicing: boolean;
   /** The set-up estimate's set-ups on this lesson, which open too. */
   readonly found: FinderProps['found'];
 }
@@ -72,10 +74,10 @@ export interface OpenedSetup {
  * while the screen is in front, its lines filling in as Stockfish searches;
  * a saved one's measure, once whole, is kept on the device (`keepMeasure`),
  * so it is measured once. One an older version measured opens at once too, and
- * its new measure takes its place once whole. One saved against a person the
- * learner has removed since isn't measured: it stays as saved. Practice plays
- * its walk once its lines are whole. None where the name is none of these: the
- * list shows.
+ * is measured again outside Practice, the new measure taking its place once
+ * whole. One saved against a person the learner has removed since isn't
+ * measured: it stays as saved. Practice plays its walk once its lines are
+ * whole. None where the name is none of these: the list shows.
  */
 export function useOpenedSetup({
   id,
@@ -86,13 +88,15 @@ export function useOpenedSetup({
   saved,
   band,
   board,
+  practicing,
   found,
 }: Input): OpenedSetup | undefined {
   const ctrl = useController();
   const at = opened === undefined ? undefined : readOpportunity(opened);
   const seed = useLearnersSetup({ id, shipped, at, board, found });
   const { home, loading } = useHome(shipped, seed && at);
-  const measuring = !!seed && needsMeasure(seed);
+  // Not one with an old measure in Practice: new lines would start the run again, no longer clean.
+  const measuring = !!seed && needsMeasure(seed) && !(practicing && seed.measured);
   const { setup, walked, whole, running, retry } = useSetupMeasure(
     measuring && !loading
       ? {
