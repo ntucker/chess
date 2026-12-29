@@ -158,9 +158,12 @@ export const saveChesscomName = new Endpoint(
  */
 export const forgetChesscomName = new Endpoint(
   async (username: string) => {
-    const { chesscom, ...rest } = saved();
-    const theirs = accountNames({ chesscom }).some(isPerson({ site: 'chess.com', name: username }));
-    return theirs ? save(rest) : record(saved());
+    const accounts = saved();
+    const { chesscom, ...rest } = accounts;
+    const isSaved = accountNames({ chesscom }).some(
+      isPerson({ site: 'chess.com', name: username }),
+    );
+    return isSaved ? save(rest) : record(accounts);
   },
   { schema: SavedAccounts, sideEffect: true, name: 'forgetChesscomName' },
 );

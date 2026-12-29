@@ -437,6 +437,19 @@ it('keeps a chess.com name once, however another tab spelled it', async () => {
   expect(localStorage.getItem(SETTINGS_KEY) ?? '').not.toMatch(/olga/i);
 });
 
+it('keeps a chess.com name once, though another tab just put it in the place of the one shown', async () => {
+  globalThis.fetch = olgaOnChesscom;
+  const ada = { lichess: NED, chesscom: { username: 'Ada' } };
+  await open(JUDGED, GAMES, FIXTURE_INDEX, 'Olga', ada);
+  expect(chips()).toEqual(['Ned', 'Ada']);
+  const other = { lichess: NED, chesscom: { username: 'Olga' } };
+  localStorage.setItem(storageKey('accounts'), accountsText(other));
+  await act(async () => button(/^Look at the games of Olga from chess.com/)!.click());
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(chips()).toEqual(['Ned', 'Olga']);
+  expect(localStorage.getItem(SETTINGS_KEY) ?? '').not.toContain('Olga');
+});
+
 it('takes away the chess.com name shown, not another that another tab just saved', async () => {
   globalThis.fetch = olgaOnChesscom;
   await open(JUDGED, GAMES, FIXTURE_INDEX, 'Olga');

@@ -61,7 +61,8 @@ function creditedBy(
 ): Omit<Suggestion, 'line'> | undefined {
   const path = pathOf(index, line, move);
   const { picking, guides, opening } = path.steps[line.length];
-  const reviewed = latestOpening(path);
+  // Their move may go back to where an opening is picked, out of the one it was played in.
+  const reviewed = latestOpening(path) ?? opening;
   const moves = (Object.entries(taught) as [Uci, readonly LessonId[]][]).flatMap(
     ([uci, teachers]) => {
       // Reviewed against the opening it is in, as any game is, where that is enough.
@@ -88,6 +89,6 @@ const pathOf = (
   guidePath(
     index,
     side,
-    cached(reviewed, line, uci, () => [...line, uci]),
+    cached(reviewedGames, line, uci, () => [...line, uci]),
   );
-const reviewed = new WeakMap<readonly Uci[], Map<Uci, readonly Uci[]>>();
+const reviewedGames = new WeakMap<readonly Uci[], Map<Uci, readonly Uci[]>>();

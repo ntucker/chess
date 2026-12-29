@@ -83,7 +83,7 @@ every image in `screenshots/`, in name order.
   stay on the device, and go only to lichess, the service the user chose to sign in to, which Play's
   form treats as a user-initiated transfer rather than sharing. The opportunities a user saves
   (their moves and the numbers the finder measured), what the app's engine makes of the moves the
-  user repeats, the chess.com name a user keeps on Import and the names they pick as their own stay
-  on the device, like settings and progress; only those names are sent, as the player name of an
-  import or of the user's own games.
+  user repeats (until storage needs the room), the chess.com name a user keeps on Import and the
+  names they pick as their own stay on the device, like settings and progress; only those names are
+  sent, as the player name of an import or of the user's own games.
 - **Government apps**, **Financial features**, **Health**, **News**: not applicable (No).

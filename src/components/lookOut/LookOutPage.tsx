@@ -87,12 +87,11 @@ export function LookOut({ name }: { readonly name?: string }) {
   };
   /** Keeps a name they typed in one place, so taking it away there is enough: with their accounts if it is one or can be. */
   const keep = async (id: ProfileId) => {
-    if (accountNames(accounts).some(isPerson(id))) return;
-    if (id.site === 'chess.com' && !accounts.chesscom) {
-      const kept = await ctrl.fetch(rememberChesscomName, id.name);
-      // Another tab may have kept another meanwhile, which stays.
-      if (accountNames(kept).some(isPerson(id))) return;
-    }
+    // Asked of the device, since another tab may have changed the accounts this one shows.
+    const kept = await (id.site === 'chess.com'
+      ? ctrl.fetch(rememberChesscomName, id.name)
+      : ctrl.fetch(getAccounts));
+    if (accountNames(kept).some(isPerson(id))) return;
     const others = mine.filter((other) => !isPerson(id)(other));
     dispatch({ type: 'chosen', choice: { mine: [id, ...others] } });
   };

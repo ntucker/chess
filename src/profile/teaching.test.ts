@@ -17,7 +17,7 @@ jest.mock('@/resources/lessonData', () => ({ lessonData: async (file: unknown) =
 beforeEach(() => {
   for (const side of COLORS)
     jest.spyOn(SHARED, side).mockResolvedValue({ default: readShippedShared(side) });
-  for (const id of ['scandinavian', 'italian', 'stafford'] as const)
+  for (const id of ['scandinavian', 'italian', 'stafford', 'kings-indian'] as const)
     jest.spyOn(LESSONS, id).mockResolvedValue({ default: readShippedLesson(id) });
 });
 afterEach(() => {
@@ -73,6 +73,13 @@ it('suggests a move the review it opens takes for right', async () => {
   expect(found.taught).toHaveProperty('f3g5');
   expect(found).toMatchObject({ instead: 'e1g1', lesson: 'italian' });
   expect(credited(found).has('e1g1')).toBe(true);
+});
+
+it('suggests a lesson move though theirs goes back to where an opening is picked', async () => {
+  // 1.d4 Nf6 2.Nf3 is the King's Indian, which plays 2...g6; 2...d5 is a way into the Queen's Gambit.
+  const found = await taughtIn('e7e6', thrice('black', 'd4', 'Nf6', 'Nf3', 'd5'));
+  expect(found).toMatchObject({ instead: 'g7g6', lesson: 'kings-indian' });
+  expect(credited(found).has('g7g6')).toBe(true);
 });
 
 it('shows an older order of moves where the review of the newest takes no lesson move for right', async () => {

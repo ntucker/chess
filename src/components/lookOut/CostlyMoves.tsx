@@ -42,7 +42,7 @@ export function CostlyMoves({ moves, repeats, left, failed }: ReturnType<typeof 
         <Working
           label="Checking your moves"
           text={`${plural(left, 'move')} left to check`}
-          tip={`Stockfish checks each move you played in ${OFTEN}, once. What it finds is kept on this device.`}
+          tip={`Stockfish checks each move you played in ${OFTEN}. What it finds is kept on this device.`}
         />
       ) : failed.length ? (
         <Unfinished text="Some of your moves could not be checked." failed={failed} />
