@@ -237,11 +237,11 @@ const showWaiting = (
   ...sans: string[]
 ) => mount(<Screen picked={picked} start={uciLine(...sans)} pendingMove={pendingMove} />);
 
-/** Renders `screen` in a new root, under the fixture's lesson index. */
-const mount = (screen: ReactElement) =>
+/** Renders `screen` in a new root, under the fixture's lesson index unless a test gives its own. */
+const mount = (screen: ReactElement, index: LessonIndex<LessonId> = FIXTURE_INDEX) =>
   act(async () => {
     root = createRoot();
-    root.render(<LessonIndexContext value={FIXTURE_INDEX}>{screen}</LessonIndexContext>);
+    root.render(<LessonIndexContext value={index}>{screen}</LessonIndexContext>);
   });
 
 const shown = () => renders[renders.length - 1];
@@ -435,14 +435,7 @@ describe('useLessonScreen', () => {
     const key = keyAfter(...MEETING_LINE.slice(0, 6));
     mockProgress = withMark({}, 'boden-kieseritzky', 'seen', key);
     mockFetch.mockClear();
-    await act(async () => {
-      root = createRoot();
-      root.render(
-        <LessonIndexContext value={MEETING_INDEX}>
-          <Following start={line} side="white" lessons={MEETING_LESSONS} />
-        </LessonIndexContext>,
-      );
-    });
+    await mount(<Following start={line} side="white" lessons={MEETING_LESSONS} />, MEETING_INDEX);
     // Its own mark is what makes the Italian studied (`touched`).
     const marked = mockFetch.mock.calls.filter(([endpoint]) => endpoint === addMark);
     expect(marked).toContainEqual([addMark, { lesson: 'italian', key, mark: 'seen' }]);
@@ -455,14 +448,7 @@ describe('useLessonScreen', () => {
   it('goes on with the moves of the guide its moves lead to, marking the line that ended there too', async () => {
     const line = uciLine(...MEETING_LINE.slice(0, 6));
     mockFetch.mockClear();
-    await act(async () => {
-      root = createRoot();
-      root.render(
-        <LessonIndexContext value={MEETING_INDEX}>
-          <Following start={line} side="white" lessons={MEETING_LESSONS} />
-        </LessonIndexContext>,
-      );
-    });
+    await mount(<Following start={line} side="white" lessons={MEETING_LESSONS} />, MEETING_INDEX);
     expect(shown().header.place).toMatchObject({ name: 'italian' });
     expect(shown().moves!.candidates.map(({ move }) => move.uci)).toEqual(
       uciLine(...MEETING_LINE).slice(6, 7),
@@ -482,14 +468,10 @@ describe('useLessonScreen', () => {
   it("goes on counting a person's games in the guide the game goes on in", async () => {
     playAgainst(profileOf(game('black', ...MEETING_LINE)));
     const line = uciLine(...MEETING_LINE);
-    await act(async () => {
-      root = createRoot();
-      root.render(
-        <LessonIndexContext value={MEETING_INDEX}>
-          <Following start={line.slice(0, 7)} side="white" lessons={MEETING_LESSONS} />
-        </LessonIndexContext>,
-      );
-    });
+    await mount(
+      <Following start={line.slice(0, 7)} side="white" lessons={MEETING_LESSONS} />,
+      MEETING_INDEX,
+    );
     const first = () => shown().moves!.candidates[0];
     expect(shown().header.place).toMatchObject({ name: 'italian' });
     expect(first()).toMatchObject({ move: { uci: line[7] }, theirGames: 1 });
@@ -499,14 +481,7 @@ describe('useLessonScreen', () => {
   });
 
   it('tells a clean run its line is complete where the game goes on in another lesson', async () => {
-    await act(async () => {
-      root = createRoot();
-      root.render(
-        <LessonIndexContext value={MEETING_INDEX}>
-          <Following start={[]} side="white" lessons={MEETING_LESSONS} />
-        </LessonIndexContext>,
-      );
-    });
+    await mount(<Following start={[]} side="white" lessons={MEETING_LESSONS} />, MEETING_INDEX);
     await act(async () => shown().settings.onMode('practice'));
     const line = uciLine(...MEETING_LINE);
     const play = (uci: string) => act(async () => followed.at(-1)![1]({ type: 'move', uci }));
@@ -529,14 +504,7 @@ describe('useLessonScreen', () => {
       renders.push(useLessonScreen({ guides, at: 1, store, ...asks }));
       return null;
     }
-    await act(async () => {
-      root = createRoot();
-      root.render(
-        <LessonIndexContext value={MEETING_INDEX}>
-          <Kept />
-        </LessonIndexContext>,
-      );
-    });
+    await mount(<Kept />, MEETING_INDEX);
     expect(shown().header.place).toMatchObject({ name: 'italian' });
     const key = keyAfter(...MEETING_LINE.slice(0, 5));
     expect(mockFetch).toHaveBeenCalledWith(addMark, {
@@ -906,19 +874,15 @@ describe('useLessonScreen', () => {
       const at = keyAfter(...MEETING_LINE.slice(0, 5));
       mockSaved = { 'boden-kieseritzky': [{ ...SEED, line, lines, measured: true }] };
       const other = uciLine('e4', 'Nf6', 'Nf3', 'e5', 'Bc4');
-      await act(async () => {
-        root = createRoot();
-        root.render(
-          <LessonIndexContext value={MEETING_INDEX}>
-            <Following
-              start={other.slice(0, 4)}
-              side="white"
-              lessons={MEETING_LESSONS}
-              opportunity={savedIn('boden-kieseritzky', at)}
-            />
-          </LessonIndexContext>,
-        );
-      });
+      await mount(
+        <Following
+          start={other.slice(0, 4)}
+          side="white"
+          lessons={MEETING_LESSONS}
+          opportunity={savedIn('boden-kieseritzky', at)}
+        />,
+        MEETING_INDEX,
+      );
       await act(async () => shown().settings.onMode('practice'));
       const play = (uci: string) => act(async () => followed.at(-1)![1]({ type: 'move', uci }));
       await play(other[4]);
@@ -1153,34 +1117,26 @@ describe('useLessonScreen', () => {
         },
       );
 
-      it('steers Practice past the line ends passed in any lesson of its side', async () => {
+      it.each([
+        ['past a line end passed in another lesson of its side', 'slav', 'Nf3'],
+        ['past no line end passed in a lesson of the other side', 'london', 'd4'],
+      ] as const)('steers Practice %s', async (_, passedIn, next) => {
         const replies = (...sans: string[]) => ['e4', 'c6', ...sans, 'd5'];
         const caroKann = guideLesson('caro-kann', 'black', replies('d4'), replies('Nf3'));
         const own = { ...lessons, 'caro-kann': caroKann };
         mockSettings.auto = true;
-        const played = async (passedIn: string) => {
-          mockProgress = withMark({}, passedIn, 'passed', keyAfter(...replies('d4')));
-          root = createRoot();
-          await act(async () =>
-            root!.render(
-              <LessonIndexContext value={lessonIndex(Object.values(own)) as LessonIndex<LessonId>}>
-                <Following start={uciLine('e4')} lessons={own} />
-              </LessonIndexContext>,
-            ),
-          );
-          await act(async () => shown().settings.onMode('practice'));
-          jest.useFakeTimers();
-          await dispatched({ type: 'move', uci: uci('e4', 'c6') });
-          await act(async () => {
-            await jest.advanceTimersByTimeAsync(600);
-          });
-          const { moves } = shown().board.game;
-          await act(async () => root!.unmount());
-          root = undefined;
-          return moves.at(-1);
-        };
-        expect(await played('london')).toBe(uci('e4', 'c6', 'd4'));
-        expect(await played('slav')).toBe(uci('e4', 'c6', 'Nf3'));
+        mockProgress = withMark({}, passedIn, 'passed', keyAfter(...replies('d4')));
+        await mount(
+          <Following start={uciLine('e4')} lessons={own} />,
+          lessonIndex(Object.values(own)) as LessonIndex<LessonId>,
+        );
+        await act(async () => shown().settings.onMode('practice'));
+        jest.useFakeTimers();
+        await dispatched({ type: 'move', uci: uci('e4', 'c6') });
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(600);
+        });
+        expect(shown().board.game.moves.at(-1)).toBe(uci('e4', 'c6', next));
       });
 
       it.each(['Nf6', 'Nc6'])('passes no answer Explore showed: 2...%s', async (best) => {
