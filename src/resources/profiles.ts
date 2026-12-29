@@ -224,10 +224,11 @@ export const wantMoreGames = new Endpoint(
  */
 export class ProfilesSync extends StorageSync {
   constructor() {
-    super(PROFILES, (controller, key) => {
+    super(PROFILES, (controller, key, removed) => {
+      // First, since the account may have been added again since.
+      if (removed) habitsRemoved(controller, key.slice(PROFILES.length));
       const profile = savedUnder(key);
       if (profile) controller.setResponse(getProfile, idOf(profile), profile);
-      else habitsRemoved(controller, key.slice(PROFILES.length));
     });
   }
 }

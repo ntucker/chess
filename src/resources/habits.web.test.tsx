@@ -232,7 +232,11 @@ it('keeps nothing of a person removed while Maia reads', async () => {
   expect(kept()).toBeUndefined();
 });
 
-it('reads a person another tab removed anew, also where only this visit kept what it read', async () => {
+it.each([
+  ['later', false],
+  ['before this one hears of it', true],
+])('reads a person anew whom another tab removed and added again %s', async (_, before) => {
+  // Only this visit keeps what is read.
   const { setItem } = Storage.prototype;
   jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
     this: Storage,
@@ -247,12 +251,14 @@ it('reads a person another tab removed anew, also where only this visit kept wha
   await load(rated(1500));
   expect(mockExpects.mock.calls.map(([rating]) => rating)).toEqual([1500, 1500]);
 
-  localStorage.removeItem(profileStorageKey(NED));
-  const event = new StorageEvent('storage', { key: profileStorageKey(NED) });
-  await act(async () => window.dispatchEvent(event));
   mockExpects.mockClear();
-  // Added again, a step stronger, which would leave readings from before at their level.
-  await load(rated(1600));
+  // A step stronger, which would leave readings from before at their level.
+  const again = rated(1600);
+  localStorage.removeItem(profileStorageKey(NED));
+  if (before) localStorage.setItem(profileStorageKey(NED), profileText(again));
+  const event = new StorageEvent('storage', { key: profileStorageKey(NED), newValue: null });
+  await act(async () => window.dispatchEvent(event));
+  await load(again);
   expect(mockExpects.mock.calls.map(([rating]) => rating)).toEqual([1600, 1600]);
   forgetHabits(NED);
 });

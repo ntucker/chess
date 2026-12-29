@@ -107,7 +107,7 @@ function keep(
   if (!games.length) return;
   const key = keyOf(profileKey(id));
   const text = habitsText(withReadings(saved(id), games, rating, read));
-  // On a full device a save takes another account's place, so none that changes nothing.
+  // Unchanged, they aren't saved again: on a full device that takes another account's off it.
   if (text !== readStorage(key)) writeStorage(key, text);
 }
 

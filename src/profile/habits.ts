@@ -68,7 +68,7 @@ export interface AccountHabits extends ProfileId, Habits {}
  * The habits of `person`'s `accounts` as one, the same readings while theirs
  * are (`readPositions`): those at one level, since others don't compare with
  * them. That is the first account's that their games would still be read at
- * (`habitRating`), or else the first account's. An account's level can be out
+ * (`habitRating`), or else the first there is. An account's level can be out
  * of date, since one without games on the device keeps its own.
  */
 export function habitsOfAll(accounts: readonly Habits[], person: PersonGames): Habits {
