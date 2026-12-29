@@ -187,7 +187,7 @@ const readPositions = new WeakMap<
 const readAll = ({ readings }: Habits, games: readonly ProfileGame[]): readonly ReadPosition[] =>
   [...positionsIn(games).values()].flatMap(({ position, side }) => {
     const reading = readings[position];
-    // Both come from the games' `movedIn`, and `playedMoves` counts all of the games.
+    // Always there: `playedMoves` has every position they moved in, `positionsIn` the newest games'.
     const played = playedMoves(games).get(position)!;
     return reading ? [{ side, ...parseReading(reading), played }] : [];
   });
