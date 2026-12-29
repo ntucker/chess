@@ -50,9 +50,11 @@ export const readShippedLesson = (id: string): Lesson =>
  * position as an earlier import measured it, whatever a rebuild now measures.
  */
 export const readShippedWith = (id: string, file: string): Lesson => {
-  const shipped = JSON.parse(readFileSync(join(LESSON_FOLDER, `${id}.lesson`), 'utf8'));
-  const pinned = JSON.parse(readFileSync(join(__dirname, 'fixtures', file), 'utf8'));
-  return readLesson({ ...shipped, positions: { ...shipped.positions, ...pinned } });
+  const shipped = readShippedLesson(id);
+  const pinned: Lesson['positions'] = JSON.parse(
+    readFileSync(join(__dirname, 'fixtures', file), 'utf8'),
+  );
+  return { ...shipped, positions: { ...shipped.positions, ...pinned } };
 };
 
 /** The shared file shipped for `side`, `assets/lessons/shared/<side>.lesson`. */
