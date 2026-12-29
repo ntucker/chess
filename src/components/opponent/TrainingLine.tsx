@@ -11,10 +11,10 @@ import { FEWEST_GAMES, newGames } from '@/profile/training';
 import type { PersonProfile } from '@/resources/profiles';
 import { forgetTraining, getTraining } from '@/resources/training';
 import { stopTraining, trainOn, type TrainingRun, useTrainingRun } from '@/resources/trainingRun';
-import { touchTarget } from '@/theme/touch';
+import { negated, touchPadding, touchTarget } from '@/theme/touch';
 import { plural } from '@/words';
 
-import { PersonAction } from './PersonAction';
+import { ACTION_ICON, ACTION_WIDTH, PersonAction } from './PersonAction';
 
 /**
  * Trains the guesses at a person's moves on their games, at a press: how far
@@ -165,8 +165,13 @@ const styles = StyleSheet.create({
   failure: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   known: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
   text: { flexShrink: 1 },
-  // As wide as one of the buttons beside the games, to stand under the last.
-  action: { flexDirection: 'row', width: 36, minWidth: touchTarget },
+  // As wide as one of the buttons beside the games, and as far right as the last, to stand under it.
+  action: {
+    flexDirection: 'row',
+    width: ACTION_WIDTH,
+    minWidth: touchTarget,
+    marginRight: negated(touchPadding(ACTION_ICON, (ACTION_WIDTH - ACTION_ICON) / 2)),
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   progress: { flex: 1, gap: 6 },
 });

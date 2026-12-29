@@ -3,7 +3,7 @@ import { type Href, Link } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
 import { onPlainPress } from '@/components/navigation';
-import { lineHeightOf } from '@/theme/theme';
+import { lineHeightOf, typography } from '@/theme/theme';
 import { touchPadding } from '@/theme/touch';
 
 interface Props {
@@ -26,7 +26,12 @@ export function FootnoteLink({ href, go, children }: Props) {
 }
 
 const styles = StyleSheet.create({
-  // On the link itself: a nested text can't take padding off the web.
-  target: { paddingVertical: touchPadding(lineHeightOf('caption')) },
+  target: {
+    // On the link itself: a nested text can't take padding off the web.
+    paddingVertical: touchPadding(lineHeightOf('caption')),
+    // As the text in it has: on the web the link's own font sets the line's height too.
+    fontSize: typography.caption.size,
+    lineHeight: lineHeightOf('caption'),
+  },
   link: { textDecorationLine: 'underline' },
 });

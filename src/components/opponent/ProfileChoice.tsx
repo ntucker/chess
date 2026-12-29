@@ -1,11 +1,11 @@
 import { useController, useDLE } from '@data-client/react';
 import { Stack } from '@reactive/silk-native';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
 import { focusIn } from '@/components/focusIn';
-import { HeaderButton } from '@/components/HeaderButton';
+import { buttonOverlap, HeaderButton } from '@/components/HeaderButton';
 import { InnerScroll } from '@/components/InnerScroll';
 import { Tip } from '@/components/Tip';
 import { GAME_SITES } from '@/game/origin';
@@ -22,6 +22,7 @@ import {
 import { getAccounts } from '@/resources/accounts';
 import { takeInProfile, usePerson } from '@/resources/profiles';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
+import { lineHeightOf } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
 import { listed } from '@/words';
 
@@ -38,7 +39,6 @@ interface Props {
    * where a name takes typing, or closes, or the paces open over it.
    */
   readonly onHold?: () => void;
-  readonly style?: StyleProp<ViewStyle>;
 }
 
 /**
@@ -47,7 +47,7 @@ interface Props {
  * the learner follows on lichess. Under the choice, what is known of the person
  * chosen, whose account on the other site the same search adds.
  */
-export function ProfileChoice({ onHold, style }: Props) {
+export function ProfileChoice({ onHold }: Props) {
   const { profile: chosen, people: known } = useSettings();
   const ctrl = useController();
   const dispatch = useSettingsDispatch();
@@ -94,7 +94,7 @@ export function ProfileChoice({ onHold, style }: Props) {
     setSearch(what);
   };
   return (
-    <Stack gap="2" style={style}>
+    <Stack gap="2">
       <View style={styles.heading}>
         <Eyebrow style={styles.title} numberOfLines={2}>
           {joining ? `${joining.name}'s ${listed(sitesWithout(joining))} account` : 'Who you play'}
@@ -102,7 +102,7 @@ export function ProfileChoice({ onHold, style }: Props) {
         <Tip tip="Practise against a lichess or chess.com player: the opponent makes the moves they play.">
           <HeaderButton
             icon={searching ? 'close' : 'search'}
-            iconSize={18}
+            iconSize={SEARCH_ICON}
             style={styles.button}
             accessibilityRole="button"
             accessibilityLabel={
@@ -194,8 +194,30 @@ export function ProfileChoice({ onHold, style }: Props) {
   );
 }
 
+const SEARCH_ICON = 18;
+/**
+ * Keeps the controls right above it clear of its search, whose room for a finger
+ * reaches up beside them. With a mouse there is none, and this keeps nothing clear.
+ */
+export const CLEAR_OF_SEARCH = {
+  marginRight: buttonOverlap(SEARCH_ICON),
+  paddingRight: touchTarget,
+} as const;
+
 const styles = StyleSheet.create({
-  heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    // With the Stack's gap, room for the button to reach down to the people.
+    marginBottom: 8,
+  },
   title: { flexShrink: 1, minWidth: 0 },
-  button: { minWidth: touchTarget, minHeight: touchTarget },
+  button: {
+    minWidth: touchTarget,
+    minHeight: touchTarget,
+    // It takes a line of the heading's text, so that is what the heading is spaced by.
+    marginVertical: buttonOverlap(lineHeightOf('caption')),
+    marginRight: buttonOverlap(SEARCH_ICON),
+  },
 });

@@ -194,7 +194,7 @@ export function OpponentPicker() {
         >
           {/* A short window, or a phone, may not have room for all of it. */}
           <FadingScroll contentStyle={styles.content}>
-            <ProfileChoice onHold={() => open('pressed')} style={styles.who} />
+            <ProfileChoice onHold={() => open('pressed')} />
             <OpponentStrength />
           </FadingScroll>
         </Popover.Content>
@@ -273,8 +273,6 @@ const styles = StyleSheet.create({
   underlined: { textDecorationLine: 'underline' },
   // Room for five ratings to sit apart, and as wide as a 360 px phone allows (Silk keeps 8 px from each edge).
   popover: { width: 344, padding: 0 },
-  // In place of the pane's room for its fade (`FadingScroll`): the slider keeps enough under its ratings.
-  content: { padding: 6, paddingBottom: 6 },
-  // Level with the slider's heading under it.
-  who: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 10 },
+  // The foot's is in place of the pane's room for its fade (`FadingScroll`); the slider's tooltip opens past it (`POPOVER_EDGE`).
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, gap: 16 },
 });

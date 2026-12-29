@@ -2,7 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { negated, TOUCH_TARGET, touchLine, touchPadding, touchTarget } from './touch';
+import { negated, TOUCH_TARGET, touchLine, touchOverlap, touchPadding, touchTarget } from './touch';
 
 // Jest can't load a stylesheet; this test reads it as text instead.
 jest.mock('./touch.css', () => ({}));
@@ -45,5 +45,10 @@ describe('touch lengths off the web', () => {
 
   it('negate a padding, for a margin that undoes it', () => {
     expect(negated(touchPadding(25, 4))).toBe(-11.5);
+  });
+
+  it('take back the room a finger adds, and none where it adds none', () => {
+    expect(touchOverlap(20)).toBe(-14);
+    expect(touchOverlap(60)).toBeCloseTo(0);
   });
 });
