@@ -56,6 +56,8 @@ import { newProfile, type ProfileGames, type ProfileId } from '@/profile/profile
 import { addMark } from '@/resources/progress';
 import { keepMeasure, saveSetup, unsaveSetup } from '@/resources/savedSetups';
 
+// Its networks are files that only Metro resolves.
+jest.mock('@/maia/engine', () => ({ maiaExpects: jest.fn() }));
 // What useLesson reads besides the lesson and the game is stood in for
 // (useLesson.fixture.ts), and nobody replies with auto play off, as in every
 // test here but one: these are about what the screen shows, not the engines.

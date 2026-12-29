@@ -18,6 +18,7 @@ import {
 import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
+import { forgetHabits, PersonHabits } from './habits';
 import { StorageSync } from './storageSync';
 
 /** What each person's games are kept under. */
@@ -84,13 +85,18 @@ export const getProfile = new Endpoint(
   { schema: Profile, name: 'getProfile', dataExpiryLength: Infinity },
 );
 
-/** Takes `id`'s games off the device. */
+/** Takes `id`'s games off the device, and what was made of them. */
 export const forgetProfile = new Endpoint(
   async (id: ProfileId) => {
     await changing(id, () => clearStorage(keyOf(id)));
-    return id;
+    await forgetHabits(id);
+    return { profile: id, habits: id };
   },
-  { schema: new Invalidate(Profile), sideEffect: true, name: 'forgetProfile' },
+  {
+    schema: { profile: new Invalidate(Profile), habits: new Invalidate(PersonHabits) },
+    sideEffect: true,
+    name: 'forgetProfile',
+  },
 );
 
 /**

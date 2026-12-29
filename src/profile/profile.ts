@@ -106,9 +106,13 @@ export const profileRating = (games: readonly Pick<ProfileGame, 'rating'>[]) =>
  */
 const CHESSCOM_BELOW = 150;
 
-/** The opponent whose strength is nearest `rating` on `site`: who plays where the person has no game. */
+/** `rating` on `site` as the lichess rating of someone as strong. */
+export const lichessRating = (site: GameSite, rating: number) =>
+  site === 'chess.com' ? rating + CHESSCOM_BELOW : rating;
+
+/** The opponent whose strength is nearest `rating` on `site`: who plays where the person's games don't say. */
 export function levelFor(site: GameSite, rating: number): Opponent {
-  const strength = site === 'chess.com' ? rating + CHESSCOM_BELOW : rating;
+  const strength = lichessRating(site, rating);
   const away = (opponent: Opponent) => Math.abs(describeOpponent(opponent).rating - strength);
   return PEOPLES_LEVELS.reduce((best, step) => (away(step) < away(best) ? step : best));
 }

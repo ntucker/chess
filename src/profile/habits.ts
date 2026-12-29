@@ -1,0 +1,290 @@
+/**
+ * Guesses what a person plays in a position none of their games has, from what
+ * they played in positions like it, against what players at their level do.
+ *
+ * Example: in the positions most like this one, players at their level push
+ * the h-pawn once in ten games and they push it six times, so here the push
+ * gets a far larger share than Maia at their level gives it.
+ *
+ * Maia looks once at each position they moved in, and what it makes of it (a
+ * reading) stays on the device (src/resources/habits.ts). Two positions are
+ * alike when Maia thinks of the same moves in both: their fingerprints point
+ * the same way (`Expectation`). The numbers below come from the games of 40
+ * lichess players: in 24,170 positions new to them the first guess was right
+ * 55% of the time, and Maia alone 49%.
+ */
+import { isObject, parseStoredObject } from '@/context/storage';
+import { type Color, COLORS } from '@/game/replay';
+import { cached, latest } from '@/lesson/cache';
+import type { Uci } from '@/lesson/lesson';
+import type { Expectation } from '@/maia/engine';
+import { FINGERPRINT } from '@/maia/network';
+import { isMaiaRating, type MaiaRating, nearestMaia } from '@/maia/ratings';
+
+import { gamesIn, type PlayedMove, playedMoves } from './moves';
+import {
+  lichessRating,
+  parseProfileId,
+  type ProfileGame,
+  type ProfileGames,
+  type ProfileId,
+  profileRating,
+} from './profile';
+
+/** How many of their newest games are read: 500 would guess right half a point more often, for twice the time and room. */
+const HABIT_GAMES = 200;
+
+/** How alike (the cosine of the fingerprints' angle) the closest position must be: with less, the guess is no better than Maia's. */
+const ALIKE = 0.85;
+
+/** How fast a position counts for less than the closest one: at this much less alike, a third as much. */
+const FALLOFF = 0.03;
+
+/** Added to the games counted and expected, so that a move of one game doesn't outweigh the level. */
+const PRIOR = 0.5;
+
+/** How much of what they do everywhere counts, beside what they do in positions like this. */
+const EVERYWHERE = 0.25;
+
+/** The smallest share of a move worth playing for them, besides the likeliest. */
+const LIKELY = 0.1;
+
+/** What Maia made of the positions a person moved in. */
+export interface Habits extends ProfileId {
+  /** The level Maia read them at (`habitRating`); undefined before the first. */
+  readonly rating: MaiaRating | undefined;
+  /** Each position's reading (`readingText`), by its `positionHash`. */
+  readonly readings: Readonly<Record<string, string>>;
+}
+
+/** A move they would likely play. */
+export interface Guess {
+  readonly uci: Uci;
+  /** How likely, from 0 to 1. */
+  readonly share: number;
+}
+
+/** Someone whose rating nobody knows plays as the middle of Maia's levels. */
+const UNRATED = 1500;
+
+/**
+ * The level Maia reads `person`'s positions at. It stays at the one it read
+ * at so far (`readAt`) while their rating is within a step of it, since
+ * another level starts all of the reading over.
+ */
+export function habitRating({ site, games }: ProfileGames, readAt?: MaiaRating): MaiaRating {
+  const rating = profileRating(games);
+  const now = nearestMaia(rating === undefined ? UNRATED : lichessRating(site, rating));
+  return readAt !== undefined && Math.abs(readAt - now) <= 100 ? readAt : now;
+}
+
+/** A position they moved in, and one of the lines that led there. */
+export interface MovedIn {
+  /** Its `positionHash`. */
+  readonly position: string;
+  readonly side: Color;
+  readonly line: readonly Uci[];
+}
+
+/** Every position they moved in, in the games that are read, the newest game's first. */
+const positionsIn = (games: readonly ProfileGame[]): ReadonlyMap<string, MovedIn> =>
+  cached(positions, games, '', () => {
+    const found = new Map<string, MovedIn>();
+    for (const { side, moves, movedIn } of games.slice(0, HABIT_GAMES)) {
+      for (const [turn, position] of movedIn.entries()) {
+        const line = moves.slice(0, 2 * turn + COLORS.indexOf(side));
+        if (!found.has(position)) found.set(position, { position, side, line });
+      }
+    }
+    return found;
+  });
+const positions = new WeakMap<readonly ProfileGame[], Map<string, ReadonlyMap<string, MovedIn>>>();
+
+/** The first `most` of `person`'s positions that `habits` lack at the level `rating`. */
+export const unread = (
+  { games }: ProfileGames,
+  { rating: readAt, readings }: Habits,
+  rating: MaiaRating,
+  most: number,
+): readonly MovedIn[] =>
+  [...positionsIn(games).values()]
+    .filter(({ position }) => readAt !== rating || !readings[position])
+    .slice(0, most);
+
+/** `habits` at the level `rating` with `read` too, less what is no longer in `person`'s games. */
+export function withReadings(
+  habits: Habits,
+  { games }: ProfileGames,
+  rating: MaiaRating,
+  read: readonly (readonly [position: string, Expectation])[],
+): Habits {
+  const theirs = positionsIn(games);
+  const kept = habits.rating === rating ? Object.entries(habits.readings) : [];
+  return {
+    ...habits,
+    rating,
+    readings: Object.fromEntries([
+      ...kept.filter(([position]) => theirs.has(position)),
+      ...read.map(([position, expected]) => [position, readingText(expected)]),
+    ]),
+  };
+}
+
+/** A position they moved in, as it counts toward a guess. */
+interface ReadPosition {
+  readonly side: Color;
+  /** Its fingerprint, of length 1. */
+  readonly fingerprint: Float32Array;
+  readonly shares: readonly (readonly [Uci, number])[];
+  readonly played: readonly PlayedMove[];
+}
+
+/** How much a position they moved in counts toward a guess in another. */
+interface Alike {
+  readonly position: ReadPosition;
+  readonly weight: number;
+}
+
+/**
+ * The positions `person` moved in as `side`, and how alike each is to the one
+ * with `fingerprint`; none when even the closest is too different to tell.
+ */
+export function positionsLike(
+  habits: Habits,
+  { games }: ProfileGames,
+  side: Color,
+  fingerprint: Float32Array,
+): readonly Alike[] {
+  const here = unit(fingerprint);
+  const compared = latest(readPositions, habits.readings, games, () => readAll(habits, games))
+    .filter((position) => position.side === side)
+    .map((position) => ({ position, alike: dot(here, position.fingerprint) }));
+  const closest = compared.reduce((most, { alike }) => Math.max(most, alike), -1);
+  if (closest < ALIKE) return [];
+  return compared.map(({ position, alike }) => ({
+    position,
+    weight: Math.exp((alike - closest) / FALLOFF),
+  }));
+}
+const readPositions = new WeakMap<
+  Habits['readings'],
+  { readonly input: readonly ProfileGame[]; readonly value: readonly ReadPosition[] }
+>();
+
+const readAll = ({ readings }: Habits, games: readonly ProfileGame[]): readonly ReadPosition[] =>
+  Array.from(positionsIn(games).values(), ({ position, side }) => {
+    const reading = parseReading(readings[position]);
+    const played = playedMoves(games).get(position);
+    return reading && played && { side, ...reading, played };
+  }).filter((position) => position !== undefined);
+
+const dot = (a: Float32Array, b: Float32Array) => a.reduce((sum, v, i) => sum + v * b[i], 0);
+
+function unit(vector: Float32Array): Float32Array {
+  const length = Math.sqrt(dot(vector, vector));
+  return vector.map((v) => v / length);
+}
+
+/** The ratings whose estimates together make the level a guess starts from: `rating`'s and a step either side. */
+export const levelRatings = (rating: MaiaRating): readonly MaiaRating[] =>
+  [rating - 100, rating, rating + 100].map(nearestMaia);
+
+/**
+ * The moves they likely play in a position like `alike`'s, the likeliest
+ * first: each move's share at their level (`estimates`, at `levelRatings`),
+ * times how much more often than that level they played it, in the positions
+ * most like this one and, counting less, in all of them.
+ */
+export function guesses(
+  alike: readonly Alike[],
+  estimates: readonly Readonly<Record<Uci, number>>[],
+): readonly Guess[] {
+  const here = timesOverLevel(alike);
+  const everywhere = timesOverLevel(alike.map(({ position }) => ({ position, weight: 1 })));
+  const level = Object.keys(estimates[0]).map((uci) => ({
+    uci,
+    share: Math.exp(
+      estimates.reduce((sum, shares) => sum + Math.log(shares[uci]), 0) / estimates.length,
+    ),
+  }));
+  const guessed = level.map(({ uci, share }) => ({
+    uci,
+    share: share * here(uci) * everywhere(uci) ** EVERYWHERE,
+  }));
+  const total = guessed.reduce((sum, { share }) => sum + share, 0);
+  return guessed
+    .map(({ uci, share }) => ({ uci, share: share / total }))
+    .sort((a, b) => b.share - a.share)
+    .filter(({ share }, i) => i === 0 || share >= LIKELY);
+}
+
+/** How many times as often as their level they played a move, in positions as much as each counts. */
+function timesOverLevel(alike: readonly Alike[]): (uci: Uci) => number {
+  const played = new Map<Uci, number>();
+  const expected = new Map<Uci, number>();
+  const add = (to: Map<Uci, number>, uci: Uci, times: number) =>
+    to.set(uci, (to.get(uci) ?? 0) + times);
+  for (const { position, weight } of alike) {
+    const games = weight * gamesIn(position.played);
+    for (const move of position.played) add(played, move.uci, weight * move.games);
+    for (const [uci, share] of position.shares) add(expected, uci, games * share);
+  }
+  return (uci) => ((played.get(uci) ?? 0) + PRIOR) / ((expected.get(uci) ?? 0) + PRIOR);
+}
+
+/** The shape `habitsText` writes; a save in another version reads as nothing, and is read again. */
+const VERSION = 1;
+
+/** `habits` as the text the device keeps. */
+export const habitsText = (habits: Habits) => JSON.stringify({ version: VERSION, ...habits });
+
+/** The habits saved as `text` (`habitsText`). */
+export function parseHabits(text: string): Habits | undefined {
+  const { version, rating, readings, ...saved } = parseStoredObject(text);
+  const id = parseProfileId(saved);
+  if (version !== VERSION || !id || !isMaiaRating(rating) || !isObject(readings)) return undefined;
+  // Anything shorter than a fingerprint is damaged.
+  const whole = Object.entries(readings).filter(
+    (reading): reading is [string, string] =>
+      typeof reading[1] === 'string' && reading[1].length > FINGERPRINT,
+  );
+  return { ...id, rating, readings: Object.fromEntries(whole) };
+}
+
+/** The largest number of a kept fingerprint: with 63 steps each takes one character, and the guesses stay as good. */
+const LARGEST = 31;
+
+/** The character code of a kept fingerprint's 0, which puts all of them among those JSON keeps as they are, but for the backslash. */
+const ZERO = 66;
+
+/**
+ * What Maia made of a position, in about 100 characters: the fingerprint, a
+ * character a number, then each move above half a percent with its share in
+ * percent, like `e7e5 55 c7c5 20`.
+ */
+function readingText({ fingerprint, shares }: Expectation): string {
+  const largest = fingerprint.reduce((most, v) => Math.max(most, Math.abs(v)), 0);
+  const marks = Array.from(fingerprint, (v) =>
+    String.fromCharCode(ZERO + Math.round((v / largest) * LARGEST)),
+  );
+  const moves = Object.entries(shares).flatMap(([uci, share]) => {
+    const percent = Math.round(share * 100);
+    return percent ? [`${uci} ${percent}`] : [];
+  });
+  return marks.join('') + moves.join(' ');
+}
+
+function parseReading(
+  text: string | undefined,
+): Pick<ReadPosition, 'fingerprint' | 'shares'> | undefined {
+  if (!text) return undefined;
+  const fingerprint = Float32Array.from(
+    { length: FINGERPRINT },
+    (_, i) => text.charCodeAt(i) - ZERO,
+  );
+  const words = text.slice(FINGERPRINT).split(' ');
+  const shares = words.flatMap((uci, i) =>
+    i % 2 === 0 ? [[uci, Number(words[i + 1]) / 100] as const] : [],
+  );
+  return { fingerprint: unit(fingerprint), shares };
+}

@@ -1,0 +1,112 @@
+import { describe, expect, it } from '@jest/globals';
+
+import { keyAfter, uciLine } from '@/lesson/lesson.fixture';
+import { positionHash } from '@/progress/progress';
+
+import {
+  guesses,
+  habitRating,
+  type Habits,
+  habitsText,
+  parseHabits,
+  positionsLike,
+  unread,
+  withReadings,
+} from './habits';
+import { newProfile } from './profile';
+import { game, profileOf } from './profile.fixture';
+
+const UNREAD: Habits = { site: 'lichess', name: 'Ned', rating: undefined, readings: {} };
+
+/** A fingerprint that points mostly along `axis`, and `lean` of the way along the next one. */
+const pointing = (axis: number, lean = 0) =>
+  Float32Array.from({ length: 64 }, (_, i) => (i === axis ? 1 : i === axis + 1 ? lean : 0));
+
+const at = (...sans: string[]) => positionHash(keyAfter(...sans));
+
+describe('unread', () => {
+  const ned = profileOf(game('black', 'e4', 'c5', 'Nf3', 'd6'), game('black', 'e4', 'e5'));
+
+  it('gives each position they moved in once, with a line to it, until it is read', () => {
+    expect(unread(ned, UNREAD, 1500, 9)).toEqual([
+      { position: at('e4'), side: 'black', line: uciLine('e4') },
+      { position: at('e4', 'c5', 'Nf3'), side: 'black', line: uciLine('e4', 'c5', 'Nf3') },
+    ]);
+    const expected = { shares: { c7c5: 1 }, fingerprint: pointing(0) };
+    const read = withReadings(UNREAD, ned, 1500, [[at('e4'), expected]]);
+    expect(unread(ned, read, 1500, 9).map(({ position }) => position)).toEqual([
+      at('e4', 'c5', 'Nf3'),
+    ]);
+    // Another level starts over.
+    expect(unread(ned, read, 1700, 9)).toHaveLength(2);
+    expect(Object.keys(withReadings(read, ned, 1700, []).readings)).toEqual([]);
+    // What left their games goes.
+    expect(Object.keys(withReadings(read, profileOf(), 1500, []).readings)).toEqual([]);
+  });
+});
+
+describe('habitRating', () => {
+  const rated = (rating?: number, site: 'lichess' | 'chess.com' = 'lichess') => ({
+    ...newProfile({ site, name: 'Ned' }),
+    games: [{ ...game('black', 'e4', 'c5'), rating }],
+  });
+
+  it("is Maia's level nearest their rating, and stays while they are near it", () => {
+    expect(habitRating(rated(1430))).toBe(1400);
+    expect(habitRating(rated(1430, 'chess.com'))).toBe(1600);
+    expect(habitRating(rated(2600))).toBe(1900);
+    expect(habitRating(rated())).toBe(1500);
+    expect(habitRating(rated(1510), 1400)).toBe(1400);
+    expect(habitRating(rated(1610), 1400)).toBe(1600);
+  });
+});
+
+describe('guesses', () => {
+  // As Black they answer 1.e4 with 1...c5 and 1.d4 with 1...e5, which their level never does.
+  const ned = profileOf(
+    ...Array.from({ length: 6 }, () => game('black', 'e4', 'c5')),
+    ...Array.from({ length: 6 }, () => game('black', 'd4', 'e5')),
+    game('white', 'e4', 'e5', 'Nf3'),
+  );
+  const level = { e7e5: 0.45, c7c5: 0.25, d7d5: 0.25, a7a6: 0.05 };
+  const habits = withReadings(UNREAD, ned, 1500, [
+    [at('e4'), { shares: level, fingerprint: pointing(0) }],
+    [at('d4'), { shares: { d7d5: 0.6, g8f6: 0.4 }, fingerprint: pointing(1) }],
+    [at(), { shares: { e2e4: 1 }, fingerprint: pointing(3) }],
+  ]);
+  const guessAt = (fingerprint: Float32Array, kept = habits) =>
+    guesses(positionsLike(kept, ned, 'black', fingerprint), [level, level, level]);
+
+  it('raises what they play more than their level in the positions most like this one', () => {
+    const [first] = guessAt(pointing(0, 0.1));
+    expect(first.uci).toBe('c7c5');
+    // 6 played against 1.5 expected in the position like it, and in all of them.
+    expect(first.share).toBeGreaterThan(0.6);
+    // Near their other habit it is the other move.
+    expect(guessAt(pointing(1, 0.1))[0].uci).toBe('e7e5');
+  });
+
+  it('gives only likely moves, each with its share', () => {
+    const guessed = guessAt(pointing(0));
+    expect(guessed.map(({ uci }) => uci)).not.toContain('a7a6');
+    expect(guessed.every(({ share }) => share >= 0.1)).toBe(true);
+  });
+
+  it('gives none where no position of that side is like it', () => {
+    expect(positionsLike(habits, ned, 'black', pointing(9))).toEqual([]);
+    expect(positionsLike(habits, ned, 'black', pointing(3))).toEqual([]);
+    expect(positionsLike(UNREAD, ned, 'black', pointing(0))).toEqual([]);
+  });
+
+  it('stays the same once saved', () => {
+    const text = habitsText(habits);
+    expect(guessAt(pointing(0, 0.3), parseHabits(text)!)).toEqual(guessAt(pointing(0, 0.3)));
+    expect(parseHabits('{')).toBeUndefined();
+    expect(parseHabits(text.replace('"version":1', '"version":0'))).toBeUndefined();
+  });
+
+  it('leaves out a damaged reading', () => {
+    const damaged = habitsText({ ...habits, readings: { ...habits.readings, [at('e4')]: 'C' } });
+    expect(Object.keys(parseHabits(damaged)!.readings)).toHaveLength(2);
+  });
+});

@@ -18,6 +18,7 @@ import { type Color, colorName, opposite } from '@/game/replay';
 import { useGame } from '@/game/useGame';
 import { describeOpponent } from '@/opponent/opponent';
 import { profileOpponent } from '@/profile/opponent';
+import { habitGuesses } from '@/resources/habits';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { useProfile } from '@/resources/profiles';
 import { reviewHref } from '@/review/address';
@@ -27,7 +28,7 @@ import { Icon } from '@/components/Icon';
 /**
  * A free game against the opponent of the settings, from its address
  * (`usePlayAddress`): at the start, or the review's "Play on from here". A
- * person chosen there plays their own moves first (`profileOpponent`).
+ * person chosen there plays their own moves first, then likely ones (`profileOpponent`).
  */
 export default function PlayScreen() {
   const ctrl = useController();
@@ -39,10 +40,14 @@ export default function PlayScreen() {
   const back = useBackToReview();
   useWarmOpponent(opponent);
   const engine = gameOpponent(ctrl, opponent);
-  const game = useGame(store, profile ? profileOpponent(profile, engine) : engine, {
-    side: playerColor,
-    judge: evaluationEngine,
-  });
+  const game = useGame(
+    store,
+    profile ? profileOpponent(profile, habitGuesses(ctrl, profile), engine) : engine,
+    {
+      side: playerColor,
+      judge: evaluationEngine,
+    },
+  );
   const { moves, ply, current, thinking, goto } = game;
   const rivalColor = opposite(playerColor);
   const person = profile && describePerson(profile, rivalColor, moves, opponent);

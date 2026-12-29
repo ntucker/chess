@@ -8,20 +8,22 @@ import { pastTheirGames } from '@/profile/opponent';
 import type { ProfileGames } from '@/profile/profile';
 
 /** What the opponent's strength is for with a person chosen: they play their own moves first. */
-export const BEYOND_THEIR_GAMES = 'Where they have no game';
+export const BEYOND_THEIR_GAMES = "Where their games don't say";
 
 /**
  * Whose moves `profile`, playing `side`, makes after `line`, in the words the
- * bar puts before how the engine plays: their own, no longer, or not yet.
+ * bar puts before how the engine plays: their own, guessed from theirs
+ * (`habitGuesses`), or not yet either.
  */
 function theirMoves(profile: ProfileGames, side: Color, line: readonly string[]) {
-  if (!profile.games.length && !profile.complete) return 'Until their games load,';
-  return pastTheirGames(profile, side, line) ? 'Past their games,' : 'Their moves, then';
+  if (!profile.games.length) return profile.complete ? 'Without games,' : 'Until their games load,';
+  return pastTheirGames(profile, side, line) ? 'Guessed moves, then' : 'Their moves, then';
 }
 
 /**
  * How `profile` plays `side` after `line`, as `describeOpponent` words
- * it: their own moves, then `opponent`'s where they have no game.
+ * it: their own moves, then guesses at them, then `opponent`'s where their
+ * games don't say.
  */
 export function describePerson(
   profile: ProfileGames,

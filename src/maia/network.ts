@@ -192,6 +192,38 @@ function pointwise(input: Float32Array, inputs: number, conv: Layer): Float32Arr
   return out;
 }
 
+/** How many numbers a fingerprint has (`fingerprintOf`). */
+export const FINGERPRINT = 64;
+
+/**
+ * What the policy head saw on the board, in `FINGERPRINT` numbers: two
+ * positions that ask for the same kind of moves have fingerprints that point
+ * the same way. Each number is a sum of all the padded `planes`' squares, each
+ * added or taken away by a fixed coin toss, which keeps the angle between two
+ * boards. Kept fingerprints (src/profile/habits.ts) rely on the tosses: other
+ * ones need a new version there.
+ */
+function fingerprintOf(planes: Float32Array, count: number): Float32Array {
+  const out = new Float32Array(FINGERPRINT);
+  // xorshift32: the bits of each step are the next 32 tosses.
+  let bits = 0x9e3779b9;
+  for (let p = 0; p < count; p++) {
+    for (let y = 1; y <= 8; y++) {
+      for (let x = 1; x <= 8; x++) {
+        const v = planes[p * PADDED + y * 10 + x];
+        for (let from = 0; from < FINGERPRINT; from += 32) {
+          bits ^= bits << 13;
+          bits ^= bits >>> 17;
+          bits ^= bits << 5;
+          if (v === 0) continue;
+          for (let b = 0; b < 32; b++) out[from + b] += (bits >>> b) & 1 ? v : -v;
+        }
+      }
+    }
+  }
+  return out;
+}
+
 /** Turns scores into chances that add up to 1, each growing with its score's exponential. */
 export function softmax(logits: Float32Array): Float32Array {
   const max = Math.max(...logits);
@@ -273,6 +305,8 @@ export function parseNetwork(bytes: ArrayBuffer | Uint8Array): MaiaNetwork {
 export interface NetworkOutput {
   /** A score for every kind of move from every square (80 planes x 64 squares; see `policySlot`). */
   readonly policy: Float32Array;
+  /** What the position is like, to compare it with others (`fingerprintOf`). */
+  readonly fingerprint: Float32Array;
   /**
    * How likely the side to move is to win, draw and lose, adding up to 1;
    * absent for a network without a value head.
@@ -292,5 +326,5 @@ export function forward(network: MaiaNetwork, planes: Float32Array): NetworkOutp
   const p = convolve(x, c, network.policy1, true);
   const policy = unpad(convolve(p, c, network.policy, false), POLICY_PLANES);
   const wdl = network.value && winDrawLoss(x, c, network.value);
-  return { policy, wdl };
+  return { policy, fingerprint: fingerprintOf(p, c), wdl };
 }
