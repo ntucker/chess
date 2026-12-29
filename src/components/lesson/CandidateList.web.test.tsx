@@ -466,19 +466,34 @@ describe('CandidateList', () => {
       expect(hints(list).at(-1)).toBe('Shows this move on the board');
     });
 
-    it("draws every row's bar and the key before its level's shares arrive, so those move nothing", () => {
-      const bars = (density: Props['density'], theirs: Props['theirs']) =>
-        render(
-          { ...props, theirs, density },
-          (host) =>
-            [...host.querySelectorAll('[role="button"] div')].filter(
-              (div) => getComputedStyle(div).height === '4px',
-            ).length,
-        );
-      expect(bars('compact', props.theirs)).toBe(3);
-      expect(bars('comfortable', props.theirs)).toBe(3);
-      expect(bars('compact', undefined)).toBe(0);
-      expect(render(props, (host) => host.textContent)).toContain('Nedrated 1800–1999');
+    it("keeps the bars and the key as they are when the level's shares arrive", () => {
+      const counted = props.candidates.map((row) => ({
+        ...row,
+        atLevel: { share: 0.3, sharedBy: undefined },
+      }));
+      for (const density of ['compact', 'comfortable'] as const) {
+        const { host, show, unmount } = mount();
+        const drawn = () => ({
+          bars: [...host.querySelectorAll('[role="button"] div')]
+            .filter((div) => getComputedStyle(div).height === '4px')
+            .map((track) => {
+              const { width, height } = getComputedStyle(track.parentElement!);
+              return { width, height, ticks: track.parentElement!.childElementCount - 1 };
+            }),
+          key: host.textContent.includes('Nedrated 1800–1999'),
+        });
+        show({ ...props, density });
+        const before = drawn();
+        show({ ...props, density, candidates: counted });
+        const after = drawn();
+        expect(before.bars.map(({ ticks }) => ticks)).toEqual([0, 0, 0]);
+        expect(after).toEqual({
+          ...before,
+          bars: before.bars.map((bar) => ({ ...bar, ticks: 1 })),
+        });
+        expect(before.key).toBe(density === 'comfortable');
+        unmount();
+      }
     });
 
     it("says a saved guide's reply rests on one game, with nobody played against now", () => {

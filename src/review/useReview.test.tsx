@@ -32,7 +32,11 @@ import { type Review, useReview } from './useReview';
 
 // Every position the review has Stockfish search, by the moves before it; none answers.
 jest.mock('@/stockfish/engine', () => jest.requireActual('@/stockfish/engine.fixture'));
-jest.mock('@/maia/engine', () => ({ maiaEvaluation: jest.fn() }));
+const mockShares = jest.fn(async (..._args: unknown[]) => ({}));
+jest.mock('@/maia/engine', () => ({
+  maiaEvaluation: jest.fn(),
+  maiaShares: (rating: number, line: readonly string[]) => mockShares(rating, line),
+}));
 jest.mock('@/engine/demand', () => ({ useNeedsStockfish: () => {} }));
 /** The person chosen in the settings, with their games. */
 let mockProfile: ReturnType<typeof profileOf> | undefined;
@@ -523,6 +527,8 @@ describe('useReview', () => {
     };
     // `person`: whose games the traps' chances count.
     expect(await listed('black')).toEqual({ owner: 'Ned', person: 'Ned' });
+    // Players at their level, beside them: Maia's estimate, signed out.
+    expect(mockShares.mock.lastCall).toEqual([expect.any(Number), moves.slice(0, -1)]);
     // Judged by Black's lesson, White's moves are the learner's own.
     expect(await listed('white')).toEqual({ owner: 'White', person: undefined });
   });
