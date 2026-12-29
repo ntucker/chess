@@ -28,6 +28,7 @@ import {
   playMove,
   playUnchecked,
   positionKey,
+  readBoardKey,
   readPositionKey,
 } from '@/game/replay';
 import { positionHash } from '@/progress/progress';
@@ -91,7 +92,7 @@ export interface IndexEntry extends Pick<Lesson, 'title' | 'side' | 'sources'> {
  * the side's guides have moves for, those where the opening is picked, those near
  * the start (`earlyPositions`), each guide's position or line end that a legal
  * move gets to from one with other guides, and those where a guide left at such a
- * line end goes on a few moves later (`goingBack`). A game off every guide, past
+ * line end goes on a few moves later (`pastLineEnds`). A game off every guide, past
  * their line ends too, joins one again only at a position of the table.
  *
  * Positions are kept by their `positionHash`, sorted.
@@ -214,16 +215,10 @@ function placesOf(
   const having = lessonsHaving(lessons);
   const picking = pickingPositions(picks);
   const early = earlyPositions(lessons, picking).filter((key) => having.has(key));
-  const changes = guideChanges(withLineEnds(lessons, having));
-  const back = [...changes]
-    .filter(([key]) => !having.has(key))
-    .flatMap(([end, left]) => [...goingBack(end, left, having)]);
-  const table = new Set([
-    ...sharedPositions(having, picking),
-    ...early,
-    ...changes.keys(),
-    ...back,
-  ]);
+  const guides = withLineEnds(lessons, having);
+  const changes = guideChanges(guides);
+  const table = new Set([...sharedPositions(having, picking), ...early, ...changes.keys()]);
+  for (const key of pastLineEnds(changes, table, having, guides)) table.add(key);
   return lessons.map((lesson) => {
     const hashes = (listed: (key: PositionKey) => boolean) =>
       [...table].filter(listed).map(positionHash).sort();
@@ -302,10 +297,7 @@ function guideChanges(
   for (const [from, before] of guides) {
     for (const key of nextPositions(from)) {
       const after = guides.get(key);
-      // Both are in `hostsFirst`'s order.
-      const same =
-        after?.length === before.length && after.every((lesson, n) => lesson === before[n]);
-      if (!after || same) continue;
+      if (!after || sameLessons(after, before)) continue;
       const left = changes.get(key) ?? new Set();
       changes.set(key, left);
       for (const lesson of before) if (!after.includes(lesson)) left.add(lesson);
@@ -314,45 +306,62 @@ function guideChanges(
   return changes;
 }
 
+/** Whether `a` and `b`, both in `hostsFirst`'s order, are the same lessons. */
+const sameLessons = (a: readonly Lesson[], b: readonly Lesson[]) =>
+  a.length === b.length && a.every((lesson, n) => lesson === b[n]);
+
 /**
- * Where a game that left the guides of `left` at `end`, a line end of another's,
- * gets back to moves of theirs within `BACK_PLIES`. Example: 1.e4 e6 2.d4 c5 ends
- * a line of the Sicilian, and 3.e5 d5 4.Nf3 is the French again.
+ * The positions `table` lacks where a guide left at another's line end (`changes`)
+ * goes on. Example: 1.e4 e6 2.d4 c5 ends a line of the Sicilian, and 3.e5 d5 4.Nf3
+ * is the French again. Then those where other guides go on past these, which their
+ * games get to as well: 1.e4 c6 2.d3 d5 3.Nf3 c5 4.e5 e6 5.d4 is that same position
+ * of the French, and 5...Bd6 6.dxc5 Bxc5 the Caro-Kann again.
  */
-function goingBack(
-  end: PositionKey,
-  left: ReadonlySet<Lesson>,
+function pastLineEnds(
+  changes: ReadonlyMap<PositionKey, ReadonlySet<Lesson>>,
+  table: ReadonlySet<PositionKey>,
   having: ReadonlyMap<PositionKey, readonly Lesson[]>,
-): Iterable<PositionKey> {
-  const theirs = [...having].filter(([, lessons]) => lessons.some((lesson) => left.has(lesson)));
-  return reachedOf(new Map(theirs.map(([key]) => [key, boardOf(key)])), end, BACK_PLIES);
+  guides: ReadonlyMap<PositionKey, readonly Lesson[]>,
+): PositionKey[] {
+  const goingOn = (from: PositionKey, wanted: (lessons: readonly Lesson[]) => boolean) => {
+    const goals = [...having].filter(([, lessons]) => wanted(lessons));
+    const boards = new Map(goals.map(([key]) => [key, readBoardKey(key)]));
+    return [...reachedOf(boards, guides, from, PLIES_PAST)];
+  };
+  const back = [...changes]
+    .filter(([key]) => !having.has(key))
+    .flatMap(([end, left]) => goingOn(end, (lessons) => lessons.some((it) => left.has(it))))
+    .filter((key) => !table.has(key));
+  const past = [...new Set(back)].flatMap((key) =>
+    goingOn(key, (lessons) => !sameLessons(lessons, having.get(key)!)),
+  );
+  return [...back, ...past];
 }
 
 /**
- * The moves past a line end in which `goingBack` looks. Three, since a pawn that
- * could be taken in passing, as after 3.e5 d5 in its example, makes one more
- * position that the guide doesn't have.
+ * The moves in which `pastLineEnds` looks for a guide that goes on. Three, since a
+ * pawn that could be taken in passing, as after 3.e5 d5 in its example, makes one
+ * more position that the guide doesn't have.
  */
-const BACK_PLIES = 3;
+const PLIES_PAST = 3;
 
-/** The first of `goals` that each line of up to `plies` legal moves from `from` gets to. */
+/** The `goals` that up to `plies` legal moves from `from` get to, past only positions not in `guides`. */
 function* reachedOf(
   goals: ReadonlyMap<PositionKey, Board>,
+  guides: ReadonlyMap<PositionKey, readonly Lesson[]>,
   from: PositionKey,
   plies: number,
 ): Generator<PositionKey> {
   if (plies === 0) return;
-  // No move changes more squares than castling's four, so few lines are worth playing on.
-  const board = boardOf(from);
+  // A move changes four squares at most, castling, so a goal with more to change is out of reach.
+  const board = readBoardKey(from);
   const near = new Map([...goals].filter(([, goal]) => squaresApart(board, goal) <= 4 * plies));
   if (near.size === 0) return;
   for (const next of nextPositions(from)) {
     if (near.has(next)) yield next;
-    else yield* reachedOf(near, next, plies - 1);
+    else if (!guides.has(next)) yield* reachedOf(near, guides, next, plies - 1);
   }
 }
-
-const boardOf = (key: PositionKey) => readPositionKey(key)!.board;
 
 /** How many squares differ in what stands on them. */
 const squaresApart = (a: Board, b: Board) =>

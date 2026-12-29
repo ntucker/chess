@@ -740,6 +740,13 @@ describe('guidePath', () => {
     expect(advance.slice(3)).toEqual(['french', ...Array(3).fill('sicilian'), 'french']);
   });
 
+  it('goes on in its guide past a position the table lists for a game going back to another', () => {
+    // 5.d4 gets to the French's Advance after 4.Nf3 above; 6...Bxc5 is the Caro-Kann's alone.
+    const caro = 'e4 c6 d3 d5 Nf3 c5 e5 e6 d4 Bd6 dxc5 Bxc5 Bd3 Ne7'.split(' ');
+    const openings = shippedOpenings('black', ...caro);
+    expect([openings[9], ...openings.slice(12)]).toEqual(['french', ...Array(3).fill('caro-kann')]);
+  });
+
   it('stays past the end of a line in its guide, not the one the game came from', () => {
     // 3.Bf4 ends a line of the London. No guide has the position after 3...e6 or 3...c5.
     for (const reply of ['e6', 'c5']) {
