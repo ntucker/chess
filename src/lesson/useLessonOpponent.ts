@@ -6,7 +6,7 @@ import type { GameOpponent, GameState } from '@/game/game';
 import { leastMet, profileOpponent } from '@/profile/opponent';
 import type { PlayedPerson } from '@/profile/person';
 import type { MarkedPositions } from '@/progress/progress';
-import { habitGuesses } from '@/resources/habits';
+import { personGuesses } from '@/resources/guesses';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { useSettings } from '@/settings/SettingsProvider';
 
@@ -68,7 +68,7 @@ export function useLessonOpponent({
   const engine = gameOpponent(ctrl, opponent);
   if (replier) {
     const pick = mode.mode === 'practice' ? pickFor(replier) : undefined;
-    return profileOpponent(replier, habitGuesses(ctrl, replier.whole), engine, pick);
+    return profileOpponent(replier, personGuesses(ctrl, replier.whole), engine, pick);
   }
   const steered = steering(guides.path.side, marks, mode, walk);
   return lessonOpponent(guides, opponent, engine, steered ?? payoff);

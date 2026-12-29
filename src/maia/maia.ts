@@ -1,6 +1,6 @@
-import type { Chess } from 'chessops/chess';
+import { type Chess, normalizeMove } from 'chessops/chess';
 import { type NormalMove, ROLES } from 'chessops/types';
-import { makeUci, opposite } from 'chessops/util';
+import { makeUci, opposite, parseUci } from 'chessops/util';
 
 import type { Evaluation } from '@/evaluation/evaluation';
 import { legalMoves, playLine, recordedMove } from '@/game/replay';
@@ -75,6 +75,15 @@ export function moveShares(pos: Chess, policy: Float32Array): Record<Uci, number
   return Object.fromEntries(
     legal.map(({ move }, i) => [recordedMove(pos, makeUci(move))!, shares[i]]),
   );
+}
+
+/** The policy slots of the legal moves in `pos`, that of `played` (as the game records it) first. */
+export function slotsPlayedFirst(pos: Chess, played: Uci): readonly number[] {
+  // A recorded move is never a drop, and always legal.
+  const move = normalizeMove(pos, parseUci(played)!) as NormalMove;
+  const first = policySlot(move, pos.turn === 'black')!;
+  const slots = Array.from(legalSlots(pos), ({ slot }) => slot);
+  return [first, ...slots.filter((slot) => slot !== first)];
 }
 
 /**
