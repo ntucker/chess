@@ -37,7 +37,6 @@ function renderNote(
       <SilkProvider theme={themes.dark}>
         <SettingsProvider>
           <NoteView
-            lesson={SAMPLE}
             learner="black"
             playback={PLAYBACK}
             pointable={false}
@@ -62,7 +61,7 @@ function renderNote(
 
 /** The text a note's view shows and reads aloud. */
 function noteText(note: BoardNote): string {
-  const { host, unmount } = renderNote({ shown: { note, after: 'after' } });
+  const { host, unmount } = renderNote({ shown: { lesson: SAMPLE, note, after: 'after' } });
   const text = host.textContent ?? '';
   unmount();
   return text;
@@ -87,6 +86,7 @@ describe('NoteView', () => {
     const video = SAMPLE.sources[0].url;
     const { host, unmount } = renderNote({
       shown: {
+        lesson: SAMPLE,
         note: { text: 'Your knight eyes e4.', watch: { video, at: 312 } },
         after: 'after',
       },
@@ -117,7 +117,12 @@ describe('NoteView', () => {
     const keys = lineKeys(uciLine('e4', 'c6', 'd4', 'd5', 'Nd2'));
     const onPoint = jest.fn();
     const { host, unmount } = renderNote({
-      shown: { note: { text: 'Same idea as Nc3.' }, after: keys[5], before: keys[4] },
+      shown: {
+        lesson: SAMPLE,
+        note: { text: 'Same idea as Nc3.' },
+        after: keys[5],
+        before: keys[4],
+      },
       pointable: true,
       onPoint,
     });
@@ -156,6 +161,7 @@ describe('IdeaCard', () => {
     movedOn?: string,
   ) => {
     const shown = (note === undefined ? [] : [note].flat()).map((one) => ({
+      lesson: SAMPLE,
       note: one,
       after: 'after',
       lead: movedOn && `On ${movedOn}`,
@@ -167,7 +173,6 @@ describe('IdeaCard', () => {
         <SilkProvider theme={themes.dark}>
           <SettingsProvider>
             <IdeaCard
-              lesson={SAMPLE}
               title="If Nf6"
               leadsTo={leads ? 'Masi Variation' : undefined}
               notes={shown}

@@ -3,13 +3,13 @@ import { NED } from '@/profile/profile.fixture';
 
 import { checkLesson } from '@/lesson/check';
 import { thousandths } from '@/lesson/finds';
+import { guideAlone } from '@/lesson/guides';
 import { personCount } from '@/lesson/share';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
-import { guidesOf, lessonIndex } from '@/lesson/openings';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { guidePlace, guideRows } from '@/lesson/opportunityGuide';
-import { candidates, lineKeys } from '@/lesson/select';
+import { lineKeys } from '@/lesson/select';
 
 import { at, START } from './opportunity.fixture';
 import {
@@ -454,43 +454,17 @@ describe('bySource', () => {
 });
 
 describe('playedGuides', () => {
-  it('lists replies by their counts where another order gets to a position openings are picked in', () => {
-    const italian = readShippedLesson('italian');
-    const evans = readShippedLesson('evans-gambit');
-    const index = lessonIndex([italian, evans]);
-    const key = keyAfter('e4', 'e5', 'Nf3', 'Nc6', 'Bc4');
-    const repliesAt = (ply: number) => {
-      const guides = playedGuides([{ lesson: italian, ply }], () => [], index, 'white');
-      expect(guides.map(({ ply: from }) => from)).toEqual(ply === 0 ? [0] : [0, ply]);
-      const { lesson, shipped } = guides.at(-1)!;
-      expect(shipped).toBe(italian);
-      return candidates(lesson, key, 0).map(({ move }) => move);
-    };
-    // In the lowest band 3...Nf6 is played most, though the file lists 3...Bc5 first.
-    expect(repliesAt(5)[0].uci).toBe('g8f6');
-    // Where they are picked, the openings keep the index's order.
-    expect(repliesAt(0)[0].uci).toBe('f8c5');
-  });
-
-  it('gives each guide the same lesson as before, one the game comes back to too', () => {
+  it('gives each guide the same lesson as before, with the set-ups saved in it', () => {
     const vienna = readShippedLesson('vienna-gambit');
-    const system = readShippedLesson('bc4-system');
-    const index = lessonIndex([vienna, system]);
-    const moves = uciLine('e4', 'e5', 'Nc3', 'Nf6', 'Bc4', 'Nc6', 'd3', 'Bc5');
-    const through = guidesOf(index, 'white', moves).map(({ id, ply }) => ({
-      lesson: id === vienna.id ? vienna : system,
-      ply,
-    }));
-    expect(through.map(({ lesson }) => lesson)).toEqual([vienna, system, vienna]);
+    const line = uciLine('e4', 'e5', 'Nc3');
     const saved = [OFF_GUIDE];
-    const lessons = () => playedGuides(through, () => saved, index, 'white').map((g) => g.lesson);
-    const [first, second, third] = lessons();
-    const again = lessons();
-    expect([again[0] === first, again[1] === second, again[2] === third]).toEqual([
-      true,
-      true,
-      true,
-    ]);
+    const played = (moves: string[]) =>
+      playedGuides(guideAlone(vienna, moves), (id) => (id === vienna.id ? saved : []));
+    const { lessons } = played(line);
+    expect(lessons[vienna.id]).not.toBe(vienna);
+    // Another move of the game leaves what is worked out of the lesson as it was.
+    expect(played([...line, 'g8f6']).lessons[vienna.id]).toBe(lessons[vienna.id]);
+    expect(playedGuides(guideAlone(vienna, line), () => []).lessons[vienna.id]).toBe(vienna);
   });
 });
 

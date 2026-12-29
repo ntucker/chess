@@ -36,13 +36,13 @@ const guideListAt = (
     lesson,
     index,
     view: viewAt(line, lesson),
-    line,
     learner,
     opponent: 1500,
     picking: false,
     switches: SWITCHES,
     progress,
     verdicts: new Map(),
+    book: new Map(),
     person: undefined,
     ...rest,
   });
@@ -159,7 +159,6 @@ describe('guideList', () => {
       lesson: SAMPLE,
       index,
       view,
-      line: ADVANCE_LINE,
       learner: SAMPLE.side,
       picking: false,
     });
@@ -182,7 +181,6 @@ describe('listProps', () => {
       lesson: SAMPLE,
       index,
       view,
-      line,
       learner: SAMPLE.side,
       picking: false,
     });
@@ -205,6 +203,7 @@ describe('listProps', () => {
       },
       words,
       stepsHeading,
+      book: new Map(),
       person: undefined,
       lesson: SAMPLE,
       learner: SAMPLE.side,

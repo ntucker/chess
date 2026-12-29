@@ -4,7 +4,7 @@ import { linePlace } from './cleanRun';
 import { impliedEnds, walkImpliedEnds } from './impliedEnds';
 import type { Lesson, PositionKey, VariationId } from './lesson';
 import { guideMoves, readShippedLesson, shippedIds, uciLine } from './lesson.fixture';
-import { earnedMark } from './marks';
+import { earnedMarks } from './marks';
 import { lineVariationId } from './select';
 import { lessonView } from './view';
 
@@ -65,7 +65,9 @@ describe('a line end reached another way', () => {
   });
 
   it('earns its seen mark in Explore', () => {
-    expect(earnedMark(view.place, { mode: 'explore' })).toBe('seen');
+    expect(earnedMarks('slav', view.place, { mode: 'explore' }, [])).toEqual([
+      { lesson: 'slav', mark: 'seen' },
+    ]);
   });
 });
 

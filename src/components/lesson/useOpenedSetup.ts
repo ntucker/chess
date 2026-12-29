@@ -6,7 +6,7 @@ import { keyTurn } from '@/game/replay';
 import { type Doubt, metersDoubt } from '@/lesson/doubt';
 import { guideWalk, sourceWalk, treeOf } from '@/lesson/guideWalk';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { guidesOf, lessonsAfter, openingsId, openingsLesson } from '@/lesson/openings';
+import { guidePath, leadsTo, openingsId, openingsLesson } from '@/lesson/openings';
 import { type MeterValues, setupMeters } from '@/lesson/opportunities';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { lineKeys } from '@/lesson/select';
@@ -204,7 +204,7 @@ function useHome(shipped: Lesson, at: OpportunityName | undefined) {
 /**
  * The learner's own set-up that the opportunity `at` names, saved or
  * found, while the game is where its line leads: in the lesson it names, in
- * another its line picks, goes through (`guidesOf`) or still leads to, or at
+ * another its line picks, goes through (`guidePath`) or still leads to, or at
  * the start, which leads to every lesson of its side. In a lesson its line
  * doesn't lead to, it could be saved as that lesson's. A saved one's measure
  * stays the same through Practice while it is open, though another tab puts a
@@ -248,12 +248,11 @@ function useLearnersSetup({
   if (!setup) return close();
   // Past the set-up, by whichever order, the game's own moves say which lessons it got to:
   // 1.d4 c6, then 2.e4.
-  const line = lineKeys(board).includes(at.key) ? board : setup.line;
+  const lines = lineKeys(board).includes(at.key) ? [setup.line, board] : [setup.line];
   const leadsHere =
     inIts ||
     id === undefined ||
-    lessonsAfter(index, shipped.side, setup.line).includes(id) ||
-    guidesOf(index, shipped.side, line).some((guide) => guide.id === id);
+    lines.some((line) => leadsTo(index, guidePath(index, shipped.side, line), id));
   if (!leadsHere) return close();
   if (setup !== had) setLast({ opened, setup });
   return setup;

@@ -23,11 +23,26 @@ import {
 import { candidateWords } from '@/lesson/candidateWords';
 import type { ReachedCue } from '@/lesson/cue';
 import { listProps } from '@/lesson/guideList';
-import { endedInto, type LessonStretch, withPast } from '@/lesson/guides';
+import {
+  creditsAt,
+  type GameGuides,
+  homeLesson,
+  neededGuides,
+  shownLesson,
+  wentOnFrom,
+} from '@/lesson/guides';
 import { countedBranches } from '@/lesson/guideWalk';
 import { type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
-import { lessonsFrom, openingsLesson, pickingMoves, sameLine, startsWith } from '@/lesson/openings';
+import {
+  guidePath,
+  latestOpening,
+  lessonsFrom,
+  openingAt,
+  pickingMoves,
+  sameLine,
+  startsWith,
+} from '@/lesson/openings';
 import { cueGuide, rowLine, type OpportunityGuide } from '@/lesson/opportunityGuide';
 import {
   bandPlayers,
@@ -59,7 +74,7 @@ import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import type { ProfileGames, ProfileId } from '@/profile/profile';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
-import { getLessons, LessonIndexContext, type LessonId } from '@/resources/lesson';
+import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
 import { useProfile } from '@/resources/profiles';
 import { saveSetup, unsaveSetup, useSavedIn } from '@/resources/savedSetups';
@@ -86,10 +101,8 @@ import { describeStatus, OPENINGS_TITLE, type Status, shownEnding } from './stat
 
 /** What the lesson screen is given: the game held above it, and the guides it goes through. */
 export interface LessonScreenInput {
-  /** The guides the game goes through (`guidesOf`), loaded: none before a lesson is picked. */
-  readonly guides: readonly LessonStretch[];
-  /** The place among them of the lesson shown; -1 before one is picked. */
-  readonly at: number;
+  /** The guides the game goes through, their lessons as shipped (`useLoadedGuides`). */
+  readonly guides: GameGuides;
   /** The side the learner plays, the lesson's once one is picked. */
   readonly side: Color;
   /** The learner chooses to play as the other side, from its start. */
@@ -196,12 +209,12 @@ export interface LessonScreenModel {
 }
 
 /**
- * The lesson `guides[at]`, played on the board in Explore or Practice, or before
- * one is picked the openings of `side` alone: everything the screen shows.
+ * The lesson `guides` shows at the board's position (`shownLesson`), played in
+ * Explore or Practice, or where one is picked the openings of `side` alone:
+ * everything the screen shows.
  */
 export function useLessonScreen({
-  guides: loaded,
-  at,
+  guides: shippedGuides,
   side,
   onPlayAs,
   store,
@@ -216,25 +229,20 @@ export function useLessonScreen({
   const closeOpportunity = useCloseOpportunity();
   const renameOpportunity = useRenameOpportunity();
   const index = use(LessonIndexContext);
-  const picked = loaded[at]?.lesson;
+  const { path: guidesPath } = shippedGuides;
+  const [{ ply: shownPly }] = store;
+  // The lesson whose opportunities the page lists, also stepped back to where it is picked.
+  const picked = homeLesson(shippedGuides, shownPly);
   // `getLessons` loads by `LessonId`.
   const id = picked?.id as LessonId | undefined;
   const savedIn = useSavedIn();
   const saved = savedIn(id);
   // The lesson the whole game leads to, whichever the move shown is in: what a link to it names.
-  const led = loaded.at(-1)?.lesson.id as LessonId | undefined;
-  // What the opportunities read: the lesson's file, whose counts `withOpenings` drops where
-  // the openings are picked; before one is, the openings of `side` alone.
-  const shipped = picked ?? openingsLesson(index, side);
-  // The mistakes the learner's saved set-ups measured play as the lesson's own marks
-  // (`playedGuides`), after the openings where the game begins in none of `loaded`.
-  const guides = useMemo(
-    () => playedGuides(loaded, savedIn, index, side),
-    [loaded, savedIn, index, side],
-  );
-  const guide = at + guides.length - loaded.length;
-  const lesson = withPast(guides, guide, store[0].moves);
-  const { ply: cameAt } = guides[guide];
+  const led = latestOpening(guidesPath) as LessonId | undefined;
+  // What the opportunities read: the lesson's file; before one is picked, the openings alone.
+  const shipped = picked ?? shippedGuides.openings;
+  // The mistakes the learner's saved set-ups measured play as the lesson's own marks.
+  const guides = useMemo(() => playedGuides(shippedGuides, savedIn), [shippedGuides, savedIn]);
   const { auto, opponent, profile: whom } = useSettings();
   // Whom the learner plays against: the opportunities' numbers count their games where they have some.
   const person = useProfile(whom);
@@ -270,6 +278,10 @@ export function useLessonScreen({
     found: finder.found,
   });
   const walk = openedSetup?.walk;
+  // Practice plays the walk also where an opening is picked, so what it shows there is of its lesson.
+  // The screen waits for each lesson its guides name (`useLoadedGuides`).
+  const lesson =
+    (walk && mode === 'practice' && homeLesson(guides, shownPly)) || shownLesson(guides, shownPly)!;
   const stepSources = useStepSources(counted, band, saved, finder.found);
   const {
     game,
@@ -279,6 +291,8 @@ export function useLessonScreen({
     place,
     view,
     guidance,
+    lineCompleted,
+    bookHere,
     board,
     playback,
     canPlay,
@@ -303,18 +317,12 @@ export function useLessonScreen({
     walk,
     opened: openedSetup?.guide,
     stepSources,
-    through: guides,
-    from: cameAt,
+    guides,
   });
   const { acts, opportunity } = guidance;
   // The screen's last hook: what follows is worked out from these, and the
   // React Compiler memoizes none of what a hook call splits.
-  const cueFacts = useCueFacts(
-    lesson,
-    acts?.cue ?? opportunity,
-    opponentBand(lesson, opponent),
-    person,
-  );
+  const cueFacts = useCueFacts(acts?.cue ?? opportunity, opponent, person);
   // Not `game`, which changes every move, so the header's restart changes only with `runsGuide`.
   const { newGame } = game;
   const learner = lesson.side;
@@ -326,11 +334,11 @@ export function useLessonScreen({
   const guideLine = walk && openedSetup?.guide.line;
   const runsGuide =
     mode === 'practice' && guideLine
-      ? guideLine.slice(0, pickingMoves(index, learner, guideLine))
+      ? guideLine.slice(0, pickingMoves(guidePath(index, learner, guideLine)))
       : undefined;
   const preview = previewedCandidate(guidance.preview);
   const trap = guidance.trapIn === 'card' ? guidance.trap : undefined;
-  const pastNote = (shown: NotePlace) => ({ lesson, shown, learner, playback });
+  const pastNote = (shown: NotePlace) => ({ shown, learner, playback });
   // The guide's note on the cue's mistake, once its punishment lands.
   const mistakeNote =
     guidance.trapIn === 'cue' && guidance.trap ? pastNote(guidance.trap.note) : undefined;
@@ -357,13 +365,18 @@ export function useLessonScreen({
     learner,
   );
   const line = view.variation.at(-1);
-  const words = candidateWords({ lesson, index, view, line: shownLine, learner, picking });
+  const words = candidateWords({ lesson, index, view, learner, picking });
   // Where lessons download, pointing at an opening, or picking up a piece that
   // plays one, starts loading its lesson, so playing it needn't wait. A
   // failure shows once the opening is picked.
   const loadAhead = (lessons: () => readonly LessonId[]) => {
-    if (LESSONS_DOWNLOAD)
-      lessons().forEach((lessonId) => ctrl.fetchIfStale(getLessons, [lessonId]));
+    if (!LESSONS_DOWNLOAD) return;
+    const ids = lessons();
+    ids.forEach((lessonId) => ctrl.fetchIfStale(getLessons, [lessonId]));
+    // The shared file too, where a line that picks one of them gets to a position of other guides.
+    const lines = ids.flatMap((lessonId) => index[lessonId].lines);
+    if (lines.some((picks) => neededGuides(guidePath(index, learner, picks.moves)).shared))
+      ctrl.fetchIfStale(getShared, learner);
   };
   const pointOpening: typeof pointRow = (uci, time) => {
     loadAhead(() => words.openings(uci));
@@ -371,17 +384,19 @@ export function useLessonScreen({
   };
   const onDrag: typeof board.onDrag = (drag) => {
     // Each report repeats the request, which fetchIfStale makes free.
-    if (picking && drag) loadAhead(() => lessonsFrom(index, learner, shownLine, drag.from));
+    if (picking && drag) loadAhead(() => lessonsFrom(index, learner, view.key, drag.from));
     board.onDrag?.(drag);
   };
 
   // The opening's name opens the list of every opening, which marks where the board is.
   // From the line's id, which the React Compiler sees unchanged from move to move.
+  const opening = openingAt(guidesPath, shownPly);
   const lineId = line?.id;
   const listLink = {
     href: {
       pathname: '/openings',
-      params: id === undefined ? {} : { lesson: id, ...(lineId && { variation: lineId }) },
+      params:
+        opening === undefined ? {} : { lesson: opening, ...(lineId && { variation: lineId }) },
     },
     label: 'Every opening',
   } as const;
@@ -395,6 +410,7 @@ export function useLessonScreen({
     learner,
     opponent,
     view,
+    book: bookHere,
     person: person?.name,
     marks,
   });
@@ -428,11 +444,10 @@ export function useLessonScreen({
       }
     : null;
 
-  // An opened guide's walk ends its own lines.
-  const wentOn =
-    !walk && cameAt <= view.ply && newsShown(view, cameAt)
-      ? endedInto(guides, guide, view.line, view.keys)
-      : undefined;
+  // The guide the game came through, where its line ended as another went on. An opened guide's
+  // walk ends its own lines.
+  const cameFrom = walk ? undefined : wentOnFrom(guides, view.line, view.ply);
+  const wentOn = cameFrom && newsShown(view, cameFrom.ply) ? cameFrom.lesson : undefined;
   const { pastGuide, news, ...headline } = describeStatus(view, {
     picking,
     loading: loading && loadingMove === undefined,
@@ -445,6 +460,7 @@ export function useLessonScreen({
     auto,
     canPlay,
     lineEnded: guidance.lineEnded,
+    lineCompleted,
     wentOnFrom: wentOn?.title,
     startsRun,
     practice:
@@ -519,7 +535,6 @@ export function useLessonScreen({
     moves,
     idea: ideaCard
       ? {
-          lesson,
           title: preview ? `If ${preview.san}` : 'The idea',
           leadsTo: preview && words.inGuide.leadsTo(preview),
           empty: preview && noNotesText(preview.san, guidance.verdicts?.get(preview.move.uci)),
@@ -607,7 +622,6 @@ export function useLessonScreen({
       : null,
     trap: trap
       ? {
-          lesson,
           trap,
           mistake: game.plies[trap.ply + 1].move!.san,
           fell: game.plies[trap.ply].turn,
@@ -626,7 +640,7 @@ export function useLessonScreen({
     },
     settings: { mode, onMode: chooseMode },
     learner,
-    sources: lesson.sources,
+    sources: creditsAt(guides, view.ply),
     onLeave: leave,
   };
 }
@@ -718,9 +732,8 @@ const guidePerson = (chosen: string | undefined, source: ReplySource | undefined
  * often the opponent's band plays the mistake, or the `person` played against did.
  */
 function useCueFacts(
-  lesson: Lesson,
   cue: ReachedCue | undefined,
-  band: number | undefined,
+  opponent: Opponent,
   person: ProfileGames | undefined,
 ) {
   return useMemo(() => {
@@ -730,7 +743,9 @@ function useCueFacts(
     return {
       mistake: sanAt(cue.before, mistake),
       reply: sanAt(cue.key, reply),
-      share: candidates(lesson, cue.before, band).find(({ move }) => move.uci === mistake)?.share,
+      share: candidates(cue.lesson, cue.before, opponentBand(cue.lesson, opponent)).find(
+        ({ move }) => move.uci === mistake,
+      )?.share,
       person:
         person && theirs.length
           ? {
@@ -740,5 +755,5 @@ function useCueFacts(
             }
           : undefined,
     };
-  }, [lesson, cue, band, person]);
+  }, [cue, opponent, person]);
 }

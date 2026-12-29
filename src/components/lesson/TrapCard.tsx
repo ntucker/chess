@@ -2,7 +2,6 @@ import { Button } from '@reactive/silk-native';
 import { StyleSheet, View } from 'react-native';
 
 import { type Color, colorName } from '@/game/replay';
-import type { Lesson } from '@/lesson/lesson';
 import type { Playback } from '@/lesson/usePlayback';
 import type { LandedTrap } from '@/lesson/view';
 
@@ -11,7 +10,6 @@ import { ToneCard } from './ToneCard';
 import { Icon } from '@/components/Icon';
 
 interface Props {
-  readonly lesson: Lesson;
   readonly trap: LandedTrap;
   /** The tempting move, as the scoresheet writes it: "Nxe5". */
   readonly mistake: string;
@@ -29,7 +27,7 @@ interface Props {
  * for which move, the guide's note on it with its play-through, and a way
  * back to before the mistake.
  */
-export function TrapCard({ lesson, trap, mistake, fell, learner, playback, onBack }: Props) {
+export function TrapCard({ trap, mistake, fell, learner, playback, onBack }: Props) {
   const yours = fell === learner;
   return (
     <ToneCard
@@ -41,7 +39,7 @@ export function TrapCard({ lesson, trap, mistake, fell, learner, playback, onBac
           : `${colorName(fell)} fell for it with ${mistake}.`,
       }}
     >
-      <PastNote lesson={lesson} shown={trap.note} learner={learner} playback={playback} />
+      <PastNote shown={trap.note} learner={learner} playback={playback} />
       {yours ? (
         <View style={styles.back}>
           <Button size="sm" variant="ghost" tone="danger" onPress={onBack}>

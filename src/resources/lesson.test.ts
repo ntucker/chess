@@ -10,7 +10,7 @@ import { cleanEndHashes, inCleanRun } from '@/lesson/cleanRun';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { readShippedLesson, readShippedShared, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
 import { markedMoves, markId } from '@/lesson/mistakes';
-import { lessonIndex, meets, pickingPositions } from '@/lesson/openings';
+import { lessonIndex, pickingPositions, startsWith } from '@/lesson/openings';
 import { lineKeys } from '@/lesson/select';
 import { measuredIn } from '@/lesson/share';
 import { sharedGuides } from '@/lesson/shared';
@@ -170,7 +170,7 @@ describe('shipped lessons', () => {
     for (const a of lines)
       for (const b of lines)
         if (a !== b && a.side === b.side)
-          expect({ a, b, meets: meets(a.moves, b.moves) }).toMatchObject({ meets: false });
+          expect({ a, b, starts: startsWith(a.moves, b.moves) }).toMatchObject({ starts: false });
   });
 });
 

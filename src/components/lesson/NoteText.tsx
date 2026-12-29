@@ -5,7 +5,6 @@ import { Platform, StyleSheet } from 'react-native';
 import { MiniBoard } from '@/components/MiniBoard';
 import { Notation } from '@/components/Notation';
 import type { Color } from '@/game/replay';
-import type { Lesson } from '@/lesson/lesson';
 import { type Mention, noteParts } from '@/lesson/mentions';
 import type { NotePlace } from '@/lesson/view';
 import type { Density } from '@/theme/Narrow';
@@ -17,7 +16,6 @@ const SQUARE_SIZE = 22;
 const DELAY_MS = 250;
 
 interface Props {
-  readonly lesson: Lesson;
   readonly shown: NotePlace;
   /** The side at the bottom of each mention's board. */
   readonly learner: Color;
@@ -36,11 +34,11 @@ const PAD = Platform.OS === 'web' ? '' : '\u2009';
  * notation that shows it on a small board: under a resting mouse, or on a
  * tap. A tap there, or on the board, doesn't point at the note.
  */
-export function NoteText({ lesson, shown, learner, lead, density }: Props) {
-  const { note, after, before } = shown;
+export function NoteText({ shown, learner, lead, density }: Props) {
+  const { lesson, note, after, before } = shown;
   // A preview builds its shown notes anew on every render, so this keys on their fields.
   const parts = useMemo(
-    () => noteParts(lesson, { note, after, before }),
+    () => noteParts({ lesson, note, after, before }),
     [lesson, note, after, before],
   );
   return (

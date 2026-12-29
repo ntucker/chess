@@ -15,7 +15,14 @@ import { useProfile } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { cueActs, guidance, listsReplies } from './guidance';
-import { bookMoves, type LessonStretch, placesIn } from './guides';
+import {
+  bookMoves,
+  bookMovesAt,
+  endedAt,
+  type GameGuides,
+  guideAlone,
+  lessonsAlong,
+} from './guides';
 import { walkImpliedEnds } from './impliedEnds';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import type { OpportunityGuide, StepSources } from './opportunityGuide';
@@ -64,8 +71,7 @@ export function useLesson(
     walk,
     opened,
     stepSources,
-    through,
-    from: cameAt,
+    guides,
   }: {
     readonly pending: boolean;
     readonly playedThrough?: boolean;
@@ -75,12 +81,10 @@ export function useLesson(
     /** Where the other opportunities' steps come from. */
     readonly stepSources?: StepSources;
     /**
-     * The guides the game goes through, `explored`'s among them, each
-     * labelling the moves played in it. Without them `explored` labels them all.
+     * The guides the game goes through, `explored` the one shown here
+     * (`shownLesson`). Without them the game is all in `explored`'s.
      */
-    readonly through?: readonly LessonStretch[];
-    /** The ply the game comes into `explored`'s guide at (`LessonStretch.ply`), the start unless given. */
-    readonly from?: number;
+    readonly guides?: GameGuides;
   },
 ) {
   const [{ mode: run, peek, rareKey }, dispatch] = screen;
@@ -97,14 +101,13 @@ export function useLesson(
   const [{ moves, ply: shownPly }] = store;
   const line = useShownLine(store);
   // A walk's lines are its own, whichever guides the game goes through.
-  const from = walking ? undefined : cameAt;
-  const own = useMemo(() => [{ lesson, ply: 0 }], [lesson]);
-  const guides = (!walking && through) || own;
+  const through = walking ? undefined : guides;
+  const played = useMemo(() => through ?? guideAlone(lesson, moves), [through, lesson, moves]);
   // The guide alone says whether the board is at a cue, which decides who replies there.
-  const guideView = useMemo(
-    () => lessonView({ lesson, from, line: moves, ply: shownPly, opponent }),
-    [lesson, from, moves, shownPly, opponent],
-  );
+  const guideView = useMemo(() => {
+    const lessons = lessonsAlong(played, lesson, moves, shownPly);
+    return lessonView({ lesson, lessons, line: moves, ply: shownPly, opponent });
+  }, [played, lesson, moves, shownPly, opponent]);
   const { key } = guideView;
   const { picking, picks } = useOpeningPick({
     lesson,
@@ -113,7 +116,6 @@ export function useLesson(
     opened,
     view: guideView,
     moves,
-    line,
   });
   const acts = useMemo(() => cueActs(guideView, mode, picking), [guideView, mode, picking]);
   // The person who plays, and whose own replies are listed. An opened guide that is practised
@@ -126,15 +128,17 @@ export function useLesson(
     profile: replier,
     listed: listsReplies({ mode, picking, switches: settings }),
   });
-  const places = useMemo(() => placesIn(guides, moves, view), [guides, moves, view]);
+  const ended = useMemo(() => endedAt(played, moves, shownPly), [played, moves, shownPly]);
+  const { lineEnd } = view;
+  const lineCompleted =
+    lineEnd !== undefined && endedAt(played, moves, lineEnd).includes(lesson.id);
   const { progress, marks } = useProgressMarks({
     lesson,
     walk,
     view,
-    line,
     picking,
     mode: run,
-    places,
+    ended,
   });
   const rival = useLessonOpponent({
     lesson,
@@ -147,7 +151,8 @@ export function useLesson(
     replier,
     replies: !playedThrough,
   });
-  const book = useMemo(() => bookMoves(guides, moves), [guides, moves]);
+  const book = useMemo(() => bookMoves(played, moves), [played, moves]);
+  const bookHere = useMemo(() => bookMovesAt(played, shownPly), [played, shownPly]);
   const game = useGame(store, rival, { side: lesson.side, judge: 'stockfish', book });
   const { ply, plies, current, quality, refutation } = game;
   // The store drops a move made while a lesson loads, so the board offers
@@ -271,6 +276,10 @@ export function useLesson(
     place,
     view,
     guidance: shown,
+    /** The moves the guides recommend at the board's position (`bookMovesAt`). */
+    bookHere,
+    /** The last move to an end of the lesson's line (`LessonView.lineEnd`) is its guide's own, so a clean run passes it. */
+    lineCompleted,
     board,
     playback,
     /** Whether the learner may play the side to move's candidates now. */

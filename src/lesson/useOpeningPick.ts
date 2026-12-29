@@ -4,12 +4,12 @@ import { use, useMemo } from 'react';
 import { LessonIndexContext } from '@/resources/lesson';
 
 import type { Lesson, Uci } from './lesson';
-import { isPicking, pickingMoves } from './openings';
+import { guidePath, pickingMoves } from './openings';
 import type { OpportunityGuide } from './opportunityGuide';
 import type { LessonView } from './view';
 
 /**
- * Whether the board, at `view` after `line`, is where the learner picks the
+ * Whether the board, at `view`, is where the learner picks the
  * opening (`picking`): nobody replies there, so the learner plays both sides.
  * And how many of the game's `moves` pick it (`picks`), which are no move of
  * the learner's own.
@@ -27,7 +27,6 @@ export function useOpeningPick({
   opened,
   view,
   moves,
-  line,
 }: {
   readonly lesson: Lesson;
   readonly walk: Lesson | undefined;
@@ -36,15 +35,15 @@ export function useOpeningPick({
   readonly opened: OpportunityGuide | undefined;
   readonly view: LessonView;
   readonly moves: readonly Uci[];
-  readonly line: readonly Uci[];
 }) {
   const index = use(LessonIndexContext);
   const setupPly = walk && opened ? view.keys.indexOf(opened.key) : -1;
   const inSetup = walking && setupPly >= 0 && view.ply >= setupPly;
-  const picking = !inSetup && isPicking(index, lesson.side, line);
+  const path = guidePath(index, lesson.side, moves);
+  const picking = !inSetup && path.steps[view.ply].picking;
   const picks = useMemo(() => {
-    const shared = pickingMoves(index, lesson.side, moves);
+    const shared = pickingMoves(path);
     return setupPly >= 0 ? Math.min(shared, setupPly) : shared;
-  }, [index, lesson.side, moves, setupPly]);
+  }, [path, setupPly]);
   return { picking, picks };
 }

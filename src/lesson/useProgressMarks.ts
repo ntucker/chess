@@ -7,34 +7,32 @@ import { LessonIndexContext } from '@/resources/lesson';
 import { addMark, getProgress } from '@/resources/progress';
 
 import { linePlace } from './cleanRun';
-import type { PlaceIn } from './guides';
-import type { Lesson, Uci } from './lesson';
-import { earnedMark, listMarks, sideMarks } from './marks';
+import type { Lesson } from './lesson';
+import { earnedMarks, listMarks, sideMarks } from './marks';
 import type { ModeState } from './practice';
 import type { LessonView } from './view';
 
 /**
  * The learner's progress in the lessons of `lesson`'s side, read from what is
- * saved as one, and earned as the board shows each position (`view`, after
- * `line`) in each lesson it is a position of. `walk` is the opened guide's.
+ * saved as one, and earned as the board shows each position (`view`): a seen
+ * mark in `lesson`, a passed one in each whose line it ends (`ended`). `walk` is
+ * the opened guide's.
  */
 export function useProgressMarks({
   lesson,
   walk,
   view,
-  line,
   picking,
   mode,
-  places,
+  ended,
 }: {
   readonly lesson: Lesson;
   readonly walk: Lesson | undefined;
   readonly view: LessonView;
-  readonly line: readonly Uci[];
   readonly picking: boolean;
   readonly mode: ModeState;
-  /** Where the board's position stands in each lesson it is a position of (`placesIn`). */
-  readonly places: readonly PlaceIn[];
+  /** The lessons, by id, whose line the move that led here played to its end (`endedAt`). */
+  readonly ended: readonly string[];
 }) {
   const ctrl = useController();
   const index = use(LessonIndexContext);
@@ -44,7 +42,7 @@ export function useProgressMarks({
     [everyProgress, index, lesson.side],
   );
 
-  // The board's position earns its mark once it shows, in each lesson it is a position of. An
+  // The board's position earns its mark once it shows. An
   // effect, since a position shows by many events (a move, a step, the opponent's reply, a
   // mode change), and showing it is what earns the mark. Where the openings
   // are picked earns none: its rows are other lessons'.
@@ -52,21 +50,19 @@ export function useProgressMarks({
   const { key } = view;
   useEffect(() => {
     if (picking) return;
-    const past = view.place === 'beyond' && walk;
-    const all = past ? [...places, { lesson: lesson.id, place: linePlace(walk, key) }] : places;
-    for (const { lesson: id, place } of all) {
-      const earned = earnedMark(place, mode);
-      // In this lesson's own marks, which say whether it was studied (`touched`), though rows read
+    const place = view.place === 'beyond' && walk ? linePlace(walk, key) : view.place;
+    for (const earned of earnedMarks(lesson.id, place, mode, ended)) {
+      // In each lesson's own marks, which say whether it was studied (`touched`), though rows read
       // the side's. addMark keeps a mark already there; checking first skips the request.
-      if (!earned || hasMark(everyProgress[id] ?? UNTOUCHED, earned, key)) continue;
+      if (hasMark(everyProgress[earned.lesson] ?? UNTOUCHED, earned.mark, key)) continue;
       // Saving can't fail beyond storage being blocked, which addMark already allows for.
-      ctrl.fetch(addMark, { lesson: id, mark: earned, key }).catch(() => {});
+      ctrl.fetch(addMark, { ...earned, key }).catch(() => {});
     }
-  }, [ctrl, picking, places, view.place, walk, lesson.id, key, mode, everyProgress]);
+  }, [ctrl, picking, ended, view.place, walk, lesson.id, key, mode, everyProgress]);
 
   const marks = useMemo(
-    () => listMarks({ lesson, index, line, progress, view, picking }),
-    [picking, index, progress, lesson, view, line],
+    () => listMarks({ lesson, index, progress, view, picking }),
+    [picking, index, progress, lesson, view],
   );
 
   return {

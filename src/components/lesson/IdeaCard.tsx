@@ -19,7 +19,6 @@ import {
   clockTime,
   creditedWriter,
   type Evaluation,
-  type Lesson,
   momentUrl,
   type VideoMoment,
 } from '@/lesson/lesson';
@@ -34,8 +33,6 @@ import { NoteText } from './NoteText';
 import { Icon } from '@/components/Icon';
 
 interface Props {
-  /** The lesson the notes come from, which places the moves they name. */
-  readonly lesson: Lesson;
   readonly title: string;
   /** Where the move previewed leads, which a compact card's lead names after `title`. */
   readonly leadsTo?: string;
@@ -80,7 +77,6 @@ interface Props {
  * that idea's color.
  */
 export function IdeaCard({
-  lesson,
   title,
   leadsTo,
   notes,
@@ -113,7 +109,6 @@ export function IdeaCard({
           {notes.map((shown, index) => (
             <NoteView
               key={shownNoteKey(shown)}
-              lesson={lesson}
               shown={shown}
               learner={learner}
               playback={playback}
@@ -190,7 +185,7 @@ export const shownNoteKey = ({ note, before, after }: NotePlace) =>
  * nothing, and it keeps its rule on a phone too.
  */
 export function PastNote(
-  props: Pick<ComponentProps<typeof NoteView>, 'lesson' | 'shown' | 'learner' | 'playback'>,
+  props: Pick<ComponentProps<typeof NoteView>, 'shown' | 'learner' | 'playback'>,
 ) {
   return (
     <NoteView
@@ -205,7 +200,6 @@ export function PastNote(
 }
 
 export function NoteView({
-  lesson,
   shown,
   learner,
   playback,
@@ -216,7 +210,6 @@ export function NoteView({
   lead,
   density,
 }: {
-  readonly lesson: Lesson;
   readonly shown: NotePlace;
   readonly learner: Color;
   readonly playback: Playback;
@@ -303,7 +296,7 @@ export function NoteView({
         }}
       >
         {verdictBelow ? null : heading}
-        <NoteText lesson={lesson} shown={shown} learner={learner} lead={lead} density={density} />
+        <NoteText shown={shown} learner={learner} lead={lead} density={density} />
         {verdictBelow ? heading : null}
         {more && original ? (
           <Text role="bodySm" tone="secondary" style={compact && styles.original}>
