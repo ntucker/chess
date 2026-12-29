@@ -233,7 +233,8 @@ export const illegalMoveError = (node: Spot, uci: Uci) =>
 /**
  * The game's result at `node`, if it is over: `gameResult`, since chessops'
  * `isEnd` misses the fifty-move rule. The finder counts each position as
- * seen once, so a repetition inside its few moves doesn't end a line.
+ * seen once, so a repetition inside its few moves is no result here; a
+ * set-up's line ends there all the same (`linesFrom`).
  */
 export const resultAt = (node: Node) => gameResult(node.pos, 1);
 

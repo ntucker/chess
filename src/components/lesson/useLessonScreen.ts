@@ -256,7 +256,7 @@ export function useLessonScreen({
     },
   };
   // The set-up the address opened, as its guide: the lesson's, a saved one's or the finder's.
-  // Its measure goes on in Practice, whose run plays its walk once measured.
+  // Its first measure goes on in Practice, whose run plays its walk once measured.
   const openedSetup = useOpenedSetup({
     id,
     shipped,
@@ -266,6 +266,7 @@ export function useLessonScreen({
     saved,
     band,
     board: shownLine,
+    practicing: mode === 'practice',
     found: finder.found,
   });
   const walk = openedSetup?.walk;
