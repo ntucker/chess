@@ -7,6 +7,7 @@ import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { accountsText, parseAccounts } from '@/accounts/accounts';
+import { InFront } from '@/context/inFront';
 import { remakeableKey, storageKey } from '@/context/storage';
 import type { Lesson } from '@/lesson/lesson';
 import { readShippedLesson, readShippedShared, uciLine } from '@/lesson/lesson.fixture';
@@ -110,13 +111,17 @@ function StopPractising() {
   );
 }
 
-/** The page, and a way to leave it and open it again. */
+/** The page, and ways to leave it and open it again, and to put another screen in front of it and take that away. */
 function Visits({ name }: { readonly name?: string }) {
   const [visit, setVisit] = useState(0);
+  const [inFront, setInFront] = useState(true);
   return (
     <>
       <button onClick={() => setVisit(visit + 1)}>Open the page again</button>
-      <LookOut key={visit} name={name} />
+      <button onClick={() => setInFront(!inFront)}>Another screen in front</button>
+      <InFront value={inFront}>
+        <LookOut key={visit} name={name} />
+      </InFront>
     </>
   );
 }
@@ -681,6 +686,19 @@ describe('traps opponents could set', () => {
     expect(host.textContent).toContain('1 opening left to look through');
     expect(host.textContent).toContain('you fell for it 2 of 2 times');
     await act(async () => loaded({ default: STAFFORD }));
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).toContain('you fell for it 3 of 3 times');
+  });
+
+  it('reads no lesson behind another screen', async () => {
+    const load = jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
+    await openTrapped();
+    await act(async () => button(/^Another screen/)!.click());
+    load.mockClear();
+    await act(async () => button(/^Bring a game$/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(load).not.toHaveBeenCalled();
+    await act(async () => button(/^Another screen/)!.click());
     await act(async () => jest.advanceTimersByTimeAsync(1000));
     expect(host.textContent).toContain('you fell for it 3 of 3 times');
   });

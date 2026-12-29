@@ -2,7 +2,7 @@ import { useController, useDLE } from '@data-client/react';
 import { Endpoint } from '@data-client/rest';
 import { use, useMemo, useState } from 'react';
 
-import { useHeldState } from '@/context/inFront';
+import { useHeldState, useInFront } from '@/context/inFront';
 import { lessonsAgainst, type OwnTrap, ownTraps, worstTraps } from '@/profile/ownTraps';
 import type { Failure } from '@/profile/failure';
 import { levelFor, profileKey, profileRating } from '@/profile/profile';
@@ -42,13 +42,14 @@ const getOwnTraps = new Endpoint(
 
 /**
  * The traps opponents could set for the learner whose games are `profile`,
- * one lesson read at a time. They come all at once, since another lesson's
+ * one lesson read at a time, only while their screen is in front. They come all at once, since another lesson's
  * costlier trap would push out one being read about, and stay while games that
  * arrived later are looked through.
  */
 export function useOwnTraps(profile: Profile) {
   const ctrl = useController();
   const state = useHeldState();
+  const inFront = useInFront();
   const index = use(LessonIndexContext);
   // Kept by hand: each depth of a search on the page renders this again.
   const lessons = useMemo(() => lessonsAgainst(index, profile.games), [index, profile]);
@@ -63,7 +64,7 @@ export function useOwnTraps(profile: Profile) {
     else if (error) failed.push({ error, retry: () => ctrl.invalidate(getOwnTraps, ask) });
     else waiting.push(ask);
   }
-  useDLE(getOwnTraps, waiting[0] ?? null);
+  useDLE(getOwnTraps, (inFront && waiting[0]) || null);
 
   // What the last look through every lesson found; one that had failed may answer when asked again.
   const [whole, setWhole] = useState<{
