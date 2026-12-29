@@ -63,6 +63,8 @@ export function PillChoice<T extends string>({
             style={[styles.target, iconsOnly ? styles.iconOption : !tip && share]}
           >
             <View
+              // Android leaves out a view that draws nothing, and gives it square corners once it draws.
+              collapsable={false}
               style={[
                 styles.option,
                 option.disabled && DISABLED,
