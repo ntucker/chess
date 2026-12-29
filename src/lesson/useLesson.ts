@@ -45,7 +45,7 @@ const LINE_END_SLICE_MS = 8;
  * plays each move whoever's turn it is.
  * While `pending`, the game has moved on to a lesson still loading and the
  * store holds the one shown, so the learner can't move or preview a move.
- * While `playedThrough`, the board holds all of an imported game: nobody
+ * While `playedThrough`, the board holds all of a game played elsewhere: nobody
  * replies, so it stays that game, though the learner may play on.
  * With an opportunity's guide open (`opened`), `walk` is its walk
  * (`guideWalk`): a Practice run plays it in the lesson's place, and Explore

@@ -9,7 +9,8 @@ import { lessonOf, variationLine } from '@/lesson/openings';
 import { FIXTURE_INDEX, MEETING_INDEX, MEETING_LINE } from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { clearedParams, opportunityHref, opportunityName, START_PARAMS } from '@/review/address';
-import { SettingsProvider, useSettings } from '@/settings/SettingsProvider';
+import { DEFAULT_SETTINGS } from '@/settings/settings';
+import { SettingsProvider, useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 
 import { type Address, useOpeningsGame } from './useOpeningsGame';
 
@@ -22,7 +23,10 @@ jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 
 let root: Root | undefined;
 /** What the hook answered on each committed render; the latest last. */
-const renders: (ReturnType<typeof useOpeningsGame> & { readonly setting: string })[] = [];
+const renders: (ReturnType<typeof useOpeningsGame> & {
+  readonly setting: string;
+  readonly settingsDispatch: ReturnType<typeof useSettingsDispatch>;
+})[] = [];
 const latest = () => renders[renders.length - 1];
 
 /** A lesson that never finishes loading, like a slow lesson file. */
@@ -39,9 +43,10 @@ function Lesson({ side, moves }: { readonly side: Color; readonly moves: readonl
 function Page({ at, entry }: { readonly at: Address; readonly entry?: string }) {
   const answer = useOpeningsGame(at, entry);
   const setting = useSettings().side;
+  const settingsDispatch = useSettingsDispatch();
   // On commit: a render that waits for a lesson never shows.
   useLayoutEffect(() => {
-    renders.push({ ...answer, setting });
+    renders.push({ ...answer, setting, settingsDispatch });
   });
   return (
     <Suspense fallback="placeholder">
@@ -153,11 +158,14 @@ describe('useOpeningsGame', () => {
       result: '0-1',
     };
     expect(latest().played).toEqual(played);
-    // The game picks the Caro-Kann, and the lesson's address takes the start's place:
-    // Back to moves that pick it would only pick it again.
-    expect(mockRouter.replace).toHaveBeenCalledWith('/lesson/caro-kann', AT_ONCE);
+    // The game picks the Caro-Kann, and the lesson's address takes the start's place, naming the
+    // game still: Back to moves that pick it would only pick it again.
+    expect(mockRouter.replace).toHaveBeenCalledWith(
+      { pathname: '/lesson/caro-kann', params: { moves: 'e2e4 c7c6 d2d4', ...origin } },
+      AT_ONCE,
+    );
     expect(mockRouter.push).not.toHaveBeenCalled();
-    await replace('caro-kann');
+    await render('caro-kann', undefined, '0.1', { moves: 'e2e4 c7c6 d2d4', ...origin });
     expect(latest().played).toEqual(played);
     // Stepping back keeps it; a move from there leaves it, even the game's own.
     await act(() => latest().store[1]({ type: 'goto', ply: 1 }));
@@ -165,6 +173,32 @@ describe('useOpeningsGame', () => {
     await play('c7c6');
     expect(moves()).toEqual(uciLine('e4', 'c6'));
     expect(latest().played).toBeUndefined();
+  });
+
+  it('waits for a replace on its way before setting the address after a move', async () => {
+    const line = { moves: 'h2h3', held: '1' };
+    await render('caro-kann', undefined, '0.0', line);
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+    await play('e7e5');
+    // A set now would land on the address being left.
+    expect(mockRouter.setParams).not.toHaveBeenCalled();
+    await render(undefined, undefined, '0.1', { ...line, side: 'black' });
+    expect(moves()).toEqual(uciLine('h3', 'e5'));
+    expect(mockRouter.setParams).toHaveBeenCalledTimes(1);
+    expect(mockRouter.setParams).toHaveBeenCalledWith(
+      clearedParams([...START_PARAMS, 'opportunity']),
+    );
+  });
+
+  it('keeps the side the learner changed to while a replace that names the other was on its way', async () => {
+    const line = { moves: 'd2d4', held: '1' };
+    await render('caro-kann', undefined, '0.0', line);
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+    await act(() => latest().playAs('white'));
+    await render(undefined, undefined, '0.1', { ...line, side: 'black' });
+    expect(mockRouter.setParams).toHaveBeenCalledTimes(1);
+    await render(undefined, undefined, '0.1');
+    expect([moves(), latest().side, latest().setting]).toEqual([[], 'white', 'white']);
   });
 
   it("opens a shared position in a lesson at its move, from the lesson's side", async () => {
@@ -384,6 +418,24 @@ describe('useOpeningsGame', () => {
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
+  it('keeps the side of a lesson picked at the start when another tab changes the setting', async () => {
+    await show();
+    await play('e2e4', 'c7c6');
+    await push('caro-kann');
+    await act(() =>
+      latest().settingsDispatch({
+        type: 'loaded',
+        settings: { ...DEFAULT_SETTINGS, side: 'white' },
+      }),
+    );
+    expect([latest().lesson, latest().side, latest().setting]).toEqual([
+      'caro-kann',
+      'black',
+      'white',
+    ]);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
   it('adds a lesson picked after moves the start names to the history', async () => {
     // e4 picks the Caro-Kann for Black; the address's d4 picks no lesson of Black's.
     await render(undefined, undefined, '0.0', { moves: 'd2d4', side: 'black' });
@@ -450,6 +502,22 @@ describe('useOpeningsGame', () => {
     // The learner's set-ups stay open from one lesson into another.
     await open(opportunityName({ key: 'cue', from: 'saved', lesson: 'boden-kieseritzky' }));
     expect(latest().lesson).toBe('italian');
+  });
+
+  it("waits for a replace on its way before naming an opportunity's step", async () => {
+    const line = uciLine(...MEETING_LINE);
+    const name = opportunityName({ key: 'cue', from: 'saved', lesson: 'boden-kieseritzky' });
+    const at = (lesson: LessonId, ply = line.length) =>
+      opportunityHref(name, line, ply, 'white', lesson).params;
+    await render('boden-kieseritzky', undefined, '0.0', at('boden-kieseritzky'), MEETING_INDEX);
+    expect([latest().lesson, mockRouter.replace.mock.calls.length]).toEqual(['italian', 1]);
+    await act(() => latest().store[1]({ type: 'goto', ply: 2 }));
+    expect(mockRouter.setParams).not.toHaveBeenCalled();
+    await render('italian', undefined, '0.1', at('italian'), MEETING_INDEX);
+    const { opportunity: _, ...shown } = at('italian', 2);
+    expect(mockRouter.setParams.mock.calls).toStrictEqual([
+      [{ ...clearedParams(START_PARAMS), ...shown }],
+    ]);
   });
 
   it('resumes the game a history entry had on Back and Forward, or starts its address', async () => {

@@ -51,27 +51,33 @@ describe('shownReview', () => {
     expect(view.side?.shown?.move).toMatchObject({ san: 'c5', status: 'waiting' });
   });
 
-  it('plays on from the position the board shows, but for the start, a retry or a finished game', () => {
-    const playOnFrom = (moves: readonly string[], ply: number, screen = {}) =>
-      shownReview({
+  it('explores and plays on from the position the board shows', () => {
+    /** The lines Explore and Play on start from, `[explore, play on]`. */
+    const from = (moves: readonly string[], ply: number, screen = {}) => {
+      const { view } = shownReview({
         moves,
         learner: 'white',
         practice: true,
         screen: { ...startReview('', ply), ...screen },
         searches: { analysis: () => undefined, error: () => undefined },
-      }).view.playOnFrom;
+      });
+      return [view.exploreFrom, view.playOnFrom];
+    };
+    const both = (line: readonly string[]) => [line, line];
     const game = ['e2e4', 'e7e5', 'd1h5'];
     // The move the game played, the learner's or the opponent's, judged yet or not.
-    expect(playOnFrom(game, 3)).toEqual(game);
-    expect(playOnFrom(game, 2)).toEqual(['e2e4', 'e7e5']);
+    expect(from(game, 3)).toEqual(both(game));
+    expect(from(game, 2)).toEqual(both(['e2e4', 'e7e5']));
     const lines = new Map([[2, ['g1f3', 'b8c6']]]);
-    expect(playOnFrom(game, 2, { lines, board: { side: 1 } })).toEqual(['e2e4', 'e7e5', 'g1f3']);
+    expect(from(game, 2, { lines, board: { side: 1 } })).toEqual(both(['e2e4', 'e7e5', 'g1f3']));
     const tries = new Map([[3, ['b1c3']]]);
-    expect(playOnFrom(game, 3, { tries, board: 'try' })).toEqual(['e2e4', 'e7e5', 'b1c3']);
-    expect(playOnFrom(game, 3, { board: 'retry' })).toBeUndefined();
-    expect(playOnFrom(game, 0)).toBeUndefined();
-    // Fool's mate: nothing is left to play.
-    expect(playOnFrom(['f2f3', 'e7e5', 'g2g4', 'd8h4'], 4)).toBeUndefined();
+    expect(from(game, 3, { tries, board: 'try' })).toEqual(both(['e2e4', 'e7e5', 'b1c3']));
+    // A retry's move is still to find.
+    expect(from(game, 3, { board: 'retry' })).toEqual([undefined, undefined]);
+    // The start is there to explore, and so is Fool's mate, with nothing left to play.
+    expect(from(game, 0)).toEqual([[], undefined]);
+    const mate = ['f2f3', 'e7e5', 'g2g4', 'd8h4'];
+    expect(from(mate, 4)).toEqual([mate, undefined]);
   });
 
   it('says a waiting move hides its answer until found where an earlier retry still does', () => {

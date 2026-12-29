@@ -24,6 +24,7 @@ import {
   addressMoves,
   addressPly,
   addressMode,
+  exploreHref,
   readOrigin,
   type ReviewAddress,
   reviewHref,
@@ -33,6 +34,7 @@ import { REVIEW_ENGINE, useReview } from '@/review/useReview';
 import { useFontScale, useLayout } from '@/theme/Narrow';
 
 import { accuracyNamed, AccuracyMark } from './Accuracy';
+import { Explore } from './Explore';
 import { PhoneReview } from './PhoneReview';
 import { PlayOn } from './PlayOn';
 import { ReviewActionBar } from './ReviewActions';
@@ -152,6 +154,8 @@ function ReviewScreen({
   const scoresheetShown = page === 'scoresheet';
   const { place, eyebrow } = reviewNames(loaded.at(-1)?.lesson.title);
   const share = reviewHref(moves, learner, lesson, { ply, mode, ...origin });
+  const explore =
+    review.exploreFrom && exploreHref(moves, review.exploreFrom, learner, lesson, origin);
   const link = gameLink(origin.from);
   const other = opposite(learner);
   const names = sideNames(learner, origin.players);
@@ -244,7 +248,8 @@ function ReviewScreen({
           />
         )
       }
-      programFoot={<ReviewActionBar {...review} />}
+      programHead={<Explore href={explore} size="sm" />}
+      programFoot={<ReviewActionBar {...review} explore={explore} />}
     />
   );
 }
