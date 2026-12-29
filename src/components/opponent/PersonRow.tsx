@@ -2,6 +2,7 @@ import { Pressable, Text, useTheme } from '@reactive/silk-native';
 import { StyleSheet } from 'react-native';
 
 import { useFontScale } from '@/theme/Narrow';
+import { lineHeightOf } from '@/theme/theme';
 
 /** A person to pick: their name, over what is known of them. */
 export function PersonRow({
@@ -40,20 +41,28 @@ export function PersonRow({
 }
 
 const HEIGHT = 52;
-/** The room its two lines of text take, and the space around them. */
-const LINES = { height: 40, around: 10 };
+/** The space above its two lines of text, and as much below, and that between them. */
+const SPACE = { above: 4, between: 2 };
 
-/** A row's height at the learner's text size, while neither line wraps. */
-export const usePersonRowHeight = () =>
-  Math.max(HEIGHT, LINES.height * useFontScale() + LINES.around);
+/**
+ * How tall a row is at the learner's text size while neither line wraps, and
+ * how far down the middle of its name is.
+ */
+export function usePersonRow() {
+  const scale = useFontScale();
+  const name = lineHeightOf('body') * scale;
+  const text = name + SPACE.between + lineHeightOf('caption') * scale;
+  const height = Math.max(HEIGHT, text + 2 * SPACE.above);
+  return { height, middleOfName: (height - text + name) / 2 };
+}
 
 const styles = StyleSheet.create({
   row: {
     minHeight: HEIGHT,
     justifyContent: 'center',
-    gap: 2,
+    gap: SPACE.between,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: SPACE.above,
     borderRadius: 12,
   },
   name: { fontWeight: '600' },
