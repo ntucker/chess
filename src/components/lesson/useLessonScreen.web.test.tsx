@@ -30,6 +30,7 @@ import { type LessonId, LessonIndexContext } from '@/resources/lesson';
 import {
   opportunityHref,
   opportunityName,
+  addressPlayed,
   type PlayedGame,
   positionHref,
   readOrigin,
@@ -1434,6 +1435,15 @@ describe('useLessonScreen', () => {
     expect(moves.live).toBe(live);
   });
 
+  it("names who replies past a line the review's Explore opened, which nobody else played", async () => {
+    const played = { moves: uciLine('e4', 'c6', 'd4') };
+    await mount(<Screen picked={CARO_KANN} start={played.moves.slice()} played={played} />);
+    expect(shown().board.rival).toMatchObject({
+      name: 'White',
+      detail: expect.stringMatching(/^The guide's moves, then /),
+    });
+  });
+
   it('names the players of a game played elsewhere, and keeps them in its review, shared link and a guide opened over it', async () => {
     const played = {
       moves: uciLine('e4', 'c6', 'd4'),
@@ -1463,7 +1473,7 @@ describe('useLessonScreen', () => {
     });
   });
   it("calls an imported game's unnamed rival the opponent, not the guide", async () => {
-    const played = { moves: uciLine('e4', 'c6', 'd4'), result: '1-0' } as const;
+    const played = addressPlayed({ moves: 'e2e4 c7c6 d2d4', result: '1-0' })!;
     await mount(<Screen picked={CARO_KANN} start={played.moves.slice()} played={played} />);
     expect(shown().board.rival).toMatchObject({ name: 'Opponent', detail: 'White' });
   });

@@ -2,7 +2,7 @@ import { type Color, COLORS, replay } from '@/game/replay';
 import { gameLink, type GameOrigin, parseRating, pgnResult } from '@/game/origin';
 import { LESSON_MODES, type LessonMode } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
-import { lessonHref } from '@/lesson/openings';
+import { lessonHref, startsWith } from '@/lesson/openings';
 import type { LessonId } from '@/resources/lesson';
 
 /** The params named `Name`, as an address has them: unchecked, and any may be missing. */
@@ -54,6 +54,8 @@ export const START_PARAMS = [
   'moves',
   // The move of `moves` the game is shown at, when not their last: a shared position.
   'ply',
+  // Marks a game played elsewhere that no origin param tells of (`addressPlayed`).
+  'held',
   // The side the game is played from, at the start (a lesson's address has its own).
   'side',
   ...ORIGIN_PARAMS,
@@ -139,14 +141,21 @@ export function readOrigin({
   return players.white || players.black || origin.from || origin.result ? origin : undefined;
 }
 
-/** An imported game: its moves, and where it came from. */
+/**
+ * A game played elsewhere, which the board holds as it is, with no reply to
+ * it: an imported game's moves, and where it came from, or a line the
+ * review's Explore opened, which names no origin.
+ */
 export type PlayedGame = GameOrigin & { readonly moves: readonly Uci[] };
 
-/** The imported game an address starts (`positionHref` with an origin), if it names one and a legal move. */
+/**
+ * The game played elsewhere that an address starts (`positionHref` with an
+ * origin, empty or not), if it names one and a legal move.
+ */
 export function addressPlayed(
-  address: OriginParams & { readonly moves?: string },
+  address: OriginParams & AddressParams<'moves' | 'held'>,
 ): PlayedGame | undefined {
-  const origin = readOrigin(address);
+  const origin = readOrigin(address) ?? (address.held ? {} : undefined);
   if (!origin) return undefined;
   const moves = addressMoves(address.moves);
   return moves.length ? { ...origin, moves } : undefined;
@@ -158,7 +167,8 @@ export function addressPlayed(
  * or at the start, which names the side (`/?moves=e2e4 g7g6&side=black`).
  * It keeps the whole game, so the moves after the position are there to
  * step through, and at an earlier move no opponent replies. A game played
- * elsewhere names where it came from (`origin`).
+ * elsewhere names where it came from (`origin`, empty when nothing says),
+ * and has no reply at its last move either (`PlayedGame`).
  */
 export function positionHref(
   moves: readonly Uci[],
@@ -167,11 +177,13 @@ export function positionHref(
   lesson?: LessonId,
   origin?: GameOrigin,
 ) {
+  const named = originParams(origin);
   const at = {
     moves: moves.join(' '),
     // None at the last move, which an address shows unless told.
     ...(ply < moves.length && { ply: String(ply) }),
-    ...originParams(origin),
+    ...named,
+    ...(origin && !readOrigin(named) && { held: '1' }),
   };
   return lesson
     ? ({ pathname: lessonHref(lesson), params: at } as const)
@@ -207,6 +219,24 @@ export const playOnHref = (moves: readonly Uci[], side: Color, lesson?: LessonId
   lesson
     ? positionHref(moves, moves.length, side, lesson)
     : ({ pathname: '/play', params: { moves: moves.join(' '), side } } as const);
+
+/**
+ * The review's Explore: the openings page at the position after `shown`, the
+ * moves to the review's board (`positionHref`). On the reviewed game's own
+ * moves it keeps the whole of `game` and its `origin`; the learner's own
+ * line goes alone, as it isn't the game its players played. Either was played
+ * elsewhere, so no opponent replies until the learner plays on.
+ */
+export const exploreHref = (
+  game: readonly Uci[],
+  shown: readonly Uci[],
+  side: Color,
+  lesson?: LessonId,
+  origin?: GameOrigin,
+) =>
+  startsWith(game, shown)
+    ? positionHref(game, shown.length, side, lesson, origin ?? {})
+    : positionHref(shown, shown.length, side, lesson, {});
 
 /**
  * An opportunity as its address names it: its set-up's position, and which
