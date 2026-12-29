@@ -293,8 +293,7 @@ describe('a person’s games', () => {
       uci: row.move.uci,
       share,
       level,
-      played,
-      expected,
+      similar: { played, expected },
     });
     const listed = (...guesses: Guess[]) =>
       rowShares({
@@ -334,7 +333,7 @@ describe('a person’s games', () => {
 
     it('says why, of a likely move at least twice as likely as for their level', () => {
       const habits = (...guesses: Guess[]) =>
-        listed(...guesses).rows.map(({ guessedFrom }) => guessedFrom);
+        listed(...guesses).rows.map(({ guessedFrom }) => guessedFrom?.tip);
       expect(
         habits(
           guess(nf6, 0.34, 0.07, 5.3, 1.2),
@@ -352,6 +351,25 @@ describe('a person’s games', () => {
         'Ned plays this more often than players rated about 1800',
         'Ned plays this more often than players rated about 1800',
       ]);
+    });
+
+    it('says that a trained network guesses, where one does', () => {
+      const move = { uci: nf6.move.uci, share: 0.4, level: 0.1 };
+      const { rows, headingTip } = rowShares({
+        candidates: [nf6],
+        engineBest: undefined,
+        stepRows: [],
+        rare: [],
+        rareShown: false,
+        steps: undefined,
+        shareTip: 'guide',
+        theirs: { name: 'Ned', rated: 'about 1800', rating: 1800, trainedOn: 60, guesses: [move] },
+      });
+      expect(headingTip).toContain('by Maia, trained on 60 games of theirs');
+      expect(rows[0].guessedFrom).toEqual({
+        from: 'training',
+        tip: 'From their games Maia learned that Ned plays this more often than players rated about 1800',
+      });
     });
   });
 

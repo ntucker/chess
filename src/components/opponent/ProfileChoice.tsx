@@ -30,6 +30,7 @@ import { Followed } from './Followed';
 import { CHIP_GAP, PersonChip, PersonChips, useChipHeight } from './PersonChips';
 import { ProfileGamesLine } from './ProfileGamesLine';
 import { ProfileSearch } from './ProfileSearch';
+import { TrainingLine } from './TrainingLine';
 import { usePlayAgainst } from './usePlayAgainst';
 
 interface Props {
@@ -182,11 +183,13 @@ export function ProfileChoice({ onHold }: Props) {
           }}
           onRemove={() => {
             refocus.current = true;
-            // Their games go with them (`ProfileLoader`).
+            // Their games go with them, unless they are the learner's own too (`ProfileLoader`).
             dispatch({ type: 'personRemoved', id: person });
           }}
         />
       ) : null}
+      {/* Shows the training that runs, to stop it, whoever is chosen or searched for. */}
+      <TrainingLine person={searching ? undefined : person} />
     </Stack>
   );
 }

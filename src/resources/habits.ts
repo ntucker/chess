@@ -223,7 +223,7 @@ export const habitGuesses =
  * read changes the order, so the guesses stay as they first were after `line`
  * until all are read, or their games change.
  */
-export function useGuesses(
+export function useHabitGuesses(
   profile: PersonGames | undefined,
   line: readonly Uci[],
   wanted: boolean,
@@ -282,7 +282,7 @@ function useFirstWhile<T>(growing: boolean, what: string, value: T | undefined) 
 }
 
 /** What Maia at `rating` expects after `line`, asked for while the screen is in front; nothing without a rating. */
-function useEstimate(rating: MaiaRating | undefined, line: readonly Uci[]) {
+export function useEstimate(rating: MaiaRating | undefined, line: readonly Uci[]) {
   const inFront = useInFront();
   const key = rating === undefined ? null : estimateKey(rating, line);
   const { error } = useDLE(getMaiaShares, inFront ? key : null);

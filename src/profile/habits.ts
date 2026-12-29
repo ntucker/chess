@@ -39,7 +39,7 @@ const HABIT_GAMES = process.env.EXPO_OS === 'web' ? 200 : 100;
 export const habitGames = (games: readonly ProfileGame[]) => games.slice(0, HABIT_GAMES);
 
 /** How many moves into a game, both sides', a guess is worth its wait: past them hardly any position is like one of theirs. */
-const GUESSED_PLIES = 32;
+export const GUESSED_PLIES = 32;
 
 /** How alike (the cosine of the fingerprints' angle) the closest position must be: with less, the guess is hardly better than Maia's. */
 const ALIKE = 0.85;
@@ -98,38 +98,50 @@ const mergedReadings = new WeakMap<
 >();
 
 /** How likely they are to play a move where none of their games is. */
-export interface Guess {
+export interface LikelyMove {
   readonly uci: Uci;
   /** How likely, from 0 to 1. */
   readonly share: number;
-  /** How likely for players at their level, as the guess takes it from Maia. */
+}
+
+/** A `LikelyMove` to compare with players at their level. */
+export interface Guess extends LikelyMove {
+  /** How likely for players at their level, as Maia estimates it. */
   readonly level: number;
+  /** What it rests on, where it comes from their habits; a network trained on them (training.ts) can't tell. */
+  readonly similar?: SimilarPlay;
+}
+
+/** What tells of their habit of a move. */
+export interface SimilarPlay {
   /** How often they played it in positions like this one, each counted as much as it is like it: not a whole number. */
   readonly played: number;
   /** How often players at their level would have, in the same positions. */
   readonly expected: number;
 }
 
-/** How likely they are to play each move in a position, the likeliest first (none until Maia has answered), and the level the guesses start from. */
+/** How likely they are to play each move in a position, the likeliest first (none until Maia has answered), and the level they are compared with. */
 export interface GuessedMoves {
   readonly guesses: readonly Guess[];
   readonly rating: MaiaRating;
+  /** How many of their games the network that guesses learned from; undefined where their habits tell. */
+  readonly trainedOn?: number;
 }
 
 /** The guesses worth playing for them, or listing: those of a tenth or more, or else the likeliest. */
-export const likely = (guessed: readonly Guess[]): readonly Guess[] =>
+export const likely = <Move extends LikelyMove>(guessed: readonly Move[]): readonly Move[] =>
   guessed.filter(({ share }, i) => i === 0 || share >= LIKELY);
 
 /** Whether players at their level likely play the move of a guess, whatever they do themselves. */
 export const likelyAtLevel = ({ level }: Guess) => level >= LIKELY;
 
 /**
- * Whether a guess rests on what they played in positions like this one: likely,
- * much likelier than for their level, and played more there. A move played less
- * there can still come out likelier, as one they play everywhere.
+ * Whether a guess is of a habit of theirs: likely, much likelier than for their
+ * level, and played more in positions like this one, where those tell. A move
+ * played less there can still come out likelier, as one they play everywhere.
  */
-export const isTheirOwn = ({ share, level, played, expected }: Guess) =>
-  share >= LIKELY && share >= THEIR_OWN * level && played > expected;
+export const isTheirOwn = ({ share, level, similar }: Guess) =>
+  share >= LIKELY && share >= THEIR_OWN * level && (!similar || similar.played > similar.expected);
 
 /** Someone whose rating nobody knows plays as the middle of Maia's levels. */
 const UNRATED = 1500;
@@ -331,17 +343,15 @@ export function guesses(
     ),
   );
   return moves
-    .map((uci, i) => ({ uci, share: shares[i], level: level[i], ...similar(uci) }))
+    .map((uci, i) => ({ uci, share: shares[i], level: level[i], similar: similar(uci) }))
     .sort((a, b) => b.share - a.share);
 }
 
 /** How many times as often as their level they played a move. */
-const timesOverLevel = ({ played, expected }: Counts) => (played + PRIOR) / (expected + PRIOR);
-
-type Counts = Pick<Guess, 'played' | 'expected'>;
+const timesOverLevel = ({ played, expected }: SimilarPlay) => (played + PRIOR) / (expected + PRIOR);
 
 /** How often they played each move, and their level would have, in positions as much as each counts. */
-function countsIn(alike: readonly Alike[]): (uci: Uci) => Counts {
+function countsIn(alike: readonly Alike[]): (uci: Uci) => SimilarPlay {
   const played = new Map<Uci, number>();
   const expected = new Map<Uci, number>();
   const add = (to: Map<Uci, number>, uci: Uci, times: number) =>

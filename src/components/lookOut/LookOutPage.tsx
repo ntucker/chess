@@ -19,7 +19,7 @@ import { hasWanted, idOf, type ProfileId, profileKey } from '@/profile/profile';
 import { useCostlyMoves } from '@/profile/useCostlyMoves';
 import { forgetChesscomName, getAccounts, rememberChesscomName } from '@/resources/accounts';
 import {
-  forgetProfile,
+  forgetAccount,
   type Profile,
   takeInProfile,
   usePerson,
@@ -104,7 +104,7 @@ export function LookOut({ name }: { readonly name?: string }) {
     if (id.site === 'chess.com') return void ctrl.fetch(forgetChesscomName, id.name);
     // They stay signed in to lichess, so its games are taken here, unless they also play against them.
     setRemoved(id);
-    if (!people.some(hasAccount(id))) void ctrl.fetch(forgetProfile, id);
+    if (!people.some(hasAccount(id))) void forgetAccount(ctrl, id);
   };
   const searching = looking ?? (name !== undefined && !picked && !typed);
   const picking = searching || !chosen;

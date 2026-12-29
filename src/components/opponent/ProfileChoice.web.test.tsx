@@ -22,6 +22,20 @@ jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 jest.mock('@/maia/engine', () => ({
   maiaExpects: async () => ({ shares: { e2e4: 1 }, fingerprint: new Float32Array(64).fill(1) }),
 }));
+// The files the device keeps, in the place of the browser's caches, which jsdom lacks.
+const mockFiles = new Map<string, ArrayBuffer>();
+jest.mock('@/files/savedFile', () => ({
+  readSavedFile: async (name: string) => mockFiles.get(name),
+  writeSavedFile: async (name: string, bytes: ArrayBuffer) => void mockFiles.set(name, bytes),
+  removeSavedFile: async (name: string) => void mockFiles.delete(name),
+  savedFiles: async () => [...mockFiles.keys()],
+}));
+jest.mock('@/files/assetBytes', () => ({ assetBytes: async () => new ArrayBuffer(4) }));
+/** A training goes on until it is stopped. */
+jest.mock('@/maia/tuning/tuner', () => ({
+  tuneNetwork: (_request: unknown, _progress: unknown, signal: AbortSignal) =>
+    new Promise((_, fail) => signal.addEventListener('abort', () => fail(new Error('Stopped')))),
+}));
 // The search offers signing in to lichess, whose request needs the browser's crypto (Followed.web.test.tsx).
 jest.mock('expo-auth-session', () => ({
   ResponseType: { Code: 'code' },
@@ -74,8 +88,21 @@ beforeEach(async () => {
     if (!url.searchParams.has('perfType')) return answered(pgns(20).join(''));
     return pages.shift()!();
   };
+  mockFiles.clear();
   host = document.createElement('div');
   document.body.append(host);
+  await open();
+});
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  host.remove();
+  globalThis.fetch = realFetch;
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+});
+
+/** Opens the app, with what is saved. */
+async function open() {
   root = createRoot(host);
   await act(async () =>
     root!.render(
@@ -89,14 +116,7 @@ beforeEach(async () => {
       </DataProvider>,
     ),
   );
-});
-afterEach(async () => {
-  await act(async () => root?.unmount());
-  host.remove();
-  globalThis.fetch = realFetch;
-  jest.useRealTimers();
-  jest.restoreAllMocks();
-});
+}
 
 const popover = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const named = (name: string | RegExp) =>
@@ -463,6 +483,26 @@ describe('ProfileChoice', () => {
     await press('Remove Ned');
     await pass(100);
     expect(readings()).toBeUndefined();
+  });
+
+  it('still stops a training once whoever it is on is removed, whose games the learner keeps as their own', async () => {
+    await act(async () => root!.unmount());
+    localStorage.setItem('settings', JSON.stringify({ mine: [{ site: 'lichess', name: 'Ned' }] }));
+    await open();
+    pages = [() => answered(pgns(60).join(''))];
+    await pickNed();
+    await press(/Train on this player/);
+    await pass(100);
+    await press('Remove Ned');
+    await pass(100);
+    expect(named('Ned')).toBeUndefined();
+    expect(popover()!.textContent).toContain('Training on Ned');
+
+    await press('Stop the training');
+    await pass(100);
+    expect(popover()!.textContent).not.toContain('Training on Ned');
+    expect(saved()!.games).toHaveLength(60);
+    expect(mockFiles.size).toBe(0);
   });
 
   it('keeps a popover opened by pointing while a name is typed in it', async () => {

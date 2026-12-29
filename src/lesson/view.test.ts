@@ -196,8 +196,6 @@ describe('lessonView', () => {
         uci: uci(...line, san),
         share,
         level,
-        played: 0,
-        expected: 0,
       });
       const guessed = {
         rating: 1800,
@@ -247,8 +245,6 @@ describe('lessonView', () => {
         uci: move,
         share: n ? 0.01 / n : 0.99,
         level: 0.01,
-        played: 0,
-        expected: 0,
       }));
       const seen = againstPerson(view(MAIN), 1500, past, {
         guessed: { rating: 1500, guesses },
