@@ -58,7 +58,7 @@ export interface OpenedSetup {
   readonly doubt?: Doubt;
   /** Saves or forgets it; none for a lesson's own set-up the learner hasn't saved, or a found one before a lesson is picked. */
   readonly bookmark?: IconAction;
-  /** Its measure, while it runs or stopped short: a lesson's and a measured save's need none. */
+  /** Its measure, while it runs or stopped short: a lesson's and a save's of the current revision need none. */
   readonly measure?: Pick<SetupMeasureRun, 'running' | 'retry'>;
   /** What a Practice run inside it plays (`guideWalk`, `sourceWalk`): none until its lines are measured. */
   readonly walk?: Lesson;
@@ -73,7 +73,7 @@ export interface OpenedSetup {
  * saved measured opens at once. Any other is measured (`useSetupMeasure`)
  * while the screen is in front, its lines filling in as Stockfish searches;
  * a saved one's measure, once whole, is kept on the device (`keepMeasure`),
- * so it is measured once. One an older version measured opens at once too, and
+ * so it is measured once. One whose measure is outdated opens at once too, and
  * is measured again outside Practice, the new measure taking its place once
  * whole. One saved against a person the learner has removed since isn't
  * measured: it stays as saved. Practice plays its walk once its lines are
@@ -93,7 +93,7 @@ export function useOpenedSetup({
 }: Input): OpenedSetup | undefined {
   const ctrl = useController();
   const at = opened === undefined ? undefined : readOpportunity(opened);
-  const seed = useLearnersSetup({ id, shipped, at, board, found });
+  const seed = useLearnersSetup({ id, shipped, at, board, practicing, found });
   const { home, loading } = useHome(shipped, seed && at);
   // Not one with an old measure in Practice: new lines would start the run again, no longer clean.
   const measuring = !!seed && needsMeasure(seed) && !(practicing && seed.measured);
@@ -203,15 +203,18 @@ function useHome(shipped: Lesson, at: OpportunityName | undefined) {
  * found, while the game is where its line leads: in the lesson it names, in
  * another its line picks, goes through (`guidesOf`) or still leads to, or at
  * the start, which leads to every lesson of its side. In a lesson its line
- * doesn't lead to, it could be saved as that lesson's.
+ * doesn't lead to, it could be saved as that lesson's. A saved one's measure
+ * stays the same through Practice, though another tab puts a new one in its
+ * place: new lines would start the run again.
  */
 function useLearnersSetup({
   id,
   shipped,
   at,
   board,
+  practicing,
   found,
-}: Pick<Input, 'id' | 'shipped' | 'board' | 'found'> & {
+}: Pick<Input, 'id' | 'shipped' | 'board' | 'practicing' | 'found'> & {
   readonly at: OpportunityName | undefined;
 }): SavedSetup | undefined {
   const index = use(LessonIndexContext);
@@ -223,10 +226,14 @@ function useLearnersSetup({
   const opened = opportunityName(at);
   const before = last?.opened === opened ? last : undefined;
   const inIts = at.lesson === shipped.id;
-  const setup =
+  const had = before?.setup;
+  const current =
     at.from === 'saved'
       ? save
-      : ((inIts ? found.find((each) => savedKey(each) === at.key) : undefined) ?? before?.setup);
+      : ((inIts ? found.find((each) => savedKey(each) === at.key) : undefined) ?? had);
+  const keeps =
+    practicing && current && had?.measured && sourceId(had.source) === sourceId(current.source);
+  const setup = keeps ? had : current;
   if (!setup) return undefined;
   // Past the set-up, by whichever order, the game's own moves say which lessons it got to:
   // 1.d4 c6, then 2.e4.
@@ -237,6 +244,6 @@ function useLearnersSetup({
     lessonsAfter(index, shipped.side, setup.line).includes(id) ||
     guidesOf(index, shipped.side, line).some((guide) => guide.id === id);
   if (!leadsHere) return undefined;
-  if (setup !== before?.setup) setLast({ opened, setup });
+  if (setup !== had) setLast({ opened, setup });
   return setup;
 }

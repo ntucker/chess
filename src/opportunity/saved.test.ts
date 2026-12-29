@@ -15,6 +15,8 @@ import { at, START } from './opportunity.fixture';
 import {
   bySource,
   estimatedSetup,
+  MEASURE_REVISION,
+  needsMeasure,
   ownSetups,
   parseSavedSetups,
   playedGuides,
@@ -99,20 +101,28 @@ describe('parseSavedSetups', () => {
     expect(steps.get(NXF7[6])).toMatchObject({ share: 1, ofGames: 1, sharedBy: NED });
   });
 
-  it("reads a version-2 set-up's measure as outdated, unless its lines hold no mistake", () => {
+  it('reads a measure of no revision as one to do again, unless its lines hold no mistake', () => {
     const measured = { ...OFF_GUIDE, trapped: 0.33, measured: true };
     // Its lines won too little to count as a trap, which leaving repeated ones out can change.
     const cleared = { ...measured, trapped: 0, gain: 0 };
     const noMistake = { ...cleared, lines: [] };
-    const read = parseSavedSetups(text(2, measured, OFF_GUIDE, cleared, noMistake));
-    const outdated = true;
-    expect(read).toEqual({
-      stafford: [{ ...measured, outdated }, OFF_GUIDE, { ...cleared, outdated }, noMistake],
-    });
-    // Still so once the device keeps them again, as any save writes them all.
-    expect(parseSavedSetups(savedSetupsText(read))).toEqual(read);
-    // A set-up never measured has none to be out of date.
-    expect(parseSavedSetups(text(3, { ...OFF_GUIDE, outdated }))).toEqual({});
+    const current = { ...measured, revision: MEASURE_REVISION };
+    const saved = [measured, cleared, OFF_GUIDE, noMistake, current];
+    const read = parseSavedSetups(text(2, ...saved));
+    expect(read).toEqual({ stafford: saved });
+    expect(read.stafford.map(needsMeasure)).toEqual([true, true, true, false, false]);
+  });
+
+  it('reads every save back once a tab of the version before revisions saved among them', () => {
+    const measured = { ...OFF_GUIDE, measured: true, revision: MEASURE_REVISION };
+    const written = JSON.parse(savedSetupsText({ stafford: [measured] }));
+    // Such a tab takes any version but 2 for no saves, and drops the fields it doesn't know.
+    expect(written.version).toBe(2);
+    delete written.lessons.stafford[0].revision;
+    written.lessons.slav = [OFF_GUIDE];
+    const read = parseSavedSetups(JSON.stringify(written));
+    expect(read).toEqual({ stafford: [{ ...measured, revision: undefined }], slav: [OFF_GUIDE] });
+    expect(needsMeasure(read.stafford[0])).toBe(true);
   });
 
   it('reads a version-1 find as the set-up its line enters, to be measured again', () => {
@@ -188,7 +198,7 @@ describe('parseSavedSetups', () => {
     const guessed = counted({ ofGames: 4, estimated: true });
     const over = counted({ ofGames: 4, share: 1.25 });
     const once = counted({ ofGames: 4, share: 0.25 });
-    expect(parseSavedSetups(text(3, ofNone, ofPart, shareless, guessed, over, once))).toEqual({
+    expect(parseSavedSetups(text(2, ofNone, ofPart, shareless, guessed, over, once))).toEqual({
       stafford: [once],
     });
   });
@@ -201,15 +211,15 @@ describe('parseSavedSetups', () => {
       { reachOnce: true },
       { trappedOnce: true },
     ].map((damaged) => ({ ...OFF_GUIDE, ...damaged }));
-    expect(parseSavedSetups(text(3, ...theirs, OFF_GUIDE))).toEqual({ stafford: [OFF_GUIDE] });
+    expect(parseSavedSetups(text(2, ...theirs, OFF_GUIDE))).toEqual({ stafford: [OFF_GUIDE] });
     const ofNed = theirs.map((setup) => ({ ...setup, source: NED }));
-    expect(parseSavedSetups(text(3, ...ofNed))).toEqual({ stafford: ofNed });
+    expect(parseSavedSetups(text(2, ...ofNed))).toEqual({ stafford: ofNed });
   });
 
   it('reads another version, or damaged text, as none', () => {
     expect(parseSavedSetups(text(4, OFF_GUIDE))).toEqual({});
     expect(parseSavedSetups(JSON.stringify({ stafford: [OFF_GUIDE] }))).toEqual({});
-    expect(parseSavedSetups('{"version":3,')).toEqual({});
+    expect(parseSavedSetups('{"version":2,')).toEqual({});
     expect(parseSavedSetups('')).toEqual({});
   });
 });
@@ -225,7 +235,7 @@ describe('withSaved, withoutSaved and withMeasured', () => {
 
   it('puts a measure only in place of the same set-up from the same source that needs one', () => {
     const saved = withSaved({}, 'stafford', OFF_GUIDE);
-    const measured = { ...OFF_GUIDE, gain: 0.7, measured: true };
+    const measured = { ...OFF_GUIDE, gain: 0.7, measured: true, revision: MEASURE_REVISION };
     expect(withMeasured(saved, 'stafford', measured)).toEqual({ stafford: [measured] });
     // Forgotten meanwhile, saved again from another source, or measured already: kept as it is.
     expect(withMeasured({}, 'stafford', measured)).toEqual({});
@@ -292,7 +302,7 @@ describe('estimatedSetup and withMeasure', () => {
 
   it('keeps an outdated measure whole until a new one is, which takes its place', () => {
     const measured = withMeasure(estimatedSetup(from, setup!, MAIA), measure);
-    const outdated = { ...measured, trapped: 0.8, outdated: true as const };
+    const outdated = { ...measured, trapped: 0.8, revision: undefined };
     expect(withMeasure(outdated, { walked: measure.walked, whole: false })).toBe(outdated);
     const again = withMeasure(outdated, measure);
     expect(again).toEqual(measured);
@@ -391,7 +401,13 @@ describe('estimatedSetup and withMeasure', () => {
 
   it('is measured where the measure finds no set-up: trapping nothing, or with no mistake', () => {
     const seed = estimatedSetup(from, { ...setup!, reach: 0.6 }, MAIA);
-    const none = { reach: 0.6, trapped: 0, gain: 0, measured: true };
+    const none = {
+      reach: 0.6,
+      trapped: 0,
+      gain: 0,
+      measured: true,
+      revision: MEASURE_REVISION,
+    };
     // Its mistakes hold, but its lines trap nothing (`setupTrapped`): they stay.
     const { lines } = withMeasure(seed, measure);
     const trapless = withMeasure(seed, { walked: measure.walked, whole: true });
