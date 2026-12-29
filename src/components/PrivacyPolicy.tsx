@@ -9,7 +9,7 @@ import { SOURCE_URL } from '@/components/SourceLink';
 import { STAGE_MAX } from '@/components/Stage';
 
 /** When the policy below last changed. */
-const UPDATED = 'December 28, 2026';
+const UPDATED = 'December 29, 2026';
 
 const LICHESS_PRIVACY = 'https://lichess.org/privacy';
 
@@ -72,12 +72,15 @@ export function PrivacyPolicy() {
         <Section heading="Signing in with lichess">
           You can sign in with your lichess account, so the opportunity finder counts real lichess
           games instead of estimating them, and lessons and game reviews show how often players make
-          moves the guide doesn&apos;t count. You sign in on lichess&apos;s own page; the app gets
-          your lichess username and a token that lets it ask lichess&apos;s opening explorer, and
-          keeps both on your device. On the website, starting a sign-in also keeps a one-time check
-          code on your device, used only to finish that sign-in, until the next sign-in replaces it.
-          While you are signed in, the app sends lichess each position it asks about, with that
-          token, and nothing else. Signing out deletes both from your device and asks lichess to
+          moves the guide doesn&apos;t count, and so you can pick who to practise against from the
+          players you follow there. You sign in on lichess&apos;s own page; the app gets your
+          lichess username and a token that lets it ask lichess&apos;s opening explorer and read,
+          not change, who you follow, and keeps both on your device. On the website, starting a
+          sign-in also keeps a one-time check code on your device, used only to finish that sign-in,
+          until the next sign-in replaces it. While you are signed in, the app sends lichess, with
+          that token, each position it asks about and, only when you look for a player to practise
+          against, a request for who you follow. It keeps that list only while the app is open.
+          Signing out deletes your username and the token from your device and asks lichess to
           revoke the token. lichess handles these requests under its{' '}
           <ExternalLink url={LICHESS_PRIVACY}>privacy policy</ExternalLink>.
         </Section>
