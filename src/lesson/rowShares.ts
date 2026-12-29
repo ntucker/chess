@@ -54,7 +54,7 @@ export function rowShares({
   const guided = list.candidates.length + (list.rareShown ? list.rare.length : 0);
   const shares: readonly (SourcedShare | undefined)[] = live
     ? rows.map(({ move }) => liveShare(move.uci, live))
-    : guideShares(rows, guided, steps);
+    : guideShares(rows, steps, guided);
   const first = shares.findIndex((shown) => shown !== undefined);
   const source = shares[first]?.sharedBy;
   const headingTip = first < 0 ? undefined : source ? sourceShares(source) : shareTip;
@@ -78,14 +78,14 @@ export function rowShares({
  */
 function guideShares(
   rows: readonly Candidate[],
-  guided: number,
   steps: ListProps['steps'],
+  guided = 0,
 ): readonly (SourcedShare | undefined)[] {
   const own = rows.map(ownShare);
   const showsOwn = offersChoice(own.filter(Boolean).length, guided);
-  const shares = rows.map((row, n) => (showsOwn && own[n]) || replyShare(row, steps));
-  const named = (showsOwn && own.find(Boolean)) || shares.find(Boolean);
-  return shares.map((share) => (share && named && sameSource(share, named) ? share : undefined));
+  const shares = rows.map((row, n) => (showsOwn ? own[n] : undefined) ?? replyShare(row, steps));
+  const first = (showsOwn ? own : shares).find(Boolean);
+  return shares.map((share) => (share && first && sameSource(share, first) ? share : undefined));
 }
 
 /** Each of `rows` with the games `theirs` have of its move: all they played are candidates, so any other row has none. */
@@ -129,19 +129,18 @@ function comparedText(played: string, atLevel: LevelShare | undefined, rated: st
 }
 
 /**
- * Whether to ask for live shares for `rows`, the list's, which give every row
- * one from one source: some row has none to show, or two have theirs from
- * different sources. Example: a guide's lone, uncounted move beside
- * Stockfish's best. Not where a person's games are counted instead (`theirs`).
+ * Whether to ask for live shares for `rows`, the list's: they give every row
+ * one, and the guides leave some without (`guideShares`). Example: a guide's
+ * lone, uncounted move beside Stockfish's best. Not where a person's games are
+ * counted instead (`theirs`).
  */
-export function asksShares(
+export const asksShares = (
   rows: readonly Candidate[],
   { steps, theirs }: Partial<Pick<ListProps, 'steps' | 'theirs'>> = {},
-) {
-  if (theirs || !offersChoice(rows.length)) return false;
-  const [first, ...rest] = rows.map((row) => ownShare(row) ?? replyShare(row, steps));
-  return !first || rest.some((share) => !share || !sameSource(share, first));
-}
+) =>
+  !theirs &&
+  offersChoice(rows.length) &&
+  guideShares(rows, steps).some((share) => share === undefined);
 
 /**
  * Rows' own shares show where they offer a choice: more than one row has
@@ -163,5 +162,5 @@ function replyShare({ move }: Candidate, steps: ListProps['steps']): SourcedShar
 }
 
 /** Whether `a` and `b` count or estimate the same players' replies. */
-const sameSource = (a: SourcedShare, b: SourcedShare) => sourceOf(a) === sourceOf(b);
-const sourceOf = ({ sharedBy }: SourcedShare) => sharedBy && sourceId(sharedBy);
+const sameSource = ({ sharedBy: a }: SourcedShare, { sharedBy: b }: SourcedShare) =>
+  a && b ? sourceId(a) === sourceId(b) : a === b;

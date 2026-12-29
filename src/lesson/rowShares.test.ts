@@ -18,6 +18,9 @@ const MAIA = sourceShares(maia.source);
 /** d5 as an opened guide's reply, which its guide counts in 5% of games. */
 const reply = { kind: 'reply', share: 0.05, mates: false, best: false } as const;
 const D5_REPLY = new Map<string, TrapStep>([['d7d5', reply]]);
+/** The same reply where its guide has Maia's estimate instead. */
+const estimated = { ...reply, sharedBy: maia.source };
+const D5_ESTIMATED = new Map<string, TrapStep>([['d7d5', estimated]]);
 
 describe('rowShares', () => {
   type Case = Partial<Parameters<typeof rowShares>[0]> & {
@@ -72,7 +75,7 @@ describe('rowShares', () => {
       {
         candidates: [d5, nf6],
         live: lichess,
-        steps: new Map([['d7d5', { ...reply, sharedBy: maia.source }]]),
+        steps: D5_ESTIMATED,
         shows: [[0, LICHESS], [0.3]],
         heading: LICHESS,
       },
@@ -92,7 +95,7 @@ describe('rowShares', () => {
       {
         candidates: [counted(nf6, 0.6), counted(e5, 0.4)],
         stepRows: [d5],
-        steps: new Map([['d7d5', { ...reply, sharedBy: maia.source }]]),
+        steps: D5_ESTIMATED,
         shows: [[0.6, 'guide'], [0.4], []],
         heading: 'guide',
       },
@@ -254,23 +257,25 @@ describe('asksShares', () => {
     expect(asksShares([counted(nf6, 0.6), counted(d5, 0.4)])).toBe(false);
   });
 
-  it("asks nothing for a trap's reply, which shows the share its guide counts", () => {
-    const rows = [counted(nf6, 0.6), d5];
+  it("asks nothing where its guide counts a trap's reply beside counted rows", () => {
+    const rows = [counted(nf6, 0.6), counted(e5, 0.3), d5];
     expect(asksShares(rows, { steps: D5_REPLY })).toBe(false);
     expect(asksShares(rows, { steps: new Map([['d7d5', { ...reply, share: undefined }]]) })).toBe(
       true,
     );
   });
 
+  it("asks nothing where one source estimates a trap's replies", () => {
+    const steps = new Map([...D5_ESTIMATED, ['g8f6', estimated]]);
+    expect(asksShares([d5, nf6], { steps })).toBe(false);
+  });
+
   it("asks where a trap's reply is counted by another source than the guide's rows", () => {
-    const rows = [counted(nf6, 0.6), d5];
-    const estimated = new Map([['d7d5', { ...reply, sharedBy: maia.source }]]);
-    expect(asksShares(rows, { steps: estimated })).toBe(true);
-    // Beside its guide's other replies alone, one source has them all.
-    expect(
-      asksShares([d5, nf6], {
-        steps: new Map([...estimated, ['g8f6', { ...reply, sharedBy: maia.source }]]),
-      }),
-    ).toBe(false);
+    const rows = [counted(nf6, 0.6), counted(e5, 0.3), d5];
+    expect(asksShares(rows, { steps: D5_ESTIMATED })).toBe(true);
+  });
+
+  it("asks where a lone guide row shows no share beside a trap's reply", () => {
+    expect(asksShares([counted(nf6, 0.6), d5], { steps: D5_REPLY })).toBe(true);
   });
 });

@@ -70,7 +70,7 @@ import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
 
 interface Props extends ListProps {
-  /** The shares asked for at the position for rows the guide doesn't count (`rowShares`). */
+  /** The shares asked for at the position, which every row shows once they are in (`rowShares`). */
   readonly live?: LiveShares;
   /** The `rare` rows show. */
   readonly rareShown: boolean;
