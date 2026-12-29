@@ -1,4 +1,4 @@
-import { Endpoint, Entity, Values } from '@data-client/rest';
+import { Endpoint, Values } from '@data-client/rest';
 
 import { readStorage, storageKey, writeStorage } from '@/context/storage';
 import { COLORS } from '@/game/replay';
@@ -12,6 +12,7 @@ import {
   withMark,
 } from '@/progress/progress';
 
+import { KeptEntity } from './keptEntity';
 import { LESSONS } from './lesson';
 import { StorageSync } from './storageSync';
 
@@ -19,7 +20,7 @@ import { StorageSync } from './storageSync';
 const KEY = storageKey('progress');
 
 /** One lesson's progress (src/progress/progress.ts): the positions with each mark. */
-export class LessonProgress extends Entity {
+export class LessonProgress extends KeptEntity {
   readonly lesson: string = '';
   readonly seen: readonly string[] = [];
   readonly passed: readonly string[] = [];

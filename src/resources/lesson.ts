@@ -5,9 +5,10 @@ import { createContext, use, useMemo } from 'react';
 import INDEX from '@/assets/lessons/index.json';
 import { explainLoadFailure } from '@/files/newVersion';
 import type { Color } from '@/game/replay';
-import { type Lesson, readLesson } from '@/lesson/lesson';
-import { gameGuides, type GameGuides, neededGuides, withLessons } from '@/lesson/guides';
+import { type Lesson, type PositionKey, readLesson, type Uci } from '@/lesson/lesson';
+import { gameGuides, type GameGuides, isLesson, neededGuides, withLessons } from '@/lesson/guides';
 import type { GuidePath, LessonIndex } from '@/lesson/openings';
+import { bookLabel } from '@/lesson/select';
 import type { SharedGuides } from '@/lesson/shared';
 import { loadOnce } from '@/maia/loadOnce';
 
@@ -217,3 +218,32 @@ function argsOf(path?: GuidePath<LessonId>) {
   const { lessons, shared } = neededGuides(path);
   return [lessons.length ? lessons : null, shared ? path.side : null] as const;
 }
+
+/** What teaches moves: a lesson, or a side's guides at the positions they share (`getShared`). */
+export type TaughtBy = LessonId | Color;
+
+/** The moves taught in a position, the main one first, each with the lessons that teach it. */
+export type TaughtMoves = Readonly<Record<Uci, readonly LessonId[]>>;
+
+/**
+ * The moves `from` teaches, by position. It reads the file past the store and
+ * `loadLesson`, which would keep it: on Android a page that asks several lessons
+ * would hold megabytes of each, more than a phone has room for.
+ */
+export const getTaughtMoves = new Endpoint(
+  async (from: TaughtBy): Promise<Readonly<Record<PositionKey, TaughtMoves>>> => {
+    const guides = isSide(from) ? await getShared(from) : { [from]: await readFile(from) };
+    const taught: Record<PositionKey, Record<Uci, LessonId[]>> = {};
+    for (const [id, guide] of Object.entries(guides)) {
+      // Of the positions around the shared ones, the shared file may leave out moves.
+      for (const key of Object.keys(isLesson(guide) ? guide.positions : guide.lineEnds)) {
+        for (const move of guide.positions[key].moves)
+          if (bookLabel(move)) ((taught[key] ??= {})[move.uci] ??= []).push(id as LessonId);
+      }
+    }
+    return taught;
+  },
+  { name: 'getTaughtMoves', dataExpiryLength: Infinity },
+);
+
+const isSide = (from: TaughtBy): from is Color => from === 'white' || from === 'black';
