@@ -11,7 +11,7 @@ import {
   scoreFor,
 } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
-import type { SetupEnds, Uci } from '@/lesson/lesson';
+import type { PositionKey, SetupEnds, Uci } from '@/lesson/lesson';
 import { type CountedShare, playedOnce, thinBy } from '@/lesson/share';
 
 import { GUIDE_MARGIN } from './limits';
@@ -25,10 +25,11 @@ import { type Answers, legalChild, type Node, type Replies, repliesAt, resultAt 
  * (`mate`), has another concrete advantage (`won`, `obviouslyWon`), or the
  * game ends another way (`over`), each with its score for the punishing
  * side; or the line stays open (`open`): out of moves (`Limits.setupMoves`),
- * rarer than `Limits.lineFloor`, or with no move to walk. The payoff counts an
- * open line at the set-up's best-play score less the punishing side's move
- * costs on it. A line whose answers are still missing is `pending`: only
- * `measureSetup`'s lines have one, until its set-up is measured.
+ * rarer than `Limits.lineFloor`, back at a position it went through, or with
+ * no move to walk. The payoff counts an open line at the set-up's best-play
+ * score less the punishing side's move costs on it. A line whose answers are
+ * still missing is `pending`: only `measureSetup`'s lines have one, until its
+ * set-up is measured.
  */
 export type LineEnd =
   | { readonly kind: 'mate' | 'won' | 'over'; readonly score: number }
@@ -73,6 +74,38 @@ interface PlayedLines {
   readonly wonOnce?: true;
 }
 
+/** How far a line from a set-up is played. */
+interface Played {
+  readonly node: Node;
+  /** How many of the punishing side's moves are left before an unconverted line ends. */
+  readonly left: number;
+  /** The line's chance from the set-up. */
+  readonly chance: number;
+  /** A bound on the games reaching `node`. */
+  readonly games: number | undefined;
+  /** The positions the line went through that can come again: those since its last capture or pawn move, which no move takes back. */
+  readonly passed: readonly PositionKey[];
+}
+
+/** `line` one move on, by `uci`, with what the move changes. */
+function playOn(
+  line: Played,
+  uci: Uci,
+  change: Partial<Pick<Played, 'left' | 'chance' | 'games'>>,
+): Played {
+  const node = legalChild(line.node, uci, 0);
+  const passed = node.pos.halfmoves ? [...line.passed, line.node.key] : [];
+  return { ...line, ...change, node, passed };
+}
+
+/**
+ * Whether `line` is back at a position it went through, and so ends open: the
+ * erring side, who answered there already, would answer the same again, so a
+ * check repeated is no new chance. `gamesFrom` (./walk.ts) keeps the same rule
+ * on a finished walk; these lines find their positions as the answers arrive.
+ */
+const cameBack = ({ node, passed }: Played) => passed.includes(node.key);
+
 /**
  * Plays the lines from a set-up (`node`, with `games` a bound on the games
  * reaching it), judging the erring side's replies by `mistakesAt`, and asks
@@ -87,32 +120,24 @@ export function linesFrom(
   const { side, answers, limits, sketch } = context;
   const outcomes = new Map<string, Walked<OurTurn>>();
   /**
-   * The punishing side to move at `node`, with `left` of its moves before an
-   * unconverted line ends; `chance` is the line's from the set-up, and `games`
-   * a bound on the games reaching it. It plays its best move (and the guide's):
+   * The punishing side to move. It plays its best move (and the guide's):
    * measured on the London's 6.Qa4 and the Stafford, a worse candidate never
    * won the comparison past the entering move. Kept per position, moves left,
-   * thinness and chance, so set-ups share it where their lines meet; the
-   * chance is exact, since a line's cut at `lineFloor` depends on it and a
-   * set-up must not get a result another computed at a different chance.
+   * thinness, chance and positions passed, so set-ups share it where their
+   * lines meet; the chance is exact, since a line's cut at `lineFloor` depends
+   * on it and a set-up must not get a result another computed at a different
+   * chance.
    */
-  const ours = (
-    node: Node,
-    left: number,
-    chance: number,
-    games: number | undefined,
-  ): Walked<OurTurn> => {
-    const id = `${node.key} ${left} ${thinBy(games)} ${chance}`;
+  const ours = (line: Played): Walked<OurTurn> => {
+    if (cameBack(line)) return OPEN;
+    const { node, left, chance, games, passed } = line;
+    const id = [node.key, left, thinBy(games), chance, ...[...passed].sort()].join(' ');
     let known = outcomes.get(id);
-    if (!known) outcomes.set(id, (known = outcomeOf(node, left, chance, games)));
+    if (!known) outcomes.set(id, (known = outcomeOf(line)));
     return known;
   };
-  const outcomeOf = (
-    node: Node,
-    left: number,
-    chance: number,
-    games: number | undefined,
-  ): Walked<OurTurn> => {
+  const outcomeOf = (line: Played): Walked<OurTurn> => {
+    const { node, left, chance } = line;
     const over = ended(node, side);
     if (over) return over;
     const analysis = sketch(node);
@@ -126,7 +151,7 @@ export function linesFrom(
       uci,
       // What it gives away beside the best: `analysis` lists every move tried.
       cost: listedLoss(analysis, uci, side)!.loss,
-      after: theirs(legalChild(node, uci, 0), left - 1, chance, games),
+      after: theirs(playOn(line, uci, { left: left - 1 })),
     }));
     if (!tried.length) return OPEN;
     // The move is settled once every tried move's lines are measured, or where only one is tried.
@@ -144,12 +169,9 @@ export function linesFrom(
     const { after, uci, cost } = guide && worth(best) - worth(guide) < GUIDE_MARGIN ? guide : best;
     return { outcome: scaled(after.outcome!, 1, cost), turn: { uci, cost, then: after.turn } };
   };
-  const theirs = (
-    node: Node,
-    left: number,
-    chance: number,
-    games: number | undefined,
-  ): Walked<TheirTurn> => {
+  const theirs = (line: Played): Walked<TheirTurn> => {
+    if (cameBack(line)) return OPEN;
+    const { node, chance, games } = line;
     const over = ended(node, side);
     if (over) return over;
     const erring = erringMoves(node, games, context);
@@ -160,7 +182,7 @@ export function linesFrom(
     const mistakes = mistakesAt(node, games);
     // Every reply is walked even before its mistakes are judged, so a round asks for all it can.
     const repliesWalked = moves.map(([uci, weight, bound]) => {
-      const after = ours(legalChild(node, uci, 0), left, chance * weight, bound);
+      const after = ours(playOn(line, uci, { chance: chance * weight, games: bound }));
       const cost = mistakes?.find((mistake) => mistake.uci === uci)?.cost;
       const reply: LineReply = {
         uci,
@@ -183,7 +205,13 @@ export function linesFrom(
     };
   };
   return (node, games) => {
-    const { outcome, turn } = theirs(node, limits.setupMoves, 1, games);
+    const { outcome, turn } = theirs({
+      node,
+      left: limits.setupMoves,
+      chance: 1,
+      games,
+      passed: [],
+    });
     return {
       lines: turn,
       ...(outcome && { ends: endsOf(outcome) }),

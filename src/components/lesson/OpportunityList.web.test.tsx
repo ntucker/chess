@@ -221,7 +221,7 @@ describe('OpportunityList', () => {
     const said = labels();
     expect(said).toHaveLength(listed);
     expect(said[0]).toMatch(
-      /^5\.\.\.Bc5, after 4\.\.\.dxc6 5\.d3, set up in 30% of games, trapped 24% of the time, knowing it gains 61%, punished with mate$/,
+      /^5\.\.\.Bc5, after 4\.\.\.dxc6 5\.Nc3, set up in 27% of games, trapped 26% of the time, knowing it gains 61%, punished with mate$/,
     );
   });
 
@@ -731,6 +731,14 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   const GUIDED = SHIPPED;
   const key = positionAfter(uciLine(...BC5));
   const guide = opportunityGuide(GUIDED, key, BAND)!;
+  /** Where in the list's `labels` 5...Bc5's row stands, and the count that ends the rows set in under it. */
+  const rowIn = (labels: readonly string[]) => {
+    const at = labels.findIndex((label) =>
+      label.startsWith(`${guide.name}, 5...Bc5, likeliest mistake 6.Bg5`),
+    );
+    const further = labels.findIndex((label, i) => i > at && label.endsWith('further down'));
+    return { at, further };
+  };
 
   it('reads as cause and effect, and opens in place with the game where it is', () => {
     const onGuide = jest.fn<Props['onGuide']>();
@@ -834,13 +842,11 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     const onGuide = jest.fn<Props['onGuide']>();
     const labels = render({ lesson: GUIDED, onGuide }, (host) => {
       const buttons = [...host.querySelectorAll<HTMLElement>('[role="button"]')];
-      act(() => buttons.find((each) => each.textContent?.endsWith('further down'))!.click());
-      return buttons.map((each) => each.getAttribute('aria-label') ?? '');
+      const named = buttons.map((each) => each.getAttribute('aria-label') ?? '');
+      act(() => buttons[rowIn(named).further].click());
+      return named;
     });
-    const at = labels.findIndex((label) =>
-      label.startsWith(`${guide.name}, 5...Bc5, likeliest mistake 6.Bg5`),
-    );
-    const further = labels.findIndex((label) => label.endsWith('further down'));
+    const { at, further } = rowIn(labels);
     // Between them, 6.Bg5 Nxe4 among the rows set in under it, after its name.
     const nxe4 = opportunityGuide(GUIDED, keyAfter(...BC5, 'Bg5', 'Nxe4'), BAND)!;
     const prefix = `${nxe4.name}, 6...Nxe4, `;
@@ -865,19 +871,20 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
         (each) => each.getAttribute('aria-label') ?? '',
       ),
     );
-    const at = labels.findIndex((label) =>
-      label.startsWith(`${guide.name}, 5...Bc5, likeliest mistake 6.Bg5`),
-    );
-    const further = labels.findIndex((label) => label.endsWith('further down'));
+    const { at, further } = rowIn(labels);
     const setIn = labels.slice(at + 1, further);
-    // 5...Bc5 is the first row, so every listed set-up its guide reaches is set in under it.
-    expect(setIn).toHaveLength(reached.length);
-    for (const each of reached) {
+    // Every listed set-up its guide reaches is set in under it, or under a higher row that reaches it too.
+    const above = labels.slice(0, at);
+    const setInAs = reached.map((each) => {
       const { san, line } = listed.get(each)!;
       const { name } = opportunityGuide(GUIDED, each, BAND)!;
       const label = `${name}, ${numberedMove(san, line.length)}, `;
-      expect(setIn.filter((each) => each.startsWith(label))).toHaveLength(1);
-    }
+      const under = (rows: readonly string[]) => rows.filter((row) => row.startsWith(label)).length;
+      return { each, here: under(setIn), above: under(above) };
+    });
+    for (const { here, above } of setInAs) expect(here + above).toBe(1);
+    expect(setIn).toHaveLength(setInAs.filter(({ here }) => here).length);
+    expect(setInAs.find(({ each }) => each === hxg4)?.here).toBe(1);
   });
 });
 

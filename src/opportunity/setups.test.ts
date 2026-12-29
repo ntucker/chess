@@ -491,6 +491,26 @@ describe('measureSetup', () => {
     expect(settle(walk).setups[0]?.ends).toEqual({ won: 0.3, score: 1, cost: 0 });
   });
 
+  it('ends a line that comes back to a position it went through, so a repeated one traps once', () => {
+    // 6.Be3 Bb6 7.Bc1 Bc5 is the set-up again, where 30% would walk into mate again.
+    const { games, lines, answers } = answering(stafford);
+    const setUp = `${OPENING} d3 Bc5`;
+    games(setUp, { Be3: 700, Bg5: 300 });
+    lines(setUp, [['Be3', 0.55]]);
+    lines(`${setUp} Be3`, [['Bb6', 0.55]]);
+    games(`${setUp} Be3 Bb6`, { Bc1: 1000 });
+    lines(`${setUp} Be3 Bb6`, [['Bc1', 0.55]]);
+    lines(`${setUp} Be3 Bb6 Bc1`, [['Bc5', 0.55]]);
+    const { line } = at(setUp);
+    const { setup } = measureSetup({ start: START, line, side: 'black', answers });
+    expect(setup?.ends).toEqual({ won: 0.3, score: 1, cost: 0 });
+    expect(setup?.lines).toHaveProperty('replies.0.then.then.replies.0.then', {
+      uci: 'b6c5',
+      cost: 0,
+      then: { end: { kind: 'open' } },
+    });
+  });
+
   it('hands back its lines as far as the answers go, then the measured lines', () => {
     const line = at(`${OPENING} d3 Bc5`).line;
     // Searches only at the set-up and one reply past it: the lines stop after the learner's answers.

@@ -116,7 +116,7 @@ describe('lessonRows', () => {
     // The first of each: a press plays up to the set-up's entering move, and through the mistake.
     expect([rows[0], rows[setups.length]].map(played)).toEqual([
       ['6...Ng4', 'Bc4'],
-      ['7.O-O', 'O-O'],
+      ['6.Bg5', 'Bg5'],
     ]);
   });
 
@@ -206,7 +206,15 @@ describe('lessonRows', () => {
       lessonOpportunities(GUIDED, BAND, BOARD).setups.map((setup) => setup.key),
     );
     const nested = row.outline!.nested;
-    expect(row.nested.map(({ key }) => key)).toEqual(nested.filter((key) => listed.has(key)));
+    // A set-up two guides lead to is set in under the higher row.
+    const above = new Set(
+      rows
+        .slice(0, rows.indexOf(row))
+        .flatMap((each) => [each, ...each.nested].map(({ key }) => key)),
+    );
+    expect(row.nested.map(({ key }) => key)).toEqual(
+      nested.filter((key) => listed.has(key) && !above.has(key)),
+    );
     expect(row.further).toBe(nested.filter((key) => !listed.has(key)).length);
     expect(row.nested.length * row.further).toBeGreaterThan(0);
     // Set in under one row, a set-up has no other.
