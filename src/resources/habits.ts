@@ -105,7 +105,7 @@ const readHabits = new Endpoint(
     inTurn('habits', async () => {
       const read: [string, Expectation][] = [];
       const accounts = accountsOf(profile);
-      const before = habitsOfAll(savedOf(profile));
+      const before = habitsOfAll(savedOf(profile), profile);
       try {
         for (const { position, line } of unread(profile, before, rating).slice(0, BATCH)) {
           if (!accounts.some(isKept)) break;
@@ -139,7 +139,7 @@ const readHabits = new Endpoint(
 export function useHabitsLoading(profile: PersonGames | undefined) {
   const ctrl = useController();
   const habits = useDLE(getHabits, profile ?? null).data;
-  const batch = profile && habits && nextBatch(profile, habitsOfAll(habits));
+  const batch = profile && habits && nextBatch(profile, habitsOfAll(habits, profile));
   const { error } = useDLE(readHabits, batch ?? null);
   return {
     error,
@@ -165,7 +165,7 @@ export const habitGuesses =
   async (line: readonly string[]): Promise<readonly Guess[]> => {
     // Their games may be gone while what was read of them is kept (`keep`).
     if (!profile.games.length || line.length >= GUESSED_PLIES) return [];
-    const habits = habitsOfAll(await ctrl.fetchIfStale(getHabits, profile));
+    const habits = habitsOfAll(await ctrl.fetchIfStale(getHabits, profile), profile);
     if (habits.rating === undefined) return [];
     const estimate = (rating: MaiaRating) =>
       ctrl.fetchIfStale(getMaiaShares, estimateKey(rating, line));

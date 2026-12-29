@@ -165,6 +165,18 @@ describe('of a person with two accounts', () => {
     expect((await guess(JOINED, 'Nf3'))[0].uci).toBe('b7b5');
   });
 
+  it('reads on at the level of the games there are, where an account has none left', async () => {
+    await show(OTHER);
+    await reopen();
+    // That account's games made room for another person's, and the player is stronger in the other's.
+    localStorage.setItem(profileStorageKey(OTHER), profileText({ ...OTHER, games: [] }));
+    const games = NED.games.map((played) => ({ ...played, rating: 1800 }));
+    localStorage.setItem(profileStorageKey(NED), profileText({ ...NED, games }));
+    mockExpects.mockClear();
+    await show({ ...OTHER, also: [{ site: NED.site, name: NED.name }], games });
+    expect(mockExpects).toHaveBeenCalledTimes(72);
+  });
+
   it('keeps nothing of an account split off and removed while Maia reads', async () => {
     const read = mockExpects.getMockImplementation()!;
     mockExpects.mockImplementationOnce(async (...asked) => {

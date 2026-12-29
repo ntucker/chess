@@ -26,6 +26,10 @@ const pointing = (axis: number, lean = 0) =>
 
 const at = (...sans: string[]) => positionHash(keyAfter(...sans));
 
+/** Someone with a game at each of `ratings`. */
+const rated = (ratings: readonly number[], site: GameSite = 'lichess') =>
+  profileOf(...ratings.map((rating) => ({ ...game('black', 'e4', 'c5'), site, rating })));
+
 describe('unread', () => {
   const ned = profileOf(game('black', 'e4', 'c5', 'Nf3', 'd6'), game('black', 'e4', 'e5'));
 
@@ -48,9 +52,6 @@ describe('unread', () => {
 });
 
 describe('habitRating', () => {
-  const rated = (ratings: readonly number[], site: GameSite = 'lichess') =>
-    profileOf(...ratings.map((rating) => ({ ...game('black', 'e4', 'c5'), site, rating })));
-
   it("is Maia's level nearest their rating, and stays while they are near it", () => {
     expect(habitRating(rated([1430]))).toBe(1400);
     expect(habitRating(rated([1430], 'chess.com'))).toBe(1600);
@@ -71,18 +72,22 @@ describe('habitRating', () => {
 describe('habitsOfAll', () => {
   const at1500 = { rating: 1500, readings: { a: 'one' } } as const;
   const also1500 = { rating: 1500, readings: { b: 'two' } } as const;
+  const at1700 = { rating: 1700, readings: { c: 'three' } } as const;
 
   it('joins what is read of each account, and stays the same while theirs do', () => {
-    const { rating, readings } = habitsOfAll([at1500, also1500]);
+    const { rating, readings } = habitsOfAll([at1500, also1500], rated([1500]));
     expect([rating, readings]).toEqual([1500, { a: 'one', b: 'two' }]);
-    expect(habitsOfAll([{ ...at1500 }, { ...also1500 }]).readings).toBe(readings);
-    expect(habitsOfAll([at1500]).readings).toBe(at1500.readings);
-    expect(habitsOfAll([])).toEqual({ rating: undefined, readings: {} });
+    expect(habitsOfAll([{ ...at1500 }, { ...also1500 }], rated([1500])).readings).toBe(readings);
+    expect(habitsOfAll([at1500], rated([1500])).readings).toBe(at1500.readings);
+    expect(habitsOfAll([], rated([1500]))).toEqual({ rating: undefined, readings: {} });
   });
 
-  it('goes by the level of the first account that is read', () => {
-    const at1700 = { rating: 1700, readings: { c: 'three' } } as const;
-    expect(habitsOfAll([UNREAD, at1700, at1500, also1500])).toEqual(at1700);
+  it('goes by the level of the first account read at one that suits their games', () => {
+    expect(habitsOfAll([UNREAD, at1700, at1500, also1500], rated([1600]))).toEqual(at1700);
+    // The first account's games made room for another person's, and the other's are of a stronger player.
+    expect(habitsOfAll([at1500, at1700], rated([1800]))).toEqual(at1700);
+    // Until any is read at such a level, the old one's readings do.
+    expect(habitsOfAll([UNREAD, at1500, at1700], rated([1900]))).toEqual(at1500);
   });
 });
 

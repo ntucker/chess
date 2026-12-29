@@ -65,12 +65,15 @@ export interface Habits {
 export interface AccountHabits extends ProfileId, Habits {}
 
 /**
- * The habits of a person's `accounts` as one, the same readings while theirs
- * are (`readPositions`): those at the level of the first account that is read,
- * since others don't compare with them.
+ * The habits of `person`'s `accounts` as one, the same readings while theirs
+ * are (`readPositions`): those at one level, since others don't compare with
+ * them. That is the first account's that still suits their games
+ * (`habitRating`), if any does: one whose games made room for another
+ * person's keeps the level it was read at.
  */
-export function habitsOfAll(accounts: readonly Habits[]): Habits {
-  const rating = accounts.find((account) => account.rating !== undefined)?.rating;
+export function habitsOfAll(accounts: readonly Habits[], person: PersonGames): Habits {
+  const levels = accounts.flatMap(({ rating }) => rating ?? []);
+  const rating = levels.find((level) => habitRating(person, level) === level) ?? levels[0];
   const [first = NOTHING_READ, ...rest] = accounts
     .filter((account) => account.rating === rating)
     .map(({ readings }) => readings);
