@@ -16,6 +16,7 @@ import {
   recordedMove,
 } from '@/game/replay';
 import { groupBy } from '@/group';
+import { circlesFrom } from '@/lesson/circles';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { LikeliestFirst } from '@/lesson/likeliestFirst';
 import { reachable } from '@/lesson/reachable';
@@ -588,7 +589,8 @@ export function personReplies(played: readonly PlayedMove[]): SourceReplies {
  * move orders that meet (a transposition) add up, while the punishing side
  * plays whichever of its moves gets there most, so two book moves that meet
  * again count their games once. A game counts where it first gets there, so
- * the start stays 1 and each game counts once. With `onGuide`, only guided
+ * the start stays 1 and each game counts once, and one that comes back to a
+ * position it went through counts no further (`gamesFrom`). With `onGuide`, only guided
  * moves count (`Move.guided`). Given several positions, the share of games
  * that get to any of them, steering toward any. Reach stays derived: nothing
  * stores it. `once` tells whether a reach rests on a single game of the person
@@ -596,20 +598,17 @@ export function personReplies(played: readonly PlayedMove[]): SourceReplies {
  * (`Move.once`).
  */
 export function reachOf(start: PositionKey, moves: readonly Move[], plies: number) {
-  // Each laid out by ply the first time it is asked for, since a lesson asks only on the guide.
+  // Each laid out the first time it is asked for, since a lesson asks only on the guide.
   let all: ReturnType<typeof reachOver> | undefined;
   let guided: ReturnType<typeof reachOver> | undefined;
   const over = (onGuide: boolean) =>
     onGuide
       ? (guided ??= reachOver(
           start,
-          movesByPly(
-            start,
-            moves.filter((move) => move.guided),
-            plies,
-          ),
+          moves.filter((move) => move.guided),
+          plies,
         ))
-      : (all ??= reachOver(start, movesByPly(start, moves, plies)));
+      : (all ??= reachOver(start, moves, plies));
   const listed = (keys: Targets) => (typeof keys === 'string' ? [keys] : keys);
   return {
     reach: (keys: Targets, onGuide: boolean) => over(onGuide)(listed(keys)).reach,
@@ -620,32 +619,22 @@ export function reachOf(start: PositionKey, moves: readonly Move[], plies: numbe
 /** One position whose reach is asked for, or several, reached when any is. */
 export type Targets = PositionKey | readonly PositionKey[];
 
-/** A move a game from the start can play after `ply` moves. */
-interface PlyMove<M extends Move = Move> {
-  readonly move: M;
-  readonly ply: number;
-}
-
-/** The reach of each set of positions over `steps` (`movesByPly`), and whether it rests on one game, worked out the first time it is asked for. */
-function reachOver(start: PositionKey, steps: readonly PlyMove[]) {
+/**
+ * The reach of each set of positions in the games `moves` allow from `start`
+ * (`gamesFrom`), and whether it rests on one game, worked out the first time it
+ * is asked for.
+ */
+function reachOver(start: PositionKey, moves: readonly Move[], plies: number) {
+  const places = gamesFrom(start, moves, plies);
   // Most walks count no person's games, so most look for no single one.
-  const played = steps.some(({ move }) => move.once)
-    ? groupBy([...new Set(steps.map(({ move }) => move))], ({ from }) => from)
-    : undefined;
+  const counted = moves.some((move) => move.once);
   const measure = (targets: ReadonlySet<PositionKey>) => {
     // A game that reaches a target is counted there, so the start counts whole where it is one.
     if (targets.has(start)) return { reach: 1, once: false };
-    const { chanceAt, worth } = steeredChances(steps, ({ to }) => targets.has(to));
+    const { chanceAt, worth } = steeredChances(places, ({ to }) => targets.has(to));
     const into =
-      played &&
-      flowsInto(
-        start,
-        0,
-        (key) => played.get(key) ?? [],
-        worth,
-        ({ to }) => targets.has(to) || undefined,
-      ).get(true);
-    return { reach: chanceAt(start, 0), once: !!into?.once.length };
+      counted && flowsInto(places[0], worth, ({ to }) => targets.has(to) || undefined).get(true);
+    return { reach: chanceAt(places[0]), once: !!into && into.once.length > 0 };
   };
   const known = new Map<string, ReturnType<typeof measure>>();
   return (targets: readonly PositionKey[]) => {
@@ -658,66 +647,100 @@ function reachOver(start: PositionKey, steps: readonly PlyMove[]) {
 
 /** What `steeredChances` works out. */
 export interface SteeredChances<M extends Move> {
-  readonly chanceAt: (key: PositionKey, ply: number) => number;
-  readonly worth: (move: M, ply: number) => number;
+  readonly chanceAt: (place: Place<M>) => number;
+  readonly worth: (step: Step<M>) => number;
 }
 
 /**
- * How often games from a position, `ply` moves in, go on to play a move that
+ * How often games from each of `places` (`gamesFrom`) go on to play a move that
  * `counts` when the punishing side steers toward one, each game counted at
- * the first it plays: dynamic programming over `steps` (`movesByPly`), a
- * position's chance at each ply from its moves' chances one ply later, so
- * read from the last ply back, each chance is complete before a move into it
- * reads it. Each step is read once, so the work grows with the moves times
- * the plies each can be played at, not with the move orders. `chanceAt` gives
- * a position's chance after `ply` moves, `worth` that of a move played then,
- * its own share left out.
+ * the first it plays: dynamic programming, a place's chance from those its
+ * moves lead to, so read from the last place back, each chance is complete
+ * before a move into it reads it. Each move is read once per place it is
+ * played at, so the work grows with the places, not with the move orders.
+ * `worth` gives a step's chance once its move is played, the move's own share
+ * left out.
  */
 export function steeredChances<M extends Move>(
-  steps: readonly PlyMove<M>[],
+  places: readonly Place<M>[],
   counts: (move: M) => boolean,
 ): SteeredChances<M> {
-  const byPly: Map<PositionKey, number>[] = [];
-  const chanceAt = (key: PositionKey, ply: number) => byPly[ply]?.get(key) ?? 0;
-  const worth = (move: M, ply: number) => (counts(move) ? 1 : chanceAt(move.to, ply + 1));
-  for (let i = steps.length - 1; i >= 0; i--) {
-    const { move, ply } = steps[i];
-    const through = worth(move, ply) * move.share;
-    if (!through) continue;
-    const chances = (byPly[ply] ??= new Map());
-    const before = chances.get(move.from) ?? 0;
-    chances.set(move.from, move.chosen ? Math.max(before, through) : before + through);
+  const chances = new Map<Place<M>, number>();
+  const chanceAt = (place: Place<M>) => chances.get(place) ?? 0;
+  const worth = ({ move, to }: Step<M>) => (counts(move) ? 1 : chanceAt(to));
+  for (let i = places.length - 1; i >= 0; i--) {
+    let chance = 0;
+    for (const step of places[i].steps) {
+      const through = worth(step) * step.move.share;
+      chance = step.move.chosen ? Math.max(chance, through) : chance + through;
+    }
+    if (chance) chances.set(places[i], chance);
   }
   return { chanceAt, worth };
 }
 
 /**
- * The moves a game from `start` can play within `plies` moves, each with the
- * ply it is played at, ply by ply. A position reached at several plies has
- * its moves at each, so a move order that goes round a circle still counts
- * where it leads somewhere new.
+ * Where a game can be after some number of moves: a position, and the
+ * positions of its circle (`circlesFrom`) the game went through before it. Only
+ * those can come again, so games that differ in the rest of their way are at
+ * one place.
  */
-export function movesByPly<M extends Move>(
+export interface Place<M extends Move = Move> {
+  readonly at: PositionKey;
+  readonly before: readonly PositionKey[];
+  /** The moves games go on with. */
+  readonly steps: readonly Step<M>[];
+}
+
+/** A move games play at a place, and the place it leads to. */
+export interface Step<M extends Move = Move> {
+  readonly move: M;
+  readonly to: Place<M>;
+}
+
+/**
+ * The places games from `start` can be within `plies` moves, the start's first
+ * and each before those its moves lead to. A position reached after several
+ * numbers of moves is a place at each, so a move order that goes round part
+ * of a circle still counts where it leads somewhere new. A move back to a
+ * position the game went through is left out, and the games that play it go
+ * nowhere: the opponent, who answered there already, would answer the same
+ * again, so another lap (a check repeated, say) is no new chance.
+ */
+export function gamesFrom<M extends Move>(
   start: PositionKey,
   moves: readonly M[],
   plies: number,
-): PlyMove<M>[] {
-  const out = new Map<PositionKey, M[]>();
-  for (const move of moves) append(out, move.from, move);
-  const steps: PlyMove<M>[] = [];
-  let level = new Set([start]);
-  for (let ply = 0; ply < plies && level.size; ply++) {
-    const next = new Set<PositionKey>();
-    for (const key of level) {
-      for (const move of out.get(key) ?? []) {
-        steps.push({ move, ply });
-        next.add(move.to);
+): readonly Place<M>[] {
+  const played = groupBy(moves, ({ from }) => from);
+  const circles = circlesFrom(start, (key) => played.get(key)?.map(({ to }) => to) ?? []);
+  /** The positions games going on from `place` to `to` went through that can come again. */
+  const beforeNext = ({ at, before }: Place<M>, to: PositionKey) => {
+    const circle = circles.get(to);
+    return circle && circle === circles.get(at) ? [...before, at].sort() : NOWHERE;
+  };
+
+  type Open = Place<M> & { readonly steps: Step<M>[] };
+  const places: Open[] = [{ at: start, before: NOWHERE, steps: [] }];
+  let level = places.slice();
+  for (let ply = 0; ply < plies && level.length; ply++) {
+    const next = new Map<string, Open>();
+    for (const place of level) {
+      for (const move of played.get(place.at) ?? []) {
+        if (place.before.includes(move.to)) continue;
+        const before = beforeNext(place, move.to);
+        const id = before.length ? [move.to, ...before].join(' ') : move.to;
+        let to = next.get(id);
+        if (!to) next.set(id, (to = { at: move.to, before, steps: [] }));
+        place.steps.push({ move, to });
       }
     }
-    level = next;
+    level = [...next.values()];
+    places.push(...level);
   }
-  return steps;
+  return places;
 }
+const NOWHERE: readonly PositionKey[] = [];
 
 /** Adds `value` to `map`'s list at `key`, starting the list where there is none. */
 export function append<K, V>(map: Map<K, V[]>, key: K, value: V) {

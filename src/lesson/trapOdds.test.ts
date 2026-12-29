@@ -299,6 +299,32 @@ describe('trapOdds', () => {
     ]);
   });
 
+  it('counts a check the learner can repeat once', () => {
+    // The Stafford after 8.Kg1: 8...Qd4+ 9.Kh2 Qe5+ 10.Kg1 Qd4+ goes round, and 10.g3 is the trap.
+    const kg1 = [
+      ...['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5', 'h3', 'Bxf2+'],
+      ...['Kxf2', 'Nxe4+', 'Kg1'],
+    ];
+    const qd4 = [...kg1, 'Qd4+'];
+    const kh2 = [...qd4, 'Kh2'];
+    const qe5 = [...kh2, 'Qe5+'];
+    const moves = [
+      choice(kg1, 'Qd4+'),
+      reply(qd4, 'Kh2', 1),
+      choice(kh2, 'Qe5+'),
+      reply(qe5, 'g3', 0.06, 'A'),
+      reply(qe5, 'Kg1', 0.94),
+      choice([...qe5, 'Kg1'], 'Qd4+'),
+    ];
+    // 10...Qd4+ is the position after 8...Qd4+ again.
+    expect(keyAfter(...qe5, 'Kg1', 'Qd4+')).toBe(keyAfter(...qd4));
+    const once = { chance: 0.06, traps: { A: 0.06 } };
+    expect(oddsAfter(kg1, 'Qd4+', moves)).toEqual({ next: '...Qe5+', ...once });
+    expect(oddsAfter(qd4, 'Kh2', moves)).toEqual({ next: '...Qe5+', ...once });
+    // After 9...Qe5+, White has answered already: 10.Kg1 leads only back to it.
+    expect(trapOdds(keyAfter(...qe5), moves, 20).size).toBe(0);
+  });
+
   it("leaves a choice further on than the learner's next move to best play", () => {
     const deep = [...NC6, 'Bb5', 'a6', 'Ba4'];
     const moves = [

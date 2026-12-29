@@ -405,6 +405,26 @@ describe('reachOf', () => {
     }
   });
 
+  it('gives a game that goes round a circle one chance at each move on it, wherever it comes in', () => {
+    // A -> B -> C -> D and back to A; the opponent leaves for T from A, for U from C.
+    const moves = [
+      reply('S', 'A', 0.5),
+      reply('S', 'C', 0.5),
+      reply('A', 'T', 0.1),
+      reply('A', 'B', 0.9),
+      choice('B', 'C'),
+      reply('C', 'U', 0.2),
+      reply('C', 'D', 0.8),
+      choice('D', 'A'),
+    ];
+    const { reach } = reachOf('S', moves, 50);
+    // In at A: T at once. In at C: T after D.
+    expect(reach('T', false)).toBeCloseTo(0.5 * 0.1 + 0.5 * 0.8 * 0.1);
+    expect(reach('U', false)).toBeCloseTo(0.5 * 0.9 * 0.2 + 0.5 * 0.2);
+    // Steering toward either, every game has both chances, whichever comes first.
+    expect(reach(['T', 'U'], false)).toBeCloseTo(1 - 0.9 * 0.8);
+  });
+
   it('counts only move orders within the plies the walk went', () => {
     const moves = [reply('S', 'A', 0.5), reply('A', 'B', 0.5), reply('S', 'B', 0.1)];
     expect(reachOf('S', moves, 1).reach('B', false)).toBeCloseTo(0.1);

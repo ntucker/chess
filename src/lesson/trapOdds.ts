@@ -5,11 +5,12 @@
  * taken to play whichever of the guide's moves traps most often. Traps that
  * follow from the same moves of the learner's add up, since the opponent's
  * replies decide which one happens; traps that need different ones never do.
+ * A line that comes back to a position it went through counts no further
+ * (`gamesFrom`), so a check the learner can repeat traps no more than once.
  */
 import { keyTurn, sanAt, unnumberedMove } from '@/game/replay';
-import { groupBy } from '@/group';
 import { type Flow, flowsInto, join, meet, through } from '@/opportunity/flows';
-import { type Move, movesByPly, steeredChances } from '@/opportunity/walk';
+import { gamesFrom, type Move, type Place, steeredChances } from '@/opportunity/walk';
 
 import type { PositionKey, Uci } from './lesson';
 import type { CountedShare } from './share';
@@ -70,8 +71,7 @@ const LEAST_SHARE = 0.01;
 
 /** A turn where the learner picks their next move, and how often games get there. */
 interface Turn {
-  readonly at: PositionKey;
-  readonly ply: number;
+  readonly place: Place<OddsMove>;
   readonly share: number;
   /** The opponent's reply that leads there, where the board's move doesn't. */
   readonly reply?: OddsMove;
@@ -91,54 +91,50 @@ export function trapOdds(
   moves: readonly OddsMove[],
   plies: number,
 ): ReadonlyMap<Uci, TrapOdds> {
-  const played = groupBy(moves, ({ from }) => from);
-  const movesAt = (key: PositionKey): readonly OddsMove[] => played.get(key) ?? [];
-  const { chanceAt, worth } = steeredChances(
-    movesByPly(start, moves, plies),
-    ({ trap }) => trap !== undefined,
-  );
+  const places = gamesFrom(start, moves, plies);
+  const { chanceAt, worth } = steeredChances(places, ({ trap }) => trap !== undefined);
   /** The learner's moves on the way to a trap, best first; ties keep the guide's order. */
-  const choicesAt = ({ at, ply }: Pick<Turn, 'at' | 'ply'>) =>
-    movesAt(at)
-      .filter((move) => worth(move, ply) > 0)
-      .sort((a, b) => worth(b, ply) - worth(a, ply));
+  const choicesAt = ({ steps }: Place<OddsMove>) =>
+    steps.filter((step) => worth(step) > 0).sort((a, b) => worth(b) - worth(a));
 
-  /** What games at `from`, `depth` moves in, fall into, the learner playing best. */
-  const trappedFrom = (from: PositionKey, depth: number): Trapped =>
-    addedUp(flowsInto(from, depth, movesAt, worth, ({ trap }) => trap));
+  /** What games at `place` fall into, the learner playing best. */
+  const trappedFrom = (place: Place<OddsMove>): Trapped =>
+    addedUp(flowsInto(place, worth, ({ trap }) => trap));
 
-  const optionsAt = (turn: Turn): TrapOption[] =>
-    choicesAt(turn)
-      .filter((move, i) => i === 0 || worth(move, turn.ply) >= LEAST_SHARE)
-      .map(({ uci, to }) => ({ move: named(turn.at, uci), ...trappedFrom(to, turn.ply + 1) }));
+  const optionsAt = (place: Place<OddsMove>): TrapOption[] =>
+    choicesAt(place)
+      .filter((step, i) => i === 0 || worth(step) >= LEAST_SHARE)
+      .map(({ move, to }) => ({ move: named(place.at, move.uci), ...trappedFrom(to) }));
 
-  const oddsAfter = (to: PositionKey): TrapOdds => {
-    const trapping = ({ at, ply, share }: Turn) => share * chanceAt(at, ply);
-    const turns = nextTurns(movesAt(to), to)
+  const oddsAfter = (after: Place<OddsMove>): TrapOdds => {
+    const trapping = ({ place, share }: Turn) => share * chanceAt(place);
+    const turns = nextTurns(after)
       .filter((turn) => trapping(turn) > 0)
       .sort((a, b) => trapping(b) - trapping(a));
     // Traps sprung before the learner's next move are no choice's.
     const sprung = new Map<string, Flow>();
-    for (const move of movesAt(to))
+    for (const { move } of after.steps)
       if (move.trap !== undefined && move.share > 0) join(sprung, move.trap, through(move));
     const now: readonly TrapBranch[] = sprung.size ? [{ options: [addedUp(sprung)] }] : [];
-    const [next, ...others] = new Set(turns.map((turn) => named(turn.at, choicesAt(turn)[0].uci)));
+    const [next, ...others] = new Set(
+      turns.map(({ place }) => named(place.at, choicesAt(place)[0].move.uci)),
+    );
     const oneNext = !now.length && !others.length;
     const often = turns.filter((turn) => trapping(turn) >= LEAST_SHARE);
     // Where no reply traps often, all are told, or none beside a trap sprung now: one list says it all.
     const told = often.length || now.length ? often : turns;
     const later = told.map((turn) => ({
       reply: turn.reply && {
-        move: named(to, turn.reply.uci),
+        move: named(after.at, turn.reply.uci),
         share: turn.share,
         ofGames: turn.reply.ofGames,
       },
-      options: optionsAt(turn),
+      options: optionsAt(turn.place),
     }));
     const chooses = later.some(({ options }) => options.length > 1);
     const splits = later.length > 0 && (!oneNext || chooses);
     return {
-      ...trappedFrom(to, 1),
+      ...trappedFrom(after),
       next: oneNext ? next : undefined,
       branches: splits ? [...now, ...later] : [],
       more: splits ? turns.length - told.length : 0,
@@ -146,18 +142,18 @@ export function trapOdds(
   };
 
   return new Map(
-    movesAt(start)
-      .filter(({ trap, to }) => trap === undefined && chanceAt(to, 1) > 0)
-      .map(({ uci, to }) => [uci, oddsAfter(to)]),
+    places[0].steps
+      .filter(({ move, to }) => move.trap === undefined && chanceAt(to) > 0)
+      .map(({ move, to }) => [move.uci, oddsAfter(to)]),
   );
 }
 
-/** The learner's next turns once the game is at `to`, whose moves are `moves`: that one, or one per reply. */
-function nextTurns(moves: readonly OddsMove[], to: PositionKey): Turn[] {
-  if (isLearners(moves)) return [{ at: to, ply: 1, share: 1 }];
-  return moves
-    .filter(({ trap }) => trap === undefined)
-    .map((reply) => ({ at: reply.to, ply: 2, share: reply.share, reply }));
+/** The learner's next turns once the game is at `place`: that one, or one per reply. */
+function nextTurns(place: Place<OddsMove>): Turn[] {
+  if (isLearners(place)) return [{ place, share: 1 }];
+  return place.steps
+    .filter(({ move }) => move.trap === undefined)
+    .map(({ move, to }) => ({ place: to, share: move.share, reply: move }));
 }
 
 /** `trapped`, the games that fall into each trap by name, some into one, as a whole. */
@@ -177,8 +173,8 @@ const chanceOf = ({ share, once }: Flow): Chance => ({
   ...(once.length > 0 && { once: true }),
 });
 
-/** Whether `moves`, all those of one position, are the learner's: one side moves there. */
-const isLearners = (moves: readonly OddsMove[]) => moves[0]?.chosen ?? false;
+/** Whether the learner moves at `place`: one side plays all its moves. */
+const isLearners = ({ steps }: Place<OddsMove>) => steps[0]?.move.chosen ?? false;
 
 /** `uci`, played at `at`, as text names it: "...Bc5". */
 const named = (at: PositionKey, uci: Uci) => unnumberedMove(sanAt(at, uci), keyTurn(at));

@@ -163,8 +163,9 @@ const marked = new WeakMap<Lesson, readonly MarkedMove[]>();
 /**
  * How many times the walk's depth a move order through the moves it went may
  * take and still count: a longer detour is rare, and counting further costs
- * a pass per ply where a circle goes round (twice costs what the fewest-move
- * reach did, measured on the Caro-Kann).
+ * more, since a position counts again at each number of moves it is reached
+ * after (twice costs what the fewest-move reach did, measured on the
+ * Caro-Kann).
  */
 const DETOUR = 2;
 
