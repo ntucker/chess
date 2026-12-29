@@ -153,7 +153,7 @@ async function search(name: string, wait = 1000) {
   await pass(wait);
 }
 /** Opens the menu of Ned, already chosen, or closes it. */
-const pressNed = () => press('Ned');
+const pressNed = () => press(/^Ned(, loading games)?$/);
 /** Opens the opponent's popover and picks Ned from lichess. */
 async function pickNed() {
   await act(async () => host.querySelector<HTMLElement>('[aria-expanded]')!.click());
@@ -272,7 +272,7 @@ describe('ProfileChoice', () => {
     expect(menu()!.textContent).toContain('100 games');
     expect(popover()!.textContent).toContain('lichess asked to wait a minute.');
     // Nothing is on its way, so nothing says so.
-    expect(document.querySelector('[aria-label^="Loading Ned\'s games"]')).toBeNull();
+    expect(named('Ned, loading games')).toBeUndefined();
     await press('Try again');
     await pass(100);
     expect(menu()!.textContent).toContain('130 games');
@@ -520,16 +520,16 @@ describe('ProfileChoice', () => {
     expect(named('Ned')).toBeUndefined();
 
     // Added again, they start over, and say so, though a page answered not a second before.
-    const spinner = () => document.querySelector('[aria-label^="Loading Ned\'s games"]');
+    const loading = () => named('Ned, loading games');
     for (const count of [5, 4]) {
       pages = [() => new Promise((resolve) => (answer = resolve))];
       await search('ned', SETTLE_MS);
       await press('Practise against Ned from lichess');
       await pass(100);
-      expect(spinner()).not.toBeNull();
+      expect(loading()).toBeDefined();
       await act(async () => answer(answered(pgns(count).join(''))));
       await pass(100);
-      expect(spinner()).toBeNull();
+      expect(loading()).toBeUndefined();
       await pressNed();
       expect(menu()!.textContent).toContain(`${count} games`);
       await press('Remove Ned');

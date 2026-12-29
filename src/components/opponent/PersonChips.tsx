@@ -1,4 +1,4 @@
-import { a11yState, Pressable, Text, useTheme } from '@reactive/silk-native';
+import { a11yState, Pressable, Spinner, Text, useTheme } from '@reactive/silk-native';
 import type { ComponentRef, ReactNode, Ref } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -63,6 +63,7 @@ export function PersonChip({
         children,
         ...sites,
         ...(only ? [`${gameNoun({ speed: only })}s only`] : []),
+        ...(menu?.isLoading ? ['loading games'] : []),
       ].join(', ')}
       {...a11yState({ checked: chosen })}
       {...hinted}
@@ -92,7 +93,7 @@ export function PersonChip({
       ) : null}
       {menu ? (
         <>
-          {menu.mark}
+          {menu.isLoading ? <Spinner size="sm" tone="accent" aria-hidden /> : null}
           <Icon name={menu.open ? 'chevron-up' : 'chevron-down'} size={12} color={accent.text} />
           {hintText}
         </>
@@ -106,8 +107,8 @@ interface ChipMenu {
   readonly open: boolean;
   /** What it is for, for screen readers. */
   readonly hint: string;
-  /** What is going on with the person that the menu tells more of. */
-  readonly mark?: ReactNode;
+  /** Games of theirs are on their way. */
+  readonly isLoading: boolean;
 }
 
 /** After the chips: opens a search for someone to add to them, and closes it while it shows (`open`). */

@@ -364,3 +364,11 @@ export function useProfileLoading(profile: Profile | undefined) {
     retry: load,
   };
 }
+
+/** Whether games of any account of `person`'s are on their way (`useProfileLoading`). */
+export function usePersonLoading(person: PersonProfile | undefined) {
+  // They have one a site at most (`sitesWithout`).
+  const first = useProfileLoading(person?.accounts[0]);
+  const second = useProfileLoading(person?.accounts[1]);
+  return first.loading || second.loading;
+}

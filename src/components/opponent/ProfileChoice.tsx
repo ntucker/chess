@@ -1,5 +1,5 @@
 import { useController, useDLE } from '@data-client/react';
-import { Spinner, Stack } from '@reactive/silk-native';
+import { Stack } from '@reactive/silk-native';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -18,12 +18,7 @@ import {
   profileRating,
 } from '@/profile/profile';
 import { getAccounts } from '@/resources/accounts';
-import {
-  type PersonProfile,
-  takeInProfile,
-  usePerson,
-  useProfileLoading,
-} from '@/resources/profiles';
+import { takeInProfile, usePerson, usePersonLoading } from '@/resources/profiles';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { listed } from '@/words';
 
@@ -61,6 +56,8 @@ export function ProfileChoice({ onHold }: Props) {
   const isFirst = (person: ProfileId) => Number(profileKey(person) === first);
   const people = [...known].sort((a, b) => isFirst(b) - isFirst(a));
   const person = usePerson(chosen);
+  // Not while all that miss some failed: `LoadFailures` says so.
+  const isLoading = usePersonLoading(person);
   // What the search is for: another person, or another account of the one chosen, while they can get one.
   const [search, setSearch] = useState<'person' | 'account'>();
   const joining =
@@ -133,7 +130,7 @@ export function ProfileChoice({ onHold }: Props) {
                         ? {
                             open: isMenuOpen,
                             hint: 'Opens their games and what to do with them',
-                            mark: person && <LoadingMark {...person} />,
+                            isLoading,
                           }
                         : undefined
                     }
@@ -222,20 +219,6 @@ export function ProfileChoice({ onHold }: Props) {
       <TrainingProgress person={searching ? undefined : person} />
     </Stack>
   );
-}
-
-/**
- * That games of `name`'s are on their way from any of `accounts`, not where all
- * that miss some failed (`LoadFailures`). It asks account by account, each from
- * the one before, as `useProfileLoading` answers for one.
- */
-function LoadingMark({
-  name,
-  accounts: [account, ...others],
-}: Readonly<Pick<PersonProfile, 'name' | 'accounts'>>) {
-  const { loading } = useProfileLoading(account);
-  if (loading) return <Spinner size="sm" tone="accent" label={`Loading ${name}'s games`} />;
-  return others.length ? <LoadingMark name={name} accounts={others} /> : null;
 }
 
 const styles = StyleSheet.create({
