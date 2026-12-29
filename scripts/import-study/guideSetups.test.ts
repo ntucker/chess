@@ -261,6 +261,10 @@ describe('lowestRows', () => {
     expect(lowestRows(rows(990, 9, 1)).tail).toEqual(['s2']);
   });
 
+  it('leaves out the later of two tied rows, as the list ranks it lower', () => {
+    expect(lowestRows(rows(990, 5, 5)).tail).toEqual(['s2']);
+  });
+
   it('counts mistakes toward the total but never lists them', () => {
     const { tail, rest } = lowestRows([
       { key: 'mark', score: 0.0001, isSetup: false },

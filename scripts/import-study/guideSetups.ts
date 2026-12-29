@@ -237,7 +237,9 @@ export function lowestRows(
   const tail: PositionKey[] = [];
   const rest: PositionKey[] = [];
   let fromHere = 0;
-  for (const { key, score, isSetup } of rows.toSorted((a, b) => a.score - b.score)) {
+  // Best first as the list ranks them, ties in its order, then from the lowest up.
+  const lowestFirst = rows.toSorted((a, b) => b.score - a.score).reverse();
+  for (const { key, score, isSetup } of lowestFirst) {
     fromHere += score;
     if (isSetup) (fromHere < floor ? tail : rest).push(key);
   }
