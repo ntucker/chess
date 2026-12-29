@@ -117,7 +117,8 @@ interface Visit {
  * to the history, so the browser's Back returns to the start (unless the
  * moves `/` names pick it, as an imported game's do: Back there would only
  * pick it again, so the lesson replaces it; and so it does an opportunity's
- * entry, whose Back returns to the game it was opened from); from another
+ * entry, whose Back returns to the game it was opened from, and one the game
+ * came back to from a lesson, to pick again); from another
  * lesson it replaces that one, and so does `/` when a first move (or the
  * other side's start) picks no lesson, so no other entry's game is lost
  * (`dismissTo` would land on the entry underneath and take its game).
@@ -363,7 +364,10 @@ function nextSend(
     // Back from a pick returns to the start, unless the start's own moves
     // pick it: there Back would only pick it again, so the lesson takes its place.
     const startPicks = opens !== undefined && lessonOf(index, side, opens) === picked;
-    return bound.address === undefined && picked !== undefined && !startPicks
+    // Nor does it where the game came to `/` from a lesson, whose entry `/` took over.
+    const since = opens && startsWith(game.moves, opens) ? opens.length : 0;
+    const returned = pickedBefore(guidePath(index, side, game.moves), since);
+    return bound.address === undefined && picked !== undefined && !startPicks && !returned
       ? { address: picked, how: 'push' }
       : { address: picked, how: 'replace' };
   }
@@ -374,6 +378,15 @@ function nextSend(
     ? { address: picked, how: 'set' }
     : undefined;
 }
+
+/** Whether the game, past its first `since` moves, was in a guide before it last got to where an opening is picked. */
+const pickedBefore = ({ steps }: GuidePath, since: number) =>
+  steps
+    .slice(
+      since,
+      steps.findLastIndex(({ picking }) => picking),
+    )
+    .some(({ opening }) => opening !== undefined);
 
 /**
  * An opportunity's address, in `lesson` or before one is picked, naming the

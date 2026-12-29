@@ -600,7 +600,7 @@ export interface GuidePath<Id extends string = string> {
   readonly side: Color;
   /** After each number of moves, from none. */
   readonly steps: readonly PathStep<Id>[];
-  /** The lesson of `namedPath`, which the page's lists stay with also before the steps that name it. */
+  /** The lesson of `namedPath`, whose opportunities the page lists at every step, also those before it is named. */
   readonly named?: Id;
 }
 

@@ -153,6 +153,9 @@ describe('creditsAt', () => {
     // Also under a lesson named all along.
     const named = { ...through, path: namedPath(through.path, 'boden-kieseritzky') };
     expect(creditsAt(named, 7)).toEqual([...SAMPLE.sources, own]);
+    // Stepped back before the opened lesson, whose guide stays on the page.
+    const opened = { ...through, path: namedPath(through.path, 'italian', 6) };
+    expect(creditsAt(opened, 5)).toEqual([...SAMPLE.sources, own]);
     const usual = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bc4');
     expect(creditsAt(meetingGuides(usual, { italian }), 5)).toEqual([own]);
   });

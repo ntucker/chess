@@ -390,6 +390,21 @@ describe('useOpeningsGame', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/lesson/caro-kann', AT_ONCE);
   });
 
+  it('keeps one entry for a game that comes back from a lesson to where one is picked', async () => {
+    await render(undefined, undefined, '0.0', undefined, MEETING_INDEX);
+    await act(() => latest().playAs('white'));
+    await play('e2e4', 'e7e5', 'g1f3', 'g8f6');
+    expect(mockRouter.push).toHaveBeenCalledWith('/lesson/boden-kieseritzky', AT_ONCE);
+    await render('boden-kieseritzky', undefined, '1.0', undefined, MEETING_INDEX);
+    // Back to 1.e4 e5, where the address is the start's, in the lesson's place.
+    await play('f3g1', 'f6g8');
+    expect(mockRouter.replace).toHaveBeenLastCalledWith('/', AT_ONCE);
+    await render(undefined, undefined, '1.1', undefined, MEETING_INDEX);
+    await play('g1f3', 'b8c6');
+    expect(mockRouter.replace).toHaveBeenLastCalledWith('/lesson/italian', AT_ONCE);
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+  });
+
   it("replaces a lesson's address when another is picked from it", async () => {
     await show('caro-kann');
     await play('c7c6');

@@ -51,11 +51,11 @@ export const gameGuides = (
 });
 
 /**
- * What has to load before `path` can be shown: the lesson of each opening the
- * game is in along it, of the one the page names and of each guide that has moves played in it, but at a
- * position several guides have, where the side's shared file has what the others
- * say. Where the opening is picked needs nothing, and a position the table of
- * guides doesn't list only the lesson the game is in there.
+ * What has to load before `path` can be shown: the lesson the page names, if one
+ * is `named`, and at each position that of the opening the game is in and those of
+ * the other guides there. Where several guides have moves, the side's shared file
+ * says what the others do. Where the opening is picked needs nothing, and a
+ * position the table of guides doesn't list only the lesson the game is in.
  */
 export function neededGuides<Id extends string>({
   steps,
@@ -172,8 +172,8 @@ export function endedAt(guides: GameGuides, line: readonly Uci[], ply: number): 
   const listing = movesAt(guides, ply - 1).filter(({ moves }) =>
     moves.some(({ uci }) => uci === line[ply - 1]),
   );
-  // At a position the table doesn't list, all of its guides end where one does, unless it is one of the
-  // learner's set-ups that ends there.
+  // The table lists each position where the guides change, so at one it doesn't list, a line end of
+  // the lesson shown is one of every guide the game is in there.
   const lesson = shownLesson(guides, ply);
   const ending = ends ?? (lesson && linePlace(lesson, key) === 'end' ? here : []);
   return listing.flatMap(({ id }) => (ending.includes(id) ? [id] : []));
@@ -198,10 +198,14 @@ export function wentOnFrom(
     : undefined;
 }
 
-/** Every source the page credits after `ply` moves: those of the lesson shown, and of the openings the game came through. */
+/**
+ * Every source the page credits after `ply` moves: those of the lesson shown, of
+ * the one whose opportunities it lists, and of the openings the game came through.
+ */
 export function creditsAt(guides: GameGuides, ply: number): readonly LessonSource[] {
   const through = guides.path.steps
     .slice(0, ply)
     .flatMap(({ opening }) => (opening && guides.lessons[opening]?.sources) || []);
-  return uniqueSources([...(shownLesson(guides, ply)?.sources ?? []), ...through]);
+  const shown = [shownLesson(guides, ply), homeLesson(guides, ply)];
+  return uniqueSources([...shown.flatMap((lesson) => lesson?.sources ?? []), ...through]);
 }
