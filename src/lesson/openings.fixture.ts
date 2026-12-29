@@ -37,7 +37,7 @@ export function guideLesson(id: string, side: Color, ...lines: string[][]): Less
  * of the position after `sans`: it takes that position and every position
  * the guide reaches from it.
  */
-function withVariation(
+export function withVariation(
   lesson: Lesson,
   id: VariationId,
   name: string,

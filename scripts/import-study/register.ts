@@ -1,8 +1,12 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import { type Color, COLORS } from '@/game/replay';
 import { readLesson, type Lesson } from '@/lesson/lesson';
-import type { LessonIndex } from '@/lesson/openings';
+import { type LessonIndex, lessonIndex } from '@/lesson/openings';
+import { sharedGuides, type SharedGuides } from '@/lesson/shared';
+
+import { sharedJson } from './lessonJson';
 
 /**
  * `source` (src/resources/lesson.ts) with lesson `id` in its `LESSONS`
@@ -12,11 +16,11 @@ import type { LessonIndex } from '@/lesson/openings';
  */
 export function registered(source: string, id: string): string {
   const key = /^[A-Za-z_$][\w$]*$/.test(id) ? id : `'${id}'`;
-  if (source.includes(`\n  ${key}:`)) return source;
+  const [registry] = /export const LESSONS = \{\n(?:.*\n)*?(?=\};)/.exec(source) ?? [];
+  if (!registry) throw new Error('Could not find LESSONS in the lesson registry');
+  if (registry.includes(`\n  ${key}:`)) return source;
   const entry = `  ${key}: () => import('@/assets/lessons/${id}.lesson'),\n`;
-  const updated = source.replace(/(export const LESSONS = \{\n(?:.*\n)*?)(\};)/, `$1${entry}$2`);
-  if (updated === source) throw new Error('Could not find LESSONS in the lesson registry');
-  return updated;
+  return source.replace(registry, () => registry + entry);
 }
 
 /** The lesson in the file `path` (JSON), checked as `readLesson` checks it. */
@@ -43,10 +47,36 @@ export function indexedWith(file: string, lesson: Lesson): Lesson[] {
   return ids.map((id) => (id === lesson.id ? lesson : readIndexed(file, id)));
 }
 
-/** Writes `index` as the lesson index `file`, one entry a line. */
-export function writeIndex(file: string, index: LessonIndex) {
+/** What the app reads beside the lesson files, worked out from all of them. */
+export interface Derived {
+  readonly index: LessonIndex;
+  /** Each side's shared file. */
+  readonly shared: Readonly<Record<Color, SharedGuides>>;
+}
+
+/** What `lessons`, all of them, give; throws where `lessonIndex` does. */
+export function derive(lessons: readonly Lesson[]): Derived {
+  const index = lessonIndex(lessons);
+  return {
+    index,
+    shared: {
+      white: sharedGuides(lessons, index, 'white'),
+      black: sharedGuides(lessons, index, 'black'),
+    },
+  };
+}
+
+/** Writes the lesson index `file`, one lesson a line, and each side's shared file in the folder `shared` beside it. */
+export function writeDerived(file: string, { index, shared }: Derived) {
   const lines = Object.entries(index).map(
     ([id, entry]) => `  ${JSON.stringify(id)}: ${JSON.stringify(entry)}`,
   );
   writeFileSync(file, `{\n${lines.join(',\n')}\n}\n`);
+  const folder = join(dirname(file), 'shared');
+  mkdirSync(folder, { recursive: true });
+  for (const side of COLORS)
+    writeFileSync(join(folder, `${side}.lesson`), sharedJson(shared[side]));
 }
+
+/** Writes what the lesson index `file`'s lessons give (`derive`), as their files are now. */
+export const rederive = (file: string) => writeDerived(file, derive(indexedLessons(file)));
