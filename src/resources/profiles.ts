@@ -12,6 +12,7 @@ import {
 } from '@/profile/person';
 import {
   GAMES_STEP,
+  idOf,
   type LoadedSpan,
   MOST_GAMES,
   newProfile,
@@ -26,7 +27,7 @@ import {
 import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
-import { forgetHabits, ProfileHabits } from './habits';
+import { forgetHabits, habitsRemoved, ProfileHabits } from './habits';
 import { changingProfiles, savedProfile, savedUnder } from './savedProfile';
 import { StorageSync } from './storageSync';
 
@@ -218,15 +219,15 @@ export const wantMoreGames = new Endpoint(
 
 /**
  * Takes in the games another tab loads, so each tab plays from all of them
- * (`StorageSync`). An account it removes needs nothing: the settings, which tabs
- * share too, no longer name them.
+ * (`StorageSync`). Of an account it removes, only the habits need to go: the
+ * settings, which tabs share too, no longer name them.
  */
 export class ProfilesSync extends StorageSync {
   constructor() {
     super(PROFILES, (controller, key) => {
       const profile = savedUnder(key);
-      if (!profile) return;
-      controller.setResponse(getProfile, { site: profile.site, name: profile.name }, profile);
+      if (profile) controller.setResponse(getProfile, idOf(profile), profile);
+      else habitsRemoved(controller, key.slice(PROFILES.length));
     });
   }
 }

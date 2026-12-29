@@ -65,9 +65,14 @@ export function subscribeStorage(key: string, onChange: (changed: string) => voi
   return () => window.removeEventListener('storage', onStorage);
 }
 
+/** Forgets what only this visit has under `key`, and leaves what is on the device. */
+export function clearUnsaved(key: string) {
+  unsaved.delete(key);
+}
+
 /** Forgets what is saved under `key`. */
 export function clearStorage(key: string) {
-  unsaved.delete(key);
+  clearUnsaved(key);
   try {
     globalThis.localStorage?.removeItem(key);
   } catch {

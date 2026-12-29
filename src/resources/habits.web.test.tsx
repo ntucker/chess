@@ -1,4 +1,4 @@
-import { DataProvider, useController } from '@data-client/react';
+import { DataProvider, getDefaultManagers, useController } from '@data-client/react';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -10,6 +10,7 @@ import { newProfile, type ProfileGames, profileStorageKey, profileText } from '@
 import { game, profileOf } from '@/profile/profile.fixture';
 
 import { forgetHabits, habitGuesses, useHabitsLoading } from './habits';
+import { ProfilesSync } from './profiles';
 
 /**
  * Maia's shares: people seldom play 1...b5 anywhere, and the higher their level the more they play 1...e5. To
@@ -44,10 +45,12 @@ async function load(profile: ProfileGames) {
   await show(profile);
 }
 
+const managers = () => [new ProfilesSync(), ...getDefaultManagers()];
+
 async function show(profile: PersonGames) {
   await act(async () =>
     root.render(
-      <DataProvider>
+      <DataProvider managers={managers}>
         <Loader profile={profile} />
       </DataProvider>,
     ),
@@ -227,6 +230,31 @@ it('keeps nothing of a person removed while Maia reads', async () => {
   await load(NED);
   expect(mockExpects).toHaveBeenCalledTimes(1);
   expect(kept()).toBeUndefined();
+});
+
+it('reads a person another tab removed anew, also where only this visit kept what it read', async () => {
+  const { setItem } = Storage.prototype;
+  jest.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+    this: Storage,
+    key: string,
+    text: string,
+  ) {
+    if (key.startsWith('remakeable/')) throw new Error('QuotaExceededError');
+    setItem.call(this, key, text);
+  });
+  const rated = (rating: number) =>
+    profileOf(...NED.games.slice(0, 1).map((played) => ({ ...played, rating })));
+  await load(rated(1500));
+  expect(mockExpects.mock.calls.map(([rating]) => rating)).toEqual([1500, 1500]);
+
+  localStorage.removeItem(profileStorageKey(NED));
+  const event = new StorageEvent('storage', { key: profileStorageKey(NED) });
+  await act(async () => window.dispatchEvent(event));
+  mockExpects.mockClear();
+  // Added again, a step stronger, which would leave readings from before at their level.
+  await load(rated(1600));
+  expect(mockExpects.mock.calls.map(([rating]) => rating)).toEqual([1600, 1600]);
+  forgetHabits(NED);
 });
 
 it("keeps what was read before their games made room for another person's", async () => {

@@ -2,7 +2,13 @@ import type { Controller } from '@data-client/react';
 import { useController, useDLE } from '@data-client/react';
 import { Endpoint, Entity } from '@data-client/rest';
 
-import { clearStorage, readStorage, remakeableKey, writeStorage } from '@/context/storage';
+import {
+  clearStorage,
+  clearUnsaved,
+  readStorage,
+  remakeableKey,
+  writeStorage,
+} from '@/context/storage';
 import { moverAt } from '@/game/replay';
 import { type Expectation, maiaExpects } from '@/maia/engine';
 import type { MaiaRating } from '@/maia/ratings';
@@ -29,8 +35,11 @@ import { inTurn } from '@/sites/turn';
 import { estimateKey, getMaiaShares } from './maia';
 import { changingProfiles, savedProfile } from './savedProfile';
 
-/** Where an account's habits are kept (`habitsText`), apart from its games, which are written far more often. */
-const keyOf = (id: ProfileId) => remakeableKey(`habits/${profileKey(id)}`);
+/**
+ * Where the habits of `account` (its `profileKey`) are kept (`habitsText`),
+ * apart from its games, which are written far more often.
+ */
+const keyOf = (account: string) => remakeableKey(`habits/${account}`);
 
 /** An account's habits on the device (src/profile/habits.ts). */
 export class ProfileHabits extends Entity implements AccountHabits {
@@ -47,7 +56,11 @@ export class ProfileHabits extends Entity implements AccountHabits {
 }
 
 const saved = (id: ProfileId): AccountHabits =>
-  parseHabits(readStorage(keyOf(id)) ?? '') ?? { ...idOf(id), rating: undefined, readings: {} };
+  parseHabits(readStorage(keyOf(profileKey(id))) ?? '') ?? {
+    ...idOf(id),
+    rating: undefined,
+    readings: {},
+  };
 
 /** What is known of a person's habits so far, account by account, which `useHabitsLoading` adds to. */
 const getHabits = new Endpoint(async (person: PersonId) => savedOf(person), {
@@ -60,7 +73,18 @@ const getHabits = new Endpoint(async (person: PersonId) => savedOf(person), {
 const savedOf = (person: PersonId) => accountsOf(person).map(saved);
 
 /** Takes `id`'s habits off the device; whoever calls it takes its games too, so that a batch on its way isn't saved (`keep`). */
-export const forgetHabits = (id: ProfileId) => clearStorage(keyOf(id));
+export const forgetHabits = (id: ProfileId) => clearStorage(keyOf(profileKey(id)));
+
+/** Forgets what this tab has of the habits of `account` (its `profileKey`), which another tab removed. */
+export function habitsRemoved(ctrl: Controller, account: string) {
+  clearUnsaved(keyOf(account));
+  ctrl.invalidateAll({
+    testKey: (key) => {
+      const [name, ...accounts] = key.split(' ');
+      return name === getHabits.name && accounts.includes(account);
+    },
+  });
+}
 
 /** Whether `id`'s games are on the device: they may have been removed, here or in another tab. */
 const isKept = (id: ProfileId) => !!readStorage(profileStorageKey(id));
@@ -81,7 +105,10 @@ function keep(
 ) {
   const games = savedProfile(id)?.games ?? [];
   if (!games.length) return;
-  writeStorage(keyOf(id), habitsText(withReadings(saved(id), games, rating, read)));
+  const key = keyOf(profileKey(id));
+  const text = habitsText(withReadings(saved(id), games, rating, read));
+  // On a full device a save takes another account's place, so none that changes nothing.
+  if (text !== readStorage(key)) writeStorage(key, text);
 }
 
 /** The positions of `profile`'s games to read next: `next` names the first. */
