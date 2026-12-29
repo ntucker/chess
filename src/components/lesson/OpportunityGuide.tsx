@@ -39,14 +39,7 @@ import { fonts, lineHeightOf } from '@/theme/theme';
 
 import { ModelMark } from './IdeaCard';
 import { BEST_DEFENCE, MATE_MARK, Meters, spokenMeters } from './OpportunityMeters';
-import {
-  DOUBT_SIZE,
-  DOUBT_TIPS,
-  DoubtMark,
-  OnceMark,
-  playedText,
-  spokenPlayed,
-} from './PlayedCount';
+import { DOUBT_TIPS, DoubtMark, OnceMark, playedText, spokenPlayed } from './PlayedCount';
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
@@ -132,7 +125,7 @@ export function OpportunityGuide(props: Props) {
   const { guide, onBack, bookmark, measure, density } = props;
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
-  const { name, idea, meters, doubt } =
+  const { name, namedBy, idea, meters, doubt } =
     props.shown === 'all' ? { ...props.guide, meters: props.meters, doubt: props.doubt } : {};
   return (
     <View style={[styles.guide, density === 'comfortable' && styles.fill]}>
@@ -141,7 +134,10 @@ export function OpportunityGuide(props: Props) {
         <GuideTitle
           guide={{ name, entering: guide.entering }}
           spoken={meters && [...spokenMeters(meters), ...(doubt ? [DOUBT_TIPS[doubt]] : [])]}
-          mark={doubt && <DoubtMark tip={DOUBT_TIPS[doubt]} />}
+          marks={[
+            ...(doubt ? [<DoubtMark key="doubt" tip={DOUBT_TIPS[doubt]} />] : []),
+            ...(namedBy ? [<ModelMark key="name" writer={namedBy} what="name" />] : []),
+          ]}
         />
         {meters ? <Meters {...meters} meter={styles.meter} /> : null}
         {measure?.running ? (
@@ -158,7 +154,7 @@ export function OpportunityGuide(props: Props) {
           ]}
         />
       </View>
-      {idea ? <SetupIdea note={idea} /> : null}
+      {idea ? <SetupIdea note={idea} withName={!!name && !namedBy} /> : null}
       {props.shown === 'all' ? <GuideTree {...props} /> : <PracticeReplies {...props} />}
     </View>
   );
@@ -310,15 +306,15 @@ function GuideTree({
   );
 }
 
-/** The set-up's idea: its sentence, and the mark crediting the model that wrote it. */
-function SetupIdea({ note }: { readonly note: Note }) {
+/** The set-up's idea: its sentence, and the mark crediting the model that wrote it, and the name too (`withName`). */
+function SetupIdea({ note, withName }: { readonly note: Note; readonly withName: boolean }) {
   const writer = creditedWriter(note);
   return (
     <View style={styles.idea}>
       <Text role="bodySm" tone="secondary" style={styles.ideaText}>
         {note.text}
       </Text>
-      {writer ? <ModelMark writer={writer} subject="set-up" /> : null}
+      {writer ? <ModelMark writer={writer} what={withName ? 'name and idea' : 'idea'} /> : null}
     </View>
   );
 }
@@ -353,16 +349,16 @@ interface Previewing {
  * An opportunity's title, as one header: "Opportunity" over its name (its
  * set-up's name in words, else its entering move in notation). It
  * takes the room its row leaves; `spoken` follows the name for a screen
- * reader, and `mark` ends its first line, so the name keeps the whole width.
+ * reader, and `marks` end its first line, so the name keeps the whole width.
  */
 export function GuideTitle({
   guide,
   spoken = [],
-  mark,
+  marks = [],
 }: {
   readonly guide: Pick<Guide, 'name' | 'entering'>;
   readonly spoken?: readonly string[];
-  readonly mark?: ReactNode;
+  readonly marks?: readonly ReactNode[];
 }) {
   const name = guideName(guide);
   return (
@@ -372,7 +368,7 @@ export function GuideTitle({
         accessibilityRole="header"
         accessibilityLabel={['Opportunity', name, ...spoken].join(', ')}
       >
-        <Eyebrow numberOfLines={1} style={mark ? styles.marked : undefined}>
+        <Eyebrow numberOfLines={1} style={{ paddingRight: marks.length * MARK_ROOM }}>
           Opportunity
         </Eyebrow>
         {/* A name of a few words wraps rather than cut off beside the meters. */}
@@ -381,7 +377,7 @@ export function GuideTitle({
         </Text>
       </View>
       {/* Beside the header, not in it, which screen readers take as one. */}
-      {mark ? <View style={styles.titleMark}>{mark}</View> : null}
+      {marks.length > 0 ? <View style={styles.titleMarks}>{marks}</View> : null}
     </View>
   );
 }
@@ -884,6 +880,8 @@ export const spokenCause = ({ before, cause }: GuideOutline) =>
     .join(', ');
 
 const ROW_PAD = 7;
+/** What a mark takes on the title's first line: the widest, `ModelMark`, with its padding. */
+const MARK_ROOM = 22;
 
 /** A row's moves, set in the move font, shrinking to an ellipsis. */
 const moveText = { minWidth: 0, fontFamily: fonts.mono };
@@ -892,13 +890,13 @@ const styles = StyleSheet.create({
   guide: { gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38 },
   title: { flex: 1, minWidth: 0 },
-  marked: { paddingRight: DOUBT_SIZE + 4 },
-  titleMark: {
+  titleMarks: {
+    flexDirection: 'row',
+    alignItems: 'center',
     position: 'absolute',
     top: 0,
     right: 0,
     height: lineHeightOf('caption'),
-    justifyContent: 'center',
   },
   idea: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   ideaText: { flex: 1, minWidth: 0 },

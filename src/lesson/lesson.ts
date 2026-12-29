@@ -250,6 +250,8 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
    * importer's AI with `idea` (scripts/import-study/explain/setups.ts).
    */
   readonly name?: string;
+  /** Who wrote `name`, where that isn't who wrote `idea`: another writer did, or there is no idea. */
+  readonly namedBy?: AiWriter;
   /**
    * Why the set-up works: the trap it lays and the pieces that make it work,
    * drawn as its `ideas`, checked on the set-up's board like a move's note. A

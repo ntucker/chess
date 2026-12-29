@@ -90,7 +90,7 @@
  *
  * only recounts popularity in an existing lesson file from the store: every
  * position it counts, and every position already counted, such as a find's
- * path. It refuses a lesson built without some answers, whose finds and
+ * path. It refuses a lesson built without some or all counts, whose finds and
  * set-ups need a full import.
  *
  *   yarn import-study --claims assets/lessons/caro-kann.lesson
@@ -224,9 +224,10 @@ async function main() {
     const [file] = readCommand({ usage: USAGE, names: 1, flags: {} }, rest).names;
     if (!file) throw new UsageError(USAGE);
     const read = readLessonFile(file);
-    // A recount updates the counts only: the finds and set-ups measured on the missing answers as no games would stay.
-    if (read.popularity?.unanswered)
-      throw new Error(`${file} was built without some answers: import it again instead`);
+    // A recount updates the counts only: a lesson built without any would still lack its finds and
+    // set-ups, and one built without some would keep those measured as if there were no games.
+    if (!read.popularity || read.popularity.unanswered)
+      throw new Error(`${file} was built without some or all counts: import it again instead`);
     const explorer = lichessExplorer({ asks: 'none' });
     const lesson = await recountCounted(read, explorer.ask);
     writeLesson(file, checked(estimated(await withPopularity(lesson, explorer))));

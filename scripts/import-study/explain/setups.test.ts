@@ -80,6 +80,7 @@ describe('judgedSetup', () => {
         ...FABLE,
         ideas: [{ type: 'purpose', from: 'c5', relation: 'attacks', targets: ['f2'] }],
       },
+      writer: FABLE,
       refused: [],
     });
   });
@@ -131,6 +132,14 @@ describe('explainSetups', () => {
     const setup = lesson.positions[keyAfter(...BC5)].setup!;
     expect(setup.name).toBe('Pin that backfires');
     expect(setup.idea?.text).toBe(IDEA);
+    // Its idea credits the writer of both; a set-up without one names it.
+    expect(setup.namedBy).toBeUndefined();
+    const bare = Object.values(lesson.positions).filter(
+      (each) => each.setup?.name && !each.setup.idea,
+    );
+    expect(bare.map((each) => each.setup?.namedBy?.model)).toEqual(
+      bare.map(() => 'claude-fable-5-2'),
+    );
     expect(report).toMatchObject({
       asked: ASKED,
       named: ASKED,
@@ -140,18 +149,29 @@ describe('explainSetups', () => {
     });
   });
 
-  it("keeps what passed in a refused first answer where the retry's doesn't", async () => {
+  it("keeps what passed in a refused first answer where the retry's doesn't, each credited to its writer", async () => {
+    const OPUS = { model: 'claude-opus-5-6', effort: 'low' } as const;
+    const CODEX = { model: 'gpt-6.3-astra', effort: 'medium' } as const;
     // First a refused name with a true idea, then a good name with no idea.
     const ask: Ask<SetupItem, SetupAnswer> = async (_model, items) =>
       new Map(
         items.map((each) => [
           each.id,
-          { ...(each.refused ? answer('Pin that backfires', '') : answer('Bg5 pin')), id: each.id },
+          {
+            ...(each.refused
+              ? { ...answer('Pin that backfires', ''), ...OPUS }
+              : { ...answer('Bg5 pin'), ...CODEX }),
+            id: each.id,
+          },
         ]),
       );
     const { lesson, report } = await explainSetups(STAFFORD, ask);
     const setup = lesson.positions[keyAfter(...BC5)].setup!;
-    expect([setup.name, setup.idea?.text]).toEqual(['Pin that backfires', IDEA]);
+    expect(setup).toMatchObject({
+      name: 'Pin that backfires',
+      namedBy: OPUS,
+      idea: { text: IDEA, ...CODEX },
+    });
     // The report counts what the lesson keeps, the first answer's idea included.
     const kept = Object.values(lesson.positions).filter((each) => each.setup?.idea);
     expect(report).toMatchObject({ named: ASKED, explained: kept.length });

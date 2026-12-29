@@ -84,6 +84,8 @@ export const setupRunner = (run: Run) =>
 export interface NamedSetup {
   readonly name?: string;
   readonly idea?: Note;
+  /** Who answered. */
+  readonly writer: AiWriter;
   readonly refused: readonly Refusal[];
 }
 
@@ -122,13 +124,16 @@ export async function explainSetups(
     // What passed in a refused first answer stands where the retry's doesn't:
     // the name and idea are judged apart, both about this one set-up.
     const before = first.get(item.id);
-    const { name = before?.name, idea = before?.idea } = results.get(item.id) ?? {};
+    const after = results.get(item.id);
+    const { name, writer } = { ...(after?.name ? after : before) };
+    const idea = after?.idea ?? before?.idea;
+    const namedBy = name && !(idea && sameWriter(idea, writer)) ? writer : undefined;
     if (name) named++;
     if (idea) explained++;
     if (!name && !idea) unanswered++;
     const position = positions[key];
     if (position.setup && (name || idea))
-      positions[key] = { ...position, setup: { ...position.setup, name, idea } };
+      positions[key] = { ...position, setup: { ...position.setup, name, namedBy, idea } };
   }
   const values = [...results.values()];
   return {
@@ -144,6 +149,10 @@ export async function explainSetups(
   };
 }
 
+/** Whether `writer` wrote `note`. */
+const sameWriter = (note: Note, writer?: AiWriter) =>
+  note.model === writer?.model && note.effort === writer?.effort;
+
 /** `answer` for the set-up `item`, credited to `writer`: its name and note where they pass. */
 export function judgedSetup(answer: SetupAnswer, item: SetupItem, writer: AiWriter): NamedSetup {
   const name = answer.name.trim();
@@ -155,6 +164,7 @@ export function judgedSetup(answer: SetupAnswer, item: SetupItem, writer: AiWrit
   return {
     ...(!nameProblem && { name }),
     ...('note' in explained && { idea: explained.note }),
+    writer,
     refused: [
       ...(nameProblem ? [{ text: name, why: `its name ${nameProblem}` }] : []),
       ...('refused' in explained ? [explained.refused] : []),

@@ -357,18 +357,26 @@ export function NoteView({
   );
 }
 
-/** The AI that wrote a generated note, or a set-up's name and note, as a small mark whose tooltip names it, its effort where known, and the move or set-up (`subject`) no guide explains. */
+/** What a `ModelMark` credits a model with, as its tooltip starts: a move's note, or a set-up's name, idea or both. */
+const CREDITS = {
+  note: { wrote: 'Generated', about: 'move' },
+  name: { wrote: 'Name generated', about: 'set-up' },
+  idea: { wrote: 'Idea generated', about: 'set-up' },
+  'name and idea': { wrote: 'Name and idea generated', about: 'set-up' },
+};
+
+/** The AI (`writer`) that generated `what`, as a small mark whose tooltip names it, its effort where known, and that no guide explains the move or set-up. */
 export function ModelMark({
   writer: { model, effort },
-  subject = 'move',
+  what = 'note',
 }: {
   readonly writer: AiWriter;
-  readonly subject?: 'move' | 'set-up';
+  readonly what?: keyof typeof CREDITS;
 }) {
   const { theme } = useTheme();
   const by = `${AI_MODELS[model]}${effort ? ` at ${effort} effort` : ''}`;
-  const what = subject === 'set-up' ? 'Name and idea generated' : 'Generated';
-  const tip = `${what} by ${by}. No guide explains this ${subject}.`;
+  const { wrote, about } = CREDITS[what];
+  const tip = `${wrote} by ${by}. No guide explains this ${about}.`;
   return (
     <Tip tip={tip} style={styles.model}>
       <Icon name="sparkles" size={14} color={theme.semantic.color.textSecondary} />

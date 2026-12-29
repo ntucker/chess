@@ -128,7 +128,10 @@ export function withoutIdeas(lesson: Lesson): Lesson {
   const unnamed = Object.entries(positions).map(([key, position]) => [
     key,
     position.setup
-      ? { ...position, setup: { ...position.setup, name: undefined, idea: undefined } }
+      ? {
+          ...position,
+          setup: { ...position.setup, name: undefined, namedBy: undefined, idea: undefined },
+        }
       : position,
   ]);
   return { ...rest, positions: Object.fromEntries(unnamed) };

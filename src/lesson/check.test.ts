@@ -7,6 +7,7 @@ import { checkIdea, checkLesson, generatedIdeaProblem, trapProblem } from './che
 import { parsePositionKey, positionKey } from '@/game/replay';
 
 import {
+  type AiWriter,
   type Idea,
   type Lesson,
   LESSON_FORMAT,
@@ -782,7 +783,13 @@ describe('checkLesson', () => {
 
     it("holds a set-up's name to a few words and its idea to a generated note's rules, on its board, with lines to show them", () => {
       const d4 = positionKey(afterD4);
-      const named = (name?: string, idea?: Note, guide: SetupNode | null = GOOD_LINES) => {
+      const fable: AiWriter = { model: 'claude-fable-5-2' };
+      const named = (
+        name?: string,
+        idea?: Note,
+        guide: SetupNode | null = GOOD_LINES,
+        { namedBy }: { readonly namedBy?: AiWriter } = { ...(name && !idea && { namedBy: fable }) },
+      ) => {
         const lesson: Lesson = marking(
           { uci: 'g7g5', mistake: { cost: 0.3 } },
           { popularity: POPULARITY },
@@ -793,6 +800,7 @@ describe('checkLesson', () => {
           cost: [0.02, 0],
           lines: guide ?? undefined,
           name,
+          namedBy,
           idea,
         };
         return checkLesson(withSetup(lesson, setup));
@@ -806,6 +814,20 @@ describe('checkLesson', () => {
       };
       expect(named('Loose pawn on g5', idea)).toEqual([]);
       const at = `positions["${d4}"].setup`;
+      // The name's writer, which only an idea by the same one says too.
+      expect(named('Loose pawn on g5', undefined, GOOD_LINES, {})).toEqual([
+        { path: `${at}.namedBy`, message: expect.stringContaining('is missing') },
+      ]);
+      expect(
+        named('Loose pawn on g5', undefined, GOOD_LINES, {
+          namedBy: { ...fable, effort: 'huge' as 'high' },
+        }),
+      ).toEqual([
+        { path: `${at}.namedBy.effort`, message: expect.stringContaining('huge is not one of') },
+      ]);
+      expect(named(undefined, idea, GOOD_LINES, { namedBy: fable })).toEqual([
+        { path: `${at}.namedBy`, message: 'is on a set-up without a name' },
+      ]);
       // No guide to show them in.
       expect(named('Loose pawn on g5', idea, null)).toEqual([
         { path: at, message: 'has a name or idea but no lines, so no guide shows them' },
