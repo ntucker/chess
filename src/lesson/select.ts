@@ -106,6 +106,9 @@ export const isGuideRow = ({ guide }: Candidate) => guide !== undefined;
 /** Whether `row` is a move the person played against has never played from here, though they have games. */
 export const neverPlayed = ({ theirGames }: Candidate) => theirGames === 0;
 
+/** Whether `row` is a move the person played against has played from here or, where they have no games, may play (`guessed`). */
+export const isTheirs = ({ theirGames, guessed }: Candidate) => !!(theirGames || guessed);
+
 /**
  * An opponent's candidate played less often than this, as a share of the
  * candidates' games, is rare. A study can give twenty rare replies a line
@@ -137,9 +140,7 @@ export const FEWEST_RARE = 3;
  * is the most played of those.
  */
 export function mainCandidate(candidates: readonly Candidate[]): Candidate | undefined {
-  const advised = candidates.filter(
-    ({ move, theirGames, guessed }) => theirGames || guessed || move.book,
-  );
+  const advised = candidates.filter((row) => isTheirs(row) || row.move.book);
   // The first of each guide: a study's safe choice comes before its sharp one.
   const first = advised.filter((row, i) => i === 0 || row.under !== advised[i - 1].under);
   return first.reduce(
@@ -328,14 +329,12 @@ const sharedRow = (
  */
 export function underHeadings(rows: readonly Candidate[], home?: string): Candidate[] {
   if (!rows.some(({ under }) => under)) return [...rows];
-  const rest = rows.findIndex(
-    ({ under, theirGames, guessed }) => under || !(theirGames || guessed),
-  );
-  const groups = groupBy(rows.slice(rest), ({ under }) => under);
+  const start = rows.findIndex((row) => row.under || !isTheirs(row));
+  const groups = groupBy(rows.slice(start), ({ under }) => under);
   const headings = new Set([SHARED, home, ...groups.keys()]);
   headings.delete(undefined);
   return [
-    ...rows.slice(0, rest),
+    ...rows.slice(0, start),
     ...[...headings, undefined].flatMap((heading) => groups.get(heading) ?? []),
   ];
 }

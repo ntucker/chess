@@ -563,7 +563,7 @@ describe('the shipped guides', () => {
     expect(order({ ...h6, guessed: true }, guides)).toEqual(['h6', 'd6']);
     // Common at their level, but they never play it.
     expect(order({ ...h6, theirGames: 0 }, guides)).toEqual(['d6', 'h6']);
-    // Stockfish's best, after the only moves they play and before the guides' rare one.
+    // Where they play none of the guides' moves, Stockfish's best is still last.
     expect(order({ ...h6, theirGames: 4 }, a6, guides)).toEqual(['h6', 'd6', 'a6']);
   });
 

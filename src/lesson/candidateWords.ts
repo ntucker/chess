@@ -17,6 +17,7 @@ import {
   guideMove,
   guideMoveVariation,
   isGuideRow,
+  isTheirs,
   rowVariation,
   SHARED,
   variationPath,
@@ -129,8 +130,7 @@ export function candidateWords<Id extends string>({
     inGuide: {
       leadsTo,
       leadsAlways: (row) =>
-        picking ||
-        (isGuideRow(row) ? goesOn(row) !== undefined : !!(row.theirGames || row.guessed)),
+        picking || (isGuideRow(row) ? goesOn(row) !== undefined : isTheirs(row)),
     },
     offGuide: { leadsTo: rejoins, leadsAlways: () => true },
   };
