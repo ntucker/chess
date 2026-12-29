@@ -1,17 +1,10 @@
 import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
 
 import { type Color, COLORS, lastStep } from '@/game/replay';
-import { bookMovesAt, gameGuides } from '@/lesson/guides';
-import type { PositionKey } from '@/lesson/lesson';
+import { bookMovesAt, gameGuides, neededGuides } from '@/lesson/guides';
 import { readShippedLesson, readShippedShared, shippedIds, uciLine } from '@/lesson/lesson.fixture';
 import { bookLabel } from '@/lesson/select';
-import {
-  getTaughtMoves,
-  LESSON_INDEX,
-  LESSONS,
-  SHARED,
-  type TaughtMoves,
-} from '@/resources/lesson';
+import { getTaughtMoves, LESSON_INDEX, LESSONS, SHARED } from '@/resources/lesson';
 import { judgingGuides } from '@/review/theory';
 
 import { repeatedMoves } from './lookOut';
@@ -56,25 +49,40 @@ async function taughtIn(best: string, games: readonly ProfileGame[]) {
 /** The moves the review of a suggestion takes for right in place of theirs. */
 function credited({ move, line, lesson }: Awaited<ReturnType<typeof taughtIn>>) {
   const path = judgingGuides(LESSON_INDEX, move.side, lesson, [...line, move.uci]);
-  const lessons = lesson ? [readShippedLesson(lesson)] : [];
+  const { lessons, shared } = neededGuides(path);
   return bookMovesAt(
-    gameGuides(LESSON_INDEX, path, lessons, readShippedShared(move.side)),
+    gameGuides(
+      LESSON_INDEX,
+      path,
+      lessons.map(readShippedLesson),
+      shared ? readShippedShared(move.side) : undefined,
+    ),
     line.length,
   );
 }
 
 it.each(COLORS)(
-  "reads of %s's shared file every move its lessons teach in a position",
+  "reads of %s's shared file all its lessons teach where several have moves",
   async (side) => {
-    const lessons = shippedIds.map(readShippedLesson).filter((lesson) => lesson.side === side);
-    const taught = Object.entries(await getTaughtMoves(side)) as [PositionKey, TaughtMoves][];
-    expect(taught.length).toBeGreaterThan(0);
-    for (const [key, moves] of taught) {
-      const booked = lessons.flatMap(
-        ({ positions }) => positions[key]?.moves.filter(bookLabel).map(({ uci }) => uci) ?? [],
-      );
-      expect(new Set(Object.keys(moves))).toEqual(new Set(booked));
-    }
+    const having = Map.groupBy(
+      shippedIds
+        .map(readShippedLesson)
+        .flatMap(({ id, side: taughtTo, positions }) =>
+          Object.entries(positions).flatMap(([key, { moves }]) =>
+            taughtTo === side && moves.length ? [{ id, key, moves }] : [],
+          ),
+        ),
+      ({ key }) => key,
+    );
+    const expected = [...having.values()]
+      .filter((entries) => entries.length > 1)
+      .flat()
+      .flatMap(({ id, key, moves }) => moves.filter(bookLabel).map(({ uci }) => [key, uci, id]));
+    const taught = Object.entries(await getTaughtMoves(side)).flatMap(([key, moves]) =>
+      Object.entries(moves).flatMap(([uci, ids]) => ids.map((id) => [key, uci, id])),
+    );
+    expect(expected.length).toBeGreaterThan(0);
+    expect(taught.sort()).toEqual(expected.sort());
   },
 );
 
