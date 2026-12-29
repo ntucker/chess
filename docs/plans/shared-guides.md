@@ -52,8 +52,8 @@ names Nathaniel. "First guide" means the index's order with branches last (`host
 - **A game finds its guides before their lessons load** (`guidePath`), from a table in the index of
   the positions where they can change (`GuidePlaces`). One small file per side
   (`src/lesson/shared.ts`) then shows the moves of guides whose lessons aren't loaded.
-- **Ask `guidesAt` for the guides at a position**, not the lesson shown. Walks over one guide's own lines keep taking one
-  `Lesson`.
+- **Ask `guidesAt` for the guides at a position**, not the lesson shown. Walks over one guide's own lines
+  keep taking one `Lesson`.
 - **Loading.** The screen waits only for what `neededGuides` names. The web then loads the
   position's other guides behind it. Android doesn't, since loading a lesson stalls the app, except
   a guide with a set-up the learner saved. Until a guide loads, its rows lack the trap chances found
@@ -91,8 +91,8 @@ than the page's names it. A filter button's menu shows one guide's alone (Nathan
 - Saved set-ups come from every guide there, found ones only from the page's, which the finder
   searches. While picking, the list stays as it is.
 - Set-ups at the same position are one row, with the numbers, note and tree of the page's guide,
-  else of the first guide that has it. The filter applies first: on the Queen's Gambit page, a set-up
-  the Blackmar-Diemer shares has the Queen's Gambit's numbers, and the Blackmar-Diemer's once
+  else of the first guide that has it. The filter applies first: on the Queen's Gambit page, a
+  set-up the Blackmar-Diemer shares has the Queen's Gambit's numbers, and the Blackmar-Diemer's once
   filtered to that guide.
 - A guide's opportunities join once its lesson has loaded. On Android that starts when the list
   opens.
