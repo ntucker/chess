@@ -94,23 +94,23 @@ describe('useGame', () => {
     const ned = scripted('Ned');
     await render({ opponent: ned.opponent, side: 'white', active: true });
     await act(async () => game().play('e2e4'));
-    expect(game().guessed).toBe(false);
+    expect(game().guessedBy).toBeUndefined();
     ned.asked[0].answer({ uci: 'e7e5', guessed: true });
     await think();
-    expect(game()).toMatchObject({ guessed: true, lastMover: 'Ned' });
+    expect(game()).toMatchObject({ guessedBy: 'Ned', lastMover: 'Ned' });
     await act(async () => game().play('g1f3'));
-    expect(game().guessed).toBe(true);
+    expect(game().guessedBy).toBe('Ned');
     ned.asked[1].answer('b8c6');
     await think();
-    expect(game().guessed).toBe(false);
+    expect(game().guessedBy).toBeUndefined();
     await act(async () => game().goto(2));
-    expect(game().guessed).toBe(true);
+    expect(game().guessedBy).toBe('Ned');
     await act(async () => game().goto(1));
-    expect(game().guessed).toBe(false);
+    expect(game().guessedBy).toBeUndefined();
     // The same move, played by hand.
     await render({ side: 'white', active: true });
     await act(async () => game().play('e7e5'));
-    expect(game().guessed).toBe(false);
+    expect(game().guessedBy).toBeUndefined();
   });
 
   it('asks nobody when there is no opponent, and lets the player move both sides', async () => {

@@ -129,16 +129,22 @@ it('keeps nothing of a person removed while Maia reads', async () => {
   expect(kept()).toBeUndefined();
 });
 
-it('brings nothing back of a person removed and added again while Maia reads', async () => {
+it('keeps only what is in the games of a person removed and added again while Maia reads', async () => {
+  const again = profileOf(NED.games[0]);
   const read = mockExpects.getMockImplementation()!;
   for (let i = 0; i < 25; i++) mockExpects.mockImplementationOnce(read);
   // During the second batch.
   mockExpects.mockImplementationOnce(async (...asked) => {
     localStorage.clear();
-    localStorage.setItem(profileStorageKey(NED), profileText(NED));
+    localStorage.setItem(profileStorageKey(NED), profileText(again));
     return read(...asked);
   });
   await load(NED);
-  // The first batch's are gone.
-  expect(Object.keys(kept()!.readings)).toHaveLength(25);
+  expect(mockExpects).toHaveBeenCalledTimes(50);
+  // That game's positions were all in the first batch, whose readings went with the person.
+  expect(kept()!.readings).toEqual({});
+  await act(async () => root.unmount());
+  root = createRoot(document.createElement('div'));
+  await load(again);
+  expect(Object.keys(kept()!.readings)).toHaveLength(again.games[0].movedIn.length);
 });

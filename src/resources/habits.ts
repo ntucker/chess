@@ -20,6 +20,7 @@ import {
   withReadings,
 } from '@/profile/habits';
 import {
+  parseProfile,
   type ProfileGames,
   type ProfileId,
   profileKey,
@@ -60,7 +61,7 @@ export const getHabits = new Endpoint(async (id: ProfileId) => saved(id), {
   dataExpiryLength: Infinity,
 });
 
-/** Takes `id`'s habits off the device, with their games: a batch on its way isn't saved then (`keep`). */
+/** Takes `id`'s habits off the device. Their games go too, so that a batch on its way isn't saved (`keep`). */
 export const forgetHabits = (id: ProfileId) => clearStorage(keyOf(id));
 
 /** Whether `id`'s games are on the device: they may have been removed, here or in another tab. */
@@ -69,17 +70,21 @@ const isKept = (id: ProfileId) => !!readStorage(profileStorageKey(id));
 /** How many positions are read before they are saved: a phone's 10 seconds of work, lost if the app closes meanwhile. */
 const BATCH = 25;
 
-/** Adds what was `read` to `profile`'s habits on the device, and answers with them; undefined when they were removed. */
+/**
+ * Adds what was `read` to `id`'s habits on the device, and answers with them;
+ * undefined when they were removed. It goes by their games there now, since
+ * they may have been added again meanwhile.
+ */
 function keep(
-  profile: ProfileGames,
+  id: ProfileId,
   rating: MaiaRating,
   read: readonly (readonly [position: string, Expectation])[],
 ): Habits | undefined {
-  if (!isKept(profile)) return undefined;
-  const now = saved(profile);
-  if (!read.length) return now;
-  const habits = withReadings(now, profile, rating, read);
-  writeStorage(keyOf(profile), habitsText(habits));
+  const now = parseProfile(readStorage(profileStorageKey(id)) ?? '');
+  if (!now) return undefined;
+  if (!read.length) return saved(id);
+  const habits = withReadings(saved(id), now, rating, read);
+  writeStorage(keyOf(id), habitsText(habits));
   return habits;
 }
 
@@ -95,7 +100,8 @@ interface HabitsBatch {
  * the others. One position at a time, so that what Maia is asked for
  * meanwhile waits for one of these at most. Two tabs take turns, and one
  * whose batch the other has read by then reads the one after it. What is read
- * before a failure is saved too; what is read of a person removed meanwhile isn't.
+ * before a failure is saved too, and counts once a later batch answers; what is
+ * read of a person removed meanwhile isn't.
  */
 const readHabits = new Endpoint(
   ({ profile, rating }: HabitsBatch) =>

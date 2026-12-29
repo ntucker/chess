@@ -58,6 +58,7 @@ export function useGame(
   // Read before the hooks below: a call on `latest` after a hook stops the
   // React Compiler memoizing it, and an engine update then made new positions.
   const lastColor = colorName(opposite(latest.turn));
+  const lastReply = state.playedBy.findLast((_, at) => at < ply && moverAt(at) !== side);
   const atLatest = ply === moves.length;
   const current = atLatest ? latest : analyze(plies[ply]);
   const { qualities, refutations } = useMoveQualities(plies, ply, judge, book);
@@ -112,8 +113,8 @@ export function useGame(
      * started with.
      */
     lastMover: state.playedBy.at(-1)?.name ?? lastColor,
-    /** Whether the opponent's last move, up to the one shown, was a guess at what the person it plays as would play. */
-    guessed: !!state.playedBy.findLast((_, at) => at < ply && moverAt(at) !== side)?.guessed,
+    /** Whom the opponent's last move, up to the one shown, was a guess at (`Reply`), by name; undefined where it wasn't one. */
+    guessedBy: lastReply?.guessed ? lastReply.name : undefined,
     ply,
     plies,
     current,

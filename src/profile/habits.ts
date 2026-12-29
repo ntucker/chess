@@ -128,7 +128,7 @@ export const unread = (
   return [...positionsIn(games).values()].filter(({ position }) => !readings[position]);
 };
 
-/** `habits` at the level `rating` with `read` too, less what is no longer in `person`'s games. */
+/** `habits` at the level `rating` with `read` too, less what isn't, or is no longer, in `person`'s games. */
 export function withReadings(
   habits: Habits,
   { games }: ProfileGames,
@@ -136,14 +136,14 @@ export function withReadings(
   read: readonly (readonly [position: string, Expectation])[],
 ): Habits {
   const theirs = positionsIn(games);
-  const kept = Object.entries(readingsAt(habits, rating));
+  const all = [
+    ...Object.entries(readingsAt(habits, rating)),
+    ...read.map(([position, expected]) => [position, readingText(expected)] as const),
+  ];
   return {
     ...habits,
     rating,
-    readings: Object.fromEntries([
-      ...kept.filter(([position]) => theirs.has(position)),
-      ...read.map(([position, expected]) => [position, readingText(expected)]),
-    ]),
+    readings: Object.fromEntries(all.filter(([position]) => theirs.has(position))),
   };
 }
 
@@ -199,8 +199,7 @@ const readAll = ({ readings }: Habits, games: readonly ProfileGame[]): readonly 
 const dot = (a: Float32Array, b: Float32Array) => a.reduce((sum, v, i) => sum + v * b[i], 0);
 
 function unit(vector: Float32Array): Float32Array {
-  // A damaged one can be all 0, which is like nothing.
-  const length = Math.sqrt(dot(vector, vector)) || 1;
+  const length = Math.sqrt(dot(vector, vector));
   return vector.map((v) => v / length);
 }
 
@@ -264,10 +263,12 @@ export function parseHabits(text: string): Habits | undefined {
   const { version, rating, readings, ...saved } = parseStoredObject(text);
   const id = parseProfileId(saved);
   if (version !== VERSION || !id || !isMaiaRating(rating) || !isObject(readings)) return undefined;
-  // A reading without a move after its fingerprint is damaged.
+  // A reading without a move after its fingerprint is damaged, and so is a fingerprint all 0.
   const whole = Object.entries(readings).filter(
     (reading): reading is [string, string] =>
-      typeof reading[1] === 'string' && reading[1].length > FINGERPRINT,
+      typeof reading[1] === 'string' &&
+      reading[1].length > FINGERPRINT &&
+      !reading[1].startsWith(NOWHERE),
   );
   return { ...id, rating, readings: Object.fromEntries(whole) };
 }
@@ -277,6 +278,9 @@ const LARGEST = 31;
 
 /** The character code of a kept fingerprint's 0, which puts all of them among those JSON keeps as they are, but for the backslash. */
 const ZERO = 66;
+
+/** A kept fingerprint all 0, which no position has. */
+const NOWHERE = String.fromCharCode(ZERO).repeat(FINGERPRINT);
 
 /**
  * What Maia made of a position, in about 100 characters: the fingerprint, a

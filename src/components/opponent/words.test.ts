@@ -11,15 +11,25 @@ import { describePerson, noneCounted } from './words';
 describe('describePerson', () => {
   it('says whether their games are still to come, are past, or a move was guessed', () => {
     const ned = newProfile({ site: 'lichess', name: 'Ned' });
-    const lead = (profile: ProfileGames, guessed = false) =>
-      describePerson(profile, 'black', ['e2e4'], 1500, guessed).lead;
+    const describe = (profile: ProfileGames, guessedBy?: string) =>
+      describePerson(profile, 'black', ['e2e4'], 1500, guessedBy);
+    const lead = (profile: ProfileGames) => describe(profile).lead;
     expect(lead(ned)).toMatch(/^Until their games load, [a-z]/);
     expect(lead({ ...ned, complete: true })).toMatch(/^Past their games, [a-z]/);
     const theirs = { ...ned, games: [game('black', 'e4', 'c5')] };
     expect(lead(theirs)).toMatch(/^Their moves, then [a-z]/);
     const past = { ...ned, games: [game('black', 'd4', 'd5')] };
     expect(lead(past)).toMatch(/^Past their games, [a-z]/);
-    expect(lead(past, true)).toMatch(/^Guessed moves, then [a-z]/);
+    expect(describe(past)).toMatchObject({ marker: '' });
+    // Also once a page of their games has come with the position it was guessed in.
+    for (const profile of [past, theirs]) {
+      expect(describe(profile, 'Ned')).toMatchObject({
+        lead: expect.stringMatching(/^Guessed moves, then [a-z]/),
+        marker: 'Guessed ·',
+      });
+    }
+    // A guess at another person's move, chosen before.
+    expect(describe(past, 'Erik')).toEqual(describe(past));
   });
 });
 

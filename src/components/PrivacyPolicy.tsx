@@ -9,7 +9,7 @@ import { SOURCE_URL } from '@/components/SourceLink';
 import { STAGE_MAX } from '@/components/Stage';
 
 /** When the policy below last changed. */
-const UPDATED = 'December 28, 2026';
+const UPDATED = 'December 29, 2026';
 
 const LICHESS_PRIVACY = 'https://lichess.org/privacy';
 

@@ -8,6 +8,7 @@ import {
   habitRating,
   type Habits,
   habitsText,
+  levelRatings,
   parseHabits,
   positionsLike,
   unread,
@@ -137,15 +138,21 @@ describe('guesses', () => {
     expect(Math.min(...weights)).toBeCloseTo(1 / 3, 1);
   });
 
+  it("starts from Maia at their level and a step either side, an end of Maia's range counted twice", () => {
+    expect(([1100, 1500, 1900] as const).map(levelRatings)).toEqual([
+      [1100, 1100, 1200],
+      [1400, 1500, 1600],
+      [1800, 1900, 1900],
+    ]);
+  });
+
   it('leaves out a damaged reading', () => {
     const damaged = (reading: string) =>
       parseHabits(
         habitsText({ ...habits, readings: { ...habits.readings, [at('e4')]: reading } }),
       )!;
     expect(Object.keys(damaged('C').readings)).toHaveLength(2);
-    // All zeros point nowhere: the others still count.
-    const zeros = damaged(`${'B'.repeat(64)}c7c5 100`);
-    expect(guessAt(pointing(1, 0.1), zeros)[0].uci).toBe('e7e5');
-    expect(positionsLike(zeros, ned, 'black', pointing(0))).toEqual([]);
+    // All zeros.
+    expect(Object.keys(damaged(`${'B'.repeat(64)}c7c5 100`).readings)).toHaveLength(2);
   });
 });

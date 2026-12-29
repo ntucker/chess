@@ -322,6 +322,7 @@ export function useLessonScreen({
   const learner = lesson.side;
   const rival = opposite(learner);
   const described = describeOpponent(opponent);
+  const asPerson = replier && describePerson(replier, rival, shownLine, opponent, game.guessedBy);
   const shown = opportunitiesShown(mode, !!walk);
   // A Practice run inside an open guide starts once its opening is picked (`pickingMoves`):
   // nobody replies before that.
@@ -482,15 +483,17 @@ export function useLessonScreen({
       rival: {
         // An imported game's moves are its players', not the guide's: the bar names them as its review does.
         ...(played
-          ? { name: sideNames(learner, played.players)[rival], detail: colorName(rival) }
+          ? {
+              name: sideNames(learner, played.players)[rival],
+              detail: colorName(rival),
+              narrowDetail: '',
+            }
           : {
               name: profile?.name ?? colorName(rival),
-              detail: replier
-                ? describePerson(replier, rival, shownLine, opponent, game.guessed).lead
-                : `The guide's moves, then ${described.lead.toLowerCase()}`,
+              detail: asPerson?.lead ?? `The guide's moves, then ${described.lead.toLowerCase()}`,
+              // A phone's bar has room for little beside the strength, whose control says how it plays.
+              narrowDetail: asPerson?.marker ?? '',
             }),
-        // A phone's bar has room for little beside the strength, whose control says how it plays.
-        narrowDetail: replier && game.guessed ? 'Guessed ·' : '',
       },
       board: { ...board, onDrag },
       player: played?.players?.[learner] ? { name: played.players[learner] } : undefined,

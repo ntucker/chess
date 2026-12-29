@@ -12,30 +12,36 @@ export const BEYOND_THEIR_GAMES = "Where their games don't say";
 
 /**
  * Whose moves `profile`, playing `side`, makes after `line`, in the words the
- * bar puts before how the engine plays: their own, no longer, or not yet; or
- * a guess at theirs, where the last one was (`guessed`).
+ * bar puts before how the engine plays: their own, no longer, or not yet.
  */
-function theirMoves(profile: ProfileGames, side: Color, line: readonly string[], guessed: boolean) {
+function theirMoves(profile: ProfileGames, side: Color, line: readonly string[]) {
   if (!profile.games.length && !profile.complete) return 'Until their games load,';
-  if (!pastTheirGames(profile, side, line)) return 'Their moves, then';
-  return guessed ? 'Guessed moves, then' : 'Past their games,';
+  return pastTheirGames(profile, side, line) ? 'Past their games,' : 'Their moves, then';
 }
 
 /**
  * How `profile` plays `side` after `line`, as `describeOpponent` words
  * it: their own moves, then guesses at them, then `opponent`'s where their
- * games don't say. `guessed` as the game tells it (`useGame`).
+ * games don't say. `guessedBy` is who the game says guessed the last move
+ * (`useGame`): `marker` says it where there is room for little else.
  */
 export function describePerson(
   profile: ProfileGames,
   side: Color,
   line: readonly string[],
   opponent: Opponent,
-  guessed: boolean,
+  guessedBy: string | undefined,
 ) {
-  const whose = theirMoves(profile, side, line, guessed);
+  // Someone else's guess stays on the board when another person is chosen.
+  const guessed = guessedBy === profile.name;
+  const whose = guessed ? 'Guessed moves, then' : theirMoves(profile, side, line);
   const { lead, style } = describeOpponent(opponent);
-  return { name: profile.name, lead: `${whose} ${lead.toLowerCase()}`, style: `${whose} ${style}` };
+  return {
+    name: profile.name,
+    lead: `${whose} ${lead.toLowerCase()}`,
+    style: `${whose} ${style}`,
+    marker: guessed ? 'Guessed ·' : '',
+  };
 }
 
 /**

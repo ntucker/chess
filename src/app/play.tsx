@@ -51,7 +51,8 @@ export default function PlayScreen() {
   const { moves, ply, current, thinking, goto } = game;
   const rivalColor = opposite(playerColor);
   const shownLine = useShownLine(store);
-  const person = profile && describePerson(profile, rivalColor, shownLine, opponent, game.guessed);
+  const person =
+    profile && describePerson(profile, rivalColor, shownLine, opponent, game.guessedBy);
   const { name, lead } = person ?? describeOpponent(opponent);
   // Not `game`, which changes every move, so `newGame` and the header's restart don't either.
   const restart = game.newGame;
