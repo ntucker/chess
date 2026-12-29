@@ -462,7 +462,8 @@ export interface Note<I = Idea> {
    * claim keeps the ideas it had), on every note an AI step of the
    * importer wrote: a rewritten comment, or a `generated` note. The app
    * credits it on a `generated` note only, since a rewritten comment is the
-   * study's analysis. Absent on notes no model wrote.
+   * study's analysis. Absent on notes no model wrote, and on ones corrected
+   * by a model nobody recorded.
    */
   readonly model?: AiModel;
   /** The effort `model` was set to; absent where the importer didn't set or keep it. */

@@ -1,0 +1,70 @@
+[Event "Scandinavian: Black's early choices"]
+[ChapterName "3...Qa5"]
+[Annotator "Notes: Opening Night, from Stockfish 19"]
+[Result "*"]
+
+1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5 4. d4 Nf6 5. Bc4 c6 { Your pawn takes d5 and b5 from White's pieces and gives your queen the way back to c7. Your bishop comes out to f5 next. } 6. Nf3 *
+
+
+[Event "Scandinavian: Black's early choices"]
+[ChapterName "3...Qd6"]
+[Annotator "Notes: Opening Night, from Stockfish 19"]
+[Result "*"]
+
+1. e4 d5 2. exd5 Qxd5 3. Nc3 Qd6 4. d4 *
+
+
+[Event "Scandinavian: Black's early choices"]
+[ChapterName "3...Qd8"]
+[Annotator "Notes: Opening Night, from Stockfish 19"]
+[Result "*"]
+
+1. e4 d5 2. exd5 Qxd5 3. Nc3 Qd8 4. d4 *
+
+
+[Event "Scandinavian: Black's early choices"]
+[ChapterName "3.d4 Nxd5"]
+[Annotator "Notes: Opening Night, from Stockfish 19"]
+[Result "*"]
+
+1. e4 d5 2. exd5 Nf6 3. d4 Nxd5 { Choice guide: choose this for the calm game. You have the pawn back at once, and your bishop comes out to g4 or f5 next. Risk level: low. } 4. Nf3 *
+
+
+[Event "Scandinavian: Black's early choices"]
+[ChapterName "3.d4 Bg4"]
+[Annotator "Notes: Opening Night, from Stockfish 19"]
+[Result "*"]
+
+1. e4 d5 2. exd5 Nf6 3. d4 Bg4 { Choice guide: choose this for the sharp game. If White kicks the bishop with 4.f3 and then holds the pawn with c4, you give it up for open lines against White's king. Risk level: high. } 4. f3 *
+
+
+[Event "Scandinavian: Black's early choices"]
+[ChapterName "3.c4 c6"]
+[Annotator "Notes: Opening Night, from Stockfish 19"]
+[Result "*"]
+
+1. e4 d5 2. exd5 Nf6 3. c4 c6 { Choice guide: choose this for the sound game. If White takes on c6, your knight takes back and Black's quick development is worth more than the pawn. After 4.Nc3 you take on d5, and after 4.d6 you take on d6: both leave material level. Risk level: low. } 4. dxc6 *
+
+
+[Event "Scandinavian: Black's early choices"]
+[ChapterName "3.c4 e6"]
+[Annotator "Notes: Opening Night, from Stockfish 19"]
+[Result "*"]
+
+1. e4 d5 2. exd5 Nf6 3. c4 e6 { Choice guide: choose this for the gambit. After 4.dxe6 Bxe6 your pieces come out fast, but White can stay a pawn up. Risk level: high. } 4. dxe6 *
+
+
+[Event "Scandinavian: Black's early choices"]
+[ChapterName "3.Nf3 Nxd5"]
+[Annotator "Notes: Opening Night, from Stockfish 19"]
+[Result "*"]
+
+1. e4 d5 2. exd5 Nf6 3. Nf3 Nxd5 { You have the pawn back, and White's pawn on d2 leaves you time to develop. } 4. d4 *
+
+
+[Event "Scandinavian: Black's early choices"]
+[ChapterName "3.Nc3 Nxd5"]
+[Annotator "Notes: Opening Night, from Stockfish 19"]
+[Result "*"]
+
+1. e4 d5 2. exd5 Nf6 3. Nc3 Nxd5 4. Bc4 Nb6 5. Bb3 Nc6 6. Nf3 Bf5 { Your light bishop comes out before ...e6. With 6...e5 instead, White gets chances against f7. } 7. d4 *
