@@ -45,10 +45,12 @@ function Trained({
 }) {
   const ctrl = useController();
   const { name, accounts } = person;
-  const trained = useDLE(getTraining, person).data?.trained;
+  const { data, error } = useDLE(getTraining, person);
+  const trained = data?.trained;
   const fresh = trained ? newGames(accounts, trained).length : 0;
   const whyNot =
     whyWait(person, waitsFor) ??
+    (data || error ? undefined : `Looks for what was learned from ${name}'s games before.`) ??
     (trained && !fresh ? `It has learned from all of ${name}'s newest games.` : undefined);
   return (
     <View>
@@ -84,7 +86,7 @@ function Trained({
           size="sm"
           variant="outline"
           disabled={!!whyNot}
-          onPress={() => void trainOn(ctrl, person)}
+          onPress={() => void trainOn(ctrl, person, trained)}
         >
           <Icon name="barbell-outline" size={15} />{' '}
           {trained ? 'Further tune' : 'Train on this player'}

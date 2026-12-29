@@ -34,6 +34,8 @@ let mockHasRoom = true;
 let mockWriting = Promise.resolve();
 /** What a read waits for once it has the file. */
 let mockReading = Promise.resolve();
+/** What the next listing of the files waits for, once it has them. */
+let mockListing: Promise<void> | undefined;
 let mockRemoves = true;
 jest.mock('@/files/savedFile', () => ({
   readSavedFile: async (name: string) => {
@@ -50,7 +52,13 @@ jest.mock('@/files/savedFile', () => ({
     if (!mockRemoves) throw new Error('In use');
     mockFiles.delete(name);
   },
-  savedFiles: async () => [...mockFiles.keys()],
+  savedFiles: async () => {
+    const listing = mockListing;
+    mockListing = undefined;
+    const files = [...mockFiles.keys()];
+    await listing;
+    return files;
+  },
 }));
 
 /** A network's file for the test, and the letters it is made of: jsdom has no TextEncoder. */
@@ -188,6 +196,7 @@ beforeEach(() => {
   mockHasRoom = true;
   mockWriting = Promise.resolve();
   mockReading = Promise.resolve();
+  mockListing = undefined;
   mockRemoves = true;
   host = document.createElement('div');
   document.body.append(host);
@@ -364,6 +373,43 @@ describe('TrainingLine', () => {
     expect(mockTunings).toHaveLength(1);
     expect(button('Train on this player')).toBeDefined();
     expect(mockFiles.size).toBe(0);
+  });
+
+  it.each([62, 120])(
+    "doesn't train anew on %s games what another tab forgot right after the press",
+    async (count) => {
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      keepGames(NED, 60, 1000);
+      await show(NED);
+      await press('Train on this player');
+      await finish('Ned');
+      keepGames(NED, count, 940 + count);
+      await reopen(NED);
+      let list = () => {};
+      mockListing = new Promise((resolve) => (list = resolve));
+      await press('Further tune');
+      await act(async () => void forgetTraining(ctrl(), NED));
+      await settled();
+      list();
+      await settled();
+      await finish('Ned, further');
+      expect(button('Train on this player')).toBeDefined();
+      expect(mockFiles.size).toBe(0);
+    },
+  );
+
+  it('trains on nobody before it knows what was learned from them', async () => {
+    keepGames(NED, 60, 1000);
+    let list = () => {};
+    mockListing = new Promise((resolve) => (list = resolve));
+    await show(NED);
+    await press('Train on this player');
+    expect(mockTunings).toHaveLength(0);
+    list();
+    await settled();
+    await press('Train on this player');
+    await finish('Ned');
+    expect(host.textContent).toContain('Trained on 60 games');
   });
 
   it('is done all the same when an old file stays, which goes the next time', async () => {

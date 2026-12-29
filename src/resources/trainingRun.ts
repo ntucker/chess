@@ -8,7 +8,7 @@ import { tuneNetwork } from '@/maia/tuning/tuner';
 import { habitRating } from '@/profile/habits';
 import { hasAccount, type PersonId, personKey } from '@/profile/person';
 import type { ProfileId } from '@/profile/profile';
-import { planTraining } from '@/profile/training';
+import { planTraining, type Trained } from '@/profile/training';
 
 import type { PersonProfile } from './profiles';
 import { getTraining, keepTraining, NoRoomError, trainedNetwork } from './training';
@@ -42,12 +42,17 @@ export const useTrainingRun = (): TrainingRun | undefined => useQuery(TrainingRu
 let running: { readonly person: PersonId; readonly stop: AbortController } | undefined;
 
 /**
- * Trains a network on `person`'s games, or the one there is further on those
- * it hasn't learned from (`planTraining`), and saves it: in the background,
- * whatever screen shows, for as long as the app runs. `TrainingRun` tells how
- * it goes.
+ * Trains a network on `person`'s games, or `trained`, the one there is, further
+ * on those it hasn't learned from (`planTraining`), and saves it: in the
+ * background, whatever screen shows, for as long as the app runs. `TrainingRun`
+ * tells how it goes. `trained` is what the learner saw as they asked: looked up
+ * here instead, one that was forgotten since would be trained anew.
  */
-export async function trainOn(ctrl: Controller, person: PersonProfile) {
+export async function trainOn(
+  ctrl: Controller,
+  person: PersonProfile,
+  trained: Trained | undefined,
+) {
   if (running) return;
   const stop = new AbortController();
   running = { person, stop };
@@ -62,7 +67,6 @@ export async function trainOn(ctrl: Controller, person: PersonProfile) {
     });
   report({ percent: 0 });
   try {
-    const { trained } = await getTraining(person);
     const plan = planTraining(person.accounts, habitRating(person), trained);
     const { from, rating, tuning } = plan;
     const file = await (from ? trainedNetwork(from) : maiaNetwork(rating)).read();
