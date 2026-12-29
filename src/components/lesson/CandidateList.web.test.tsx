@@ -510,9 +510,9 @@ describe('CandidateList', () => {
 
     it('counts the games they played each move in, and says which is no habit', () => {
       expect(rows(props)).toEqual([
-        [expect.stringMatching(/^Nf38(?!\/)/), 'Nf3, Played in 8 of their 9 games'],
+        [expect.stringMatching(/^Nf38(?!\/| of)/), 'Nf3, Played in 8 of their 9 games'],
         [
-          expect.stringMatching(/^e41(?!\/).*May not repeat it/),
+          expect.stringMatching(/^e41(?!\/| of).*May not repeat it/),
           'e4, May not repeat it, Played in 1 of their 9 games',
         ],
         [expect.stringMatching(/^d40.*Never played it$/), 'd4, Played in none of their 9 games'],
@@ -574,6 +574,13 @@ describe('CandidateList', () => {
       expect(render(guessed, striped)).toBe(4);
       expect(render(props, striped)).toBe(0);
       expect(render(guessed, (host) => host.textContent)).toContain('Ned,guessedrated about 1800');
+    });
+
+    it('says in the key which of their games it counts, where only one format does', () => {
+      const theirs = { ...props.theirs, speed: 'rapid' } as const;
+      expect(render({ ...props, theirs }, (host) => host.textContent)).toContain(
+        'Ned,9 rapid games here',
+      );
     });
 
     it("keeps the bars and the key as they are when the level's shares arrive", () => {
@@ -646,8 +653,8 @@ describe('CandidateList', () => {
 
     it('shows only the count of a move they never played on a compact row', () => {
       const texts = rows({ ...props, density: 'compact' }).map(([text]) => text);
-      expect(texts[0]).toMatch(/^Nf38(?!\/)/);
-      expect(texts[1]).toMatch(/^e41(?!\/).*May not repeat it/);
+      expect(texts[0]).toMatch(/^Nf38(?!\/| of)/);
+      expect(texts[1]).toMatch(/^e41(?!\/| of).*May not repeat it/);
       expect(texts[2]).toMatch(/^d40(?!.*Never)/);
     });
 
@@ -666,7 +673,7 @@ describe('CandidateList', () => {
       expect(read[1].color).toBe(read[0].color);
       expect(read[2].color).not.toBe(read[0].color);
       const [, , once] = rows({ ...props, steps, density: 'compact' });
-      expect(once[0]).toMatch(/^e41(?!\/)/);
+      expect(once[0]).toMatch(/^e41(?!\/| of)/);
       expect(once[1]).toBe(
         'e4, Traps with ...Bc5, in 21% of games, May not repeat it, Played in 1 of their 9 games',
       );

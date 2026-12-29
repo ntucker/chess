@@ -4,6 +4,7 @@ import { type DimensionValue, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import type { TheirMoves } from '@/lesson/view';
+import { gameNoun } from '@/profile/person';
 import { plural } from '@/words';
 
 /**
@@ -100,7 +101,7 @@ export function ShareKey({ theirs }: { readonly theirs: TheirMoves }) {
         }
         name={`${theirs.name},`}
       >
-        {guessed ? 'guessed' : `${plural(theirs.games, 'game')} here`}
+        {guessed ? 'guessed' : `${plural(theirs.games, gameNoun(theirs))} here`}
       </KeyItem>
       <KeyItem mark={<View style={[styles.keyTick, { backgroundColor: color.textPrimary }]} />}>
         {`rated ${theirs.rated}`}
