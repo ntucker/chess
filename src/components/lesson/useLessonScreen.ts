@@ -291,6 +291,7 @@ export function useLessonScreen({
     view,
     guidance,
     lineCompleted,
+    bookHere,
     board,
     playback,
     canPlay,
@@ -408,6 +409,7 @@ export function useLessonScreen({
     learner,
     opponent,
     view,
+    book: bookHere,
     person: person?.name,
     marks,
   });

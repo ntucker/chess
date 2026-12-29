@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, type ReactElement, use, useMemo, useReducer } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
+import INDEX_FILE from '@/assets/lessons/index.json';
 import { gameReducer, startGame } from '@/game/game';
 import type { Color } from '@/game/replay';
 import type { GameStore } from '@/game/useGame';
@@ -548,6 +549,24 @@ describe('useLessonScreen', () => {
       ([endpoint, args]) => endpoint === addMark && (args as { mark: string }).mark === 'passed',
     );
     expect(passes).toHaveLength(completes ? 1 : 0);
+  });
+
+  // The Lucchini Gambit's move, listed in the Open Game's guide, which doesn't recommend it.
+  it.each([
+    [['e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6', 'd3'], 'Giuoco Piano'],
+    [['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3'], 'Openings'],
+  ])("lists another guide's book move as one after %j", async (sans, name) => {
+    const lessons = {
+      'open-game': readShippedLesson('open-game'),
+      lucchini: readShippedLesson('lucchini'),
+    };
+    const start = uciLine(...sans);
+    const index = INDEX_FILE as LessonIndex<LessonId>;
+    await mount(<Following start={start} lessons={lessons} />, index);
+    expect(shown().header.place).toMatchObject({ name });
+    const { candidates, book } = shown().moves!;
+    expect(candidates.map(({ move }) => move.uci)).toContain('f7f5');
+    expect(book.get('f7f5')).toBe('book');
   });
 
   it('names and marks a position stepped back to in the lesson the game was in there', async () => {
@@ -1553,6 +1572,7 @@ describe('useLessonScreen', () => {
       verdicts: new Map(),
       steps: moves.steps,
       stepRows: moves.stepRows,
+      book: moves.book,
       person: undefined,
     })!;
     expect(list.candidates.length).toBeGreaterThan(1);

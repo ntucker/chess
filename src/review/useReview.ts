@@ -8,7 +8,7 @@ import type { FinalAnalysis } from '@/evaluation/evaluation';
 import { clampPly } from '@/game/game';
 import { type Color, dropMove, placeDrop, type Ply } from '@/game/replay';
 import { guideList } from '@/lesson/guideList';
-import { type GameGuides, lessonsAlong, shownLesson } from '@/lesson/guides';
+import { bookMovesAt, type GameGuides, lessonsAlong, shownLesson } from '@/lesson/guides';
 import { shownRows, verdictSearch } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { sideMarks } from '@/lesson/marks';
@@ -405,7 +405,7 @@ function useGuideList({
   });
   const list = useMemo(
     () =>
-      lesson && view
+      guides && lesson && view
         ? guideList({
             lesson,
             index,
@@ -419,10 +419,12 @@ function useGuideList({
             played: moves[at],
             steps,
             stepRows,
+            book: bookMovesAt(guides, at),
             person: profile?.name,
           })
         : undefined,
     [
+      guides,
       lesson,
       view,
       index,

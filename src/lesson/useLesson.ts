@@ -15,7 +15,14 @@ import { useProfile } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 
 import { cueActs, guidance } from './guidance';
-import { bookMoves, endedAt, type GameGuides, guideAlone, lessonsAlong } from './guides';
+import {
+  bookMoves,
+  bookMovesAt,
+  endedAt,
+  type GameGuides,
+  guideAlone,
+  lessonsAlong,
+} from './guides';
 import { walkImpliedEnds } from './impliedEnds';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import type { OpportunityGuide, StepSources } from './opportunityGuide';
@@ -142,6 +149,7 @@ export function useLesson(
     replies: !playedThrough,
   });
   const book = useMemo(() => bookMoves(played, moves), [played, moves]);
+  const bookHere = useMemo(() => bookMovesAt(played, shownPly), [played, shownPly]);
   const game = useGame(store, rival, { side: lesson.side, judge: 'stockfish', book });
   const { ply, plies, current, quality, refutation } = game;
   // The store drops a move made while a lesson loads, so the board offers
@@ -265,6 +273,8 @@ export function useLesson(
     place,
     view,
     guidance: shown,
+    /** The moves the guides recommend at the board's position (`bookMovesAt`). */
+    bookHere,
     /** The last move to an end of the lesson's line (`LessonView.lineEnd`) is its guide's own, so a clean run passes it. */
     lineCompleted,
     board,

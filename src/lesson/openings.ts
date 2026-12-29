@@ -9,8 +9,8 @@
  * (assets/lessons/index.json), like the rest of src/lesson/.
  *
  * Which guides a game is in is a fact of each position it gets to, whatever the
- * order of its moves, and so is whether it is still picking one, until it has
- * (`guidePath`).
+ * order of its moves. So is whether it is picking one, but in the guide of one
+ * already picked (`guidePath`).
  */
 import { Chess } from 'chessops/chess';
 import { INITIAL_FEN } from 'chessops/fen';
@@ -575,13 +575,14 @@ export interface PathStep<Id extends string = string> {
   readonly key: PositionKey;
   /**
    * The opening is picked here (`pickingPositions`): the board lists the openings,
-   * whichever moves led here, unless the guides' own moves picked one before.
+   * whichever moves led here. Not where the guide of an opening already picked has the
+   * position too, unless the game is back where it picked.
    */
   readonly picking: boolean;
   /**
    * The position's guides, first one first (`hostsFirst`), as the table has them
    * (`GuidePlaces`): at a position it doesn't list, which may be in no guide,
-   * those the game was last in. None while picking, nor before the game gets to
+   * those of the step before. None while picking, nor before the game gets to
    * a guide. Then the lesson `named` here, if it isn't one of them.
    */
   readonly guides: readonly Id[];
@@ -641,10 +642,12 @@ function findPath<Id extends string>(
     const hash = positionHash(key);
     const having = moves.get(hash);
     const ending = ends.get(hash);
-    // Once picked, a game goes on where the guides' moves lead to a position to pick from: 1.e4 e5
-    // 2.Bc4 Bc5 3.Nf3 Nc6 stays in the Open Game, whose opponent replies. After a position the table
-    // doesn't list, as when the pieces go home, it picks again.
-    const goesOn = from?.ends !== undefined;
+    // An opening once picked goes on where its guide knows a position others pick from: 1.e4 e5 2.Bc4
+    // Bc5 3.Nf3 Nc6 stays in the Open Game, whose opponent replies. Not back where the game has
+    // picked, as when the pieces go home: there it picks again.
+    const goesOn =
+      [...(having ?? []), ...(ending ?? [])].some((id) => id === from?.opening) &&
+      !steps.some((step) => step.picking && step.key === key);
     if (rows.has(key) && !goesOn) return { key, picking: true, guides: [], shared: false };
     const guides = having ?? ending;
     if (!guides) {

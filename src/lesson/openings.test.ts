@@ -775,7 +775,7 @@ describe('guidePath', () => {
     expect(picking(MEETING_INDEX, 'white', 'e4', 'e5', 'Nf3', 'Nc6', 'Ng1', 'Nb8')).toBe(true);
   });
 
-  it('goes on once an opening is picked, past a position others pick one from', () => {
+  it('goes on once an opening is picked, where its guide has a position others pick from', () => {
     const shipped = INDEX_FILE as LessonIndex<string>;
     const last = (side: Color, ...sans: string[]) =>
       guidePath(shipped, side, uciLine(...sans)).steps.at(-1)!;
@@ -794,6 +794,15 @@ describe('guidePath', () => {
       opening: 'italian',
       ends: ['bc4-system'],
     });
+    // Its guide doesn't have 2...Nc6, which the learner may still play.
+    expect(last('black', 'e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Bc5')).toMatchObject({
+      picking: false,
+      opening: 'open-game',
+    });
+    // Openings whose guides don't have the position: the Tennison Gambit, picked by 1.Nf3, and the
+    // King's Indian, by 1...Nf6.
+    expect(last('white', 'Nf3', 'Nc6', 'e4', 'e5').picking).toBe(true);
+    expect(last('black', 'd4', 'Nf6', 'Nf3', 'd5').picking).toBe(true);
     // By the moves that pick those openings, the same positions still pick.
     expect(last('black', 'e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3').picking).toBe(true);
     expect(last('white', 'e4', 'e5', 'Nf3', 'Nc6', 'Bc4').picking).toBe(true);

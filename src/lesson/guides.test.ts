@@ -30,7 +30,14 @@ import {
   withMoves,
 } from './lesson.fixture';
 import { listMarks, sideMarks } from './marks';
-import { guidePath, type LessonIndex, lessonIndex, namedPath, pickingPositions } from './openings';
+import {
+  firstGuidePly,
+  guidePath,
+  lessonIndex,
+  type LessonIndex,
+  namedPath,
+  pickingPositions,
+} from './openings';
 import {
   guideLesson,
   guidesThrough,
@@ -329,9 +336,15 @@ const recommended = (side: Color, key: PositionKey) =>
 
 /** Whether a game of `line` gets to a guide before its last move. */
 const pickedBefore = (side: Color, line: readonly Uci[]) =>
-  guidePath(INDEX, side, line)
-    .steps.slice(0, -1)
-    .some(({ opening }) => opening !== undefined);
+  (firstGuidePly(guidePath(INDEX, side, line)) ?? line.length) < line.length;
+
+/** The positions `side`'s openings are picked from. */
+const pickedFrom = (side: Color) =>
+  pickingPositions(
+    Object.values(INDEX).flatMap((entry) =>
+      entry.side === side ? entry.lines.map(({ moves }) => moves) : [],
+    ),
+  );
 
 describe('the shipped guides', () => {
   // Every line to a position several share, or where the opening is picked, by the guides' moves, and
@@ -349,16 +362,26 @@ describe('the shipped guides', () => {
         { seen: [], passed: lines[0].lineEnds },
       ]);
       const progress = sideMarks(Object.fromEntries(saved), INDEX, side);
+      const from = pickedFrom(side);
       for (const [key, lines] of orders) {
-        // A game that has picked an opening goes on in it: the test after this one.
-        const picking = lines.filter((to) => !pickedBefore(side, to));
-        const says = (picking.length ? picking : lines)
-          .flatMap((to) => [to, [...AROUND, ...to]])
-          .map((played) => {
+        const books = recommended(side, key);
+        const says = lines
+          .flatMap((to) => [to, [...AROUND, ...to]].map((played) => ({ to, played })))
+          .flatMap(({ to, played }) => {
             const through = shippedGuides(side, played);
             const ply = played.length;
-            const { picking } = through.path.steps[ply];
+            const { picking, opening } = through.path.steps[ply];
             const book = [...bookMovesAt(through, ply)].sort();
+            expect([played, new Set(book.map(([uci]) => uci))]).toEqual([played, books]);
+            // A game that has picked an opening goes on in one, also where others pick from.
+            if (pickedBefore(side, to)) {
+              expect({ played, picking, opening }).toEqual({
+                played,
+                picking: false,
+                opening: expect.any(String),
+              });
+              if (from.has(key)) return [];
+            }
             if (!picking) return { picking, book };
             const lesson = shownLesson(through, ply)!;
             const lessons = lessonsAlong(through, lesson, played, ply);
@@ -373,34 +396,6 @@ describe('the shipped guides', () => {
             };
           });
         for (const said of says) expect([key, said]).toEqual([key, says[0]]);
-        expect(new Set(says[0].book.map(([uci]) => uci))).toEqual(recommended(side, key));
-      }
-    },
-  );
-
-  it.each(COLORS)(
-    "go on in %s's opening where their moves lead to a position to pick from",
-    (side) => {
-      const picking = pickingPositions(
-        Object.values(INDEX).flatMap((entry) =>
-          entry.side === side ? entry.lines.map(({ moves }) => moves) : [],
-        ),
-      );
-      const picked = [...everyLineTo(side, picking)].flatMap(([key, lines]) =>
-        lines.filter((to) => pickedBefore(side, to)).map((to) => [key, to] as const),
-      );
-      // 1.e4 e5 2.Bc4 Bc5 3.Nf3 Nc6, for both sides.
-      expect(picked.map(([key]) => key)).toContain(
-        keyAfter('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5'),
-      );
-      for (const [key, to] of picked) {
-        const through = shippedGuides(side, to);
-        expect(through.path.steps[to.length]).toMatchObject({
-          picking: false,
-          opening: expect.any(String),
-        });
-        const book = new Set(bookMovesAt(through, to.length).keys());
-        expect([key, book]).toEqual([key, recommended(side, key)]);
       }
     },
   );

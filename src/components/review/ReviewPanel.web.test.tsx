@@ -470,6 +470,7 @@ describe('ReviewPanel against the guide', () => {
     rare: [],
     engineBest: undefined,
     main: candidates[0],
+    book: new Map(),
     verdicts: undefined,
     opportunities: new Set(),
     steps: undefined,

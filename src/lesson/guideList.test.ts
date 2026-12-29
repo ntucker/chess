@@ -39,6 +39,7 @@ const guideListAt = (
     switches: SWITCHES,
     progress,
     verdicts: new Map(),
+    book: new Map(),
     person: undefined,
     ...rest,
   });
@@ -199,6 +200,7 @@ describe('listProps', () => {
       },
       words,
       stepsHeading,
+      book: new Map(),
       person: undefined,
       lesson: SAMPLE,
       learner: SAMPLE.side,

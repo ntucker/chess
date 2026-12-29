@@ -3,9 +3,10 @@ import { Controller, DataProvider, getDefaultManagers, useController } from '@da
 import { act, useMemo } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
+import INDEX_FILE from '@/assets/lessons/index.json';
 import { InFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
-import { guideAlone } from '@/lesson/guides';
+import { type GameGuides, guideAlone } from '@/lesson/guides';
 import type { Lesson, PositionKey } from '@/lesson/lesson';
 import {
   ADVANCE,
@@ -15,6 +16,7 @@ import {
   uciLine,
   WITH_RARE,
 } from '@/lesson/lesson.fixture';
+import type { LessonIndex } from '@/lesson/openings';
 import { lineKeys } from '@/lesson/select';
 import { guidesThrough } from '@/lesson/openings.fixture';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
@@ -58,20 +60,25 @@ const managers = () => [new AnalysisManager(), ...getDefaultManagers()];
 function Reviewed({
   lesson,
   guessed = false,
+  through,
   ...props
 }: {
   readonly moves: string[];
   readonly lesson?: Lesson;
   /** The address names no lesson. */
   readonly guessed?: boolean;
+  /** The guides the game goes through, where not all in `lesson`. */
+  readonly through?: GameGuides;
   readonly opensAt?: number;
   readonly practice?: boolean;
   readonly learner?: 'white' | 'black';
 }) {
   controllers.push(useController());
   const guides = useMemo(
-    () => (lesson ? guideAlone(lesson, props.moves) : guidesThrough({}, 'black', props.moves, [])),
-    [lesson, props.moves],
+    () =>
+      through ??
+      (lesson ? guideAlone(lesson, props.moves) : guidesThrough({}, 'black', props.moves, [])),
+    [through, lesson, props.moves],
   );
   const named = guessed ? undefined : (lesson?.id as LessonId | undefined);
   reviews.push(useReview({ practice: true, learner: 'black', guides, named, ...props }));
@@ -132,6 +139,22 @@ afterEach(async () => {
 });
 
 describe('useReview', () => {
+  it("lists another guide's book move as one, by either order to the position", async () => {
+    const lessons = ['open-game', 'lucchini'].map(readShippedLesson);
+    for (const sans of [
+      ['e4', 'e5', 'Bc4', 'Bc5', 'Nf3', 'Nc6', 'd3', 'f5'],
+      ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'd3', 'f5'],
+    ]) {
+      const moves = uciLine(...sans);
+      const through = guidesThrough(INDEX_FILE as LessonIndex<string>, 'black', moves, lessons);
+      await render(true, moves, { through, opensAt: moves.length, practice: false });
+      const { played, candidates, book } = reviews.at(-1)!.guideList!.list;
+      expect(played).toBe('f7f5');
+      expect(candidates.map(({ move }) => move.uci)).toContain('f7f5');
+      expect(book.get('f7f5')).toBe('book');
+    }
+  });
+
   it('asks for one position at a time, moving on as each sketch lands', async () => {
     await render();
     expect(searched).toEqual(['']);

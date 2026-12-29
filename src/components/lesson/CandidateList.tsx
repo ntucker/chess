@@ -34,7 +34,7 @@ import type { LiveShares } from '@/opportunity/walk';
 import { hovers, keyboardFocused } from '@/pointing';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { Notation } from '@/components/Notation';
-import { chanceText, type EngineVerdict, lostPercent } from '@/analysis/quality';
+import { type BookLabel, chanceText, type EngineVerdict, lostPercent } from '@/analysis/quality';
 import { QualityBadge, qualityTip, verdictText } from '@/components/QualityBadge';
 import { useSpokenHint } from '@/components/SpokenHint';
 import { HeadingTip, InfoMark, MaybeTip, Tip, TIPPED_TEXT } from '@/components/Tip';
@@ -141,6 +141,7 @@ export function CandidateList({
   position,
   candidates,
   engineBest,
+  book,
   verdicts,
   opportunities,
   steps,
@@ -212,6 +213,7 @@ export function CandidateList({
             main={candidate === main}
             topEngine={candidate === engineBest}
             added={stepRows.includes(candidate)}
+            book={book.get(candidate.move.uci) ?? bookLabel(candidate.move)}
             judged={verdicts !== undefined}
             verdict={verdicts?.get(candidate.move.uci)}
             opportunity={opportunities.has(candidate.move.uci)}
@@ -335,6 +337,8 @@ interface RowFacts extends CountedShare {
   readonly candidate: Candidate;
   /** One of Stockfish's moves listed after the guide's: marked as its top move. */
   readonly topEngine: boolean;
+  /** Its label where it is a book move: a guide's, or one an opportunity's line adds. */
+  readonly book?: BookLabel;
   /**
    * Stockfish judges the list's moves, so the row shows how its move changes
    * the position for the learner, in pawns ("+2.9"), and `verdict`'s badge,
@@ -388,6 +392,7 @@ function Row({
   main,
   topEngine,
   added,
+  book,
   judged,
   verdict,
   opportunity,
@@ -437,6 +442,7 @@ function Row({
   } = describeRow({
     candidate,
     topEngine,
+    book,
     judged,
     verdict,
     opportunity,
@@ -806,6 +812,7 @@ function afterStep(step: TrapStep | undefined, words: TrapWords, size: number, t
 /** What a row draws after its move, in order. */
 function partsBeside({
   candidate: { move },
+  book,
   judged,
   verdict,
   topEngine,
@@ -815,8 +822,6 @@ function partsBeside({
   playedTip,
   styles,
 }: RowFacts): RowPart[] {
-  // The guide's book move, or one an opportunity's line adds.
-  const book = bookLabel(move);
   const reply = step?.kind === 'reply' ? step : undefined;
   const mates = (step?.kind === 'reply' || step?.kind === 'answer') && step.mates;
   // The row's # says more than any cost. Said in the badge's tooltip, not on
