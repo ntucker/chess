@@ -18,7 +18,7 @@ import { type Color, colorName, opposite } from '@/game/replay';
 import { useGame } from '@/game/useGame';
 import { describeOpponent } from '@/opponent/opponent';
 import { profileOpponent } from '@/profile/opponent';
-import { habitGuesses } from '@/resources/habits';
+import { habitGuesses, useGuessed } from '@/resources/habits';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { useProfile } from '@/resources/profiles';
 import { reviewHref } from '@/review/address';
@@ -50,7 +50,8 @@ export default function PlayScreen() {
   );
   const { moves, ply, current, thinking, goto } = game;
   const rivalColor = opposite(playerColor);
-  const person = profile && describePerson(profile, rivalColor, moves, opponent);
+  const guessed = useGuessed(profile, rivalColor, moves);
+  const person = profile && describePerson(profile, rivalColor, moves, opponent, guessed);
   const { name, lead } = person ?? describeOpponent(opponent);
   // Not `game`, which changes every move, so `newGame` and the header's restart don't either.
   const restart = game.newGame;

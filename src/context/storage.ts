@@ -16,6 +16,13 @@ const PREFIX = process.env.EXPO_PUBLIC_STORAGE_PREFIX ?? '';
 export const storageKey = (name: string) => `${PREFIX}${name}`;
 
 /**
+ * The key for `name`, which the app can work out again: when storage is full,
+ * everything saved under such keys makes room for the rest.
+ */
+export const remakeableKey = (name: string) => `${REMAKEABLE}${name}`;
+const REMAKEABLE = storageKey('remakeable/');
+
+/**
  * JavaScript that reads the text saved under `key`, for a script in a web
  * page's head that runs before the app does (src/theme/schemeCss.ts). It
  * throws where storage is blocked.
@@ -66,13 +73,31 @@ export function clearStorage(key: string) {
   }
 }
 
-/** Saves `text` under `key`, for this visit only when storage is blocked. */
+/** Saves `text` under `key`, for this visit only when storage is blocked, or full of what can't be made again. */
 export function writeStorage(key: string, text: string) {
+  if (save(key, text) || (makeRoom() && save(key, text))) unsaved.delete(key);
+  else unsaved.set(key, text);
+}
+
+function save(key: string, text: string): boolean {
   try {
     globalThis.localStorage?.setItem(key, text);
-    unsaved.delete(key);
+    return true;
   } catch {
-    unsaved.set(key, text);
+    return false;
+  }
+}
+
+/** Forgets everything under a `remakeableKey`, and says whether there was any. */
+function makeRoom(): boolean {
+  try {
+    const { length } = globalThis.localStorage;
+    const keys = Array.from({ length }, (_, i) => globalThis.localStorage.key(i));
+    const remakeable = keys.filter((key) => key?.startsWith(REMAKEABLE));
+    for (const key of remakeable) globalThis.localStorage.removeItem(key!);
+    return remakeable.length > 0;
+  } catch {
+    return false;
   }
 }
 

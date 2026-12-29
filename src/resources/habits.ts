@@ -1,13 +1,14 @@
 import type { Controller } from '@data-client/react';
-import { useController, useDLE } from '@data-client/react';
+import { useController, useDLE, useQuery } from '@data-client/react';
 import { Endpoint, Entity } from '@data-client/rest';
 
-import { clearStorage, readStorage, storageKey, writeStorage } from '@/context/storage';
-import { moverAt } from '@/game/replay';
+import { clearStorage, readStorage, remakeableKey, writeStorage } from '@/context/storage';
+import { type Color, moverAt } from '@/game/replay';
 import { type Expectation, maiaExpects } from '@/maia/engine';
 import type { MaiaRating } from '@/maia/ratings';
 import {
   type Guess,
+  GUESSED_PLIES,
   guesses,
   habitRating,
   type Habits,
@@ -18,14 +19,19 @@ import {
   unread,
   withReadings,
 } from '@/profile/habits';
-import { type ProfileGames, type ProfileId, profileKey } from '@/profile/profile';
+import {
+  type ProfileGames,
+  type ProfileId,
+  profileKey,
+  profileStorageKey,
+} from '@/profile/profile';
 import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
 
 import { estimateKey, getMaiaShares } from './maia';
 
 /** Where a person's habits are kept (`habitsText`), apart from their games, which are written far more often. */
-const keyOf = (id: ProfileId) => storageKey(`habits/${profileKey(id)}`);
+const keyOf = (id: ProfileId) => remakeableKey(`habits/${profileKey(id)}`);
 
 /** A person's habits on the device (src/profile/habits.ts). */
 export class PersonHabits extends Entity implements Habits {
@@ -56,12 +62,14 @@ export const getHabits = new Endpoint(async (id: ProfileId) => saved(id), {
   dataExpiryLength: Infinity,
 });
 
-/** Takes `id`'s habits off the device, once a batch on its way is in. */
-export const forgetHabits = (id: ProfileId) =>
-  inTurn(keyOf(id), async () => clearStorage(keyOf(id)));
+/** Takes `id`'s habits off the device. Their games go first, so that a batch on its way isn't saved (`isKept`). */
+export const forgetHabits = (id: ProfileId) => clearStorage(keyOf(id));
 
-/** How many positions are read before they are saved: a few seconds' work, lost if the app closes meanwhile. */
-const BATCH = 50;
+/** Whether `id`'s games are on the device: they may have been removed, here or in another tab. */
+const isKept = (id: ProfileId) => !!readStorage(profileStorageKey(id));
+
+/** How many positions are read before they are saved: a phone's 10 seconds of work, lost if the app closes meanwhile. */
+const BATCH = 25;
 
 /** The positions of `profile`'s games to read next: `next` names the first. */
 interface HabitsBatch {
@@ -74,19 +82,30 @@ interface HabitsBatch {
  * Has Maia read the next `BATCH` positions of a person's games, saved with
  * the others. One position at a time, so that a move Maia is asked for
  * meanwhile waits for one of these at most. Two tabs take turns, and one
- * whose batch the other has read by then reads the one after it.
+ * whose batch the other has read by then reads the one after it. What is read
+ * before a failure is saved too; what is read of a person removed meanwhile isn't.
  */
 const readHabits = new Endpoint(
   ({ profile, rating }: HabitsBatch) =>
     inTurn(keyOf(profile), async () => {
       const before = saved(profile);
       const read: [string, Expectation][] = [];
-      for (const { position, line } of unread(profile, before, rating, BATCH)) {
-        read.push([position, await maiaExpects(rating, line)]);
+      const save = () => {
+        if (!isKept(profile)) return [];
+        const habits = withReadings(before, profile, rating, read);
+        writeStorage(keyOf(profile), habitsText(habits));
+        return [habits];
+      };
+      try {
+        for (const { position, line } of unread(profile, before, rating, BATCH)) {
+          if (!isKept(profile)) break;
+          read.push([position, await maiaExpects(rating, line)]);
+        }
+      } catch (error) {
+        if (read.length) save();
+        throw error;
       }
-      const habits = withReadings(before, profile, rating, read);
-      writeStorage(keyOf(profile), habitsText(habits));
-      return [habits];
+      return save();
     }),
   {
     // In a list, as for `loadProfilePage`.
@@ -127,24 +146,60 @@ function nextBatch(profile: ProfileGames, habits: Habits): HabitsBatch | undefin
 
 const idOf = ({ site, name }: ProfileId): ProfileId => ({ site, name });
 
+/** What names a guess (`HabitGuess`): whose, and the moves played so far, joined by spaces. */
+const guessKey = ({ site, name }: ProfileId, line: readonly string[]) => ({
+  site,
+  name,
+  moves: line.join(' '),
+});
+
+/** The moves a person would likely play after a line, as `habitGuesses` worked them out for their reply. */
+export class HabitGuess extends Entity {
+  readonly site: ProfileId['site'] = 'lichess';
+  readonly name: string = '';
+  readonly moves: string = '';
+  readonly guesses: readonly Guess[] = [];
+
+  pk() {
+    return `${profileKey(this)} ${this.moves}`;
+  }
+
+  static key = 'HabitGuess';
+}
+
+/** Whether `profile`'s last move in `line`, where they play `side`, was guessed (`habitGuesses`) this visit. */
+export function useGuessed(
+  profile: ProfileId | undefined,
+  side: Color,
+  line: readonly string[],
+): boolean {
+  const last = line.findLastIndex((_, ply) => moverAt(ply) === side);
+  const asked = profile && last !== -1 ? guessKey(profile, line.slice(0, last)) : null;
+  const guess = useQuery(HabitGuess, asked);
+  return !!guess?.guesses.some(({ uci }) => uci === line[last]);
+}
+
 /**
  * What `profile` would likely play after a line where none of their games is,
  * from their habits as far as they are read; nothing where no position of
- * theirs is like it.
+ * theirs is like it. The store keeps each answer (`HabitGuess`).
  */
 export const habitGuesses =
   (ctrl: Controller, profile: ProfileGames) =>
   async (line: readonly string[]): Promise<readonly Guess[]> => {
     const habits = await ctrl.fetchIfStale(getHabits, idOf(profile));
-    if (habits.rating === undefined) return [];
+    if (habits.rating === undefined || line.length >= GUESSED_PLIES) return [];
     const estimate = (rating: MaiaRating) =>
       ctrl.fetchIfStale(getMaiaShares, estimateKey(rating, line));
     const { fingerprint } = await estimate(habits.rating);
     const alike = positionsLike(habits, profile, moverAt(line.length), fingerprint);
     if (!alike.length) return [];
     const level = await Promise.all(levelRatings(habits.rating).map(estimate));
-    return guesses(
+    const guessed = guesses(
       alike,
       level.map(({ shares }) => shares),
     );
+    const key = guessKey(profile, line);
+    void ctrl.set(HabitGuess, key, { ...key, guesses: guessed });
+    return guessed;
   };

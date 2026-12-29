@@ -281,7 +281,8 @@ describe('ProfileChoice', () => {
   it("has Maia read a person's games, and forgets that with them", async () => {
     pages = [() => answered(pgns(5).join(''))];
     await pickNed();
-    const readings = () => parseHabits(localStorage.getItem('habits/lichess/ned') ?? '')?.readings;
+    const readings = () =>
+      parseHabits(localStorage.getItem('remakeable/habits/lichess/ned') ?? '')?.readings;
     // Before 1.e4, which they play as White, and after it.
     expect(Object.keys(readings()!)).toHaveLength(2);
     await press('Remove Ned');

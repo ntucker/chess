@@ -10,8 +10,9 @@
  * reading) stays on the device (src/resources/habits.ts). Two positions are
  * alike when Maia thinks of the same moves in both: their fingerprints point
  * the same way (`Expectation`). The numbers below come from the games of 40
- * lichess players: in 24,170 positions new to them the first guess was right
- * 55% of the time, and Maia alone 49%.
+ * lichess players: in positions of the first 12 moves that were new to them,
+ * the likeliest move here was theirs 53% of the time, and Maia's alone 49%.
+ * The gain is largest early on and nearly gone by move 12.
  */
 import { isObject, parseStoredObject } from '@/context/storage';
 import { type Color, COLORS } from '@/game/replay';
@@ -28,13 +29,19 @@ import {
   type ProfileGame,
   type ProfileGames,
   type ProfileId,
-  profileRating,
 } from './profile';
 
-/** How many of their newest games are read: 500 would guess right half a point more often, for twice the time and room. */
-const HABIT_GAMES = 200;
+/**
+ * How many of their newest games are read: about 9 positions each, which take
+ * a laptop 20 milliseconds a position and a phone some 25 times as long. 100
+ * games give four fifths of what 200 add to Maia; 500 would add little more.
+ */
+const HABIT_GAMES = process.env.EXPO_OS === 'web' ? 200 : 100;
 
-/** How alike (the cosine of the fingerprints' angle) the closest position must be: with less, the guess is no better than Maia's. */
+/** How many moves into a game, both sides', a guess is worth its wait: past them hardly any position is like one of theirs. */
+export const GUESSED_PLIES = 32;
+
+/** How alike (the cosine of the fingerprints' angle) the closest position must be: with less, the guess is hardly better than Maia's. */
 const ALIKE = 0.85;
 
 /** How fast a position counts for less than the closest one: at this much less alike, a third as much. */
@@ -68,12 +75,14 @@ export interface Guess {
 const UNRATED = 1500;
 
 /**
- * The level Maia reads `person`'s positions at. It stays at the one it read
- * at so far (`readAt`) while their rating is within a step of it, since
- * another level starts all of the reading over.
+ * The level Maia reads `person`'s positions at: their middle rating in the
+ * games that are read, since the latest jumps between a player's paces. It
+ * stays at the one it read at so far (`readAt`) while they are within a step
+ * of it, since another level starts all of the reading over.
  */
 export function habitRating({ site, games }: ProfileGames, readAt?: MaiaRating): MaiaRating {
-  const rating = profileRating(games);
+  const ratings = games.slice(0, HABIT_GAMES).flatMap(({ rating }) => rating ?? []);
+  const rating = ratings.sort((a, b) => a - b).at(ratings.length >> 1);
   const now = nearestMaia(rating === undefined ? UNRATED : lichessRating(site, rating));
   return readAt !== undefined && Math.abs(readAt - now) <= 100 ? readAt : now;
 }

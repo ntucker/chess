@@ -59,6 +59,7 @@ import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import type { ProfileGames, ProfileId } from '@/profile/profile';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
+import { useGuessed } from '@/resources/habits';
 import { getLessons, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
 import { useProfile } from '@/resources/profiles';
@@ -321,6 +322,7 @@ export function useLessonScreen({
   const { newGame } = game;
   const learner = lesson.side;
   const rival = opposite(learner);
+  const guessed = useGuessed(replier, rival, shownLine);
   const described = describeOpponent(opponent);
   const shown = opportunitiesShown(mode, !!walk);
   // A Practice run inside an open guide starts once its opening is picked (`pickingMoves`):
@@ -486,7 +488,7 @@ export function useLessonScreen({
           : {
               name: profile?.name ?? colorName(rival),
               detail: replier
-                ? describePerson(replier, rival, shownLine, opponent).lead
+                ? describePerson(replier, rival, shownLine, opponent, guessed).lead
                 : `The guide's moves, then ${described.lead.toLowerCase()}`,
             }),
         // A phone's bar has room for the strength alone: its control says how it plays.

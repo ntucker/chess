@@ -35,6 +35,14 @@ jest.mock('@/resources/opponent', () => ({
 // The person who plays the opponent, once a test chooses one.
 let mockProfile: ProfileGames | undefined;
 jest.mock('@/resources/profiles', () => ({ useProfile: () => mockProfile }));
+// What the person would likely play past their games, by the line, where a test says.
+const mockGuesses = new Map<string, string>();
+jest.mock('@/resources/habits', () => ({
+  habitGuesses: () => async (line: readonly string[]) => {
+    const uci = mockGuesses.get(line.join(' '));
+    return uci ? [{ uci }] : [];
+  },
+}));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
 jest.mock('@/components/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@data-client/react', () => mockStandIns().dataClient(() => ({ fetch: async () => {} })));
@@ -99,6 +107,7 @@ afterEach(async () => {
   renders.length = 0;
   jest.mocked(haptic).mockClear();
   mockProfile = undefined;
+  mockGuesses.clear();
 });
 
 describe('useLesson at a cue', () => {
@@ -135,6 +144,15 @@ describe('useLesson at a cue', () => {
     expect(lesson().view.theirs).toBeUndefined();
     expect(lesson().guidance.drawnCandidates.map(({ move }) => move.uci)).toContain(BERLIN_BC4);
     await act(async () => lesson().game.goto(9));
+    await play('a6');
+    await replyTime();
+    expect(lesson().game.moves.at(-1)).toBe('h2h3');
+  });
+
+  it('has the person chosen play the likeliest guess past their games', async () => {
+    mockProfile = profileOf(game('white', ...CUE_SANS, 'c6', 'a3'));
+    mockGuesses.set([...CUE, at('a6')].join(' '), 'h2h3');
+    await atCue();
     await play('a6');
     await replyTime();
     expect(lesson().game.moves.at(-1)).toBe('h2h3');

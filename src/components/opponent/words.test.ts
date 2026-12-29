@@ -9,16 +9,17 @@ import { game } from '@/profile/profile.fixture';
 import { describePerson, noneCounted } from './words';
 
 describe('describePerson', () => {
-  it('says whether their games are still to come, there are none, or their moves are guessed', () => {
+  it('says whether their games are still to come, are past, or a move was guessed', () => {
     const ned = newProfile({ site: 'lichess', name: 'Ned' });
-    const lead = (profile: ProfileGames) => describePerson(profile, 'black', ['e2e4'], 1500).lead;
+    const lead = (profile: ProfileGames, guessed = false) =>
+      describePerson(profile, 'black', ['e2e4'], 1500, guessed).lead;
     expect(lead(ned)).toMatch(/^Until their games load, [a-z]/);
-    expect(lead({ ...ned, complete: true })).toMatch(/^Without games, [a-z]/);
-    const games = [game('black', 'e4', 'c5')];
-    expect(lead({ ...ned, games })).toMatch(/^Their moves, then [a-z]/);
-    expect(lead({ ...ned, games: [game('black', 'd4', 'd5')] })).toMatch(
-      /^Guessed moves, then [a-z]/,
-    );
+    expect(lead({ ...ned, complete: true })).toMatch(/^Past their games, [a-z]/);
+    const theirs = { ...ned, games: [game('black', 'e4', 'c5')] };
+    expect(lead(theirs)).toMatch(/^Their moves, then [a-z]/);
+    const past = { ...ned, games: [game('black', 'd4', 'd5')] };
+    expect(lead(past)).toMatch(/^Past their games, [a-z]/);
+    expect(lead(past, true)).toMatch(/^Guessed moves, then [a-z]/);
   });
 });
 

@@ -5,15 +5,20 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import { uciLine } from '@/lesson/lesson.fixture';
 import { parseHabits } from '@/profile/habits';
-import type { ProfileGames } from '@/profile/profile';
+import { type ProfileGames, profileStorageKey, profileText } from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
 
-import { habitGuesses, useHabitsLoading } from './habits';
+import { habitGuesses, useGuessed, useHabitsLoading } from './habits';
 
-/** Maia's shares: its level never plays 1...b5 anywhere. Every position is like every other of the same number of moves. */
-const mockExpects = jest.fn(async (_rating: number, line: readonly string[]) => ({
-  shares: { b7b5: 0.1, e7e5: 0.5, a7a6: 0.4 },
-  fingerprint: Float32Array.from({ length: 64 }, (_, i) => (i === line.length ? 1 : 0)),
+/**
+ * Maia's shares: people seldom play 1...b5 anywhere, and the higher their level the more they play 1...e5. To
+ * one level, every position is like every other of as many moves; another level's fingerprints don't compare.
+ */
+const mockExpects = jest.fn(async (rating: number, line: readonly string[]) => ({
+  shares: { b7b5: 0.1, e7e5: rating / 4000, a7a6: 0.9 - rating / 4000 },
+  fingerprint: Float32Array.from({ length: 64 }, (_, i) =>
+    i === line.length || i === 10 + rating / 100 ? 1 : 0,
+  ),
 }));
 jest.mock('@/maia/engine', () => ({
   maiaExpects: (rating: number, line: readonly string[]) => mockExpects(rating, line),
@@ -25,15 +30,20 @@ let root: Root;
 /** What the loader last had in hand: its store, and why its last batch failed. */
 const controllers: ReturnType<typeof useController>[] = [];
 const failures: (Error | undefined)[] = [];
+/** Whether 1...b5 in 1.Nf3 b5 2.h3 was a guess. */
+const guessed: boolean[] = [];
+const GUESSED = uciLine('Nf3', 'b5', 'h3');
 
 function Loader({ profile }: { readonly profile: ProfileGames }) {
   controllers.push(useController());
   failures.push(useHabitsLoading(profile).error);
+  guessed.push(useGuessed(profile, 'black', GUESSED));
   return null;
 }
 
 /** Shows `profile`'s loading until nothing more of it changes. */
 async function load(profile: ProfileGames) {
+  localStorage.setItem(profileStorageKey(profile), profileText(profile));
   await act(async () =>
     root.render(
       <DataProvider>
@@ -49,12 +59,12 @@ const settled = () => act(async () => new Promise((resolve) => setTimeout(resolv
 
 /** What `person` would play after `sans`. */
 async function guess(person: ProfileGames, ...sans: string[]) {
-  const guessed = habitGuesses(controllers.at(-1)!, person)(uciLine(...sans));
+  const guesses = habitGuesses(controllers.at(-1)!, person)(uciLine(...sans));
   await settled();
-  return guessed;
+  return guesses;
 }
 
-const kept = () => parseHabits(localStorage.getItem('habits/lichess/ned') ?? '');
+const kept = () => parseHabits(localStorage.getItem('remakeable/habits/lichess/ned') ?? '');
 
 beforeEach(() => {
   localStorage.clear();
@@ -83,20 +93,44 @@ it('reads every position they moved in once, batch after batch, and keeps it', a
   expect(mockExpects).toHaveBeenCalledTimes(72);
 });
 
-it('guesses the move they play in positions like a new one, and none before any is read', async () => {
+it('guesses the move they play in positions like a new one, and says it was a guess', async () => {
+  await load(NED);
+  expect(guessed.at(-1)).toBe(false);
+  mockExpects.mockClear();
+  const [likeliest] = await guess(NED, 'Nf3');
+  expect(likeliest.uci).toBe('b7b5');
+  // From their level, 1500, and the levels beside it.
+  expect(mockExpects.mock.calls.map(([rating]) => rating)).toEqual([1500, 1400, 1600]);
+  expect(guessed.at(-1)).toBe(true);
+});
+
+it('guesses nothing where nothing tells: before a position is read, as White, or late in a game', async () => {
   await load(profileOf());
   expect(await guess(NED, 'Nf3')).toEqual([]);
   await load(NED);
-  const [likeliest] = await guess(NED, 'Nf3');
-  expect(likeliest.uci).toBe('b7b5');
-  // As White they have no game at all.
   expect(await guess(NED)).toEqual([]);
+  mockExpects.mockClear();
+  const shuffle = ['Nf3', 'Nf6', 'Ng1', 'Ng8'];
+  expect(await guess(NED, ...Array(8).fill(shuffle).flat(), 'Nf3')).toEqual([]);
+  expect(mockExpects).not.toHaveBeenCalled();
 });
 
 it('says when Maia fails, keeping what it read before', async () => {
   jest.spyOn(console, 'error').mockImplementation(() => {});
+  mockExpects.mockImplementationOnce(mockExpects.getMockImplementation()!);
   mockExpects.mockRejectedValueOnce(new Error('no network'));
   await load(NED);
   expect(failures.at(-1)?.message).toBe('no network');
+  expect(Object.keys(kept()!.readings)).toHaveLength(1);
+});
+
+it('keeps nothing of a person removed while Maia reads', async () => {
+  const read = mockExpects.getMockImplementation()!;
+  mockExpects.mockImplementationOnce(async (...asked) => {
+    localStorage.clear();
+    return read(...asked);
+  });
+  await load(NED);
+  expect(mockExpects).toHaveBeenCalledTimes(1);
   expect(kept()).toBeUndefined();
 });

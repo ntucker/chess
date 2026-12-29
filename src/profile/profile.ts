@@ -4,7 +4,7 @@
  * src/resources/profiles.ts, loaded a page at a time by `load.ts`, and plays
  * through `opponent.ts`.
  */
-import { isObject, oneOf, parseStoredObject } from '@/context/storage';
+import { isObject, oneOf, parseStoredObject, storageKey } from '@/context/storage';
 import { GAME_SITES, type GameSite, type PgnResult, pgnResult } from '@/game/origin';
 import { type Color, COLORS, moverAt } from '@/game/replay';
 import type { Speed } from '@/import/game';
@@ -83,6 +83,12 @@ export const MOST_GAMES = 2000;
 
 /** Names a person across the app: the same for a name typed in any case. */
 export const profileKey = ({ site, name }: ProfileId) => `${site}/${name.toLowerCase()}`;
+
+/** What every person's games are kept under. */
+export const PROFILES = storageKey('profile/');
+
+/** Where a person's games are kept (`profileText`): a page of one's leaves the others' alone. */
+export const profileStorageKey = (id: ProfileId) => `${PROFILES}${profileKey(id)}`;
 
 /** A person none of whose games are loaded yet. */
 export const newProfile = ({ site, name }: ProfileId): ProfileGames => ({

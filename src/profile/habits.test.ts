@@ -46,18 +46,22 @@ describe('unread', () => {
 });
 
 describe('habitRating', () => {
-  const rated = (rating?: number, site: 'lichess' | 'chess.com' = 'lichess') => ({
+  const rated = (ratings: readonly number[], site: 'lichess' | 'chess.com' = 'lichess') => ({
     ...newProfile({ site, name: 'Ned' }),
-    games: [{ ...game('black', 'e4', 'c5'), rating }],
+    games: ratings.map((rating) => ({ ...game('black', 'e4', 'c5'), rating })),
   });
 
   it("is Maia's level nearest their rating, and stays while they are near it", () => {
-    expect(habitRating(rated(1430))).toBe(1400);
-    expect(habitRating(rated(1430, 'chess.com'))).toBe(1600);
-    expect(habitRating(rated(2600))).toBe(1900);
-    expect(habitRating(rated())).toBe(1500);
-    expect(habitRating(rated(1510), 1400)).toBe(1400);
-    expect(habitRating(rated(1610), 1400)).toBe(1600);
+    expect(habitRating(rated([1430]))).toBe(1400);
+    expect(habitRating(rated([1430], 'chess.com'))).toBe(1600);
+    expect(habitRating(rated([2600]))).toBe(1900);
+    expect(habitRating(rated([]))).toBe(1500);
+    expect(habitRating(rated([1510]), 1400)).toBe(1400);
+    expect(habitRating(rated([1610]), 1400)).toBe(1600);
+  });
+
+  it('is their middle rating, whatever the pace of their latest game', () => {
+    expect(habitRating(rated([1790, 1480, 1490, 1470, 1800]))).toBe(1500);
   });
 });
 
