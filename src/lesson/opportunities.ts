@@ -21,7 +21,7 @@ import {
 import { findScore, rankBy, setupsBestFirst } from '@/opportunity/finder';
 import { LIMITS } from '@/opportunity/limits';
 import { setupPayoff, setupTrapped, setupWorth } from '@/opportunity/setups';
-import { append, type Node, reachOf, walkTo } from '@/opportunity/walk';
+import { append, gamesFrom, type Node, reachIn, walkTo } from '@/opportunity/walk';
 
 import {
   bandEnds,
@@ -163,8 +163,9 @@ const marked = new WeakMap<Lesson, readonly MarkedMove[]>();
 /**
  * How many times the walk's depth a move order through the moves it went may
  * take and still count: a longer detour is rare, and counting further costs
- * a pass per ply where a circle goes round (twice costs what the fewest-move
- * reach did, measured on the Caro-Kann).
+ * more, since a position counts again at each number of moves it is reached
+ * after (twice costs what the fewest-move reach did, measured on the
+ * Caro-Kann).
  */
 const DETOUR = 2;
 
@@ -247,30 +248,20 @@ function rankOpportunities(
   // The board's moves are the game's, so they play.
   const from = walkTo(lesson.start, line)!;
   const walk = weighGuide(lesson, band, new Set(marks.map(({ key }) => key)), from);
-  const guided = reachOf(walk.start, walk.moves, walk.plies);
-  // Every move the walk takes is on the guide, so reach counts those alone.
-  // Without a band there are no counts to reach by.
+  // Without a band there are no counts to reach or trap by.
+  const counted = band === undefined ? undefined : countGames(walk);
   const reached = (key: PositionKey, into: readonly LineStep[]): Reached => {
-    if (band === undefined) return {};
-    const reach = guided.reach(key, true);
+    if (!counted) return {};
+    const { reach, once } = counted.reached(key);
     return {
       reach,
-      ...(guided.once(key, true) && { reachOnce: true }),
+      ...(once && { reachOnce: true }),
       ...(!reach && { left: lineLeft(lesson, into) }),
     };
   };
-  const ahead: TrapsAhead =
-    band === undefined
-      ? NONE.ahead
-      : {
-          traps: new Set(walk.into.keys()),
-          // A guess says nothing of how often: no game is counted past one.
-          odds: trapOdds(
-            walk.start,
-            walk.moves.map((move) => (move.guessed ? { ...move, share: 0 } : move)),
-            walk.plies,
-          ),
-        };
+  const ahead: TrapsAhead = counted
+    ? { traps: new Set(walk.into.keys()), odds: counted.odds }
+    : NONE.ahead;
   // The marks on each measured set-up, which are its cues.
   const atSetup = new Map<PositionKey, MarkedMove[]>();
   for (const mark of marks) {
@@ -638,9 +629,9 @@ function levelsTo(
 }
 
 /**
- * The guide's levels (`levelsTo`) weighed in `band`: the moves `reachOf`
- * and `trapOdds` read, each with the opponent's share, and the line into each of `wanted`:
- * of the lines with fewest moves, the one games play most often.
+ * The guide's levels (`levelsTo`) weighed in `band`: the moves games play
+ * (`gamesFrom`), each with the opponent's share, and the line into each of
+ * `wanted`: of the lines with fewest moves, the one games play most often.
  */
 function weighGuide(
   lesson: Lesson,
@@ -683,6 +674,25 @@ function weighGuide(
     plies: DETOUR * levels.length,
     into: stepsInto(reached, wanted),
   };
+}
+
+/**
+ * How often the games of `walk` (`weighGuide`) get to a position, and what
+ * follows each of the board's moves (`trapOdds`). Both read one layout of the
+ * games, since a big lesson's takes a while, unless some shares are guessed. A
+ * guess says nothing of how often a trap catches, so for traps no game is
+ * counted past one.
+ */
+function countGames({ start, moves, plies }: ReturnType<typeof weighGuide>) {
+  const games = gamesFrom(start, moves, plies);
+  const unguessed = moves.some(({ guessed }) => guessed)
+    ? gamesFrom(
+        start,
+        moves.map((move) => (move.guessed ? { ...move, share: 0 } : move)),
+        plies,
+      )
+    : games;
+  return { reached: reachIn(games), odds: trapOdds(unguessed) };
 }
 
 /** What a list calls the trap `move`, a marked mistake at `key`, falls into: its set-up's name, its own, or else the move ("Bg5?"). */

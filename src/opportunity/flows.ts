@@ -4,9 +4,8 @@
  * in a single game (`Move.once`), who may not repeat it.
  */
 import { ROUNDING } from '@/analysis/quality';
-import type { PositionKey } from '@/lesson/lesson';
 
-import type { Move, SteeredChances } from './walk';
+import type { Move, Place, SteeredChances } from './walk';
 
 /** Games on their way through the moves. */
 export interface Flow {
@@ -36,36 +35,32 @@ export function join<K>(flows: Map<K, Flow>, key: K, flow: Flow) {
 }
 
 /**
- * The games from `from`, `depth` moves in, by the goal they first get to
+ * The games from `from` (a place of `gamesFrom`) by the goal they first get to
  * (`goalOf` a move that counts, none for any other), where the punishing side
  * plays its best move for one each time: the first listed of equals. Others
  * as good, but for rounding, only show that a single game isn't needed
- * (`Flow.once`), so they get there with a share of 0. `movesAt` gives a
- * position's moves, and `worth` is the chances' (`steeredChances`), which counts
- * the same moves.
+ * (`Flow.once`), so they get there with a share of 0. `worth` is the chances'
+ * (`steeredChances`), which counts the same moves.
  */
 export function flowsInto<M extends Move, Goal extends NonNullable<unknown>>(
-  from: PositionKey,
-  depth: number,
-  movesAt: (key: PositionKey) => readonly M[],
+  from: Place<M>,
   worth: SteeredChances<M>['worth'],
   goalOf: (move: M) => Goal | undefined,
 ): ReadonlyMap<Goal, Flow> {
   const met = new Map<Goal, Flow>();
   let games = new Map([[from, ALL_GAMES]]);
-  for (let ply = depth; games.size; ply++) {
-    const next = new Map<PositionKey, Flow>();
-    for (const [at, flow] of games) {
-      const here = movesAt(at);
-      const playable = here.filter((move) => move.share && worth(move, ply));
-      const best = Math.max(...playable.map((move) => worth(move, ply)));
-      const choices = playable.filter((move) => move.chosen && worth(move, ply) > best - ROUNDING);
-      const taken = choices.find((move) => worth(move, ply) === best);
-      for (const move of taken ? choices : playable) {
-        const played = taken && move !== taken ? { ...flow, share: 0 } : flow;
-        const goal = goalOf(move);
-        if (goal === undefined) join(next, move.to, through(move, played));
-        else join(met, goal, through(move, played));
+  while (games.size) {
+    const next = new Map<Place<M>, Flow>();
+    for (const [place, flow] of games) {
+      const playable = place.steps.filter((step) => step.move.share && worth(step));
+      const best = Math.max(...playable.map(worth));
+      const choices = playable.filter((step) => step.move.chosen && worth(step) > best - ROUNDING);
+      const taken = choices.find((step) => worth(step) === best);
+      for (const step of taken ? choices : playable) {
+        const played = taken && step !== taken ? { ...flow, share: 0 } : flow;
+        const goal = goalOf(step.move);
+        if (goal === undefined) join(next, step.to, through(step.move, played));
+        else join(met, goal, through(step.move, played));
       }
     }
     games = next;
