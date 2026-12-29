@@ -174,7 +174,7 @@ export function useOpeningsGame(at: Address, entry: string | undefined) {
   const [game, dispatch] = useReducer(gameReducer, undefined, () => startOf(index, at));
   // The game played elsewhere that an address started, kept into the lesson it picks.
   const [played, setPlayed] = useState(() => addressPlayed(at));
-  const resume = (left: GameState) => dispatch({ type: 'resume', game: left });
+  const resume = (resumed: GameState) => dispatch({ type: 'resume', game: resumed });
   const path = pathOf(index, side, game, at);
   // The lesson the address names: the one the whole game leads to, whichever move is shown, so
   // stepping through the game leaves the address as it is.
