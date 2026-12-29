@@ -92,11 +92,7 @@ export function gameTheory(guides: GameGuides, moves: readonly Uci[]): Theory | 
   const recommends = moves.map((_, n) => n >= from && recommended(lessonAt(n), keys[n]));
   // A named lesson the game doesn't lead to judges it alone.
   const book = path.named === undefined ? bookMoves(guides, moves) : [];
-  // Where the table lists no guide (`ends`), a change of name is the game going back to the one it
-  // was in, off every guide: 3...c5 after the London's 1.d4 d5 2.Nc3 Nf6 3.Bf4.
-  const pickingOrListed = (n: number) => path.steps[n].picking || path.steps[n].ends !== undefined;
-  const leadsOn = (n: number) =>
-    !recommends[n] && pickingOrListed(n + 1) && homeAt(path, n) !== homeAt(path, n + 1);
+  const leadsOn = (n: number) => !recommends[n] && homeAt(path, n) !== homeAt(path, n + 1);
   const steps = moves.map((uci, n) =>
     n < from || book[n] || leadsOn(n) ? 'in' : guideStep(lessonAt(n), keys[n], uci, recommends[n]),
   );

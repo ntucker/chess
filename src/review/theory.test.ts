@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import type { BookLabels } from '@/analysis/quality';
 import type { Color } from '@/game/replay';
 import { gameGuides, guideAlone } from '@/lesson/guides';
-import { ADVANCE, keyAfter, SAMPLE, TRAP, uciLine, withMoves } from '@/lesson/lesson.fixture';
+import { ADVANCE, SAMPLE, TRAP, uciLine, withMoves } from '@/lesson/lesson.fixture';
 import {
   guideLesson,
   guidesThrough,
@@ -113,26 +113,6 @@ describe('gameTheory', () => {
     expect(theory.recommends[7]).toBe(true);
     expect(theory.departure).toEqual({ kind: 'followed' });
     expect(learnerLeft(theory, 'black', [], () => true)).toBeUndefined();
-  });
-
-  it("ends the guide at a line's end, though the game goes back to the guide it was in", () => {
-    // The London's line ends at 3.Bf4, and neither guide has the position after 3...c5.
-    const moves = uciLine('d4', 'd5', 'Nc3', 'Nf6', 'Bf4', 'c5');
-    const lessons = [
-      withMoves(
-        guideLesson('blackmar-diemer', 'white', ['d4', 'd5', 'Nc3', 'Nf6', 'e4']),
-        keyAfter('d4', 'd5', 'Nc3', 'Nf6'),
-        // Its 3.e4 not recommended, or 3.Bf4 would leave it.
-        (moves) => moves.map(({ uci }) => ({ uci })),
-      ),
-      guideLesson('london', 'white', ['d4', 'd5', 'Bf4', 'Nf6', 'Nc3']),
-    ];
-    const guides = guidesThrough(lessonIndex(lessons), 'white', moves, lessons);
-    expect(guides.path.steps.slice(-2).map(({ opening }) => opening)).toEqual([
-      'london',
-      'blackmar-diemer',
-    ]);
-    expect(gameTheory(guides, moves)?.departure).toEqual({ kind: 'ended', ply: 5 });
   });
 
   it("leaves a named lesson the game doesn't lead to by another opening's book move", () => {

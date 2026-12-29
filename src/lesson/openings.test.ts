@@ -672,6 +672,12 @@ describe('lessonOf', () => {
   });
 });
 
+/** The opening a game of `sans` is in after each move, by the shipped guides. */
+const shippedOpenings = (side: Color, ...sans: string[]) =>
+  guidePath(INDEX_FILE as LessonIndex<string>, side, uciLine(...sans)).steps.map(
+    ({ opening }) => opening,
+  );
+
 /** Where the opening the page names changes along `sans`, with its ply. */
 const openingsAlong = (index: LessonIndex, side: Color, ...sans: string[]) => {
   const { steps } = guidePath(index, side, uciLine(...sans));
@@ -727,31 +733,19 @@ describe('guidePath', () => {
     expect(openingsAlong(index, 'white', ...slow).slice(0, 2)).toEqual(['slow 3', 'fast 7']);
   });
 
-  it("goes back to the guide the game was in past an end of another's line", () => {
-    const shipped = INDEX_FILE as LessonIndex<string>;
-    const named = (...sans: string[]) =>
-      guidePath(shipped, 'black', uciLine(...sans)).steps.map(({ opening }) => opening);
-    // 2...c5 ends a line of the Sicilian; 3.e5 d5 is the French's Advance, which 4.Nf3 goes on in.
-    const advance = named('e4', 'e6', 'd4', 'c5', 'e5', 'd5', 'Nf3');
-    expect(advance.slice(2)).toEqual(['french', 'french', 'sicilian', ...Array(3).fill('french')]);
+  it("goes back to a guide it left at the end of another's line", () => {
+    // 2...c5 ends a line of the Sicilian; 3.e5 d5 is the French's Advance, whose moves the game
+    // gets to at 4.Nf3, since 4.exd6 was possible until then.
+    const advance = shippedOpenings('black', 'e4', 'e6', 'd4', 'c5', 'e5', 'd5', 'Nf3');
+    expect(advance.slice(3)).toEqual(['french', ...Array(3).fill('sicilian'), 'french']);
   });
 
-  it('goes on in a guide from the end of its line, where another order of its moves goes on', () => {
-    // 4.d4 ends the second line of the Queen's Pawn, whose first has a move after 4...d5.
-    const lessons = [
-      guideLesson('reti', 'white', ['Nf3', 'e6', 'e3', 'Nf6', 'Be2', 'Be7', 'b3', 'd5']),
-      guideLesson(
-        'queens-pawn',
-        'white',
-        ['d4', 'd5', 'Nf3', 'Nf6', 'e3', 'e6', 'Be2', 'Be7', 'O-O'],
-        ['d4', 'e6', 'Nf3', 'Nf6', 'e3', 'Be7', 'Be2'],
-      ),
-    ];
-    const order = ['Nf3', 'e6', 'e3', 'Nf6', 'Be2', 'Be7', 'd4', 'd5'];
-    expect(openingsAlong(lessonIndex(lessons), 'white', ...order)).toEqual([
-      'reti 1',
-      'queens-pawn 7',
-    ]);
+  it('stays past the end of a line in its guide, not the one the game came from', () => {
+    // 3.Bf4 ends a line of the London. No guide has the position after 3...e6 or 3...c5.
+    for (const reply of ['e6', 'c5']) {
+      const london = shippedOpenings('white', 'd4', 'd5', 'Nc3', 'Nf6', 'Bf4', reply);
+      expect(london.slice(4)).toEqual(['blackmar-diemer', 'london', 'london']);
+    }
   });
 
   it('stays in the guide the game was in after a move none has, until it is back to pick again', () => {
