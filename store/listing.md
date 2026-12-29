@@ -71,7 +71,7 @@ every image in `screenshots/`, in name order.
   the game id or player name the user typed, with no account or token, and saves nothing it gets
   back (it stays in memory while the app runs); practising against a lichess or chess.com player,
   which sends the site the player name the user typed, with no account or token, and keeps that
-  player's public games on the device until the user removes them; and, only for a user who signs in with lichess, the
+  player's public games, and what the app works out from them there, on the device until the user removes them; and, only for a user who signs in with lichess, the
   sign-in itself, then the opening explorer's counts for the positions the finder and the
   guide's move lists ask about, sent with the token the sign-in gave. The username and token stay on the
   device, and go only to lichess, the service the user chose to sign in to, which Play's form treats

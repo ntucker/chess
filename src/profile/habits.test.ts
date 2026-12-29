@@ -28,17 +28,17 @@ describe('unread', () => {
   const ned = profileOf(game('black', 'e4', 'c5', 'Nf3', 'd6'), game('black', 'e4', 'e5'));
 
   it('gives each position they moved in once, with a line to it, until it is read', () => {
-    expect(unread(ned, UNREAD, 1500, 9)).toEqual([
+    expect(unread(ned, UNREAD, 1500)).toEqual([
       { position: at('e4'), side: 'black', line: uciLine('e4') },
       { position: at('e4', 'c5', 'Nf3'), side: 'black', line: uciLine('e4', 'c5', 'Nf3') },
     ]);
     const expected = { shares: { c7c5: 1 }, fingerprint: pointing(0) };
     const read = withReadings(UNREAD, ned, 1500, [[at('e4'), expected]]);
-    expect(unread(ned, read, 1500, 9).map(({ position }) => position)).toEqual([
+    expect(unread(ned, read, 1500).map(({ position }) => position)).toEqual([
       at('e4', 'c5', 'Nf3'),
     ]);
     // Another level starts over.
-    expect(unread(ned, read, 1700, 9)).toHaveLength(2);
+    expect(unread(ned, read, 1700)).toHaveLength(2);
     expect(Object.keys(withReadings(read, ned, 1700, []).readings)).toEqual([]);
     // What left their games goes.
     expect(Object.keys(withReadings(read, profileOf(), 1500, []).readings)).toEqual([]);
@@ -106,7 +106,7 @@ describe('guesses', () => {
     const text = habitsText(habits);
     expect(guessAt(pointing(0, 0.3), parseHabits(text)!)).toEqual(guessAt(pointing(0, 0.3)));
     expect(parseHabits('{')).toBeUndefined();
-    expect(parseHabits(text.replace('"version":1', '"version":0'))).toBeUndefined();
+    expect(parseHabits(text.replace('"version":"1.', '"version":"0.'))).toBeUndefined();
   });
 
   it('leaves out a damaged reading', () => {

@@ -196,12 +196,19 @@ function pointwise(input: Float32Array, inputs: number, conv: Layer): Float32Arr
 export const FINGERPRINT = 64;
 
 /**
+ * Names the network files and coin tosses fingerprints come from. Those kept
+ * on devices (src/profile/habits.ts) only compare with others of the same
+ * version: raise it when either changes, and measure again how alike is alike
+ * enough there.
+ */
+export const FINGERPRINT_VERSION = 1;
+
+/**
  * What the policy head saw on the board, in `FINGERPRINT` numbers: two
  * positions that ask for the same kind of moves have fingerprints that point
  * the same way. Each number is a sum of all the padded `planes`' squares, each
- * added or taken away by a fixed coin toss, which keeps the angle between two
- * boards. Kept fingerprints (src/profile/habits.ts) rely on the tosses: other
- * ones need a new version there.
+ * added or taken away by a fixed coin toss (`FINGERPRINT_VERSION`), which keeps
+ * the angle between two boards.
  */
 function fingerprintOf(planes: Float32Array, count: number): Float32Array {
   const out = new Float32Array(FINGERPRINT);

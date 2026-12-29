@@ -9,17 +9,18 @@
  * Maia looks once at each position they moved in, and what it makes of it (a
  * reading) stays on the device (src/resources/habits.ts). Two positions are
  * alike when Maia thinks of the same moves in both: their fingerprints point
- * the same way (`Expectation`). The numbers below come from the games of 40
- * lichess players: in positions of the first 12 moves that were new to them,
- * the likeliest move here was theirs 53% of the time, and Maia's alone 49%.
- * The gain is largest early on and nearly gone by move 12.
+ * the same way (`Expectation`). The numbers below were measured on these
+ * networks with the games of 40 lichess players: in positions of the first 12
+ * moves that were new to them, the likeliest move here was theirs 53% of the
+ * time, and Maia's alone 49%. The gain is largest early on and nearly gone by
+ * move 12.
  */
 import { isObject, parseStoredObject } from '@/context/storage';
 import { type Color, COLORS } from '@/game/replay';
 import { cached, latest } from '@/lesson/cache';
 import type { Uci } from '@/lesson/lesson';
 import type { Expectation } from '@/maia/engine';
-import { FINGERPRINT } from '@/maia/network';
+import { FINGERPRINT, FINGERPRINT_VERSION, softmax } from '@/maia/network';
 import { isMaiaRating, type MaiaRating, nearestMaia } from '@/maia/ratings';
 
 import { gamesIn, type PlayedMove, playedMoves } from './moves';
@@ -109,16 +110,19 @@ const positionsIn = (games: readonly ProfileGame[]): ReadonlyMap<string, MovedIn
   });
 const positions = new WeakMap<readonly ProfileGame[], Map<string, ReadonlyMap<string, MovedIn>>>();
 
-/** The first `most` of `person`'s positions that `habits` lack at the level `rating`. */
+/** The readings of `habits` made at the level `rating`: others don't compare with them. */
+const readingsAt = (habits: Habits, rating: MaiaRating): Habits['readings'] =>
+  habits.rating === rating ? habits.readings : {};
+
+/** `person`'s positions that `habits` lack at the level `rating`. */
 export const unread = (
   { games }: ProfileGames,
-  { rating: readAt, readings }: Habits,
+  habits: Habits,
   rating: MaiaRating,
-  most: number,
-): readonly MovedIn[] =>
-  [...positionsIn(games).values()]
-    .filter(({ position }) => readAt !== rating || !readings[position])
-    .slice(0, most);
+): readonly MovedIn[] => {
+  const readings = readingsAt(habits, rating);
+  return [...positionsIn(games).values()].filter(({ position }) => !readings[position]);
+};
 
 /** `habits` at the level `rating` with `read` too, less what is no longer in `person`'s games. */
 export function withReadings(
@@ -128,7 +132,7 @@ export function withReadings(
   read: readonly (readonly [position: string, Expectation])[],
 ): Habits {
   const theirs = positionsIn(games);
-  const kept = habits.rating === rating ? Object.entries(habits.readings) : [];
+  const kept = Object.entries(readingsAt(habits, rating));
   return {
     ...habits,
     rating,
@@ -142,7 +146,7 @@ export function withReadings(
 /** A position they moved in, as it counts toward a guess. */
 interface ReadPosition {
   readonly side: Color;
-  /** Its fingerprint, of length 1. */
+  /** Its fingerprint, scaled to a vector of length 1. */
   readonly fingerprint: Float32Array;
   readonly shares: readonly (readonly [Uci, number])[];
   readonly played: readonly PlayedMove[];
@@ -181,11 +185,11 @@ const readPositions = new WeakMap<
 >();
 
 const readAll = ({ readings }: Habits, games: readonly ProfileGame[]): readonly ReadPosition[] =>
-  Array.from(positionsIn(games).values(), ({ position, side }) => {
-    const reading = parseReading(readings[position]);
-    const played = playedMoves(games).get(position);
-    return reading && played && { side, ...reading, played };
-  }).filter((position) => position !== undefined);
+  [...positionsIn(games).values()].flatMap(({ position, side }) => {
+    const reading = readings[position];
+    const played = playedMoves(games).get(position)!;
+    return reading ? [{ side, ...parseReading(reading), played }] : [];
+  });
 
 const dot = (a: Float32Array, b: Float32Array) => a.reduce((sum, v, i) => sum + v * b[i], 0);
 
@@ -210,19 +214,18 @@ export function guesses(
 ): readonly Guess[] {
   const here = timesOverLevel(alike);
   const everywhere = timesOverLevel(alike.map(({ position }) => ({ position, weight: 1 })));
-  const level = Object.keys(estimates[0]).map((uci) => ({
-    uci,
-    share: Math.exp(
-      estimates.reduce((sum, shares) => sum + Math.log(shares[uci]), 0) / estimates.length,
+  // Multiplied as sums of logarithms, whose mean over the estimates is their geometric mean.
+  const level = (uci: Uci) =>
+    estimates.reduce((sum, shares) => sum + Math.log(shares[uci]), 0) / estimates.length;
+  const moves = Object.keys(estimates[0]);
+  const shares = softmax(
+    Float32Array.from(
+      moves,
+      (uci) => level(uci) + Math.log(here(uci)) + EVERYWHERE * Math.log(everywhere(uci)),
     ),
-  }));
-  const guessed = level.map(({ uci, share }) => ({
-    uci,
-    share: share * here(uci) * everywhere(uci) ** EVERYWHERE,
-  }));
-  const total = guessed.reduce((sum, { share }) => sum + share, 0);
-  return guessed
-    .map(({ uci, share }) => ({ uci, share: share / total }))
+  );
+  return moves
+    .map((uci, i) => ({ uci, share: shares[i] }))
     .sort((a, b) => b.share - a.share)
     .filter(({ share }, i) => i === 0 || share >= LIKELY);
 }
@@ -241,8 +244,11 @@ function timesOverLevel(alike: readonly Alike[]): (uci: Uci) => number {
   return (uci) => ((played.get(uci) ?? 0) + PRIOR) / ((expected.get(uci) ?? 0) + PRIOR);
 }
 
-/** The shape `habitsText` writes; a save in another version reads as nothing, and is read again. */
-const VERSION = 1;
+/**
+ * The shape `habitsText` writes, and the fingerprints in it. A save in another
+ * version reads as nothing, and its positions are read again.
+ */
+const VERSION = `1.${FINGERPRINT_VERSION}`;
 
 /** `habits` as the text the device keeps. */
 export const habitsText = (habits: Habits) => JSON.stringify({ version: VERSION, ...habits });
@@ -252,7 +258,7 @@ export function parseHabits(text: string): Habits | undefined {
   const { version, rating, readings, ...saved } = parseStoredObject(text);
   const id = parseProfileId(saved);
   if (version !== VERSION || !id || !isMaiaRating(rating) || !isObject(readings)) return undefined;
-  // Anything shorter than a fingerprint is damaged.
+  // A reading without a move after its fingerprint is damaged.
   const whole = Object.entries(readings).filter(
     (reading): reading is [string, string] =>
       typeof reading[1] === 'string' && reading[1].length > FINGERPRINT,
@@ -283,17 +289,12 @@ function readingText({ fingerprint, shares }: Expectation): string {
   return marks.join('') + moves.join(' ');
 }
 
-function parseReading(
-  text: string | undefined,
-): Pick<ReadPosition, 'fingerprint' | 'shares'> | undefined {
-  if (!text) return undefined;
+function parseReading(text: string): Pick<ReadPosition, 'fingerprint' | 'shares'> {
   const fingerprint = Float32Array.from(
     { length: FINGERPRINT },
     (_, i) => text.charCodeAt(i) - ZERO,
   );
-  const words = text.slice(FINGERPRINT).split(' ');
-  const shares = words.flatMap((uci, i) =>
-    i % 2 === 0 ? [[uci, Number(words[i + 1]) / 100] as const] : [],
-  );
+  const moves = text.slice(FINGERPRINT).matchAll(/(\S+) (\d+)/g);
+  const shares = Array.from(moves, ([, uci, percent]) => [uci, Number(percent) / 100] as const);
   return { fingerprint: unit(fingerprint), shares };
 }

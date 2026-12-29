@@ -47,13 +47,10 @@ export class PersonHabits extends Entity implements Habits {
   static key = 'PersonHabits';
 }
 
-const saved = ({ site, name }: ProfileId): Habits =>
-  parseHabits(readStorage(keyOf({ site, name })) ?? '') ?? {
-    site,
-    name,
-    rating: undefined,
-    readings: {},
-  };
+const idOf = ({ site, name }: ProfileId): ProfileId => ({ site, name });
+
+const saved = (id: ProfileId): Habits =>
+  parseHabits(readStorage(keyOf(id)) ?? '') ?? { ...idOf(id), rating: undefined, readings: {} };
 
 /** What is known of `id`'s habits so far, which `useHabitsLoading` adds to. */
 export const getHabits = new Endpoint(async (id: ProfileId) => saved(id), {
@@ -80,7 +77,7 @@ interface HabitsBatch {
 
 /**
  * Has Maia read the next `BATCH` positions of a person's games, saved with
- * the others. One position at a time, so that a move Maia is asked for
+ * the others. One position at a time, so that what Maia is asked for
  * meanwhile waits for one of these at most. Two tabs take turns, and one
  * whose batch the other has read by then reads the one after it. What is read
  * before a failure is saved too; what is read of a person removed meanwhile isn't.
@@ -90,25 +87,22 @@ const readHabits = new Endpoint(
     inTurn(keyOf(profile), async () => {
       const before = saved(profile);
       const read: [string, Expectation][] = [];
-      const save = () => {
-        if (!isKept(profile)) return [];
-        const habits = withReadings(before, profile, rating, read);
-        writeStorage(keyOf(profile), habitsText(habits));
-        return [habits];
-      };
+      let habits: Habits | undefined;
       try {
-        for (const { position, line } of unread(profile, before, rating, BATCH)) {
+        for (const { position, line } of unread(profile, before, rating).slice(0, BATCH)) {
           if (!isKept(profile)) break;
           read.push([position, await maiaExpects(rating, line)]);
         }
-      } catch (error) {
-        if (read.length) save();
-        throw error;
+      } finally {
+        if (isKept(profile)) {
+          habits = withReadings(before, profile, rating, read);
+          writeStorage(keyOf(profile), habitsText(habits));
+        }
       }
-      return save();
+      return habits ? [habits] : [];
     }),
   {
-    // In a list, as for `loadProfilePage`.
+    // In a list, since a batch of a person removed meanwhile answers with none.
     schema: [PersonHabits],
     name: 'readHabits',
     key: ({ profile, rating, next }: HabitsBatch) =>
@@ -140,16 +134,13 @@ export function useHabitsLoading(profile: ProfileGames | undefined) {
 
 function nextBatch(profile: ProfileGames, habits: Habits): HabitsBatch | undefined {
   const rating = habitRating(profile, habits.rating);
-  const next = unread(profile, habits, rating, 1).at(0);
+  const next = unread(profile, habits, rating).at(0);
   return next && { profile, rating, next: next.position };
 }
 
-const idOf = ({ site, name }: ProfileId): ProfileId => ({ site, name });
-
 /** What names a guess (`HabitGuess`): whose, and the moves played so far, joined by spaces. */
-const guessKey = ({ site, name }: ProfileId, line: readonly string[]) => ({
-  site,
-  name,
+const guessKey = (id: ProfileId, line: readonly string[]) => ({
+  ...idOf(id),
   moves: line.join(' '),
 });
 

@@ -5,6 +5,7 @@ import type { PositionKey, Uci } from '@/lesson/lesson';
 import { freshReply } from '@/lesson/opponent';
 import { lineKeys } from '@/lesson/select';
 
+import type { Guess } from './habits';
 import { playedAt } from './moves';
 import { type ProfileGames, type ProfileId, profileKey } from './profile';
 
@@ -25,7 +26,7 @@ type PickReply = (
 ) => TheirReply | undefined;
 
 /** The moves a person would likely play after `line`, the likeliest first; none where nothing tells. */
-type GuessMoves = (line: readonly string[]) => Promise<readonly { readonly uci: Uci }[]>;
+type GuessMoves = (line: readonly string[]) => Promise<readonly Pick<Guess, 'uci'>[]>;
 
 /**
  * `profile` as the opponent of a game: the move they played most in the

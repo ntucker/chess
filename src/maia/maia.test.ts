@@ -65,7 +65,7 @@ describe('fingerprint', () => {
   });
 
   it('stays as it is, which the ones kept on devices rely on', () => {
-    // A change here needs a new VERSION in src/profile/habits.ts.
+    // A change here needs a new `FINGERPRINT_VERSION`.
     expect(Array.from(think(maia1100, 'e2e4').fingerprint.slice(0, 4), Math.round)).toEqual([
       13, 29, -13, 41,
     ]);
