@@ -591,21 +591,26 @@ it.each([
   },
 );
 
-it('loads their games when the page opens again right after they came and were removed', async () => {
-  const answer = lichessWaits();
-  await open(JUDGED, GAMES, FIXTURE_INDEX, undefined, { lichess: NED }, false);
-  answer(played('1. a3 a6')(1));
-  await act(async () => jest.advanceTimersByTimeAsync(100));
-  expect(keptOf()).toEqual(['profile/lichess/ned']);
-  await act(async () => button(/^Remove Ned/)!.click());
-  await act(async () => jest.advanceTimersByTimeAsync(100));
-  expect(keptOf()).toEqual([]);
-  const again = lichessWaits();
-  await act(async () => button(/^Open the page again/)!.click());
-  again([1, 2].map(played('1. a3 a6')).join(''));
-  await act(async () => jest.advanceTimersByTimeAsync(1000));
-  const saved = parseProfile(localStorage.getItem('profile/lichess/ned') ?? '');
-  expect(saved?.games).toHaveLength(2);
+it('loads every page when they open again right after two came and were removed', async () => {
+  // lichess sends 100 games a page: here a full one of bullet games, which don't count, then the last.
+  const bullet = played('1. a3 a6')(2).replace('180+2', '60+0').repeat(100);
+  const last = played('1. a3 a6')(1);
+  globalThis.fetch = async (address) => {
+    const older = new URL(String(address)).searchParams.has('until');
+    return { ok: true, status: 200, text: async () => (older ? last : bullet) } as Response;
+  };
+  const removeAndOpenAgain = async () => {
+    await act(async () => button(/^Remove Ned/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(10));
+    expect(keptOf()).toEqual([]);
+    await act(async () => button(/^Open the page again/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(100));
+    const saved = parseProfile(localStorage.getItem('profile/lichess/ned') ?? '');
+    expect(saved?.games).toHaveLength(1);
+  };
+  await open(JUDGED);
+  await removeAndOpenAgain();
+  await removeAndOpenAgain();
 });
 
 it('asks a site that is down no more often after their games were removed', async () => {
@@ -614,13 +619,14 @@ it('asks a site that is down no more often after their games were removed', asyn
   await act(async () => button(/^Remove Ned/)!.click());
   answer(played('1. a3 a6')(1));
   await act(async () => jest.advanceTimersByTimeAsync(100));
-  const down = jest.fn<typeof fetch>(async () => new Response('', { status: 503 }));
+  const down = jest.fn(async () => ({ ok: false, status: 503, text: async () => '' }) as Response);
   globalThis.fetch = down;
   for (let visit = 0; visit < 3; visit++) {
     await act(async () => button(/^Open the page again/)!.click());
     await act(async () => jest.advanceTimersByTimeAsync(2000));
   }
   expect(down).toHaveBeenCalledTimes(1);
+  expect(button(/^Try again/)).toBeDefined();
 });
 
 it('takes their games off the device', async () => {
