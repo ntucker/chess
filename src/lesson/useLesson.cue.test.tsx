@@ -34,7 +34,7 @@ jest.mock('@/resources/opponent', () => ({
 }));
 // The person who plays the opponent, once a test chooses one.
 let mockProfile: ProfileGames | undefined;
-jest.mock('@/resources/profiles', () => ({ usePerson: () => mockProfile }));
+jest.mock('@/resources/profiles', () => ({ usePlayedPerson: () => mockProfile }));
 // What the person would likely play past their games, by the line, where a test says.
 const mockGuesses = new Map<string, string>();
 jest.mock('@/resources/habits', () => ({

@@ -119,15 +119,19 @@ jest.mock('@data-client/react', () => ({
   useDLE: (endpoint: { name: string }, args?: unknown) => {
     if (endpoint.name === 'getSavedSetups') return { data: { lessons: mockSaved } };
     if (endpoint.name === 'getLesson') return mockHome(args as LessonId | null);
-    if (endpoint.name === 'getPerson') {
-      const asked = args as ProfileId | null;
-      const { isPerson } = jest.requireActual<typeof SettingsModule>('@/settings/settings');
-      const isMet = asked && mockPerson && isPerson(asked)(mockPerson);
-      return { data: isMet ? { ...mockPerson, accounts: [mockPerson] } : undefined };
-    }
+    if (endpoint.name === 'getPerson') return { data: mockMet(args as ProfileId | null) };
     return { data: mockSignedIn };
   },
+  // The one derived view read here: the person's games that count (`usePlayedPerson`).
+  useQuery: (query: { process: (data: object, args: unknown) => unknown }, id: ProfileId | null) =>
+    id ? query.process({ person: mockMet(id) }, id) : undefined,
 }));
+/** `mockPerson`, if `asked` is them. */
+const mockMet = (asked: ProfileId | null) => {
+  const { isPerson } = jest.requireActual<typeof SettingsModule>('@/settings/settings');
+  const isMet = asked && mockPerson && isPerson(asked)(mockPerson);
+  return isMet ? { ...mockPerson, accounts: [mockPerson] } : undefined;
+};
 // The lesson an opened set-up was saved or found in (`getLesson`): a sample's, loaded, unless a test says.
 type Home = { readonly data?: Lesson; readonly loading: boolean };
 let mockHome: (id: LessonId | null) => Home;

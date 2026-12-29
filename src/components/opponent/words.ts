@@ -5,7 +5,7 @@ import { gameCountText } from '@/lesson/share';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import { pastTheirGames } from '@/profile/opponent';
-import type { PersonGames } from '@/profile/person';
+import { gameNoun, type PersonGames, type PlayedPerson } from '@/profile/person';
 import { profileKey } from '@/profile/profile';
 
 /** What the opponent's strength is for with a person chosen: they play their own moves first. */
@@ -15,8 +15,8 @@ export const BEYOND_THEIR_GAMES = "Where their games don't say";
  * Whose moves `profile`, playing `side`, makes after `line`, in the words the
  * bar puts before how the engine plays: their own, no longer, or not yet.
  */
-function theirMoves(profile: PersonGames, side: Color, line: readonly string[]) {
-  if (!profile.games.length && !profile.complete) return 'Until their games load,';
+function theirMoves(profile: PlayedPerson, side: Color, line: readonly string[]) {
+  if (!profile.whole.games.length && !profile.complete) return 'Until their games load,';
   return pastTheirGames(profile, side, line) ? 'Past their games,' : 'Their moves, then';
 }
 
@@ -27,7 +27,7 @@ function theirMoves(profile: PersonGames, side: Color, line: readonly string[]) 
  * (`useGame`): `marker` says it where there is room for little else.
  */
 export function describePerson(
-  profile: PersonGames,
+  profile: PlayedPerson,
   side: Color,
   line: readonly string[],
   opponent: Opponent,
@@ -70,6 +70,6 @@ export function noneCounted(
   if (!leaves && !(person.games.length && pastTheirGames(person, side, line))) return undefined;
   const why = leaves
     ? `${person.name} plays ${numberedMove(lineSans(line)[last], last + 1)} in ${gameCountText({ games: 0, of: gamesIn(theirs[last]) })}.`
-    : `None of ${person.name}'s games gets here.`;
+    : `None of ${person.name}'s ${gameNoun(person)}s gets here.`;
   return players ? `${why} These count ${players}.` : why;
 }

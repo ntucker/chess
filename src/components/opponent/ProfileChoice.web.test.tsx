@@ -100,12 +100,14 @@ afterEach(async () => {
 
 const popover = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const named = (name: string | RegExp) =>
-  [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role="radio"]')].find(
-    (control) => {
-      const label = control.getAttribute('aria-label') ?? control.textContent!;
-      return typeof name === 'string' ? label === name : name.test(label);
-    },
-  );
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      'button, [role="button"], [role="radio"], [role="option"]',
+    ),
+  ].find((control) => {
+    const label = control.getAttribute('aria-label') ?? control.textContent!;
+    return typeof name === 'string' ? label === name : name.test(label);
+  });
 const press = (name: string | RegExp) => act(async () => named(name)!.click());
 const pass = (ms: number) => act(async () => jest.advanceTimersByTimeAsync(ms));
 const settings = () => JSON.parse(localStorage.getItem('settings') ?? '{}');
@@ -157,6 +159,31 @@ describe('ProfileChoice', () => {
     expect(popover()!.textContent).toContain('Opponent strength');
     await press('Ned');
     expect(settings().profile).toEqual({ site: 'lichess', name: 'Ned' });
+  });
+
+  it('counts the games at one pace alone, until all count again', async () => {
+    const older = pgns(5, '600+0').slice(2);
+    pages = [() => answered([...pgns(2), ...older].join(''))];
+    await pickNed();
+    expect(popover()!.textContent).toContain('1437 · 5 games');
+    await press('Time format: all');
+    expect(named('All formats, 5 games')!.getAttribute('aria-selected')).toBe('true');
+    expect(named('Classical, 0 games')!.getAttribute('aria-disabled')).toBe('true');
+
+    await press('Rapid, 3 games');
+    expect(named('Rapid, 3 games')).toBeUndefined();
+    expect(settings().people[0].speed).toBe('rapid');
+    expect(popover()!.textContent).toContain('1437 · 3 games');
+    expect(popover()!.textContent).toContain('latest rapid game. 2 as White and 1 as Black.');
+    // Whoever else is played plays by all of theirs.
+    await press('Anyone');
+    expect(named(/^Time format/)).toBeUndefined();
+    await press('Ned');
+
+    await press('Time format: rapid');
+    await press('All formats, 5 games');
+    expect(settings().people[0].speed).toBeUndefined();
+    expect(popover()!.textContent).toContain('1437 · 5 games');
   });
 
   it('keeps a strength of theirs, near their rating until another is set, beside the one for anyone', async () => {

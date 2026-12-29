@@ -405,7 +405,7 @@ function sourceChip(source: ReplySource): { readonly label: string; readonly tip
   }
   if (source.from === 'person') {
     return {
-      label: source.name,
+      label: source.speed ? `${source.name} · ${source.speed}` : source.name,
       tip: `${tip} Where they have no game, ${sourceChip(estimateSource(source)).label} estimates what they play.`,
     };
   }

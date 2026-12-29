@@ -71,12 +71,12 @@ import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { describePerson, noneCounted } from '@/components/opponent/words';
 import { personLesson } from '@/profile/lesson';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
-import type { PersonGames, PersonId } from '@/profile/person';
+import type { PersonChoice, PersonGames } from '@/profile/person';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
-import { usePerson } from '@/resources/profiles';
+import { usePlayedPerson } from '@/resources/profiles';
 import { saveSetup, unsaveSetup, useSavedIn } from '@/resources/savedSetups';
 import {
   opportunityHref,
@@ -245,7 +245,7 @@ export function useLessonScreen({
   const guides = useMemo(() => playedGuides(shippedGuides, savedIn), [shippedGuides, savedIn]);
   const { auto, opponent, profile: whom } = useSettings();
   // Whom the learner plays against: the opportunities' numbers count their games where they have some.
-  const person = usePerson(whom);
+  const person = usePlayedPerson(whom);
   const counted = person ? personLesson(shipped, person.games) : shipped;
   const players = bandPlayers(shipped, opponent);
   // The opponent's band in the file's own counts.
@@ -690,7 +690,7 @@ function useLessonFinder({
   readonly shipped: Lesson;
   readonly opponent: Opponent;
   /** The person played against, whose replies the run then reads. */
-  readonly whom: PersonId | undefined;
+  readonly whom: PersonChoice | undefined;
   readonly shownLine: readonly Uci[];
   readonly listing: boolean;
 }): FinderProps {
@@ -702,8 +702,8 @@ function useLessonFinder({
   const source = useMemo((): ReplySource => {
     const rating = isMaia(opponent) ? opponent : MAIA_RATINGS.at(-1)!;
     if (whom) {
-      const { site, name, also } = whom;
-      return { from: 'person', site, name, also, rating };
+      const { site, name, also, speed } = whom;
+      return { from: 'person', site, name, also, speed, rating };
     }
     return signedIn ? { from: 'lichess', band: explorerBand(opponent) } : { from: 'maia', rating };
   }, [signedIn, opponent, whom]);

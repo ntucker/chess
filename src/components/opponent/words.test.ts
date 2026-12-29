@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import { personLesson } from '@/profile/lesson';
+import { playedPerson } from '@/profile/person';
 import { newProfile, type ProfileGames } from '@/profile/profile';
 import { game } from '@/profile/profile.fixture';
 
@@ -12,12 +13,21 @@ describe('describePerson', () => {
   it('says whether their games are still to come, are past, or a move was guessed', () => {
     const ned = newProfile({ site: 'lichess', name: 'Ned' });
     const described = (profile: ProfileGames, guessedBy?: string) =>
-      describePerson(profile, 'black', ['e2e4'], 1500, guessedBy);
+      describePerson(playedPerson(profile), 'black', ['e2e4'], 1500, guessedBy);
     const lead = (profile: ProfileGames) => described(profile).lead;
     expect(lead(ned)).toMatch(/^Until their games load, [a-z]/);
     expect(lead({ ...ned, complete: true })).toMatch(/^Past their games, [a-z]/);
     const theirs = { ...ned, games: [game('black', 'e4', 'c5')] };
     expect(lead(theirs)).toMatch(/^Their moves, then [a-z]/);
+    // With no game at the pace chosen, none is to come either.
+    const atRapid = describePerson(
+      playedPerson(theirs, 'rapid'),
+      'black',
+      ['e2e4'],
+      1500,
+      undefined,
+    );
+    expect(atRapid.lead).toMatch(/^Past their games, [a-z]/);
     const past = { ...ned, games: [game('black', 'd4', 'd5')] };
     expect(lead(past)).toMatch(/^Past their games, [a-z]/);
     expect(described(past)).toMatchObject({ marker: '' });
@@ -49,6 +59,13 @@ describe('noneCounted', () => {
     );
     // The learner's own move left them.
     expect(said('e4', 'e5', 'Nf3', 'd6')).toMatch(/^None of Ned's games gets here\. These count/);
+    const atBlitz = noneCounted(
+      playedPerson(ned, 'blitz'),
+      lesson,
+      uciLine('e4', 'e5', 'Nf3', 'd6'),
+      undefined,
+    );
+    expect(atBlitz).toBe("None of Ned's blitz games gets here.");
   });
 
   it('says nothing of a move they play that the lesson leaves out', () => {

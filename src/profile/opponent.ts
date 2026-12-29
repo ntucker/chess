@@ -7,7 +7,7 @@ import { lineKeys } from '@/lesson/select';
 
 import type { Guess } from './habits';
 import { playedAt } from './moves';
-import { type PersonGames, personKey } from './person';
+import { choiceKey, type PersonGames } from './person';
 import { type ProfileId, profileKey } from './profile';
 
 /** A move of theirs, with the position it leads to. */
@@ -46,9 +46,9 @@ export const profileOpponent = (
   beyond: GameOpponent,
   pick?: PickReply,
 ): GameOpponent => ({
-  // Another once their first games load, or as Practice starts or ends, so a
+  // Another at another pace, once their first games load, or as Practice starts or ends, so a
   // reply still on its way is asked for again; more games don't ask again.
-  id: [personKey(profile), !profile.games.length && 'no games', pick && 'picked', beyond.id]
+  id: [choiceKey(profile), !profile.games.length && 'no games', pick && 'picked', beyond.id]
     .filter(Boolean)
     .join(':'),
   name: profile.name,
