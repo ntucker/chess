@@ -321,7 +321,7 @@ describe('trapOdds', () => {
     const once = { chance: 0.06, traps: { A: 0.06 } };
     expect(oddsAfter(kg1, 'Qd4+', moves)).toEqual({ next: '...Qe5+', ...once });
     expect(oddsAfter(qd4, 'Kh2', moves)).toEqual({ next: '...Qe5+', ...once });
-    // After 9...Qe5+, White has answered already: 10.Kg1 leads only back to it.
+    // 10.Kg1 passes up the trap, and goes round only to where White passed it up.
     expect(trapOdds(keyAfter(...qe5), moves, 20).size).toBe(0);
   });
 

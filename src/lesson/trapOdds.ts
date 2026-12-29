@@ -5,7 +5,8 @@
  * taken to play whichever of the guide's moves traps most often. Traps that
  * follow from the same moves of the learner's add up, since the opponent's
  * replies decide which one happens; traps that need different ones never do.
- * A check the learner can repeat counts once (`gamesFrom`).
+ * A check the learner can repeat counts once (`gamesFrom`), from the board on:
+ * a position's chances are the same whatever moves led to it.
  */
 import { keyTurn, sanAt, unnumberedMove } from '@/game/replay';
 import { type Flow, flowsInto, join, meet, through } from '@/opportunity/flows';
