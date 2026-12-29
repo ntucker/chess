@@ -146,8 +146,8 @@ interface Visit {
  * review's "Play on from here"), which start the game having played them; a
  * move past that line drops it. A shared position (`positionHref`) also
  * names the move shown (`?ply=`), and at `/` the side (`?side=`). A game
- * played elsewhere (an imported one) also names its players, its page and
- * its result, which stay with the game (`played`) into the lesson it picks,
+ * played elsewhere (an imported one) also names where it came from
+ * (`GameOrigin`), which stays with the game (`played`) into the lesson it picks,
  * while its moves are that game's. An opportunity opened from the list
  * (`opportunityHref`) names its key, which stays with the entry while the
  * game moves on from the same side, and the game it shows: its moves, the

@@ -1,7 +1,14 @@
 import { Chess } from 'chessops/chess';
 import { type Game, parsePgn, type PgnNodeData } from 'chessops/pgn';
 
-import { type BySide, gameLink, type PgnResult, pgnResult, type Players } from '@/game/origin';
+import {
+  type BySide,
+  gameLink,
+  parseRating,
+  type PgnResult,
+  pgnResult,
+  type Players,
+} from '@/game/origin';
 import { parsePosition, playMove, positionKey, sanToUci } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
 
@@ -67,7 +74,7 @@ export function importedGame(
   return {
     moves,
     players: { white: tag('White'), black: tag('Black') },
-    ratings: { white: ratingOf(tag('WhiteElo')), black: ratingOf(tag('BlackElo')) },
+    ratings: { white: parseRating(tag('WhiteElo')), black: parseRating(tag('BlackElo')) },
     result: pgnResult(tag('Result')),
     opening: tag('Opening') ?? openingFromUrl(tag('ECOUrl')),
     speed: paceOf(game),
@@ -141,11 +148,6 @@ export function speedOf(control?: string): Speed | undefined {
   if (moves && Number(base) / Number(moves) >= DAY_SECONDS) return 'daily';
   const total = Number(base) + 40 * Number(increment);
   return total < 180 ? 'bullet' : total < 480 ? 'blitz' : total < 1500 ? 'rapid' : 'classical';
-}
-
-/** A rating tag (`1850`) as a number, when it is one. */
-function ratingOf(tag?: string) {
-  return tag && /^[1-9]\d{0,3}$/.test(tag) ? Number(tag) : undefined;
 }
 
 /** A PGN date (`2017.12.02`) as `2017-12-02`, when it names a whole day. */
