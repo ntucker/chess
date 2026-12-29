@@ -29,7 +29,7 @@ const styles = StyleSheet.create({
   target: {
     // On the link itself: a nested text can't take padding off the web.
     paddingVertical: touchPadding(lineHeightOf('caption')),
-    // The text's own, or on the web the link's larger font makes the line taller.
+    // As the text in it has: on the web the link's own font sets the line's height too.
     fontSize: typography.caption.size,
     lineHeight: lineHeightOf('caption'),
   },
