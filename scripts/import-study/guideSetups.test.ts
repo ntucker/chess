@@ -266,10 +266,12 @@ describe('lowestRows', () => {
   });
 
   it('counts mistakes toward the total but never lists them', () => {
-    const { tail, rest } = lowestRows([
-      { key: 'mark', score: 0.0001, isSetup: false },
-      { key: 'big', score: 1, isSetup: true },
-    ]);
-    expect([tail, rest]).toEqual([[], ['big']]);
+    const setups = [
+      { key: 'big', score: 99, isSetup: true },
+      { key: 'small', score: 1, isSetup: true },
+    ];
+    expect(lowestRows(setups).tail).toEqual([]);
+    const mark = { key: 'mark', score: 2, isSetup: false };
+    expect(lowestRows([...setups, mark])).toEqual({ tail: ['small'], rest: ['big'] });
   });
 });
