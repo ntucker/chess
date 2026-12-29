@@ -1,14 +1,16 @@
-import { useController } from '@data-client/react';
+import { useController, useDLE } from '@data-client/react';
 import { a11yState, Pressable, Spinner, Stack, Text, useTheme } from '@reactive/silk-native';
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
-import { ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Eyebrow } from '@/components/Eyebrow';
 import { focusIn } from '@/components/focusIn';
 import { HeaderButton } from '@/components/HeaderButton';
+import { InnerScroll } from '@/components/InnerScroll';
 import { LookupFailure } from '@/components/sites/SiteAnswer';
 import { SiteMark } from '@/components/sites/SiteMark';
 import { InfoMark, Tip } from '@/components/Tip';
+import { hasMouse } from '@/pointing';
 import {
   GAMES_STEP,
   levelFor,
@@ -19,6 +21,7 @@ import {
   profileKey,
   profileRating,
 } from '@/profile/profile';
+import { getAccounts } from '@/resources/accounts';
 import {
   forgetProfile,
   getProfile,
@@ -27,10 +30,14 @@ import {
   useProfileLoading,
   wantMoreGames,
 } from '@/resources/profiles';
+import { isPerson } from '@/settings/settings';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
+import { useFontScale } from '@/theme/Narrow';
+import { lineHeightOf } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
 import { listed, plural } from '@/words';
 
+import { Followed } from './Followed';
 import { ProfileSearch } from './ProfileSearch';
 
 interface Props {
@@ -41,8 +48,9 @@ interface Props {
 
 /**
  * Who the opponent plays as: anyone, or a person from lichess or chess.com
- * whose games the device keeps, and a search to add one. Under the choice,
- * what is known of the person chosen.
+ * whose games the device keeps, and a search to add one, by name or from those
+ * the learner follows on lichess. Under the choice, what is known of the person
+ * chosen.
  */
 export function ProfileChoice({ onSearch, style }: Props) {
   const { profile: chosen, people: known } = useSettings();
@@ -55,6 +63,11 @@ export function ProfileChoice({ onSearch, style }: Props) {
   const people = [...known].sort((a, b) => isFirst(b) - isFirst(a));
   const profile = useProfile(chosen);
   const [searching, setSearching] = useState(false);
+  const chipHeight = Math.max(
+    CHIP.height,
+    lineHeightOf('label') * useFontScale() + 2 * CHIP.border,
+  );
+  const { lichess } = useDLE(getAccounts).data ?? {};
 
   const chips = useRef<ComponentRef<typeof View>>(null);
   // Choosing took away what had the focus: a row found, or the button that removed them.
@@ -68,6 +81,14 @@ export function ProfileChoice({ onSearch, style }: Props) {
   const choose = (id: ProfileId | undefined) => {
     setSearching(false);
     dispatch({ type: 'chosen', choice: { profile: id } });
+  };
+  const add = (id: ProfileId, rating: number | undefined) => {
+    refocus.current = true;
+    setSearching(false);
+    const level = rating ? levelFor(id.site, rating) : undefined;
+    dispatch({ type: 'personAdded', id, level });
+    // This tab may still hold them from before another removed them.
+    void ctrl.fetch(getProfile, id);
   };
   return (
     <Stack gap="2" style={style}>
@@ -87,7 +108,10 @@ export function ProfileChoice({ onSearch, style }: Props) {
           />
         </Tip>
       </View>
-      <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={styles.peopleBox}>
+      <InnerScroll
+        // Two rows of people and half of the next, which says there are more.
+        maxHeight={2.5 * chipHeight + 2 * CHIP.gap}
+      >
         <View
           ref={chips}
           accessibilityRole="radiogroup"
@@ -108,17 +132,20 @@ export function ProfileChoice({ onSearch, style }: Props) {
             </Chip>
           ))}
         </View>
-      </ScrollView>
+      </InnerScroll>
       {searching ? (
         <ProfileSearch
-          onFound={(id, rating) => {
-            refocus.current = true;
-            setSearching(false);
-            const level = rating ? levelFor(id.site, rating) : undefined;
-            dispatch({ type: 'personAdded', id, level });
-            // This tab may still hold them from before another removed them.
-            void ctrl.fetch(getProfile, id);
-          }}
+          // The people followed are there to pick, and a phone's keyboard would cover them.
+          autoFocus={!lichess || hasMouse()}
+          people={(typed) => (
+            <Followed
+              account={lichess}
+              typed={typed}
+              isKnown={(name) => people.some(isPerson({ site: 'lichess', name }))}
+              onFound={(name, rating) => add({ site: 'lichess', name }, rating)}
+            />
+          )}
+          onFound={add}
         />
       ) : profile ? (
         <ProfileGamesLine
@@ -246,13 +273,11 @@ function gamesTip(games: readonly ProfileGame[]) {
   return rating ? `Rated ${rating} in their latest game. ${counts}` : counts;
 }
 
-/** A chip's height, and the space between two. */
-const CHIP = { height: 34, gap: 8 };
+/** A chip's height and border, and the space between two. */
+const CHIP = { height: 34, border: 1.5, gap: 8 };
 
 const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  // Two rows of people and half of the next, which says there are more; then it scrolls.
-  peopleBox: { flexGrow: 0, maxHeight: 2.5 * CHIP.height + 2 * CHIP.gap },
   people: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: CHIP.gap },
   chip: {
     flexDirection: 'row',
@@ -262,7 +287,7 @@ const styles = StyleSheet.create({
     minHeight: CHIP.height,
     paddingHorizontal: 12,
     borderRadius: 999,
-    borderWidth: 1.5,
+    borderWidth: CHIP.border,
   },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
