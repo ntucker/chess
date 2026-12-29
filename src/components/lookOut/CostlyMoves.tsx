@@ -33,7 +33,7 @@ export function CostlyMoves({ moves, repeats, left, failed }: ReturnType<typeof 
       ) : moves.length ? null : (
         <Text role="body" tone="secondary">
           {repeats
-            ? `None: every move you played in ${OFTEN} holds up.`
+            ? `None of the moves you played in ${OFTEN} costs you enough to look out for.`
             : `No move yet that you played in ${OFTEN}.`}
         </Text>
       )}

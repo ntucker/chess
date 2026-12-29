@@ -3,7 +3,7 @@
  * keep playing that cost them, and the openings they score below their level
  * in. Pure functions of the games and of Stockfish's analyses.
  */
-import { INACCURACY_LOSS, listedLoss, moveLoss } from '@/analysis/quality';
+import { INACCURACY_LOSS, listedLoss, moveLoss, ROUNDING } from '@/analysis/quality';
 import { type Analysis, bestScore, isFinal, sketchOnly } from '@/evaluation/evaluation';
 import { sideMood } from '@/game/ending';
 import { type Color, colorName, moverAt } from '@/game/replay';
@@ -18,7 +18,7 @@ export interface RepeatedMove {
   /** Names the position (`positionHash`) and the move: the same however a game got there. */
   readonly id: string;
   readonly side: Color;
-  /** The moves that led there in their newest such game. */
+  /** The moves that led there in their newest game with one of these moves there: the same for each of them, so its position is searched once. */
   readonly line: readonly Uci[];
   readonly uci: Uci;
   /** `line` with the move. */
@@ -40,6 +40,7 @@ const repeats = new WeakMap<readonly ProfileGame[], Map<string, readonly Repeate
 function findRepeated(games: readonly ProfileGame[]): readonly RepeatedMove[] {
   const played = playedMoves(games);
   const repeated = new Map<string, RepeatedMove>();
+  const lines = new Map<string, readonly Uci[]>();
   for (const { side, moves, movedIn } of games) {
     let turn = 0;
     for (const [ply, uci] of moves.entries()) {
@@ -50,12 +51,14 @@ function findRepeated(games: readonly ProfileGame[]): readonly RepeatedMove[] {
       const here = played.get(position) ?? [];
       const count = gamesOf(here, uci);
       if (count < REPEATED) continue;
+      const line = lines.get(position) ?? moves.slice(0, ply);
+      lines.set(position, line);
       repeated.set(id, {
         id,
         side,
-        line: moves.slice(0, ply),
+        line,
         uci,
-        played: moves.slice(0, ply + 1),
+        played: [...line, uci],
         games: count,
         of: gamesIn(here),
       });
@@ -95,7 +98,7 @@ export function judgeRepeated(
     if (!isFinal(before)) return { search: line };
     if (after && !isFinal(after)) return { search: played };
   }
-  // An analysis that names no move is of a finished game, where nobody moved.
+  // Stockfish names no move only where the game is over, and they moved here.
   return {
     before: bestScore(before, side),
     loss: judged.loss,
@@ -132,12 +135,14 @@ export interface OpeningScore {
   readonly score: number;
   /** What the ratings predict. */
   readonly expected: number;
+  /** How far such a score strays from that by luck alone (the standard deviation, were no game drawn). */
+  readonly strays: number;
 }
 
 /** How many games in an opening say something of how they score there. */
 export const OPENING_GAMES = 10;
 
-/** How they score in each opening they played `OPENING_GAMES` or more rated games in. */
+/** How they score in each opening they played `OPENING_GAMES` or more games in whose players both had a rating. */
 export function openingScores(games: readonly ProfileGame[]): readonly OpeningScore[] {
   const openings = new Map<string, { name: string; side: Color; scores: Scored[] }>();
   for (const game of games) {
@@ -156,6 +161,8 @@ export function openingScores(games: readonly ProfileGame[]): readonly OpeningSc
     games: scores.length,
     score: mean(scores.map(({ score }) => score)),
     expected: mean(scores.map(({ expected }) => expected)),
+    // Game by game: against a much stronger or weaker player luck does less than against an equal.
+    strays: Math.sqrt(sum(scores.map(({ expected }) => expected * (1 - expected)))) / scores.length,
   })).filter((opening) => opening.games >= OPENING_GAMES);
 }
 
@@ -167,17 +174,13 @@ const LUCK = 1.5;
 /** The openings of `scores` they score below their level in, what each cost over all their games first. */
 export const weakOpenings = (scores: readonly OpeningScore[]) =>
   scores
-    .filter((opening) => belowBy(opening) >= Math.max(BELOW, LUCK * strays(opening)))
+    .filter((opening) => belowBy(opening) >= Math.max(BELOW, LUCK * opening.strays) - ROUNDING)
     .sort((a, b) => b.games * belowBy(b) - a.games * belowBy(a));
-
-/** How far a score over that many games strays from what is expected (the standard deviation, were no game drawn). */
-const strays = ({ games, expected }: OpeningScore) =>
-  Math.sqrt((expected * (1 - expected)) / games);
 
 const belowBy = ({ score, expected }: OpeningScore) => expected - score;
 
-const mean = (values: readonly number[]) =>
-  values.reduce((sum, value) => sum + value, 0) / values.length;
+const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+const mean = (values: readonly number[]) => sum(values) / values.length;
 
 type Scored = Pick<OpeningScore, 'score' | 'expected'>;
 

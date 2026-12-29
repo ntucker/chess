@@ -13,7 +13,7 @@ import type { Judgement, RepeatedMove } from '@/profile/lookOut';
 /** Where the judgements are kept. */
 const KEY = storageKey('judgements');
 
-/** How many are kept, about 60 characters each: a player of 500 games repeats some 150 moves. */
+/** How many are kept, about 90 characters each: a player of 500 games repeats some 150 moves. */
 const MOST = 2000;
 
 export type Judgements = Readonly<Record<RepeatedMove['id'], Judgement>>;
@@ -30,6 +30,11 @@ export class DeviceJudgements extends Entity {
   }
 
   static key = 'DeviceJudgements';
+
+  /** Adds to those here: one the device has no room for (`MOST`) stays while the app is open, so it isn't judged and kept over and over. */
+  static merge(existing: DeviceJudgements, incoming: DeviceJudgements) {
+    return { moves: { ...existing.moves, ...incoming.moves } };
+  }
 }
 
 const isJudgement = (saved: unknown): saved is Judgement =>
@@ -57,7 +62,7 @@ export const keepJudgements = new Endpoint(
     const others = Object.entries(saved()).filter(([id]) => !(id in judged));
     const moves = Object.fromEntries([...others, ...Object.entries(judged)].slice(-MOST));
     writeStorage(KEY, JSON.stringify(moves));
-    return { moves };
+    return { moves: judged };
   },
   { schema: DeviceJudgements, sideEffect: true, name: 'keepJudgements' },
 );

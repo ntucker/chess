@@ -372,7 +372,10 @@ export function personPlaysFrom(lesson: Lesson, key: PositionKey): boolean {
 }
 
 /** The guide's book moves at `key`, each with its `bookLabel`. */
-export function bookMovesAt(lesson: Lesson, key: PositionKey): ReadonlyMap<Uci, BookLabel> {
+export function bookMovesAt(
+  lesson: Pick<Lesson, 'positions'>,
+  key: PositionKey,
+): ReadonlyMap<Uci, BookLabel> {
   return new Map(
     (lesson.positions[key]?.moves ?? []).flatMap((move) => {
       const quality = bookLabel(move);

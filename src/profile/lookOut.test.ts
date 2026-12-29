@@ -32,6 +32,19 @@ describe('repeatedMoves', () => {
     ]);
   });
 
+  it('gives the moves of one position one way there, which one search serves', () => {
+    const games = [
+      ...times(3, game('white', 'd4', 'Nf6', 'c4', 'e6', 'Nc3')),
+      ...times(3, game('white', 'c4', 'Nf6', 'd4', 'e6', 'Nf3')),
+    ];
+    const line = uciLine('d4', 'Nf6', 'c4', 'e6');
+    const there = repeatedMoves(games).filter(({ uci }) => ['b1c3', 'g1f3'].includes(uci));
+    expect(there).toMatchObject([
+      { line, uci: 'b1c3', played: [...line, 'b1c3'] },
+      { line, uci: 'g1f3', played: [...line, 'g1f3'] },
+    ]);
+  });
+
   it("leaves out the other side's moves", () => {
     expect(repeatedMoves(times(3, game('black', 'e4', 'c5')))).toMatchObject([
       { side: 'black', line: ['e2e4'], uci: 'c7c5', games: 3, of: 3 },
@@ -117,7 +130,14 @@ describe('weakOpenings', () => {
       ...played(12, { opening: 'Slav Defense' }),
     ];
     expect(weakIn(games)).toEqual([
-      { name: 'French Defense', side: 'white', games: 12, score: 0.25, expected: 0.5 },
+      {
+        name: 'French Defense',
+        side: 'white',
+        games: 12,
+        score: 0.25,
+        expected: 0.5,
+        strays: expect.closeTo(0.144),
+      },
     ]);
   });
 
@@ -129,6 +149,26 @@ describe('weakOpenings', () => {
     // 40% either way, where the ratings predict 50%.
     expect(weakIn(french(4, 6))).toEqual([]);
     expect(weakIn(french(40, 60))).toMatchObject([{ games: 100, score: 0.4 }]);
+  });
+
+  it('takes a gap of 5 points as one, however its numbers round', () => {
+    const slight = [
+      ...played(180, { opening: 'French Defense', result: '1-0' }),
+      ...played(220, { opening: 'French Defense', result: '0-1' }),
+    ];
+    expect(weakIn(slight)).toMatchObject([{ games: 400, score: 0.45 }]);
+  });
+
+  it('puts less down to luck where the players were far apart', () => {
+    const french = (won: number, lost: number, against: number) => [
+      ...played(won, { opening: 'French Defense', result: '1-0', against }),
+      ...played(lost, { opening: 'French Defense', result: '0-1', against }),
+    ];
+    // Three of ten where half are predicted: luck among equals, but not where five should be won and five lost.
+    expect(weakIn(french(3, 7, 1500))).toEqual([]);
+    expect(weakIn([...french(3, 2, 1100), ...french(0, 5, 1900)])).toMatchObject([
+      { games: 10, score: 0.3, expected: expect.closeTo(0.5) },
+    ]);
   });
 
   it('expects less against stronger players', () => {

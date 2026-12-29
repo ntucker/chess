@@ -1,7 +1,7 @@
 import { useController, useDLE } from '@data-client/react';
 import { useEffect, useEffectEvent, useRef } from 'react';
 
-import { accountNames } from '@/accounts/accounts';
+import { ownNames } from '@/accounts/accounts';
 import type { ProfileId } from '@/profile/profile';
 import { getAccounts } from '@/resources/accounts';
 import { forgetProfile, useProfile, useProfileLoading } from '@/resources/profiles';
@@ -31,7 +31,8 @@ export function ProfileLoader() {
 /**
  * Takes a person's games off the device once the learner names them nowhere:
  * neither practises against them (`Settings.people`) nor is them, by a name
- * typed (`Settings.mine`) or an account. Signing out counts too.
+ * typed (`Settings.mine`) or an account. Signing out counts too, and so does
+ * correcting the chess.com name on Import: the games load again if it comes back.
  */
 function useForgetting() {
   const ctrl = useController();
@@ -41,7 +42,7 @@ function useForgetting() {
   const before = useRef<readonly ProfileId[]>([]);
   useEffect(() => {
     if (!accounts) return;
-    const named = [...people, ...mine, ...accountNames(accounts)];
+    const named = [...people, ...ownNames(mine, accounts)];
     for (const { site, name } of before.current) {
       const id = { site, name };
       if (!named.some(isPerson(id))) void ctrl.fetch(forgetProfile, id);

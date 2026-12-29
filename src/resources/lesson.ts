@@ -166,19 +166,30 @@ const idsOf = (guides: readonly GuideStretch<LessonId>[]) =>
 const stretchesOf = (guides: readonly GuideStretch<LessonId>[], lessons: readonly Lesson[]) =>
   guides.map(({ ply }, n) => ({ lesson: lessons[n], ply }));
 
+/** What teaches moves: a lesson, or a side's guides at the positions they share (`getShared`). */
+export type TaughtBy = LessonId | Color;
+
 /**
- * The moves a lesson teaches, by position, the main one first. It reads the
- * file past the store and `loadLesson`, which would keep it: a page that asks several lessons
- * would hold megabytes of each, more than a phone has room for.
+ * The moves `from` teaches, by position, the main one first. It reads the
+ * file past the store and `loadLesson`, which would keep it: on Android a page that asks several
+ * lessons would hold megabytes of each, more than a phone has room for.
  */
 export const getTaughtMoves = new Endpoint(
-  async (id: LessonId): Promise<Readonly<Record<PositionKey, readonly Uci[]>>> => {
-    const lesson = await readFile(id);
-    return Object.fromEntries(
-      Object.keys(lesson.positions)
-        .map((key) => [key, [...bookMovesAt(lesson, key).keys()]] as const)
-        .filter(([, taught]) => taught.length),
-    );
+  async (from: TaughtBy): Promise<Readonly<Record<PositionKey, readonly Uci[]>>> => {
+    const guides = isSide(from)
+      ? Object.values((await fileData(SHARED[from])) as SharedGuides)
+      : [await readFile(from)];
+    const taught: Record<PositionKey, Uci[]> = {};
+    for (const guide of guides) {
+      for (const key of Object.keys(guide.positions)) {
+        const moves = bookMovesAt(guide, key).keys();
+        if (!taught[key]) taught[key] = [];
+        for (const uci of moves) if (!taught[key].includes(uci)) taught[key].push(uci);
+      }
+    }
+    return taught;
   },
   { name: 'getTaughtMoves', dataExpiryLength: Infinity },
 );
+
+const isSide = (from: TaughtBy): from is Color => from === 'white' || from === 'black';

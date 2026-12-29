@@ -22,8 +22,8 @@ export function WeakOpenings({ games }: { readonly games: readonly ProfileGame[]
     return (
       <Text role="body" tone="secondary">
         {scores.length
-          ? `None: you score about as your ratings predict in every opening you played ${OPENING_GAMES} or more times.`
-          : `No opening yet that you played in ${OPENING_GAMES} or more rated games.`}
+          ? `None of the openings you played ${OPENING_GAMES} or more times is clearly below what your ratings predict.`
+          : `No opening yet that you played in ${OPENING_GAMES} or more games between rated players.`}
       </Text>
     );
   }

@@ -3,7 +3,7 @@ import { Stack } from '@reactive/silk-native';
 import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { type Accounts, accountNames } from '@/accounts/accounts';
+import { accountNames, ownNames } from '@/accounts/accounts';
 import { BrowserOnly } from '@/components/BrowserOnly';
 import { Eyebrow } from '@/components/Eyebrow';
 import { HeaderButton } from '@/components/HeaderButton';
@@ -66,7 +66,7 @@ export function LookOut({ name }: { readonly name?: string }) {
   const accounts = useDLE(getAccounts).data;
   // Whether they look for a name; until they say, whether `name` is new here.
   const [looking, setLooking] = useState<boolean>();
-  // Held while the page is open: the next visit starts from the name they typed last.
+  // Held while the page is open: the next visit starts from the first of `names`.
   const [picked, setPicked] = useState<ProfileId>();
   // The lichess account loads its games as the page opens, so taking them away holds only until then.
   const [removed, setRemoved] = useState<ProfileId>();
@@ -84,6 +84,14 @@ export function LookOut({ name }: { readonly name?: string }) {
     setPicked(id);
     if (removed && isPerson(removed)(id)) setRemoved(undefined);
     void ctrl.fetch(getProfile, id);
+  };
+  /** Keeps a name they typed in one place, so taking it away there is enough: with their accounts if it is one or can be. */
+  const keep = (id: ProfileId) => {
+    if (accountNames(accounts).some(isPerson(id))) return;
+    if (id.site === 'chess.com' && !accounts.chesscom)
+      return void ctrl.fetch(rememberChesscomName, id.name);
+    const others = mine.filter((other) => !isPerson(id)(other));
+    dispatch({ type: 'chosen', choice: { mine: [id, ...others] } });
   };
   const remove = (id: ProfileId) => {
     const others = mine.filter((other) => !isPerson(id)(other));
@@ -135,11 +143,7 @@ export function LookOut({ name }: { readonly name?: string }) {
             pick="Look at the games of"
             initial={name}
             onFound={({ id }) => {
-              if (id.site === 'chess.com') void ctrl.fetch(rememberChesscomName, id.name);
-              dispatch({
-                type: 'chosen',
-                choice: { mine: [id, ...mine.filter((other) => !isPerson(id)(other))] },
-              });
+              keep(id);
               choose(id);
             }}
           />
@@ -158,42 +162,35 @@ export function LookOut({ name }: { readonly name?: string }) {
   );
 }
 
-/** The learner's names, each once: those they typed (`Settings.mine`), then their accounts'. */
-function ownNames(mine: readonly ProfileId[], accounts: Accounts): readonly ProfileId[] {
-  const names = [...mine, ...accountNames(accounts)];
-  return names.filter((id, n) => names.findIndex(isPerson(id)) === n);
-}
-
 /** What the games show. */
 function Findings({ profile }: { readonly profile: Profile }) {
   const { games } = profile;
-  const found = useCostlyMoves(games);
-  // Lists that count whole openings wait for every game asked for, and keep the last ones while
-  // older games load.
+  // The lists wait for every game asked for, since each game can change their counts and order,
+  // and keep the last ones while older games load. Stockfish starts with those here.
   const [whole, setWhole] = useState<Profile['games']>();
   if (hasWanted(profile) && whole !== games) setWhole(games);
+  const found = useCostlyMoves(whole ?? games);
   // The line above says why, with a way to try again.
-  const { error: stuck } = useProfileLoading(profile);
+  const { error } = useProfileLoading(profile);
+  const loading = (
+    <Working
+      label="Loading your games"
+      text="Once your games are here"
+      tip="This list counts all the games asked for."
+      stuck={error !== undefined}
+    />
+  );
   return (
     <View style={styles.lists}>
       {/* Where the two stack, the moves go last, since Stockfish adds to them for minutes. */}
       <Stack gap="6" style={styles.list}>
         <List heading="Openings you score below your level in">
-          {whole ? (
-            <WeakOpenings games={whole} />
-          ) : (
-            <Working
-              label="Loading your games"
-              text="Once your games are here"
-              tip="How you score in an opening counts all the games asked for."
-              stuck={!!stuck}
-            />
-          )}
+          {whole ? <WeakOpenings games={whole} /> : loading}
         </List>
       </Stack>
       <View style={styles.list}>
         <List heading="Moves you keep playing that cost you">
-          <CostlyMoves {...found} />
+          {whole ? <CostlyMoves {...found} /> : loading}
         </List>
       </View>
     </View>

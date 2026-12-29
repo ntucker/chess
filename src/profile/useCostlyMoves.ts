@@ -8,7 +8,7 @@ import type { Uci } from '@/lesson/lesson';
 import { lessonOf } from '@/lesson/openings';
 import { analysisError, getAnalysis, storedAnalyses, useSearch } from '@/resources/analysis';
 import { type Judgements, keepJudgements, useJudgements } from '@/resources/judgements';
-import { getTaughtMoves, type LessonId, LessonIndexContext } from '@/resources/lesson';
+import { getTaughtMoves, LessonIndexContext, type TaughtBy } from '@/resources/lesson';
 
 import type { Failure } from './failure';
 import {
@@ -24,7 +24,7 @@ import type { ProfileGame } from './profile';
 
 /** A move to look out for, and the one to play there. */
 export interface LookOutMove extends CostlyMove {
-  /** The lesson's move there, where one of the app's covers the position, else Stockfish's best. */
+  /** Stockfish's best, or where the app's lessons cover the position and don't teach that, a move they do. */
   readonly instead: Uci;
 }
 
@@ -49,8 +49,8 @@ export function useCostlyMoves(games: readonly ProfileGame[]) {
   // Those judged since the page opened, for the device to keep.
   const fresh: Record<RepeatedMove['id'], Judgement> = {};
   const analysisOf = (line: readonly Uci[]) => storedAnalyses(ctrl, 'stockfish', [line], state)[0];
-  for (const move of kept ? repeated : []) {
-    if (kept![move.id]) continue;
+  for (const move of repeated) {
+    if (!kept || kept[move.id]) continue;
     const answer = judgeRepeated(move, analysisOf);
     if (!('search' in answer)) {
       fresh[move.id] = answer;
@@ -75,28 +75,41 @@ export function useCostlyMoves(games: readonly ProfileGame[]) {
     if (freshIds) keepFresh();
   }, [freshIds]);
 
-  // A lesson is read only for a costly move, one at a time, and the move waits for it.
-  let unread: LessonId | undefined;
+  // In the order they were judged, so that each goes after those already found.
   const judged: Judgements = { ...kept, ...fresh };
-  const moves = costlyMoves(repeated, ({ id }) => judged[id]).flatMap((move): LookOutMove[] => {
-    const { side, line, uci, played, best } = move;
-    const lesson = lessonOf(index, side, played);
-    if (!lesson) return [{ ...move, instead: best }];
-    const teaches = ctrl.getResponse(getTaughtMoves, lesson, state).data;
-    if (teaches) {
-      const taught = teaches[lastStep(line).key] ?? [];
-      return taught.includes(uci) ? [] : [{ ...move, instead: taught[0] ?? best }];
-    }
-    const error = ctrl.getError(getTaughtMoves, lesson, state);
-    if (error) {
-      failed.push({ error, retry: () => ctrl.invalidate(getTaughtMoves, lesson) });
+  const byId = new Map(repeated.map((move) => [move.id, move]));
+  const inOrder = Object.keys(judged).flatMap((id) => byId.get(id) ?? []);
+  // Lessons are read only for a costly move, one at a time, and that move and those after it wait.
+  let unread: TaughtBy | undefined;
+  const moves = costlyMoves(inOrder, ({ id }) => judged[id]).flatMap((move): LookOutMove[] => {
+    if (unread) {
+      left++;
       return [];
     }
-    unread ??= lesson;
-    left++;
-    return [];
+    const { side, line, uci, best } = move;
+    // What several guides say of a position is in their side's file; one that a single guide has, in its lesson.
+    const lesson = lessonOf(index, side, line);
+    let taught: readonly Uci[] = [];
+    for (const from of lesson ? [side, lesson] : [side]) {
+      const teaches = ctrl.getResponse(getTaughtMoves, from, state).data;
+      const error = ctrl.getError(getTaughtMoves, from, state);
+      if (error) {
+        failed.push({ error, retry: () => ctrl.invalidate(getTaughtMoves, from) });
+        return [];
+      }
+      if (!teaches) {
+        unread = from;
+        left++;
+        return [];
+      }
+      taught = teaches[lastStep(line).key] ?? [];
+      if (taught.length) break;
+    }
+    if (taught.includes(uci)) return [];
+    return [{ ...move, instead: taught.includes(best) ? best : (taught[0] ?? best) }];
   });
-  useDLE(getTaughtMoves, unread ?? null);
+  // Spread, since TypeScript doesn't match so many ids and null to its two calls.
+  useDLE(getTaughtMoves, ...(unread ? ([unread] as const) : ([null] as const)));
 
   return {
     /** The costliest first once all are found; until then each goes after those found, so they change places only once. */

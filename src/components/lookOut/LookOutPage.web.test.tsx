@@ -6,20 +6,28 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-import { accountsText } from '@/accounts/accounts';
+import { accountsText, parseAccounts } from '@/accounts/accounts';
 import { storageKey } from '@/context/storage';
 import type { Lesson } from '@/lesson/lesson';
 import { uciLine } from '@/lesson/lesson.fixture';
-import { FIXTURE_INDEX, FIXTURE_LESSONS } from '@/lesson/openings.fixture';
+import { type LessonIndex, lessonIndex } from '@/lesson/openings';
+import {
+  FIXTURE_INDEX,
+  FIXTURE_LESSONS,
+  MEETING_INDEX,
+  MEETING_LESSONS,
+} from '@/lesson/openings.fixture';
+import { sharedGuides } from '@/lesson/shared';
 import { type Judgement, repeatedMoves } from '@/profile/lookOut';
 import { parseProfile, type ProfileGame, profileText } from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
-import { LESSONS, LessonIndexContext } from '@/resources/lesson';
+import { type LessonId, LESSONS, LessonIndexContext, SHARED } from '@/resources/lesson';
 import { AnalysisManager } from '@/resources/analysis';
 import { signOutLichess } from '@/resources/accounts';
 import { reviewHref } from '@/review/address';
 import { ProfileLoader } from '@/components/opponent/ProfileLoader';
-import { SettingsProvider } from '@/settings/SettingsProvider';
+import { SETTINGS_KEY } from '@/settings/settings';
+import { SettingsProvider, useSettingsDispatch } from '@/settings/SettingsProvider';
 import * as engine from '@/stockfish/engine.fixture';
 import { themes } from '@/theme/theme';
 
@@ -43,6 +51,7 @@ const GAMES = [
   ...times(3, game('black', 'd4', 'd5', 'c4', 'c6')),
   ...times(3, game('black', 'e4', 'e5', 'Nf3', 'f6')),
 ];
+const NO_LESSONS = lessonIndex([]) as LessonIndex<LessonId>;
 const FINE: Judgement = { before: 0.5, loss: 0, best: 'e7e5' };
 /** What Stockfish made of each move of `GAMES`, by its SAN. */
 const JUDGED: Record<string, Judgement> = {
@@ -55,6 +64,16 @@ const JUDGED: Record<string, Judgement> = {
 function SignOut() {
   const ctrl = useController();
   return <button onClick={() => void ctrl.fetch(signOutLichess)}>Sign out</button>;
+}
+
+function StopPractising() {
+  const dispatch = useSettingsDispatch();
+  const id = { site: 'lichess', name: 'Ned' } as const;
+  return (
+    <button onClick={() => dispatch({ type: 'personRemoved', id })}>
+      Stop practising against Ned
+    </button>
+  );
 }
 
 const NED = { username: 'Ned', token: 'secret' };
@@ -73,6 +92,12 @@ beforeEach(() => {
   for (const id of ['slav', 'caro-kann'] as const) {
     jest.spyOn(LESSONS, id).mockResolvedValue({ default: FIXTURE_LESSONS[id] as Lesson });
   }
+  jest.spyOn(SHARED, 'black').mockResolvedValue({
+    default: sharedGuides(Object.values(FIXTURE_LESSONS), FIXTURE_INDEX, 'black'),
+  });
+  jest.spyOn(SHARED, 'white').mockResolvedValue({
+    default: sharedGuides(Object.values(MEETING_LESSONS), MEETING_INDEX, 'white'),
+  });
   host = document.createElement('div');
   document.body.append(host);
 });
@@ -84,21 +109,19 @@ afterEach(async () => {
   jest.restoreAllMocks();
 });
 
-/** Opens the page for Ned, signed in with lichess, whose games and `judged` moves the device keeps, or for `name`; signed in as `accounts` says. */
+/** Opens the page for Ned, signed in with lichess, whose games and `judged` moves (in that order) the device keeps, or for `name`; signed in as `accounts` says. */
 async function open(
   judged: Record<string, Judgement>,
   games = GAMES,
   index = FIXTURE_INDEX,
   name?: string,
   accounts: Parameters<typeof accountsText>[0] = { lichess: NED },
+  complete = true,
 ) {
   localStorage.setItem(storageKey('accounts'), accountsText(accounts));
-  localStorage.setItem(
-    'profile/lichess/ned',
-    profileText({ ...profileOf(...games), complete: true }),
-  );
-  const kept = repeatedMoves(games).flatMap(({ id, uci }) =>
-    judged[uci] ? [[id, judged[uci]] as const] : [],
+  localStorage.setItem('profile/lichess/ned', profileText({ ...profileOf(...games), complete }));
+  const kept = Object.entries(judged).flatMap(([move, judgement]) =>
+    repeatedMoves(games).flatMap(({ id, uci }) => (uci === move ? [[id, judgement] as const] : [])),
   );
   localStorage.setItem('judgements', JSON.stringify(Object.fromEntries(kept)));
   root = createRoot(host);
@@ -110,6 +133,7 @@ async function open(
             <SettingsProvider>
               <ProfileLoader />
               <SignOut />
+              <StopPractising />
               <LookOut name={name} />
             </SettingsProvider>
           </SilkProvider>
@@ -141,6 +165,23 @@ it('shows the moves they repeat that cost them, but none a lesson teaches', asyn
   );
 });
 
+it('leaves out a move any guide teaches there, before one is picked and after another order', async () => {
+  jest.spyOn(LESSONS, 'italian').mockResolvedValue({ default: MEETING_LESSONS.italian as Lesson });
+  const games = [
+    ...times(3, game('white', 'e4', 'e5', 'Nf3')),
+    ...times(3, game('white', 'e4', 'e5', 'f3')),
+    ...times(3, game('white', 'e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Nf6', 'Ng5')),
+  ];
+  const costly: Judgement = { before: 0.55, loss: 0.1, best: 'd2d4' };
+  const taught = { g1f3: costly, f3g5: costly, f2f3: costly };
+  await open({ e2e4: FINE, f1c4: FINE, ...taught }, games, MEETING_INDEX);
+  expect(host.textContent).not.toContain('left to check');
+  expect(host.textContent).toContain('2.f3');
+  for (const taughtMove of ['2.Nf3', '4.Ng5']) expect(host.textContent).not.toContain(taughtMove);
+  // Theirs, though Stockfish likes another.
+  expect(host.textContent).toContain('Play Nf3 instead');
+});
+
 /** The lists' headings, in the page's order. */
 const headings = () =>
   Array.from(host.querySelectorAll('[role="heading"]'), ({ textContent }) => textContent);
@@ -150,7 +191,9 @@ it('puts the moves that cost them last, where Stockfish adds to them below every
   await open({ f7f6: JUDGED.f7f6 });
   expect(headings().at(-1)).toBe(COSTLY);
   // Six games say nothing of how they score.
-  expect(host.textContent).toContain('No opening yet that you played in 10 or more rated games.');
+  expect(host.textContent).toContain(
+    'No opening yet that you played in 10 or more games between rated players.',
+  );
 });
 
 it('looks for a name typed on Import, unless it is one of theirs', async () => {
@@ -167,6 +210,20 @@ it('searches the moves not judged yet, one at a time', async () => {
   await open({ f7f6, c7c6 });
   expect(host.textContent).toContain('2 moves left to check');
   expect(engine.searched).toEqual(['d2d4']);
+});
+
+it('adds each costly move after those found before it', async () => {
+  const { f7f6, c7c6 } = JUDGED;
+  // No lessons, so none teaches 2...c6, which comes first in the games.
+  await open({ f7f6, c7c6 }, GAMES, NO_LESSONS);
+  expect(host.textContent).toMatch(/2\.\.\.f6.*2\.\.\.c6.*2 moves left to check/);
+});
+
+it('says nothing of their moves or openings until every game asked for is here', async () => {
+  globalThis.fetch = async () => ({ ok: false, status: 500, text: async () => '' }) as Response;
+  await open({}, times(2, GAMES[0]), FIXTURE_INDEX, undefined, { lichess: NED }, false);
+  expect(host.textContent!.match(/Once your games are here/g)).toHaveLength(2);
+  expect(host.textContent).not.toContain('No move yet');
 });
 
 it('leaves out a move whose lesson fails to load, says so, and tries again', async () => {
@@ -240,7 +297,12 @@ it('takes away a chess.com name for good, though it is also their account there'
   await open(JUDGED, GAMES, FIXTURE_INDEX, 'Olga');
   await act(async () => button(/^Look at the games of Olga from chess.com/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
-  expect(chips()).toEqual(['Olga', 'Ned']);
+  // Kept as their account alone, the one Import clears, and shown.
+  expect(chips()).toEqual(['Ned', 'Olga']);
+  expect(parseAccounts(localStorage.getItem(storageKey('accounts'))!).chesscom).toEqual({
+    username: 'Olga',
+  });
+  expect(localStorage.getItem(SETTINGS_KEY) ?? '').not.toContain('Olga');
   await act(async () => button(/^Remove Olga/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(chips()).toEqual(['Ned']);
@@ -251,6 +313,20 @@ it("takes an account's games off the device when they sign out", async () => {
   await open(JUDGED);
   expect(keptOf()).toEqual(['profile/lichess/ned']);
   await act(async () => button(/^Sign out/)!.click());
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(keptOf()).toEqual([]);
+});
+
+it('leaves the games of someone they also practise against, until that is over too', async () => {
+  const people = [{ site: 'lichess', name: 'Ned', level: 1500 }];
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify({ people }));
+  await open(JUDGED);
+  await act(async () => button(/^Remove Ned/)!.click());
+  await act(async () => button(/^Sign out/)!.click());
+  await act(async () => jest.advanceTimersByTimeAsync(1000));
+  expect(host.textContent).not.toContain('2...f6');
+  expect(keptOf()).toEqual(['profile/lichess/ned']);
+  await act(async () => button(/^Stop practising/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(keptOf()).toEqual([]);
 });
