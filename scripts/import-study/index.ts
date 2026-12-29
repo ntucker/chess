@@ -22,7 +22,7 @@
  * → count where each mark is judged (./finds) → add popularity →
  * checkLesson → write
  * assets/lessons/<id>.lesson, register it in src/resources/lesson.ts and list
- * it in assets/lessons/index.json.
+ * it in assets/lessons/index.json, with each side's shared file (./register.ts, `derive`).
  * `caro-kann` names a study listed in studies.ts. With --no-popularity the
  * file is written without counts, replacing any it had, and without finds
  * or any mark's cost and gains (gains are per rating band).
@@ -178,7 +178,15 @@ import {
   type LichessExplorer,
   withEstimates,
 } from './popularity';
-import { indexedLessons, indexedWith, readLessonFile, registered, writeIndex } from './register';
+import {
+  derive,
+  indexedLessons,
+  indexedWith,
+  readLessonFile,
+  rederive,
+  registered,
+  writeDerived,
+} from './register';
 import { type Reconsider, reconsiderPage, reconsiderReport, report, sourceReport } from './report';
 import { setupSources } from './setupSources';
 import { nodeStockfish } from './stockfish';
@@ -231,6 +239,7 @@ async function main() {
     const explorer = lichessExplorer({ asks: 'none' });
     const lesson = await recountCounted(read, explorer.ask);
     writeLesson(file, checked(estimated(await withPopularity(lesson, explorer))));
+    rederive(INDEX_FILE);
     reportUnanswered(lesson.id, explorer);
     return;
   }
@@ -260,6 +269,7 @@ async function main() {
         { callModel: true },
       );
       writeLesson(file, checked(written.lesson));
+      rederive(INDEX_FILE);
       written.saveUsed();
     } finally {
       stockfish.stop();
@@ -274,6 +284,7 @@ async function main() {
     const reworded = await withPlayClaims(lesson, lichessExplorer({ asks: 'none' }), claims.ask);
     refuseUnanswered(claims);
     writeLesson(file, checked(reworded));
+    rederive(INDEX_FILE);
     return;
   }
   if (first === '--compact') {
@@ -600,7 +611,7 @@ function writeBuilt({
   // The checker, the index and the registry each refuse a lesson by throwing, so all come before any
   // write: a lesson file written without its registry entry or index line fails lesson.test.ts.
   checked(lesson);
-  const index = lessonIndex(indexedWith(INDEX_FILE, lesson));
+  const derived = derive(indexedWith(INDEX_FILE, lesson));
   const registryFile = join(ROOT, 'src/resources/lesson.ts');
   const registry = registered(readFileSync(registryFile, 'utf8'), lesson.id);
   // From the lesson as written, since a find can mark again a move whose study mark went.
@@ -611,7 +622,7 @@ function writeBuilt({
   writeLesson(lessonFile(lesson.id), lesson);
   writeReconsider(lesson.id, reconsider);
   writeFileSync(registryFile, registry);
-  writeIndex(INDEX_FILE, index);
+  writeDerived(INDEX_FILE, derived);
   console.log(report(lesson, chapters, extracted));
   if (lesson.popularity && unanswered > 0)
     console.log(

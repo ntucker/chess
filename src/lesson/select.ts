@@ -8,15 +8,7 @@ import type { SquareName } from 'chessops/types';
 
 import type { BookLabel } from '@/analysis/quality';
 import type { AnalysisLine } from '@/evaluation/evaluation';
-import {
-  keyTurn,
-  parsePositionKey,
-  playLine,
-  playMove,
-  playUnchecked,
-  positionKey,
-  readPositionKey,
-} from '@/game/replay';
+import { keyPast, keyTurn, parsePositionKey, playLine, playMove, positionKey } from '@/game/replay';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { estimateSource, type ReplySource } from '@/opportunity/walk';
@@ -330,7 +322,7 @@ export function lineLeft(lesson: Lesson, steps: readonly LineStep[]): LineLeft |
 export function personPlaysFrom(lesson: Lesson, key: PositionKey): boolean {
   if (keyTurn(key) !== lesson.side) return !!lesson.positions[key]?.byPerson;
   return !!lesson.positions[key]?.moves.some(
-    ({ uci }) => lesson.positions[positionKey(playUnchecked(readPositionKey(key)!, uci))]?.byPerson,
+    ({ uci }) => lesson.positions[keyPast(key, uci)]?.byPerson,
   );
 }
 

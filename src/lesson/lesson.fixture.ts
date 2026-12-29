@@ -6,11 +6,12 @@ import { parseUci } from 'chessops/util';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { playMove, positionKey, readPositionKey, sanToUci } from '@/game/replay';
+import { type Color, playMove, positionKey, readPositionKey, sanToUci } from '@/game/replay';
 
 import type { LessonStretch } from './guides';
 import { type Lesson, type LessonMove, type PositionKey, readLesson, type Uci } from './lesson';
 import { lineKeys } from './select';
+import type { SharedGuides } from './shared';
 import { lessonView, type LessonViewInput, type NotePlace, type ShownNote } from './view';
 
 /** A note shown at `place` that gives nothing away: it names no move, and none is next. */
@@ -32,6 +33,10 @@ export const shippedIds = readdirSync(LESSON_FOLDER)
 /** The lesson shipped as `assets/lessons/<id>.lesson`. */
 export const readShippedLesson = (id: string): Lesson =>
   readLessonFile(join(LESSON_FOLDER, `${id}.lesson`));
+
+/** The shared file shipped for `side`, `assets/lessons/shared/<side>.lesson`. */
+export const readShippedShared = (side: Color): SharedGuides =>
+  JSON.parse(readFileSync(join(LESSON_FOLDER, 'shared', `${side}.lesson`), 'utf8'));
 
 /**
  * A hand-made lesson for tests: the Caro-Kann's first six moves, at least one

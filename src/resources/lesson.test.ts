@@ -4,16 +4,20 @@ import { parseUci } from 'chessops/util';
 
 import { readAsset } from '@/files/readAsset';
 import { NAMED_MOVE } from '@/game/notation';
-import { parsePosition, positionKey } from '@/game/replay';
+import { COLORS, keyPast, keyTurn, parsePosition, positionKey } from '@/game/replay';
 import { checkLesson } from '@/lesson/check';
-import type { Lesson } from '@/lesson/lesson';
-import { readShippedLesson, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
+import { cleanEndHashes, inCleanRun } from '@/lesson/cleanRun';
+import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
+import { readShippedLesson, readShippedShared, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
 import { markedMoves, markId } from '@/lesson/mistakes';
-import { lessonIndex, meets } from '@/lesson/openings';
+import { lessonIndex, meets, pickingPositions } from '@/lesson/openings';
+import { lineKeys } from '@/lesson/select';
 import { measuredIn } from '@/lesson/share';
+import { sharedGuides } from '@/lesson/shared';
 import { RATING_BANDS } from '@/lichess/explorer';
+import { positionHash } from '@/progress/progress';
 
-import { getLesson, LESSON_INDEX, type LessonId, LESSONS } from './lesson';
+import { getLesson, getShared, LESSON_INDEX, type LessonId, LESSONS, SHARED } from './lesson';
 
 jest.mock('@/files/readAsset', () => ({ readAsset: jest.fn() }));
 
@@ -38,6 +42,28 @@ function playedBefore(lesson: Lesson): Map<string, Set<string>> {
     }
   }
   return played;
+}
+
+/** The line ends a clean run of `lesson` reaches past a move at one of `picking` that its index entry lacks. */
+function unindexedEnds(lesson: Lesson, picking: ReadonlySet<PositionKey>): string[] {
+  const { lines, guide } = LESSON_INDEX[lesson.id as LessonId];
+  const pickingLines = lines.map((line) => ({ ...line, keys: lineKeys(line.moves) }));
+  const pastLines = (key: PositionKey, uci: Uci) =>
+    pickingLines
+      .filter(({ moves, keys }) => moves.some((move, i) => move === uci && keys[i] === key))
+      .flatMap(({ lineEnds }) => lineEnds);
+  // A line can end before it picks a lesson, like the Albin's at 1.d4 d5 2.Nf3 Nf6.
+  const pickingEnds = [...picking].map(positionHash).filter((hash) => guide.ends.includes(hash));
+  return [...picking].flatMap((key) => {
+    const learner = keyTurn(key) === lesson.side;
+    const moves = lesson.positions[key]?.moves.filter((move) => inCleanRun(move, learner)) ?? [];
+    return moves.flatMap(({ uci }) => {
+      const indexed = [...pastLines(key, uci), ...pickingEnds];
+      return cleanEndHashes(lesson, keyPast(key, uci))
+        .filter((end) => !indexed.includes(end))
+        .map((end) => `${lesson.id} ${key} ${uci}: ${end}`);
+    });
+  });
 }
 
 describe('shipped lessons', () => {
@@ -106,10 +132,27 @@ describe('shipped lessons', () => {
     expect(early).toEqual([]);
   });
 
+  // In the index's order.
+  const lessons = Object.keys(LESSON_INDEX).map(readShippedLesson);
+
   it('indexes every lesson as their files say', () => {
-    const ids = Object.keys(LESSON_INDEX);
-    expect(LESSON_INDEX).toEqual(lessonIndex(ids.map(readShippedLesson)));
+    expect(LESSON_INDEX).toEqual(lessonIndex(lessons));
   });
+
+  it.each(COLORS)("shares %s's positions as their files say", (side) => {
+    expect(readShippedShared(side)).toEqual(sharedGuides(lessons, LESSON_INDEX, side));
+  });
+
+  it.each(COLORS)(
+    "indexes the line ends %s's shared file leaves out where the opening is picked",
+    (side) => {
+      const ofSide = lessons.filter((lesson) => lesson.side === side);
+      const picking = pickingPositions(
+        ofSide.flatMap(({ id }) => LESSON_INDEX[id as LessonId].lines.map(({ moves }) => moves)),
+      );
+      expect(ofSide.flatMap((lesson) => unindexedEnds(lesson, picking))).toEqual([]);
+    },
+  );
 
   it.each(shippedIds)('%s branches from the lesson its file names, if any', (id) => {
     // lessonIndex leaves out a host it doesn't index, so a misspelled one would go unnoticed.
@@ -138,6 +181,15 @@ describe('getLesson on Android', () => {
     const text = async () => JSON.stringify(SAMPLE);
     jest.mocked(readAsset).mockResolvedValueOnce({ text } as Awaited<ReturnType<typeof readAsset>>);
     expect(await getLesson('caro-kann')).toEqual(SAMPLE);
+    expect(readAsset).toHaveBeenCalledWith(asset);
+  });
+
+  it("reads a side's shared file the same way", async () => {
+    const asset = 8;
+    jest.spyOn(SHARED, 'white').mockResolvedValueOnce({ default: asset });
+    const text = async () => '{"london":{}}';
+    jest.mocked(readAsset).mockResolvedValueOnce({ text } as Awaited<ReturnType<typeof readAsset>>);
+    expect(await getShared('white')).toEqual({ london: {} });
     expect(readAsset).toHaveBeenCalledWith(asset);
   });
 });

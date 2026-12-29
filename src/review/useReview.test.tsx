@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { InFront } from '@/context/inFront';
 import type { Analysis } from '@/evaluation/evaluation';
-import type { Lesson } from '@/lesson/lesson';
+import type { Lesson, PositionKey } from '@/lesson/lesson';
 import {
   ADVANCE,
   readShippedLesson,
@@ -20,7 +20,7 @@ import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import type { SavedSetup } from '@/opportunity/saved';
 import { AnalysisManager, movesSearch } from '@/resources/analysis';
 import { getLessons, type LessonId } from '@/resources/lesson';
-import { getProgress } from '@/resources/progress';
+import { addMark } from '@/resources/progress';
 import { saveSetup } from '@/resources/savedSetups';
 import { giveUp, storeAnalysis } from '@/resources/analysis.fixture';
 import { game, profileOf } from '@/profile/profile.fixture';
@@ -106,6 +106,12 @@ const finalOf = (moves: readonly string[], plies: number, ...lines: Parameters<t
 /** Stores the final analysis of the position after the first `plies` moves of the usual game. */
 const final = (plies: number, ...lines: Parameters<typeof listing>) =>
   finalOf(MOVES, plies, ...lines);
+
+/** Marks `key` seen in `lesson`, as Explore showing it does. */
+const study = (lesson: string, key: PositionKey) =>
+  act(async () => {
+    await controllers.at(-1)!.fetch(addMark, { lesson, mark: 'seen', key });
+  });
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -234,18 +240,20 @@ describe('useReview', () => {
     await render(true, moves, { lesson: CARO_KANN, opensAt: 0, guessed: true });
     expect(reviews.at(-1)!.theory?.departure).toEqual({ kind: 'left', ply: 5 });
     expect(reviews.at(-1)!.moments).not.toContain(6);
-    // The progress endpoint lists every lesson, untouched ones too: only a mark counts.
-    const progress = (seen: string[]) => ({
-      [CARO_KANN.id]: { lesson: CARO_KANN.id, seen, passed: [] },
-    });
-    const study = (seen: string[]) =>
-      act(async () => {
-        void controllers.at(-1)!.setResponse(getProgress, progress(seen));
-      });
-    await study([]);
-    expect(reviews.at(-1)!.moments).not.toContain(6);
-    await study(['1']);
+    await study(CARO_KANN.id, lineKeys(moves)[1]);
     expect(reviews.at(-1)!.moments).toContain(6);
+  });
+
+  it("marks the guide's rows from any lesson of its side, which studies only that lesson", async () => {
+    // At White's 3.e5; Black's 3...h6 leaves the guide.
+    const moves = uciLine(...ADVANCE, 'h6');
+    await render(true, moves, { lesson: CARO_KANN, opensAt: 5, guessed: true });
+    const rows = () => reviews.at(-1)!.guideList!.list;
+    const [{ move, next }] = rows().candidates;
+    expect(rows().marks.size).toBe(0);
+    await study('slav', next);
+    expect([...rows().marks]).toEqual([[move.uci, 'seen']]);
+    expect(reviews.at(-1)!.moments).not.toContain(6);
   });
 
   it("searches the guide's rows together once every move is judged, then one by one if that gave up", async () => {
@@ -489,6 +497,19 @@ describe('useReview', () => {
     const learner = 'white';
     await render(true, moves, { lesson, opensAt: moves.length, learner, practice: false });
     expect(reviews.at(-1)!.guideList?.list).toMatchObject({ trapsBy: 'black', owner: 'White' });
+  });
+
+  it("marks its rows by the lesson's side, not the learner's", async () => {
+    const lesson = readShippedLesson('stafford');
+    const moves = uciLine(...BC5, 'Be2');
+    const opensAt = moves.length;
+    await render(true, moves, { lesson, opensAt, learner: 'white', practice: false });
+    const rows = () => reviews.at(-1)!.guideList!.list;
+    const [{ move, next }] = rows().candidates;
+    await study('london', next);
+    expect(rows().marks.size).toBe(0);
+    await study('slav', next);
+    expect([...rows().marks]).toEqual([[move.uci, 'seen']]);
   });
 
   it("counts the chosen person's games for the replies to the learner's lesson, not to the other side's", async () => {
