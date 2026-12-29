@@ -67,10 +67,10 @@ static void convolveBack(const float *change, int outputs, const float *weights,
 
 // Adds the gradient of a layer. BACK does too, and gives that of its input.
 #define LEARN(in, inputs, layer, outputs, change) \
-  addWeightGradient(in, inputs, change, outputs, gradient.layer.weights[0][0], gradient.layer.biases)
+  addWeightGradient(in, inputs, change, outputs, gradient.layer.weights, gradient.layer.biases)
 #define BACK(in, inputs, layer, outputs, change, inChange) \
   LEARN(in, inputs, layer, outputs, change);               \
-  convolveBack(change, outputs, network.layer.weights[0][0], inputs, inChange)
+  convolveBack(change, outputs, network.layer.weights, inputs, inChange)
 
 // A ReLU's gradient: none where its output, `board`, is 0.
 static void reluBack(Board change, const Board board) {

@@ -22,10 +22,10 @@
 
 __attribute__((import_module("math"), import_name("exp"))) float expOf(float);
 
-// The weights in the order of the network's file.
+// The weights in the order of the network's file: a convolution's by output plane, input plane, square.
 #define CONVOLUTION(from, to) \
   struct {                    \
-    float weights[to][from][9], biases[to]; \
+    float weights[(to) * (from) * 9], biases[to]; \
   }
 typedef struct {
   CONVOLUTION(INPUTS, CHANNELS) input;
@@ -91,7 +91,7 @@ static void convolve(const float *restrict in, int inputs, const float *restrict
 }
 
 #define FORWARD(in, inputs, layer, outputs, out) \
-  convolve(in, inputs, network.layer.weights[0][0], network.layer.biases, outputs, out)
+  convolve(in, inputs, network.layer.weights, network.layer.biases, outputs, out)
 
 static void relu(Board board) {
   for (int i = 0; i < CHANNELS * GRID; i++) board[i] = board[i] > 0 ? board[i] : 0;

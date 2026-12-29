@@ -16,7 +16,7 @@ export interface NetworkRunner {
 /** A request to the worker that has no answer yet. */
 interface Pending {
   resolve(answer: MaiaAnswer): void;
-  reject(error: unknown): void;
+  reject(error: Error): void;
 }
 
 /** Counted across workers, so that a late answer of one can't be taken for another's. */
@@ -33,6 +33,7 @@ export function networkRunner(post: (request: MaiaRequest) => void): NetworkRunn
       // Its network's file came after the worker went.
       if (stopped) return reject(stopped);
       const id = nextId++;
+      // First, so that one that couldn't be sent isn't kept. Its answer comes later.
       send(id);
       pending.set(id, { resolve, reject });
     });
@@ -43,7 +44,7 @@ export function networkRunner(post: (request: MaiaRequest) => void): NetworkRunn
     },
     ({ id }) => id,
   );
-  const read: NetworkRunner['read'] = async (network, line) => {
+  const loadAndAsk: NetworkRunner['read'] = async (network, line) => {
     await load(network);
     const answer = await ask((id) => post({ id, network: network.id, line }));
     if ('reading' in answer) return answer.reading;
@@ -54,7 +55,7 @@ export function networkRunner(post: (request: MaiaRequest) => void): NetworkRunn
       new Promise((resolve, reject) => {
         if (stopped) return reject(stopped);
         reads.add(reject);
-        read(network, line)
+        loadAndAsk(network, line)
           .then(resolve, reject)
           .finally(() => reads.delete(reject));
       }),

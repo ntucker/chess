@@ -37,8 +37,8 @@ describe('the gradient network', () => {
     for (const { line, played } of lines) {
       const { pos, planes } = prepareInput(line);
       const expected = sharesOf(MAIA, line);
-      const share = network.learn(planes, slotsPlayedFirst(pos, played));
-      expect(share).toBeCloseTo(expected[played], 4);
+      const learned = network.learn(planes, slotsPlayedFirst(pos, played));
+      expect(learned).toBeCloseTo(expected[played], 4);
     }
   });
 });

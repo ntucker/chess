@@ -258,7 +258,7 @@ export function useHabitGuesses(
     alikeSoFar?.length ? alikeSoFar : undefined,
   );
   const alike = first ?? alikeSoFar;
-  // The other levels only where they are needed, as each answer takes a phone half a second.
+  // The other levels only where they are needed: each is another network to load.
   const [below, , above] = rating !== undefined && alike?.length ? levelRatings(rating) : [];
   const low = useEstimate(below, line);
   const high = useEstimate(above, line);

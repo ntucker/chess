@@ -105,9 +105,12 @@ describe('runNetwork', () => {
     await settled();
     answer(asked[0], { error: 'Not a network' });
     await expect(damaged).rejects.toThrow('Not a network');
-    void runNetwork({ id: 'a', read }, []).catch(() => {});
+    const again = runNetwork({ id: 'a', read }, []);
     await settled();
-    expect(asked).toHaveLength(2);
+    answer(asked[1], LOADED);
+    await settled();
+    answer(asked[2], { reading: READING });
+    await expect(again).resolves.toBe(READING);
     expect(read).toHaveBeenCalledTimes(3);
   });
 });
