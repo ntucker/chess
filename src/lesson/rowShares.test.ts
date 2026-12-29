@@ -3,6 +3,7 @@ import { NED } from '@/profile/profile.fixture';
 
 import { sourceShares } from '@/opportunity/saved';
 import type { LiveShares } from '@/opportunity/walk';
+import type { Guess } from '@/profile/habits';
 
 import { keyAfter } from './lesson.fixture';
 import type { TrapStep } from './opportunityGuide';
@@ -214,6 +215,73 @@ describe('a person’s games', () => {
       expect(tips({ share: 0.3, sharedBy: maia.source })[0]).toBe(
         'Played in 8 of their 9 games, and in about 30% of games at 1500, as Maia estimates',
       );
+    });
+  });
+
+  describe('where they have no game', () => {
+    const guess = (row: Candidate, share: number, level: number, played = 0, expected = 0) => ({
+      uci: row.move.uci,
+      share,
+      level,
+      played,
+      expected,
+    });
+    const listed = (...guesses: Guess[]) =>
+      rowShares({
+        candidates: [nf6, d5],
+        engineBest: e5,
+        stepRows: [],
+        rare: [],
+        rareShown: false,
+        steps: D5_REPLY,
+        shareTip: 'guide',
+        theirs: { name: 'Ned', speed: 'rapid', rated: 'about 1800', rating: 1800, guesses },
+      });
+
+    it("guesses how likely every row's move is, beside players at their level", () => {
+      const { rows, headingTip } = listed(
+        guess(nf6, 0.34, 0.07, 5.3, 1.2),
+        guess(d5, 0.3, 0.4),
+        guess(e5, 0.02, 0.01),
+      );
+      expect(rows.map(({ share, level, guessed }) => [share, level, guessed])).toEqual([
+        [0.34, 0.07, true],
+        [0.3, 0.4, true],
+        [0.02, 0.01, true],
+      ]);
+      expect(rows[0].shareTip).toBe(
+        'A guess: Ned plays this 34% of the time, against 7% for players rated about 1800, as Maia estimates',
+      );
+      expect(headingTip).toMatch(/^Ned has no rapid game from here\. The bars guess/);
+    });
+
+    it('keeps the rows without a share until the guesses are in', () => {
+      const { rows } = listed();
+      expect(rows.map(({ share, shareTip }) => [share, shareTip])).toEqual(
+        Array(3).fill([undefined, undefined]),
+      );
+    });
+
+    it('says why, of a likely move at least twice as likely as for their level', () => {
+      const habits = (...guesses: Guess[]) =>
+        listed(...guesses).rows.map(({ guessedFrom }) => guessedFrom);
+      expect(
+        habits(
+          guess(nf6, 0.34, 0.07, 5.3, 1.2),
+          guess(d5, 0.3, 0.16, 5, 3),
+          guess(e5, 0.09, 0.01, 1, 0),
+        ),
+      ).toEqual([
+        'In similar positions Ned played this about 5 times. Players rated about 1800 would have about once.',
+        undefined,
+        undefined,
+      ]);
+      const unclear = [guess(d5, 0.2, 0.05, 0.3, 0.1), guess(e5, 0.2, 0.1, 3.4, 2.8)];
+      expect(habits(guess(nf6, 0.2, 0.1, 1, 0.4), ...unclear)).toEqual([
+        'In similar positions Ned played this about once. Players rated about 1800 would have less than once.',
+        'Ned plays this more often than players rated about 1800',
+        'Ned plays this more often than players rated about 1800',
+      ]);
     });
   });
 

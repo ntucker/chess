@@ -18,7 +18,7 @@ import { listMarks } from './marks';
 import type { LessonIndex } from './openings';
 import type { TrapStep } from './opportunityGuide';
 import { type Candidate, isGuideRow, shareSource } from './select';
-import type { LessonView, TheirGames } from './view';
+import type { LessonView, TheirMoves } from './view';
 
 /**
  * What the lesson's list and the review's both say, for `CandidateList`.
@@ -77,8 +77,8 @@ export interface ListProps extends Leads {
   readonly person: NamedPerson | undefined;
   /** Whose games the shares count on rows that name no source of their own (`Candidate.sharedBy`): `shareSource`, said in a tooltip on the heading, or compact on each share. */
   readonly shareTip: string | undefined;
-  /** The person whose games every share counts instead, where they have any from here (`LessonView.theirs`). */
-  readonly theirs: TheirGames | undefined;
+  /** The person whose games every share counts instead, or whose moves it guesses, where the list is theirs (`LessonView.theirs`). */
+  readonly theirs: TheirMoves | undefined;
   /** Each row's progress mark, by its move (`rowMarks`). */
   readonly marks: ReadonlyMap<Uci, Mark>;
 }

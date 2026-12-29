@@ -17,6 +17,7 @@ import { dropMove, keyTurn, sanAt, shownMove } from '@/game/replay';
 import { bandRatings } from '@/lichess/explorer';
 import type { Opponent } from '@/opponent/opponent';
 import type { LiveShares } from '@/opportunity/walk';
+import type { GuessedMoves } from '@/profile/habits';
 import { gamesIn, playedAt } from '@/profile/moves';
 import type { NamedPerson, PersonGames } from '@/profile/person';
 
@@ -34,6 +35,7 @@ import {
   lineKeys,
   lineVariation,
   opponentBand,
+  type TheirReplies,
   type VariationOf,
 } from './select';
 
@@ -114,14 +116,24 @@ export interface LessonViewInput {
   readonly opponent: Opponent;
 }
 
-/** A person's games from a position: whose, how many, and the players at their level to compare them with. */
-export interface TheirGames extends NamedPerson {
-  readonly games: number;
-  /** The ratings of the players at their level that their moves are compared with, the lichess band's: "1800–1999". */
+/** What a person plays in a position, as its rows compare it with players at their level: counted in their games, or guessed. */
+export type TheirMoves = TheirGames | TheirGuesses;
+
+/** Whose moves are compared, and with whom. */
+interface Compared extends NamedPerson {
+  /** The ratings of the players at their level that their moves are compared with: the lichess band's, "1800–1999", or Maia's, "about 1800". */
   readonly rated: string;
+}
+
+/** A person's games from a position: whose, how many, and the players at their level to compare them with. */
+export interface TheirGames extends Compared {
+  readonly games: number;
   /** How often players at their level play each move there, as asked for beside the guide's own counts (`useLevelShares`). */
   readonly level?: LiveShares;
 }
+
+/** How likely a person is to play each move where none of their games is (`Guess`); `guesses` is empty while they are worked out. */
+export interface TheirGuesses extends Compared, GuessedMoves {}
 
 export interface LessonView {
   /** The position on the board. */
@@ -139,8 +151,8 @@ export interface LessonView {
   readonly variation: readonly VariationOf[];
   /** The guide's moves, rare ones last (`Candidate.rare`), after those `theirs` count; the list is `Guidance.candidates`. */
   readonly candidates: readonly Candidate[];
-  /** Whose games the candidates' shares count, on the opponent's turn where the person played against has any. */
-  readonly theirs?: TheirGames;
+  /** Whose games the candidates' shares count, or whose moves they guess, on the opponent's turn against a person. */
+  readonly theirs?: TheirMoves;
   /** The idea card's notes: the move that led here, then the position (`cardPlaces`). */
   readonly notes: readonly ShownNote[];
   /**
@@ -173,28 +185,33 @@ export interface LessonView {
 /**
  * `view`, the guide's, with the moves `profile` played on the board first
  * among the candidates, each beside how often players at their level play it
- * (`level` where the guide doesn't count it); `view` itself on the learner's
- * turn, or where they have no game.
+ * (`level` where the guide doesn't count it), or where they have no game, with
+ * the moves they are likely to play first (`guessed`), or while those are
+ * worked out, the guide's in its own order; `view` itself on the
+ * learner's turn, or where nothing is guessed either.
  */
 export function againstPerson(
   view: LessonView,
   { lesson, opponent }: Pick<LessonViewInput, 'lesson' | 'opponent'>,
   { name, speed, games }: PersonGames,
-  level?: LiveShares,
+  { level, guessed }: { readonly level?: LiveShares; readonly guessed?: GuessedMoves } = {},
 ): LessonView {
-  const played = view.learnerToMove ? [] : playedAt(games, view.key);
-  if (!played.length) return view;
-  return {
+  if (view.learnerToMove) return view;
+  const against = (replies: TheirReplies, theirs: TheirMoves): LessonView => ({
     ...view,
-    candidates: candidates(lesson, view.key, opponentBand(lesson, opponent), played, level),
-    theirs: {
-      name,
-      speed,
-      games: gamesIn(played),
-      rated: bandRatings(explorerBand(opponent)),
-      level,
-    },
-  };
+    candidates: candidates(lesson, view.key, opponentBand(lesson, opponent), replies),
+    theirs,
+  });
+  const played = playedAt(games, view.key);
+  if (played.length) {
+    const rated = bandRatings(explorerBand(opponent));
+    return against({ played, level }, { name, speed, games: gamesIn(played), rated, level });
+  }
+  if (!guessed) return view;
+  const theirs = { ...guessed, name, speed, rated: `about ${guessed.rating}` };
+  if (guessed.guesses.length) return against(guessed, theirs);
+  // Until the guesses are in, the rows wait for them: another share there would pass for theirs.
+  return { ...view, theirs };
 }
 
 /** The view of the guide alone; against a person, `againstPerson` adds theirs. */
