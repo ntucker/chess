@@ -170,7 +170,7 @@ describe('useOpeningsGame', () => {
     expect(latest().played).toBeUndefined();
   });
 
-  it('drops the moves it kept only once their address has arrived, for a move made before', async () => {
+  it('waits for a replace on its way before setting the address after a move', async () => {
     const line = { moves: 'h2h3', held: '1' };
     await render('caro-kann', undefined, '0.0', line);
     expect(mockRouter.replace).toHaveBeenCalledTimes(1);
@@ -183,6 +183,17 @@ describe('useOpeningsGame', () => {
     expect(mockRouter.setParams).toHaveBeenCalledWith(
       clearedParams([...START_PARAMS, 'opportunity']),
     );
+  });
+
+  it('keeps the side the learner changed to while a replace that names the other was on its way', async () => {
+    const line = { moves: 'd2d4', held: '1' };
+    await render('caro-kann', undefined, '0.0', line);
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+    await act(() => latest().playAs('white'));
+    await render(undefined, undefined, '0.1', { ...line, side: 'black' });
+    expect(mockRouter.setParams).toHaveBeenCalledTimes(1);
+    await render(undefined, undefined, '0.1');
+    expect([moves(), latest().side, latest().setting]).toEqual([[], 'white', 'white']);
   });
 
   it("opens a shared position in a lesson at its move, from the lesson's side", async () => {
@@ -468,6 +479,22 @@ describe('useOpeningsGame', () => {
     // The learner's set-ups stay open from one lesson into another.
     await open(opportunityName({ key: 'cue', from: 'saved', lesson: 'boden-kieseritzky' }));
     expect(latest().lesson).toBe('italian');
+  });
+
+  it("waits for a replace on its way before naming an opportunity's step", async () => {
+    const line = uciLine(...MEETING_LINE);
+    const name = opportunityName({ key: 'cue', from: 'saved', lesson: 'boden-kieseritzky' });
+    const at = (lesson: LessonId, ply = line.length) =>
+      opportunityHref(name, line, ply, 'white', lesson).params;
+    await render('boden-kieseritzky', undefined, '0.0', at('boden-kieseritzky'), MEETING_INDEX);
+    expect([latest().lesson, mockRouter.replace.mock.calls.length]).toEqual(['italian', 1]);
+    await act(() => latest().store[1]({ type: 'goto', ply: 2 }));
+    expect(mockRouter.setParams).not.toHaveBeenCalled();
+    await render('italian', undefined, '0.1', at('italian'), MEETING_INDEX);
+    const { opportunity: _, ...shown } = at('italian', 2);
+    expect(mockRouter.setParams.mock.calls).toEqual([
+      [{ ...clearedParams(START_PARAMS), ...shown }],
+    ]);
   });
 
   it('resumes the game a history entry had on Back and Forward, or starts its address', async () => {
