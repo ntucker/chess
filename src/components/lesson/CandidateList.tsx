@@ -65,6 +65,7 @@ import {
   spokenOnce,
 } from './PlayedCount';
 import { MarkLegend, MarkSlot, SPOKEN_MARKS } from './ProgressMark';
+import { ShareBar, ShareKey } from './ShareBar';
 import { LOADING } from './status';
 import { Icon } from '@/components/Icon';
 
@@ -126,10 +127,12 @@ interface Props extends ListProps {
  * move when it's the learner's to play. Each row's dot matches its arrow on
  * the board; the dot of a row the board draws no arrow for is hollow: a rare
  * row's, an opportunity's added row, one of Stockfish's top moves but its
- * best, or a move the person played against has never played.
+ * best, or a move the person played against has never played (Stockfish's
+ * own arrow marks it where it is the best).
  * Against a person with games from here (`theirs`), every row says in how
- * many of them they played its move, and one they played once says that it is
- * no habit yet. A row's progress mark ends it, and a comfortable list's key beside
+ * many of them they played its move, beside a tick at how often players at
+ * their level do (`ShareBar`), and one they played once says that it is no
+ * habit yet. A row's progress mark ends it, and a comfortable list's key beside
  * the heading names the marks it shows (a compact one's rows still say
  * theirs to screen readers).
  */
@@ -205,7 +208,7 @@ export function CandidateList({
   // (a deeper search re-ranking Stockfish's) still glide.
   const list = (
     <MotionList key={position} layoutDependency={`${rareShown} ${openedHere}`}>
-      {rows.map(({ candidate, share, ofGames, shareTip: tip }, index) => (
+      {rows.map(({ candidate, share, ofGames, level, shareTip: tip }, index) => (
         <MotionView key={candidate.move.uci} id={candidate.move.uci}>
           <Row
             candidate={candidate}
@@ -229,7 +232,9 @@ export function CandidateList({
             styles={styles}
             share={share}
             ofGames={ofGames}
+            level={level}
             shareSlot={shareSlot}
+            compared={theirs !== undefined}
             countWidth={countWidth}
             shareTip={rowTip(tip)}
             playable={playable}
@@ -272,6 +277,7 @@ export function CandidateList({
         ) : (
           <Eyebrow>{title}</Eyebrow>
         )}
+        {theirs ? <ShareKey name={theirs.name} rated={theirs.rated} /> : null}
         <MarkLegend marks={shownMarks} />
       </View>
       <Surface elevation="sunken" border="subtle" radius="md" style={styles.list}>
@@ -333,6 +339,8 @@ const tabOut = (onTabOut?: () => void) => (event: unknown) => {
 /** What a row says of its move (`describeRow`), with the move's share of the games, when worth showing. */
 interface RowFacts extends CountedShare {
   readonly candidate: Candidate;
+  /** The list compares a person's shares with their level's (`level`), so every bar is drawn, and every row spoken, for that: also before the level's arrive, so a tick moves nothing. */
+  readonly compared: boolean;
   /** One of Stockfish's moves listed after the guide's: marked as its top move. */
   readonly topEngine: boolean;
   /**
@@ -374,6 +382,8 @@ interface RowProps extends RowFacts {
   readonly markSlot: boolean;
   /** Some row of the list shows a share, so this one keeps room for one. */
   readonly shareSlot: boolean;
+  /** Beside a person's games, how often players at their level play its move. */
+  readonly level?: number;
   /** The width each row keeps for its count where the list shows counts (`countText`). */
   readonly countWidth?: number;
   readonly onPlay: (candidate: Candidate) => void;
@@ -404,7 +414,9 @@ function Row({
   styles,
   share,
   ofGames,
+  level,
   shareSlot,
+  compared,
   countWidth,
   shareTip,
   playable,
@@ -446,6 +458,7 @@ function Row({
     mark,
     share,
     ofGames,
+    compared,
     shareTip,
     leadsTo,
     playable,
@@ -469,6 +482,15 @@ function Row({
     wasOpen.current = opened;
   }, [opened]);
 
+  const bar = (
+    <ShareBar
+      share={share}
+      compared={compared}
+      level={level}
+      tone={tone}
+      width={styles.compact ? undefined : compared ? COMPARED_BAR : BAR}
+    />
+  );
   const stepText = stepPart && (
     <Text
       role="caption"
@@ -589,31 +611,37 @@ function Row({
           </View>
           {judged || shareSlot ? (
             <View
-              style={[
-                styles.numbers,
-                styles.compact &&
-                  countWidth !== undefined && {
-                    minWidth: Math.max(COMPACT_SCORE, countWidth),
-                    // "0.0" close to "0/2" would read as one number.
-                    columnGap: COUNT_GAP,
-                  },
-              ]}
+              style={
+                styles.compact && [
+                  styles.numbersOverBar,
+                  countWidth !== undefined && { minWidth: Math.max(COMPACT_SCORE, countWidth) },
+                ]
+              }
             >
-              {judged ? (
-                <Text role="caption" tone="secondary" style={styles.evaluation}>
-                  {verdict?.change.label ?? ''}
-                </Text>
-              ) : null}
-              {shareSlot ? (
-                <ShareCell
-                  share={share}
-                  text={shareCell?.shows}
-                  countWidth={countWidth}
-                  tip={shareTip}
-                  tone={tone}
-                  styles={styles}
-                />
-              ) : null}
+              <View
+                style={[
+                  styles.numbers,
+                  // "0.0" close to "0/2" would read as one number.
+                  styles.compact && countWidth !== undefined && { columnGap: COUNT_GAP },
+                ]}
+              >
+                {judged ? (
+                  <Text role="caption" tone="secondary" style={styles.evaluation}>
+                    {verdict?.change.label ?? ''}
+                  </Text>
+                ) : null}
+                {shareSlot ? (
+                  <ShareCell
+                    bar={styles.compact ? undefined : bar}
+                    text={shareCell?.shows}
+                    countWidth={countWidth}
+                    tip={shareTip}
+                    styles={styles}
+                  />
+                ) : null}
+              </View>
+              {/* A compact row draws its bar under its numbers, and only to compare. */}
+              {styles.compact && compared ? bar : null}
             </View>
           ) : null}
           {markSlot ? <MarkSlot mark={mark} /> : null}
@@ -675,7 +703,8 @@ const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip;
  * keyboard focus explains (`explained`).
  */
 function describeRow(facts: RowFacts) {
-  const { candidate, step, words, mark, share, shareTip, leadsTo, playable, styles } = facts;
+  const { candidate, step, words, mark, share, compared, shareTip, leadsTo, playable, styles } =
+    facts;
   const beside = partsBeside(facts);
   const stepped = step && stepCaption(step, words, styles.compact);
   const caption = stepped ? { key: 'step', shows: stepped, spoken: stepped } : undefined;
@@ -691,7 +720,8 @@ function describeRow(facts: RowFacts) {
           key: 'share',
           shows: playedText(facts, styles.compact),
           tip: shareTip,
-          spoken: `played in ${spokenGames(facts)}`,
+          // The tooltip says it all where the list compares.
+          spoken: compared ? shareTip : `played in ${spokenGames(facts)}`,
         };
   const parts: readonly RowPart[] = [
     ...beside,
@@ -1148,19 +1178,18 @@ function Explanations({ parts }: { readonly parts: readonly ExplainedPart[] }) {
 }
 
 /**
- * A row's share of the games: a bar, unless the row is compact, and the
- * `text` of it, with `tip` saying whose games it counts. Without `share` it is
- * empty, keeping the room a share takes so the list's columns line up.
+ * A row's share of the games: its `bar`, unless the row draws that elsewhere,
+ * and the `text` of it, with `tip` saying whose games it counts. Without a share
+ * it is empty, keeping the room a share takes so the list's columns line up.
  */
 function ShareCell({
-  share,
+  bar,
   text = '',
   countWidth,
   tip,
-  tone,
   styles,
 }: {
-  readonly share?: number;
+  readonly bar?: ReactNode;
   readonly text?: string;
   readonly tip?: string;
   /**
@@ -1168,26 +1197,11 @@ function ShareCell({
    * and so does the web's, whose text doesn't shrink.
    */
   readonly countWidth?: number;
-  /** The bar's color, the row's dot's. */
-  readonly tone: string;
   readonly styles: Styles;
 }) {
-  const { theme } = useTheme();
   return (
     <View style={styles.share}>
-      {/* A compact row has no room for the bar. */}
-      {styles.compact ? null : (
-        <View
-          style={[
-            styles.track,
-            share !== undefined && { backgroundColor: theme.semantic.color.tones.neutral.subtle },
-          ]}
-        >
-          {share === undefined ? null : (
-            <View style={[styles.fillBar, { width: `${share * 100}%`, backgroundColor: tone }]} />
-          )}
-        </View>
-      )}
+      {bar}
       <MaybeTip tip={tip} style={STATIC.tipped}>
         {/* Marked where a tap explains it; in a span, as TIPPED_TEXT asks. */}
         <Text
@@ -1328,6 +1342,10 @@ const SHRINK_TO_LINE = NARROW_CSS_LOADS
  */
 const COUNT_TO_LINE = NARROW_CSS_LOADS ? {} : { ...SHRINK_TO_LINE, minimumFontScale: 0.45 };
 
+/** A comfortable row's bar, and where a tick compares it, wide enough to tell the two apart. */
+const BAR = 52;
+const COMPARED_BAR = 84;
+
 /** Space between a compact row's score and a person's count. */
 const COUNT_GAP = 8;
 
@@ -1372,10 +1390,11 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     san: { fontFamily: fonts.mono, fontSize: san, flexShrink: 1 },
     // A compact row's caption runs under its numbers as well as its move.
     under: { paddingLeft: dot + gap },
+    // A compact row's numbers, over the bar where one compares them. Where the move needs their
+    // room, they give it first, but never narrower than the wider of them, a score or a person's count.
+    numbersOverBar: { flexShrink: 100, minWidth: COMPACT_SCORE },
     // With the caption under them, a compact row's numbers sit side by side as
-    // columns; where the move needs their room, they give it first (`flexShrink`),
-    // the share going over the score (`wrap-reverse`), but never narrower than
-    // the wider of them, a score or a person's count.
+    // columns; narrowed (`numbersOverBar`), the share goes over the score (`wrap-reverse`).
     numbers: compact
       ? {
           flexDirection: 'row',
@@ -1383,8 +1402,6 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
           justifyContent: 'flex-end',
           // Half the row's gap: a right-aligned number rarely fills its width.
           columnGap: gap / 2,
-          flexShrink: 100,
-          minWidth: COMPACT_SCORE,
         }
       : { flexDirection: 'row', alignItems: 'center', gap },
     percent: {
@@ -1422,8 +1439,6 @@ const SAME = StyleSheet.create({
   // under it first, except beside a toggle.
   step: { flexShrink: 1 },
   share: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  track: { width: 52, height: 4, borderRadius: 2, overflow: 'hidden' },
-  fillBar: { height: '100%', borderRadius: 2 },
 });
 
 type Styles = ReturnType<typeof rowStyles>;

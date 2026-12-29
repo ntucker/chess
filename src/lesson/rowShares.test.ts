@@ -7,7 +7,7 @@ import type { LiveShares } from '@/opportunity/walk';
 import { keyAfter } from './lesson.fixture';
 import type { TrapStep } from './opportunityGuide';
 import { asksShares, rowShares } from './rowShares';
-import { type Candidate, moveCandidates } from './select';
+import { type Candidate, type LevelShare, moveCandidates } from './select';
 
 const [nf6, d5, e5] = moveCandidates(keyAfter('e4', 'c6', 'Qh5'), ['g8f6', 'd7d5', 'e7e5']);
 const counted = (row: Candidate, share: number): Candidate => ({ ...row, share });
@@ -127,7 +127,7 @@ describe('rowShares', () => {
 });
 
 describe('a person’s games', () => {
-  const theirs = { name: 'Ned', games: 9 };
+  const theirs = { name: 'Ned', games: 9, rated: '1800–1999' };
   const listOf = (...candidates: Candidate[]) =>
     rowShares({
       candidates,
@@ -168,8 +168,53 @@ describe('a person’s games', () => {
       [1 / 9, 9],
       [0, 9],
     ]);
-    expect(headingTip).toBe('How often Ned played each move, in their 9 games from here.');
-    expect(rows.map(({ shareTip }) => shareTip)).toEqual([headingTip, undefined, undefined]);
+    expect(headingTip).toMatch(/^How often Ned played each move, in their 9 games from here\./);
+    expect(rows.map(({ shareTip }) => shareTip)).toEqual([
+      'Played in 8 of their 9 games',
+      'Played in 1 of their 9 games',
+      'Played in none of their 9 games',
+    ]);
+  });
+
+  describe('beside what players at their level do', () => {
+    const listed = (atLevel: LevelShare) =>
+      rowShares({
+        candidates: [
+          { ...nf6, theirGames: 8, share: 8 / 9, atLevel },
+          { ...d5, theirGames: 1, share: 1 / 9, atLevel },
+        ],
+        engineBest: e5,
+        stepRows: [],
+        rare: [],
+        rareShown: false,
+        steps: undefined,
+        shareTip: 'guide',
+        theirs: { ...theirs, level: lichess },
+      });
+
+    it("sets each row's own share, else the one asked for", () => {
+      const { rows } = listed({ share: 0.3, sharedBy: undefined });
+      expect(rows.map(({ level }) => level)).toEqual([0.3, 0.3, lichess.shares[e5.move.uci] ?? 0]);
+    });
+
+    it("still says the person's own on a row whose level isn't counted yet", () => {
+      const { rows } = listOf(
+        { ...nf6, theirGames: 8, share: 8 / 9, atLevel: { share: 0.3, sharedBy: undefined } },
+        { ...d5, theirGames: 1, share: 1 / 9 },
+      );
+      expect(rows[1].shareTip).toBe('Played in 1 of their 9 games');
+    });
+
+    it('gives both numbers on every row, and says when one is an estimate', () => {
+      const tips = (atLevel: LevelShare) => listed(atLevel).rows.map(({ shareTip }) => shareTip);
+      expect(tips({ share: 0.3, sharedBy: undefined }).slice(0, 2)).toEqual([
+        'Played in 8 of their 9 games, and in 30% of lichess games at 1800–1999',
+        'Played in 1 of their 9 games, and in 30% of lichess games at 1800–1999',
+      ]);
+      expect(tips({ share: 0.3, sharedBy: maia.source })[0]).toBe(
+        'Played in 8 of their 9 games, and in about 30% of games at 1500, as Maia estimates',
+      );
+    });
   });
 
   it('asks lichess for nothing', () => {
