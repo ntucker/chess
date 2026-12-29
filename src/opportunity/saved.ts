@@ -667,5 +667,10 @@ export const playedGuides = (
     lessons[lesson.id] = latest(marked, lesson, saved, () => withSavedSetups(lesson, saved));
     if (lessons[lesson.id] !== lesson) places.set(lesson.id, savedPlaces(saved));
   }
-  return { ...guides, lessons, path: throughSaved(guides.path, places) };
+  return {
+    ...guides,
+    lessons,
+    path: throughSaved(guides.path, places),
+    savedIn: (id) => savedIn(id).length > 0,
+  };
 };

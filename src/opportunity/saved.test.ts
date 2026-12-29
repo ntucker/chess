@@ -5,7 +5,7 @@ import { checkLesson } from '@/lesson/check';
 import { thousandths } from '@/lesson/finds';
 import { endedAt, gameGuides, goesOnIn, guideAlone, guidesAt } from '@/lesson/guides';
 import { personCount } from '@/lesson/share';
-import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
+import { keyAfter, readShippedLesson, readShippedShared, uciLine } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
 import { lessonOpportunities } from '@/lesson/opportunities';
 import { guidePath } from '@/lesson/openings';
@@ -526,6 +526,32 @@ describe('playedGuides', () => {
     };
     const ids = ['queens-gambit', 'blackmar-diemer'];
     expect(throughWith(saved, ids, end).ended).toEqual(ids);
+  });
+
+  it('ends no line of a guide with a set-up saved in it until its lesson has loaded', () => {
+    // 2...Nf6 ends the Albin's, which loads after the Anti-London's, in which the game goes on.
+    const sans = ['d4', 'd5', 'Nf3', 'Nf6'];
+    const line = uciLine(...sans);
+    const goesOn = {
+      ...OFF_GUIDE,
+      line: uciLine(...sans, 'Ng1', 'Bf5', 'Bf4', 'Ng8'),
+      lines: [{ uci: 'g1f3', share: 0.05, cost: 0.3, answer: 'g8f6' }],
+    };
+    const elsewhere = { ...goesOn, line: uciLine('d4', 'd5', 'c4', 'e5', 'dxe5', 'd4') };
+    const ended = (saved: readonly SavedSetup[], ...loaded: string[]) => {
+      const guides = gameGuides(
+        LESSON_INDEX,
+        guidePath(LESSON_INDEX, 'black', line),
+        loaded.map(readShippedLesson),
+        readShippedShared('black'),
+      );
+      const played = playedGuides(guides, (id) => (id === 'albin' ? saved : []));
+      return endedAt(played, line, line.length).includes('albin');
+    };
+    expect(ended([])).toBe(true);
+    for (const saved of [goesOn, elsewhere]) expect(ended([saved])).toBe(false);
+    expect(ended([goesOn], 'albin')).toBe(false);
+    expect(ended([elsewhere], 'albin')).toBe(true);
   });
 });
 

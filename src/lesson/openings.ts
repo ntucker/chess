@@ -334,7 +334,7 @@ const hostsFirst = <L extends { readonly branchOf?: unknown }>(lessons: readonly
   [...lessons].sort((a, b) => Number(!!a.branchOf) - Number(!!b.branchOf));
 
 /** The position after each legal move at `key`. */
-function nextPositions(key: PositionKey): PositionKey[] {
+export function nextPositions(key: PositionKey): PositionKey[] {
   const pos = readPositionKey(key)!;
   return legalMoves(pos).map((move) => positionKey(afterMove(pos, move)));
 }

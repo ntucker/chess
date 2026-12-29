@@ -532,6 +532,12 @@ describe('the shipped guides', () => {
         recommended: [{ titles: ['French Defence'], moves: [] }],
         goesOnIn: 'Sicilian Defence',
       });
+    // 3...cxd4 is the answer to 4.e5 too, which no guide lists there.
+    for (const reply of [[], ['e5']])
+      expect(left(6, 'e4', 'c5', 'Nf3', 'e6', 'd4', 'd5', ...reply)).toEqual({
+        recommended: [{ titles: ['Sicilian Defence'], moves: [] }],
+        goesOnIn: 'French Defence',
+      });
   });
 
   it('say of a move that ends or leaves one guide which other it goes on in', () => {

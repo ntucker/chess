@@ -468,7 +468,7 @@ export function useLessonScreen({
   // The learner's last move, which the headline still tells of past the opponent's reply.
   const learnerPly = view.learnerToMove ? view.ply - 1 : view.ply;
   const left =
-    !walk && learnerPly > 0 && newsShown(view, learnerPly)
+    !walk && mode === 'practice' && learnerPly > 0
       ? leftGuidesAt(guides, view.line, learnerPly)
       : undefined;
   const { pastGuide, news, ...headline } = describeStatus(view, {
