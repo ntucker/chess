@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { EngineVerdict, MoveQuality } from '@/analysis/quality';
 import { sanAt } from '@/game/replay';
+import type { Guess } from '@/profile/habits';
 import { game, profileOf } from '@/profile/profile.fixture';
 import type { AnalysisSearch, MovesSearch, SearchState } from '@/resources/analysis';
 import type { LiveShares } from '@/opportunity/walk';
@@ -372,6 +373,20 @@ describe('guidance', () => {
         listedEngineMoves(view, 'explore', false, top, final).map(({ san }) => san);
       expect(listed(true)).toEqual(['Nf3']);
       expect(listed(false)).toEqual([]);
+    });
+
+    it("lists Stockfish's top moves past the guide until a person's are guessed", () => {
+      const past = [...ADVANCE, 'a6'];
+      const { top } = engineView(past, { top: ['g1f3', 'f1d3'] });
+      const listed = (...guesses: Guess[]) => {
+        const ned = profileOf(game('white', 'd4'));
+        const guessed = { rating: 1500, guesses } as const;
+        const lesson = { lesson: SAMPLE, opponent: 1500 } as const;
+        const view = againstPerson(sampleView(past), lesson, ned, { guessed });
+        return listedEngineMoves(view, 'explore', false, top, false).map(({ san }) => san);
+      };
+      expect(listed()).toEqual(['Nf3', 'Bd3']);
+      expect(listed({ uci: 'f2f4', share: 0.9, level: 0.1, played: 3, expected: 1 })).toEqual([]);
     });
 
     it("draws Stockfish's best where only players at the person's level play it, listed once", () => {

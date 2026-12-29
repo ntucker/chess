@@ -211,8 +211,8 @@ export function againstPerson(
   if (!guessed) return view;
   const theirs = { ...guessed, name, rated: `about ${guessed.rating}` };
   if (guessed.guesses.length) return against(guessed, theirs);
-  // Until the guesses are in, the guide's rows wait for them: another share there would pass for theirs.
-  return view.candidates.length ? { ...view, theirs } : view;
+  // Until the guesses are in, the rows wait for them: another share there would pass for theirs.
+  return { ...view, theirs };
 }
 
 /** The view of the guide alone; against a person, `againstPerson` adds theirs. */

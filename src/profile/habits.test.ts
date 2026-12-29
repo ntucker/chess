@@ -15,6 +15,7 @@ import {
   parseHabits,
   partRead,
   positionsLike,
+  sampleOf,
   unread,
   withReadings,
 } from './habits';
@@ -50,6 +51,19 @@ describe('unread', () => {
     expect(Object.keys(withReadings(read, ned, 1700, []).readings)).toEqual([]);
     // What left their games goes.
     expect(Object.keys(withReadings(read, profileOf(), 1500, []).readings)).toEqual([]);
+  });
+});
+
+describe('sampleOf', () => {
+  const ned = profileOf(
+    ...Array.from({ length: 250 }, (_, n) => ({ ...game('black', 'e4'), at: 250 - n })),
+  );
+
+  it('changes with a new game, and not with older ones than are read', () => {
+    const { games } = ned;
+    expect(sampleOf({ ...ned, games: games.slice(1) })).not.toBe(sampleOf(ned));
+    expect(sampleOf({ ...ned, games: games.slice(0, 50) })).not.toBe(sampleOf(ned));
+    expect(sampleOf({ ...ned, games: games.slice(0, 240) })).toBe(sampleOf(ned));
   });
 });
 
@@ -131,6 +145,13 @@ describe('guesses', () => {
     expect(isTheirOwn({ ...own, played: 0, expected: 1 })).toBe(false);
     expect(guessed.map(({ uci }) => uci)).toContain('a7a6');
     expect(likely(guessed).map(({ uci }) => uci)).not.toContain('a7a6');
+  });
+
+  it('counts as played in positions like this one only what they played in similar ones', () => {
+    // Near 1.d4, where neither they nor their level ever play 1...c5, which is their habit after 1.e4.
+    const own = guessAt(pointing(1)).find(({ uci }) => uci === 'c7c5')!;
+    expect(own).toMatchObject({ played: 0, expected: 0 });
+    expect(isTheirOwn({ ...own, share: 0.9 })).toBe(false);
   });
 
   it('counts the likeliest as likely, however little', () => {

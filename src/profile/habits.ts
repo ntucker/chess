@@ -174,6 +174,12 @@ export const unread = (
   return [...positionsIn(games).values()].filter(({ position }) => !readings[position]);
 };
 
+/** Names the games of `person` that are read: another name once any of them changes. */
+export const sampleOf = ({ games }: ProfileGames): string => {
+  const sample = games.slice(0, HABIT_GAMES);
+  return [sample.length, sample.at(0)?.at, sample.at(-1)?.at].join(' ');
+};
+
 /** How many of `person`'s positions, from 0 to 1, `habits` have at their level: what a guess can go by. */
 export function partRead(person: ProfileGames, habits: Habits): number {
   if (habits.rating === undefined) return 0;
@@ -212,6 +218,8 @@ interface ReadPosition {
 /** How much a position they moved in counts toward a guess in another. */
 interface Alike {
   readonly position: ReadPosition;
+  /** Whether it is alike enough to be called similar (`ALIKE`): however different, every position counts a little. */
+  readonly similar: boolean;
   readonly weight: number;
 }
 
@@ -233,6 +241,7 @@ export function positionsLike(
   if (closest < ALIKE) return [];
   return compared.map(({ position, alike }) => ({
     position,
+    similar: alike >= ALIKE,
     weight: Math.exp((alike - closest) / FALLOFF),
   }));
 }
@@ -276,7 +285,8 @@ export function guesses(
   estimates: readonly Readonly<Record<Uci, number>>[],
 ): readonly Guess[] {
   const here = countsIn(alike);
-  const everywhere = countsIn(alike.map(({ position }) => ({ position, weight: 1 })));
+  const everywhere = countsIn(alike.map((each) => ({ ...each, weight: 1 })));
+  const similar = countsIn(alike.filter((each) => each.similar));
   // Shares multiply by adding their logarithms. The level is the geometric mean of the estimates.
   const moves = Object.keys(estimates[0]);
   const logOfLevel = moves.map(
@@ -293,7 +303,7 @@ export function guesses(
     ),
   );
   return moves
-    .map((uci, i) => ({ uci, share: shares[i], level: level[i], ...here(uci) }))
+    .map((uci, i) => ({ uci, share: shares[i], level: level[i], ...similar(uci) }))
     .sort((a, b) => b.share - a.share);
 }
 

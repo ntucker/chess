@@ -13,7 +13,7 @@ import { plural } from '@/words';
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
 import type { TrapStep } from './opportunityGuide';
-import { type Candidate, guessedRow, type LevelShare, liveShare } from './select';
+import { type Candidate, type LevelShare, liveShare } from './select';
 import { type CountedShare, gameCountText, theirGamesText } from './share';
 import type { TheirGames, TheirGuesses } from './view';
 
@@ -114,20 +114,19 @@ function theirShares(
 }
 
 /** Each of `rows` with how likely the person is to play its move, which every legal move has once the guesses are in. */
-function guessedShares(rows: readonly Candidate[], { name, guesses, rating, rated }: TheirGuesses) {
+function guessedShares(rows: readonly Candidate[], { name, guesses, rated }: TheirGuesses) {
   const shown = rows.map((candidate) => {
     const guess = guesses.find(({ uci }) => uci === candidate.move.uci);
     if (!guess) return { candidate, shareTip: undefined };
-    // Rows that join the list later, such as Stockfish's, come without their guess.
-    const { share, atLevel, guessed } = guessedRow(candidate, guess, rating);
+    const { share, level } = guess;
     return {
       candidate,
       share,
-      level: atLevel.share,
-      guessed,
+      level,
+      guessed: true as const,
       guessedFrom: isTheirOwn(guess) ? habitText(name, guess, rated) : undefined,
       // Not "in 34% of their games", as none of those got here.
-      shareTip: `A guess: ${name} plays this ${chanceText(share)} of the time, against ${chanceText(atLevel.share)} for players rated ${rated}, as Maia estimates`,
+      shareTip: `A guess: ${name} plays this ${chanceText(share)} of the time, against ${chanceText(level)} for players rated ${rated}, as Maia estimates`,
     };
   });
   return {

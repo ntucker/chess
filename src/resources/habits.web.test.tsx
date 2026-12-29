@@ -133,9 +133,13 @@ it('gives a list every move, the same the opponent plays first', async () => {
 it('gives a list guesses once half of their positions are read, then only when all are', async () => {
   asked = { line: uciLine('Nf3'), wanted: true };
   const expects = mockExpects.getMockImplementation()!;
-  // Their games take a while, and the list's own position doesn't.
+  const theirsRead = () =>
+    mockExpects.mock.calls.filter(([, line]) => line.join() !== asked.line.join()).length;
+  // Each batch waits for the test before its first position.
+  let nextBatch = () => {};
   mockExpects.mockImplementation(async (rating, line) => {
-    if (line.join() !== asked.line.join()) await new Promise((resolve) => setTimeout(resolve, 1));
+    if (line.join() !== asked.line.join() && theirsRead() % 25 === 1)
+      await new Promise<void>((resolve) => (nextBatch = resolve));
     return expects(rating, line);
   });
   const longer = profileOf(
@@ -146,18 +150,44 @@ it('gives a list guesses once half of their positions are read, then only when a
     ),
   );
   await load(longer);
-  while (Object.keys(kept()!.readings).length < 110) await settled();
+  const at: Record<number, ReturnType<typeof useGuesses>> = {};
+  for (const read of [25, 50, 75, 100, 110]) {
+    nextBatch();
+    await settled();
+    expect(Object.keys(kept()!.readings)).toHaveLength(read);
+    at[read] = listed.at(-1);
+  }
   mockExpects.mockImplementation(expects);
-  const shown = new Set(listed.flatMap((each) => (each?.guesses.length ? [each.guesses] : [])));
-  const asks = mockExpects.mock.calls.findIndex(([, line]) => line.join() === asked.line.join());
-  expect(asks).toBeGreaterThanOrEqual(50);
-  expect(shown.size).toBe(2);
+  expect([at[25], at[50]]).toEqual([undefined, undefined]);
+  expect(at[75]!.guesses).not.toEqual([]);
+  expect(at[100]).toEqual(at[75]);
+  expect(at[110]).not.toEqual(at[75]);
   // The last is what a list that starts now shows.
-  const last = listed.at(-1);
+  const last = at[110];
   await act(async () => root.unmount());
   root = createRoot(document.createElement('div'));
   await load(longer);
   expect(listed.at(-1)).toEqual(last);
+});
+
+it('starts the guesses of a list anew once the games they rest on change', async () => {
+  asked = { line: uciLine('Nf3'), wanted: true };
+  const answered = (san: string, at: number) => ({ ...game('black', san, 'b5'), at });
+  const played = () => listed.at(-1)!.guesses.find(({ uci }) => uci === 'b7b5')!.played;
+  await load(profileOf(answered('a4', 2), answered('a3', 1)));
+  expect(played()).toBeCloseTo(2, 5);
+  // A newer game, whose position Maia is still to read, takes the place of the one after 1.a3.
+  const expects = mockExpects.getMockImplementation()!;
+  let read = () => {};
+  mockExpects.mockImplementationOnce(async (...position) => {
+    await new Promise<void>((resolve) => (read = resolve));
+    return expects(...position);
+  });
+  await load(profileOf(answered('c4', 3), answered('a4', 2)));
+  expect(played()).toBeCloseTo(1, 5);
+  read();
+  await settled();
+  expect(played()).toBeCloseTo(2, 5);
 });
 
 it('gives a list no guesses where Maia fails', async () => {

@@ -240,7 +240,7 @@ function likelyFirst(
 }
 
 /** `row` with how likely a person is to play its move, and players at their level are, as Maia at `rating` estimates it. */
-export const guessedRow = (row: Candidate, { share, level }: Guess, rating: MaiaRating) => ({
+const guessedRow = (row: Candidate, { share, level }: Guess, rating: MaiaRating) => ({
   ...row,
   share,
   sharedBy: undefined,

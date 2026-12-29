@@ -22,6 +22,7 @@ import {
   parseHabits,
   partRead,
   positionsLike,
+  sampleOf,
   unread,
   withReadings,
 } from '@/profile/habits';
@@ -193,7 +194,7 @@ export const habitGuesses =
  * `wanted`: none yet until Maia has answered, and undefined where nothing
  * tells, or Maia fails. It asks only while its screen is in front. Every batch
  * read changes the order, so the guesses stay as they first were after `line`
- * until all are read.
+ * until all are read, or their games change.
  */
 export function useGuesses(
   profile: ProfileGames | undefined,
@@ -213,16 +214,16 @@ export function useGuesses(
       positionsLike(habits, profile, moverAt(line.length), fingerprint),
     [habits, profile, fingerprint, line.length],
   );
-  const where = profile && `${profileKey(profile)} ${rating} ${line.join(' ')}`;
+  const where =
+    profile && `${profileKey(profile)} ${sampleOf(profile)} ${rating} ${line.join(' ')}`;
   const first = useFirstWhile(read < 1, where, alikeSoFar?.length ? alikeSoFar : undefined);
   const alike = first ?? alikeSoFar;
   // The other levels only where they are needed, as each answer takes a phone half a second.
-  const [below, at, above] = rating !== undefined && alike?.length ? levelRatings(rating) : [];
+  const [below, , above] = rating !== undefined && alike?.length ? levelRatings(rating) : [];
   const low = useEstimate(below, line);
-  const middle = useEstimate(at, line);
   const high = useEstimate(above, line);
-  const failed = [here, low, middle, high].some(({ error }) => error);
-  const [lowShares, middleShares, highShares] = [low, middle, high].map(({ data }) => data?.shares);
+  const failed = [low, here, high].some(({ error }) => error);
+  const [lowShares, middleShares, highShares] = [low, here, high].map(({ data }) => data?.shares);
   return useMemo(() => {
     if (rating === undefined || failed || alike?.length === 0) return undefined;
     const answered = alike && lowShares && middleShares && highShares;

@@ -195,9 +195,9 @@ describe('lessonView', () => {
       const seen = againstPerson(view(MAIN), at, past, waiting);
       expect(seen.candidates).toEqual(view(MAIN).candidates);
       expect(seen.theirs).toMatchObject({ name: 'Ned', guesses: [] });
-      // Past the guide there is no row to keep.
-      const beyond = view([...ADVANCE, 'a6']);
-      expect(againstPerson(beyond, at, NED, waiting)).toEqual(beyond);
+      // Past the guide too, where Stockfish's rows then show no other share either.
+      const beyond = againstPerson(view([...ADVANCE, 'a6']), at, NED, waiting);
+      expect(beyond).toMatchObject({ candidates: [], theirs: { name: 'Ned', guesses: [] } });
     });
 
     it("lists the guide's moves too, however unlikely, in the order they are likely", () => {

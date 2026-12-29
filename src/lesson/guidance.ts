@@ -419,10 +419,11 @@ export const showsStockfish = (mode: LessonMode) => mode === 'explore';
 
 /**
  * Whether Stockfish's moves are what there is to follow: past the guide's
- * moves, and where nothing tells what a person played against plays, neither
- * their games nor a guess.
+ * moves, and where nothing tells what a person played against plays: neither
+ * their games nor a guess, or not yet.
  */
-const isPastMoves = ({ place, theirs }: LessonView) => place !== 'inside' && !theirs;
+const isPastMoves = ({ place, theirs, candidates }: LessonView) =>
+  place !== 'inside' && !(theirs && candidates.length);
 
 /** Whether Stockfish's top moves are listed: past the moves to follow (`isPastMoves`), where they show (`showsStockfish`). */
 const listsTopMoves = (view: LessonView, mode: LessonMode) =>
