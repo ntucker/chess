@@ -266,7 +266,13 @@ describe('candidates', () => {
         counted('Nd2', 9, { book: true, risk: 'sharp' }),
         counted('Nc3', 1, { book: true, risk: 'safe' }),
       ]);
-      expect(listed('white', sharp, both).map(([san]) => san)).toEqual(['Nc3', 'Nd2']);
+      const rows = candidates(
+        [sharp, both].map((one) => ({ ...one, side: 'white' as const })),
+        keyAfter(...MAIN),
+        0,
+      );
+      expect(rows.map(({ san }) => san)).toEqual(['Nc3', 'Nd2']);
+      expect(mainCandidate(rows)?.san).toBe('Nc3');
     });
 
     it('looks first at the most played of the moves the guides play', () => {

@@ -155,8 +155,7 @@ export function mainCandidate(candidates: readonly Candidate[]): Candidate | und
  * opponent's turn the rare ones are marked and come last (`rareLast`).
  *
  * Where several guides have moves, each move is one row, and the learner's are
- * grouped by the guide that recommends them (`byGuide`). A share is that of the guide that
- * counts the most games there, of those that have the move (`mergedRows`).
+ * grouped by the guide that recommends them (`byGuide`), with the share `mergedRows` gives it.
  *
  * Against a person, `theirs` are the moves they `played` at `key`, most played
  * first, on the opponent's turn: where there are any they come first, the

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
 
 import { type Color, COLORS, lastStep } from '@/game/replay';
+import { groupBy } from '@/group';
 import { bookMovesAt, gameGuides, neededGuides } from '@/lesson/guides';
 import { readShippedLesson, readShippedShared, shippedIds, uciLine } from '@/lesson/lesson.fixture';
 import { bookLabel } from '@/lesson/select';
@@ -64,7 +65,7 @@ function credited({ move, line, lesson }: Awaited<ReturnType<typeof taughtIn>>) 
 it.each(COLORS)(
   "reads of %s's shared file all its lessons teach where several have moves",
   async (side) => {
-    const having = Map.groupBy(
+    const having = groupBy(
       shippedIds
         .map(readShippedLesson)
         .flatMap(({ id, side: taughtTo, positions }) =>
