@@ -1,4 +1,4 @@
-// Expo's transformer, except on the web. There a lesson (assets/lessons/*.lesson)
+// Expo's transformer, except on the web. There a lesson (assets/lessons/**/*.lesson)
 // becomes a JSON module, which Metro splits into a script of its own for its
 // `import()`; on Android, whose JavaScript is one bundle, it stays the asset
 // metro.config.js makes it, so the bundle doesn't grow with every lesson.

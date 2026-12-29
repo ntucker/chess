@@ -2,16 +2,17 @@ import { Badge, Pressable, Spinner, Surface, Text, useTheme } from '@reactive/si
 import { type ReactNode, useDeferredValue, useEffect, useEffectEvent } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
-import { percent, shareText } from '@/analysis/quality';
+import { percent } from '@/analysis/quality';
 import { ButtonWithControls } from '@/components/ButtonWithControls';
 import { Eyebrow } from '@/components/Eyebrow';
 import { FOLD_TOGGLE, FoldBranch, type Folding } from '@/components/FoldTree';
 import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
 import { useSpokenHint } from '@/components/SpokenHint';
-import { Tip } from '@/components/Tip';
+import { HeadingTip, Tip } from '@/components/Tip';
 import { useCloseKeys } from '@/components/useCloseKeys';
 import { type Color, colorName, shownMove } from '@/game/replay';
+import type { Doubt } from '@/lesson/doubt';
 import type { Branch } from '@/lesson/guideWalk';
 import type { Note, Uci } from '@/lesson/lesson';
 import type { MeterValues } from '@/lesson/opportunities';
@@ -26,16 +27,26 @@ import {
   guideRows,
 } from '@/lesson/opportunityGuide';
 import { sameOpportunity } from '@/lesson/peek';
+import { type CountedShare, playedOnce } from '@/lesson/share';
 import { mistakeTip } from '@/lesson/trapMarks';
 import type { GuideRowPreview } from '@/lesson/view';
 import { nextBoard, type RowFamily, trapChipName } from '@/opportunity/families';
 import type { SetupMeasureRun } from '@/opportunity/useFinder';
+import { estimateSource, type ReplySource } from '@/opportunity/walk';
 import type { Mark } from '@/progress/progress';
 import { type Density, FadingScroll, useKeepInView } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 
 import { ModelMark } from './IdeaCard';
 import { BEST_DEFENCE, MATE_MARK, Meters, spokenMeters } from './OpportunityMeters';
+import {
+  DOUBT_SIZE,
+  DOUBT_TIPS,
+  DoubtMark,
+  OnceMark,
+  playedText,
+  spokenPlayed,
+} from './PlayedCount';
 import { PointingArea } from './PointingArea';
 import { MarkSlot, SPOKEN_MARKS } from './ProgressMark';
 import { usePreviewPress } from './usePreviewPress';
@@ -50,6 +61,10 @@ interface Frame {
   readonly bookmark?: IconAction;
   /** Its measure on this device, while it runs or once it stopped short; none once its lines are whole. */
   readonly measure?: Pick<SetupMeasureRun, 'running' | 'retry'>;
+  /** The person whose replies it lists, where they have games; none where it was measured against players at a level. */
+  readonly person?: string;
+  /** Where a saved or found one's shares come from; none for a lesson's own, whose counts they are. */
+  readonly source?: ReplySource;
 }
 
 /** The whole guide, in Explore. */
@@ -60,6 +75,8 @@ interface Whole {
   readonly marks: ReadonlyMap<string, Mark>;
   /** The opportunity's meters, as its row in the list reads them. */
   readonly meters: MeterValues;
+  /** What those rest on, where it is a single game of the person's. */
+  readonly doubt?: Doubt;
   /** Where the board is in it (`guidePlace`): the rows being played are marked, those it played through open. */
   readonly place: GuidePlace;
   /**
@@ -115,15 +132,16 @@ export function OpportunityGuide(props: Props) {
   const { guide, onBack, bookmark, measure, density } = props;
   // Escape, and Android's Back, close it as they would a dialog.
   useCloseKeys(onBack);
-  const { name, idea, meters } =
-    props.shown === 'all' ? { ...props.guide, meters: props.meters } : {};
+  const { name, idea, meters, doubt } =
+    props.shown === 'all' ? { ...props.guide, meters: props.meters, doubt: props.doubt } : {};
   return (
     <View style={[styles.guide, density === 'comfortable' && styles.fill]}>
       <View style={styles.head}>
         <IconActions actions={[{ icon: 'arrow-back', tip: 'Close the guide', onPress: onBack }]} />
         <GuideTitle
           guide={{ name, entering: guide.entering }}
-          spoken={meters && spokenMeters(meters)}
+          spoken={meters && [...spokenMeters(meters), ...(doubt ? [DOUBT_TIPS[doubt]] : [])]}
+          mark={doubt && <DoubtMark tip={DOUBT_TIPS[doubt]} />}
         />
         {meters ? <Meters {...meters} meter={styles.meter} /> : null}
         {measure?.running ? (
@@ -168,10 +186,25 @@ function RowsCard({
 }
 
 /** Heads the opponent's replies, saying so where the set-up traps none of them. */
-function RepliesHead({ opponent, noTrap }: { readonly opponent: Color; readonly noTrap: boolean }) {
+function RepliesHead({
+  opponent,
+  person,
+  source,
+  noTrap,
+}: Pick<Props, 'opponent' | 'person' | 'source'> & { readonly noTrap: boolean }) {
+  // A lesson counts its players; the finder asks Maia wherever the person's games run out.
+  const others = source
+    ? `Maia ${estimateSource(source).rating}'s guess`
+    : "of other players' games, or Maia's guess where few of those get here";
   return (
     <>
-      <Section label={`${colorName(opponent)}'s replies`} />
+      <Section
+        label={`${person ?? colorName(opponent)}'s replies`}
+        tip={
+          person &&
+          `A count like 8/9 is of ${person}'s own games. Where ${person} has no game, a percentage is ${others}.`
+        }
+      />
       {noTrap ? (
         <Text role="bodySm" tone="secondary" style={styles.noTrap}>
           No trap found on a closer look.
@@ -186,12 +219,15 @@ function PracticeReplies({
   replies,
   noTrap,
   opponent,
+  person,
+  source,
   density,
-}: Pick<Branches, 'replies' | 'noTrap'> & Pick<Props, 'opponent' | 'density'>) {
+}: Pick<Branches, 'replies' | 'noTrap'> &
+  Pick<Props, 'opponent' | 'person' | 'source' | 'density'>) {
   const markSlot = replies.some(({ mark }) => mark);
   return (
     <RowsCard density={density}>
-      <RepliesHead opponent={opponent} noTrap={noTrap} />
+      <RepliesHead opponent={opponent} person={person} source={source} noTrap={noTrap} />
       {replies.map((reply) => (
         <BranchRow key={reply.id} reply={reply} markSlot={markSlot} />
       ))}
@@ -213,6 +249,8 @@ function PracticeReplies({
 function GuideTree({
   guide,
   opponent,
+  person,
+  source,
   place,
   marks,
   familyOf,
@@ -221,7 +259,7 @@ function GuideTree({
   onPreview,
   onPreviewEnd,
   density,
-}: Whole & Pick<Props, 'opponent' | 'density'>) {
+}: Whole & Pick<Props, 'opponent' | 'person' | 'source' | 'density'>) {
   // Whether the rows show their family chips: a render after the tree mounts, so it draws before
   // its families are worked out, which takes a big lesson a moment (`rowFamily`).
   // This hook stays above the values the rows are made of: the React Compiler can't keep a value
@@ -261,7 +299,7 @@ function GuideTree({
       <RowsCard density={density}>
         <Section label="Get there" />
         <RouteRow guide={guide} here={place.route} onJump={onJump} previewing={previewing} />
-        <RepliesHead opponent={opponent} noTrap={!guide.cause} />
+        <RepliesHead opponent={opponent} person={person} source={source} noTrap={!guide.cause} />
         {/* Under the section's heading, as the opening list's variations are under its
         opening: depth 1, so the lines under each reply hang from its chevron. */}
         {guide.replies.map((reply) => (
@@ -285,10 +323,10 @@ function SetupIdea({ note }: { readonly note: Note }) {
 }
 
 const MEASURING_TIP =
-  'Searching on this device: the first replies show within seconds, and deeper lines fill in as Stockfish looks at them.';
+  "Searching on this device: the first replies show within seconds, or once a player's games are loaded, and deeper lines fill in as Stockfish looks at them.";
 
 /** A walk that stopped short: some answer failed, which a retry asks again. */
-export const STOPPED_SHORT = 'The search stopped short: an engine or lichess failed.';
+export const STOPPED_SHORT = 'The search stopped short: an engine, lichess or chess.com failed.';
 
 const RETRY_TIP = `${STOPPED_SHORT} Try again`;
 
@@ -313,28 +351,36 @@ interface Previewing {
 /**
  * An opportunity's title, as one header: "Opportunity" over its name (its
  * set-up's name in words, else its entering move in notation). It
- * takes the room its row leaves; `spoken` follows the name for a screen reader.
+ * takes the room its row leaves; `spoken` follows the name for a screen
+ * reader, and `mark` ends its first line, so the name keeps the whole width.
  */
 export function GuideTitle({
   guide,
   spoken = [],
+  mark,
 }: {
   readonly guide: Pick<Guide, 'name' | 'entering'>;
   readonly spoken?: readonly string[];
+  readonly mark?: ReactNode;
 }) {
   const name = guideName(guide);
   return (
-    <View
-      style={styles.title}
-      accessible
-      accessibilityRole="header"
-      accessibilityLabel={['Opportunity', name, ...spoken].join(', ')}
-    >
-      <Eyebrow numberOfLines={1}>Opportunity</Eyebrow>
-      {/* A name of a few words wraps rather than cut off beside the meters. */}
-      <Text role="headingSm" numberOfLines={2}>
-        {guide.name ?? <Notation>{name}</Notation>}
-      </Text>
+    <View style={styles.title}>
+      <View
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel={['Opportunity', name, ...spoken].join(', ')}
+      >
+        <Eyebrow numberOfLines={1} style={mark ? styles.marked : undefined}>
+          Opportunity
+        </Eyebrow>
+        {/* A name of a few words wraps rather than cut off beside the meters. */}
+        <Text role="headingSm" numberOfLines={2}>
+          {guide.name ?? <Notation>{name}</Notation>}
+        </Text>
+      </View>
+      {/* Beside the header, not in it, which screen readers take as one. */}
+      {mark ? <View style={styles.titleMark}>{mark}</View> : null}
     </View>
   );
 }
@@ -370,10 +416,11 @@ function guideFolding(
 }
 
 /** A small heading inside the tree's card. */
-function Section({ label }: { readonly label: string }) {
+function Section({ label, tip }: { readonly label: string; readonly tip?: string }) {
+  const heading = <Eyebrow>{label}</Eyebrow>;
   return (
     <View style={styles.section}>
-      <Eyebrow>{label}</Eyebrow>
+      {tip ? <HeadingTip tip={tip}>{heading}</HeadingTip> : heading}
     </View>
   );
 }
@@ -397,9 +444,14 @@ function RouteRow({
         mark={{ icon: 'return-down-forward', tip: 'Get there', tone: 'secondary' }}
         theirs={before}
         ours={entering}
-        share={before?.share}
+        played={before}
         here={here}
-        label={['Get there', before && movePhrase(before), movePhrase(entering)]}
+        label={[
+          'Get there',
+          before && movePhrase(before),
+          before && playedPhrase(before),
+          movePhrase(entering),
+        ]}
         onPress={() => onJump([])}
         previewing={previewing}
       />
@@ -413,7 +465,7 @@ function RouteRow({
  * reads as any other move.
  */
 function BranchRow({
-  reply: { move, share, mark },
+  reply: { move, mark, ...played },
   markSlot,
 }: {
   readonly reply: Branch;
@@ -423,7 +475,7 @@ function BranchRow({
     <View
       style={styles.routeRow}
       accessible
-      accessibilityLabel={rowLabel([movePhrase(move)], { share, progress: mark })}
+      accessibilityLabel={rowLabel([movePhrase(move), playedPhrase(played)], { progress: mark })}
     >
       <View style={styles.gutter} />
       <View style={styles.row}>
@@ -431,7 +483,7 @@ function BranchRow({
         <Text role="bodySm" numberOfLines={1} style={styles.moves} aria-hidden>
           <Notation>{movePhrase(move)}</Notation>
         </Text>
-        <RowEnd share={share} progress={mark} markSlot={markSlot} />
+        <RowEnd played={played} progress={mark} markSlot={markSlot} />
       </View>
     </View>
   );
@@ -457,7 +509,7 @@ function ReplyRow({
   readonly stepping?: Stepping;
   readonly compact: boolean;
 }) {
-  const { move, answer, share, cost, best, end } = reply;
+  const { move, answer, cost, best, end } = reply;
   const mistake = cost !== undefined;
   return (
     <GuideRow
@@ -471,7 +523,7 @@ function ReplyRow({
       theirs={move}
       mistake={mistake}
       ours={answer}
-      share={share}
+      played={reply}
       best={best}
       cost={end === 'mate' ? undefined : cost}
       mates={end === 'mate'}
@@ -481,6 +533,7 @@ function ReplyRow({
       compact={compact}
       label={[
         movePhrase(move),
+        playedPhrase(reply),
         mistake && 'a mistake',
         best && 'the best defence',
         answer && `answered ${movePhrase(answer)}`,
@@ -513,7 +566,7 @@ function GuideRow({
   theirs,
   mistake,
   ours,
-  share,
+  played,
   best,
   cost,
   mates,
@@ -531,7 +584,8 @@ function GuideRow({
   readonly theirs?: GuideMove;
   readonly mistake?: boolean;
   readonly ours?: GuideMove;
-  readonly share?: number;
+  /** How often the opponent's move is played. */
+  readonly played?: CountedShare;
   readonly best?: boolean;
   readonly cost?: number;
   readonly mates?: boolean;
@@ -576,7 +630,6 @@ function GuideRow({
     <ButtonWithControls
       ref={row}
       accessibilityLabel={rowLabel(label, {
-        share,
         cost,
         progress,
         here,
@@ -611,7 +664,7 @@ function GuideRow({
         </Text>
         {stepping ? <FamilyChip {...stepping} /> : null}
       </View>
-      <RowEnd share={share} progress={progress} markSlot={markSlot}>
+      <RowEnd played={played} progress={progress} markSlot={markSlot}>
         {best ? <Chip tone="accent">best</Chip> : null}
         {cost === undefined ? null : <Chip tone="danger">{`−${Math.round(cost * 100)}`}</Chip>}
         {mates ? (
@@ -661,20 +714,24 @@ function FamilyChip({ family: { key, boards }, shown, onStep }: Stepping) {
 
 const sameTrap = (boards: number) => `Same trap on ${boards} boards`;
 
-/** A row's label: `parts`, then its share of games, the mistake's cost, its progress mark and whether the board is there. */
+/** How often the opponent plays a row's move, right after it in the row's label. */
+function playedPhrase(played: CountedShare) {
+  const text = spokenPlayed(played);
+  return text && `played in ${text}`;
+}
+
+/** A row's label: `parts`, then the mistake's cost, its progress mark and whether the board is there. */
 function rowLabel(
   parts: readonly (string | false | undefined)[],
   {
-    share,
     cost,
     progress,
     here,
     boards,
-  }: { share?: number; cost?: number; progress?: Mark; here?: boolean; boards?: number },
+  }: { cost?: number; progress?: Mark; here?: boolean; boards?: number },
 ) {
   return [
     ...parts,
-    share !== undefined && `${shareText(share)} of games`,
     cost !== undefined && `gives away ${percent(cost)}`,
     boards !== undefined && sameTrap(boards),
     progress && SPOKEN_MARKS[progress],
@@ -686,21 +743,23 @@ function rowLabel(
 
 /** A row's right end: the opponent move's share, any chips, then its progress mark's slot. */
 function RowEnd({
-  share,
+  played,
   progress,
   markSlot,
   children,
 }: {
-  readonly share?: number;
+  readonly played?: CountedShare;
   readonly progress?: Mark;
   readonly markSlot: boolean;
   readonly children?: ReactNode;
 }) {
+  const text = played && playedText(played);
   return (
     <View style={styles.end} aria-hidden>
-      {share === undefined ? null : (
+      <OnceMark played={played} />
+      {text === undefined ? null : (
         <Text role="caption" tone="secondary" style={styles.share}>
-          {shareText(share)}
+          {text}
         </Text>
       )}
       {children}
@@ -790,7 +849,7 @@ export function GuideCaption({
         <>
           {compact ? null : 'after '}
           <Notation>{movePhrase(before)}</Notation>
-          {before.share === undefined ? null : ` ${shareText(before.share)}`}
+          {before.share === undefined ? null : ` ${playedText(before)}`}
           {compact ? ' ' : ': '}
         </>
       ) : null}
@@ -801,7 +860,7 @@ export function GuideCaption({
           <MovePair
             theirs={cause.reply.move}
             mistake
-            between={cause.reply.share === undefined ? ' ' : ` ${shareText(cause.reply.share)} `}
+            between={cause.reply.share === undefined ? ' ' : ` ${playedText(cause.reply)} `}
             ours={cause.reply.answer}
           />
           {cause.mates ? (
@@ -814,9 +873,14 @@ export function GuideCaption({
   );
 }
 
-/** The likeliest mistake of `guide`'s set-up, said aloud. */
-export const spokenCause = ({ cause }: GuideOutline) =>
-  cause && `likeliest mistake ${movePhrase(cause.reply.move)}`;
+/** What a screen reader is told of `GuideCaption`: the likeliest mistake, after the move before the set-up where they played that once. */
+export const spokenCause = ({ before, cause }: GuideOutline) =>
+  [
+    before && playedOnce(before) && `after ${movePhrase(before)}, ${playedPhrase(before)}`,
+    cause && `likeliest mistake ${movePhrase(cause.reply.move)}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
 const ROW_PAD = 7;
 
@@ -827,6 +891,14 @@ const styles = StyleSheet.create({
   guide: { gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38 },
   title: { flex: 1, minWidth: 0 },
+  marked: { paddingRight: DOUBT_SIZE + 4 },
+  titleMark: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    height: lineHeightOf('caption'),
+    justifyContent: 'center',
+  },
   idea: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
   ideaText: { flex: 1, minWidth: 0 },
   meter: { width: 44, gap: 3 },

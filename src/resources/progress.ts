@@ -53,8 +53,8 @@ const everyLesson = (progress: SavedProgress) =>
 /**
  * The learner's progress in every lesson, by lesson id, read from the
  * device: one read serves the lesson played and the start position, whose
- * rows each show their own opening's. It changes only by `addMark`, or by
- * another tab saving (`ProgressSync`).
+ * rows show those of every opening they lead to. It changes only by `addMark`,
+ * or by another tab saving (`ProgressSync`).
  *
  * ```ts
  * const { seen, passed } = useSuspense(getProgress)['caro-kann'];

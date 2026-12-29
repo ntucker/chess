@@ -2,7 +2,11 @@ import { expect, it, jest } from '@jest/globals';
 
 import { lineKeys } from '@/lesson/select';
 
+import { game } from '@/profile/profile.fixture';
+import { newProfile } from '@/profile/profile';
+
 import { ExplorerCounts } from './explorer';
+import { Profile } from './profiles';
 import { storedReplies } from './replies';
 import { newController } from './testing';
 
@@ -30,4 +34,21 @@ it("works out a position's replies once until its counts change", async () => {
 
   await store(1400, 100);
   expect(read()).toMatchObject({ shares: { e2e4: 0.5, d2d4: 0.5 } });
+});
+
+it("reads a person's own games, one of them enough, and leaves the rest to the estimate", async () => {
+  const ctrl = newController();
+  const ned = { site: 'lichess', name: 'Ned' } as const;
+  const read = (line: string[]) =>
+    storedReplies(
+      ctrl,
+      { from: 'person', ...ned, rating: 1500 },
+      { line, key: lineKeys(line).at(-1)! },
+      ctrl.getState(),
+    );
+
+  expect(read([])).toBeUndefined();
+  await ctrl.set(Profile, ned, { ...newProfile(ned), games: [game('white', 'e4', 'e5')] });
+  expect(read([])).toEqual({ shares: { e2e4: 1 }, ofGames: 1, thin: false });
+  expect(read(['d2d4', 'd7d5'])).toMatchObject({ shares: {}, thin: true });
 });

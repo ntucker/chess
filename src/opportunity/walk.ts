@@ -15,12 +15,17 @@ import {
   positionKey,
   recordedMove,
 } from '@/game/replay';
+import { groupBy } from '@/group';
+import { circlesFrom } from '@/lesson/circles';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { LikeliestFirst } from '@/lesson/likeliestFirst';
 import { reachable } from '@/lesson/reachable';
-import { moveShare, thinBy } from '@/lesson/share';
+import { moveShare, playedOnce, thinBy } from '@/lesson/share';
 import { maiaForBand, type MaiaRating } from '@/maia/ratings';
+import { gamesIn, type PlayedMove } from '@/profile/moves';
+import type { ProfileId } from '@/profile/profile';
 
+import { flowsInto } from './flows';
 import type { Limits } from './limits';
 
 /** Games per move in one position, in the band the host answers for; a move missing was not played. */
@@ -35,6 +40,11 @@ export interface Replies {
   readonly shares: Readonly<Record<Uci, number>>;
   /** The games that reach the position, where the source counts them (lichess); a move's share of them is the games that play it. */
   readonly games?: number;
+  /**
+   * How many games `shares` are of, where they are one person's (`CountedShare`).
+   * Not `games`, whose few would say the positions after it are thin.
+   */
+  readonly ofGames?: number;
   /** `shares` are the estimate standing in for counts of too few games (`repliesAt`), not the run's source's. */
   readonly estimated?: true;
 }
@@ -55,14 +65,19 @@ export interface Spot {
   readonly key: PositionKey;
 }
 
-/**
- * Where a run's replies come from, for the whole run (a score never mixes
- * sources): lichess's games in a rating band (`RATING_BANDS`), or Maia's
- * estimate at a rating.
- */
-export type ReplySource =
+/** Many players' replies: lichess's games in a rating band (`RATING_BANDS`), or Maia's estimate at a rating. */
+export type LevelSource =
   | { readonly from: 'lichess'; readonly band: number }
   | { readonly from: 'maia'; readonly rating: MaiaRating };
+
+/** One person's own games, and Maia's estimate at `rating`, their level, where they have none. */
+interface PersonSource extends ProfileId {
+  readonly from: 'person';
+  readonly rating: MaiaRating;
+}
+
+/** Where a run's replies come from, for the whole run: a score never mixes sources. */
+export type ReplySource = LevelSource | PersonSource;
 
 /** A position's replies asked for live, for a list to show (`rowShares`), and where they come from. */
 export interface LiveShares extends Pick<Replies, 'shares'> {
@@ -72,10 +87,16 @@ export interface LiveShares extends Pick<Replies, 'shares'> {
 /**
  * The source that estimates `source`'s replies where too few games reach a
  * position (`Answers.estimate`): for lichess's counts, Maia's network for the
- * band (`maiaForBand`); for Maia, itself, which is never thin, so never asked.
+ * band (`maiaForBand`); for a person, Maia at their level; for Maia, itself,
+ * which is never thin, so never asked.
  */
-export const estimateSource = (source: ReplySource): ReplySource =>
-  source.from === 'lichess' ? { from: 'maia', rating: maiaForBand(source.band) } : source;
+export const estimateSource = (source: ReplySource): Extract<LevelSource, { from: 'maia' }> =>
+  source.from === 'maia'
+    ? source
+    : {
+        from: 'maia',
+        rating: source.from === 'lichess' ? maiaForBand(source.band) : source.rating,
+      };
 
 /** What the host knows so far. Each lookup is undefined until the host has the answer. */
 export interface Answers {
@@ -267,6 +288,8 @@ export interface Move {
   readonly guided: boolean;
   /** The punishing side's move: chosen, not a share of games, so its position takes its most reached move, not their sum. */
   readonly chosen: boolean;
+  /** `share` is of one person's games (`Replies.ofGames`), and they played it in one of them, so they may not repeat it (`playedOnce`). */
+  readonly once?: boolean;
 }
 
 /** A reply of the erring side's that the walk can follow (`Walk.replies`): its share of the games, and its node. */
@@ -276,6 +299,8 @@ export interface Reply {
   readonly next: Node;
   /** The games that play it: its share of the games the position's count holds. */
   readonly games?: number;
+  /** A person played it once (`Move.once`). */
+  readonly once?: boolean;
 }
 
 /**
@@ -403,15 +428,16 @@ export class Walk implements Iterable<Node> {
       .flatMap(([uci, share]) => {
         const next = legalChild(node, uci, node.reach * share);
         const games = played.games && played.games * share;
-        return resultAt(next) ? [] : [{ uci, share, next, games }];
+        const once = playedOnce({ share, ofGames: played.ofGames });
+        return resultAt(next) ? [] : [{ uci, share, next, games, once }];
       });
   }
 
   /** Takes the erring side's `reply` at `node`, and walks on from it unless it `ends` the line (a find). */
   follow(node: Node, reply: Reply, ends = false) {
-    const { next, share, games } = reply;
+    const { next, share, games, once } = reply;
     const walkOn = !ends && next.reach >= this.context.limits.reachFloor;
-    this.take(node, next, { share, guided: true, chosen: false }, games, walkOn);
+    this.take(node, next, { share, once, guided: true, chosen: false }, games, walkOn);
   }
 
   /**
@@ -423,7 +449,7 @@ export class Walk implements Iterable<Node> {
   private take(
     node: Node,
     next: Node,
-    move: Pick<Move, 'share' | 'guided' | 'chosen'>,
+    move: Omit<Move, 'from' | 'to'>,
     games: number | undefined,
     walkOn: boolean,
   ) {
@@ -544,130 +570,184 @@ export const maiaReplies = (shares: Readonly<Record<Uci, number>>): SourceReplie
 });
 
 /**
+ * The moves a person `played` at a position as replies: thin where they have no
+ * game there, and only there, since one is enough to go by.
+ */
+export function personReplies(played: readonly PlayedMove[]): SourceReplies {
+  const total = gamesIn(played);
+  return {
+    shares: Object.fromEntries(played.map(({ uci, games }) => [uci, games / total])),
+    ofGames: total,
+    thin: !total,
+  };
+}
+
+/**
  * Each walked position's reach: the share of games that get there within
  * `plies` moves when the punishing side steers toward it. Every move order
  * counts: erring-side replies add up, weighted by share, so the games of two
  * move orders that meet (a transposition) add up, while the punishing side
  * plays whichever of its moves gets there most, so two book moves that meet
  * again count their games once. A game counts where it first gets there, so
- * the start stays 1 and each game counts once. With `onGuide`, only guided
- * moves count (`Move.guided`). Given several positions, the share of games
- * that get to any of them, steering toward any. Reach stays derived: nothing
- * stores it.
+ * the start stays 1 and each game counts once, going round no circle twice
+ * (`gamesFrom`). With `onGuide`, only guided moves count (`Move.guided`).
+ * Given several positions, the share of games that get to any of them,
+ * steering toward any. Reach stays derived: nothing stores it. `once` tells
+ * whether a reach rests on a single game of the person the moves count: every
+ * way there goes through a move they played once (`Move.once`).
  */
 export function reachOf(start: PositionKey, moves: readonly Move[], plies: number) {
-  // Each laid out by ply the first time it is asked for, since a lesson asks only on the guide.
-  let all: ReturnType<typeof reachOver> | undefined;
-  let guided: ReturnType<typeof reachOver> | undefined;
-  const over = (onGuide: boolean) =>
-    onGuide
-      ? (guided ??= reachOver(
-          start,
-          movesByPly(
-            start,
-            moves.filter((move) => move.guided),
-            plies,
-          ),
-        ))
-      : (all ??= reachOver(start, movesByPly(start, moves, plies)));
-  return (keys: Targets, onGuide: boolean) =>
-    over(onGuide)(typeof keys === 'string' ? [keys] : keys);
+  // Each laid out the first time it is asked for, since the set-up walk asks only for every move.
+  let all: ReturnType<typeof reachIn> | undefined;
+  let guided: ReturnType<typeof reachIn> | undefined;
+  const layOut = (played: readonly Move[]) => reachIn(gamesFrom(start, played, plies));
+  const inGames = (onGuide: boolean) =>
+    onGuide ? (guided ??= layOut(moves.filter((move) => move.guided))) : (all ??= layOut(moves));
+  return {
+    reach: (keys: Targets, onGuide: boolean) => inGames(onGuide)(keys).reach,
+    once: (keys: Targets, onGuide: boolean) => inGames(onGuide)(keys).once,
+  };
 }
 
 /** One position whose reach is asked for, or several, reached when any is. */
 export type Targets = PositionKey | readonly PositionKey[];
 
-/** A move a game from the start can play after `ply` moves. */
-interface PlyMove<M extends Move = Move> {
-  readonly move: M;
-  readonly ply: number;
-}
-
-/** The reach of each set of positions over `steps` (`movesByPly`), worked out the first time it is asked for. */
-function reachOver(start: PositionKey, steps: readonly PlyMove[]) {
-  const known = new Map<string, number>();
-  return (targets: readonly PositionKey[]) => {
+/**
+ * `reachOf` over all the moves of games already laid out: `places` are all of
+ * `gamesFrom`'s, in its order, so the first is the start. Gives the reach of
+ * `keys`, and whether it rests on one game, each worked out the first time it
+ * is asked for.
+ */
+export function reachIn(places: readonly Place[]) {
+  const start = places[0].at;
+  // Most walks count no person's games, so most look for no single one.
+  const counted = places.some(({ steps }) => steps.some(({ move }) => move.once));
+  const measure = (targets: ReadonlySet<PositionKey>) => {
+    // A game that reaches a target is counted there, so the start counts whole where it is one.
+    if (targets.has(start)) return { reach: 1, once: false };
+    const { chanceAt, worth } = steeredChances(places, ({ to }) => targets.has(to));
+    const into = counted
+      ? flowsInto(places[0], worth, ({ to }) => targets.has(to) || undefined).get(true)
+      : undefined;
+    return { reach: chanceAt(places[0]), once: !!into?.once.length };
+  };
+  const known = new Map<string, ReturnType<typeof measure>>();
+  return (keys: Targets) => {
+    const targets = typeof keys === 'string' ? [keys] : keys;
     const id = targets.join(' ');
-    let reach = known.get(id);
-    if (reach === undefined) {
-      reach = steeredReach(start, new Set(targets), steps);
-      known.set(id, reach);
-    }
-    return reach;
+    let reached = known.get(id);
+    if (!reached) known.set(id, (reached = measure(new Set(targets))));
+    return reached;
   };
 }
 
-/**
- * The share of games that reach one of `targets` from `start` when the
- * punishing side steers toward them (`steeredChances`): a game that reaches a
- * target is counted there, so the start counts whole where it is one.
- */
-const steeredReach = (
-  start: PositionKey,
-  targets: ReadonlySet<PositionKey>,
-  steps: readonly PlyMove[],
-) =>
-  targets.has(start) ? 1 : steeredChances(steps, ({ to }) => targets.has(to)).chanceAt(start, 0);
+/** What `steeredChances` works out. */
+export interface SteeredChances<M extends Move> {
+  readonly chanceAt: (place: Place<M>) => number;
+  readonly worth: (step: Step<M>) => number;
+}
 
 /**
- * How often games from a position, `ply` moves in, go on to play a move that
+ * How often games from each of `places` (`gamesFrom`) go on to play a move that
  * `counts` when the punishing side steers toward one, each game counted at
- * the first it plays: dynamic programming over `steps` (`movesByPly`), a
- * position's chance at each ply from its moves' chances one ply later, so
- * read from the last ply back, each chance is complete before a move into it
- * reads it. Each step is read once, so the work grows with the moves times
- * the plies each can be played at, not with the move orders. `chanceAt` gives
- * a position's chance after `ply` moves, `worth` that of a move played then,
- * its own share left out.
+ * the first it plays: dynamic programming, a place's chance from those its
+ * moves lead to, so read from the last place back, each chance is complete
+ * before a move into it reads it. Each move is read once per place it is
+ * played at, so the work grows with the places, not with the move orders.
+ * `worth` gives a step's chance once its move is played, the move's own share
+ * left out.
  */
 export function steeredChances<M extends Move>(
-  steps: readonly PlyMove<M>[],
+  places: readonly Place<M>[],
   counts: (move: M) => boolean,
-): {
-  chanceAt: (key: PositionKey, ply: number) => number;
-  worth: (move: M, ply: number) => number;
-} {
-  const byPly: Map<PositionKey, number>[] = [];
-  const chanceAt = (key: PositionKey, ply: number) => byPly[ply]?.get(key) ?? 0;
-  const worth = (move: M, ply: number) => (counts(move) ? 1 : chanceAt(move.to, ply + 1));
-  for (let i = steps.length - 1; i >= 0; i--) {
-    const { move, ply } = steps[i];
-    const through = worth(move, ply) * move.share;
-    if (!through) continue;
-    const chances = (byPly[ply] ??= new Map());
-    const before = chances.get(move.from) ?? 0;
-    chances.set(move.from, move.chosen ? Math.max(before, through) : before + through);
+): SteeredChances<M> {
+  const chances = new Map<Place<M>, number>();
+  const chanceAt = (place: Place<M>) => chances.get(place) ?? 0;
+  const worth = ({ move, to }: Step<M>) => (counts(move) ? 1 : chanceAt(to));
+  for (let i = places.length - 1; i >= 0; i--) {
+    let chance = 0;
+    for (const step of places[i].steps) {
+      const through = worth(step) * step.move.share;
+      chance = step.move.chosen ? Math.max(chance, through) : chance + through;
+    }
+    if (chance) chances.set(places[i], chance);
   }
   return { chanceAt, worth };
 }
 
 /**
- * The moves a game from `start` can play within `plies` moves, each with the
- * ply it is played at, ply by ply. A position reached at several plies has
- * its moves at each, so a move order that goes round a circle still counts
- * where it leads somewhere new.
+ * Where a game can be after some number of moves (`gamesFrom`), and the moves
+ * it goes on with. One position can be several places, so tell places apart by
+ * themselves, never by `at`.
  */
-export function movesByPly<M extends Move>(
+export interface Place<M extends Move = Move> {
+  readonly at: PositionKey;
+  readonly steps: readonly Step<M>[];
+}
+
+/** A move games play at a place, and the place it leads to. */
+export interface Step<M extends Move = Move> {
+  readonly move: M;
+  readonly to: Place<M>;
+}
+
+/**
+ * The places games from `start` can be within `plies` moves, the start's first
+ * and each before those its moves lead to. A position reached after several
+ * numbers of moves is a place at each, so a move order that goes round part
+ * of a circle still counts where it leads somewhere new. A move back to a
+ * position the game went through is left out, and the games that play it go
+ * nowhere: the opponent, who answered there already, would answer the same
+ * again, and the learner had the same moves to choose from, so another lap (a
+ * check repeated, say) is no new chance. The places grow with the ways round a
+ * circle, so this is for the small circles of openings: a lesson's have four
+ * to six positions.
+ */
+export function gamesFrom<M extends Move>(
   start: PositionKey,
   moves: readonly M[],
   plies: number,
-): PlyMove<M>[] {
-  const out = new Map<PositionKey, M[]>();
-  for (const move of moves) append(out, move.from, move);
-  const steps: PlyMove<M>[] = [];
-  let level = new Set([start]);
-  for (let ply = 0; ply < plies && level.size; ply++) {
-    const next = new Set<PositionKey>();
-    for (const key of level) {
-      for (const move of out.get(key) ?? []) {
-        steps.push({ move, ply });
-        next.add(move.to);
+): readonly Place<M>[] {
+  const played = groupBy(moves, ({ from }) => from);
+  const circles = circlesFrom(start, (key) => played.get(key)?.map(({ to }) => to) ?? []);
+  /**
+   * A place its moves are added to. `before` is the positions of its circle that
+   * games went through on the way: only those can come again, so games that
+   * differ in the rest of their way are at one place.
+   */
+  interface Open extends Place<M> {
+    readonly steps: Step<M>[];
+    readonly before: readonly PositionKey[];
+  }
+  /** `before` where games at a place go on to `to`. */
+  const beforeNext = ({ at, before }: Open, to: PositionKey) => {
+    const circle = circles.get(to);
+    return circle && circle === circles.get(at) ? [...before, at].sort() : NOWHERE;
+  };
+
+  const places: Open[] = [{ at: start, before: NOWHERE, steps: [] }];
+  let level = [...places];
+  for (let ply = 0; ply < plies && level.length; ply++) {
+    const next = new Map<string, Open>();
+    for (const place of level) {
+      for (const move of played.get(place.at) ?? []) {
+        if (place.before.includes(move.to)) continue;
+        const before = beforeNext(place, move.to);
+        const id = before.length ? [move.to, ...before].join('|') : move.to;
+        let to = next.get(id);
+        if (!to) {
+          to = { at: move.to, before, steps: [] };
+          next.set(id, to);
+          places.push(to);
+        }
+        place.steps.push({ move, to });
       }
     }
-    level = next;
+    level = [...next.values()];
   }
-  return steps;
+  return places;
 }
+const NOWHERE: readonly PositionKey[] = [];
 
 /** Adds `value` to `map`'s list at `key`, starting the list where there is none. */
 export function append<K, V>(map: Map<K, V[]>, key: K, value: V) {

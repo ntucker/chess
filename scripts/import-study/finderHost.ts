@@ -4,7 +4,7 @@
  * lichess and Stockfish for the missing ones. The opportunities report (./opportunities.ts)
  * and the importer's opportunities step (./finds.ts) both run the finder on it.
  *
- * The opponent's replies come from one source for a whole run (`ReplySource`):
+ * The opponent's replies come from one source for a whole run (`LevelSource`):
  * the lichess explorer (which needs a token, as ./index.ts says), with the
  * band's Maia network (`maiaForBand`) estimating where too few games reach a
  * position (`Answers.estimate`), or, for a run from a position, Maia at a
@@ -32,7 +32,7 @@ import {
   estimateSource,
   isRepliesRequest,
   maiaReplies,
-  type ReplySource,
+  type LevelSource,
   repliesFrom,
   type Replies,
   type SourceReplies,
@@ -125,7 +125,7 @@ export const bandHosts = (
  * lesson: no guide moves, so its punishing side plays Stockfish's best. Its
  * answers are shared by every such run, since each is keyed by its question.
  */
-export const positionHost = async (source: ReplySource, engines = 1): Promise<FinderHost> =>
+export const positionHost = async (source: LevelSource, engines = 1): Promise<FinderHost> =>
   (
     await hosts(
       [source],
@@ -165,7 +165,7 @@ export interface HostGroup {
  * (each single-threaded, so up to one per core).
  */
 async function hosts(
-  sources: readonly ReplySource[],
+  sources: readonly LevelSource[],
   explorer: HostExplorer,
   guideMoves: Answers['guideMoves'] | undefined,
   engines: number,
@@ -266,7 +266,7 @@ async function hosts(
  * one for every band, so it asks each question once, and Maia's from `maia`.
  */
 function replySource(
-  source: ReplySource,
+  source: LevelSource,
   explorer: Explorer,
   maia: MaiaThreads,
 ): (spot: Spot) => Promise<SourceReplies> {

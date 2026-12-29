@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
+import { NED } from '@/profile/profile.fixture';
 
 import { sourceShares } from '@/opportunity/saved';
 import type { LiveShares } from '@/opportunity/walk';
@@ -140,15 +141,32 @@ describe('a person’s games', () => {
       theirs,
     });
 
+  it("counts an opened guide's reply in the games of the person it was found against", () => {
+    const { rows } = rowShares({
+      candidates: [d5],
+      stepRows: [],
+      rare: [],
+      rareShown: false,
+      steps: new Map([['d7d5', { ...reply, share: 1, ofGames: 1, sharedBy: NED }]]),
+      shareTip: 'guide',
+      theirs: undefined,
+    });
+    expect(rows[0]).toMatchObject({
+      share: 1,
+      ofGames: 1,
+      shareTip: sourceShares(NED),
+    });
+  });
+
   it('counts every row in them, whoever else counts its move', () => {
     const { rows, headingTip } = listOf(
       { ...nf6, theirGames: 8, share: 8 / 9 },
       { ...d5, theirGames: 1, share: 1 / 9 },
     );
-    expect(rows.map(({ share, count }) => [share, count])).toEqual([
-      [8 / 9, { games: 8, of: 9 }],
-      [1 / 9, { games: 1, of: 9 }],
-      [0, { games: 0, of: 9 }],
+    expect(rows.map(({ share, ofGames }) => [share, ofGames])).toEqual([
+      [8 / 9, 9],
+      [1 / 9, 9],
+      [0, 9],
     ]);
     expect(headingTip).toBe('How often Ned played each move, in their 9 games from here.');
     expect(rows.map(({ shareTip }) => shareTip)).toEqual([headingTip, undefined, undefined]);

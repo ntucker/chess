@@ -53,11 +53,15 @@ import { estimatedSetup, playedGuides } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
-import { describePerson } from '@/components/opponent/words';
+import { describePerson, noneCounted } from '@/components/opponent/words';
+import { personLesson } from '@/profile/lesson';
+import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
+import type { ProfileGames, ProfileId } from '@/profile/profile';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
 import { getLessons, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
+import { useProfile } from '@/resources/profiles';
 import { saveSetup, unsaveSetup, useSavedIn } from '@/resources/savedSetups';
 import {
   opportunityHref,
@@ -231,7 +235,11 @@ export function useLessonScreen({
   const guide = at + guides.length - loaded.length;
   const lesson = withPast(guides, guide, store[0].moves);
   const { ply: cameAt } = guides[guide];
-  const { auto, opponent } = useSettings();
+  const { auto, opponent, profile: whom } = useSettings();
+  // Whom the learner plays against: the opportunities' numbers count their games where they have some.
+  const person = useProfile(whom);
+  const counted = person ? personLesson(shipped, person.games) : shipped;
+  const players = bandPlayers(shipped, opponent);
   // The opponent's band in the file's own counts.
   const band = opponentBand(shipped, opponent);
   const screen = useReducer(screenReducer, initialScreen);
@@ -240,7 +248,7 @@ export function useLessonScreen({
   const { mode } = modeState;
   const listing = listsOpportunities(mode);
   const shownLine = useShownLine(store);
-  const finder = useLessonFinder({ id, shipped, opponent, shownLine, listing });
+  const finder = useLessonFinder({ id, shipped, opponent, whom, shownLine, listing });
   const savedSetups: SavedProps = {
     setups: saved,
     onUnsave: (key) => {
@@ -252,6 +260,7 @@ export function useLessonScreen({
   const openedSetup = useOpenedSetup({
     id,
     shipped,
+    counted,
     opened,
     onRename: renameOpportunity,
     saved,
@@ -260,7 +269,7 @@ export function useLessonScreen({
     found: finder.found,
   });
   const walk = openedSetup?.walk;
-  const stepSources = useStepSources(shipped, band, saved, finder.found);
+  const stepSources = useStepSources(counted, band, saved, finder.found);
   const {
     game,
     profile,
@@ -276,7 +285,6 @@ export function useLessonScreen({
     pointedNote,
     marks,
     progress,
-    walkProgress,
     rareShown,
     showRare,
     pointRow,
@@ -292,8 +300,6 @@ export function useLessonScreen({
     // `played` holds only while the board has all of an imported game: nobody plays on from its end.
     playedThrough: !!played,
     walk,
-    // A lesson's own guide has no source.
-    walkAnywhere: !!openedSetup?.source,
     opened: openedSetup?.guide,
     stepSources,
     through: guides,
@@ -302,7 +308,12 @@ export function useLessonScreen({
   const { acts, opportunity } = guidance;
   // The screen's last hook: what follows is worked out from these, and the
   // React Compiler memoizes none of what a hook call splits.
-  const cueFacts = useCueFacts(lesson, acts?.cue ?? opportunity, opponentBand(lesson, opponent));
+  const cueFacts = useCueFacts(
+    lesson,
+    acts?.cue ?? opportunity,
+    opponentBand(lesson, opponent),
+    person,
+  );
   // Not `game`, which changes every move, so the header's restart changes only with `runsGuide`.
   const { newGame } = game;
   const learner = lesson.side;
@@ -330,7 +341,7 @@ export function useLessonScreen({
   };
   // The guide the cue's card opens, where the list shows.
   const guideOfCue =
-    acts && listing ? cueGuide(shipped, acts.cue.before, band, openedSetup?.guide) : undefined;
+    acts && listing ? cueGuide(counted, acts.cue.before, band, openedSetup?.guide) : undefined;
   // The card is for notes, or for the notes of a candidate pointed at.
   // Only the guide's have any.
   const ideaCard =
@@ -383,6 +394,7 @@ export function useLessonScreen({
     learner,
     opponent,
     view,
+    person: person?.name,
     marks,
   });
   // A pick's wait shows on its row, so the headline and the list stay put; a
@@ -446,7 +458,7 @@ export function useLessonScreen({
       ? { title: pastGuide, detail: headline.detail }
       : null;
   const openedMarks =
-    walk && openedSetup ? guideMarks(walk, walkProgress, openedSetup.guide) : NO_MARKS;
+    walk && openedSetup ? guideMarks(walk, progress, openedSetup.guide) : NO_MARKS;
 
   return {
     title: `${lesson.title} · Opening Night`,
@@ -471,7 +483,7 @@ export function useLessonScreen({
           : {
               name: profile?.name ?? colorName(rival),
               detail: replier
-                ? describePerson(replier, rival, game.moves, opponent).lead
+                ? describePerson(replier, rival, shownLine, opponent).lead
                 : `The guide's moves, then ${described.lead.toLowerCase()}`,
             }),
         // A phone's bar has room for the strength alone: its control says how it plays.
@@ -542,11 +554,14 @@ export function useLessonScreen({
     // In Practice, only an open guide shows: its branches and their marks.
     opportunities: shown
       ? {
-          lesson: shipped,
+          lesson: counted,
+          shipped,
           band,
           line: shownLine,
           progress,
-          players: bandPlayers(shipped, opponent),
+          players,
+          person: person?.name,
+          unmet: person && noneCounted(person, counted, shownLine, players),
           // A history entry of its own, so Back returns to the game as left
           // (`useOpeningsGame`). A row's line replaces the game, an imported
           // one's players with it; a guide opens with the whole game where it is.
@@ -556,6 +571,8 @@ export function useLessonScreen({
             place && {
               bookmark: openedSetup.bookmark,
               measure: openedSetup.measure,
+              person: guidePerson(person?.name, openedSetup.source),
+              source: openedSetup.source,
               onBack: closeOpportunity,
               ...(shown === 'all'
                 ? {
@@ -563,8 +580,9 @@ export function useLessonScreen({
                     guide: openedSetup.guide,
                     marks: openedMarks,
                     meters: openedSetup.meters,
+                    doubt: openedSetup.doubt,
                     place,
-                    familyOf: (reply) => rowFamily(shipped, band, openedSetup.guide, reply),
+                    familyOf: (reply) => rowFamily(counted, band, openedSetup.guide, reply),
                     onJump: (path) => jumpTo(store, openedSetup.guide, path),
                     previewed: previewedGuideRow(guidance.preview),
                     onPreview: pointOpportunity,
@@ -633,9 +651,11 @@ function jumpTo([game, dispatch]: GameStore, guide: OpportunityGuide, path: read
 /**
  * The set-up estimate (`useSetupFinder`) for the opportunity list: run from the
  * position the board showed when the learner last asked, while `listing`.
- * The replies it reads are lichess's games in the opponent's band when the
- * learner signed in with lichess, else Maia's at the
- * opponent's rating; against an engine, the band at its estimate, or Maia's top network. Another
+ * The replies it reads are `whom`'s own games where a person is played
+ * against, with Maia's where they have none; with nobody chosen, lichess's
+ * games in the opponent's band when the learner signed in with lichess, else
+ * Maia's. Maia plays at the opponent's rating: against an engine, its top
+ * network, and lichess's band is the one at the engine's estimate. Another
  * lesson, or side before one is picked, starts with none; back where the
  * learner asked, the run goes on.
  */
@@ -643,6 +663,7 @@ function useLessonFinder({
   id,
   shipped,
   opponent,
+  whom,
   shownLine,
   listing,
 }: {
@@ -650,6 +671,8 @@ function useLessonFinder({
   /** The lesson picked, as shipped, or the openings of the learner's side before one is. */
   readonly shipped: Lesson;
   readonly opponent: Opponent;
+  /** The person played against, whose replies the run then reads. */
+  readonly whom: ProfileId | undefined;
   readonly shownLine: readonly Uci[];
   readonly listing: boolean;
 }): FinderProps {
@@ -659,11 +682,10 @@ function useLessonFinder({
   // Until the device answers, Maia's: a run starts only once the learner asks.
   const signedIn = !!useDLE(getLichessSignedIn).data;
   const source = useMemo((): ReplySource => {
-    if (!signedIn) {
-      return { from: 'maia', rating: isMaia(opponent) ? opponent : MAIA_RATINGS.at(-1)! };
-    }
-    return { from: 'lichess', band: explorerBand(opponent) };
-  }, [signedIn, opponent]);
+    const rating = isMaia(opponent) ? opponent : MAIA_RATINGS.at(-1)!;
+    if (whom) return { from: 'person', site: whom.site, name: whom.name, rating };
+    return signedIn ? { from: 'lichess', band: explorerBand(opponent) } : { from: 'maia', rating };
+  }, [signedIn, opponent, whom]);
   const ask = useMemo(() => from && { ...from, side: from.lesson.side, source }, [from, source]);
   // The run keeps its deeper searches by `ask`, so `ask` stays while the learner is elsewhere.
   const run = useSetupFinder(asked && listing ? ask : undefined);
@@ -682,18 +704,40 @@ function useLessonFinder({
 }
 
 /**
+ * Whose replies an opened guide lists: the person it was measured against,
+ * for one saved or found, whoever is played against now; `chosen`, the one
+ * played against, for a lesson's own, which `personLesson` counts by them.
+ */
+const guidePerson = (chosen: string | undefined, source: ReplySource | undefined) =>
+  !source ? chosen : source.from === 'person' ? source.name : undefined;
+
+/**
  * What a cue's headline names that stays while the board is at it: the
  * mistake and its punishing reply as the scoresheet writes them, and how
- * often the opponent's band plays the mistake.
+ * often the opponent's band plays the mistake, or the `person` played against did.
  */
-function useCueFacts(lesson: Lesson, cue: ReachedCue | undefined, band: number | undefined) {
+function useCueFacts(
+  lesson: Lesson,
+  cue: ReachedCue | undefined,
+  band: number | undefined,
+  person: ProfileGames | undefined,
+) {
   return useMemo(() => {
     if (!cue) return undefined;
     const [mistake, reply] = cue.line;
+    const theirs = person ? playedAt(person.games, cue.before) : [];
     return {
       mistake: sanAt(cue.before, mistake),
       reply: sanAt(cue.key, reply),
       share: candidates(lesson, cue.before, band).find(({ move }) => move.uci === mistake)?.share,
+      person:
+        person && theirs.length
+          ? {
+              name: person.name,
+              games: gamesOf(theirs, mistake),
+              of: gamesIn(theirs),
+            }
+          : undefined,
     };
-  }, [lesson, cue, band]);
+  }, [lesson, cue, band, person]);
 }

@@ -12,7 +12,7 @@ import type { PositionKey } from '@/lesson/lesson';
 /** Two facts about a position, earned independently, so neither overwrites the other. */
 export type Mark = 'seen' | 'passed';
 
-/** One lesson's progress: the `positionHash` of each position with that mark. */
+/** The progress of a lesson, or of several together (`marksOf`): the `positionHash` of each position with that mark. */
 export type MarkedPositions = Readonly<Record<Mark, readonly string[]>>;
 
 /** Every lesson's progress, by lesson id, as it is saved. */

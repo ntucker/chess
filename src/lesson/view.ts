@@ -15,7 +15,7 @@ import type { SquareName } from 'chessops/types';
 import type { Drag } from '@/board/pointer';
 import { dropMove, keyTurn, sanAt, shownMove } from '@/game/replay';
 import type { Opponent } from '@/opponent/opponent';
-import { playedAt } from '@/profile/moves';
+import { gamesIn, playedAt } from '@/profile/moves';
 import type { ProfileGames } from '@/profile/profile';
 
 import { type LinePlace, linePlace } from './cleanRun';
@@ -27,7 +27,6 @@ import { isDrawn, playedLastElsewhere } from './otherOrder';
 import {
   type Candidate,
   candidates,
-  gamesIn,
   guideMove,
   lineKeys,
   lineVariation,
@@ -167,14 +166,38 @@ export interface LessonView {
   readonly keys: readonly PositionKey[];
 }
 
-export function lessonView({
+export function lessonView({ profile, ...input }: LessonViewInput): LessonView {
+  const view = guideView(input);
+  return profile ? againstPerson(view, input, profile) : view;
+}
+
+/**
+ * `view`, the guide's, with the moves `profile` played on the board first
+ * among the candidates; `view` itself on the learner's turn, or where they
+ * have no game.
+ */
+export function againstPerson(
+  view: LessonView,
+  { lesson, opponent }: Pick<LessonViewInput, 'lesson' | 'opponent'>,
+  { name, games }: ProfileGames,
+): LessonView {
+  const played = view.learnerToMove ? [] : playedAt(games, view.key);
+  if (!played.length) return view;
+  return {
+    ...view,
+    candidates: candidates(lesson, view.key, opponentBand(lesson, opponent), played),
+    theirs: { name, games: gamesIn(played) },
+  };
+}
+
+/** The view of the guide alone. */
+function guideView({
   lesson,
   from = 0,
   line,
   ply,
   opponent,
-  profile,
-}: LessonViewInput): LessonView {
+}: Omit<LessonViewInput, 'profile'>): LessonView {
   const keys = lineKeys(line);
   const key = keys[ply];
   const guideMoves = line.map((uci, n) => guideMove(lesson, keys[n], uci));
@@ -186,7 +209,6 @@ export function lessonView({
   const notes = arrivalNotes(lesson, line, keys, guideMoves, ply);
   const playedFrom = ply === 0 ? [] : arrivalNotes(lesson, line, keys, guideMoves, ply - 1);
   const learnerToMove = keyTurn(key) === lesson.side;
-  const played = profile && !learnerToMove ? playedAt(profile.games, key) : [];
   return {
     key,
     ply,
@@ -195,8 +217,7 @@ export function lessonView({
     place: places[ply - since],
     lineEnd: lineEnd === -1 ? undefined : since + lineEnd,
     variation: lineVariation(lesson, guided),
-    candidates: candidates(lesson, key, opponentBand(lesson, opponent), played),
-    theirs: profile && played.length ? { name: profile.name, games: gamesIn(played) } : undefined,
+    candidates: candidates(lesson, key, opponentBand(lesson, opponent)),
     notes,
     playedFrom,
     card: practiceCard(lesson, key, notes, playedFrom),

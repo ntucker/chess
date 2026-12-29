@@ -191,6 +191,11 @@ export interface LessonPosition<I = Idea> {
    */
   readonly games?: readonly number[];
   /**
+   * The games here are one person's, the same in every band (`personLesson`). Never in a lesson's file.
+   * Copied wherever `games` is, or a few games read as too thin to count.
+   */
+  readonly byPerson?: true;
+  /**
    * White's expected score here (0 to 1) under best play, by Stockfish's full
    * search: what a set-up's payoff counts from, at the set-up, before its
    * entering move and at the board (`SetupScores` in
@@ -237,6 +242,8 @@ export interface SetupMeasure extends SetupEnds<readonly number[]> {
    * from here; a saved or found set-up's walk (`sourceWalk`) reads none.
    */
   readonly lines?: SetupNode;
+  /** One person's games count on its lines (`personLesson`), and in its `won`. Never in a lesson's file. */
+  readonly byPerson?: true;
   /**
    * What the opportunity guide calls the set-up, in a few plain words (at most
    * `MAX_SETUP_NAME_WORDS`), like "Pin that backfires". Written by the
@@ -269,6 +276,8 @@ export interface SetupNode {
   readonly moves: readonly SetupMove[];
   /** The games reaching this position (`LessonPosition.games`): on the erring side's turn only, always. */
   readonly games?: readonly number[];
+  /** The games here are one person's (`LessonPosition.byPerson`). */
+  readonly byPerson?: true;
   /**
    * The side to move has a forced mate (`mate`) or another concrete advantage
    * (`won`), which its move, where listed, takes. Only on the punishing
