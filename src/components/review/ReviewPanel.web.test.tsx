@@ -437,11 +437,15 @@ describe('ReviewPanel', () => {
     it("goes on in a lesson's game where its moves have picked one, and else where the opponent replies", () => {
       const view = review(1, []);
       const free = (moves: string) => ({ pathname: '/play', params: { moves, side: 'black' } });
-      const inSlav = { pathname: '/lesson/slav', params: { moves: 'd2d4 d7d5 c2c4' } };
+      const inLesson = (id: string, moves: string) => ({
+        pathname: `/lesson/${id}`,
+        params: { moves },
+      });
       for (const [lesson, sans, to] of [
         // The Slav and the anti-London share these.
         ['slav', ['d4', 'd5'], free('d2d4 d7d5')],
-        ['slav', ['d4', 'd5', 'c4'], inSlav],
+        ['slav', ['d4', 'd5', 'c4'], inLesson('slav', 'd2d4 d7d5 c2c4')],
+        ['slav', ['d4', 'd5', 'Bf4'], inLesson('anti-london', 'd2d4 d7d5 c1f4')],
         // A free game stays one.
         [undefined, ['d4', 'd5', 'c4'], free('d2d4 d7d5 c2c4')],
       ] as const) {
