@@ -37,7 +37,7 @@ type GuessMoves = (line: readonly string[]) => Promise<readonly Pick<Guess, 'uci
  * a position the game has been in while there is another (`freshReply`).
  *
  * ```ts
- * profileOpponent(profile, habitGuesses(ctrl, profile), gameOpponent(ctrl, opponent));
+ * profileOpponent(profile, habitGuesses(ctrl, profile.whole), gameOpponent(ctrl, opponent));
  * ```
  */
 export const profileOpponent = (
@@ -72,8 +72,10 @@ export const profileOpponent = (
 /**
  * Whether `profile`, playing `side`, has no game from the position they last
  * replied in, or reply in next, after `line`: a guess or the engine plays there.
+ * With no game at all, that is so before their first turn too.
  */
 export function pastTheirGames({ games }: PersonGames, side: Color, line: readonly string[]) {
+  if (!games.length) return true;
   const key = lineKeys(line).findLast((at) => keyTurn(at) === side);
   return key !== undefined && !playedAt(games, key).length;
 }

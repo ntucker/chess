@@ -46,6 +46,7 @@ describe('describePerson', () => {
 });
 
 const STAFFORD = readShippedLesson('stafford');
+const LONDON = readShippedLesson('london');
 
 describe('noneCounted', () => {
   const games = ['Be2', 'Bg5'].map((san) => game('white', ...BC5, san));
@@ -66,17 +67,18 @@ describe('noneCounted', () => {
     expect(atBlitz('e4', 'e5', 'Bc4')).toBe('Ned plays 2.Bc4 in none of their 2 blitz games.');
     expect(atBlitz('e4', 'e5', 'Nf3', 'd6')).toBe("None of Ned's blitz games gets here.");
     // Also with no game at the pace, but not before any loads.
-    const atRapid = (all: typeof games) =>
-      noneCounted(
-        playedPerson({ ...ned, games: all }, 'rapid'),
-        personLesson(STAFFORD, []),
-        [],
-        undefined,
-      );
-    expect([atRapid(games), atRapid([])]).toEqual([
-      "None of Ned's rapid games gets here.",
-      undefined,
-    ]);
+    // They move first in the one lesson, and the learner does in the other.
+    for (const shipped of [STAFFORD, LONDON]) {
+      const atRapid = (all: typeof games) =>
+        noneCounted(
+          playedPerson({ ...ned, games: all }, 'rapid'),
+          personLesson(shipped, []),
+          [],
+          undefined,
+        );
+      expect(atRapid(games)).toBe("None of Ned's rapid games gets here.");
+      expect(atRapid([])).toBeUndefined();
+    }
   });
 
   it('says nothing of a move they play that the lesson leaves out', () => {

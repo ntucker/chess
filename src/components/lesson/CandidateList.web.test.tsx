@@ -1056,7 +1056,7 @@ describe('CandidateList', () => {
     it("heads a person's reply with its count in their games", () => {
       const reply = { move: 'Be2', share: 2 / 3, ofGames: 3 };
       const after = odds(0.1, undefined, [A, B], [{ reply, options: [BC5, H5] }]);
-      expect(opened(after, { name: 'Ned', speed: 'rapid' })[0]).toContain(
+      expect(opened(after, { ...NED, speed: 'rapid' })[0]).toContain(
         'After Be2 (played in 2 of their 3 rapid games) If you play',
       );
     });

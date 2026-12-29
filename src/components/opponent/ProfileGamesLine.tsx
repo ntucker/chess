@@ -127,15 +127,19 @@ function AccountGames({
 }) {
   const { site, name, complete } = account;
   const games = gamesAt(account.games, speed);
+  const rating = profileRating(games);
   const { loading } = useProfileLoading(account);
   const known =
     complete && !games.length
       ? [`No ${speed ?? listed(PROFILE_SPEEDS, 'or')} games`]
-      : [profileRating(games), plural(games.length, 'game')];
+      : [rating, plural(games.length, 'game')];
   return (
     <View style={styles.account}>
       {marked ? <SiteMark site={site} /> : null}
-      <Tip tip={`${name} on ${site}. ${gamesTip(account, speed)}`} style={styles.count}>
+      <Tip
+        tip={`${name} on ${site}. ${gamesTip({ games, rating, complete, speed })}`}
+        style={styles.count}
+      >
         <Text role="label" tone="secondary" style={styles.known}>
           {known.filter(Boolean).join(' · ')}
         </Text>
@@ -168,16 +172,22 @@ function olderTip({ accounts, complete }: PersonProfile, older: number) {
     : `Their newest ${MOST_GAMES} games${accounts.length > 1 ? ' on a site' : ''} are here, the most the app keeps.`;
 }
 
-/** An account's games by side and by pace: "65 as White and 65 as Black: 100 blitz and 30 rapid." Of those at `speed` alone, by side. */
-function gamesTip({ games: all, complete }: ProfileGames, speed: Speed | undefined) {
-  const games = gamesAt(all, speed);
+/** An account's `games` by side and by pace: "65 as White and 65 as Black: 100 blitz and 30 rapid." By side alone where they are those at one `speed`. */
+function gamesTip({
+  games,
+  rating,
+  complete,
+  speed,
+}: Pick<ProfileGames, 'games' | 'complete'> & {
+  readonly rating: number | undefined;
+  readonly speed: Speed | undefined;
+}) {
   const noun = gameNoun({ speed });
   if (!games.length) {
     return complete && !speed
       ? `Only ${listed(PROFILE_SPEEDS)} games count.`
       : `No ${noun}s here${complete ? '' : ' yet'}.`;
   }
-  const rating = profileRating(games);
   const white = games.filter(({ side }) => side === 'white').length;
   const sides = `${white} as White and ${games.length - white} as Black`;
   const counts = speed ? `${sides}.` : `${sides}: ${listed(pacesOf(games))}.`;

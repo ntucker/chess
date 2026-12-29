@@ -30,12 +30,12 @@ jest.mock('expo-auth-session', () => ({
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** Ned's games, newest first: `count`, a second apart, alternately as White and Black, at 3+2 unless said. */
-const pgns = (count: number, pace = '180+2') =>
+/** Ned's games, newest first: `count`, a second apart, alternately as White and Black, rated 1437 at 3+2 unless said. */
+const pgns = (count: number, pace = '180+2', rating = 1437) =>
   Array.from({ length: count }, (_, n) => {
     const time = new Date((1700000000 - n) * 1000).toISOString();
     const [mine, other] = n % 2 ? ['Black', 'White'] : ['White', 'Black'];
-    return `[Event "Rated"]\n[${mine} "Ned"]\n[${other} "Anna"]\n[${mine}Elo "1437"]\n[UTCDate "${time.slice(0, 10).replaceAll('-', '.')}"]\n[UTCTime "${time.slice(11, 19)}"]\n[TimeControl "${pace}"]\n\n1. e4 e5 *\n\n`;
+    return `[Event "Rated"]\n[${mine} "Ned"]\n[${other} "Anna"]\n[${mine}Elo "${rating}"]\n[UTCDate "${time.slice(0, 10).replaceAll('-', '.')}"]\n[UTCTime "${time.slice(11, 19)}"]\n[TimeControl "${pace}"]\n\n1. e4 e5 *\n\n`;
   });
 
 /** What fetching gives; jsdom has no Response of its own. */
@@ -162,7 +162,7 @@ describe('ProfileChoice', () => {
   });
 
   it('counts the games at one pace alone, until all count again', async () => {
-    const older = pgns(5, '600+0').slice(2);
+    const older = pgns(5, '600+0', 1520).slice(2);
     pages = [() => answered([...pgns(2), ...older].join(''))];
     await pickNed();
     expect(popover()!.textContent).toContain('1437 · 5 games');
@@ -173,8 +173,10 @@ describe('ProfileChoice', () => {
     await press('Rapid, 3 games');
     expect(named('Rapid, 3 games')).toBeUndefined();
     expect(settings().people[0].speed).toBe('rapid');
-    expect(popover()!.textContent).toContain('1437 · 3 games');
-    expect(popover()!.textContent).toContain('latest rapid game. 2 as White and 1 as Black.');
+    expect(popover()!.textContent).toContain('1520 · 3 games');
+    expect(popover()!.textContent).toContain(
+      'Rated 1520 in their latest rapid game. 2 as White and 1 as Black.',
+    );
     // Whoever else is played plays by all of theirs.
     await press('Anyone');
     expect(named(/^Time format/)).toBeUndefined();

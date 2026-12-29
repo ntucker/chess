@@ -5,7 +5,8 @@ import { createRoot, type Root } from 'test-renderer';
 import { haptic } from '@/components/haptics';
 import { gameReducer, startGame } from '@/game/game';
 import { readPositionKey, sanToUci } from '@/game/replay';
-import { type ProfileGames, profileKey } from '@/profile/profile';
+import { type PersonGames, type PlayedPerson, playedPerson } from '@/profile/person';
+import { profileKey } from '@/profile/profile';
 import { game, profileOf } from '@/profile/profile.fixture';
 import { LessonIndexContext } from '@/resources/lesson';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
@@ -33,14 +34,19 @@ jest.mock('@/resources/opponent', () => ({
   }),
 }));
 // The person who plays the opponent, once a test chooses one.
-let mockProfile: ProfileGames | undefined;
+let mockProfile: PlayedPerson | undefined;
 jest.mock('@/resources/profiles', () => ({ usePlayedPerson: () => mockProfile }));
 // What the person would likely play past their games, by the line, where a test says.
 const mockGuesses = new Map<string, string>();
+/** Whose games the guesses learned from last. */
+let mockLearnedFrom: PersonGames | undefined;
 jest.mock('@/resources/habits', () => ({
-  habitGuesses: () => async (line: readonly string[]) => {
-    const uci = mockGuesses.get(line.join(' '));
-    return uci ? [{ uci }] : [];
+  habitGuesses: (_ctrl: unknown, person: PersonGames) => {
+    mockLearnedFrom = person;
+    return async (line: readonly string[]) => {
+      const uci = mockGuesses.get(line.join(' '));
+      return uci ? [{ uci }] : [];
+    };
   },
 }));
 jest.mock('@/engine/demand', () => mockStandIns().demand);
@@ -137,9 +143,8 @@ describe('useLesson at a cue', () => {
 
   it('plays the payoff before the moves of the person chosen, who then plays on', async () => {
     // Ned answers 5...c6 with 6.a3, not the line's 6.Bc4, and 5...a6 with 6.h3.
-    mockProfile = profileOf(
-      game('white', ...CUE_SANS, 'c6', 'a3'),
-      game('white', ...CUE_SANS, 'a6', 'h3'),
+    mockProfile = playedPerson(
+      profileOf(game('white', ...CUE_SANS, 'c6', 'a3'), game('white', ...CUE_SANS, 'a6', 'h3')),
     );
     await atCue();
     await play('c6');
@@ -155,18 +160,21 @@ describe('useLesson at a cue', () => {
     expect(lesson().game.moves.at(-1)).toBe('h2h3');
   });
 
-  it('has the person chosen play the likeliest guess past their games', async () => {
-    mockProfile = profileOf(game('white', ...CUE_SANS, 'c6', 'a3'));
+  it('has the person chosen play the likeliest guess past their games, learned from all of them', async () => {
+    const rapid = { ...game('white', ...CUE_SANS, 'c6', 'a3'), speed: 'rapid' as const };
+    const ned = profileOf(rapid, game('white', ...CUE_SANS, 'a6', 'a3'));
+    mockProfile = playedPerson(ned, 'rapid');
     mockGuesses.set([...CUE, at('a6')].join(' '), 'h2h3');
     await atCue();
     await play('a6');
     await replyTime();
     expect(lesson().game.moves.at(-1)).toBe('h2h3');
-    expect(lesson().game.guessedBy).toBe(profileKey(mockProfile!));
+    expect(lesson().game.guessedBy).toBe(profileKey(ned));
+    expect(mockLearnedFrom).toBe(ned);
   });
 
   it('compares the person chosen with their level, also where the moves pick the opening', async () => {
-    mockProfile = profileOf(game('white', 'c4', 'e5'));
+    mockProfile = playedPerson(profileOf(game('white', 'c4', 'e5')));
     await atCue([]);
     expect(lesson().picking).toBe(true);
     expect(lesson().view.theirs).toMatchObject({ games: 1 });

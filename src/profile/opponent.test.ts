@@ -164,8 +164,20 @@ describe('profileOpponent', () => {
     expect(await run(ned)).toBe('c7c5');
     expect(await run(anna)).toBe('e7e5');
     expect(await run(ned)).toBe('c7c5');
-    // The same person at one pace starts over, from their most played move there.
-    expect(await run({ ...ned, speed: 'blitz' })).toBe('c7c5');
+  });
+
+  it('meets their moves in practice apart at each pace', async () => {
+    const pickFor = leastMet();
+    const e5 = game('black', 'e4', 'e5');
+    const c5 = game('black', 'e4', 'c5');
+    const all = profileOf(c5, c5, e5);
+    // The most played move first at each, though the other has met it.
+    for (const move of ['c7c5', 'e7e5']) {
+      for (const person of [all, { ...all, speed: 'blitz' as const }]) {
+        const opponent = profileOpponent(person, none, engine(), pickFor(person));
+        expect(await opponent.reply([...E4])).toBe(move);
+      }
+    }
   });
 });
 
@@ -183,5 +195,7 @@ describe('pastTheirGames', () => {
 
   it('is so everywhere with no game that counts', () => {
     expect(pastTheirGames(profileOf(), 'black', E4)).toBe(true);
+    // Before their first turn too.
+    expect(pastTheirGames(profileOf(), 'black', [])).toBe(true);
   });
 });
