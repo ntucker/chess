@@ -183,7 +183,7 @@ export interface LessonView {
 
 /**
  * `view`, the guide's, with the moves `profile` played on the board first
- * among the candidates, each beside how often players at their level play it
+ * among the candidates (a list then puts them `underHeadings`), each beside how often players at their level play it
  * (`level` or the guide's share: `atLevel`), or where they have no game, with
  * the moves they are likely to play first (`guessed`), or while those are
  * worked out, the guide's in its own order; `view` itself on the

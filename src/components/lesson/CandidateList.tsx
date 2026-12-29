@@ -1570,13 +1570,13 @@ export const COMPACT_INSET = 8;
  */
 export function comfortableFloor(list: Omit<Props, 'density'>, rows: number) {
   const shown = shownRows(list).slice(0, rows);
-  const heads = shown.filter((row, n) => startsGroup(shown[n - 1], row)).length;
+  const heads = shown.flatMap((row, n) => (startsGroup(shown[n - 1], row) ? [n] : []));
   return (
     36 +
     shown.length * 59 +
-    heads * (GUIDE_GAP + lineHeightOf('bodySm')) +
-    // The list's first head has no rule over it.
-    Math.max(heads - 1, 0) * DIVIDER_GAP +
+    heads.length * (GUIDE_GAP + lineHeightOf('bodySm')) +
+    // A head at the list's top has no rule over it.
+    heads.filter((n) => n > 0).length * DIVIDER_GAP +
     NARROW_PX.fade
   );
 }

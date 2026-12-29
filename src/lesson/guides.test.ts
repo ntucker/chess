@@ -4,6 +4,7 @@ import { describe, expect, it } from '@jest/globals';
 import INDEX_FILE from '@/assets/lessons/index.json';
 import { type Color, COLORS, keyPast } from '@/game/replay';
 
+import { game, profileOf } from '@/profile/profile.fixture';
 import type { MarkedPositions } from '@/progress/progress';
 
 import { candidateWords } from './candidateWords';
@@ -46,9 +47,9 @@ import {
 import { shownRows } from './guidance';
 import { mistakeLine } from './mistakes';
 import { isDrawn } from './otherOrder';
-import { type Candidate, candidatesAgainst, mainCandidate } from './select';
+import { type Candidate, mainCandidate } from './select';
 import { sharedGuides } from './shared';
-import { lessonView, type LessonView } from './view';
+import { againstPerson, lessonView, type LessonView } from './view';
 
 const line = uciLine(...MEETING_LINE);
 const note = { text: 'Both eye f7.' };
@@ -493,7 +494,7 @@ describe('the shipped guides', () => {
     const [rare, candidates] = [true, false].map((is) => rows.filter((row) => !!row.rare === is));
     const groups: [string | undefined, string[]][] = [];
     for (const row of shownRows({ candidates, stepRows: [], rare, rareShown: true, home })) {
-      if (groups.at(-1)?.[0] !== row.under) groups.push([row.under, []]);
+      if (!groups.length || groups.at(-1)![0] !== row.under) groups.push([row.under, []]);
       groups.at(-1)![1].push(row.san);
     }
     return groups;
@@ -517,17 +518,18 @@ describe('the shipped guides', () => {
     ]);
   });
 
-  /** The list after White's game of `sans` against a person who played each reply of `games` so often. */
+  /** The rows after White's game of `sans` against a person who played each reply of `games` so often, the newest first. */
   const against = (sans: readonly string[], games: Readonly<Record<string, number>>) => {
-    const { view } = played(...sans);
-    const theirs = Object.entries(games).map(([san, n]) => ({ uci: uci(...sans, san), games: n }));
-    return candidatesAgainst(1500, view.guides, view.key, { played: theirs });
+    const theirs = Object.entries(games).flatMap(([san, times]) =>
+      Array.from({ length: times }, () => game('black', ...sans, san)),
+    );
+    return againstPerson(played(...sans).view, 1500, profileOf(...theirs)).candidates;
   };
 
   it('leave the main reply to how often each is played, whichever leads the list', () => {
     const sans = ['e4', 'e5', 'Bc4', 'Nf6', 'Nf3'];
     expect(mainCandidate(played(...sans).view.candidates)?.san).toBe('Nc6');
-    // Of two they played as often, the first they count, though d6 is the page's guide's.
+    // Of two they played as often, the newer, though d6 is the page's guide's.
     for (const games of [
       { Nc6: 1, d6: 1 },
       { d6: 1, Nc6: 1 },
@@ -536,6 +538,18 @@ describe('the shipped guides', () => {
       expect(mainCandidate(rows)?.san).toBe(Object.keys(games)[0]);
       expect(listGroups(rows, "Bishop's System (Bowdler)")[0][1]).toEqual(['d6']);
     }
+  });
+
+  it("lead with a person's move that no guide has only where they play it more than the guides'", () => {
+    const sans = ['e4', 'e5', 'Bc4', 'Nc6', 'Nc3'];
+    const listed = (games: Readonly<Record<string, number>>) =>
+      listGroups(against(sans, games), "Bishop's System (Bowdler)");
+    const often = listed({ h6: 12, a6: 5, Nf6: 3, Bc5: 2 });
+    expect(often.map(([heading]) => heading)).toEqual([undefined, 'Shared', 'Vienna Gambit']);
+    expect(often[0][1]).toEqual(['h6', 'a6']);
+    const seldom = listed({ Nf6: 12, h6: 3 });
+    expect(seldom.map(([heading]) => heading)).toEqual(['Shared', 'Vienna Gambit', undefined]);
+    expect(seldom[2][1]).toEqual(['h6']);
   });
 
   it("keep the page's guide before the others where all its replies are rare", () => {

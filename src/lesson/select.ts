@@ -160,7 +160,7 @@ export function mainCandidate(candidates: readonly Candidate[]): Candidate | und
  *
  * Where several guides have moves, each move is one row, with the share `mergedRows` gives it and
  * the heading it goes under in the list (`underHeadings`). The learner's come by heading (`byGuide`);
- * the opponent's stay the most played first, as the main one (`mainCandidate`) and the reply
+ * the opponent's stay in the order said here, as the main one (`mainCandidate`) and the reply
  * played (`lessonOpponent`) go by it.
  *
  * Against a person, `theirs` are the moves they `played` at `key`, most played
@@ -320,13 +320,21 @@ const sharedRow = (
 /**
  * `rows` as a list shows them, each heading's (`Candidate.under`) together, in their own order:
  * those of several guides first (`SHARED`), then those of the guide titled `home`, the one the page
- * is on, then each other guide's, as the headings come. Rows under none, which no guide has, are last.
+ * is on, then each other guide's, as the headings come. Rows under none, which no guide has, are
+ * last, but for those that `rows` start with: a person plays these more than any the guides have.
+ * Example: they answer with 3...h6 in 12 games, which no guide has, and with the guides' 3...Nf6 in
+ * 3: 3...h6 leads the list, and is last with the counts the other way round.
  */
 export function underHeadings(rows: readonly Candidate[], home?: string): Candidate[] {
-  const groups = groupBy(rows, ({ under }) => under);
+  const start = rows.findIndex(({ under }) => under !== undefined);
+  if (start < 0) return [...rows];
+  const groups = groupBy(rows.slice(start), ({ under }) => under);
   const headings = new Set([SHARED, home, ...groups.keys()]);
   headings.delete(undefined);
-  return [...headings, undefined].flatMap((heading) => groups.get(heading) ?? []);
+  return [
+    ...rows.slice(0, start),
+    ...[...headings, undefined].flatMap((heading) => groups.get(heading) ?? []),
+  ];
 }
 
 /**
