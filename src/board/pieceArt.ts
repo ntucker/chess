@@ -3,7 +3,7 @@
 import type { Color, Role } from 'chessops/types';
 
 import CELTIC from '@/assets/pieces/celtic.json';
-import { pieceColors, pieceTones } from '@/theme/pieceColors';
+import { pieceColors, pieceOutlines, pieceTones } from '@/theme/pieceColors';
 
 /**
  * One piece of the set: Maurizio Monge's Celtic pieces (MIT,
@@ -21,7 +21,8 @@ interface PieceArt {
     readonly y2: number;
     readonly transform: string;
   };
-  /** Features drawn at full strength, such as the knight's eye. */
+  // Each path of these starts with an absolute move, so they can be joined into one.
+  /** Features drawn at full strength, such as the knight's eye; most pieces have none. */
   readonly lines: readonly string[];
   /** Fainter lines that model its form. */
   readonly shading: readonly string[];
@@ -58,12 +59,12 @@ export const pieceSvg = (role: Role, color: Color, options: PieceSvgOptions): st
  * The same for the `<defs>` of a drawing of a whole board, one unit to a
  * square: a `<use>` of `id` draws it in the top left square.
  */
-export function pieceTemplate(id: string, role: Role, color: Color, ink: string): string {
+export function pieceTemplate(id: string, role: Role, color: Color): string {
   const gradientId = `${id}-body`;
   const inSquare = `scale(${1 / SQUARE}) translate(${MARGIN} ${MARGIN})`;
   return (
     bodyGradient(role, color, gradientId) +
-    `<g id="${id}" transform="${inSquare}"${inInk(ink)}>${piecePaths(role, gradientId)}</g>`
+    `<g id="${id}" transform="${inSquare}"${inInk(pieceOutlines[color])}>${piecePaths(role, gradientId)}</g>`
   );
 }
 

@@ -1,16 +1,15 @@
 import { SquareSet } from 'chessops/squareSet';
-import type { Color, Piece, SquareName } from 'chessops/types';
+import type { Color, Piece, Square, SquareName } from 'chessops/types';
 import { makeSquare } from 'chessops/util';
 import { StyleSheet, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { type Arrow, squareOffset } from '@/board/drawing';
 import { pieceTemplate } from '@/board/pieceArt';
-import { opposite, readPositionKey } from '@/game/replay';
+import { readPositionKey } from '@/game/replay';
 import type { PositionKey } from '@/lesson/lesson';
 import { boardColors } from '@/theme/boardColors';
 import { toneColors } from '@/theme/drawingTones';
-import { pieceColors } from '@/theme/pieceColors';
 
 import { useSvgId } from './useSvgId';
 
@@ -47,20 +46,47 @@ export function MiniBoard({
   const id = useSvgId('board');
   const pos = position === undefined ? undefined : readPositionKey(position);
   if (position !== undefined && !pos) return null;
+  const xml = boardSvg({
+    id,
+    pieces: pos ? [...pos.board] : [],
+    orientation,
+    lit,
+    highlight,
+    arrows,
+  });
+  return (
+    <View
+      style={[styles.board, squareSize === undefined ? styles.full : { width: squareSize * 8 }]}
+    >
+      {/* Without `override`, `SvgXml` passes on all its props, and the web writes `xml` into the page as an attribute. */}
+      <SvgXml xml={xml} override={FULL_SIZE} />
+    </View>
+  );
+}
+
+const FULL_SIZE = { width: '100%', height: '100%' };
+
+interface Drawing extends Required<Pick<Props, 'orientation' | 'lit' | 'highlight' | 'arrows'>> {
+  /** Unique on the page: its shapes' ids begin with it. */
+  readonly id: string;
+  readonly pieces: readonly (readonly [Square, Piece])[];
+}
+
+/** The board as an SVG document. */
+function boardSvg({ id, pieces, orientation, lit, highlight, arrows }: Drawing): string {
   const at = (square: SquareName) => squareOffset(square, orientation);
-  const pieces = pos ? [...pos.board].map(([square, piece]) => ({ piece, square })) : [];
-  const kinds = new Map(pieces.map(({ piece }) => [kindId(id, piece), piece]));
-  const xml =
+  const kinds = new Map(pieces.map(([, piece]) => [kindId(id, piece), piece]));
+  return (
     // In squares: one unit is a square's width.
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8">` +
-    `<defs>${[...kinds].map(([kind, { role, color }]) => pieceTemplate(kind, role, color, pieceColors[opposite(color)])).join('')}</defs>` +
+    `<defs>${[...kinds].map(([kind, { role, color }]) => pieceTemplate(kind, role, color)).join('')}</defs>` +
     `<path d="${DARK}" fill="${boardColors.dark}"/>` +
     lit
       .map(at)
       .map(([x, y]) => `<path d="${squareAt(x, y)}" fill="${boardColors[highlight]}"/>`)
       .join('') +
     pieces
-      .map(({ piece, square }) => {
+      .map(([square, piece]) => {
         const [x, y] = at(makeSquare(square));
         // Moved by a group of its own, so that a turned board can turn the piece alone (`SAVED_SIDE_CSS`).
         return `<g transform="translate(${x} ${y})"><use href="#${kindId(id, piece)}"/></g>`;
@@ -72,18 +98,9 @@ export function MiniBoard({
           `<path d="${arrowPath(arrow, orientation)}" fill="${toneColors[arrow.tone]}" opacity="0.85"/>`,
       )
       .join('') +
-    `</svg>`;
-  return (
-    <View
-      style={[styles.board, squareSize === undefined ? styles.full : { width: squareSize * 8 }]}
-    >
-      {/* Its size as `override`, since the web would write any other prop, the whole drawing too, into the page. */}
-      <SvgXml xml={xml} override={FULL_SIZE} />
-    </View>
+    `</svg>`
   );
 }
-
-const FULL_SIZE = { width: '100%', height: '100%' };
 
 const squareAt = (x: number, y: number) => `M${x} ${y}h1v1h-1z`;
 
