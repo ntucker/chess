@@ -36,10 +36,10 @@ import {
 import { isPerson } from '@/settings/settings';
 import { useSettings } from '@/settings/SettingsProvider';
 import { useFontScale } from '@/theme/Narrow';
-import { TOUCH_TARGET } from '@/theme/touch';
+import { TOUCH_TARGET, touchOverlap } from '@/theme/touch';
 import { listed, plural } from '@/words';
 
-import { PersonAction } from './PersonAction';
+import { ACTION_ICON, ACTION_WIDTH, PersonAction } from './PersonAction';
 import { SpeedChoice } from './SpeedChoice';
 
 /**
@@ -94,7 +94,15 @@ export function ProfileGamesLine({
         <View
           style={[
             styles.actions,
-            { flexBasis: actions * ACTION_WIDTH, maxWidth: actions * TOUCH_TARGET },
+            {
+              flexBasis: actions * ACTION_WIDTH,
+              maxWidth: actions * TOUCH_TARGET,
+              // Half a button on and half an icon back, which ends the last icon where the line ends.
+              transform: [
+                { translateX: `${100 / (2 * actions)}%` },
+                { translateX: -ACTION_ICON / 2 },
+              ],
+            },
           ]}
         >
           {against && (
@@ -244,11 +252,11 @@ function gamesTip({
  * less, the buttons go under it. On most phones the panel has just this much beside them.
  */
 const ACCOUNT_WIDTH = 160;
-/** The least width of each button beside the accounts: a finger's target takes more where there is some. */
-const ACTION_WIDTH = 36;
+/** The line's least height. */
+const LINE = 36;
 
 const styles = StyleSheet.create({
-  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, minHeight: 36 },
+  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, minHeight: LINE },
   accounts: { flex: 1, minWidth: 0, gap: 6 },
   account: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   count: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
@@ -258,5 +266,6 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
     // Before the accounts do, whose own share of the room is 1.
     flexGrow: 1000,
+    marginVertical: touchOverlap(LINE),
   },
 });

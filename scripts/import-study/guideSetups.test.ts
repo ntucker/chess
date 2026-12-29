@@ -12,7 +12,13 @@ import { type Answers, type Request } from '@/opportunity/walk';
 
 import { at, blackLine, testLesson } from './fixture';
 import { fakeHost, setupStep } from './finderHost.fixture';
-import { boardScores, measureSources, NEGLIGIBLE_SHARE, negligibleSetups } from './guideSetups';
+import {
+  boardScores,
+  lowestRows,
+  measureSources,
+  NEGLIGIBLE_SHARE,
+  negligibleSetups,
+} from './guideSetups';
 import { setupSources } from './setupSources';
 
 const uciOf = (sans: string) => reached(sans).line.at(-1)!;
@@ -240,5 +246,32 @@ describe('negligibleSetups', () => {
     const scored = new Set(lessonOpportunities(berlin, 0, []).setups.map(({ key }) => key));
     expect([...negligible].filter((key) => scored.has(key) && !byLowest.has(key))).toEqual([]);
     expect([...byLowest].filter((key) => !negligible.has(key)).length).toBeGreaterThan(0);
+  });
+});
+
+describe('lowestRows', () => {
+  // Three set-ups paying 0.13, reached by `games` of 1,000: their sum's 1% is the floor.
+  const rows = (...games: number[]) =>
+    games.map((reached, i) => ({ key: `s${i}`, score: (reached / 1000) * 0.13, isSetup: true }));
+
+  it('leaves out the lowest rows under 1% together, and keeps the row that reaches it', () => {
+    expect(lowestRows(rows(991, 5, 4)).tail.sort()).toEqual(['s1', 's2']);
+    expect(lowestRows(rows(990, 5, 5)).tail).toHaveLength(1);
+    expect(lowestRows(rows(989, 6, 5)).tail).toEqual(['s2']);
+    expect(lowestRows(rows(990, 9, 1)).tail).toEqual(['s2']);
+  });
+
+  it('leaves out the later of two tied rows, as the list ranks it lower', () => {
+    expect(lowestRows(rows(990, 5, 5)).tail).toEqual(['s2']);
+  });
+
+  it('counts mistakes toward the total but never lists them', () => {
+    const setups = [
+      { key: 'big', score: 99, isSetup: true },
+      { key: 'small', score: 1, isSetup: true },
+    ];
+    expect(lowestRows(setups).tail).toEqual([]);
+    const mark = { key: 'mark', score: 2, isSetup: false };
+    expect(lowestRows([...setups, mark])).toEqual({ tail: ['small'], rest: ['big'] });
   });
 });

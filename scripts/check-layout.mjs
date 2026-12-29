@@ -15,9 +15,10 @@
  * it), the page as pre-rendered puts the board where the loaded lesson does,
  * the moves show two rows whole, a one-column panel is a program wide, and
  * the mode's labels aren't cut, and an idea's controls fit a two-column
- * panel's pane. Last, in a window too short for the opponent's popover, its
- * foot scrolls into view. Screenshots of each state land in the output
- * folder.
+ * panel's pane. Then, in a window too short for the opponent's popover, its
+ * foot scrolls into view. Last, at each width of a phone, no two controls of
+ * the settings sheet share room for a finger. Screenshots of each state land
+ * in the output folder.
  *
  *   yarn expo export --platform web
  *   yarn check:layout [export folder, default dist] [screenshot folder, default layout-check]
@@ -491,6 +492,65 @@ async function checkOpponent(browser, origin) {
     : [];
 }
 
+/** A phone's widths for the settings sheet, where its switches come to wrap. */
+const SHEET_WIDTHS = Array.from({ length: 24 }, (_, step) => 320 + 4 * step);
+/** What takes a finger in the settings sheet, but the credits' links: their boxes span lines of other text. */
+const TAPPED = [
+  'button',
+  '[role="button"]',
+  '[role="radio"]',
+  '[role="switch"]',
+  '[data-field-label]',
+  '[data-testid="toggle-hint"]',
+  'a[href$="/licenses"]',
+  'a[href="https://github.com/ntucker/chess"]',
+].join();
+
+/** Checks that no two controls of the settings sheet share room for a finger, and returns what's wrong. */
+async function checkSheetTaps(browser, origin) {
+  const context = await browser.newContext({
+    viewport: { width: SHEET_WIDTHS[0], height: 940 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: 'reduce',
+  });
+  const page = await context.newPage();
+  await page.goto(`${origin}/lesson/caro-kann`);
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  const sheet = page.getByTestId('sheet');
+  await sheet.getByRole('button', { name: 'Add a player' }).waitFor();
+  const failures = [];
+  for (const width of SHEET_WIDTHS) {
+    await page.setViewportSize({ width, height: 940 });
+    await settle(page);
+    const shared = await sheet.evaluate(
+      (element, { tapped, slack }) => {
+        const targets = [...element.querySelectorAll(tapped)].map((target) => ({
+          target,
+          name: target.ariaLabel || target.textContent || target.dataset.testid,
+          box: target.getBoundingClientRect(),
+        }));
+        return targets.flatMap((one, n) =>
+          targets
+            .slice(n + 1)
+            .filter(
+              ({ target, box }) =>
+                !one.target.contains(target) &&
+                Math.min(one.box.right, box.right) - Math.max(one.box.left, box.left) > slack &&
+                Math.min(one.box.bottom, box.bottom) - Math.max(one.box.top, box.top) > slack,
+            )
+            .map(({ name }) => `"${one.name}" and "${name}"`),
+        );
+      },
+      { tapped: TAPPED, slack: SLACK },
+    );
+    for (const pair of shared) failures.push(`${width} settings: ${pair} share room for a finger`);
+  }
+  await page.screenshot({ path: join(shots, 'settings.png') });
+  await context.close();
+  return failures;
+}
+
 const server = await serve();
 const origin = `http://127.0.0.1:${server.address().port}${base}`;
 mkdirSync(shots, { recursive: true });
@@ -504,6 +564,7 @@ try {
       checkWide(browser, origin),
       checkWidePlaying(browser, origin),
       checkOpponent(browser, origin),
+      checkSheetTaps(browser, origin),
     ])
   ).flat();
 } finally {
@@ -516,5 +577,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `Layout check passed: ${STATES.length} states at ${SCREENS.length} sizes, the lesson at ${WIDE_SCREENS.length} desktop sizes, the opponent's popover. Screenshots in ${shots}.`,
+  `Layout check passed: ${STATES.length} states at ${SCREENS.length} sizes, the lesson at ${WIDE_SCREENS.length} desktop sizes, the opponent's popover, the settings sheet's taps. Screenshots in ${shots}.`,
 );

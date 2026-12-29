@@ -2,12 +2,15 @@ import { StyleSheet, View } from 'react-native';
 
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
 import { Icon } from '@/components/Icon';
+import { CLEAR_OF_SEARCH } from '@/components/opponent/ProfileChoice';
 import { iconsOnlyWidth, PillChoice } from '@/components/PillChoice';
 import { Tip } from '@/components/Tip';
 import { Toggle } from '@/components/Toggle';
 import { type LessonMode, movesSwitchApplies } from '@/lesson/guidance';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { PLAYER_DISC } from '@/theme/sideBySide';
+import { lineHeightOf } from '@/theme/theme';
+import { touchOverlap } from '@/theme/touch';
 
 /** Each mode, named, with the icon a bar short of room for its label shows. */
 const MODES = [
@@ -29,7 +32,8 @@ interface Props {
  * The lesson's switches: Explore or Practice, unless the player's bar holds
  * it (`modeInBar`, `BarControls`), and what the board draws. The mode
  * belongs to the screen; the rest are settings, so they are remembered.
- * Who moves the opponent is the opponent's bar's (`AutoPlay`).
+ * Who moves the opponent is the opponent's bar's (`AutoPlay`). They
+ * come without a box of their own: what holds them spaces them.
  */
 export function LessonControls({
   mode,
@@ -39,7 +43,7 @@ export function LessonControls({
   const { showMoves, showTraps } = useSettings();
   const dispatch = useSettingsDispatch();
   return (
-    <View style={styles.controls}>
+    <>
       {modeInBar ? null : <ModeChoice mode={mode} onMode={onMode} />}
       <View style={styles.toggles}>
         <Toggle
@@ -56,7 +60,7 @@ export function LessonControls({
           onChange={(on) => dispatch({ type: 'chosen', choice: { showTraps: on } })}
         />
       </View>
-    </View>
+    </>
   );
 }
 
@@ -127,8 +131,15 @@ export function modeRoom(width: number): ModeRoom {
 }
 
 const styles = StyleSheet.create({
-  controls: { gap: 14 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   barMode: { width: MODE_WIDTH },
-  toggles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 10 },
+  toggles: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    // No row gap: where the switches wrap (320 px, large text), a finger's room holds the rows apart.
+    columnGap: 24,
+    marginVertical: touchOverlap(lineHeightOf('label')),
+    // The opponent's choice is right under them (`LessonSettings`).
+    ...CLEAR_OF_SEARCH,
+  },
 });

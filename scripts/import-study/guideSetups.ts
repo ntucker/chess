@@ -221,21 +221,33 @@ function bandTail(lesson: Lesson, band: number) {
     rows.flatMap(({ key, score }) =>
       score !== undefined && Number.isFinite(score) ? [{ key, score, isSetup }] : [],
     );
-  const rows = [...scored(setups, true), ...scored(mistakes, false)].sort(
-    (a, b) => b.score - a.score,
-  );
-  // From the lowest row up, so the sum of the tail is added and never left by subtracting.
+  return lowestRows([...scored(setups, true), ...scored(mistakes, false)]);
+}
+
+/**
+ * The keys of `rows`' set-ups among the lowest-scored rows that together add
+ * under `NEGLIGIBLE_SHARE` of all their scores (`tail`), and of the rest. A
+ * sum within rounding of that share counts as reaching it, so it stays.
+ */
+export function lowestRows(
+  rows: readonly { readonly key: PositionKey; readonly score: number; readonly isSetup: boolean }[],
+) {
   const total = rows.reduce((sum, { score }) => sum + score, 0);
-  const floor = NEGLIGIBLE_SHARE * total;
+  const floor = NEGLIGIBLE_SHARE * total * (1 - ROUNDING);
   const tail: PositionKey[] = [];
   const rest: PositionKey[] = [];
   let fromHere = 0;
-  for (const { key, score, isSetup } of rows.toReversed()) {
+  // Best first as the list ranks them, ties in its order, then from the lowest up.
+  const lowestFirst = rows.toSorted((a, b) => b.score - a.score).reverse();
+  for (const { key, score, isSetup } of lowestFirst) {
     fromHere += score;
     if (isSetup) (fromHere < floor ? tail : rest).push(key);
   }
   return { tail, rest };
 }
+
+/** How far apart two sums of the same scores, added in different orders, can be. */
+const ROUNDING = 1e-9;
 
 /** A set-up kept, with how many band choices its lines leave out and the kind of source its line comes from. */
 interface KeptSetup {
