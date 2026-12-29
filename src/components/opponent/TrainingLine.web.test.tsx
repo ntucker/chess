@@ -29,9 +29,13 @@ jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 
 /** The files the device keeps, in the place of the browser's caches, which jsdom lacks. */
 const mockFiles = new Map<string, ArrayBuffer>();
+let mockHasRoom = true;
 jest.mock('@/files/savedFile', () => ({
   readSavedFile: async (name: string) => mockFiles.get(name),
-  writeSavedFile: async (name: string, bytes: ArrayBuffer) => void mockFiles.set(name, bytes),
+  writeSavedFile: async (name: string, bytes: ArrayBuffer) => {
+    if (!mockHasRoom) throw new Error('Quota exceeded');
+    mockFiles.set(name, bytes);
+  },
   removeSavedFile: async (name: string) => void mockFiles.delete(name),
   savedFiles: async () => [...mockFiles.keys()],
 }));
@@ -158,6 +162,7 @@ beforeEach(() => {
   mockFiles.clear();
   mockTunings.length = 0;
   mockIsReplaced = false;
+  mockHasRoom = true;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -176,11 +181,11 @@ describe('TrainingLine', () => {
     expect(mockTunings[0].request.games).toHaveLength(60);
     expect(text(mockTunings[0].request.network)).toBe('Maia');
     await act(async () => mockTunings[0].progress(0.426));
-    expect(host.textContent).toContain('Training · 42%');
+    expect(host.textContent).toContain('Training on Ned · 42%');
     await finish('Ned');
     expect(host.textContent).toContain('Trained on 60 games');
     // Nothing new to learn.
-    expect(button('Further tune')).toBeUndefined();
+    expect(isDisabled('Further tune')).toBe(true);
 
     await reopen(NED);
     expect(host.textContent).toContain('Trained on 60 games');
@@ -222,6 +227,38 @@ describe('TrainingLine', () => {
     expect(host.textContent).toContain('The training failed.');
     expect(isDisabled('Train on this player')).toBe(false);
     expect(mockFiles.size).toBe(0);
+  });
+
+  it('says that the device has no room before it trains, not after', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    mockHasRoom = false;
+    keepGames(NED, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    expect(mockTunings).toHaveLength(0);
+    expect(host.textContent).toContain('no room');
+  });
+
+  it('forgets a training at a press', async () => {
+    keepGames(NED, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    await finish('Ned');
+    await press('Forget the training');
+    expect(isDisabled('Train on this player')).toBe(false);
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it('shows who is trained, and stops it, with another person chosen', async () => {
+    keepGames(NED, 60, 1000);
+    keepGames(NED_K, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    await show(NED_K);
+    expect(host.textContent).toContain('Training on Ned · 0%');
+    expect(isDisabled('Train on this player')).toBe(true);
+    await press('Stop the training');
+    expect(isDisabled('Train on this player')).toBe(false);
   });
 
   it('offers a reload when a newer build took the files it needs', async () => {
@@ -287,7 +324,7 @@ describe('TrainingLine', () => {
       network: 'trained-1',
       rating: 1500,
       games: 60,
-      accounts: [{ ...NED, until: 1000 }],
+      accounts: [{ ...NED, since: 941, until: 1000 }],
     };
     mockFiles.set('trained-1', bytes('Ned'));
     localStorage.setItem(key, JSON.stringify(trained));

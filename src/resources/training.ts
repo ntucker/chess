@@ -1,20 +1,15 @@
 import type { Controller } from '@data-client/react';
-import { useQuery } from '@data-client/react';
 import { Endpoint, Entity } from '@data-client/rest';
 
 import { clearStorage, readStorage, storageKey, storedKeys, writeStorage } from '@/context/storage';
-import { explainLoadFailure, NewVersionError } from '@/files/newVersion';
 import { readSavedFile, removeSavedFile, savedFiles, writeSavedFile } from '@/files/savedFile';
 import type { Uci } from '@/lesson/lesson';
 import { networkExpects } from '@/maia/engine';
-import { maiaNetwork, type NetworkSource } from '@/maia/models';
-import { tuneNetwork } from '@/maia/tuning/tuner';
-import { habitRating } from '@/profile/habits';
-import { accountsOf, hasAccount, type PersonId, personKey } from '@/profile/person';
+import type { NetworkSource } from '@/maia/models';
+import { accountsOf, type PersonId, personKey } from '@/profile/person';
 import { type ProfileId, profileKey } from '@/profile/profile';
-import { parseTrained, planTraining, type Trained, trainedText } from '@/profile/training';
+import { parseTrained, type Trained, trainedText } from '@/profile/training';
 
-import type { PersonProfile } from './profiles';
 import { changingProfiles, savedProfile } from './savedProfile';
 import { StorageSync } from './storageSync';
 
@@ -49,10 +44,13 @@ export const getTraining = new Endpoint(
   async (person: PersonId) => {
     const theirs = new Set(accountsOf(person).map(profileKey));
     const files = new Set(await savedFiles());
-    const trained = savedTrainings().find(
-      ({ accounts, network }) =>
-        accounts.every((account) => theirs.has(profileKey(account))) && files.has(network),
-    );
+    // Of two joined people, both may have one.
+    const [trained] = savedTrainings()
+      .filter(
+        ({ accounts, network }) =>
+          accounts.every((account) => theirs.has(profileKey(account))) && files.has(network),
+      )
+      .sort((a, b) => b.games - a.games);
     return { person: personKey(person), trained };
   },
   {
@@ -63,8 +61,8 @@ export const getTraining = new Endpoint(
   },
 );
 
-/** The network kept under the name `network`. */
-const networkOf = (network: string): NetworkSource => ({
+/** The network that `trained` tells of. */
+export const trainedNetwork = ({ network }: Pick<Trained, 'network'>): NetworkSource => ({
   id: network,
   read: async () => {
     const file = await readSavedFile(network);
@@ -99,129 +97,77 @@ export class TrainedEstimate extends Entity {
 export const getTrainedShares = new Endpoint(
   async ({ network, moves }: TrainedKey) => {
     const line = moves ? moves.split(' ') : [];
-    const { shares } = await networkExpects(networkOf(network), line);
+    const { shares } = await networkExpects(trainedNetwork({ network }), line);
     return { network, moves, shares };
   },
   { name: 'getTrainedShares', schema: TrainedEstimate, dataExpiryLength: Infinity },
 );
 
-/** The training that runs, one at a time, or why the last one failed. Kept while the app runs. */
-export class TrainingRun extends Entity {
-  readonly id: string = '';
-  /** Who is trained (`personKey`). */
-  readonly person: string = '';
-  /** How much is done, in whole percent; undefined when it isn't running. */
-  readonly percent: number | undefined = undefined;
-  /** Whether it failed; `outdated` when a newer build of the web app replaced the files it needs. */
-  readonly failure: 'failed' | 'outdated' | undefined = undefined;
+/** The device has no room for a trained network, or the browser keeps no files for the app, as in a private window. */
+export class NoRoomError extends Error {}
 
-  /** Whether it was, or is, `person` who is trained. */
-  isOf(person: PersonId) {
-    return this.person === personKey(person);
-  }
-
-  static key = 'TrainingRun';
-}
-
-const RUN = { id: 'run' };
-
-export const useTrainingRun = (): TrainingRun | undefined => useQuery(TrainingRun, RUN);
-
-/** The person trained now, and how to stop. */
-let running: { readonly person: PersonId; readonly stop: AbortController } | undefined;
+/** What starts the name of each trained network, which tells their files from others. */
+const NAMED = 'trained-';
 
 /**
- * Trains a network on `person`'s games, or the one there is further on the
- * games since (`planTraining`), and saves it: in the background, whatever
- * screen shows, for as long as the app runs. `TrainingRun` tells how it goes.
+ * Names a network about to be trained, and holds its room with a file of its
+ * size, `like`: a device without any says so (`NoRoomError`) before minutes
+ * of work, not after.
  */
-export async function trainOn(ctrl: Controller, person: PersonProfile) {
-  if (running) return;
-  const stop = new AbortController();
-  running = { person, stop };
-  const report = (run: Partial<TrainingRun>) =>
-    ctrl.set(TrainingRun, RUN, {
-      ...RUN,
-      person: personKey(person),
-      percent: undefined,
-      failure: undefined,
-      ...run,
-    });
-  report({ percent: 0 });
-  try {
-    const { trained } = await getTraining(person);
-    const { from, rating, tuning, games, accounts } = planTraining(
-      person.accounts,
-      habitRating(person),
-      trained,
-    );
-    let shown = 0;
-    const network = await (from ? networkOf(from.network) : maiaNetwork(rating)).read();
-    const tuned = await tuneNetwork(
-      { ...tuning, network },
-      (done) => {
-        const percent = Math.floor(done * 100);
-        if (percent > shown) report({ percent: (shown = percent) });
-      },
-      stop.signal,
-    );
-    await save({ network: `trained-${Date.now()}`, rating, games, accounts }, tuned);
-    await ctrl.expireAll(getTraining);
-    report({});
-  } catch (error) {
-    if (stop.signal.aborted) return report({});
-    console.error(error);
-    const isOutdated = (await explainLoadFailure(error)) instanceof NewVersionError;
-    report({ failure: isOutdated ? 'outdated' : 'failed' });
-  } finally {
-    running = undefined;
-  }
+export async function holdTraining(like: ArrayBuffer): Promise<string> {
+  const network = `${NAMED}${Date.now()}`;
+  await keepFile(network, like);
+  return network;
 }
 
-/** Stops the training that runs: what it learned is lost. */
-export const stopTraining = () => running?.stop.abort();
+const keepFile = (network: string, file: ArrayBuffer) =>
+  writeSavedFile(network, file).catch((cause: unknown) => {
+    throw new NoRoomError('No room to keep what is trained', { cause });
+  });
 
 /**
  * Keeps a network in the place of any other trained on an account of its own,
- * or throws, as when one of them was removed meanwhile. In `changingProfiles`' turn, so
- * that no other tab removes one, or takes the file for a leftover.
+ * or throws, as when one of them was removed meanwhile. In `changingProfiles`'
+ * turn, so that no other tab removes one, or takes the file for a leftover.
  */
-const save = (trained: Trained, file: ArrayBuffer) =>
+export const saveTraining = (trained: Trained, file: ArrayBuffer) =>
   changingProfiles(async () => {
     if (!trained.accounts.every((account) => savedProfile(account))) {
       throw new Error('Removed while it was trained on');
     }
-    await writeSavedFile(trained.network, file);
+    await keepFile(trained.network, file);
     writeStorage(`${TRAININGS}${trained.network}`, trainedText(trained));
     const isNew = ({ network }: Trained) => network === trained.network;
     // A full device keeps it for this visit only: not enough for its file.
-    const isKept = savedTrainings().some(isNew);
-    if (isKept)
-      clearTrainings(
-        (one) => !isNew(one) && trained.accounts.some((account) => learnedFrom(one, account)),
-      );
-    await removeLeftovers();
-    if (!isKept) throw new Error('No room to keep what was trained');
+    if (!savedTrainings().some(isNew)) throw new NoRoomError('No room to keep what is trained');
+    await clearTrainings(
+      (one) => !isNew(one) && trained.accounts.some((account) => learnedFrom(one, account)),
+    );
   });
 
-/** Forgets what was trained on `account`, whose games go: whoever calls it has `changingProfiles`' turn. */
-export async function forgetTraining(account: ProfileId) {
-  if (running && hasAccount(account)(running.person)) stopTraining();
-  clearTrainings((trained) => learnedFrom(trained, account));
-  await removeLeftovers();
+/** Forgets `trained`, so its person's moves are guessed from positions like it again. */
+export async function forgetTraining(ctrl: Controller, { network }: Trained) {
+  await changingProfiles(() => clearTrainings((one) => one.network === network));
+  await ctrl.expireAll(getTraining);
 }
+
+/** Forgets what was trained on `account`, whose games go: whoever calls it has `changingProfiles`' turn. */
+export const forgetTrainingsOn = (account: ProfileId) =>
+  clearTrainings((trained) => learnedFrom(trained, account));
+
+/** Takes the files that trainings which came to nothing left off the device. */
+export const sweepTrainings = () => changingProfiles(() => clearTrainings(() => false));
 
 const learnedFrom = ({ accounts }: Trained, account: ProfileId) =>
   accounts.some((one) => profileKey(one) === profileKey(account));
 
-function clearTrainings(which: (trained: Trained) => boolean) {
+/** Clears the trainings `which` picks, and the files of networks nothing is known of any more. */
+async function clearTrainings(which: (trained: Trained) => boolean) {
   for (const { network } of savedTrainings().filter(which)) clearStorage(`${TRAININGS}${network}`);
-}
-
-/** Takes the files of networks nothing is known of any more off the device. */
-async function removeLeftovers() {
   const known = new Set(savedTrainings().map(({ network }) => network));
-  const leftover = (await savedFiles()).filter((name) => !known.has(name));
+  const leftover = (await savedFiles()).filter(
+    (name) => name.startsWith(NAMED) && !known.has(name),
+  );
   await Promise.all(leftover.map(removeSavedFile));
 }
 

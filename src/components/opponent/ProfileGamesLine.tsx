@@ -2,8 +2,6 @@ import { useController } from '@data-client/react';
 import { Spinner, Text } from '@reactive/silk-native';
 import { StyleSheet, View } from 'react-native';
 
-import { HeaderButton } from '@/components/HeaderButton';
-import type { IconName } from '@/components/Icon';
 import { LookupFailure } from '@/components/sites/SiteAnswer';
 import { SiteMark } from '@/components/sites/SiteMark';
 import { InfoMark, Tip } from '@/components/Tip';
@@ -25,8 +23,9 @@ import {
   wantMoreGames,
 } from '@/resources/profiles';
 import { useFontScale } from '@/theme/Narrow';
-import { touchTarget } from '@/theme/touch';
 import { listed, plural } from '@/words';
+
+import { LineAction } from './LineAction';
 
 /**
  * What is known of a person: each account's rating and how many of its games
@@ -63,21 +62,21 @@ export function ProfileGamesLine({
         </View>
         <View style={styles.actions}>
           {missing.length ? (
-            <Action
+            <LineAction
               icon="link-outline"
               label={`Add ${name}'s ${listed(missing)} account`}
               tip={`Add ${name}'s ${listed(missing)} account, so the games from both count.`}
               onPress={onJoin}
             />
           ) : (
-            <Action
+            <LineAction
               icon="unlink-outline"
               label={`Split ${name}'s accounts`}
               tip={`Split into ${listed(accounts.map((id) => `${id.name} on ${id.site}`))}.`}
               onPress={onSplit}
             />
           )}
-          <Action
+          <LineAction
             icon="download-outline"
             label="Load older games"
             tip={olderTip(person, (ready.length ? ready : unfinished).length)}
@@ -86,7 +85,7 @@ export function ProfileGamesLine({
               for (const account of ready) void ctrl.fetch(wantMoreGames, idOf(account));
             }}
           />
-          <Action
+          <LineAction
             icon="trash-outline"
             label={`Remove ${name}`}
             tip={`Remove ${name} and their games from this device.`}
@@ -138,34 +137,6 @@ function AccountFailure({ account }: { readonly account: Profile }) {
   return error ? <LookupFailure site={account.site} error={error} retry={retry} /> : null;
 }
 
-function Action({
-  icon,
-  label,
-  tip,
-  disabled = false,
-  onPress,
-}: {
-  readonly icon: IconName;
-  readonly label: string;
-  readonly tip: string;
-  readonly disabled?: boolean;
-  readonly onPress: () => void;
-}) {
-  return (
-    <Tip tip={tip} focusable={disabled}>
-      <HeaderButton
-        icon={icon}
-        iconSize={18}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        disabled={disabled}
-        style={styles.button}
-        onPress={onPress}
-      />
-    </Tip>
-  );
-}
-
 /** Whether no older game of an account can load: they have none, or the app keeps no more. */
 const isFull = ({ complete, games }: ProfileGames) => complete || games.length >= MOST_GAMES;
 
@@ -206,5 +177,4 @@ const styles = StyleSheet.create({
   count: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
   known: { flexShrink: 1 },
   actions: { flexDirection: 'row', marginLeft: 'auto' },
-  button: { minWidth: touchTarget, minHeight: touchTarget },
 });

@@ -27,14 +27,19 @@ const TRAINED: Trained = {
   network: 'trained-1',
   rating: 1500,
   games: 100,
-  accounts: [{ ...NED, until: 1000 }],
+  accounts: [{ ...NED, since: 901, until: 1000 }],
 };
 
 describe('newGames', () => {
-  it("has an account's games since, not older ones loaded since", () => {
-    expect(newGames([account(NED, games(1003, 150))], TRAINED).map(({ at }) => at)).toEqual([
-      1003, 1002, 1001,
+  it("has an account's games since, and older ones loaded since", () => {
+    expect(newGames([account(NED, games(1002, 104))], TRAINED).map(({ at }) => at)).toEqual([
+      1002, 1001, 900, 899,
     ]);
+  });
+
+  it('has none past the newest 500, which are not learned', () => {
+    const trained = { ...TRAINED, accounts: [{ ...NED, since: 501, until: 1000 }] };
+    expect(newGames([account(NED, games(1000, 700))], trained)).toEqual([]);
   });
 
   it('has every game of an account joined since', () => {
@@ -50,7 +55,7 @@ describe('planTraining', () => {
       from: undefined,
       rating: 1600,
       games: 500,
-      accounts: [{ ...NED, until: 1000 }],
+      accounts: [{ ...NED, since: 501, until: 1000 }],
       tuning: { passes: 2 },
     });
     expect(plan.tuning.games).toHaveLength(500);
@@ -64,7 +69,7 @@ describe('planTraining', () => {
       // The network's own level, wherever theirs is by now.
       rating: 1500,
       games: 110,
-      accounts: [{ ...NED, until: 1010 }],
+      accounts: [{ ...NED, since: 901, until: 1010 }],
       tuning: { passes: 1 },
     });
     expect(plan.tuning.games).toHaveLength(40);
@@ -84,6 +89,14 @@ it('has the likeliest move first', () => {
   ]);
 });
 
+it('knows an account whose games are all too old to learn as one it learned nothing of', () => {
+  const accounts = [account(NED, games(1000, 500)), account(NED_K, games(100, 5))];
+  expect(planTraining(accounts, 1600).accounts).toEqual([
+    { ...NED, since: 501, until: 1000 },
+    { ...NED_K, since: 0, until: 0 },
+  ]);
+});
+
 describe('parseTrained', () => {
   it('reads what trainedText made', () => {
     expect(parseTrained(trainedText(TRAINED))).toEqual(TRAINED);
@@ -93,7 +106,10 @@ describe('parseTrained', () => {
     ['nothing', ''],
     ['another level', trainedText({ ...TRAINED, rating: 1234 as never })],
     ['no accounts', trainedText({ ...TRAINED, accounts: [] })],
-    ['a damaged account', trainedText({ ...TRAINED, accounts: [{ ...NED, until: 'x' as never }] })],
+    [
+      'a damaged account',
+      trainedText({ ...TRAINED, accounts: [{ ...NED, since: 1, until: 'x' as never }] }),
+    ],
   ])('reads %s as nothing', (_, text) => {
     expect(parseTrained(text)).toBeUndefined();
   });

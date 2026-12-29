@@ -36,7 +36,8 @@ const OLDER_PER_NEW = 3;
 
 /** An account whose games a network learned from. */
 interface LearnedAccount extends ProfileId {
-  /** When the newest of its games then had started, in seconds since 1970: later ones are new. */
+  /** When the oldest and the newest game it learned from had started, in seconds since 1970: those before and after are new to it. */
+  readonly since: number;
   readonly until: number;
 }
 
@@ -53,16 +54,36 @@ export interface Trained {
 
 type Accounts = readonly ProfileGames[];
 
-/** The games of a person's `accounts` that came after `trained` learned from them, newest first: all of an account it knows nothing of. */
+/** The games of a person's `accounts` that count: their newest, whichever account had them. */
+const gamesToLearn = (accounts: Accounts) => gamesOfAll(accounts).slice(0, TRAINING_GAMES);
+
+/**
+ * Those of the games to learn (`gamesToLearn`) that `trained` hasn't learned
+ * from, newest first: played since, older ones loaded since, and all of an
+ * account it knows nothing of.
+ */
 export function newGames(accounts: Accounts, trained: Trained): readonly ProfileGame[] {
-  const until = new Map(trained.accounts.map((account) => [profileKey(account), account.until]));
-  return gamesOfAll(accounts.map((account) => laterThan(account, until.get(profileKey(account)))));
+  const learned = new Map(trained.accounts.map((account) => [profileKey(account), account]));
+  const isNew = new Set(
+    accounts.flatMap((account) => {
+      const { since, until } = learned.get(profileKey(account)) ?? { since: 0, until: 0 };
+      return account.games.filter(({ at }) => at < since || at > until);
+    }),
+  );
+  return gamesToLearn(accounts).filter((game) => isNew.has(game));
 }
 
-const laterThan = (account: ProfileGames, until = 0): ProfileGames => ({
-  ...account,
-  games: account.games.filter(({ at }) => at > until),
-});
+/** `accounts` as a network knows them once it learned from `games`, some of theirs. */
+const learnedAccounts = (
+  accounts: Accounts,
+  games: ReadonlySet<ProfileGame>,
+): readonly LearnedAccount[] =>
+  accounts.map(({ site, name, games: all }) => {
+    const learned = all.filter((game) => games.has(game)).map(({ at }) => at);
+    // Of one whose games are all older than those learned from, none.
+    if (!learned.length) return { site, name, since: 0, until: 0 };
+    return { site, name, since: Math.min(...learned), until: Math.max(...learned) };
+  });
 
 /** What to teach a network, and what is known of it once it has learned that. */
 export interface TrainingPlan {
@@ -77,7 +98,7 @@ export interface TrainingPlan {
 
 /**
  * The plan to train on a person's `accounts` from Maia at `rating`, or, where
- * there is one already, to tune `trained` further to the games since. With as
+ * there is one already, to tune `trained` further to the rest (`newGames`). With as
  * many new games as it learned from before it starts over: going on from 100
  * games to 500 guessed 59% right, where starting over with the 500 guessed 62%.
  */
@@ -86,11 +107,10 @@ export function planTraining(
   rating: MaiaRating,
   trained?: Trained,
 ): TrainingPlan {
-  const all = gamesOfAll(accounts);
-  const learned = accounts.map(({ site, name, games }) => ({ site, name, until: newestOf(games) }));
-  const fresh = trained ? newGames(accounts, trained) : all;
+  const games = gamesToLearn(accounts);
+  const learned = learnedAccounts(accounts, new Set(games));
+  const fresh = trained ? newGames(accounts, trained) : games;
   if (!trained || fresh.length >= trained.games) {
-    const games = all.slice(0, TRAINING_GAMES);
     return {
       from: undefined,
       rating,
@@ -100,7 +120,7 @@ export function planTraining(
     };
   }
   const isNew = new Set(fresh);
-  const older = shuffled(all.slice(0, TRAINING_GAMES).filter((game) => !isNew.has(game)));
+  const older = shuffled(games.filter((game) => !isNew.has(game)));
   return {
     from: trained,
     rating: trained.rating,
@@ -118,8 +138,6 @@ export function planTraining(
 /** Only what is learned from: the rest would cross to the web view as text. */
 const asLearned = ({ side, moves }: ProfileGame): LearnedGame => ({ side, moves });
 
-const newestOf = (games: readonly ProfileGame[]) => Math.max(0, ...games.map(({ at }) => at));
-
 /** How likely they are to play each move, the likeliest first, from the `shares` their network gives. */
 export const trainedGuesses = (shares: Expectation['shares']): readonly Guess[] =>
   Object.entries(shares)
@@ -135,9 +153,9 @@ export function parseTrained(text: string): Trained | undefined {
   if (!Array.isArray(accounts)) return;
   const learned = accounts.flatMap((account: unknown) => {
     const id = parseProfileId(account);
-    return id && isObject(account) && typeof account.until === 'number'
-      ? [{ ...id, until: account.until }]
-      : [];
+    if (!id || !isObject(account)) return [];
+    const { since, until } = account;
+    return typeof since === 'number' && typeof until === 'number' ? [{ ...id, since, until }] : [];
   });
   // One it can't name may be of someone removed since.
   if (!learned.length || learned.length < accounts.length) return;

@@ -4,7 +4,8 @@ import { useEffect, useEffectEvent } from 'react';
 import { profileKey } from '@/profile/profile';
 import { useHabitsLoading } from '@/resources/habits';
 import { type Profile, usePerson, useProfileLoading } from '@/resources/profiles';
-import { getTraining, useTrainingRun } from '@/resources/training';
+import { getTraining } from '@/resources/training';
+import { useTrainingRun } from '@/resources/trainingRun';
 import { useSettings } from '@/settings/SettingsProvider';
 import { RETRY_AFTER_MS } from '@/sites/answer';
 
