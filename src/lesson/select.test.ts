@@ -262,6 +262,19 @@ describe('candidates', () => {
       expect(listed('white', wide)[0]).toEqual(['e5', 50]);
     });
 
+    it('looks first at the most played of the moves the guides play', () => {
+      const book = { book: true };
+      const gambit = guide('gambit', [counted('Nd2', 6, book), counted('Nc3', 94)]);
+      const game = guide('game', [counted('exd5', 69, book), counted('e5', 25), counted('Nd2', 6)]);
+      const rows = candidates(
+        [gambit, game].map((one) => ({ ...one, side: 'white' as const })),
+        keyAfter(...MAIN),
+        0,
+      );
+      expect(rows.find(({ move }) => move.book)).toMatchObject({ san: 'Nd2', under: 'gambit' });
+      expect(mainCandidate(rows)).toMatchObject({ san: 'exd5', under: 'game' });
+    });
+
     it("lists the opponent's once, the most played first, naming the guides of one that some lack", () => {
       const more = guide('more', [counted('e5', 60), counted('Nc3', 40)]);
       const fewer = guide('fewer', [counted('Nc3', 8), counted('exd5', 2)]);

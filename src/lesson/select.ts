@@ -128,9 +128,20 @@ export const ALWAYS_LISTED = 5;
  */
 export const FEWEST_RARE = 3;
 
-/** The candidate to look at first: a person's most played, or the book move, or else the most played. */
-export const mainCandidate = (candidates: readonly Candidate[]): Candidate | undefined =>
-  candidates.find(({ move, theirGames }) => theirGames || move.book) ?? candidates[0];
+/**
+ * The candidate to look at first: a person's most played, or the book move, or
+ * else the most played. Where several guides recommend a move of their own, it
+ * is the most played of those.
+ */
+export function mainCandidate(candidates: readonly Candidate[]): Candidate | undefined {
+  const advised = candidates.filter(({ move, theirGames }) => theirGames || move.book);
+  // The first of each guide: a study's safe choice comes before its sharp one.
+  const first = advised.filter((row, i) => i === 0 || row.under !== advised[i - 1].under);
+  return first.reduce(
+    (main, row) => ((row.share ?? 0) > (main.share ?? 0) ? row : main),
+    advised[0] ?? candidates[0],
+  );
+}
 
 /**
  * The moves of `guides` at `key`, most played in `band` first (an index into

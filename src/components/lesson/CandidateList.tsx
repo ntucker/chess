@@ -755,9 +755,9 @@ const isExplained = (part: RowPart): part is ExplainedPart => !!part.tip;
 function describeRow(facts: RowFacts) {
   const { candidate, step, words, mark, share, compared, shareTip, leadsTo, playable, styles } =
     facts;
-  const named = guidesPart(facts);
-  // One name fits beside a wide panel's move; more, or a phone's, take a line.
+  // One name fits beside a wide panel's move; more, or a phone's, go under it.
   const oneLine = !styles.compact && facts.named?.length === 1;
+  const named = guidesPart(facts, oneLine ? 1 : 2);
   const beside = [...partsBeside(facts), ...(named && oneLine ? [named] : [])];
   const guides = oneLine ? undefined : named;
   const stepped = step && stepCaption(step, words, styles.compact);
@@ -808,14 +808,14 @@ function describeRow(facts: RowFacts) {
   };
 }
 
-/** The guides a row names, of the several at its position. */
-function guidesPart({ named }: RowFacts) {
+/** The guides a row names, of the several at its position, on up to `lines`. */
+function guidesPart({ named }: RowFacts, lines: number) {
   if (!named?.length) return undefined;
   const titles = named.join(', ');
   return {
     key: 'guides',
     shows: (
-      <Text role="caption" tone="secondary" numberOfLines={1} style={STATIC.named}>
+      <Text role="caption" tone="secondary" numberOfLines={lines} style={STATIC.named}>
         {titles}
       </Text>
     ),
