@@ -575,7 +575,7 @@ are started (#475). Example: 9.2% of 1800 games reach the position after the Lon
 e6 3.e3 Nf6, by any move order, so 4.Nf3 there is measured 9th.
 
 Once measured, a set-up is left out when it is worth too little (Nathaniel, 2026-12-29): in every
-band, the lesson's list from the start ranks it among the lowest rows that together add under 1% of
+band that scores it (at least one), the lesson's list from the start ranks it among the lowest rows that together add under 1% of
 all its rows' scores (`negligibleSetups`); study traps and finds stay. Example: 58 of the 85 set-ups
 in Berlin's shipped lesson are this small.
 

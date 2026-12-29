@@ -237,11 +237,19 @@ describe('withEstimates', () => {
     expect(result.positions[AFTER_D5].moves.every(({ estimate }) => !estimate)).toBe(true);
   });
 
-  it('takes shares answered in time as it takes them at once', async () => {
+  it('takes shares answered in time as it takes them at once, a few at a time', async () => {
     const shares = (line: readonly Uci[], band: number) => ({ d2d4: band / 10_000 + line.length });
-    expect(await withEstimatesFrom(popular, async (line, band) => shares(line, band))).toEqual(
-      withEstimates(popular, shares),
-    );
+    let running = 0;
+    let most = 0;
+    const later = async (line: readonly Uci[], band: number) => {
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      running--;
+      return shares(line, band);
+    };
+    expect(await withEstimatesFrom(popular, later, 2)).toEqual(withEstimates(popular, shares));
+    // Five bands' questions, never more than two in hand.
+    expect(most).toBe(2);
   });
 });
 

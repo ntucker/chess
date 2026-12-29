@@ -535,7 +535,7 @@ async function buildWithEngines(
       );
       const sources = await setupSources(counted, hosts, picks);
       const found = await measureSources(counted, sources, hosts, { scouts });
-      // Every set-up written once to judge them: the kept set-ups' boards are among these.
+      // Every set-up written once to judge them.
       const all = writeSetups(lesson, found.setups, found.bestPlay);
       // Any band's host will do: the bands share their searches.
       const [boards, allCounted] = await Promise.all([
@@ -544,8 +544,10 @@ async function buildWithEngines(
       ]);
       // With Maia's estimates where counts are thin, as the written lesson gets them, from the
       // hosts' threads, which wait at the CPU gate as `yarn stats` needs.
-      const judged = await withEstimatesFrom(withBestPlay(allCounted, boards), (line, band) =>
-        maia.shares(maiaForBand(band), line),
+      const judged = await withEstimatesFrom(
+        withBestPlay(allCounted, boards),
+        (line, band) => maia.shares(maiaForBand(band), line),
+        ENGINES,
       );
       const { kept, dropped } = splitNegligible(lesson, judged, found.setups);
       lesson = withBestPlay(writeSetups(lesson, kept, found.bestPlay), boards);
