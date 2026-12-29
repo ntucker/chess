@@ -15,8 +15,9 @@
  * it), the page as pre-rendered puts the board where the loaded lesson does,
  * the moves show two rows whole, a one-column panel is a program wide, and
  * the mode's labels aren't cut, and an idea's controls fit a two-column
- * panel's pane. Last, in a window too short for the opponent's popover, its
- * foot scrolls into view. Screenshots of each state land in the output
+ * panel's pane. Then, in a window too short for the opponent's popover, its
+ * foot scrolls into view. Last, the pre-rendered home board turns around for
+ * the other side with its pieces upright in their squares. Screenshots of each state land in the output
  * folder.
  *
  *   yarn expo export --platform web
@@ -491,6 +492,45 @@ async function checkOpponent(browser, origin) {
     : [];
 }
 
+/**
+ * Checks the pre-rendered home board as the page's head turns it for a learner
+ * whose saved side isn't the default (savedSide.ts), before any script draws
+ * it, and returns what's wrong: each piece must stand in the opposite square
+ * just as it stood in its own.
+ */
+async function checkTurned(browser, origin) {
+  const context = await browser.newContext({ viewport: SCREENS[0], javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(`${origin}/`);
+  const board = page.locator('[data-still=saved-side]').first();
+  /** Each piece's middle, in squares from the board's top left, drawn for `side`. */
+  const middles = (side) =>
+    board.evaluate(
+      (board, { side, squares }) => {
+        document.documentElement.dataset.side = side;
+        const frame = board.getBoundingClientRect();
+        return [...board.querySelectorAll('use')].map((piece) => {
+          const { x, y, width, height } = piece.getBoundingClientRect();
+          return [x + width / 2 - frame.x, y + height / 2 - frame.y].map(
+            (at) => (at * squares) / frame.width,
+          );
+        });
+      },
+      { side, squares: SQUARES },
+    );
+  const [drawn, turned] = [await middles('black'), await middles('white')];
+  await page.screenshot({ path: join(shots, 'home-turned.png') });
+  await context.close();
+  if (!drawn.length) return ['home as pre-rendered: its board has no pieces'];
+  const opposite = (at) => SQUARES - 1 - Math.floor(at) + (at % 1);
+  const astray = drawn.filter((middle, piece) =>
+    middle.some((at, axis) => Math.abs(turned[piece][axis] - opposite(at)) > 0.02),
+  );
+  return astray.length
+    ? [`home turned for the other side: ${astray.length} pieces aren't upright in their squares`]
+    : [];
+}
+
 const server = await serve();
 const origin = `http://127.0.0.1:${server.address().port}${base}`;
 mkdirSync(shots, { recursive: true });
@@ -504,6 +544,7 @@ try {
       checkWide(browser, origin),
       checkWidePlaying(browser, origin),
       checkOpponent(browser, origin),
+      checkTurned(browser, origin),
     ])
   ).flat();
 } finally {
@@ -516,5 +557,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `Layout check passed: ${STATES.length} states at ${SCREENS.length} sizes, the lesson at ${WIDE_SCREENS.length} desktop sizes, the opponent's popover. Screenshots in ${shots}.`,
+  `Layout check passed: ${STATES.length} states at ${SCREENS.length} sizes, the lesson at ${WIDE_SCREENS.length} desktop sizes, the opponent's popover, the turned home board. Screenshots in ${shots}.`,
 );
