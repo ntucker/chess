@@ -1,9 +1,6 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-import { NewVersionError } from '@/files/newVersion';
 import { SAMPLE } from '@/lesson/lesson.fixture';
-
-import { getLesson, LESSONS } from './lesson';
 
 // Whether the site serves a newer build, without fetching its HTML.
 let mockReplaced = false;
@@ -17,12 +14,27 @@ jest.mock('@/files/newVersion', () => {
 });
 
 describe('getLesson on the web', () => {
+  // A lesson loaded is kept, so each test loads them afresh.
+  type Lessons = typeof import('./lesson');
+  let getLesson: Lessons['getLesson'];
+  let getLessons: Lessons['getLessons'];
+  let LESSONS: Lessons['LESSONS'];
+  beforeEach(() => {
+    jest.resetModules();
+    ({ getLesson, getLessons, LESSONS } = jest.requireActual<Lessons>('./lesson'));
+    mockReplaced = false;
+  });
+
   const missing = new Error('Loading module caro-kann-old.js failed.');
 
   it('fails with a NewVersionError when a newer build removed the lesson’s file', async () => {
     jest.spyOn(LESSONS, 'caro-kann').mockRejectedValueOnce(missing);
     mockReplaced = true;
-    await expect(getLesson('caro-kann')).rejects.toBeInstanceOf(NewVersionError);
+    await expect(getLesson('caro-kann')).rejects.toMatchObject({
+      // By name: loaded afresh, its class is another.
+      name: 'NewVersionError',
+      cause: missing,
+    });
   });
 
   it('answers with the data the lesson’s script holds', async () => {
@@ -30,9 +42,28 @@ describe('getLesson on the web', () => {
     expect(await getLesson('caro-kann')).toBe(SAMPLE);
   });
 
+  it('answers several with the same lessons, in the order asked', async () => {
+    const italian = { ...SAMPLE, id: 'italian' };
+    const load = jest.spyOn(LESSONS, 'italian').mockResolvedValue({ default: italian });
+    jest.spyOn(LESSONS, 'french').mockResolvedValue({ default: SAMPLE });
+    const lessons = await getLessons(['italian', 'french']);
+    expect(lessons).toEqual([italian, SAMPLE]);
+    // One object each, which what is worked out of a lesson is kept by.
+    expect(await getLesson('italian')).toBe(lessons[0]);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps any other failure', async () => {
-    jest.spyOn(LESSONS, 'caro-kann').mockRejectedValueOnce(missing);
-    mockReplaced = false;
-    await expect(getLesson('caro-kann')).rejects.toBe(missing);
+    jest.spyOn(LESSONS, 'slav').mockRejectedValueOnce(missing);
+    await expect(getLesson('slav')).rejects.toBe(missing);
+  });
+
+  it('loads only the failed one of several again', async () => {
+    const italian = jest.spyOn(LESSONS, 'italian').mockResolvedValue({ default: SAMPLE });
+    const french = jest.spyOn(LESSONS, 'french').mockRejectedValueOnce(missing);
+    await expect(getLessons(['italian', 'french'])).rejects.toBe(missing);
+    french.mockResolvedValueOnce({ default: SAMPLE });
+    expect(await getLessons(['italian', 'french'])).toEqual([SAMPLE, SAMPLE]);
+    expect(italian).toHaveBeenCalledTimes(1);
   });
 });

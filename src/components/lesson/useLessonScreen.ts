@@ -15,6 +15,7 @@ import { type Color, colorName, opposite, sanAt } from '@/game/replay';
 import { type GameStore, useShownLine } from '@/game/useGame';
 import {
   listsOpportunities,
+  newsShown,
   showsStockfish,
   opportunitiesShown,
   shownRows,
@@ -22,6 +23,7 @@ import {
 import { candidateWords } from '@/lesson/candidateWords';
 import type { ReachedCue } from '@/lesson/cue';
 import { listProps } from '@/lesson/guideList';
+import { endedInto, type LessonStretch, withPast } from '@/lesson/guides';
 import { countedBranches } from '@/lesson/guideWalk';
 import { type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
@@ -47,16 +49,16 @@ import {
 import { useListShares } from '@/lichess/useListShares';
 import { rowFamily } from '@/opportunity/families';
 import { MAIA_RATINGS } from '@/maia/ratings';
-import { estimatedSetup, playedLesson } from '@/opportunity/saved';
+import { estimatedSetup, playedGuides } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { describePerson } from '@/components/opponent/words';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
-import { getLesson, LessonIndexContext, type LessonId } from '@/resources/lesson';
+import { getLessons, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
-import { saveSetup, unsaveSetup, useSavedSetups } from '@/resources/savedSetups';
+import { saveSetup, unsaveSetup, useSavedIn } from '@/resources/savedSetups';
 import {
   opportunityHref,
   opportunityName,
@@ -78,12 +80,12 @@ import { useCloseOpportunity, useRenameOpportunity } from './useOpeningsAddress'
 import { useOpenedSetup } from './useOpenedSetup';
 import { describeStatus, OPENINGS_TITLE, type Status, shownEnding } from './status';
 
-/** What the lesson screen is given: the address's lesson and the game held above it. */
+/** What the lesson screen is given: the game held above it, and the guides it goes through. */
 export interface LessonScreenInput {
-  /** The lesson the address names, none at the start. */
-  readonly id?: LessonId;
-  /** That lesson, loaded; none before one is picked. */
-  readonly picked: Lesson | undefined;
+  /** The guides the game goes through (`guidesOf`), loaded: none before a lesson is picked. */
+  readonly guides: readonly LessonStretch[];
+  /** The place among them of the lesson shown; -1 before one is picked. */
+  readonly at: number;
   /** The side the learner plays, the lesson's once one is picked. */
   readonly side: Color;
   /** The learner chooses to play as the other side, from its start. */
@@ -190,12 +192,12 @@ export interface LessonScreenModel {
 }
 
 /**
- * The lesson `picked`, played on the board in Explore or Practice, or before
+ * The lesson `guides[at]`, played on the board in Explore or Practice, or before
  * one is picked the openings of `side` alone: everything the screen shows.
  */
 export function useLessonScreen({
-  id,
-  picked,
+  guides: loaded,
+  at,
   side,
   onPlayAs,
   store,
@@ -210,15 +212,25 @@ export function useLessonScreen({
   const closeOpportunity = useCloseOpportunity();
   const renameOpportunity = useRenameOpportunity();
   const index = use(LessonIndexContext);
-  const saved = useSavedSetups(id);
+  const picked = loaded[at]?.lesson;
+  // `getLessons` loads by `LessonId`.
+  const id = picked?.id as LessonId | undefined;
+  const savedIn = useSavedIn();
+  const saved = savedIn(id);
+  // The lesson the whole game leads to, whichever the move shown is in: what a link to it names.
+  const led = loaded.at(-1)?.lesson.id as LessonId | undefined;
   // What the opportunities read: the lesson's file, whose counts `withOpenings` drops where
   // the openings are picked; before one is, the openings of `side` alone.
   const shipped = picked ?? openingsLesson(index, side);
-  // The mistakes the learner's saved set-ups measured play as the lesson's own marks (`playedLesson`).
-  const lesson = useMemo(
-    () => (picked ? playedLesson(picked, saved, index) : shipped),
-    [picked, saved, index, shipped],
+  // The mistakes the learner's saved set-ups measured play as the lesson's own marks
+  // (`playedGuides`), after the openings where the game begins in none of `loaded`.
+  const guides = useMemo(
+    () => playedGuides(loaded, savedIn, index, side),
+    [loaded, savedIn, index, side],
   );
+  const guide = at + guides.length - loaded.length;
+  const lesson = withPast(guides, guide, store[0].moves);
+  const { ply: cameAt } = guides[guide];
   const { auto, opponent } = useSettings();
   // The opponent's band in the file's own counts.
   const band = opponentBand(shipped, opponent);
@@ -284,6 +296,8 @@ export function useLessonScreen({
     walkAnywhere: !!openedSetup?.source,
     opened: openedSetup?.guide,
     stepSources,
+    through: guides,
+    from: cameAt,
   });
   const { acts, opportunity } = guidance;
   // The screen's last hook: what follows is worked out from these, and the
@@ -336,7 +350,8 @@ export function useLessonScreen({
   // plays one, starts loading its lesson, so playing it needn't wait. A
   // failure shows once the opening is picked.
   const loadAhead = (lessons: () => readonly LessonId[]) => {
-    if (LESSONS_DOWNLOAD) lessons().forEach((lessonId) => ctrl.fetchIfStale(getLesson, lessonId));
+    if (LESSONS_DOWNLOAD)
+      lessons().forEach((lessonId) => ctrl.fetchIfStale(getLessons, [lessonId]));
   };
   const pointOpening: typeof pointRow = (uci, time) => {
     loadAhead(() => words.openings(uci));
@@ -400,6 +415,11 @@ export function useLessonScreen({
       }
     : null;
 
+  // An opened guide's walk ends its own lines.
+  const wentOn =
+    !walk && cameAt <= view.ply && newsShown(view, cameAt)
+      ? endedInto(guides, guide, view.line, view.keys)
+      : undefined;
   const { pastGuide, news, ...headline } = describeStatus(view, {
     picking,
     loading: loading && loadingMove === undefined,
@@ -412,6 +432,7 @@ export function useLessonScreen({
     auto,
     canPlay,
     lineEnded: guidance.lineEnded,
+    wentOnFrom: wentOn?.title,
     startsRun,
     practice:
       modeState.mode === 'practice' ? { clean: modeState.clean, verdict: game.quality } : undefined,
@@ -470,14 +491,14 @@ export function useLessonScreen({
     status: { news, pastGuide },
     review: {
       button: {
-        href: reviewHref(game.moves, learner, id, { ...played, mode }),
+        href: reviewHref(game.moves, learner, led, { ...played, mode }),
         started,
         // An imported game's review ends it as its result says, not by a resignation.
         resigns: played?.result ? undefined : game.toMove,
       },
       offered: !!ending,
     },
-    share: { href: started ? positionHref(game.moves, game.ply, learner, id, played) : undefined },
+    share: { href: started ? positionHref(game.moves, game.ply, learner, led, played) : undefined },
     link: gameLink(played?.from),
     aside,
     path,

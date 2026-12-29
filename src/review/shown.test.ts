@@ -1,10 +1,42 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { uciLine } from '@/lesson/lesson.fixture';
+import { MEETING_INDEX, meetingGuides } from '@/lesson/openings.fixture';
+import { playedGuides } from '@/opportunity/saved';
+
 import { listing } from './review.fixture';
 import { startReview } from './screen';
 import { shownReview } from './shown';
 
+/** The review of White's game of `sans` against the guides it goes through, White having studied `studied`. */
+const reviewOf = (sans: string[], studied: readonly string[] = []) => {
+  const moves = uciLine(...sans);
+  return shownReview({
+    moves,
+    learner: 'white',
+    practice: false,
+    guides: playedGuides(meetingGuides(moves), () => [], MEETING_INDEX, 'white'),
+    studied: ({ id }) => studied.includes(id),
+    screen: startReview('', 0),
+    searches: { analysis: () => undefined, error: () => undefined },
+  }).view;
+};
+
 describe('shownReview', () => {
+  it('keeps the book moves of the openings before the first guide, which nobody leaves', () => {
+    // 2.Bc4 is in no opening; 3.Nf3 gets to the Italian.
+    const { book, theory } = reviewOf(['e4', 'e5', 'Bc4', 'Nc6', 'Nf3', 'Nf6', 'Ng5']);
+    expect(book.map((label) => !!label)).toEqual([true, false, false, false, false, false, true]);
+    expect(theory?.departure).toEqual({ kind: 'followed' });
+  });
+
+  it('retries leaving a guide only where its own lesson was studied', () => {
+    // 4.d3 leaves the Italian, which the Boden-Kieseritzky's game goes on in.
+    const game = ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'd3'];
+    expect(reviewOf(game, ['boden-kieseritzky']).moments).toEqual([]);
+    expect(reviewOf(game, ['italian']).moments).toEqual([7]);
+  });
+
   it("doesn't label a side line's moves with the book moves given for the game's", () => {
     // 1.e4 e5, both book, and 1...c5 tried in place of 1...e5, with nothing searched yet.
     const { view } = shownReview({

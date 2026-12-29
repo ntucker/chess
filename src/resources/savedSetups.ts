@@ -1,5 +1,6 @@
 import { useDLE } from '@data-client/react';
 import { Endpoint, Entity } from '@data-client/rest';
+import { useCallback } from 'react';
 
 import { readStorage, storageKey, writeStorage } from '@/context/storage';
 import type { PositionKey } from '@/lesson/lesson';
@@ -57,17 +58,18 @@ export const getSavedSetups = new Endpoint(async () => ({ lessons: saved() }), {
 const NO_SETUPS: readonly SavedSetup[] = [];
 
 /**
- * The set-ups the learner saved for the lesson `id` (`getSavedSetups`): none
- * until the device answers, so a screen plays the lesson's own marks alone
- * meanwhile, and the same array while they stay.
+ * The set-ups the learner saved, asked for by lesson id (`getSavedSetups`): none
+ * until the device answers, so a screen plays a lesson's own marks alone
+ * meanwhile. The same function, and the same array of a lesson, while they stay.
  *
  * ```ts
- * const saved = useSavedSetups(lesson?.id);
+ * const savedIn = useSavedIn();
+ * const saved = lessons.map(({ id }) => savedIn(id));
  * ```
  */
-export function useSavedSetups(id: string | undefined): readonly SavedSetup[] {
+export function useSavedIn(): (id: string | undefined) => readonly SavedSetup[] {
   const lessons = useDLE(getSavedSetups).data?.lessons;
-  return (id && lessons?.[id]) || NO_SETUPS;
+  return useCallback((id) => (id && lessons?.[id]) || NO_SETUPS, [lessons]);
 }
 
 /**

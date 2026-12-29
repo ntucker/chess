@@ -1,4 +1,4 @@
-import { AsyncBoundary, useFetch, useSuspense } from '@data-client/react';
+import { AsyncBoundary, useFetch } from '@data-client/react';
 import { use, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -19,7 +19,7 @@ import { useLongWait } from '@/components/useLongWait';
 import { useNavigating } from '@/components/navigation';
 import { usePages } from '@/components/usePages';
 import { NewVersionError } from '@/files/newVersion';
-import { getLesson, isLessonId, LessonIndexContext } from '@/resources/lesson';
+import { isLessonId, LessonIndexContext, useLoadedGuides } from '@/resources/lesson';
 import { getProgress } from '@/resources/progress';
 import type { OpeningsParams } from '@/review/address';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
@@ -90,7 +90,7 @@ export function LessonPage({
  * reopens it and the browser's Back returns to the start.
  */
 function Openings({ at, entry }: { readonly at: Address; readonly entry?: string }) {
-  const { store, lesson, side, playAs, pending, pendingMove, played, settingParams } =
+  const { store, guiding, lesson, side, playAs, pending, pendingMove, played, settingParams } =
     useOpeningsGame(at, entry);
   // A navigation in a transition (the browser's Back or Forward) keeps the page
   // up while the next one loads its lesson: a long one says so too. It changes
@@ -99,9 +99,10 @@ function Openings({ at, entry }: { readonly at: Address; readonly entry?: string
   // phone takes to draw it.
   const navigating = useNavigating() && !settingParams;
   const loading = useLongWait(pending || navigating);
-  // A failed lesson clears once the page shows another (Back to the start).
+  // A failed lesson clears once the page needs others (Back to the start).
   // A `key` would remount the page and lose the game, so the boundary resets.
-  const resetOnLesson = useMemo(() => resetListener(lesson), [lesson]);
+  const needed = guiding.guides.map(({ id }) => id).join(' ');
+  const resetOnLessons = useMemo(() => resetListener(needed), [needed]);
   const index = use(LessonIndexContext);
   const [game] = store;
   return (
@@ -116,10 +117,10 @@ function Openings({ at, entry }: { readonly at: Address; readonly entry?: string
         />
       }
       errorComponent={LessonFailure}
-      listen={resetOnLesson}
+      listen={resetOnLessons}
     >
       <LessonScreen
-        id={lesson}
+        guiding={guiding}
         opportunity={at.opportunity}
         side={side}
         onPlayAs={playAs}
@@ -134,17 +135,22 @@ function Openings({ at, entry }: { readonly at: Address; readonly entry?: string
 }
 
 /**
- * The lesson `id` played on the board, in Explore or Practice, or before
- * one is picked, the openings of `side` alone. It asks which layout the
- * panel takes (`useLayout`), as only a screen may: the frame around it,
- * which pre-renders, takes its parts from narrow.css.
+ * The lesson the game is in (`guiding`) played on the board, in Explore or
+ * Practice, or before one is picked, the openings of `side` alone. It loads
+ * every lesson the game goes through, since each labels the moves played in
+ * it. It asks which layout the panel takes (`useLayout`), as only a screen
+ * may: the frame around it, which pre-renders, takes its parts from narrow.css.
  */
-function LessonScreen({ id, onPlayAs, ...input }: Omit<LessonScreenInput, 'picked'>) {
+function LessonScreen({
+  guiding: { guides, at },
+  onPlayAs,
+  ...input
+}: Omit<LessonScreenInput, 'guides' | 'at'> & Pick<ReturnType<typeof useOpeningsGame>, 'guiding'>) {
   const phone = useLayout() === 'phone';
   // The progress loads beside the lesson, rather than once it has loaded.
   useFetch(getProgress);
-  const picked = useSuspense(getLesson, id ?? null);
-  const model = useLessonScreen({ id, picked, onPlayAs, ...input });
+  const loaded = useLoadedGuides(guides);
+  const model = useLessonScreen({ guides: loaded, at, onPlayAs, ...input });
   // The settings sheet, from a phone's header or a wide page's bar, and a phone's pages under the board.
   const [settingsOpen, setSettingsOpen] = useState(false);
   // Where the player's bar has no room for the mode, the settings hold it.

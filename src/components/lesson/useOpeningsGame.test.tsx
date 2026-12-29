@@ -6,9 +6,9 @@ import { AT_ONCE } from '@/components/navigation';
 import type { Color } from '@/game/replay';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { lessonOf, variationLine } from '@/lesson/openings';
-import { FIXTURE_INDEX } from '@/lesson/openings.fixture';
+import { FIXTURE_INDEX, MEETING_INDEX, MEETING_LINE } from '@/lesson/openings.fixture';
 import { LessonIndexContext, type LessonId } from '@/resources/lesson';
-import { clearedParams, opportunityHref, START_PARAMS } from '@/review/address';
+import { clearedParams, opportunityHref, opportunityName, START_PARAMS } from '@/review/address';
 import { SettingsProvider, useSettings } from '@/settings/SettingsProvider';
 
 import { type Address, useOpeningsGame } from './useOpeningsGame';
@@ -60,11 +60,12 @@ const render = (
   variation: string | undefined,
   key?: string,
   params?: Omit<Address, 'address' | 'variation'>,
+  index = FIXTURE_INDEX,
 ) =>
   act(() => {
     root ??= createRoot();
     root.render(
-      <LessonIndexContext value={FIXTURE_INDEX}>
+      <LessonIndexContext value={index}>
         <SettingsProvider>
           <Page at={{ address, variation, ...params }} entry={key} />
         </SettingsProvider>
@@ -397,6 +398,57 @@ describe('useOpeningsGame', () => {
     await play('d2d4', 'd7d5', 'c2c4');
     expect(mockRouter.replace).toHaveBeenCalledWith('/lesson/slav', AT_ONCE);
     expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it('goes on in the lesson its moves lead to by another order, and back in the one before', async () => {
+    const showIn = (address: LessonId, params?: Omit<Address, 'address' | 'variation'>) =>
+      render(address, undefined, '0.0', params, MEETING_INDEX);
+    await showIn('boden-kieseritzky');
+    const [last, ...before] = uciLine(...MEETING_LINE.slice(0, 6)).reverse();
+    await play(...before.reverse().slice(latest().store[0].ply));
+    expect([latest().lesson, latest().guiding.guides.length]).toEqual(['boden-kieseritzky', 1]);
+    await play(last);
+    expect(latest().lesson).toBe('italian');
+    expect(latest().guiding).toMatchObject({
+      guides: [{ id: 'boden-kieseritzky' }, { id: 'italian', ply: 6 }],
+      at: 1,
+    });
+    expect(mockRouter.replace).toHaveBeenLastCalledWith('/lesson/italian', AT_ONCE);
+    // Both are loaded: a step from one to the other shows at once.
+    const rendered = renders.length;
+    await act(() => latest().store[1]({ type: 'goto', ply: 5 }));
+    expect(renders.slice(rendered).some(({ pending }) => pending)).toBe(false);
+    expect(latest().lesson).toBe('boden-kieseritzky');
+    expect(moves()).toEqual(uciLine(...MEETING_LINE.slice(0, 6)));
+    // The address stays the game's, so a step changes no history.
+    await showIn('italian');
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+    expect([latest().lesson, latest().store[0].ply]).toEqual(['boden-kieseritzky', 5]);
+  });
+
+  it('keeps the moves of a link to the lesson its game started in', async () => {
+    const link = { moves: uciLine(...MEETING_LINE).join(' '), ply: '7' };
+    await render('boden-kieseritzky', undefined, '0.0', link, MEETING_INDEX);
+    expect(latest().lesson).toBe('italian');
+    expect(mockRouter.replace).toHaveBeenLastCalledWith(
+      { pathname: '/lesson/italian', params: link },
+      AT_ONCE,
+    );
+  });
+
+  it("keeps the lesson of its own opened opportunity for as long as the game goes through it, not a set-up's", async () => {
+    const line = uciLine(...MEETING_LINE);
+    const open = (opportunity: string) => {
+      const at = ['white', 'boden-kieseritzky'] as const;
+      const { params } = opportunityHref(opportunity, line, line.length, ...at);
+      return render('boden-kieseritzky', undefined, '0.0', params, MEETING_INDEX);
+    };
+    await open('cue');
+    expect([latest().lesson, moves()]).toEqual(['boden-kieseritzky', line]);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    // The learner's set-ups stay open from one lesson into another.
+    await open(opportunityName({ key: 'cue', from: 'saved', lesson: 'boden-kieseritzky' }));
+    expect(latest().lesson).toBe('italian');
   });
 
   it('resumes the game a history entry had on Back and Forward, or starts its address', async () => {

@@ -4,6 +4,7 @@ import { INITIAL_FEN } from 'chessops/fen';
 import { type Mark, positionHash } from '@/progress/progress';
 
 import { cleanLineEnds, linePlace, walkClean } from './cleanRun';
+import { bookMoves } from './guides';
 import { countedBranches, guideWalk, sourceWalk, walkTraps } from './guideWalk';
 import type { Lesson, SetupNode } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine, viewAfter, withMoves } from './lesson.fixture';
@@ -14,7 +15,7 @@ import { BC5, START, storingLines } from './opportunityGuide.fixture';
 import { type GuideReply, guideOf, guideRows, opportunityGuide } from './opportunityGuide';
 import { guideLesson } from './openings.fixture';
 import { lessonIndex, openingsLesson } from './openings';
-import { bookMoves, candidates, lineKeys } from './select';
+import { candidates, lineKeys } from './select';
 import { setupTree } from './setupTree';
 
 const STAFFORD = readShippedLesson('stafford');
@@ -47,7 +48,7 @@ describe('guideWalk', () => {
       expect.objectContaining({ uci: uci(...at, 'h5'), book: true }),
     ]);
     expect(WALK.positions[keyAfter(...at)].moves[0].book).toBeUndefined();
-    expect(bookMoves(WALK, uciLine(...at, 'h5')).at(-1)).toBe('book');
+    expect(bookMoves([{ lesson: WALK, ply: 0 }], uciLine(...at, 'h5')).at(-1)).toBe('book');
   });
 
   it("follows the guide's answer, not the book's, in a mistake's line: 6.Be2 Ng4", () => {

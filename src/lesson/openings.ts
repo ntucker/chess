@@ -8,13 +8,21 @@
  * plays both sides; every lesson lists them, so stepping back to them picks
  * another. Pure functions over the lesson index
  * (assets/lessons/index.json), like the rest of src/lesson/.
+ *
+ * A game also gets to a lesson by its positions, in another order than its
+ * lines, and goes on from one lesson's guide into another's (`guidesOf`).
  */
 import { Chess } from 'chessops/chess';
 import { INITIAL_FEN } from 'chessops/fen';
 import {
+  afterMove,
   type Color,
+  legalMoves,
+  opposite,
+  parsePosition,
   parsePositionKey,
   playMove,
+  playUnchecked,
   positionKey,
   readPositionKey,
 } from '@/game/replay';
@@ -33,7 +41,7 @@ import {
   type VariationId,
 } from './lesson';
 import { LikeliestFirst, type Walked } from './likeliestFirst';
-import { lineKeys, type VariationOf, variationPath } from './select';
+import { entryWithMoves, lineKeys, type VariationOf, variationPath } from './select';
 import { moveGames, moveShare, positionGames, uncounted } from './share';
 
 /**
@@ -64,6 +72,20 @@ export interface IndexEntry extends Pick<Lesson, 'title' | 'side' | 'sources'> {
   readonly variations: readonly IndexVariation[];
   /** Where the opening list shows it, for a lesson that names one (`Lesson.branchOf`). */
   readonly branchOf?: BranchPlace;
+  /**
+   * The `positionHash` of each early position that its guide has moves for: one
+   * a guide of its side gets to within `EARLY_PLIES` moves of the start, or a
+   * move off the lines that pick a lesson. A game that gets to one by another
+   * order is in this guide too (`guidesOf`). Every lesson of the side that has
+   * moves for one lists it, so a game leaves no guide that goes on there.
+   */
+  readonly early: readonly string[];
+  /**
+   * The same past the early ones, too many to list, for a game in its guide:
+   * the positions one move from it that it has no moves for and another
+   * lesson of its side has, each by its `positionHash`, with that lesson.
+   */
+  readonly joins?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -99,6 +121,14 @@ export interface IndexVariation extends VariationOf {
 }
 
 /**
+ * How many moves from the start `IndexEntry.early` follows the guides: far
+ * enough for the usual orders of an opening's first moves (1.Nf3 d5 2.d4,
+ * 1.d4 d5 2.Nf3 Nf6 3.c4 c6); a seventh would add 6 KB to what the start page
+ * downloads.
+ */
+const EARLY_PLIES = 6;
+
+/**
  * Every lesson's `IndexEntry`, by lesson id. Each lesson has a line
  * (`lessonIndex` throws otherwise), and no line of one is the start of
  * another's (src/resources/lesson.test.ts holds it).
@@ -123,6 +153,15 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
   const variations = new Map(
     lessons.map((lesson) => [lesson, variationLines(lesson, lines.get(lesson)!)]),
   );
+  const early = new Map(
+    (['white', 'black'] as const).flatMap((side) => {
+      const ofSide = lessons.filter((lesson) => lesson.side === side);
+      return earlyPositions(
+        ofSide,
+        ofSide.flatMap((lesson) => lines.get(lesson)!),
+      );
+    }),
+  );
   return Object.fromEntries(
     lessons.map((lesson) => {
       const { id, title, side, sources } = lesson;
@@ -133,6 +172,7 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
         lineEnds: cleanEndHashes(lesson, line),
       }));
       const host = lessons.find((other) => other.id === lesson.branchOf);
+      const joins = joinsOf(lesson, lessons, early);
       return [
         id,
         {
@@ -142,10 +182,89 @@ export function lessonIndex(lessons: readonly Lesson[]): LessonIndex {
           lines: picks,
           variations: variations.get(lesson)!,
           ...(host && { branchOf: branchPlace(lesson, picking, host, variations.get(host)!) }),
+          early: early.get(lesson)!,
+          ...(Object.keys(joins).length > 0 && { joins }),
         },
       ];
     }),
   );
+}
+
+/** Each of `lessons`, all of one side's, with its `IndexEntry.early`; `picks` are the lines that pick them. */
+function earlyPositions(
+  lessons: readonly Lesson[],
+  picks: readonly Uci[][],
+): (readonly [Lesson, readonly string[]])[] {
+  const picking = new Set(picks.flatMap((line) => lineKeys(line).slice(0, -1)));
+  // A move off the lines that pick a lesson, however late: 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.d3, the Italian.
+  const early = new Set([...picking].flatMap(nextPositions));
+  for (const lesson of lessons) for (const key of firstPositions(lesson)) early.add(key);
+  const listed = [...early].filter((key) => !picking.has(key));
+  return lessons.map((lesson) => {
+    const covered = listed.filter((key) => entryWithMoves(lesson, key));
+    return [lesson, covered.map(positionHash).sort()];
+  });
+}
+
+/** The positions `lesson`'s guide has moves for within `EARLY_PLIES` moves of the start. */
+function firstPositions(lesson: Lesson): ReadonlySet<PositionKey> {
+  const found = new Set<PositionKey>();
+  let reached = new Set([positionKey(parsePosition(lesson.start)!)]);
+  for (let ply = 0; ply <= EARLY_PLIES; ply++) {
+    const next = new Set<PositionKey>();
+    for (const key of reached) {
+      const entry = entryWithMoves(lesson, key);
+      if (!entry || found.has(key)) continue;
+      found.add(key);
+      for (const { uci } of entry.moves) {
+        next.add(positionKey(playUnchecked(readPositionKey(key)!, uci)));
+      }
+    }
+    reached = next;
+  }
+  return found;
+}
+
+/**
+ * `IndexEntry.joins` for `lesson` among `lessons`, whose `early` positions
+ * need none. Any legal move counts, the guide's last on a line or one it
+ * doesn't have.
+ */
+function joinsOf(
+  lesson: Lesson,
+  lessons: readonly Lesson[],
+  early: ReadonlyMap<Lesson, readonly string[]>,
+): Record<string, string> {
+  const others = hostsFirst(lessons).filter(
+    (other) => other !== lesson && other.side === lesson.side,
+  );
+  const joins = new Map<string, string>();
+  for (const [key, { moves }] of Object.entries(lesson.positions)) {
+    if (!moves.length) continue;
+    for (const next of nextPositions(key)) {
+      if (entryWithMoves(lesson, next)) continue;
+      const other = others.find((other) => entryWithMoves(other, next));
+      if (!other) continue;
+      const hash = positionHash(next);
+      if (!early.get(other)!.includes(hash)) joins.set(hash, other.id);
+    }
+  }
+  // In order of hash, so the file changes only where a join does.
+  return Object.fromEntries([...joins].sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/**
+ * `lessons` with those that branch from another (`Lesson.branchOf`) last: of
+ * several with moves for a position, a game goes on in the first. Example:
+ * the Italian rather than the Evans Gambit, which a later move of it picks.
+ */
+const hostsFirst = <L extends { readonly branchOf?: unknown }>(lessons: readonly L[]) =>
+  [...lessons].sort((a, b) => Number(!!a.branchOf) - Number(!!b.branchOf));
+
+/** The position after each legal move at `key`. */
+function nextPositions(key: PositionKey): PositionKey[] {
+  const pos = readPositionKey(key)!;
+  return legalMoves(pos).map((move) => positionKey(afterMove(pos, move)));
 }
 
 /**
@@ -380,14 +499,114 @@ const linesOf = <Id extends string>(index: LessonIndex<Id>, side: Color) =>
     index[id].side === side ? index[id].lines.map((line) => ({ id, line })) : [],
   );
 
-/** The lesson of `side` that `line` plays: the one a line it begins with picks; none before one does. */
-export function lessonOf<Id extends string>(
+/** A guide a game goes through: the lesson, from the position after its first `ply` moves on. */
+export interface GuideStretch<Id extends string = string> {
+  readonly id: Id;
+  readonly ply: number;
+}
+
+/**
+ * The lessons of `side` whose guides `line` goes through, in order; none where
+ * nothing picks one. A line it begins with picks the first, which it is in
+ * from the start (`OpeningLine`); else the first position one has moves for
+ * does, from there on: 1.d4 e6 2.e4 is the French. The game stays in a guide
+ * while that has moves for the position, and past it until it reaches one
+ * another has moves for (`IndexEntry.early`, `joins`). Example: 1.e4 e5 2.Nf3
+ * Nf6 picks the Boden-Kieseritzky, whose guide has no move after 3.Bc4 Nc6, a
+ * position of the Italian's: from there it is the Italian. The same answer
+ * for the same array of moves.
+ */
+export function guidesOf<Id extends string>(
   index: LessonIndex<Id>,
   side: Color,
   line: readonly Uci[],
-): Id | undefined {
-  return linesOf(index, side).find(({ line: { moves } }) => startsWith(line, moves))?.id;
+): readonly GuideStretch<Id>[] {
+  let ofIndex = guidesFound.get(index);
+  if (!ofIndex) guidesFound.set(index, (ofIndex = new WeakMap()));
+  return cached(ofIndex, line, side, () => findGuides(index, side, line)) as GuideStretch<Id>[];
 }
+
+/** `guidesOf` as `side`, or where that is none, as the other side. */
+export function guidesOfEither<Id extends string>(
+  index: LessonIndex<Id>,
+  side: Color,
+  line: readonly Uci[],
+): readonly GuideStretch<Id>[] {
+  const own = guidesOf(index, side, line);
+  return own.length ? own : guidesOf(index, opposite(side), line);
+}
+
+/** `guidesOf`'s answers by the game's moves, which a page asks for several times at each render. */
+const guidesFound = new WeakMap<
+  LessonIndex,
+  WeakMap<readonly Uci[], Map<string, readonly GuideStretch[]>>
+>();
+
+/** `guidesOf`, worked out. */
+function findGuides<Id extends string>(
+  index: LessonIndex<Id>,
+  side: Color,
+  line: readonly Uci[],
+): readonly GuideStretch<Id>[] {
+  const byLine = linesOf(index, side).find(({ line: { moves } }) => startsWith(line, moves));
+  const early = earlyLessons(index, side);
+  const guides: GuideStretch<Id>[] = byLine ? [{ id: byLine.id, ply: 0 }] : [];
+  const pos = Chess.default();
+  for (let ply = 0; ply <= line.length; ply++) {
+    // The page plays only legal moves, so `playLine`'s check and SAN are skipped: a list of
+    // imported games asks this of every whole game as it draws.
+    if (ply > 0) playUnchecked(pos, line[ply - 1]);
+    // The line that picks a lesson picks it whichever others have its positions.
+    if (!byLine || ply > byLine.line.moves.length) {
+      const last = guides.at(-1)?.id;
+      const hash = positionHash(positionKey(pos));
+      const having = early.get(hash);
+      const next = having
+        ? (having.find((id) => id === last) ?? having[0])
+        : last && (index[last].joins?.[hash] as Id | undefined);
+      if (next && next !== last) guides.push({ id: next, ply });
+    }
+  }
+  return guides;
+}
+
+/** The lessons of `side` that have each early position (`IndexEntry.early`), by its hash (`hostsFirst`). */
+const earlyLessons = <Id extends string>(index: LessonIndex<Id>, side: Color) =>
+  cached(
+    earlyFound as WeakMap<LessonIndex<Id>, Map<string, ReadonlyMap<string, Id[]>>>,
+    index,
+    side,
+    () => {
+      const ofSide = (Object.keys(index) as Id[])
+        .filter((id) => index[id].side === side)
+        .map((id) => ({ id, early: index[id].early, branchOf: index[id].branchOf }));
+      const found = new Map<string, Id[]>();
+      for (const { id, early } of hostsFirst(ofSide))
+        for (const hash of early) found.set(hash, [...(found.get(hash) ?? []), id]);
+      return found;
+    },
+  );
+const earlyFound = new WeakMap<LessonIndex, Map<string, ReadonlyMap<string, string[]>>>();
+
+/** The place among `guides` of the one a game is in after `ply` moves; -1 before the first. */
+export const guideIndexAt = (guides: readonly { readonly ply: number }[], ply: number): number =>
+  guides.findLastIndex((guide) => guide.ply <= ply);
+
+/** The one of `guides` a game is in after `ply` moves; none before the first. */
+export const guideAt = <Guide extends { readonly ply: number }>(
+  guides: readonly Guide[],
+  ply: number,
+): Guide | undefined => guides[guideIndexAt(guides, ply)];
+
+/**
+ * The lesson of `side` that `line` has got to (`guidesOf`); none before one
+ * is picked.
+ */
+export const lessonOf = <Id extends string>(
+  index: LessonIndex<Id>,
+  side: Color,
+  line: readonly Uci[],
+): Id | undefined => guidesOf(index, side, line).at(-1)?.id;
 
 /**
  * Whether `line` is among the moves `side`'s lessons share before a line
@@ -401,9 +620,14 @@ export const isPicking = (index: LessonIndex, side: Color, line: readonly Uci[])
 /**
  * How many of `line`'s first moves pick the opening: those played where
  * `isPicking` holds that go on along a lesson's line, which a Practice run
- * judges as no move of the learner's. A move that leaves every lesson isn't one.
+ * judges as no move of the learner's. A move that leaves every lesson isn't
+ * one, unless the game then gets to a lesson by another order (`guidesOf`):
+ * all the moves to there pick it, 1.d4 e6 2.e4 the French.
  */
 export function pickingMoves(index: LessonIndex, side: Color, line: readonly Uci[]): number {
+  const first = guidesOf(index, side, line)[0];
+  // At 0 a line picks it, whose moves are counted below.
+  if (first && first.ply > 0) return first.ply;
   let picks = 0;
   while (
     picks < line.length &&
@@ -489,6 +713,8 @@ function openingMoves(index: LessonIndex, side: Color): Map<PositionKey, Opening
  * the other's answers.
  */
 export const openingsId = (side: Color) => `openings-${side}`;
+/** Whether `lesson` is its side's `openingsLesson`: choices of a guide, not one. */
+export const isOpenings = ({ id, side }: Pick<Lesson, 'id' | 'side'>) => id === openingsId(side);
 /** `openingsLesson`'s one variation. */
 const OPENINGS_VARIATION = 'openings';
 
