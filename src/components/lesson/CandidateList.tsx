@@ -114,7 +114,7 @@ interface Props extends ListProps {
  * A list of moves at the position on the board, one row each: `listProps`
  * says which moves, and `rowShares` which show their share of the games.
  * Stockfish's best after the guide's moves (`engineBest`) is marked as the
- * top engine move, and rare rows come last, when the learner asks for them.
+ * top engine move, and rare rows show when the learner asks for them, last or under their heading.
  *
  * Every row whose move serves an opportunity says how under it (`steps`):
  * leads to a trap, sets it, or punishes the mistake. Before the mistake, it
@@ -136,8 +136,8 @@ interface Props extends ListProps {
  * (`ShareBar`); a comfortable list's key says how many games they have, and a compact one leaves
  * that to each count's tooltip. A move they played once says that it is no habit yet. Where they
  * have no game and their moves are guessed, the bars are striped, and a move they play more than
- * their level in similar positions says so. The learner's moves at a position of several guides are
- * grouped by guide, under its name (`Candidate.under`). A row's progress mark ends it, and a
+ * their level in similar positions says so. The moves at a position of several guides are grouped
+ * by guide, under its name, or as shared (`Candidate.under`). A row's progress mark ends it, and a
  * comfortable list's key beside the heading names the marks it shows (a compact one's rows still
  * say theirs to screen readers).
  */
@@ -315,7 +315,7 @@ export function CandidateList({
   );
 }
 
-/** Whether `row` goes under another guide's name than the one `before` it, or under none after one that does. */
+/** Whether `row` goes under another heading than the one `before` it, or under none after one that does. */
 const startsGroup = (before: Candidate | undefined, row: Candidate) => before?.under !== row.under;
 
 /** What sets the rows of `guide` apart: a rule from the rows before them, if any (`divided`), and its name. */

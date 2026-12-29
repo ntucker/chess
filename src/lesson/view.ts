@@ -27,6 +27,7 @@ import { type GameGuides, guideAlone, guidesAfter, guidesAlong, type GuideSource
 import type { GuidePages, Idea, Lesson, PositionKey, Uci } from './lesson';
 import { type BoardNote, boardNote, followedMoves, type Trap } from './mistakes';
 import { namedMoves, type Names, namesAny, nextMoves } from './named';
+import { openingAt } from './openings';
 import { isDrawn, playedLastElsewhere } from './otherOrder';
 import {
   type Candidate,
@@ -37,6 +38,7 @@ import {
   lineVariation,
   type TheirReplies,
   type VariationOf,
+  underHeadings,
 } from './select';
 
 /**
@@ -153,7 +155,7 @@ export interface LessonView {
   readonly lineEnd?: number;
   /** The variation the board is in, the opening itself first (see `lineVariation`). */
   readonly variation: readonly VariationOf[];
-  /** The guides' moves, rare ones last (`Candidate.rare`), after those `theirs` count; the list is `Guidance.candidates`. */
+  /** The guides' moves and those `theirs` count, in the list's order (`underHeadings`); the list is `Guidance.candidates`. */
   readonly candidates: readonly Candidate[];
   /** Whose games the candidates' shares count, or whose moves they guess, on the opponent's turn against a person. */
   readonly theirs?: TheirMoves;
@@ -198,7 +200,7 @@ export function againstPerson(
   if (view.learnerToMove) return view;
   const against = (replies: TheirReplies, theirs: TheirMoves): LessonView => ({
     ...view,
-    candidates: candidatesAgainst(opponent, view.guides, view.key, replies),
+    candidates: listedMoves(opponent, view, replies),
     theirs,
   });
   const played = playedAt(games, view.key);
@@ -211,6 +213,19 @@ export function againstPerson(
   if (guessed.guesses.length) return against(guessed, theirs);
   // Until the guesses are in, the rows wait for them: another share there would pass for theirs.
   return { ...view, theirs };
+}
+
+/** The moves at a view's position as its list groups them, those of the guide the page names first. */
+function listedMoves(
+  opponent: Opponent,
+  { through, guides, key, ply }: Pick<LessonView, 'through' | 'guides' | 'key' | 'ply'>,
+  theirs?: TheirReplies,
+): Candidate[] {
+  const home = openingAt(through.path, ply);
+  return underHeadings(
+    candidatesAgainst(opponent, guides, key, theirs),
+    guides.find(({ id }) => id === home)?.title,
+  );
 }
 
 /** The view of the guides alone; against a person, `againstPerson` adds theirs. */
@@ -250,7 +265,7 @@ export function lessonView({
       lesson,
       keys.filter((_, n) => places[n]),
     ),
-    candidates: candidatesAgainst(opponent, guides[ply], key),
+    candidates: listedMoves(opponent, { through, guides: guides[ply], key, ply }),
     notes,
     playedFrom,
     card: practiceCard(guided, ply, notes, playedFrom),

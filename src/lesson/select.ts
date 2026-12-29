@@ -46,6 +46,9 @@ export function entryWithMoves(lesson: GuidePages, key: PositionKey): LessonPosi
   return entry?.moves.length ? entry : undefined;
 }
 
+/** The heading over the moves of more than one guide: the learner's they recommend, or the opponent's they list. */
+export const SHARED = 'Shared';
+
 /** A move a list shows at a position, the guide's or not, with what its row shows. */
 export interface Candidate {
   /** The move as the lesson file stores it: book flag, risk, notes. */
@@ -58,12 +61,12 @@ export interface Candidate {
   readonly next: PositionKey;
   /** The guide, by its lesson's id, that `move` is from (`guideMoveAt`). None on a row that is no guide's. */
   readonly guide?: string;
-  /** Where the list groups the moves of several guides, the title of the one this row goes under (`byGuide`). */
-  readonly under?: string;
   /**
-   * The titles of the guides a row names beside its move: on the learner's turn those that all
-   * recommend it, on the opponent's those that list it where another guide there doesn't.
+   * Where the position is several guides', the heading this row goes under (`underHeadings`): the
+   * title of the guide whose move it is, or `SHARED`.
    */
+  readonly under?: string;
+  /** The titles of the guides whose move a `SHARED` row is, where they aren't all of those there. */
   readonly named?: readonly string[];
   /**
    * The move's share of the candidates' games in the band, from 0 to 1;
@@ -138,10 +141,8 @@ export function mainCandidate(candidates: readonly Candidate[]): Candidate | und
   );
   // The first of each guide: a study's safe choice comes before its sharp one.
   const first = advised.filter((row, i) => i === 0 || row.under !== advised[i - 1].under);
-  return first.reduce(
-    (main, row) => ((row.share ?? 0) > (main.share ?? 0) ? row : main),
-    advised[0] ?? candidates[0],
-  );
+  const among = first.length ? first : candidates;
+  return among.reduce((main, row) => ((row.share ?? 0) > (main.share ?? 0) ? row : main), among[0]);
 }
 
 /**
@@ -154,8 +155,9 @@ export function mainCandidate(candidates: readonly Candidate[]): Candidate | und
  * three times as often. Empty unless `key` is inside a guide. On the
  * opponent's turn the rare ones are marked and come last (`rareLast`).
  *
- * Where several guides have moves, each move is one row, and the learner's are
- * grouped by the guide that recommends them (`byGuide`), with the share `mergedRows` gives it.
+ * Where several guides have moves, each move is one row, with the share `mergedRows` gives it and
+ * the heading it goes under in the list (`underHeadings`). The learner's come grouped so (`byGuide`);
+ * the opponent's stay in the order they are played, which picks the reply (`lessonOpponent`).
  *
  * Against a person, `theirs` are the moves they `played` at `key`, most played
  * first, on the opponent's turn: where there are any they come first, the
@@ -179,7 +181,7 @@ export function candidates(
   const learner = pos.turn === guides[0].side;
   const arranged = () => {
     const rows = mergedRows(having, lists, key, band);
-    return learner ? byGuide(having, lists, rows, key) : namedWhereSome(having, rows, key);
+    return learner ? byGuide(having, lists, rows, key) : withHeadings(having, rows, key);
   };
   const rows = lists.length > 1 ? arranged() : lists.flat();
   if (learner) return rows;
@@ -240,7 +242,7 @@ function mergedRows(
 
 /**
  * The learner's `rows` at `key`, where the guides `having` moves are several, each move once: those
- * several guides recommend first, naming them (`Candidate.named`), then the rest by guide
+ * several guides recommend first (`SHARED`), then the rest by guide
  * (`Candidate.under`), each under the one that recommends it, or that nobody recommends under the
  * first that lists it. Under a guide they keep that guide's order (`lists`). Guides that
  * recommend a move of their own come first, the one with the fewest rows leading, so its move isn't
@@ -265,7 +267,7 @@ function byGuide(
       playsAsBook(move) ? [guide.title] : [],
     );
     if (named.length > 1) {
-      shared.push({ ...row, named });
+      shared.push(sharedRow(row, named, having));
       continue;
     }
     const group = groups.find(({ id }) => id === row.guide)!;
@@ -284,18 +286,45 @@ function byGuide(
   return [...shared, ...groups.flatMap((group) => group.rows)];
 }
 
-/** The opponent's `rows` at `key`, the most played first, each naming the guides that list it where not all of those `having` moves do. */
-const namedWhereSome = (
+/**
+ * The opponent's `rows` at `key`, the most played first, each with its heading in the list
+ * (`underHeadings`) where the guides `having` moves are several: the one guide that lists it, or
+ * `SHARED`, naming those that do where another doesn't.
+ */
+function withHeadings(
   having: readonly GuidePages[],
   rows: readonly Candidate[],
   key: PositionKey,
-): Candidate[] =>
-  [...rows].sort(byShare).map((row) => {
-    const listing = guideMovesOf(having, key, row.move.uci);
-    return listing.length < having.length
-      ? { ...row, named: listing.map(({ guide }) => guide.title) }
-      : row;
+): Candidate[] {
+  return [...rows].sort(byShare).map((row) => {
+    const titles = guideMovesOf(having, key, row.move.uci).map(({ guide }) => guide.title);
+    return titles.length > 1 ? sharedRow(row, titles, having) : { ...row, under: titles[0] };
   });
+}
+
+/** `row` under `SHARED`, for the guides of `titles`: named where they aren't all of those `having` moves there. */
+const sharedRow = (
+  row: Candidate,
+  titles: readonly string[],
+  having: readonly GuidePages[],
+): Candidate => ({
+  ...row,
+  under: SHARED,
+  ...(titles.length < having.length && { named: titles }),
+});
+
+/**
+ * `rows` as a list shows them, each heading's (`Candidate.under`) together, in their own order:
+ * those of several guides first (`SHARED`), then those of the guide titled `home`, the one the page
+ * is on, then each other guide's, as the headings come. Rows under none, which no guide has, are last.
+ */
+export function underHeadings(rows: readonly Candidate[], home?: string): Candidate[] {
+  const headings = new Set([SHARED, home, ...rows.map(({ under }) => under)]);
+  headings.delete(undefined);
+  return [...headings, undefined].flatMap((heading) =>
+    rows.filter(({ under }) => under === heading),
+  );
+}
 
 /**
  * How often players at the person's level play `row`'s move: as `level` says,

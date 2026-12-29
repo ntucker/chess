@@ -18,6 +18,7 @@ import {
   guideMoveVariation,
   isGuideRow,
   rowVariation,
+  SHARED,
   variationPath,
 } from './select';
 import type { LessonView } from './view';
@@ -70,10 +71,12 @@ export function candidateWords<Id extends string>({
     picking ? lessonsAfter(index, lesson.side, view.key, uci) : [];
   const { through, guides, ply, key } = view;
   const guideOf = (id: string) => guides.find((guide) => guide.id === id);
-  // The guide a guide row's caption reads: the one it goes under, else the page's where that has
-  // the move, else the row's own.
+  // The guide a guide row's caption reads: the one it goes under, or where that is none or several,
+  // the page's if that has the move, else the row's own.
   const speaker = ({ guide, under, move: { uci } }: Candidate): GuidePages => {
-    const own = guide !== undefined && (under !== undefined || !guideMove(lesson, key, uci));
+    const own =
+      guide !== undefined &&
+      ((under !== undefined && under !== SHARED) || !guideMove(lesson, key, uci));
     return (own && guideOf(guide)) || lesson;
   };
   // Each row's variation is one of its own guide's, whose path its caption is read beside.

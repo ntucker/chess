@@ -422,7 +422,12 @@ describe('CandidateList', () => {
 
   describe('at a position of several guides', () => {
     const under = (row: Candidate, guide: string) => ({ ...row, under: guide });
-    const [NF3, E4, D4] = [COMMON, candidate('e2e4', 'e4'), candidate('d2d4', 'd4')];
+    const [NF3, E4, D4, C4] = [
+      COMMON,
+      candidate('e2e4', 'e4'),
+      candidate('d2d4', 'd4'),
+      candidate('c2c4', 'c4'),
+    ];
     /** What the list shows from top to bottom: each guide's name, and each row's move. */
     const order = (props: Props, density: Density) =>
       render({ rare: [], density, ...props }, (host) =>
@@ -437,13 +442,21 @@ describe('CandidateList', () => {
       for (const density of ['comfortable', 'compact'] as const) {
         const candidates = [under(NF3, 'Evans'), under(E4, 'Italian'), under(D4, 'Italian')];
         expect(order({ candidates }, density)).toEqual(['Evans', 'Nf3', 'Italian', 'e4', 'd4']);
-        // A move all of them play comes before any of their names, and one no guide has after its
-        // own rule.
+        // A move no guide has comes after them, and a rare one shown joins its guide's.
         const mixed = {
-          candidates: [NF3, under(E4, 'Evans')],
+          candidates: [under(NF3, 'Evans'), under(E4, 'Italian')],
           stepRows: [D4],
+          rare: [under(C4, 'Evans')],
+          rareShown: true,
         };
-        expect(order(mixed, density)).toEqual(['Nf3', 'Evans', 'e4', 'd4']);
+        expect(order(mixed, density).slice(0, 6)).toEqual([
+          'Evans',
+          'Nf3',
+          'c4',
+          'Italian',
+          'e4',
+          'd4',
+        ]);
       }
     });
 

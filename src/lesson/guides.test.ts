@@ -45,7 +45,7 @@ import {
 } from './openings.fixture';
 import { mistakeLine } from './mistakes';
 import { isDrawn } from './otherOrder';
-import type { Candidate } from './select';
+import { type Candidate, candidatesAgainst, mainCandidate } from './select';
 import { sharedGuides } from './shared';
 import { lessonView, type LessonView } from './view';
 
@@ -319,8 +319,11 @@ const viewOf = (through: GameGuides, line: readonly Uci[]) =>
   });
 
 /** What the screen says at `view`'s position, past picking, whichever moves led there: its rows with their marks, its notes, and the reply a clean run steers to. */
+const byUci = (a: Candidate, b: Candidate) => a.move.uci.localeCompare(b.move.uci);
+
 const saidAt = (view: LessonView, side: Color, progress: MarkedPositions) => ({
-  rows: view.candidates.map((row) => {
+  // The page's own guide leads the list, so another order of the moves can give another order of rows.
+  rows: view.candidates.toSorted(byUci).map((row) => {
     const { mistake } = row.move;
     const guide = view.guides.find(({ id }) => id === row.guide)!;
     // The shared file stores the line, which a lesson's guide goes on to tell.
@@ -333,7 +336,11 @@ const saidAt = (view: LessonView, side: Color, progress: MarkedPositions) => ({
     before === undefined ? [[id, note.text]] : [],
   ),
   marks: listMarks({ side, index: INDEX, progress, view, picking: false }),
-  reply: steering(side, progress, CLEAN)!(view.candidates, view.keys, view.guides)?.san,
+  reply: steering(side, progress, CLEAN)!(
+    candidatesAgainst(1500, view.guides, view.key),
+    view.keys,
+    view.guides,
+  )?.san,
 });
 
 /** Practice in a clean run. */
@@ -482,25 +489,35 @@ describe('the shipped guides', () => {
     return { line, through, view: viewOf(through, line) };
   };
 
-  it('list the moves of each guide at a position under its name, the fewest first', () => {
-    const { view } = played('Nf3', 'Nc6', 'e4', 'e5', 'Bc4', 'Bc5');
-    const groups = Object.entries(Object.groupBy(view.candidates, ({ under }) => under ?? '')).map(
-      ([title, rows]) => [title, rows!.map(({ san }) => san)],
-    );
-    expect(groups).toEqual([
-      ['Evans Gambit', ['b4']],
-      ['Italian Game', expect.arrayContaining(['c3', 'd3', 'O-O'])],
+  /** Each heading of the list after White's game of `sans`, with the moves under it. */
+  const groupsAfter = (...sans: string[]) =>
+    Object.entries(
+      Object.groupBy(played(...sans).view.candidates, ({ under }) => under ?? 'none'),
+    ).map(([heading, rows]) => [heading, rows!.map(({ san }) => san)]);
+
+  it('list the moves of each guide at a position under its name, those of the one the page is on first', () => {
+    const evans = ['Evans Gambit', ['b4']];
+    const italian = ['Italian Game', expect.arrayContaining(['c3', 'd3', 'O-O'])];
+    expect(groupsAfter('Nf3', 'Nc6', 'e4', 'e5', 'Bc4', 'Bc5')).toEqual([italian, evans]);
+  });
+
+  it("list the opponent's replies that several guides have first, then the page's guide's", () => {
+    expect(groupsAfter('e4', 'e5', 'Bc4', 'Nc6', 'Nc3')).toEqual([
+      ['Shared', ['Nf6']],
+      ['Vienna Gambit', expect.arrayContaining(['Bc5', 'd6'])],
+    ]);
+    // Though the Boden-Kieseritzky's are played more.
+    expect(groupsAfter('e4', 'e5', 'Bc4', 'Nf6', 'Nf3').map(([heading]) => heading)).toEqual([
+      "Bishop's System (Bowdler)",
+      'Boden-Kieseritzky Gambit',
     ]);
   });
 
-  it("list the opponent's replies once, naming the guides of one that some lack", () => {
-    const { view } = played('e4', 'e5', 'Bc4', 'Nc6', 'Nc3');
-    const named = view.candidates.map(({ san, named }) => [san, named]);
-    expect(named.slice(0, 3)).toEqual([
-      ['Nf6', undefined],
-      ['Bc5', ['Vienna Gambit']],
-      ['d6', ['Vienna Gambit']],
-    ]);
+  it('look first at the most played reply, and play it, whatever the headings', () => {
+    const { view } = played('e4', 'e5', 'Bc4', 'Nf6', 'Nf3');
+    expect(view.candidates[0].san).toBe('d6');
+    const [first] = candidatesAgainst(1500, view.guides, view.key);
+    expect([first.san, mainCandidate(view.candidates)?.san]).toEqual(['Nc6', 'Nc6']);
   });
 
   it("tell a move no guide there recommends, though another opening's guide goes on", () => {

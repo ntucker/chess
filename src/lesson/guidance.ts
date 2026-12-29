@@ -134,7 +134,13 @@ import { drawsOnBoard } from './drawings';
 import type { PositionKey, Uci } from './lesson';
 import type { BoardIdea, BoardNote } from './mistakes';
 import { isCountedMistake, isWayToTrap, type TrapStep } from './opportunityGuide';
-import { type Candidate, mainCandidate, moveCandidates, neverPlayed } from './select';
+import {
+  type Candidate,
+  mainCandidate,
+  moveCandidates,
+  neverPlayed,
+  underHeadings,
+} from './select';
 import type { MarkedTrap } from './trapMarks';
 import {
   type GiveawayNote,
@@ -578,7 +584,7 @@ export function listedEngineMoves(
 /**
  * A list's rows, in order: the guide's (or Stockfish's), Stockfish's best
  * after them, the opportunities' moves nothing else lists, then the rare ones
- * while shown.
+ * while shown. Where the rows have headings, each comes with the others under its own.
  */
 export const shownRows = ({
   candidates,
@@ -592,7 +598,13 @@ export const shownRows = ({
   readonly stepRows: readonly Candidate[];
   readonly rare: readonly Candidate[];
   readonly rareShown: boolean;
-}) => [...candidates, ...(engineBest ? [engineBest] : []), ...stepRows, ...(rareShown ? rare : [])];
+}) =>
+  underHeadings([
+    ...candidates,
+    ...(engineBest ? [engineBest] : []),
+    ...stepRows,
+    ...(rareShown ? rare : []),
+  ]);
 
 /**
  * Whether the opponent's replies are listed: in Explore, where the moves pick
