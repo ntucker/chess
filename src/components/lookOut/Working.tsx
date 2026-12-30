@@ -20,8 +20,8 @@ export function Working({
   return (
     <View style={styles.row}>
       {stuck ? null : <Spinner size="sm" tone="accent" label={label} />}
-      <Tip tip={tip} focusable>
-        <Text role="label" tone="secondary">
+      <Tip tip={tip} style={styles.text} focusable>
+        <Text role="label" tone="secondary" style={styles.text}>
           {text}
         </Text>
       </Tip>
@@ -31,4 +31,6 @@ export function Working({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 36 },
+  // Large text wraps rather than run off the screen.
+  text: { flexShrink: 1 },
 });

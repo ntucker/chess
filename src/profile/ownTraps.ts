@@ -11,7 +11,7 @@ import { type LessonIndex, startsWith } from '@/lesson/openings';
 import { rankOpportunities } from '@/lesson/opportunities';
 import { trappedOnce } from '@/lesson/opportunityGuide';
 import { lineKeys, opponentBand } from '@/lesson/select';
-import { moveShare } from '@/lesson/share';
+import { moveShare, personCount } from '@/lesson/share';
 import type { Opponent } from '@/opponent/opponent';
 import type { Steps } from '@/slices';
 
@@ -102,10 +102,10 @@ export function* ownTraps(
   const { setups } = yield* rankOpportunities(theirs, band, []);
   return setups.flatMap(({ key, line, cues, reach, reachOnce, score }): OwnTrap[] => {
     // The likeliest comes first. None is played where they were there and never fell for it.
-    const [{ move, share, estimated }] = cues;
+    const [cue] = cues;
+    const { move, share, estimated } = cue;
     if (!score || !reach || !share || score < LEAST_COST) return [];
-    const here = playedAt(games, key);
-    const played = gamesOf(here, move.uci);
+    const { games: played, of: met } = personCount(cue) ?? { games: 0, of: 0 };
     return [
       {
         key,
@@ -117,7 +117,7 @@ export function* ownTraps(
         share,
         estimated: !!estimated,
         band: ratingBands[band],
-        met: gamesIn(here),
+        met,
         played,
         cost: score,
         unmetPly: playedAlong(games, side, line).find(({ of }) => !of)?.ply,

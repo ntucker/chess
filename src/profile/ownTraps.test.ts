@@ -153,7 +153,7 @@ describe('ownTraps', () => {
     expect(atPin([fell, fell])).toMatchObject({ once: false, played: 2 });
   });
 
-  it('says so of a mistake they made once, though another there falls for it too', () => {
+  it('says so of a mistake they made once, though they made another there too', () => {
     const [bg5, nc3] = ['Bg5', 'Nc3'].map((mistake) => game('white', ...PIN, mistake));
     expect(atPin([bg5, nc3])).toMatchObject({ once: true, met: 2, played: 1 });
     expect(atPin([bg5, bg5, nc3])).toMatchObject({ once: false, met: 3, played: 2 });
