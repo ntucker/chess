@@ -76,7 +76,7 @@ export async function trainOn(
     };
     await keepTraining(
       plan,
-      // As large as what comes of it.
+      // At least as large as what comes of it, which has no value head.
       file,
       () => tuneNetwork({ ...plan.tuning, network: file }, onProgress, stop.signal),
       stop.signal,

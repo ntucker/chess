@@ -28,7 +28,7 @@ interface LearnedMove {
 /** How many moves each step learns from: with fewer, as many moves teach more, but steps jump about. */
 const BATCH = 64;
 
-/** How far each weight moves in a step at most. */
+/** How far each weight moves in a step, about, once the rate has climbed. */
 const RATE = 2e-4;
 
 /** The part of the steps over which the rate climbs to its full size, before it falls to nothing. */
@@ -41,7 +41,8 @@ const REACH = 0.8;
  * Tunes the network in the .bin file `network` to the moves of one player: as
  * Maia learned to play like people of a rating, it goes on to learn to play
  * like them. Every weight changes, by the gradient of the played move's
- * logarithm, in the steps of the Adam method (https://arxiv.org/abs/1412.6980).
+ * logarithm, in the steps of the Adam method (https://arxiv.org/abs/1412.6980),
+ * and then goes back part of the way (`REACH`).
  * Returns a .bin file, without a value head: the network judges positions no
  * better for it. It runs for minutes, telling `onProgress` how far it is, from
  * 0 to 1, so it belongs in a worker.

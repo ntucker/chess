@@ -545,6 +545,25 @@ describe('Training', () => {
     expect(host.textContent).toContain('Trained on 60 games');
   });
 
+  it('offers to train again whoever was trained the way it was before', async () => {
+    keepGames(NED, 60, 1000);
+    const before = {
+      network: 'trained-1',
+      rating: 1500,
+      games: 60,
+      accounts: [{ ...NED, since: 941, until: 1000 }],
+    };
+    mockFiles.set('trained-1', bytes('Ned'));
+    localStorage.setItem('training/trained-1', JSON.stringify(before));
+    await show(NED);
+    expect(host.textContent).toContain('Trained on 60 games');
+    expect(button('Further tune')!.textContent).not.toContain('new game');
+    await press('Further tune');
+    await finish('Ned, again');
+    expect([...mockFiles.values()].map(text)).toEqual(['Ned, again']);
+    expect(isDisabled('Further tune')).toBe(true);
+  });
+
   it('counts a network whose file is gone for nothing', async () => {
     keepGames(NED, 60, 1000);
     await show(NED);

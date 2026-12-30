@@ -65,11 +65,11 @@ export function TrainingActions({
   if (isRunning && run.isOf(person)) return null;
   const { name, accounts } = person;
   const trained = data?.trained;
-  const fresh = trained ? countNewGames(accounts, trained) : 0;
+  const fresh = trained && countNewGames(accounts, trained);
   const whyNot =
     whyWait(person, isRunning ? run.name : undefined) ??
     (data ? undefined : `Looks for what was learned from ${name}'s games before.`) ??
-    (trained && !fresh ? `It has learned from all of ${name}'s games.` : undefined);
+    (fresh === 0 ? `It has learned from all of ${name}'s games.` : undefined);
   const train = () => {
     onClose();
     void trainOn(ctrl, person, trained);
@@ -85,7 +85,7 @@ export function TrainingActions({
         tip={
           whyNot ??
           (trained
-            ? `Learn from all of ${name}'s games again, with ${plural(fresh, 'new game')}. It takes minutes, longer the more games there are.`
+            ? `Learn from all of ${name}'s games again${fresh ? `, with ${plural(fresh, 'new game')}` : ''}. It takes minutes, longer the more games there are.`
             : `Learn from ${name}'s games to guess their moves better where they have no game. It takes minutes, longer the more games there are, while you play on. Keep the app open until it's done.`)
         }
         onPress={whyNot ? undefined : train}

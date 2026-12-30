@@ -9,12 +9,12 @@ import {
   type Trained,
   trainedGuesses,
   trainedText,
+  TRAINING_VERSION,
 } from './training';
 
 const NED: ProfileId = { site: 'lichess', name: 'Ned' };
 const NED_K: ProfileId = { site: 'chess.com', name: 'ned_k' };
 const PLAYED = game('white', 'e4', 'e5');
-const NEWER = game('black', 'd4', 'd5');
 
 /** `count` games that started at `from` and each second before, newest first. */
 const games = (from: number, count: number): ProfileGame[] =>
@@ -26,6 +26,7 @@ const account = (id: ProfileId, played: readonly ProfileGame[]) => ({
 
 const TRAINED: Trained = {
   network: 'trained-1',
+  version: TRAINING_VERSION,
   rating: 1500,
   games: 100,
   accounts: [{ ...NED, since: 901, until: 1000 }],
@@ -39,6 +40,17 @@ describe('countNewGames', () => {
   it('counts every game of an account joined since', () => {
     const accounts = [account(NED, games(1000, 100)), account(NED_K, games(500, 7))];
     expect(countNewGames(accounts, TRAINED)).toBe(7);
+  });
+
+  it("can't tell for one trained another way, as before it learned all their games", () => {
+    // It learned 500, then further from 20 more, and knew only where its newest 500 lie.
+    const text = JSON.stringify({
+      network: 'trained-1',
+      rating: 1500,
+      games: 520,
+      accounts: [{ ...NED, since: 501, until: 1000 }],
+    });
+    expect(countNewGames([account(NED, games(1000, 520))], parseTrained(text)!)).toBeUndefined();
   });
 });
 
@@ -59,12 +71,25 @@ describe('planTraining', () => {
   });
 
   it('has the newest twice, whichever account had them', () => {
-    const newest = Array.from({ length: 500 }, (_, i) => ({ ...NEWER, at: 2000 - i }));
-    const accounts = [account(NED, games(1000, 100)), account(NED_K, newest)];
-    const learned = planTraining(accounts, 1600).tuning.games;
-    const timesOf = ({ side, moves }: ProfileGame) =>
-      learned.filter((one) => one.side === side && one.moves === moves).length;
-    expect([timesOf(NEWER), timesOf(PLAYED)]).toEqual([1000, 100]);
+    // By turns: one's games start in even seconds, the other's in odd ones.
+    const byTurns = Array.from({ length: 600 }, (_, i) => ({
+      ...PLAYED,
+      moves: [`${i}`],
+      at: 1000 - i,
+    }));
+    const accounts = [NED, NED_K].map((id, turn) =>
+      account(
+        id,
+        byTurns.filter((_, i) => i % 2 === turn),
+      ),
+    );
+    const times = new Map<string, number>();
+    for (const { moves } of planTraining(accounts, 1600).tuning.games) {
+      times.set(moves[0], (times.get(moves[0]) ?? 0) + 1);
+    }
+    expect(byTurns.map(({ moves }) => times.get(moves[0]))).toEqual(
+      byTurns.map((_, i) => (i < 500 ? 2 : 1)),
+    );
   });
 
   it('teaches a game by its side and moves alone', () => {

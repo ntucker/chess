@@ -36,6 +36,13 @@ const LEARNED_TWICE = 500;
 /** With fewer games than this a network learns too little to be worth the wait. */
 export const FEWEST_GAMES = 50;
 
+/**
+ * The way networks are trained now. Raise it when training on the same games
+ * would guess better, which offers whoever was trained before to train again.
+ * The first learned at most the newest 500 games.
+ */
+export const TRAINING_VERSION = 2;
+
 /** An account whose games a network learned from. */
 interface LearnedAccount extends ProfileId {
   /** When the oldest and the newest game it learned from had started, in seconds since 1970: those before and after are new to it. */
@@ -47,6 +54,8 @@ interface LearnedAccount extends ProfileId {
 export interface Trained {
   /** Names the file its weights are in, which never change: training anew makes another. */
   readonly network: string;
+  /** The way it was trained (`TRAINING_VERSION`). */
+  readonly version: number;
   /** The level it started at. */
   readonly rating: MaiaRating;
   /** How many games it learned from. */
@@ -61,9 +70,11 @@ const NOTHING_LEARNED = { since: 0, until: 0 };
 
 /**
  * How many of a person's games `trained` hasn't learned from: played since,
- * older ones loaded since, and all of an account it knows nothing of.
+ * older ones loaded since, and all of an account it knows nothing of. Undefined
+ * for one trained another way than now, to which they all have more to teach.
  */
-export function countNewGames(accounts: Accounts, trained: Trained): number {
+export function countNewGames(accounts: Accounts, trained: Trained): number | undefined {
+  if (trained.version !== TRAINING_VERSION) return undefined;
   const learned = new Map(trained.accounts.map((account) => [profileKey(account), account]));
   return accounts
     .map((account) => {
@@ -125,8 +136,9 @@ export const trainedText = (trained: Trained) => JSON.stringify(trained);
 
 /** What `trainedText` made, or undefined when it is damaged. */
 export function parseTrained(text: string): Trained | undefined {
-  const { network, rating, games, accounts } = parseStoredObject(text);
-  if (typeof network !== 'string' || !isMaiaRating(rating) || typeof games !== 'number') return;
+  const { network, version = 1, rating, games, accounts } = parseStoredObject(text);
+  if (typeof network !== 'string' || !isMaiaRating(rating)) return;
+  if (typeof version !== 'number' || typeof games !== 'number') return;
   if (!Array.isArray(accounts)) return;
   const learned = accounts.flatMap((account: unknown) => {
     const id = parseProfileId(account);
@@ -136,5 +148,5 @@ export function parseTrained(text: string): Trained | undefined {
   });
   // One it can't name may be of someone removed since.
   if (!learned.length || learned.length < accounts.length) return;
-  return { network, rating, games, accounts: learned };
+  return { network, version, rating, games, accounts: learned };
 }
