@@ -3,9 +3,11 @@
  * every lesson with counts, it measures the set-ups entered by the learner's
  * book moves and past the places where games leave the guide
  * (`setupSources`, ./setupSources.ts) in every rating band (`measureSetup`),
- * and keeps those whose payoff from the position before the entering move is
- * `MISTAKE_LOSS` or more in some band, and every one where the lesson already
- * marks a mistake (`keptSetup`), for `writeSetups` (src/lesson/finds.ts).
+ * and keeps those whose payoff from the position before the entering move
+ * clears the live list's floor (`LIMITS.minPayoff`) in some band, and every
+ * one where the lesson already marks a mistake (`keptSetup`), for
+ * `writeSetups` (src/lesson/finds.ts). How much a set-up is worth to the
+ * lesson is judged after, against the others (`negligibleSetups`).
  *
  * The sources are measured most reached first, until the step has asked for
  * `budget` answers (`settleCounted`): lichess's replies and Stockfish's full
@@ -20,12 +22,12 @@
  * have fetched some for the source after the last one measured; the files
  * keep them for a run with a larger budget.
  */
-import { MISTAKE_LOSS } from '@/analysis/quality';
 import { bestScore, type FinalAnalysis, isFinal } from '@/evaluation/evaluation';
 import type { SetupFragment } from '@/lesson/finds';
 import type { Lesson, PositionKey, SetupEnds, SetupNode, Uci } from '@/lesson/lesson';
 import { lessonOpportunities, setupBoards } from '@/lesson/opportunities';
 import { RATING_BANDS } from '@/lichess/explorer';
+import { LIMITS } from '@/opportunity/limits';
 import { punishingReply } from '@/opportunity/lines';
 import { measureSetup, type Setup } from '@/opportunity/setups';
 import { type Answers, legalChild, type Node, type Request, walkTo } from '@/opportunity/walk';
@@ -495,7 +497,8 @@ export const settleCounted = <R extends { readonly requests: readonly Request[] 
 
 /**
  * Whether the set-up `entered` is kept, from its measure in each band: where
- * it pays `MISTAKE_LOSS` or more in some band, or where it is a set-up in
+ * its payoff clears the live list's floor (`LIMITS.minPayoff`) in some band,
+ * as any set-up the app would list does, or where it is a set-up in
  * some band and `lesson` already marks a mistake there. The plan keeps
  * "every study trap"; the finds the opportunities step marked (./finds.ts)
  * are kept too (and never left out as negligible), so every mark the list
@@ -504,7 +507,7 @@ export const settleCounted = <R extends { readonly requests: readonly Request[] 
  * marks from a run before never keep it.
  */
 function keptSetup(lesson: Lesson, entered: Node, measured: readonly (Setup | undefined)[]) {
-  const pays = measured.some((setup) => setup && setup.payoff >= MISTAKE_LOSS);
+  const pays = measured.some((setup) => setup && setup.payoff > LIMITS.minPayoff);
   return pays || (marksMistake(lesson, entered.key) && measured.some(Boolean));
 }
 
