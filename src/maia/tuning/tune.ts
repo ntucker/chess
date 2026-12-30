@@ -35,7 +35,7 @@ const RATE = 2e-4;
 const CLIMB = 0.1;
 
 /** How far it goes from the network it started as to what it learned: all the way, it is too sure of itself. */
-const KEPT = 0.8;
+const REACH = 0.8;
 
 /**
  * Tunes the network in the .bin file `network` to the moves of one player: as
@@ -72,13 +72,15 @@ export function tune(
     onProgress((step + 1) / steps);
   }
 
-  tuned.tensors.forEach((learned, i) => {
-    const before = maia.tensors[i];
-    for (let j = 0; j < learned.length; j++) {
-      learned[j] = before[j] + KEPT * (learned[j] - before[j]);
-    }
-  });
+  tuned.tensors.forEach((tensor, i) => goPartway(tensor, maia.tensors[i]));
   return networkFileBytes(tuned);
+}
+
+/** Leaves `weights` only `REACH` of the way from what they were `before`. */
+function goPartway(weights: Float32Array, before: Float32Array) {
+  for (let i = 0; i < weights.length; i++) {
+    weights[i] = before[i] + REACH * (weights[i] - before[i]);
+  }
 }
 
 const movesToLearn = ({ side, moves }: LearnedGame): readonly LearnedMove[] =>

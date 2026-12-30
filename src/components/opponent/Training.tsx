@@ -85,7 +85,7 @@ export function TrainingActions({
         tip={
           whyNot ??
           (trained
-            ? `Learn from all of ${name}'s games again, with ${plural(fresh, 'new game')}. It takes as long as the first time.`
+            ? `Learn from all of ${name}'s games again, with ${plural(fresh, 'new game')}. It takes minutes, longer the more games there are.`
             : `Learn from ${name}'s games to guess their moves better where they have no game. It takes minutes, longer the more games there are, while you play on. Keep the app open until it's done.`)
         }
         onPress={whyNot ? undefined : train}

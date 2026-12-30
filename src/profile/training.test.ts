@@ -67,7 +67,7 @@ describe('planTraining', () => {
     expect([timesOf(NEWER), timesOf(PLAYED)]).toEqual([1000, 100]);
   });
 
-  it('teaches only what is learned from', () => {
+  it('teaches a game by its side and moves alone', () => {
     const plan = planTraining([account(NED, games(1000, 1))], 1600);
     expect(plan.tuning.games[0]).toEqual({ side: 'white', moves: PLAYED.moves });
   });

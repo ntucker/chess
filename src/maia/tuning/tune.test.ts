@@ -72,6 +72,19 @@ describe('tune', () => {
     expect(after.g2g4).toBeGreaterThan(3 * before.g2g4);
   }, 60_000);
 
+  it('goes only part of the way to what it learned', () => {
+    const before = new Float32Array(network.weights.length);
+    layWeights(readNetworkFile(MAIA), before);
+    tuneOn(MAIA, [{ side: 'white', moves: uciLine('g4') }]);
+    const furthest = network.weights.reduce(
+      (most, weight, i) => Math.max(most, Math.abs(weight - before[i])),
+      0,
+    );
+    // Adam's first step moves a weight by the rate, here halfway through a tuning of one step.
+    const halfway = (1 + Math.cos((Math.PI * 0.4) / 0.9)) / 2;
+    expect(furthest / (2e-4 * halfway)).toBeCloseTo(0.8, 2);
+  }, 60_000);
+
   it('drops the part that judges positions, which only 1900 has', () => {
     const maia = readFileSync(join(ROOT, 'assets/maia/maia-1900.bin'));
     expect(readNetworkFile(maia).hasValue).toBe(true);

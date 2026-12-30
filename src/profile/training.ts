@@ -10,7 +10,8 @@
  * 59.7% after 2,000 and 59.8% after 4,000, and Maia's 55.1%. On 12 others:
  * - learning the games in order, the newest last, guessed worse than in a
  *   random order, and counting them less the older they are no better;
- * - learning the newest 500 a second time guessed a little better;
+ * - learning the newest 500 a second time guessed a little better than learning
+ *   500 older ones a second time did (20 players);
  * - learning 500 games four times made it too sure of itself.
  */
 import { isObject, parseStoredObject } from '@/context/storage';
@@ -54,6 +55,9 @@ export interface Trained {
 
 type Accounts = readonly ProfileGames[];
 
+/** What a network knows of an account it learned no game of: all of its are new. */
+const NOTHING_LEARNED = { since: 0, until: 0 };
+
 /**
  * How many of a person's games `trained` hasn't learned from: played since,
  * older ones loaded since, and all of an account it knows nothing of.
@@ -67,8 +71,6 @@ export function countNewGames(accounts: Accounts, trained: Trained): number {
     })
     .reduce((sum, count) => sum + count, 0);
 }
-
-const NOTHING_LEARNED = { since: 0, until: 0 };
 
 /** An account as a network knows it once it learned from all its games. */
 const learnedAccount = ({ site, name, games }: ProfileGames): LearnedAccount => {
