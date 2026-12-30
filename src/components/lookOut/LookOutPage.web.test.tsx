@@ -152,8 +152,13 @@ beforeEach(() => {
   host = document.createElement('div');
   document.body.append(host);
 });
-afterEach(async () => {
+/** Closes the page a test has open. */
+async function close() {
   await act(async () => root?.unmount());
+  root = undefined;
+}
+afterEach(async () => {
+  await close();
   host.remove();
   globalThis.fetch = realFetch;
   jest.useRealTimers();
@@ -169,14 +174,13 @@ async function open(
   accounts: Parameters<typeof accountsText>[0] = { lichess: NED },
   complete = true,
 ) {
+  await close();
   localStorage.setItem(storageKey('accounts'), accountsText(accounts));
   localStorage.setItem('profile/lichess/ned', profileText({ ...profileOf(...games), complete }));
   const kept = Object.entries(judged).flatMap(([move, judgement]) =>
     repeatedMoves(games).flatMap(({ id, uci }) => (uci === move ? [[id, judgement] as const] : [])),
   );
   localStorage.setItem(remakeableKey('judgements'), JSON.stringify(Object.fromEntries(kept)));
-  // A test that opens it again closes the one before.
-  await act(async () => root?.unmount());
   root = createRoot(host);
   await act(async () =>
     root!.render(

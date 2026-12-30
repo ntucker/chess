@@ -20,9 +20,9 @@ Where it differs from this file, this file wins.
   This replaces the plan's first choice, their counts alone.
 - **Where an opponent has no game**, their reply and the move list's rows are guessed (from
   positions of theirs like it, or by a network trained on them) and marked as guesses, and the
-  engine at their level plays where nothing tells. A trap's chance there is not guessed: it stays
-  that of the players at their level. Their games cover the first moves: with 400 loaded, a position
-  they had been in is reached 79% of the time at move 3 and 6% at move 8.
+  engine at their level plays where nothing tells. A trap's chance there is that of the players at
+  their level, estimated by Maia where too few were there. Their games cover the first moves: with
+  400 loaded, a position they had been in is reached 79% of the time at move 3 and 6% at move 8.
 - **Explore plays the likeliest move**; Practice starts with it and then goes through their others,
   so the learner meets each.
 - **An opponent may have several accounts**, a lichess and a chess.com one, which count together,
@@ -49,9 +49,9 @@ Where it differs from this file, this file wins.
 
 ### Piece A: Load a player and play against them
 
-Done: #513. Followed by friends from lichess (#525), several accounts (#535), one time format
-(#542), guessed moves (#529, shown in the move list by #539) and training a network on a person
-(#541).
+Done: #513. Followed by picking from the players one follows on lichess (#525), several accounts
+(#535), one time format (#542), guessed moves (#529, shown in the move list by #539) and training a
+network on a person (#541).
 
 ### Piece B: Their counts in the move list
 
@@ -71,8 +71,9 @@ Done: #553.
 
 ## Limits
 
-- An account loads its newest 500 games, then more when asked, up to 2,000, and keeps the first 12
-  moves of each, so a person's counts end there.
+- An account first loads about 500 of its newest games, looks for newer ones on each visit and loads
+  older ones when asked, up to 2,000. The first 12 moves of each are kept, so a person's counts end
+  there.
 - chess.com ratings are raised by 150 to compare them with lichess's: a rough amount, since neither
   site publishes a table.
 - The learner's own page names traps only from openings the app has a lesson for.
