@@ -8,13 +8,17 @@ import { listedLoss, MISTAKE_LOSS, moveLoss } from '@/analysis/quality';
 import type { Analysis } from '@/evaluation/evaluation';
 import type { Color } from '@/game/replay';
 import type { Uci } from '@/lesson/lesson';
-import { type CountedShare, thinBy } from '@/lesson/share';
+import type { CountedShare } from '@/lesson/share';
 
 import { fullAnalysis } from './payoff';
 import type { SetupContext } from './setupSearches';
 import { legalChild, type Node, punishingLoss, repliesAt, resultAt } from './walk';
 
-/** A likely mistake at a set-up: the erring side's reply, its share of the band's games, or a person's (`ofGames`), and what it gives away. */
+/**
+ * A likely mistake at a set-up: the erring side's reply, its share of the
+ * band's games, or a person's (`ofGames`), or the part of Maia's estimate that
+ * counts for a mistake (`Replies.mistakesMade`), and what it gives away.
+ */
 export interface SetupMistake extends CountedShare {
   readonly uci: Uci;
   readonly share: number;
@@ -28,10 +32,9 @@ export interface SetupMistake extends CountedShare {
  * share floor that give away `MISTAKE_LOSS` or more. Undefined while an
  * answer is missing, which it asks for. `games` bounds the games reaching the
  * position: the walk's (`Walk.gamesAt`), or a payoff line's own along the
- * line, so a line past a thin position asks only Maia (`repliesAt`). Worked
- * out once a run for each position and its thinness: once another way in
- * lifts its games, they are judged again from the counts in place of Maia's
- * estimate.
+ * line, so a line past a thin position asks only Maia (`repliesAt`). What a
+ * reply gives away is worked out once a run for each position; its share is
+ * read each time, since Maia's depends on the moves that led to `node`.
  */
 export type MistakesAt = (
   node: Node,
@@ -94,29 +97,39 @@ function likelyMistakes(
   context: SetupContext,
   lossOf: (reply: Judged) => number | 'pending' | undefined,
 ): MistakesAt {
-  const at: MistakesAt = (node, games) => {
+  const known = new Map<string, ReturnType<typeof lossOf>>();
+  const costOf = (node: Node, uci: Uci, before: Analysis) => {
+    const id = `${node.key} ${uci}`;
+    if (!known.has(id)) {
+      const next = legalChild(node, uci, 0);
+      known.set(
+        id,
+        resultAt(next) ? undefined : lossOf({ node, uci, next, before, mover: node.pos.turn }),
+      );
+    }
+    return known.get(id);
+  };
+  return (node, games) => {
     const replies = repliesAt(node, games, context);
     const before = context.sketch(node);
     if (!replies || !before) return undefined;
-    const { ofGames, estimated } = replies;
+    const { ofGames, estimated, mistakesMade = 1 } = replies;
     const found: SetupMistake[] = [];
     let pending = false;
     for (const [uci, share] of Object.entries(replies.shares)) {
       if (share < context.limits.shareFloor) continue;
-      const next = legalChild(node, uci, 0);
-      if (resultAt(next)) continue;
-      const cost = lossOf({ node, uci, next, before, mover: node.pos.turn });
+      const cost = costOf(node, uci, before);
       if (cost === 'pending') pending = true;
       else if (cost !== undefined && cost >= MISTAKE_LOSS)
-        found.push({ uci, share, ofGames, ...(estimated && { estimated }), cost });
+        found.push({
+          uci,
+          share: share * mistakesMade,
+          ofGames,
+          ...(estimated && { estimated }),
+          cost,
+        });
     }
     return pending ? undefined : found.sort((a, b) => b.share - a.share);
-  };
-  const known = new Map<string, ReturnType<MistakesAt>>();
-  return (node, games) => {
-    const id = `${node.key} ${thinBy(games)}`;
-    if (!known.has(id)) known.set(id, at(node, games));
-    return known.get(id);
   };
 }
 

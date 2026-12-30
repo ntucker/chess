@@ -31,7 +31,7 @@ export const repliesOf = (key: string, counts: MoveCounts) =>
   repliesFrom(key, { counts, total: Object.values(counts).reduce((sum, games) => sum + games, 0) });
 
 /** Maia's estimate where a fixture gives none: no move, so nothing is walked past a thin position. */
-export const emptyEstimate = () => maiaReplies({});
+export const emptyEstimate = () => maiaReplies({}, 1500);
 
 /** White's expected score, or a mate: `#2` when White mates in 2, `#-2` when Black does. */
 export function evaluation(score: number | string): Evaluation {

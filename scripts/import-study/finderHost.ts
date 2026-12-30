@@ -285,7 +285,7 @@ function replySource(
 ): (spot: Spot) => Promise<SourceReplies> {
   if (source.from === 'maia') {
     const { rating } = source;
-    return async ({ line }) => maiaReplies(await maia.shares(rating, line));
+    return async ({ line }) => maiaReplies(await maia.shares(rating, line), rating);
   }
   return async ({ key }) => repliesFrom(key, await explorer(key, source.band));
 }

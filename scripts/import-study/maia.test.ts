@@ -15,7 +15,7 @@ describe('nodeMaiaShares', () => {
     // 1...e5 and 1...c5 are among the most played replies to 1.e4 at any rating.
     expect(after.e7e5).toBeGreaterThan(0.1);
     expect(after.c7c5).toBeGreaterThan(0.1);
-    expect(maiaReplies(after)).toEqual({ shares: after, thin: false });
+    expect(maiaReplies(after, 1500)).toEqual({ shares: after, mistakesMade: 0.75, thin: false });
   });
 
   it("keys a castle as lesson lines write it, the king's two-square move", () => {

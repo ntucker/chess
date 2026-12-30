@@ -16,7 +16,7 @@ import { type CountedShare, playedOnce } from '@/lesson/share';
 
 import { GUIDE_MARGIN } from './limits';
 import { obviouslyWon } from './payoff';
-import type { MistakesAt } from './setupMistakes';
+import type { MistakesAt, SetupMistake } from './setupMistakes';
 import type { SetupContext } from './setupSearches';
 import { type Answers, legalChild, type Node, type Replies, repliesAt, resultAt } from './walk';
 
@@ -42,13 +42,18 @@ export type TheirTurn = { readonly end: LineEnd } | { readonly replies: readonly
 /** A reply of the erring side's on a walked line, and the line after it. */
 export interface LineReply extends CountedShare {
   readonly uci: Uci;
-  /** Its share of the band's games here, or a person's (`ofGames`), or Maia's estimate where too few reach the position (`repliesAt`). */
+  /**
+   * Its share of the band's games here, or a person's (`ofGames`), or Maia's
+   * estimate where too few reach the position (`repliesAt`). A mistake's is
+   * only the part of Maia's that counts (`SetupMistake`).
+   */
   readonly share: number;
   /** `share` is an estimate standing in for the source's counts (`Replies.estimated`). */
   readonly estimated?: true;
   /**
    * Its weight in the payoff, of the replies walked here: its share, and on
-   * the best reply the games of every reply under `Limits.shareFloor` too.
+   * the best reply the rest: the games of every reply under
+   * `Limits.shareFloor`, and the part of Maia's mistakes that doesn't count.
    */
   readonly weight: number;
   /** What it gives away, where it is a mistake as a set-up's are judged (`SetupMistake`). */
@@ -155,23 +160,24 @@ export function linesFrom(
     const { node, chance, games } = line;
     const over = ended(line, side);
     if (over) return over;
-    const erring = erringMoves(node, games, context);
+    // Judged as a set-up's mistakes are, so the payoff waits on their full searches too.
+    const mistakes = mistakesAt(node, games);
+    const mistakeBy = new Map(mistakes?.map((mistake) => [mistake.uci, mistake]));
+    const erring = erringMoves(node, games, mistakeBy, context);
     if (!erring) return PENDING;
     const { moves, replies } = erring;
     if (!moves.length) return OPEN;
-    // Judged as a set-up's mistakes are, so the payoff waits on their full searches too.
-    const mistakes = mistakesAt(node, games);
     // Every reply is walked even before its mistakes are judged, so a round asks for all it can.
     const repliesWalked = moves.map(([uci, weight, bound]) => {
       const after = ours(playOn(line, uci, { chance: chance * weight, games: bound }));
-      const cost = mistakes?.find((mistake) => mistake.uci === uci)?.cost;
+      const mistake = mistakeBy.get(uci);
       const reply: LineReply = {
         uci,
-        share: replies.shares[uci] ?? 0,
+        share: mistake?.share ?? replies.shares[uci] ?? 0,
         ...(replies.ofGames && { ofGames: replies.ofGames }),
         ...(replies.estimated && { estimated: true }),
         weight,
-        ...(cost !== undefined && { cost }),
+        ...(mistake && { cost: mistake.cost }),
         then: after.turn,
       };
       return { reply, outcome: after.outcome && afterReply(after.outcome, reply) };
@@ -203,13 +209,15 @@ export function linesFrom(
 
 /**
  * The erring side's moves at `node` and their weights, each with a bound on
- * the games after it: each over the share floor, the rest of the games on
- * its best move. The replies are the counts, or Maia's estimate where too
- * few games reach `node` (`repliesAt`, which `games` bounds).
+ * the games after it: each over the share floor, those judged a mistake
+ * (`mistakeBy`) at the mistake's share, the rest of the games on its best
+ * move. The replies are the counts, or Maia's estimate where too few games
+ * reach `node` (`repliesAt`, which `games` bounds).
  */
 function erringMoves(
   node: Node,
   games: number | undefined,
+  mistakeBy: ReadonlyMap<Uci, SetupMistake>,
   context: SetupContext,
 ):
   | {
@@ -221,9 +229,9 @@ function erringMoves(
   const analysis = context.sketch(node);
   if (!replies || !analysis) return undefined;
   const best = analysis.lines[0]?.uci;
-  const kept = Object.entries(replies.shares).filter(
-    ([, share]) => share >= context.limits.shareFloor,
-  );
+  const kept = Object.entries(replies.shares)
+    .filter(([, share]) => share >= context.limits.shareFloor)
+    .map(([uci, share]) => [uci, mistakeBy.get(uci)?.share ?? share] as const);
   const after = (share: number) => replies.games && replies.games * share;
   const rest = 1 - kept.reduce((total, [, share]) => total + share, 0);
   const weighted: [Uci, number, number | undefined][] = kept.map(([uci, share]) => [

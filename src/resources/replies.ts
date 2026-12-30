@@ -34,7 +34,9 @@ const queryExplorerReplies = new Query(
 );
 
 /** The replies Maia's estimate gives (`maiaReplies`). */
-const queryMaiaReplies = new Query(MaiaEstimate, ({ shares }) => maiaReplies(shares));
+const queryMaiaReplies = new Query(MaiaEstimate, ({ shares, rating }) =>
+  maiaReplies(shares, rating),
+);
 
 /**
  * How often lichess players in a band play each move at a position (`live`),

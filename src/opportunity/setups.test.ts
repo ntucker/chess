@@ -89,6 +89,9 @@ function settle(
   return result;
 }
 
+/** The last move of `sans`. */
+const uci = (sans: string) => at(sans).line.at(-1)!;
+
 describe('setupPayoff and setupTrapped', () => {
   const ends = { won: 0.4, score: 0.9, cost: 0.02 };
 
@@ -237,7 +240,6 @@ describe('setupWorth', () => {
 });
 
 describe('the lines a set-up keeps', () => {
-  const uci = (sans: string) => at(sans).line.at(-1)!;
   const SETUP = `${OPENING} d3 Bc5`;
 
   it('keeps each reply walked from the set-up, with its share, its mistake and its end', () => {
@@ -364,7 +366,29 @@ describe('the lines a set-up keeps', () => {
   });
 });
 
+/** The replies on `lines` after `moves`, theirs and ours in turn. */
+function repliesAfter(lines: TheirTurn, [theirs, ours, ...rest]: readonly string[]) {
+  const replies = 'replies' in lines ? lines.replies : [];
+  if (theirs === undefined) return replies;
+  const next = replies.find((reply) => reply.uci === theirs)?.then;
+  if (!next || !('then' in next) || next.uci !== ours) throw new Error(`No line by ${theirs}`);
+  return repliesAfter(next.then, rest);
+}
+
 describe('measureSetup', () => {
+  const SET_UP = at(`${OPENING} d3 Bc5`);
+  const BG5 = uci(`${OPENING} d3 Bc5 Bg5`);
+  const BE2_REPLY = uci(`${OPENING} d3 Bc5 Be2`);
+  /** The Stafford's 5...Bc5 where Maia at 1500 expects the mistake 6.Bg5 at `share`, and 6.Be2 otherwise. */
+  const expecting = (share: number) => {
+    const answers: Answers = {
+      ...known,
+      replies: ({ key }) =>
+        maiaReplies(key === SET_UP.key ? { [BE2_REPLY]: 1 - share, [BG5]: share } : {}, 1500),
+    };
+    const input = { start: START, side: 'black', answers } as const;
+    return { setup: measureSetup({ ...input, line: SET_UP.line }).setup, input, line: SET_UP.line };
+  };
   const measure = (sans: string) =>
     measureSetup({ start: START, line: at(sans).line, side: 'black', answers: known });
 
@@ -382,6 +406,92 @@ describe('measureSetup', () => {
     expect(measure(`${OPENING} d3 Be7`).setup).toBeUndefined();
     expect(measure(`${OPENING} d3 h6`)).toEqual({ setup: undefined, whole: true, requests: [] });
   });
+
+  it("counts the part of Maia's share of a mistake its players make, and the rest as the best defence", () => {
+    const { setup, input, line } = expecting(0.3);
+    // 1500-rated players make three quarters of the mistakes Maia expects of them.
+    expect(setup?.mistakes.map(({ share }) => share)).toEqual([0.3 * 0.75]);
+    expect(setup?.trapped).toBeCloseTo(0.225, 10);
+    const { lines } = setup!;
+    expect(
+      'replies' in lines! && lines.replies.map(({ share, weight }) => [share, weight]),
+    ).toEqual([
+      [0.7, expect.closeTo(0.775, 10)],
+      [0.3 * 0.75, expect.closeTo(0.225, 10)],
+    ]);
+    const { setups } = estimateSetups({ ...input, line: line.slice(0, -1) });
+    expect(setups[0].trapped).toBeCloseTo(0.225, 10);
+  });
+
+  it("keeps a mistake by Maia's own share of it, before counting only a part", () => {
+    expect(expecting(0.05).setup?.mistakes.map(({ share }) => share)).toEqual([0.05 * 0.75]);
+    expect(expecting(0.049).setup).toBeUndefined();
+  });
+
+  /** The shares Maia gives 3...b6, a mistake, by each move order into the position before it. */
+  it.each([
+    { sicilian: 0.6, pirc: 0.2 },
+    { sicilian: 0.04, pirc: 0.2 },
+    { sicilian: 0.2, pirc: 0.04 },
+  ])(
+    'counts a mistake at the share of the move order it is on: $sicilian and $pirc',
+    ({ sicilian, pirc }) => {
+      const ORDERS = { 'e4 c5 Nf3 d6 d4': sicilian, 'e4 d6 Nf3 c5 d4': pirc };
+      const { lines: searched, answers } = answering();
+      searched('', [['e4', 0.55]]);
+      searched('e4', [['c5', 0.55]]);
+      searched('e4 g5', [['d4', '#3']]);
+      for (const [sans, best] of [
+        ['e4 c5', 'Nf3'],
+        ['e4 d6', 'Nf3'],
+        ['e4 c5 Nf3', 'd6'],
+        ['e4 d6 Nf3', 'c5'],
+        ['e4 c5 Nf3 d6', 'd4'],
+        ['e4 c5 Nf3 d6 d4', 'cxd4'],
+        ['e4 c5 Nf3 d6 d4 cxd4', 'Nxd4'],
+        ['e4 c5 Nf3 d6 d4 cxd4 Nxd4', 'Nf6'],
+      ])
+        searched(sans, [[best, 0.55]]);
+      searched('e4 c5 Nf3 d6 d4 b6', [['dxc5', '#3']]);
+      const byLine = new Map(
+        Object.entries<Record<string, number>>({
+          e4: { c5: 0.4, d6: 0.4, g5: 0.2 },
+          'e4 c5 Nf3': { d6: 1 },
+          'e4 d6 Nf3': { c5: 1 },
+          ...Object.fromEntries(
+            Object.entries(ORDERS).map(([sans, b6]) => [sans, { cxd4: 1 - b6, b6 }]),
+          ),
+        }).map(([sans, shares]) => [
+          at(sans).line.join(' '),
+          Object.fromEntries(
+            Object.entries(shares).map(([san, share]) => [uci(`${sans} ${san}`), share]),
+          ),
+        ]),
+      );
+      const { setup } = measureSetup({
+        start: START,
+        line: at('e4').line,
+        side: 'white',
+        answers: {
+          ...answers,
+          replies: ({ line }) => maiaReplies(byLine.get(line.join(' ')) ?? {}, 1500),
+        },
+      });
+      const last = Object.entries(ORDERS).map(([sans, raw]) => ({
+        raw,
+        replies: repliesAfter(setup!.lines!, at(sans).line.slice(1)),
+      }));
+      for (const { raw, replies } of last) {
+        const counted = raw < 0.05 ? 0 : raw * 0.75;
+        const b6 = replies.find((reply) => reply.uci === uci('e4 c5 Nf3 d6 d4 b6'));
+        expect([b6?.share ?? 0, b6?.weight ?? 0]).toEqual([
+          expect.closeTo(counted, 10),
+          expect.closeTo(counted, 10),
+        ]);
+        expect(replies.reduce((sum, { weight }) => sum + weight, 0)).toBeCloseTo(1, 10);
+      }
+    },
+  );
 
   describe("with one person's games", () => {
     const BC5 = `${OPENING} d3 Bc5`;
@@ -407,7 +517,7 @@ describe('measureSetup', () => {
         Object.entries(guess).map(([sans, shares]) => {
           const { pos, key } = at(sans);
           const entries = Object.entries(shares).map(([san, n]) => [sanToUci(pos, san)!, n]);
-          return [key, maiaReplies(Object.fromEntries(entries))];
+          return [key, maiaReplies(Object.fromEntries(entries), 1500)];
         }),
       );
       const person: Answers = {
@@ -446,7 +556,8 @@ describe('measureSetup', () => {
       };
       expect(trapped(theirs)).toEqual([0.04, true]);
       const castles = { [`${BC5} Be2 h5`]: { 'O-O': 0.5, c3: 0.5 } };
-      expect(trapped(theirs, castles)).toEqual([0.08, undefined]);
+      // Maia's half castling counts at three quarters (`mistakesMade`).
+      expect(trapped(theirs, castles)).toEqual([0.07, undefined]);
     });
   });
 
