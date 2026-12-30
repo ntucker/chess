@@ -25,6 +25,7 @@ import {
 import type { MoveCounts } from '@/opportunity/walk';
 
 import { answerStore, type Stored } from './answerStore';
+import { pool } from './convert/ask';
 import { linesTo, played } from './lessonWalk';
 import { lichessFetch } from './lichessFetch';
 import { shareRunning } from './shareRunning';
@@ -289,6 +290,29 @@ export function withEstimates(lesson: Lesson, shares: BandShares): Lesson {
       Object.entries(lesson.positions).map(([key, entry]) => [key, estimated(key, entry)]),
     ),
   };
+}
+
+/**
+ * `withEstimates` with shares that `shares` answers in time, at most `limit`
+ * asked at once: for Maia's threads, which wait their turn at the CPU gate
+ * and would otherwise hold every question's input while they wait.
+ */
+export async function withEstimatesFrom(
+  lesson: Lesson,
+  shares: (line: readonly Uci[], band: number) => Promise<Readonly<Record<Uci, number>>>,
+  limit: number,
+): Promise<Lesson> {
+  const asked = new Map<string, { line: readonly Uci[]; band: number }>();
+  const id = (line: readonly Uci[], band: number) => [band, ...line].join(' ');
+  withEstimates(lesson, (line, band) => {
+    asked.set(id(line, band), { line, band });
+    return {};
+  });
+  const answers = new Map<string, Readonly<Record<Uci, number>>>();
+  await pool([...asked], limit, async ([key, { line, band }]) => {
+    answers.set(key, await shares(line, band));
+  });
+  return withEstimates(lesson, (line, band) => answers.get(id(line, band))!);
 }
 
 /** What the explorer said about one position: games per move (one count per band, as `moves`), and reaching it. */

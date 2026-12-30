@@ -3,7 +3,8 @@ import { describe, expect, it } from '@jest/globals';
 import { checkLesson } from '@/lesson/check';
 import { withBestPlay, writeSetups } from '@/lesson/finds';
 import type { Lesson } from '@/lesson/lesson';
-import { setupBoards } from '@/lesson/opportunities';
+import { readShippedLesson } from '@/lesson/lesson.fixture';
+import { lessonOpportunities, setupBoards } from '@/lesson/opportunities';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { at as reached, repliesOf } from '@/opportunity/opportunity.fixture';
 import { known, OPENING } from '@/opportunity/setups.fixture';
@@ -11,7 +12,13 @@ import { type Answers, type Request } from '@/opportunity/walk';
 
 import { at, blackLine, testLesson } from './fixture';
 import { fakeHost, setupStep } from './finderHost.fixture';
-import { boardScores, measureSources } from './guideSetups';
+import {
+  boardScores,
+  lowestRows,
+  measureSources,
+  NEGLIGIBLE_SHARE,
+  negligibleSetups,
+} from './guideSetups';
 import { setupSources } from './setupSources';
 
 const uciOf = (sans: string) => reached(sans).line.at(-1)!;
@@ -211,5 +218,60 @@ describe('boardScores', () => {
     const scored = withBestPlay(lesson, scores);
     expect(checkLesson(scored).filter(({ message }) => message.includes('best-play'))).toEqual([]);
     expect(await boardScores(scored, fakeHost(known))).toEqual({});
+  });
+});
+
+describe('negligibleSetups', () => {
+  // Berlin: 85 set-ups, most of them worth little next to its few big traps.
+  const berlin = readShippedLesson('berlin');
+  const negligible = negligibleSetups(berlin);
+
+  it('leaves out set-ups that together add under the share in every band', () => {
+    expect(negligible.size).toBeGreaterThan(0);
+    for (const key of negligible) expect(berlin.positions[key].setup).toBeDefined();
+    berlin.popularity!.ratingBands.forEach((_, band) => {
+      const { setups, mistakes } = lessonOpportunities(berlin, band, []);
+      const scores = (rows: readonly { key: string; score?: number }[]) =>
+        rows.reduce((sum, { score }) => (Number.isFinite(score) ? sum + score! : sum), 0);
+      const left = scores(setups.filter(({ key }) => negligible.has(key)));
+      expect(left).toBeLessThan(NEGLIGIBLE_SHARE * scores([...setups, ...mistakes]));
+    });
+  });
+
+  it('keeps a set-up the first band alone would leave out where another band needs it', () => {
+    // A list of one rating keeps only the first band (an index of 0).
+    const lowest = { ...berlin, popularity: { ...berlin.popularity!, ratingBands: [1000] } };
+    const byLowest = negligibleSetups(lowest);
+    // What every band leaves out, the lowest band leaves out too where it scores it.
+    const scored = new Set(lessonOpportunities(berlin, 0, []).setups.map(({ key }) => key));
+    expect([...negligible].filter((key) => scored.has(key) && !byLowest.has(key))).toEqual([]);
+    expect([...byLowest].filter((key) => !negligible.has(key)).length).toBeGreaterThan(0);
+  });
+});
+
+describe('lowestRows', () => {
+  // Three set-ups paying 0.13, reached by `games` of 1,000: their sum's 1% is the floor.
+  const rows = (...games: number[]) =>
+    games.map((reached, i) => ({ key: `s${i}`, score: (reached / 1000) * 0.13, isSetup: true }));
+
+  it('leaves out the lowest rows under 1% together, and keeps the row that reaches it', () => {
+    expect(lowestRows(rows(991, 5, 4)).tail.sort()).toEqual(['s1', 's2']);
+    expect(lowestRows(rows(990, 5, 5)).tail).toHaveLength(1);
+    expect(lowestRows(rows(989, 6, 5)).tail).toEqual(['s2']);
+    expect(lowestRows(rows(990, 9, 1)).tail).toEqual(['s2']);
+  });
+
+  it('leaves out the later of two tied rows, as the list ranks it lower', () => {
+    expect(lowestRows(rows(990, 5, 5)).tail).toEqual(['s2']);
+  });
+
+  it('counts mistakes toward the total but never lists them', () => {
+    const setups = [
+      { key: 'big', score: 99, isSetup: true },
+      { key: 'small', score: 1, isSetup: true },
+    ];
+    expect(lowestRows(setups).tail).toEqual([]);
+    const mark = { key: 'mark', score: 2, isSetup: false };
+    expect(lowestRows([...setups, mark])).toEqual({ tail: ['small'], rest: ['big'] });
   });
 });

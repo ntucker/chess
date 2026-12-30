@@ -155,6 +155,8 @@ export interface HostGroup {
    * asks for nothing more once `signal` aborts.
    */
   readonly scouts: (signal: AbortSignal) => readonly FinderHost[];
+  /** The hosts' Maia threads, which take turns at the CPU gate. */
+  readonly maia: MaiaThreads;
   readonly stop: () => void;
 }
 
@@ -267,6 +269,7 @@ async function hosts(
   return {
     hosts: hostSet(explorer.ask),
     scouts: (signal) => hostSet(explorer.prefetch, signal),
+    maia,
     stop,
   };
 }

@@ -10,22 +10,20 @@ import { Worker } from 'node:worker_threads';
 
 import type { Uci } from '@/lesson/lesson';
 import { loadOnce } from '@/maia/loadOnce';
-import { moveShares, prepareInput } from '@/maia/maia';
-import { forward, parseNetwork } from '@/maia/network';
+import { moveShares, prepareInput, readPosition } from '@/maia/maia';
+import { type RunNetwork, startNetwork } from '@/maia/network';
 import type { MaiaRating } from '@/maia/ratings';
 import { maiaReplies, type SourceReplies } from '@/opportunity/walk';
 
 import { cpuTurns } from './cpuGate';
 import { ROOT } from './paths';
 
+const NETWORK_WASM = join(ROOT, 'src/maia/network.wasm');
 const networkFile = (rating: MaiaRating) => join(ROOT, `assets/maia/maia-${rating}.bin`);
 
 /** Maia `rating`'s shares (`moveShares`) after a line of UCI moves from the starting position. */
 export function nodeMaiaShares(rating: MaiaRating): (line: readonly Uci[]) => Record<Uci, number> {
-  return (line) => {
-    const { pos, planes } = prepareInput(line);
-    return moveShares(pos, forward(network(rating), planes).policy);
-  };
+  return (line) => readPosition(network(rating), line).shares;
 }
 
 /** Maia `rating`'s replies after a line from the start (`nodeMaiaShares`), as the finder's. */
@@ -34,15 +32,17 @@ export function maiaRepliesAt(rating: MaiaRating): (line: readonly Uci[]) => Sou
   return (line) => maiaReplies(shares(line), rating);
 }
 
+let compiled: WebAssembly.Module | undefined;
 /** Each rating's network, read the first time a position asks for it. */
-const networks = new Map<MaiaRating, ReturnType<typeof parseNetwork>>();
+const networks = new Map<MaiaRating, RunNetwork>();
 function network(rating: MaiaRating) {
-  let parsed = networks.get(rating);
-  if (!parsed) {
-    parsed = parseNetwork(readFileSync(networkFile(rating)));
-    networks.set(rating, parsed);
+  let run = networks.get(rating);
+  if (!run) {
+    compiled ??= new WebAssembly.Module(readFileSync(NETWORK_WASM));
+    run = startNetwork(compiled, readFileSync(networkFile(rating)));
+    networks.set(rating, run);
   }
-  return parsed;
+  return run;
 }
 
 /** Maia on worker threads (`maiaThreads`). */
@@ -55,19 +55,20 @@ export interface MaiaThreads {
 
 /**
  * A thread's code: it reads each rating's network the first time it is
- * asked, and answers input planes with the policy, as `forward` gives it.
+ * asked, and answers input planes with the policy, as the network gives it.
  * It loads network.ts as it is: under tsx through tsx's loader, which threads
  * inherit; under jest through Node's own type stripping (Node 22.18 or later).
  */
 const MAIA_THREAD = `
 const { readFileSync } = require('node:fs');
 const { parentPort, workerData } = require('node:worker_threads');
-const { forward, parseNetwork } = require(workerData.network);
+const { startNetwork } = require(workerData.network);
+const compiled = new WebAssembly.Module(readFileSync(workerData.wasm));
 const networks = new Map();
 parentPort.on('message', ({ file, planes }) => {
-  let network = networks.get(file);
-  if (!network) networks.set(file, (network = parseNetwork(readFileSync(file))));
-  const { policy } = forward(network, planes);
+  let run = networks.get(file);
+  if (!run) networks.set(file, (run = startNetwork(compiled, readFileSync(file))));
+  const { policy } = run(planes);
   parentPort.postMessage(policy, [policy.buffer]);
 });
 `;
@@ -96,7 +97,7 @@ export function maiaThreads(threads: number): MaiaThreads {
     for (let i = 0; i < threads; i++) {
       const worker = new Worker(MAIA_THREAD, {
         eval: true,
-        workerData: { network: join(ROOT, 'src/maia/network.ts') },
+        workerData: { network: join(ROOT, 'src/maia/network.ts'), wasm: NETWORK_WASM },
       });
       worker.on('error', fail);
       // After an error, or when stopped, `broken` is already set and this changes nothing.

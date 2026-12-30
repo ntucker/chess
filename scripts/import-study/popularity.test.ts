@@ -22,6 +22,7 @@ import {
   lichessExplorer,
   recount,
   withEstimates,
+  withEstimatesFrom,
 } from './popularity';
 import { type Chapter, parseStudy } from './study';
 
@@ -197,30 +198,31 @@ describe('addPopularity', () => {
 });
 
 describe('withEstimates', () => {
+  const popular: Lesson = {
+    ...lesson,
+    popularity: {
+      ratingBands: RATING_BANDS,
+      speeds: ['blitz'],
+      unanswered: 0,
+      maia: [1100, 1300, 1500, 1700, 1900],
+    },
+    positions: {
+      ...lesson.positions,
+      // Fewer than 100 games of the 1200 band reach 1.e4 c6.
+      [AFTER_C6]: { ...lesson.positions[AFTER_C6], games: [500, 50, 500, 500, 500] },
+      // An estimate left from when too few reached it.
+      [AFTER_D5]: {
+        ...lesson.positions[AFTER_D5],
+        games: [500, 500, 500, 500, 500],
+        moves: lesson.positions[AFTER_D5].moves.map((move) => ({
+          ...move,
+          estimate: [0.5, 0.5, 0.5, 0.5, 0.5],
+        })),
+      },
+    },
+  };
+
   it("writes Maia's share of each move exactly where too few of some band's games reach it", () => {
-    const popular: Lesson = {
-      ...lesson,
-      popularity: {
-        ratingBands: RATING_BANDS,
-        speeds: ['blitz'],
-        unanswered: 0,
-        maia: [1100, 1300, 1500, 1700, 1900],
-      },
-      positions: {
-        ...lesson.positions,
-        // Fewer than 100 games of the 1200 band reach 1.e4 c6.
-        [AFTER_C6]: { ...lesson.positions[AFTER_C6], games: [500, 50, 500, 500, 500] },
-        // An estimate left from when too few reached it.
-        [AFTER_D5]: {
-          ...lesson.positions[AFTER_D5],
-          games: [500, 500, 500, 500, 500],
-          moves: lesson.positions[AFTER_D5].moves.map((move) => ({
-            ...move,
-            estimate: [0.5, 0.5, 0.5, 0.5, 0.5],
-          })),
-        },
-      },
-    };
     const asked: [readonly Uci[], number][] = [];
     const result = withEstimates(popular, (line, band) => {
       asked.push([line, band]);
@@ -233,6 +235,21 @@ describe('withEstimates', () => {
       ['b1c3', [0.1, 0.12, 0.14, 0.16, 0.18]],
     ]);
     expect(result.positions[AFTER_D5].moves.every(({ estimate }) => !estimate)).toBe(true);
+  });
+
+  it('takes shares answered in time as it takes them at once, a few at a time', async () => {
+    const shares = (line: readonly Uci[], band: number) => ({ d2d4: band / 10_000 + line.length });
+    let running = 0;
+    let most = 0;
+    const later = async (line: readonly Uci[], band: number) => {
+      most = Math.max(most, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      running--;
+      return shares(line, band);
+    };
+    expect(await withEstimatesFrom(popular, later, 2)).toEqual(withEstimates(popular, shares));
+    // Five bands' questions, never more than two in hand.
+    expect(most).toBe(2);
   });
 });
 
