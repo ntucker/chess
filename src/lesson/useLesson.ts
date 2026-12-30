@@ -13,6 +13,7 @@ import { useNeedsStockfish } from '@/engine/demand';
 import { type GameStore, useGame, useShownLine } from '@/game/useGame';
 import { usePlayedPerson } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
+import { SLICE_MS } from '@/slices';
 
 import { cueActs, guidance, listsReplies } from './guidance';
 import {
@@ -42,9 +43,6 @@ import { useProgressMarks } from './useProgressMarks';
 import { useRowVerdicts } from './useRowVerdicts';
 import { useVerdictSearch } from './useVerdictSearch';
 import { lessonView } from './view';
-
-/** How long one slice of working out where the lesson's lines end runs before a frame can draw. */
-const LINE_END_SLICE_MS = 8;
 
 /**
  * The lesson `explored` played on the board, the game held in `store` and
@@ -307,7 +305,7 @@ function useImpliedEnds(lesson: Lesson, guides: readonly GuideSource[]) {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const slice = () => {
-      const until = performance.now() + LINE_END_SLICE_MS;
+      const until = performance.now() + SLICE_MS;
       const left = [lesson, ...guides.filter(isLesson)].some((guide) =>
         walkImpliedEnds(guide, () => performance.now() < until),
       );

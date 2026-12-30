@@ -1,7 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { chanceText } from '@/analysis/quality';
-import { keyAfter, readShippedLesson, uci, uciLine } from '@/lesson/lesson.fixture';
+import {
+  keyAfter,
+  readShippedLesson,
+  readShippedWith,
+  uci,
+  uciLine,
+} from '@/lesson/lesson.fixture';
 import { lessonOpportunities, personAhead } from '@/lesson/opportunities';
 import { type GuideReply, opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5, START } from '@/lesson/opportunityGuide.fixture';
@@ -110,9 +116,12 @@ describe('personLesson', () => {
     );
   });
 
-  it('never makes a trap more than certain, where rounded counts sum to more than all games', () => {
+  it('never makes a trap more than certain, where rounded shares sum to more than all games', () => {
     const line = 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 h6 b4 Bb6 b5 Na5 Bxf7+ Kxf7 Nxe5+ Ke7 Ng6+'.split(' ');
-    const italian = personLesson(readShippedLesson('italian'), [game('black', ...line, 'Kf7')]);
+    // 9.Ng6+ as the Italian measured it on 2026-12-14: after 9...Kf7 10.Nxh8 the 1200 band's
+    // rounded Maia shares sum to 1.001. Rebuilds now measure this trap from 5.b4.
+    const shipped = readShippedWith('italian', 'italian-ng6.json');
+    const italian = personLesson(shipped, [game('black', ...line, 'Kf7')]);
     const { won } = italian.positions[keyAfter(...line)].setup!;
     expect(Math.max(...won)).toBe(1);
     expect(Math.min(...won)).toBeGreaterThan(0.99);

@@ -20,6 +20,7 @@ import type {
 import { setupTree } from '@/lesson/setupTree';
 import { bandShare } from '@/lesson/share';
 import { positionHash } from '@/progress/progress';
+import { atOnce, type Steps } from '@/slices';
 
 import { gamesIn, gamesOf, type PlayedMove, playedMoves } from './moves';
 import type { ProfileGame } from './profile';
@@ -39,18 +40,22 @@ import type { ProfileGame } from './profile';
  * lessonOpportunities(personLesson(lesson, profile.games), band, line);
  * ```
  */
-export function personLesson(lesson: Lesson, games: readonly ProfileGame[]): Lesson {
+export const personLesson = (lesson: Lesson, games: readonly ProfileGame[]): Lesson =>
+  atOnce(personLessonSteps(lesson, games));
+
+/** `personLesson`, for `inSlices`. */
+export function* personLessonSteps(lesson: Lesson, games: readonly ProfileGame[]): Steps<Lesson> {
   let byGames = kept.get(lesson);
   if (!byGames) kept.set(lesson, (byGames = new WeakMap()));
   let theirs = byGames.get(games);
-  if (!theirs) byGames.set(games, (theirs = countGames(lesson, games)));
+  if (!theirs) byGames.set(games, (theirs = yield* countGames(lesson, games)));
   return theirs;
 }
 // One lesson for every screen that asks, so what is worked out from it is kept too
 // (`cached`), and let go with the shipped one or the games.
 const kept = new WeakMap<Lesson, WeakMap<readonly ProfileGame[], Lesson>>();
 
-function countGames(lesson: Lesson, games: readonly ProfileGame[]): Lesson {
+function* countGames(lesson: Lesson, games: readonly ProfileGame[]): Steps<Lesson> {
   const bands = lesson.popularity?.ratingBands;
   if (!bands || !games.length) return lesson;
   const played = playedMoves(games);
@@ -60,8 +65,9 @@ function countGames(lesson: Lesson, games: readonly ProfileGame[]): Lesson {
   let onLines = false;
   for (const [key, entry] of Object.entries(lesson.positions)) {
     if (keyTurn(key) === lesson.side) continue;
+    yield;
     const stored = entry.setup?.lines;
-    const lines = stored && countedLines(stored, linePositions(stored, key), counted);
+    const lines = stored && countedLines(stored, linePositions(lesson, key), counted);
     const own = counted(entry, positionHash(key));
     if (own === entry && lines === stored) continue;
     onLines ||= lines !== stored;
@@ -73,6 +79,7 @@ function countGames(lesson: Lesson, games: readonly ProfileGame[]): Lesson {
   // `setupTree` keeps the trees of `theirs`, so from here only what they don't hold may change, never `lines`.
   for (const [key, entry] of Object.entries(theirs.positions)) {
     if (!entry.setup) continue;
+    yield;
     const setup = trappedBy(theirs, lesson, key, entry.setup);
     if (setup !== entry.setup) theirs.positions[key] = { ...entry, setup };
   }
@@ -117,11 +124,11 @@ function countedLines(
 
 /**
  * The `positionHash` of each of the opponent's turns on a set-up's stored
- * `lines`, from the set-up at `key`. Kept with the lines: playing them out is
+ * lines, from the set-up of `lesson` at `key`. Kept with the lesson: playing them out is
  * most of what `personLesson` costs, and a person's games load a page at a time.
  */
-const linePositions = (lines: SetupNode, key: PositionKey): ReadonlyMap<SetupNode, string> =>
-  cached(positionsOf, lines, '', () => {
+const linePositions = (lesson: Lesson, key: PositionKey): ReadonlyMap<SetupNode, string> =>
+  cached(positionsOf, lesson, key, () => {
     const positions = new Map<SetupNode, string>();
     const walk = (node: SetupNode, pos: Chess) => {
       positions.set(node, positionHash(positionKey(pos)));
@@ -130,10 +137,10 @@ const linePositions = (lines: SetupNode, key: PositionKey): ReadonlyMap<SetupNod
         if (answer?.then) walk(answer.then, playUnchecked(pos.clone(), uci, answer.uci));
       }
     };
-    walk(lines, readPositionKey(key)!);
+    walk(lesson.positions[key].setup!.lines!, readPositionKey(key)!);
     return positions;
   });
-const positionsOf = new WeakMap<SetupNode, Map<string, ReadonlyMap<SetupNode, string>>>();
+const positionsOf = new WeakMap<Lesson, Map<string, ReadonlyMap<SetupNode, string>>>();
 
 /**
  * `setup`, stored at `key`, with its trapped share (`SetupEnds.won`) changed to

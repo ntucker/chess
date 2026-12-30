@@ -59,6 +59,10 @@ function squares(orientation: 'white' | 'black', position: string | undefined) {
   };
 }
 
+/** Whether `a` is drawn before `b`, so under it. */
+const isBefore = (a: Element, b: Element) =>
+  a.compareDocumentPosition(b) === Node.DOCUMENT_POSITION_FOLLOWING;
+
 describe('MiniBoard', () => {
   it('shows the position as White sees it, with the lit squares under the pieces', () => {
     const { host, pieces, lit } = squares('white', AFTER_E4);
@@ -69,10 +73,8 @@ describe('MiniBoard', () => {
     expect(pieces['4,4']).toBe('white pawn'); // e4
     expect(pieces['4,6']).toBeUndefined(); // e2
     expect(lit.sort()).toEqual(['4,4', '4,6']);
-    const tint = host.querySelector(`path[fill="${boardColors.lastMove}"]`)!;
-    expect(tint.compareDocumentPosition(host.querySelector('use')!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    const lastTint = [...host.querySelectorAll(`path[fill="${boardColors.lastMove}"]`)].at(-1)!;
+    expect(isBefore(lastTint, host.querySelector('use')!)).toBe(true);
   });
 
   it('turns it round for Black', () => {
@@ -108,6 +110,17 @@ describe('MiniBoard', () => {
     // Two boards of twelve kinds of piece, each with its gradient.
     expect(ids).toHaveLength(2 * 12 * 2);
     expect(new Set(ids).size).toBe(ids.length);
+    // Each draws from its own.
+    for (const svg of host.querySelectorAll('svg')) {
+      for (const use of svg.querySelectorAll('use'))
+        expect(svg.querySelector(`g${use.getAttribute('href')}`)).not.toBeNull();
+      const bodies = [...svg.querySelectorAll('path[fill^="url("]')];
+      expect(bodies).toHaveLength(12);
+      for (const body of bodies) {
+        const [, gradient] = body.getAttribute('fill')!.match(/^url\((#.+)\)$/)!;
+        expect(svg.querySelector(`linearGradient${gradient}`)).not.toBeNull();
+      }
+    }
   });
 
   it.each([
@@ -125,6 +138,7 @@ describe('MiniBoard', () => {
       />,
     );
     const arrow = host.querySelector(`path[fill="${toneColors.danger}"]`)!;
+    expect(isBefore([...host.querySelectorAll('use')].at(-1)!, arrow)).toBe(true);
     const outline = arrow.getAttribute('d')!.slice(1, -1).split('L');
     const [first, last] = [outline[0], outline.at(-1)!].map((point) =>
       point.split(' ').map(Number),

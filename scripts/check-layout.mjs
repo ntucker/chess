@@ -16,8 +16,10 @@
  * the moves show two rows whole, a one-column panel is a program wide, and
  * the mode's labels aren't cut, and an idea's controls fit a two-column
  * panel's pane. Then, in a window too short for the opponent's popover or
- * for a person's menu, the foot of each scrolls into view. Last, at each width
+ * for a person's menu, the foot of each scrolls into view. Then, at each width
  * of a phone, no two controls of the settings sheet share room for a finger.
+ * Last, the pre-rendered home board turns around for the other side with its
+ * pieces upright in their squares.
  * Screenshots of each state land in the output folder.
  *
  *   yarn expo export --platform web
@@ -531,6 +533,50 @@ async function checkOpponent(browser, origin) {
     );
 }
 
+/** The pieces a game starts with, which the pre-rendered home board shows. */
+const PIECES = 32;
+
+/**
+ * Checks the pre-rendered home board as the page's head turns it for a learner
+ * whose saved side isn't the default (savedSide.ts), before any script draws
+ * it, and returns what's wrong: each piece must stand in the opposite square
+ * just as it stood in its own.
+ */
+async function checkTurned(browser, origin) {
+  const context = await browser.newContext({ viewport: SCREENS[0], javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto(`${origin}/`);
+  const board = page.locator('[data-still=saved-side]').first();
+  /** Each piece's middle, in squares from the board's top left, drawn for `side`. */
+  const middles = (side) =>
+    board.evaluate(
+      (board, { side, squares }) => {
+        document.documentElement.dataset.side = side;
+        const frame = board.getBoundingClientRect();
+        return [...board.querySelectorAll('use')].map((piece) => {
+          const { x, y, width, height } = piece.getBoundingClientRect();
+          return [x + width / 2 - frame.x, y + height / 2 - frame.y].map(
+            (at) => (at * squares) / frame.width,
+          );
+        });
+      },
+      { side, squares: SQUARES },
+    );
+  const [drawn, turned] = [await middles('black'), await middles('white')];
+  await page.screenshot({ path: join(shots, 'home-turned.png') });
+  await context.close();
+  if (drawn.length !== PIECES || ![...drawn, ...turned].flat().every(Number.isFinite)) {
+    return [`home as pre-rendered: its board isn't drawn with ${PIECES} pieces in place`];
+  }
+  const opposite = (at) => SQUARES - 1 - Math.floor(at) + (at % 1);
+  const astray = drawn.filter((middle, piece) =>
+    middle.some((at, axis) => Math.abs(turned[piece][axis] - opposite(at)) > 0.02),
+  );
+  return astray.length
+    ? [`home turned for the other side: ${astray.length} pieces aren't upright in their squares`]
+    : [];
+}
+
 /** A phone's widths for the settings sheet, where its switches come to wrap. */
 const SHEET_WIDTHS = Array.from({ length: 24 }, (_, step) => 320 + 4 * step);
 /** A finger's room: `TOUCH_TARGET` in src/theme/touch.ts. */
@@ -623,6 +669,7 @@ try {
       checkWide(browser, origin),
       checkWidePlaying(browser, origin),
       checkOpponent(browser, origin),
+      checkTurned(browser, origin),
       checkSheetTaps(browser, origin),
     ])
   ).flat();
@@ -636,5 +683,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `Layout check passed: ${STATES.length} states at ${SCREENS.length} sizes, the lesson at ${WIDE_SCREENS.length} desktop sizes, the opponent's popover, the settings sheet's taps. Screenshots in ${shots}.`,
+  `Layout check passed: ${STATES.length} states at ${SCREENS.length} sizes, the lesson at ${WIDE_SCREENS.length} desktop sizes, the opponent's popover, the settings sheet's taps, the turned home board. Screenshots in ${shots}.`,
 );

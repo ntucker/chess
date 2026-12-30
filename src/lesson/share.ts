@@ -60,7 +60,7 @@ export interface CountedShare {
 }
 
 /** A move's share in a band, and whether it is Maia's estimate, not a count of games. */
-interface BandShare extends CountedShare {
+export interface BandShare extends CountedShare {
   readonly estimated?: true;
 }
 

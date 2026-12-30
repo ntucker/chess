@@ -1,12 +1,13 @@
 // Renders Silk, which ships ES modules: the web project's transformIgnorePatterns
 // (package.json) lets @reactive through Babel for it.
 import { DataProvider, getDefaultManagers, useController } from '@data-client/react';
-import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { SilkProvider } from '@reactive/silk-native';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import { accountsText, parseAccounts } from '@/accounts/accounts';
+import { InFront } from '@/context/inFront';
 import { remakeableKey, storageKey } from '@/context/storage';
 import type { Lesson } from '@/lesson/lesson';
 import { readShippedLesson, readShippedShared, uciLine } from '@/lesson/lesson.fixture';
@@ -28,7 +29,7 @@ import {
   LessonIndexContext,
   SHARED,
 } from '@/resources/lesson';
-import { ProfilesSync } from '@/resources/profiles';
+import { Profile, ProfilesSync } from '@/resources/profiles';
 import { AnalysisManager } from '@/resources/analysis';
 import { signOutLichess } from '@/resources/accounts';
 import { keepJudgements } from '@/resources/judgements';
@@ -60,8 +61,13 @@ const GAMES = [
   ...times(3, game('black', 'e4', 'e5', 'Nf3', 'f6')),
 ];
 const NO_LESSONS = lessonIndex([]) as LessonIndex<LessonId>;
+/** A game in which they walk into the Stafford's queen trap with 6.Bg5. */
+const TRAPPED = game(
+  'white',
+  ...['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5', 'Bg5'],
+);
 const FINE: Judgement = { before: 0.5, loss: 0, best: 'e7e5' };
-/** What Stockfish made of each move of `GAMES`, by its SAN. */
+/** What Stockfish made of each move of `GAMES`, by the move alone: `open` keeps it for every position the move is played in. */
 const JUDGED: Record<string, Judgement> = {
   [uciLine('d4', 'd5')[1]]: FINE,
   [uciLine('e4', 'e5')[1]]: FINE,
@@ -69,9 +75,20 @@ const JUDGED: Record<string, Judgement> = {
   f7f6: { before: 0.45, loss: 0.15, best: 'b8c6' },
 };
 
-function SignOut() {
+/** What other parts of the app do while the page is open: sign out, and bring in a third game of the Stafford, a rated one. */
+function Elsewhere() {
   const ctrl = useController();
-  return <button onClick={() => void ctrl.fetch(signOutLichess)}>Sign out</button>;
+  const bring = () => {
+    const games = [{ ...TRAPPED, rating: 1900 }, ...times(2, TRAPPED)];
+    const profile = { ...profileOf(...games), complete: true, checked: Date.now() };
+    void ctrl.set(Profile, profile, profile);
+  };
+  return (
+    <>
+      <button onClick={() => void ctrl.fetch(signOutLichess)}>Sign out</button>
+      <button onClick={bring}>Bring a game</button>
+    </>
+  );
 }
 
 /** Judges the first move of games that start 1.a3 a6, as Stockfish would. */
@@ -95,13 +112,17 @@ function StopPractising() {
   );
 }
 
-/** The page, and a way to leave it and open it again. */
+/** The page, and ways to leave it and open it again, and to put another screen in front of it and take that away. */
 function Visits({ name }: { readonly name?: string }) {
   const [visit, setVisit] = useState(0);
+  const [inFront, setInFront] = useState(true);
   return (
     <>
       <button onClick={() => setVisit(visit + 1)}>Open the page again</button>
-      <LookOut key={visit} name={name} />
+      <button onClick={() => setInFront(!inFront)}>Another screen in front</button>
+      <InFront value={inFront}>
+        <LookOut key={visit} name={name} />
+      </InFront>
     </>
   );
 }
@@ -164,7 +185,7 @@ async function open(
           <SilkProvider theme={themes.dark}>
             <SettingsProvider>
               <ProfileLoader />
-              <SignOut />
+              <Elsewhere />
               <StopPractising />
               <FindFine />
               <Visits name={name} />
@@ -176,8 +197,9 @@ async function open(
   );
   await act(async () => jest.advanceTimersByTimeAsync(1000));
 }
-const button = (name: RegExp) =>
-  [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role="radio"]')].find(
+const button = (name: RegExp) => buttons(name).at(0);
+const buttons = (name: RegExp) =>
+  [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role="radio"]')].filter(
     (control) => name.test(control.getAttribute('aria-label') ?? control.textContent!),
   );
 
@@ -336,10 +358,10 @@ it('shows the costliest once they were all found before, ten at a time', async (
   expect(button(/^Show .* more$/)).toBeUndefined();
 });
 
-it('says nothing of their moves or openings until every game asked for is here', async () => {
+it('says nothing of their moves, openings or traps until every game asked for is here', async () => {
   globalThis.fetch = async () => ({ ok: false, status: 500, text: async () => '' }) as Response;
   await open({}, times(2, GAMES[0]), FIXTURE_INDEX, undefined, { lichess: NED }, false);
-  expect(host.textContent!.match(/Once your games are here/g)).toHaveLength(2);
+  expect(host.textContent!.match(/Once your games are here/g)).toHaveLength(3);
   expect(host.textContent).not.toContain('No move yet');
 });
 
@@ -348,7 +370,12 @@ it('leaves out a move whose lesson fails to load, says so, and tries again', asy
   await open(JUDGED);
   expect(host.textContent).not.toContain('2...f6');
   expect(host.textContent).toContain('Some of your moves could not be checked.');
-  await act(async () => button(/Try again/)!.click());
+  // Under the traps', since the fixture's other lessons have no file.
+  await act(async () =>
+    buttons(/Try again/)
+      .at(-1)!
+      .click(),
+  );
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(host.textContent).toContain('2...f6');
   expect(host.textContent).not.toContain('could not be checked');
@@ -514,13 +541,21 @@ it('leaves the games of someone they also practise against, until that is over t
 
 it('leaves the games of an account of someone they also practise against', async () => {
   const kim = { site: 'chess.com', name: 'Kim', also: [{ site: 'lichess', name: 'Ned' }] };
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify({ people: [{ ...kim, level: 1500 }] }));
-  await open(JUDGED);
+  const people = [{ ...kim, level: 1500, speed: 'rapid' }];
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify({ people, profile: kim }));
+  // Only their rapid games count when they are played; here all of them do.
+  await open(
+    JUDGED,
+    GAMES.map((one, n) => (n % 3 ? one : { ...one, speed: 'rapid' })),
+  );
+  expect(host.textContent).toContain('2...f6');
+  expect(button(/^Load older games/)).toBeDefined();
+  expect(button(/account|^Time format/)).toBeUndefined();
   await act(async () => button(/^Remove Ned/)!.click());
   await act(async () => button(/^Sign out/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(host.textContent).not.toContain('2...f6');
-  expect(keptOf()).toEqual(['profile/lichess/ned']);
+  expect(keptOf().sort()).toEqual(['profile/chess.com/kim', 'profile/lichess/ned']);
 });
 
 it.each([
@@ -628,6 +663,180 @@ it('asks a site that is down no more often after their games were removed', asyn
   }
   expect(down).toHaveBeenCalledTimes(1);
   expect(button(/^Try again/)).toBeDefined();
+});
+
+describe('traps opponents could set', () => {
+  const STAFFORD = readShippedLesson('stafford');
+  const openTrapped = () => open({}, times(2, TRAPPED), lessonIndex([STAFFORD]));
+  const NO_TRAPS = 'None found in the openings your moves allow.';
+
+  it('lists those their moves lead to', async () => {
+    jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
+    await openTrapped();
+    expect(host.textContent).toContain('Pin that backfires');
+    expect(host.textContent).toContain('2 of your 2 games');
+    expect(host.textContent).not.toContain('left to look through');
+    await act(async () => button(/^Practice a better move than 6.Bg5/)!.click());
+    expect(mockPush).toHaveBeenCalledWith(
+      reviewHref(TRAPPED.moves, 'white', undefined, { ply: 11, mode: 'practice' }),
+    );
+  });
+
+  it('says so where they lead to none', async () => {
+    jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
+    const clear = game('white', 'e4', 'e5', 'Nf3', 'Nf6', 'd3');
+    await open({}, [clear, ...times(3, game('white', 'e4', 'e5', 'Nf3'))], lessonIndex([STAFFORD]));
+    expect(host.textContent).toContain(NO_TRAPS);
+  });
+
+  /** What the card says that offers to practice a better move than `mistake`. */
+  const card = (mistake: string) => {
+    const practice = `[aria-label="Practice a better move than ${mistake}"]`;
+    let box = host.querySelector(practice)!.parentElement!;
+    while (!box.textContent!.includes('You allow it')) box = box.parentElement!;
+    return box.textContent!;
+  };
+  const FIVE = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6'];
+
+  it("tells Maia's guess from a count, and whose moves count where theirs end", async () => {
+    const BLACKMAR = readShippedLesson('blackmar-diemer');
+    jest.spyOn(LESSONS, 'blackmar-diemer').mockResolvedValue({ default: BLACKMAR });
+    const played = game(
+      'black',
+      ...['e4', 'd5', 'd4', 'c6', 'exd5', 'cxd5', 'c4', 'dxc4', 'Bxc4', 'Nf6', 'Nf3', 'Bg4'],
+    );
+    await open({}, [played], lessonIndex([BLACKMAR]));
+    const said = card('6...Bd7');
+    expect(said).toContain('~37% play it at 1400–1599');
+    expect(said).toContain(
+      "Maia 1500's guess, as too few lichess players rated 1400–1599 have been here.",
+    );
+    expect(said).toContain(
+      "Where none of your games go, as at 5...b5, it counts lichess players rated 1400–1599, or Maia 1500's guess where few of those go.",
+    );
+    // This card's own line is all theirs, yet another move order may count.
+    expect(card('7...Bxd1')).toContain('Where none of your games go, it counts lichess players');
+  });
+
+  it.each([
+    [undefined, '1400–1599'],
+    [750, '1000–1199'],
+    [1900, '1800–1999'],
+    [2400, '1800–1999'],
+  ])('names whom it counts for a learner rated %s: players rated %s', async (rating, players) => {
+    jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
+    await open({}, [{ ...game('white', ...FIVE), rating }], lessonIndex([STAFFORD]));
+    const said = card('7.O-O');
+    expect(said).toMatch(new RegExp(`[^~\\d]\\d+% play it at ${players}`));
+    expect(said).toContain(`Of lichess players rated ${players}, as none of your games got here.`);
+  });
+
+  it('marks one that depends on a move of one game, though they made its mistake in two', async () => {
+    jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
+    const after = (reply: string) => game('white', ...FIVE, 'd3', 'Bc5', 'Bg5', 'Nxe4', reply);
+    await open({}, [after('Bxd8'), after('Be3')], lessonIndex([STAFFORD]));
+    const said = card('6.Bg5');
+    expect(said).toContain('2 of your 2 games');
+    expect(said).toContain('depends on a move you played in only one game');
+    await open({}, times(2, after('Bxd8')), lessonIndex([STAFFORD]));
+    expect(card('6.Bg5')).not.toContain('in only one game');
+  });
+
+  it('counts the same players until newer games are looked through', async () => {
+    const load = jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
+    await open({}, [game('white', ...FIVE)], lessonIndex([STAFFORD]));
+    expect(card('7.O-O')).toContain('it counts lichess players rated 1400–1599');
+    let loaded!: (lesson: { default: typeof STAFFORD }) => void;
+    load.mockReturnValueOnce(new Promise((resolve) => (loaded = resolve)));
+    // Its rated game tells their level, which nothing shown yet is counted at.
+    await act(async () => button(/^Bring a game$/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(card('7.O-O')).toContain('it counts lichess players rated 1400–1599');
+    await act(async () => loaded({ default: STAFFORD }));
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(card('6.Bg5')).toContain('it counts lichess players rated 1800–1999');
+  });
+
+  it('keeps them while newer games are looked through', async () => {
+    const load = jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
+    await openTrapped();
+    let loaded!: (lesson: { default: typeof STAFFORD }) => void;
+    load.mockReturnValueOnce(new Promise((resolve) => (loaded = resolve)));
+    await act(async () => button(/^Bring a game$/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).toContain('1 opening left to look through');
+    expect(host.textContent).toContain('2 of your 2 games');
+    await act(async () => loaded({ default: STAFFORD }));
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).toContain('3 of your 3 games');
+  });
+
+  it('reads no lesson behind another screen', async () => {
+    const load = jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
+    await openTrapped();
+    await act(async () => button(/^Another screen/)!.click());
+    load.mockClear();
+    await act(async () => button(/^Bring a game$/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(load).not.toHaveBeenCalled();
+    await act(async () => button(/^Another screen/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).toContain('3 of your 3 games');
+  });
+
+  it('stops where it was once left, which is no failure, and starts again', async () => {
+    const files: ((lesson: { default: typeof STAFFORD }) => void)[] = [];
+    const load = jest
+      .spyOn(LESSONS, 'stafford')
+      .mockImplementation(() => new Promise((resolve) => files.push(resolve)));
+    await openTrapped();
+    await act(async () => button(/^Another screen/)!.click());
+    await act(async () => files[0]({ default: STAFFORD }));
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(load).toHaveBeenCalledTimes(1);
+    await act(async () => button(/^Another screen/)!.click());
+    // What was read behind the other screen was dropped, so it is asked for again.
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain('1 opening left to look through');
+    await act(async () => files[1]({ default: STAFFORD }));
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).toContain('Pin that backfires');
+    expect(host.textContent).not.toContain('could not be looked through');
+  });
+
+  it('says so when a lesson fails to load, and tries again', async () => {
+    const load = jest.spyOn(LESSONS, 'stafford');
+    load.mockResolvedValue({ default: STAFFORD }).mockRejectedValueOnce(new Error('offline'));
+    await openTrapped();
+    expect(host.textContent).toContain('Some openings could not be looked through.');
+    expect(host.textContent).not.toContain(NO_TRAPS);
+    await act(async () => button(/Try again/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).toContain('Pin that backfires');
+  });
+
+  it('shows what lessons that had failed bring only once all have answered', async () => {
+    const SCANDINAVIAN = readShippedLesson('scandinavian');
+    const offline = new Error('offline');
+    jest
+      .spyOn(LESSONS, 'stafford')
+      .mockResolvedValue({ default: STAFFORD })
+      .mockRejectedValueOnce(offline);
+    let loaded!: (lesson: { default: typeof SCANDINAVIAN }) => void;
+    jest
+      .spyOn(LESSONS, 'scandinavian')
+      .mockReturnValue(new Promise((resolve) => (loaded = resolve)))
+      .mockRejectedValueOnce(offline);
+    await open({}, times(2, TRAPPED), lessonIndex([STAFFORD, SCANDINAVIAN]));
+    await act(async () => button(/Try again/)!.click());
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).toContain('1 opening left to look through');
+    expect(host.textContent).not.toContain('Pin that backfires');
+    await act(async () => loaded({ default: SCANDINAVIAN }));
+    await act(async () => jest.advanceTimersByTimeAsync(1000));
+    expect(host.textContent).not.toContain('left to look through');
+    expect(host.textContent).toContain('Pin that backfires');
+  });
 });
 
 it('takes their games off the device', async () => {
