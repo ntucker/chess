@@ -7,7 +7,7 @@ import { InfoMark, Tip } from '@/components/Tip';
 import { NEW_VERSION } from '@/files/newVersion';
 import { reload } from '@/files/reload';
 import { hasAllWanted } from '@/profile/person';
-import { FEWEST_GAMES, newGames } from '@/profile/training';
+import { FEWEST_GAMES, countNewGames } from '@/profile/training';
 import type { PersonProfile } from '@/resources/profiles';
 import { forgetTraining, getTraining } from '@/resources/training';
 import { stopTraining, trainOn, type TrainingRun, useTrainingRun } from '@/resources/trainingRun';
@@ -50,11 +50,11 @@ function Trained({
   const { name, accounts } = person;
   const { data } = useDLE(getTraining, person);
   const trained = data?.trained;
-  const fresh = trained ? newGames(accounts, trained).length : 0;
+  const fresh = trained ? countNewGames(accounts, trained) : 0;
   const whyNot =
     whyWait(person, waitsFor) ??
     (data ? undefined : `Looks for what was learned from ${name}'s games before.`) ??
-    (trained && !fresh ? `It has learned from all of ${name}'s newest games.` : undefined);
+    (trained && !fresh ? `It has learned from all of ${name}'s games.` : undefined);
   return (
     <View>
       {trained ? (
@@ -82,8 +82,8 @@ function Trained({
         tip={
           whyNot ??
           (trained
-            ? `Learn from ${plural(fresh, 'new game')} too.`
-            : `Learn from ${name}'s games to guess their moves better where they have no game. It takes a few minutes on this device, while you play on. Keep the app open until it's done.`)
+            ? `Learn from all of ${name}'s games again, with ${plural(fresh, 'new game')}. It takes as long as the first time.`
+            : `Learn from ${name}'s games to guess their moves better where they have no game. It takes minutes, longer the more games there are, while you play on. Keep the app open until it's done.`)
         }
         focusable={!!whyNot}
       >

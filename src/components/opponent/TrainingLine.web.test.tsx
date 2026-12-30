@@ -213,7 +213,8 @@ describe('TrainingLine', () => {
     keepGames(NED, 60, 1000);
     await show(NED);
     await press('Train on this player');
-    expect(mockTunings[0].request.games).toHaveLength(60);
+    // The newest 500 count twice.
+    expect(mockTunings[0].request.games).toHaveLength(120);
     expect(text(mockTunings[0].request.network)).toBe('Maia');
     await act(async () => mockTunings[0].progress(0.426));
     expect(host.textContent).toContain('Training on Ned · 42%');
@@ -236,7 +237,7 @@ describe('TrainingLine', () => {
     ]);
   });
 
-  it('tunes further on new games, only at a press', async () => {
+  it('tunes further on new games too, only at a press', async () => {
     keepGames(NED, 60, 1000);
     await show(NED);
     await press('Train on this player');
@@ -247,8 +248,8 @@ describe('TrainingLine', () => {
     expect(button('Further tune')!.textContent).toContain('2 new games');
     expect(mockTunings).toHaveLength(1);
     await press('Further tune');
-    expect(text(mockTunings[1].request.network)).toBe('Ned');
-    expect(mockTunings[1].request.games).toHaveLength(8);
+    expect(text(mockTunings[1].request.network)).toBe('Maia');
+    expect(mockTunings[1].request.games).toHaveLength(124);
     await finish('Ned, further');
     expect(host.textContent).toContain('Trained on 62 games');
     // The one before is gone.
@@ -352,16 +353,13 @@ describe('TrainingLine', () => {
     expect(mockFiles.size).toBe(0);
   });
 
-  it.each([
-    ['tuned further', 62],
-    ['started over', 120],
-  ])("doesn't bring back what another tab forgot as it was about to be %s", async (_, count) => {
+  it("doesn't bring back what another tab forgot as it was about to be tuned further", async () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     keepGames(NED, 60, 1000);
     await show(NED);
     await press('Train on this player');
     await finish('Ned');
-    keepGames(NED, count, 940 + count);
+    keepGames(NED, 62, 1002);
     await reopen(NED);
     let read = () => {};
     mockReading = new Promise((resolve) => (read = resolve));
@@ -375,28 +373,25 @@ describe('TrainingLine', () => {
     expect(mockFiles.size).toBe(0);
   });
 
-  it.each([62, 120])(
-    "doesn't train anew on %s games what another tab forgot right after the press",
-    async (count) => {
-      jest.spyOn(console, 'error').mockImplementation(() => {});
-      keepGames(NED, 60, 1000);
-      await show(NED);
-      await press('Train on this player');
-      await finish('Ned');
-      keepGames(NED, count, 940 + count);
-      await reopen(NED);
-      let list = () => {};
-      mockListing = new Promise((resolve) => (list = resolve));
-      await press('Further tune');
-      await act(async () => void forgetTraining(ctrl(), NED));
-      await settled();
-      list();
-      await settled();
-      await finish('Ned, further');
-      expect(button('Train on this player')).toBeDefined();
-      expect(mockFiles.size).toBe(0);
-    },
-  );
+  it("doesn't train anew what another tab forgot right after the press", async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    keepGames(NED, 60, 1000);
+    await show(NED);
+    await press('Train on this player');
+    await finish('Ned');
+    keepGames(NED, 62, 1002);
+    await reopen(NED);
+    let list = () => {};
+    mockListing = new Promise((resolve) => (list = resolve));
+    await press('Further tune');
+    await act(async () => void forgetTraining(ctrl(), NED));
+    await settled();
+    list();
+    await settled();
+    await finish('Ned, further');
+    expect(button('Train on this player')).toBeDefined();
+    expect(mockFiles.size).toBe(0);
+  });
 
   it('trains on nobody before it knows what was learned from them', async () => {
     keepGames(NED, 60, 1000);

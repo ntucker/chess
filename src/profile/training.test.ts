@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { newProfile, type ProfileGame, type ProfileId } from './profile';
 import { game } from './profile.fixture';
 import {
-  newGames,
+  countNewGames,
   parseTrained,
   planTraining,
   type Trained,
@@ -14,6 +14,7 @@ import {
 const NED: ProfileId = { site: 'lichess', name: 'Ned' };
 const NED_K: ProfileId = { site: 'chess.com', name: 'ned_k' };
 const PLAYED = game('white', 'e4', 'e5');
+const NEWER = game('black', 'd4', 'd5');
 
 /** `count` games that started at `from` and each second before, newest first. */
 const games = (from: number, count: number): ProfileGame[] =>
@@ -30,60 +31,45 @@ const TRAINED: Trained = {
   accounts: [{ ...NED, since: 901, until: 1000 }],
 };
 
-describe('newGames', () => {
-  it("has an account's games since, and older ones loaded since", () => {
-    expect(newGames([account(NED, games(1002, 104))], TRAINED).map(({ at }) => at)).toEqual([
-      1002, 1001, 900, 899,
-    ]);
+describe('countNewGames', () => {
+  it("counts an account's games since, and older ones loaded since", () => {
+    expect(countNewGames([account(NED, games(1002, 104))], TRAINED)).toBe(4);
   });
 
-  it('has none past the newest 500, which are not learned', () => {
-    const trained = { ...TRAINED, accounts: [{ ...NED, since: 501, until: 1000 }] };
-    expect(newGames([account(NED, games(1000, 700))], trained)).toEqual([]);
-  });
-
-  it('has every game of an account joined since', () => {
+  it('counts every game of an account joined since', () => {
     const accounts = [account(NED, games(1000, 100)), account(NED_K, games(500, 7))];
-    expect(newGames(accounts, TRAINED)).toHaveLength(7);
+    expect(countNewGames(accounts, TRAINED)).toBe(7);
   });
 });
 
 describe('planTraining', () => {
-  it('starts from their level, on their newest 500 games', () => {
-    const plan = planTraining([account(NED, games(1000, 700))], 1600);
+  it('teaches all their games, and the newest 500 twice', () => {
+    const accounts = [account(NED, games(1000, 700)), account(NED_K, games(2000, 100))];
+    const plan = planTraining(accounts, 1600, TRAINED);
     expect(plan).toMatchObject({
-      from: undefined,
+      replaces: TRAINED,
       rating: 1600,
-      games: 500,
-      accounts: [{ ...NED, since: 501, until: 1000 }],
-      tuning: { passes: 2 },
+      games: 800,
+      accounts: [
+        { ...NED, since: 301, until: 1000 },
+        { ...NED_K, since: 1901, until: 2000 },
+      ],
     });
-    expect(plan.tuning.games).toHaveLength(500);
+    expect(plan.tuning.games).toHaveLength(1300);
+  });
+
+  it('has the newest twice, whichever account had them', () => {
+    const newest = Array.from({ length: 500 }, (_, i) => ({ ...NEWER, at: 2000 - i }));
+    const accounts = [account(NED, games(1000, 100)), account(NED_K, newest)];
+    const learned = planTraining(accounts, 1600).tuning.games;
+    const timesOf = ({ side, moves }: ProfileGame) =>
+      learned.filter((one) => one.side === side && one.moves === moves).length;
+    expect([timesOf(NEWER), timesOf(PLAYED)]).toEqual([1000, 100]);
+  });
+
+  it('teaches only what is learned from', () => {
+    const plan = planTraining([account(NED, games(1000, 1))], 1600);
     expect(plan.tuning.games[0]).toEqual({ side: 'white', moves: PLAYED.moves });
-  });
-
-  it('goes on from what is trained, with three older games to each new one', () => {
-    const plan = planTraining([account(NED, games(1010, 110))], 1600, TRAINED);
-    expect(plan).toMatchObject({
-      from: TRAINED,
-      // The network's own level, wherever theirs is by now.
-      rating: 1500,
-      games: 110,
-      accounts: [{ ...NED, since: 901, until: 1010 }],
-      tuning: { passes: 1 },
-    });
-    expect(plan.tuning.games).toHaveLength(40);
-  });
-
-  it('starts over once as many games are new as it learned from', () => {
-    const plan = planTraining([account(NED, games(1100, 200))], 1600, TRAINED);
-    expect(plan).toMatchObject({ from: undefined, rating: 1600, games: 200 });
-  });
-
-  it('starts over once all the games to learn are new, however many it learned from', () => {
-    const trained = { ...TRAINED, games: 501, accounts: [{ ...NED, since: 500, until: 1000 }] };
-    const plan = planTraining([account(NED, games(1501, 1002))], 1600, trained);
-    expect(plan).toMatchObject({ from: undefined, games: 500 });
   });
 });
 
@@ -95,12 +81,12 @@ it('has the likeliest move first', () => {
   ]);
 });
 
-it('knows an account whose games are all too old to learn as one it learned nothing of', () => {
-  const accounts = [account(NED, games(1000, 500)), account(NED_K, games(100, 5))];
-  expect(planTraining(accounts, 1600).accounts).toEqual([
-    { ...NED, since: 501, until: 1000 },
-    { ...NED_K, since: 0, until: 0 },
-  ]);
+it('knows an account without games as one it learned nothing of', () => {
+  const accounts = [account(NED, games(1000, 60)), account(NED_K, [])];
+  const plan = planTraining(accounts, 1600);
+  expect(plan.accounts[1]).toEqual({ ...NED_K, since: 0, until: 0 });
+  const trained = { ...TRAINED, accounts: plan.accounts };
+  expect(countNewGames([accounts[0], account(NED_K, games(500, 7))], trained)).toBe(7);
 });
 
 describe('parseTrained', () => {

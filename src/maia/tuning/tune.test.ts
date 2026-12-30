@@ -9,7 +9,7 @@ import { uciLine } from '@/lesson/lesson.fixture';
 import { prepareInput, readPosition, slotsPlayedFirst } from '../maia';
 import { layWeights, networkFileBytes, readNetworkFile, startNetwork } from '../network';
 import { type GradientNetwork, startGradient } from './gradient';
-import { tune } from './tune';
+import { tune, type Tuning } from './tune';
 
 const ROOT = join(__dirname, '../../..');
 const NETWORK = new WebAssembly.Module(readFileSync(join(ROOT, 'src/maia/network.wasm')));
@@ -54,23 +54,29 @@ it('refuses a file cut short between two of its tensors', () => {
 });
 
 describe('tune', () => {
+  const tuneOn = (maia: Uint8Array, games: Tuning['games'], onProgress = (_: number) => {}) =>
+    tune(network, maia, { games }, onProgress);
+
   it('learns what one side plays, tells how far it is, and gives a file the app reads', () => {
     // Someone who starts with 1.g4, against whom people play 1...d5.
-    const games = Array.from({ length: 64 }, () => ({
+    const games = Array.from({ length: 128 }, () => ({
       side: 'white' as const,
       moves: uciLine('g4', 'd5', 'g5'),
     }));
     const progress: number[] = [];
-    const tuned = tune(network, MAIA, { games, passes: 2, rate: 2e-4 }, (done) =>
-      progress.push(done),
-    );
+    const tuned = tuneOn(MAIA, games, (done) => progress.push(done));
     expect(progress).toEqual([0.25, 0.5, 0.75, 1]);
     const before = sharesOf(MAIA, []);
     const after = sharesOf(tuned, []);
     expect(before.g2g4).toBeLessThan(0.02);
     expect(after.g2g4).toBeGreaterThan(3 * before.g2g4);
-    // Without the part that judges positions, which only 1900's has.
-    expect(readNetworkFile(tuned).hasValue).toBe(false);
+  }, 60_000);
+
+  it('drops the part that judges positions, which only 1900 has', () => {
+    const maia = readFileSync(join(ROOT, 'assets/maia/maia-1900.bin'));
+    expect(readNetworkFile(maia).hasValue).toBe(true);
+    const tuned = readNetworkFile(tuneOn(maia, [{ side: 'white', moves: uciLine('g4') }]));
+    expect(tuned.hasValue).toBe(false);
   }, 60_000);
 
   it('ships as last built from its source (else run `yarn maia-workers --wasm`)', () => {

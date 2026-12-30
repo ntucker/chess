@@ -192,20 +192,14 @@ export function readNetworkFile(bytes: ArrayBuffer | Uint8Array): NetworkFile {
 /** How many channels the tower has: the input's layer has a bias for each. */
 const channelsOf = (tensors: NetworkFile['tensors']) => tensors[1].length;
 
-/** `file` without its value head, if it has one. */
-export const withoutValue = ({ blocks, tensors }: NetworkFile): NetworkFile => ({
-  hasValue: false,
-  blocks,
-  tensors: tensors.slice(0, tensorsBeforeValue(blocks)),
-});
-
 /**
- * Lays the tensors of `file`, up to the end of its policy head, end to end in
- * `weights`, which must be of their size. Returns `file` with its tensors
- * there, so that it changes with `weights`.
+ * Lays the tensors of a network's file, up to the end of its policy head, end
+ * to end in `weights`, which must be of their size. Returns the file without
+ * its value head and with its tensors there, so that it changes with `weights`.
  */
 export function layWeights(file: NetworkFile, weights: Float32Array): NetworkFile {
-  const { tensors } = withoutValue(file);
+  const { blocks } = file;
+  const tensors = file.tensors.slice(0, tensorsBeforeValue(blocks));
   if (tensors.reduce((sum, { length }) => sum + length, 0) !== weights.length)
     throw new Error("The network isn't of the shape Maia's are");
   let at = 0;
@@ -214,7 +208,7 @@ export function layWeights(file: NetworkFile, weights: Float32Array): NetworkFil
     place.set(tensor);
     return place;
   });
-  return { ...file, tensors: [...laid, ...file.tensors.slice(laid.length)] };
+  return { hasValue: false, blocks, tensors: laid };
 }
 
 /** The value head of the network in `file`, if it has one. */
