@@ -73,7 +73,7 @@ function OwnTrapCard({ trap }: { readonly trap: OwnTrap }) {
         </Tip>
         {once ? (
           <Tip
-            tip="It rests on a move you played in only one game, so you may not play it again."
+            tip="It counts a move you played in only one game, so you may not play it again."
             focusable
           >
             <DoubtIcon size={16} />

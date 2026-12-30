@@ -47,11 +47,11 @@ describe('lessonsAgainst', () => {
     expect(lessonsAgainst(index, [game('black', 'e4', 'e5', 'Nf3')])).toEqual([]);
   });
 
-  it('count one they meet in just a fifth of games, however its shares multiply', () => {
-    // Another opening after 2.Nf3 makes the Stafford's line go on to 2...Nf6.
+  it('count one they allow in exactly a fifth of games, which 3/5 × 1/3 is stored as just under', () => {
+    // Alone, the Stafford is picked by 1.e4; beside another opening after 2.Nf3, by two of White's moves.
     const parted = lessonIndex([
       STAFFORD,
-      guideLesson('sicilian', 'black', ['e4', 'e5', 'Nf3', 'Nc6']),
+      guideLesson('open-game', 'black', ['e4', 'e5', 'Nf3', 'Nc6']),
     ]);
     // e4 in three of five, then Nf3 in one of three.
     const fifth = [
@@ -151,6 +151,12 @@ describe('ownTraps', () => {
     const fell = game('white', ...PIN, 'Bg5', 'Nxe4', 'Bxd8');
     expect(atPin([fell, game('white', ...PIN, 'g3')])).toMatchObject({ once: true, played: 1 });
     expect(atPin([fell, fell])).toMatchObject({ once: false, played: 2 });
+  });
+
+  it('says so of a mistake they made once, though another there falls for it too', () => {
+    const [bg5, nc3] = ['Bg5', 'Nc3'].map((mistake) => game('white', ...PIN, mistake));
+    expect(atPin([bg5, nc3])).toMatchObject({ once: true, met: 2, played: 1 });
+    expect(atPin([bg5, bg5, nc3])).toMatchObject({ once: false, met: 3, played: 2 });
   });
 
   it('leaves out a trap their moves keep clear of', () => {
