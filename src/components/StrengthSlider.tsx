@@ -194,8 +194,8 @@ const SLIDER_REACH = (TOUCH_TARGET - SLIDER_ROOM) / 2 - SILK_REACH;
 const SLIDER_GAP = 10;
 /** A stop's dot on the track. */
 const STOP_SIZE = 6;
-/** The break in the track between two engines' stops. */
-const BREAK = { width: 9, height: 6 } as const;
+/** The break in the track between two engines' stops: two slanted strokes with a gap between. */
+const BREAK = { width: 12, height: 14, stroke: 2, lean: '20deg' } as const;
 /** The mark that the heading has more to say. */
 const INFO_SIZE = 16;
 /** The room a popover that ends with the slider leaves under it. */
@@ -245,8 +245,11 @@ function Track({ steps, shownAt }: TrackProps) {
           key={index}
           style={[
             styles.break,
-            // The popover's own surface, so the track looks cut.
-            { backgroundColor: elevationBackground(theme, 'overlay') },
+            {
+              // The popover's own surface, so the track looks cut.
+              backgroundColor: elevationBackground(theme, 'overlay'),
+              borderColor: color.textSecondary,
+            },
             at(index - 0.5, -BREAK.width / 2),
           ]}
         />
@@ -297,5 +300,8 @@ const styles = StyleSheet.create({
     marginTop: -BREAK.height / 2,
     width: BREAK.width,
     height: BREAK.height,
+    borderLeftWidth: BREAK.stroke,
+    borderRightWidth: BREAK.stroke,
+    transform: [{ rotate: BREAK.lean }],
   },
 });
