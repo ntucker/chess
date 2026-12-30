@@ -738,6 +738,7 @@ describe('traps opponents could set', () => {
     const said = card('6.Bg5');
     expect(said).toContain('2 of your 2 games');
     expect(said).toContain('depends on a move you played in only one game');
+    await act(async () => root!.unmount());
     await open({}, times(2, after('Bxd8')), lessonIndex([STAFFORD]));
     expect(card('6.Bg5')).not.toContain('in only one game');
   });
