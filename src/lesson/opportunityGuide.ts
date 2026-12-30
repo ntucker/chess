@@ -78,6 +78,8 @@ export interface GuideReply extends CountedShare {
   readonly move: GuideMove;
   /** Whose replies `share` counts or estimates, where not the lesson's games (`ShareSources`). */
   readonly sharedBy?: ReplySource;
+  /** `share` is only the part of Maia's that counts for a mistake (`mistakesMade` in src/maia/ratings.ts). */
+  readonly corrected?: true;
   /** What it gives away, where it is a mistake. */
   readonly cost?: number;
   /** The set-up's best defence: the first line of its full search, the one reply whose stored node keeps that search's `bestPlay`. */
@@ -178,6 +180,8 @@ export interface GuideLine extends CountedShare {
 interface ShareSources {
   readonly counted?: ReplySource;
   readonly estimated?: ReplySource;
+  /** The lines are the finder's, which corrects Maia's shares of mistakes (`GuideReply.corrected`). */
+  readonly corrected?: true;
 }
 
 /** What a guide is called: its set-up's name, like "Pin that backfires", else its entering move, "5…Bc5". */
@@ -578,13 +582,16 @@ function replyOf(
   const { line } = row;
   const { move, after, answer } = rowMoves(line, pos, ply);
   const through = [...path, line.uci, ...(answer ? [answer.uci] : [])];
+  const sharedBy = line.estimated ? sources.estimated : sources.counted;
+  const corrected = sources.corrected && sharedBy?.from === 'maia' && line.cost !== undefined;
   return {
     id: [...path, line.uci].join(' '),
     path: through,
     move,
     share: line.share,
     ofGames: line.ofGames,
-    sharedBy: line.estimated ? sources.estimated : sources.counted,
+    sharedBy,
+    ...(corrected && { corrected }),
     cost: line.cost,
     best: !!line.best,
     after,
@@ -642,7 +649,7 @@ export type TrapStep =
   | { readonly kind: 'answer'; readonly punishes?: GuideMove; readonly mates: boolean };
 
 /** One of the opponent's replies with its share, where counted. */
-export type SharedReply = Pick<GuideReply, 'move' | 'share' | 'ofGames' | 'sharedBy'>;
+export type SharedReply = Pick<GuideReply, 'move' | 'share' | 'ofGames' | 'sharedBy' | 'corrected'>;
 
 /** Whether `step`'s move leads to a trap or sets one, so what follows can be counted (`withOdds`). */
 export const isWayToTrap = (step: TrapStep): step is Extract<TrapStep, RouteStep> =>

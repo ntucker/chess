@@ -108,7 +108,11 @@ const keys = new WeakMap<Pick<SavedSetup, 'line'>, PositionKey>();
 export const savedGuide = (setup: SavedSetup): OpportunityGuide =>
   cached(guides, setup, '', () => {
     const { source, line, lines } = setup;
-    const sources = { counted: source, estimated: estimateSource(source) };
+    const sources = {
+      counted: source,
+      estimated: estimateSource(source),
+      corrected: true as const,
+    };
     return withTrap(setup, guideOf(INITIAL_FEN, line, lines, undefined, sources));
   });
 const guides = new WeakMap<SavedSetup, Map<string, OpportunityGuide>>();

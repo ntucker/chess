@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { maiaForBand, type MaiaRating, mistakesMade } from './ratings';
+import { maiaForBand, mistakesMade } from './ratings';
 
 describe('maiaForBand', () => {
   it("picks the network nearest each lichess band's middle", () => {
@@ -10,7 +10,7 @@ describe('maiaForBand', () => {
 
 describe('mistakesMade', () => {
   it('counts less of the mistakes a network expects the higher its rating', () => {
-    expect([1100, 1500, 1900].map((rating) => mistakesMade(rating as MaiaRating))).toEqual(
+    expect(([1100, 1500, 1900] as const).map(mistakesMade)).toEqual(
       [0.91, 0.75, 0.59].map((part) => expect.closeTo(part, 10)),
     );
   });
