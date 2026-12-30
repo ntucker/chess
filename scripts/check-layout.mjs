@@ -15,10 +15,10 @@
  * it), the page as pre-rendered puts the board where the loaded lesson does,
  * the moves show two rows whole, a one-column panel is a program wide, and
  * the mode's labels aren't cut, and an idea's controls fit a two-column
- * panel's pane. Then, in a window too short for the opponent's popover, its
- * foot scrolls into view. Last, at each width of a phone, no two controls of
- * the settings sheet share room for a finger. Screenshots of each state land
- * in the output folder.
+ * panel's pane. Then, in a window too short for the opponent's popover or
+ * for a person's menu, the foot of each scrolls into view. Last, at each width
+ * of a phone, no two controls of the settings sheet share room for a finger.
+ * Screenshots of each state land in the output folder.
  *
  *   yarn expo export --platform web
  *   yarn check:layout [export folder, default dist] [screenshot folder, default layout-check]
@@ -469,31 +469,72 @@ async function checkWidePlaying(browser, origin) {
   return failures;
 }
 
-/** A phone on its side: too short for all of the opponent's popover, its search open. */
+/** A phone on its side: too short for all of the opponent's popover, its search open, or of a person's menu. */
 const SHORT_SCREEN = { width: 844, height: 390 };
 
-/** Checks that the strength slider, at the foot of the opponent's popover, scrolls into view, and returns what's wrong. */
+/** Has `context` practise against Ned, whose games no site sends. */
+async function playNed(context, origin) {
+  const ned = { site: 'chess.com', name: 'Ned' };
+  await context.addInitScript(
+    (settings) => {
+      const stored = Storage.prototype.getItem;
+      // A preview's keys begin with a prefix of its own (`storageKey`).
+      Storage.prototype.getItem = function (key) {
+        return /(^|:)settings$/.test(key) ? settings : stored.call(this, key);
+      };
+    },
+    JSON.stringify({ profile: ned, people: [{ ...ned, level: 1500 }] }),
+  );
+  await context.route(
+    (url) => url.origin !== new URL(origin).origin,
+    (route) => route.abort(),
+  );
+}
+
+/** How far `part` ends below `panel`, or the screen where that ends first, once scrolled into view. */
+async function pastFoot(part, panel) {
+  await part.scrollIntoViewIfNeeded();
+  const box = await part.boundingBox();
+  const { y, height } = await panel.boundingBox();
+  return Math.round(box.y + box.height - Math.min(y + height, SHORT_SCREEN.height));
+}
+
+/** Checks that the feet of the opponent's popover and of a person's menu scroll into view, and returns what's wrong. */
 async function checkOpponent(browser, origin) {
-  const page = await browser.newPage({ viewport: SHORT_SCREEN });
+  const context = await browser.newContext({ viewport: SHORT_SCREEN });
+  await playNed(context, origin);
+  const page = await context.newPage();
   await page.goto(`${origin}/play`);
+  // The page as pre-rendered takes no press yet.
+  await page.locator(BOARD).waitFor();
+  await settle(page);
   await page.getByRole('button', { name: /opponent strength/ }).click();
   const popover = page.getByRole('dialog', { name: 'Opponent' });
+  const past = {};
+  await popover.getByRole('radio', { name: 'Ned' }).click();
+  const menu = page.getByRole('dialog', { name: "Ned's games" });
+  past["Ned's last action"] = await pastFoot(
+    menu.getByRole('button', { name: 'Remove Ned' }),
+    menu,
+  );
+  await page.screenshot({ path: join(shots, 'opponent-menu-short.png') });
+  await page.keyboard.press('Escape');
   await popover.getByRole('button', { name: 'Add a player' }).click();
-  const slider = popover.getByRole('slider');
-  await slider.scrollIntoViewIfNeeded();
+  past['the slider'] = await pastFoot(popover.getByRole('slider'), popover);
   await page.screenshot({ path: join(shots, 'opponent-short.png') });
-  const panel = await popover.boundingBox();
-  const thumb = await slider.boundingBox();
-  await page.close();
-  const foot = Math.min(panel.y + panel.height, SHORT_SCREEN.height);
-  const past = Math.round(thumb.y + thumb.height - foot);
-  return past > SLACK
-    ? [`${SHORT_SCREEN.width}x${SHORT_SCREEN.height} opponent: the slider is ${past}px out of view`]
-    : [];
+  await context.close();
+  return Object.entries(past)
+    .filter(([, px]) => px > SLACK)
+    .map(
+      ([part, px]) =>
+        `${SHORT_SCREEN.width}x${SHORT_SCREEN.height} opponent: ${part} is ${px}px out of view`,
+    );
 }
 
 /** A phone's widths for the settings sheet, where its switches come to wrap. */
 const SHEET_WIDTHS = Array.from({ length: 24 }, (_, step) => 320 + 4 * step);
+/** A finger's room: `TOUCH_TARGET` in src/theme/touch.ts. */
+const FINGER = 48;
 /** What takes a finger in the settings sheet, but the credits' links: their boxes span lines of other text. */
 const TAPPED = [
   'button',
@@ -506,7 +547,7 @@ const TAPPED = [
   'a[href="https://github.com/ntucker/chess"]',
 ].join();
 
-/** Checks that no two controls of the settings sheet share room for a finger, and returns what's wrong. */
+/** Checks that no two controls of the settings sheet share room for a finger, and that adding a person and their menu's controls have it, and returns what's wrong. */
 async function checkSheetTaps(browser, origin) {
   const context = await browser.newContext({
     viewport: { width: SHEET_WIDTHS[0], height: 940 },
@@ -514,6 +555,7 @@ async function checkSheetTaps(browser, origin) {
     hasTouch: true,
     reducedMotion: 'reduce',
   });
+  await playNed(context, origin);
   const page = await context.newPage();
   await page.goto(`${origin}/lesson/caro-kann`);
   await page.getByRole('button', { name: 'Settings' }).first().click();
@@ -547,6 +589,23 @@ async function checkSheetTaps(browser, origin) {
     for (const pair of shared) failures.push(`${width} settings: ${pair} share room for a finger`);
   }
   await page.screenshot({ path: join(shots, 'settings.png') });
+  await sheet.getByRole('radio', { name: 'Ned' }).click();
+  const menu = page.getByRole('dialog', { name: "Ned's games" });
+  await menu.waitFor();
+  for (const target of [
+    sheet.getByRole('button', { name: 'Add a player' }),
+    ...(await menu.getByRole('button').all()),
+    ...(await menu.getByRole('radio').all()),
+  ]) {
+    // Its layout, not its box, which the menu's opening scales.
+    const [name, width, height] = await target.evaluate((element) => [
+      element.ariaLabel || element.textContent,
+      element.offsetWidth,
+      element.offsetHeight,
+    ]);
+    if (Math.min(width, height) < FINGER - SLACK)
+      failures.push(`settings: "${name}" is ${width}x${height}, under a finger's ${FINGER}`);
+  }
   await context.close();
   return failures;
 }

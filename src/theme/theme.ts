@@ -170,6 +170,9 @@ export const themes: Readonly<Record<ColorScheme, Theme>> = {
 /** Lets a little of the board through the ending banner, so it lies on the board rather than cutting it in two. */
 const ENDING_GROUND_ALPHA = 0.94;
 
+/** A control of the app's own that does nothing now. */
+export const DISABLED = { opacity: 0.4 } as const;
+
 /**
  * Colors the app picks or works out from a scheme's theme, which differ
  * between light and dark in ways Silk's tokens don't say. Read them with
