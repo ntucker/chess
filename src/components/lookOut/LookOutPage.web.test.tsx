@@ -175,6 +175,8 @@ async function open(
     repeatedMoves(games).flatMap(({ id, uci }) => (uci === move ? [[id, judgement] as const] : [])),
   );
   localStorage.setItem(remakeableKey('judgements'), JSON.stringify(Object.fromEntries(kept)));
+  // A test that opens it again closes the one before.
+  await act(async () => root?.unmount());
   root = createRoot(host);
   await act(async () =>
     root!.render(
@@ -262,7 +264,6 @@ it('finds the lesson only some of their orders of moves lead to, whichever came 
     expect(host.textContent).toContain('5...Ng8');
     expect(host.textContent).toContain('Play Bc5 instead');
     expect(host.textContent).not.toContain('5...Bc5');
-    await act(async () => root!.unmount());
   }
 });
 
@@ -283,7 +284,6 @@ it('puts the moves that cost them last, where Stockfish adds to them below every
 it('looks for a name typed on Import, unless it is one of theirs', async () => {
   await open(JUDGED, GAMES, FIXTURE_INDEX, 'ned');
   expect(host.textContent).toContain('2...f6');
-  await act(async () => root!.unmount());
   await open(JUDGED, GAMES, FIXTURE_INDEX, 'Olga');
   expect(host.querySelector('input')!.value).toBe('Olga');
   expect(host.textContent).not.toContain('2...f6');
@@ -738,7 +738,6 @@ describe('traps opponents could set', () => {
     const said = card('6.Bg5');
     expect(said).toContain('2 of your 2 games');
     expect(said).toContain('depends on a move you played in only one game');
-    await act(async () => root!.unmount());
     await open({}, times(2, after('Bxd8')), lessonIndex([STAFFORD]));
     expect(card('6.Bg5')).not.toContain('in only one game');
   });

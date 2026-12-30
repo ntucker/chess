@@ -1,10 +1,11 @@
 # Player profiles
 
-Type a lichess or chess.com name and the app counts every opening move that player made. For an
-opponent, the board plays that person's moves; for the learner, a page lists what keeps costing
-them. Example: in the Stafford Gambit (1.e4 e5 2.Nf3 Nf6) the lesson expects 3.Nxe5, but an opponent
-whose nine games got there played 3.Bc4 eight times and 3.Nc3 once. Auto play then plays 3.Bc4, the
-move list marks 3.Nc3 as played in only one game, and the traps after 3.Nxe5 drop down the list.
+Type a lichess or chess.com name and the app loads that account's games and counts the opening moves
+played in them. For an opponent, the board plays that person's moves; for the learner, a page lists
+what keeps costing them. Example: in the Stafford Gambit (1.e4 e5 2.Nf3 Nf6) the lesson expects
+3.Nxe5, but an opponent whose nine games got there played 3.Bc4 eight times and 3.Nc3 once. Auto
+play then plays 3.Bc4, the move list marks 3.Nc3 as played in only one game, and the traps after
+3.Nxe5 get no chance of coming up, since none of those games got to them.
 
 Full plan with pictures and measurements: [plan](https://claude.ai/artifact/3dK8EcFLm7A6kwBNaucEVK).
 Where it differs from this file, this file wins.
@@ -17,20 +18,23 @@ Where it differs from this file, this file wins.
 - **Their counts and their level's show together** in the move list, as one bar for the person with
   a tick for players at their level, so the learner sees where the person strays from what is usual.
   This replaces the plan's first choice, their counts alone.
-- **Where they have no game**, their likely move is guessed (from positions of theirs like it, or by
-  a network trained on them) and marked as a guess, and the engine at their level plays where
-  nothing tells. Their games cover the first moves: with 400 loaded, a position they had been in is
-  reached 79% of the time at move 3 and 6% at move 8.
+- **Where an opponent has no game**, their reply and the move list's rows are guessed (from
+  positions of theirs like it, or by a network trained on them) and marked as guesses, and the
+  engine at their level plays where nothing tells. A trap's chance there is not guessed: it stays
+  that of the players at their level. Their games cover the first moves: with 400 loaded, a position
+  they had been in is reached 79% of the time at move 3 and 6% at move 8.
 - **Explore plays the likeliest move**; Practice starts with it and then goes through their others,
   so the learner meets each.
-- **One person, several accounts.** A lichess and a chess.com account count together, and the
-  learner can have only one time format count. Bullet and daily games never do.
+- **An opponent may have several accounts**, a lichess and a chess.com one, which count together,
+  and the learner can have only one time format of theirs count; guesses still learn from all of
+  them. The learner's own page reads one account at a time. Bullet and daily games never count.
 - **The app teaches learners their own likely mistakes**, which it first left out
   ([opportunities](opportunities.md)).
-- **What the learner's own page lists**: moves the learner repeated in 3 or more games, where the
-  move loses at least 5 points of winning chances, openings they score below what the ratings
-  predict, and the traps an opponent could set for them. A move a lesson teaches is never listed as
-  costing them.
+- **What the learner's own page lists**: moves they played in 3 or more games that lose at least 5
+  points of winning chances, openings they score clearly below what the ratings predict, and the
+  traps an opponent could set for them. A move a lesson teaches is never listed as costing them. A
+  trap can be one they never met: their games say how often they get near it, and players at their
+  level how often such a player falls for it.
 
 ## Shape
 
@@ -45,8 +49,9 @@ Where it differs from this file, this file wins.
 
 ### Piece A: Load a player and play against them
 
-Done: #513. Followed by friends from lichess (#525), several accounts (#535) and one time format
-(#542).
+Done: #513. Followed by friends from lichess (#525), several accounts (#535), one time format
+(#542), guessed moves (#529, shown in the move list by #539) and training a network on a person
+(#541).
 
 ### Piece B: Their counts in the move list
 
@@ -66,7 +71,8 @@ Done: #553.
 
 ## Limits
 
-- Only the first 12 moves of each game are kept, so a person's counts end there.
+- An account loads its newest 500 games, then more when asked, up to 2,000, and keeps the first 12
+  moves of each, so a person's counts end there.
 - chess.com ratings are raised by 150 to compare them with lichess's: a rough amount, since neither
   site publishes a table.
 - The learner's own page names traps only from openings the app has a lesson for.

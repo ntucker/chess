@@ -24,8 +24,8 @@ plan doesn't depend on those links.
 - One entry per position, however it is reached.
 - Everything has an inverse: data is stored by side (White, Black), never by role (learner,
   opponent). The same record is a trap read by the side that errs and an opportunity read by the
-  other side. The app teaches both: a learner's own likely mistakes come from their games
-  ([player profiles](player-profiles.md); Nathaniel, 2026-12-28).
+  other side. The app teaches both: `/look-out` weighs a learner's own likely mistakes by their
+  games ([player profiles](player-profiles.md); Nathaniel, 2026-12-28).
 - Traps and opportunities are one shape. "Show traps" stays a pure display setting: it only filters
   in `src/lesson/guidance.ts` and never shapes, drops or gates loaded data. Off, it hides only the
   traps the learner's side can fall into, so opportunities stay shown.
