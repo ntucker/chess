@@ -3,11 +3,12 @@ import { NED } from '@/profile/profile.fixture';
 
 import { checkLesson } from '@/lesson/check';
 import { thousandths } from '@/lesson/finds';
-import { endedAt, gameGuides, goesOnIn, guideAlone, guidesAt } from '@/lesson/guides';
+import { endedAt, gameGuides, goesOnIn, guideAlone, guidesAt, lessonsAt } from '@/lesson/guides';
 import { personCount } from '@/lesson/share';
 import { keyAfter, readShippedLesson, readShippedShared, uciLine } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
 import { lessonOpportunities } from '@/lesson/opportunities';
+import { opportunityRows } from '@/lesson/opportunityList';
 import { guidePath } from '@/lesson/openings';
 import { guidePlace, guideRows } from '@/lesson/opportunityGuide';
 import { entryWithMoves, lineKeys } from '@/lesson/select';
@@ -543,6 +544,39 @@ describe('playedGuides', () => {
       ids.includes(id) ? setups : [],
     );
     expect(before.path.steps[2].guides.filter((id) => ids.includes(id))).toEqual(ids);
+  });
+
+  it('has a set-up saved in two guides as the first in the index has it, by whichever order of moves', () => {
+    const save = (trapped: number, ...sans: string[]): SavedSetup => ({
+      ...OFF_GUIDE,
+      line: uciLine(...sans, 'a3'),
+      lines: [{ uci: 'h7h6', share: trapped, cost: 0.3, answer: 'a3a4' }],
+      trapped,
+    });
+    const saves: Record<string, readonly SavedSetup[]> = {
+      'vienna-gambit': [save(0.2, 'e4', 'e5', 'Nc3', 'Nc6', 'Nf3', 'Nf6', 'Bc4', 'a6')],
+      'bc4-system': [save(0.6, 'e4', 'e5', 'Bc4', 'Nf6', 'Nf3', 'a6', 'Nc3', 'Nc6')],
+    };
+    const [italian, ...others] = ['italian', ...Object.keys(saves)].map(readShippedLesson);
+    for (const [second, third] of [
+      ['Nf6', 'Nc6'],
+      ['Nc6', 'Nf6'],
+    ]) {
+      const line = uciLine('e4', 'e5', 'Nf3', second, 'Bc4', third, 'Nc3', 'a6');
+      const path = guidePath(LESSON_INDEX, 'white', line);
+      const shipped = gameGuides(LESSON_INDEX, path, [italian, ...others]);
+      const both = { shipped, played: playedGuides(shipped, (id) => saves[id] ?? []) };
+      const lessons = lessonsAt(both, line.length, italian);
+      const { saved } = opportunityRows(
+        [],
+        lessons.map((lesson) => ({ lesson, setups: saves[lesson.id] ?? [] })),
+        { lesson: italian, setups: [] },
+        lessons.map(({ id }) => id),
+      );
+      expect(saved.flatMap(({ rows }) => rows)).toMatchObject([
+        { guide: { id: 'bc4-system' }, own: { setup: { trapped: 0.6 } } },
+      ]);
+    }
   });
 
   it('goes through a guide past its lines where a set-up saved in it goes on', () => {

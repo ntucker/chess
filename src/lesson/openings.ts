@@ -814,9 +814,7 @@ export function guideStretch<Id extends string>(
 ): { readonly from: number; readonly to: number } | undefined {
   let from: number | undefined;
   let goesOn = false;
-  for (const [n, { picking, guides, ends }] of steps.entries()) {
-    // Where an opening is picked no guide speaks, so the game leaves none there.
-    if (picking) continue;
+  for (const [n, { guides, ends }] of steps.entries()) {
     // A position the table doesn't list has every guide the game came through, also those it has
     // left, or whose line ended where another's went on.
     goesOn = guides.includes(id) && (!!ends || goesOn);

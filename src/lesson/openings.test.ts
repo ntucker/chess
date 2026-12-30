@@ -961,6 +961,16 @@ describe('leadsTo', () => {
     expect(at).toEqual({ from: firstGuidePly(path), to: 7 });
     expect(guideStretch(path, 'boden-kieseritzky', line.length)).toBeUndefined();
   });
+
+  it('ends where the game is back to pick an opening again', () => {
+    const line = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Ng1', 'Ng8');
+    const path = guidePath(MEETING_INDEX, 'white', line);
+    expect(guideStretch(path, 'boden-kieseritzky', 4)).toEqual({
+      from: firstGuidePly(path),
+      to: 6,
+    });
+    expect(guideStretch(path, 'boden-kieseritzky', 6)).toBeUndefined();
+  });
 });
 
 describe('lessonsFrom', () => {

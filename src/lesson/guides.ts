@@ -15,6 +15,7 @@ import { type Lesson, type LessonSource, type PositionKey, type Uci } from './le
 import {
   type GuidePath,
   homeAt,
+  inGuideOrder,
   knownPath,
   type LessonIndex,
   type LoadedLessons,
@@ -255,8 +256,8 @@ export interface GuidesPlayed {
 /**
  * The lessons, as shipped, whose opportunities the page lists after `ply` moves: `home`, the one the
  * page names, then the others loaded that go on from the position, by a set-up saved in them too, in
- * the order of `PathStep.guides`. The first speaks for a set-up that several have. While an opening
- * is picked, `home` alone.
+ * the index's order (`inGuideOrder`) whichever way the game came: the first speaks for a set-up that
+ * several have. While an opening is picked, `home` alone.
  */
 export function lessonsAt(
   { shipped, played }: GuidesPlayed,
@@ -264,7 +265,8 @@ export function lessonsAt(
   home: Lesson,
 ): readonly Lesson[] {
   const { key, guides } = played.path.steps[ply];
-  const beside = guides.flatMap((id) => {
+  const { index } = played;
+  const beside = (index ? inGuideOrder(index, new Set(guides)) : guides).flatMap((id) => {
     const own = played.lessons[id];
     return id !== home.id && own && entryWithMoves(own, key) ? (shipped.lessons[id] ?? []) : [];
   });

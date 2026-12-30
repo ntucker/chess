@@ -7,7 +7,7 @@ import { touchTarget } from '@/theme/touch';
 import { plural } from '@/words';
 
 /** One choice of a `CountMenu`, with how many things it keeps. */
-export interface CountOption<T extends string> {
+interface CountOption<T extends string> {
   readonly value: T;
   readonly label: string;
   readonly count: number;
