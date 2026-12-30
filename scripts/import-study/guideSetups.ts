@@ -29,7 +29,7 @@ import { lessonOpportunities, setupBoards } from '@/lesson/opportunities';
 import { RATING_BANDS } from '@/lichess/explorer';
 import { LIMITS } from '@/opportunity/limits';
 import { punishingReply } from '@/opportunity/lines';
-import { measureSetup, type Setup } from '@/opportunity/setups';
+import { measureSetup, type Setup, setupWorth } from '@/opportunity/setups';
 import { type Answers, legalChild, type Node, type Request, walkTo } from '@/opportunity/walk';
 
 import { linesTo } from './lessonWalk';
@@ -498,7 +498,7 @@ export const settleCounted = <R extends { readonly requests: readonly Request[] 
 /**
  * Whether the set-up `entered` is kept, from its measure in each band: where
  * its payoff clears the live list's floor (`LIMITS.minPayoff`) in some band,
- * as any set-up the app would list does, or where it is a set-up in
+ * as the app lists it from a board at the position before, or where it is a set-up in
  * some band and `lesson` already marks a mistake there. The plan keeps
  * "every study trap"; the finds the opportunities step marked (./finds.ts)
  * are kept too (and never left out as negligible), so every mark the list
@@ -507,7 +507,7 @@ export const settleCounted = <R extends { readonly requests: readonly Request[] 
  * marks from a run before never keep it.
  */
 function keptSetup(lesson: Lesson, entered: Node, measured: readonly (Setup | undefined)[]) {
-  const pays = measured.some((setup) => setup && setup.payoff > LIMITS.minPayoff);
+  const pays = measured.some((setup) => setup && setupWorth(setup, LIMITS.minPayoff));
   return pays || (marksMistake(lesson, entered.key) && measured.some(Boolean));
 }
 
