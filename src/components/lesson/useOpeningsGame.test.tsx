@@ -591,6 +591,24 @@ describe('useOpeningsGame', () => {
     expect(opening()).toBe('slav');
   });
 
+  it("opens another guide's opportunity where the game is stepped back to a position it has, until the board goes on", async () => {
+    const index = lessonIndex([
+      ...Object.values(FIXTURE_LESSONS),
+      BOTVINNIK,
+    ]) as LessonIndex<LessonId>;
+    // 3.e3 is the Slav's alone.
+    const line = uciLine('d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3', 'e6', 'e3');
+    const id = BOTVINNIK.id as LessonId;
+    const { params } = opportunityHref('cue', line, 8, 'black', id);
+    await render(id, undefined, '0.0', params, index);
+    expect([opening(), moves()]).toEqual([id, line]);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    act(() => latest().store[1]({ type: 'goto', ply: 5 }));
+    expect(opening()).toBe(id);
+    act(() => latest().store[1]({ type: 'goto', ply: 9 }));
+    expect(opening()).toBe('slav');
+  });
+
   it("waits for a replace on its way before naming an opportunity's step", async () => {
     const line = uciLine(...MEETING_LINE);
     const name = opportunityName({ key: 'cue', from: 'saved', lesson: 'boden-kieseritzky' });

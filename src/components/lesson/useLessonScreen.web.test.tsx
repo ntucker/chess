@@ -1507,6 +1507,28 @@ describe('useLessonScreen', () => {
       mockUseFinder.mockReturnValue({ line: [], setups: [], running: false });
     });
 
+    it('opens a save of another guide at the board, whose line never gets to the lesson', async () => {
+      const line = uciLine('d4', 'd5', 'c4', 'c6', 'Nf3');
+      const { id } = BOTVINNIK;
+      const lessons = { slav: FIXTURE_LESSONS.slav, [id]: BOTVINNIK };
+      const index = lessonIndex(Object.values(lessons)) as LessonIndex<LessonId>;
+      const own = uciLine('a3', 'a6');
+      const lines = [{ uci: uci('a3', 'a6', 'e4'), share: 0.1, cost: 0.3 }];
+      const save: SavedSetup = { ...SEED, line: own, lines, measured: true };
+      mockSaved = { [id]: [save] };
+      const show = (start: string[], opportunity: string) =>
+        mount(<Following start={start} lessons={lessons} opportunity={opportunity} />, index);
+      await show(line, savedIn(id, savedKey(save)));
+      expect(shown().header.place).toMatchObject({ name: 'slav' });
+      expect(shown().opportunities!.opened).toMatchObject({
+        guide: { key: savedKey(save) },
+        bookmark: { tip: 'Remove from saved' },
+      });
+      // Stepped back, it stays.
+      await act(async () => shown().scoresheet.onGoto(2));
+      expect(shown().opportunities!.opened).toBeDefined();
+    });
+
     it('opens the found set-up its row lists, not a save of another lesson there', async () => {
       const start = NXF7.slice(0, 5);
       mockSaved = { slav: [{ ...SEED, gain: 0.1, measured: true }] };

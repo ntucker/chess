@@ -801,17 +801,17 @@ describe('of several guides', () => {
       return [button.getAttribute('aria-label'), ...said];
     };
     const filter = { ...both.filter, onChange };
-    const count = (...lessons: Lesson[]) => {
-      const { setups, mistakes } = allOpportunities(listing(EVANS, ...lessons).lessons, line);
+    const count = (lesson: Lesson, ...beside: Lesson[]) => {
+      const { setups, mistakes } = allOpportunities(listing(lesson, ...beside).lessons, line);
       return setups.length + mistakes.length;
     };
     const said = choices({ filter }, ITALIAN.title);
-    expect(said.slice(0, 3)).toEqual([
+    expect(said).toEqual([
       'Guides: all',
-      `All guides, ${count(ITALIAN)} traps`,
-      `${EVANS.title}, ${count()} traps`,
+      `All guides, ${count(EVANS, ITALIAN)} traps`,
+      `${EVANS.title}, ${count(EVANS)} traps`,
+      `${ITALIAN.title}, ${count(ITALIAN)} traps`,
     ]);
-    expect(said).toHaveLength(4);
     expect(onChange).toHaveBeenLastCalledWith({ id: ITALIAN.id });
     // The page's own is whichever it names from then on.
     choices({ filter }, EVANS.title);
@@ -819,6 +819,12 @@ describe('of several guides', () => {
     const [only] = choices({ filter, lessons: both.lessons.slice(0, 1) }, 'All guides');
     expect(only).toBe(`Guides: ${EVANS.title}`);
     expect(onChange).toHaveBeenLastCalledWith('all');
+    // One with nothing here but a save can be chosen too.
+    const bare = { ...ITALIAN, positions: {} };
+    const { lessons } = listing(EVANS, bare);
+    const saving = { lessons, filter: { ...filter, lessons }, saved: savedIn(bare, SAVED) };
+    expect(choices(saving, ITALIAN.title)).toContain(`${ITALIAN.title}, 1 trap`);
+    expect(onChange).toHaveBeenLastCalledWith({ id: ITALIAN.id });
   });
 
   it("doesn't name on its rows the only guide it is filtered to", () => {

@@ -234,7 +234,7 @@ export function useLessonScreen({
   const index = use(LessonIndexContext);
   const [{ ply: shownPly }] = store;
   const savedIn = useSavedIn();
-  const both = useGuidesPlayed(loadedGuides, savedIn, shownPly);
+  const { both, missing } = useGuidesPlayed(loadedGuides, savedIn, shownPly);
   const { shipped: shippedGuides, played: guides } = both;
   const { path: guidesPath } = shippedGuides;
   // The lesson the page names, also stepped back to where it is picked.
@@ -281,6 +281,7 @@ export function useLessonScreen({
     onRename: renameOpportunity,
     saved,
     band,
+    path: guidesPath,
     board: shownLine,
     practicing: mode === 'practice',
     found: finder.found.setups,
@@ -603,7 +604,7 @@ export function useLessonScreen({
             onChange: setGuideFilter,
             picking: guidesPath.steps[shownPly].picking,
           },
-          loading: both.missing,
+          loading: missing,
           line: shownLine,
           progress,
           players,

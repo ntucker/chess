@@ -22,8 +22,9 @@ import { HEADING_INFO_SIZE, HeadingTip, InfoMark, Tip } from '@/components/Tip';
 import type { GuideFilter } from '@/lesson/guides';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { markId } from '@/lesson/mistakes';
-import { allOpportunities, type CountedLesson, personAhead } from '@/lesson/opportunities';
+import { type CountedLesson, personAhead } from '@/lesson/opportunities';
 import {
+  countOpportunities,
   countsOnce,
   type GuideAt,
   type LessonRow,
@@ -261,6 +262,7 @@ export function OpportunityList({
             {...filter}
             listed={lessons}
             home={home}
+            saved={saved.setups}
             line={line}
             loading={loading.length > 0}
           />
@@ -326,19 +328,24 @@ function GuideChoice({
   picking,
   listed,
   home,
+  saved,
   line,
   loading,
 }: Props['filter'] &
-  Pick<Props, 'home' | 'line'> & { readonly listed: Props['lessons']; readonly loading: boolean }) {
+  Pick<Props, 'home' | 'line'> & {
+    readonly listed: Props['lessons'];
+    readonly saved: SavedProps['setups'];
+    readonly loading: boolean;
+  }) {
   const only = listed.length < lessons.length ? listed[0].shipped : undefined;
   const alone = lessons.length === 1;
   const aloneTip = picking ? PICKING_TIP : loading ? LOADING_TIP : ONE_GUIDE_TIP;
   const options = () => [
-    { value: ALL, label: 'All guides', count: countAll(lessons, line) },
+    { value: ALL, label: 'All guides', count: countOpportunities(lessons, saved, line) },
     ...lessons.map((each) => ({
       value: each.shipped.id,
       label: each.shipped.title,
-      count: countAll([each], line),
+      count: countOpportunities([each], saved, line),
     })),
   ];
   return (
@@ -379,12 +386,6 @@ const FILTER_TIP = "Show one guide's alone";
 const PICKING_TIP = 'Choose a guide once the moves settle on an opening';
 const LOADING_TIP = 'Loading the other guides that have this position';
 const ONE_GUIDE_TIP = 'Only one guide has this position';
-
-/** How many opportunities `lessons` have together after `line`. */
-function countAll(lessons: Props['lessons'], line: readonly Uci[]) {
-  const { setups, mistakes } = allOpportunities(lessons, line);
-  return setups.length + mistakes.length;
-}
 
 /** The saved set-ups' rows, one group per source under its own heading and source chip. */
 function SavedPart({

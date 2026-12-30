@@ -83,14 +83,14 @@ export function useSavedIn(): (id: string | undefined) => readonly SavedSetup[] 
  * position's moves alike by it.
  *
  * ```ts
- * const { played } = useGuidesPlayed(guides, useSavedIn(), ply);
+ * const { both, missing } = useGuidesPlayed(guides, useSavedIn(), ply);
  * ```
  */
 export function useGuidesPlayed(
   loaded: GameGuides,
   savedIn: (id: string) => readonly SavedSetup[],
   ply?: number,
-): GuidesPlayed & { readonly missing: readonly LessonId[] } {
+): { readonly both: GuidesPlayed; readonly missing: readonly LessonId[] } {
   const own = useSavedGuides(loaded, (id) => savedIn(id).length > 0);
   // A saved set-up's line can bring its guide to the board too.
   const ownPlayed = useMemo(() => playedGuides(own, savedIn), [own, savedIn]);
@@ -103,7 +103,7 @@ export function useGuidesPlayed(
     const played = guides === own ? ownPlayed : playedGuides(guides, savedIn);
     return { shipped: { ...guides, path: played.path }, played };
   }, [guides, own, ownPlayed, savedIn]);
-  return { ...both, missing };
+  return { both, missing };
 }
 
 /**

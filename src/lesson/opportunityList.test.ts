@@ -8,11 +8,12 @@ import { positionHash, UNTOUCHED } from '@/progress/progress';
 
 import { cleanLineEnds } from './cleanRun';
 import type { Lesson } from './lesson';
-import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
+import { keyAfter, readShippedLesson, SAMPLE, uci, uciLine } from './lesson.fixture';
 import { opportunityMarks } from './marks';
 import { type CountedLesson, lessonOpportunities } from './opportunities';
 import { BC5, START, withoutStoredLines } from './opportunityGuide.fixture';
 import {
+  countOpportunities,
   type LessonRow,
   lessonRows,
   opportunityRows,
@@ -321,6 +322,27 @@ describe('lessonRows of several guides', () => {
   });
 });
 
+describe('countOpportunities', () => {
+  it('counts what the list has of the guides given: a save no guide lists, once', () => {
+    const none = { ...SAMPLE, id: 'none' };
+    const saved = [
+      { lesson: GUIDED, setups: [LISTED, QD4] },
+      { lesson: none, setups: [QD4, BD6] },
+    ];
+    const count = (...lessons: Lesson[]) =>
+      countOpportunities(
+        lessons.map((lesson) => counted(lesson)),
+        saved,
+        BOARD,
+      );
+    const { setups, mistakes } = lessonOpportunities(GUIDED, BAND, BOARD);
+    const listed = setups.length + mistakes.length;
+    expect(count(none)).toBe(2);
+    expect(count(GUIDED)).toBe(listed + 1);
+    expect(count(GUIDED, none)).toBe(listed + 2);
+  });
+});
+
 describe('opportunityRows', () => {
   /** The list of `rows` with set-ups `saved` in the Stafford and `found` there. */
   const listed = (
@@ -387,6 +409,22 @@ describe('opportunityRows', () => {
     const { lesson, found } = list(LISTED, ['slav']);
     expect(at(lesson, BC5_KEY).own).toEqual({ from: 'saved', lesson: GUIDED, setup: LISTED });
     expect(found.map(brief)).toHaveLength(1);
+  });
+
+  it('lists a found set-up by what was found, though a guide the list is filtered from has it saved', () => {
+    const [saved, setup] = [BD6, own([...START, 'd3', 'Bd6'], 'Bg5', { reach: 0.4 })];
+    const other = { lesson: { ...GUIDED, id: 'other', title: 'Other' }, setups: [saved] };
+    const { found } = opportunityRows([], [other], { lesson: GUIDED, setups: [setup] }, [
+      GUIDED.id,
+    ]);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({
+      guide: { id: GUIDED.id },
+      meters: { reach: 0.4 },
+      press: { opens: 'guide', lesson: GUIDED.id, from: 'found' },
+      // Its bookmark forgets the save.
+      own: { from: 'saved', setup: saved },
+    });
   });
 
   it('has one saved in several guides as the guide the list shows has it', () => {

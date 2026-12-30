@@ -57,7 +57,7 @@ export interface OpportunityRow {
   readonly mark?: Mark;
   /** A guided set-up's outline, whose line the row reads as cause and effect. */
   readonly outline?: GuideOutline;
-  /** The saved or found set-up the row lists, which its bookmark forgets or saves. */
+  /** The learner's saved or found set-up at its position, which its bookmark forgets or saves. */
   readonly own?: OwnSetup;
   readonly press: RowPress;
 }
@@ -99,8 +99,8 @@ export interface OpportunityRows {
  * `saved` and `found` set-ups no lesson row lists. A lesson row that lists
  * one forgets or saves it, and opens its guide where the lesson stores none.
  * A set-up saved only in guides other than `guides`, the ids of those the list
- * shows, gets no row of its own, but the row that has it as found or as a
- * lesson's says it is saved.
+ * shows, gets no row of its own, but the row that has it as found, with what was found, or as
+ * a lesson's says it is saved.
  */
 export function opportunityRows(
   ofLesson: readonly LessonRow[],
@@ -118,6 +118,7 @@ export function opportunityRows(
     found,
   );
   const hasSavedRow = (each: OwnSetup) => each.from === 'saved' && shows(each);
+  const ownOf = ({ setup }: OwnSetup) => own.get(savedKey(setup))!;
   const unlisted = ({ setup }: OwnSetup) => !listed.has(savedKey(setup));
   const withOwn = <Row extends OpportunityRow>(row: Row): Row =>
     listing(row, own.get(row.setup.at));
@@ -129,10 +130,26 @@ export function opportunityRows(
       rows: setups.map((setup) => ownRow(own.get(savedKey(setup))!)),
     })),
     found: found.setups
-      .map((setup) => own.get(savedKey(setup))!)
-      .filter((each) => !hasSavedRow(each) && unlisted(each))
-      .map(ownRow),
+      .map((setup): OwnSetup => ({ from: 'found', lesson: found.lesson, setup }))
+      .filter((each) => !hasSavedRow(ownOf(each)) && unlisted(each))
+      .map((each) => ({ ...ownRow(each), own: ownOf(each) })),
   };
+}
+
+/** How many opportunities the list has of `lessons` together after `line`, with those `saved` in them that no lesson lists. */
+export function countOpportunities(
+  lessons: readonly CountedLesson[],
+  saved: readonly SetupsIn[],
+  line: readonly Uci[],
+): number {
+  const { setups, mistakes } = allOpportunities(lessons, line);
+  const listed = new Set([...setups, ...mistakes].map(({ opportunity: { key } }) => key));
+  const ids = new Set(lessons.map(({ shipped }) => shipped.id));
+  const unlisted = saved
+    .filter(({ lesson }) => ids.has(lesson.id))
+    .flatMap((of) => of.setups.map(savedKey))
+    .filter((key) => !listed.has(key));
+  return setups.length + mistakes.length + new Set(unlisted).size;
 }
 
 /**

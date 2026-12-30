@@ -3,9 +3,10 @@ import { act } from 'react';
 import { createRoot } from 'test-renderer';
 
 import type { Opponent } from '@/opponent/opponent';
+import type { SavedSetup } from '@/opportunity/saved';
 
 import { guideAlone } from './guides';
-import { SAMPLE } from './lesson.fixture';
+import { SAMPLE, uci, uciLine } from './lesson.fixture';
 import { useCountedLessons, useStepSources } from './useListSteps';
 
 it('never gives the last band’s sources while the new one’s are worked out', async () => {
@@ -34,6 +35,36 @@ it('never gives the last band’s sources while the new one’s are worked out',
     [0, undefined],
     [0, 0],
   ]);
+});
+
+it("has a set-up saved in several lessons in each, by that lesson's own line", async () => {
+  const lines = [uciLine('d4', 'Nf6', 'a3', 'h6', 'b3'), uciLine('d4', 'Nf6', 'b3', 'h6', 'a3')];
+  const lessons = ['one', 'two'].map((id) => {
+    const lesson = { ...SAMPLE, id };
+    return { shipped: lesson, lesson, band: 0 };
+  });
+  const saved = lessons.map(({ lesson }, n) => {
+    const reply = { uci: uci('d4', 'Nf6', 'a3', 'h6', 'b3', 'g5'), share: 0.2, cost: 0.3 };
+    const setup: SavedSetup = {
+      line: lines[n],
+      source: { from: 'maia', rating: 1500 },
+      reach: 0.1,
+      trapped: 0.2,
+      gain: 0.1,
+      lines: [reply],
+      measured: false,
+    };
+    return { lesson, setups: [setup] };
+  });
+  let sources: ReturnType<typeof useStepSources>;
+  function Screen() {
+    sources = useStepSources(lessons, saved);
+    return null;
+  }
+  await act(async () => createRoot().render(<Screen />));
+  expect(sources!.map(({ guides }) => guides.map(({ line }) => line))).toEqual(
+    lines.map((line) => [line]),
+  );
 });
 
 /** An opponent of each band's rating. */

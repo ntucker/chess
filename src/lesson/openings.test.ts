@@ -30,7 +30,7 @@ import {
   firstGuidePly,
   goesThrough,
   guidePath,
-  guidePly,
+  guideStretch,
   homeAt,
   type IndexEntry,
   latestOpening,
@@ -935,14 +935,28 @@ describe('leadsTo', () => {
     const path = guidePath(index, 'black', uciLine('d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3'));
     expect(goesThrough(path, 'botvinnik')).toBe(false);
     expect(leadsTo(index, path, 'botvinnik')).toBe(true);
-    expect(guidePly(path, 'botvinnik')).toBe(firstGuidePly(path));
+    expect(guideStretch(path, 'botvinnik', 7)).toEqual({ from: firstGuidePly(path), to: 8 });
+    expect(guideStretch(path, 'botvinnik', 0)).toEqual(guideStretch(path, 'botvinnik', 7));
+  });
+
+  it('tells each stretch of positions a guide has, until the board is past it', () => {
+    const index = lessonIndex([...Object.values(FIXTURE_LESSONS), BOTVINNIK]);
+    // 3.Nc3 leaves the Botvinnik, and 4.Nf3 gets to its position after 4.Nc3.
+    const line = uciLine('d4', 'd5', 'c4', 'c6', 'Nc3', 'Nf6', 'Nf3');
+    const path = guidePath(index, 'black', line);
+    const first = guideStretch(path, 'botvinnik', 4);
+    expect(first).toEqual({ from: firstGuidePly(path), to: 5 });
+    expect(guideStretch(path, 'botvinnik', 5)).toEqual({ from: 7, to: 8 });
+    const left = guidePath(index, 'black', line.slice(0, 6));
+    expect(guideStretch(left, 'botvinnik', 4)).toEqual(first);
+    expect(guideStretch(left, 'botvinnik', 6)).toBeUndefined();
   });
 
   it('holds for one the game has left since, which no longer names it', () => {
     const line = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'Ng5');
     const path = guidePath(MEETING_INDEX, 'white', line);
     expect(leadsTo(MEETING_INDEX, path, 'boden-kieseritzky')).toBe(true);
-    expect(guidePly(path, 'boden-kieseritzky')).toBeUndefined();
+    expect(guideStretch(path, 'boden-kieseritzky', line.length)).toBeUndefined();
   });
 });
 

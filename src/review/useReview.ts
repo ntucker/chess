@@ -127,7 +127,7 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
   const index = use(LessonIndexContext);
   const savedIn = useSavedIn();
   // Each lesson as its screen plays it.
-  const { played: own } = useGuidesPlayed(guides, savedIn);
+  const { played: own } = useGuidesPlayed(guides, savedIn).both;
   // The same for the side line offered, which can get to a guide the game never does.
   const offered = offeredLine(screen);
   const sideMoves = offered && sideLineOf(moves, ply, offered).moves;
@@ -136,7 +136,7 @@ export function useReview({ moves, learner, guides, named, opensAt, practice, en
     [index, learner, named, moves, sideMoves],
   );
   const sideGuides = useGuidesOnceLoaded(judging, guides);
-  const { played: tried } = useGuidesPlayed(sideGuides ?? guides, savedIn);
+  const { played: tried } = useGuidesPlayed(sideGuides ?? guides, savedIn).both;
   // Read from the device, as the lesson's list reads it.
   const progress = useSuspense(getProgress);
 
@@ -369,7 +369,7 @@ function useGuideList({
   const { opponent } = settings;
   // The position the move was played in, `plies[at]`, and the moves to it.
   const at = Math.max(ply - 1, 0);
-  const both = useGuidesPlayed(gameGuides, savedIn, at);
+  const { both } = useGuidesPlayed(gameGuides, savedIn, at);
   const { shipped: beside, played } = both;
   const guides = hidden ? undefined : played;
   const lesson = guides && shownLesson(guides, at);

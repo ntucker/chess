@@ -8,7 +8,7 @@ import { needsOf } from '@/lesson/guides';
 import type { PositionKey } from '@/lesson/lesson';
 import {
   guidePath,
-  guidePly,
+  guideStretch,
   type GuidePath,
   latestOpening,
   lessonHref,
@@ -69,20 +69,22 @@ const sideOf = (index: LessonIndex<LessonId>, at: Address) =>
  * The guides `game` goes through, played as `side`, at the address `at`. A
  * lesson's own opportunity, opened, keeps the lesson its address names from where the game
  * goes through it, since in another its guide would close, or where the game is only in
- * others, while it stays at positions its guide has too (`guidePly`); one of the
+ * others, at the positions its guide has too, until the board is past them (`guideStretch`); one of the
  * learner's set-ups stays open in each lesson its line leads to (`useOpenedSetup`).
  */
 function pathOf(
   index: LessonIndex<LessonId>,
   side: Color,
-  { moves }: GameState,
+  { moves, ply }: GameState,
   { address, opportunity }: Address,
 ): GuidePath<LessonId> {
   const path = guidePath(index, side, moves);
   if (address === undefined || opportunity === undefined || readOpportunity(opportunity).from)
     return path;
-  const from = plyOf(path, address) ?? guidePly(path, address);
-  return from === undefined ? path : namedPath(path, address, from);
+  const from = plyOf(path, address);
+  if (from !== undefined) return namedPath(path, address, from);
+  const beside = guideStretch(path, address, ply);
+  return beside ? namedPath(path, address, beside.from, beside.to) : path;
 }
 
 /**

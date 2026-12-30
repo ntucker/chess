@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import type { PhonePage } from '@/components/PhonePages';
+import type { GuideAt } from '@/lesson/opportunityList';
 import { themes } from '@/theme/theme';
 
 import type { OpenOpportunity } from '../OpportunityList';
@@ -29,7 +30,7 @@ jest.mock('../CandidateList', () => {
 });
 jest.mock('../IdeaCard', () => ({ IdeaCard: () => 'idea', IdeaAside: () => 'aside' }));
 let mockListProps:
-  { onOpen: OpenOpportunity; onGuide: (opportunity: string) => void; shown: boolean } | undefined;
+  { onOpen: OpenOpportunity; onGuide: (guide: GuideAt) => void; shown: boolean } | undefined;
 jest.mock('../OpportunityList', () => ({
   OpportunityList: (props: typeof mockListProps) => {
     mockListProps = props;
@@ -151,7 +152,7 @@ describe('PhoneLesson', () => {
 
   describe('with opportunities', () => {
     const onOpen = jest.fn<OpenOpportunity>();
-    const onGuide = jest.fn();
+    const onGuide = jest.fn<(guide: GuideAt) => void>();
     const model = {
       ...MODEL,
       opportunities: { onOpen, onGuide, home: {} },
@@ -192,8 +193,9 @@ describe('PhoneLesson', () => {
     it("stays on the list's page for a guide, which opens in the list's place", () => {
       const onPage = jest.fn();
       render('opportunities', model, onPage);
-      act(() => mockListProps!.onGuide('setup'));
-      expect(onGuide).toHaveBeenCalledWith('setup');
+      const guide = { key: 'setup', lesson: 'italian' };
+      act(() => mockListProps!.onGuide(guide));
+      expect(onGuide).toHaveBeenCalledWith(guide);
       expect(onPage).not.toHaveBeenCalled();
     });
   });
