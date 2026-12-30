@@ -156,7 +156,7 @@ export interface FinderProps {
  * learner's games get there), Trapped (how often the opponent then errs) and
  * Gain (what each time adds to the learner's winning chances); its rank
  * multiplies them, and the two parts rank apart. A row of a guide other than the
- * page's names it, unless it is the only one listed, and `GuideChoice` picks whose rows show. A row's progress mark, the
+ * page's names it, and `GuideChoice` picks whose rows show. A row's progress mark, the
  * one its move's row has in the candidate list, leads its moves. Hovering,
  * holding or focusing a row previews its set-up on the board (`SetupPreview`);
  * pressing it opens it (`onOpen`), and Back returns to the game before. After them,
@@ -210,8 +210,7 @@ export function OpportunityList({
     onPreviewEnd,
     onSave: finder.onSave,
     onUnsave: saved.onUnsave,
-    // Where one guide alone is listed, the page or the filter button names it.
-    unnamed: lessons.length === 1 ? lessons[0].shipped.id : home.id,
+    unnamed: home.id,
   };
   // Each row reads its line: once per list, not per preview.
   const ofLesson = useMemo(() => (shown ? lessonRows(shown) : NONE), [shown]);
@@ -584,7 +583,7 @@ type RowActions = Pick<
   Pick<SavedProps, 'onUnsave'> &
   Pick<FinderProps, 'onSave'> & {
     readonly styles: Styles;
-    /** The id of the guide whose rows don't name it: the one the page does, or the only one listed. */
+    /** The id of the guide whose rows don't name it: the one the page does. */
     readonly unnamed: string;
   };
 

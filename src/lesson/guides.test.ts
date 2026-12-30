@@ -148,7 +148,7 @@ describe('shownLesson and homeLesson', () => {
 describe('lessonsAt', () => {
   const both = (guides: GameGuides) => ({ shipped: guides, played: guides });
 
-  it("is home, then the others that go on from the position in the order of the game's guides, whichever loaded first", () => {
+  it("is home, then the others that go on from the position in the index's order, whichever loaded first", () => {
     // 1.e4 e5 2.Bc4 Nc6 3.Nf3 is in the Italian, and the Evans Gambit, which branches from it, has it too.
     const line = uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Nf3');
     const [italian, evans] = ['italian', 'evans-gambit'].map((id) => readShippedLesson(id));

@@ -20,7 +20,7 @@ import {
   MEETING_INDEX,
   MEETING_LINE,
 } from '@/lesson/openings.fixture';
-import { LessonIndexContext, type LessonId } from '@/resources/lesson';
+import { LESSON_INDEX, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { clearedParams, opportunityHref, opportunityName, START_PARAMS } from '@/review/address';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 import { SettingsProvider, useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
@@ -607,6 +607,18 @@ describe('useOpeningsGame', () => {
     expect(opening()).toBe(id);
     act(() => latest().store[1]({ type: 'goto', ply: 9 }));
     expect(opening()).toBe('slav');
+  });
+
+  it("closes another guide's opportunity where the game is back to pick an opening again", async () => {
+    // The Evans Gambit has 3...Bc5 too, and 4.Bf1 Bf8 takes the bishops home.
+    const line = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'Bf1', 'Bf8');
+    const { params } = opportunityHref('cue', line, 6, 'white', 'evans-gambit');
+    await render('evans-gambit', undefined, '0.0', params, LESSON_INDEX);
+    expect(opening()).toBe('evans-gambit');
+    act(() => latest().store[1]({ type: 'goto', ply: 8 }));
+    // The page names no opening again.
+    expect(latest().path.named).toBeUndefined();
+    expect(mockRouter.replace.mock.calls).toMatchObject([[{ pathname: '/' }, {}]]);
   });
 
   it("waits for a replace on its way before naming an opportunity's step", async () => {

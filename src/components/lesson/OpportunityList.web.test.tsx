@@ -827,11 +827,10 @@ describe('of several guides', () => {
     expect(onChange).toHaveBeenLastCalledWith({ id: ITALIAN.id });
   });
 
-  it("doesn't name on its rows the only guide it is filtered to", () => {
+  it('names on its rows the guide it is filtered to, which nothing else on a phone shows', () => {
     const both = listing(ITALIAN, EVANS);
     const said = labels({ ...both, line, lessons: both.lessons.slice(1) });
-    expect(said.length).toBeGreaterThan(0);
-    expect(said.filter((label) => label!.endsWith(IN_EVANS))).toEqual([]);
+    expect(said.filter((label) => label!.endsWith(IN_EVANS)).length).toBeGreaterThan(0);
   });
 
   it('offers no choice where one guide has the position', () => {
