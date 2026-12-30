@@ -328,7 +328,9 @@ describe('opportunityRows', () => {
     saved: readonly SavedSetup[],
     found: readonly SavedSetup[],
   ) =>
-    opportunityRows(rows, [{ lesson: GUIDED, setups: saved }], { lesson: GUIDED, setups: found });
+    opportunityRows(rows, [{ lesson: GUIDED, setups: saved }], { lesson: GUIDED, setups: found }, [
+      GUIDED.id,
+    ]);
 
   it("lists only the lesson's rows where nothing is saved or found", () => {
     const lesson = rowsOf(GUIDED);

@@ -62,7 +62,7 @@ type OpenedGuide = Extract<OpenedOpportunity, { shown: 'all' }>;
 /** A set-up estimate run from the board's position and done, with nothing found. */
 const DONE: FinderProps = {
   run: { running: false },
-  found: [],
+  found: { lesson: STAFFORD, setups: [] },
   from: 'here',
   source: { from: 'maia', rating: 1500 },
   onFind: () => {},
@@ -115,7 +115,10 @@ const SETUP: Setup = {
 const foundHere = (...setups: Setup[]): FinderProps => ({
   ...DONE,
   run: { running: false },
-  found: setups.map((setup) => estimatedSetup(RUN_LINE, setup, DONE.source)),
+  found: {
+    lesson: STAFFORD,
+    setups: setups.map((setup) => estimatedSetup(RUN_LINE, setup, DONE.source)),
+  },
 });
 
 /** The list with one set-up from elsewhere, `SETUP` with its gain at `gain`, as its last row. */
@@ -714,20 +717,23 @@ describe('OpportunityList', () => {
     };
     const onSave = jest.fn<NonNullable<FinderProps['onSave']>>();
     const onGuide = jest.fn<Props['onGuide']>();
-    const labels = render({ finder: { ...DONE, found: [found], onSave }, onGuide }, (host) => {
-      act(() => bookmarksIn(host, SAVE_TIP)[0].click());
-      act(() => rowsIn(host)[0].click());
-      return labelsIn(host);
-    });
+    const labels = render(
+      { finder: { ...DONE, found: { lesson: STAFFORD, setups: [found] }, onSave }, onGuide },
+      (host) => {
+        act(() => bookmarksIn(host, SAVE_TIP)[0].click());
+        act(() => rowsIn(host)[0].click());
+        return labelsIn(host);
+      },
+    );
     expect(labels).toHaveLength(listed);
     expect(onSave).toHaveBeenCalledWith(found);
     expect(onGuide).toHaveBeenCalledWith({ key: first.key, lesson: STAFFORD.id, from: 'found' });
     // Saved too, its row forgets it and offers no second save.
     const saved = savedIn(STAFFORD, found);
-    const tips = render({ finder: { ...DONE, found: [found] }, saved }, (host) => [
-      bookmarksIn(host, UNSAVE_TIP).length,
-      bookmarksIn(host, SAVE_TIP).length,
-    ]);
+    const tips = render(
+      { finder: { ...DONE, found: { lesson: STAFFORD, setups: [found] } }, saved },
+      (host) => [bookmarksIn(host, UNSAVE_TIP).length, bookmarksIn(host, SAVE_TIP).length],
+    );
     expect(tips).toEqual([1, 0]);
   });
 

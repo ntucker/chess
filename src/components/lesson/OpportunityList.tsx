@@ -58,7 +58,7 @@ import { Icon } from '@/components/Icon';
 interface Props {
   /** The lessons whose opportunities it lists: those of the guides at the board's position (`useCountedLessons`). */
   readonly lessons: readonly CountedLesson[];
-  /** The one the page names, or the openings before one is picked: a row of another says which. */
+  /** The one the page names, or the openings before one is picked. */
   readonly home: Lesson;
   /** All the lessons `lessons` is chosen from, and choosing which of them. */
   readonly filter: {
@@ -98,7 +98,7 @@ interface Props {
    * holding a row lifts: the preview ends. Moving between rows keeps one up.
    */
   readonly onPreviewEnd: () => void;
-  /** The set-ups the learner saved in the lessons listed, which follow the lessons' own. */
+  /** The set-ups the learner saved in any of `filter.lessons`: those in the lessons listed follow the lessons' own. */
   readonly saved: SavedProps;
   /** The set-up estimate run from a position of the board (`useSetupFinder`), whose rows follow the saved ones. */
   readonly finder: FinderProps;
@@ -136,8 +136,8 @@ export interface FinderProps {
   readonly from: 'none' | 'here' | 'elsewhere';
   /** Where its replies come from (`FinderAsk.source`), named on its source chip. */
   readonly source: ReplySource;
-  /** Its set-ups as the device would save each (`estimatedSetup`), best first. */
-  readonly found: readonly SavedSetup[];
+  /** Its set-ups as the device would save each (`estimatedSetup`), best first, of the lesson the page names. */
+  readonly found: SetupsIn;
   /** Runs the finder from the position the board shows. */
   readonly onFind: () => void;
   /** Saves one of its set-ups, as the device keeps it (`estimatedSetup`): none before a lesson is picked, since each is saved under its lesson. */
@@ -155,7 +155,7 @@ export interface FinderProps {
  * learner's games get there), Trapped (how often the opponent then errs) and
  * Gain (what each time adds to the learner's winning chances); its rank
  * multiplies them, and the two parts rank apart. A row of a guide other than the
- * page's names it, and `GuideChoice` picks whose rows show. A row's progress mark, the
+ * page's names it, unless it is the only one listed, and `GuideChoice` picks whose rows show. A row's progress mark, the
  * one its move's row has in the candidate list, leads its moves. Hovering,
  * holding or focusing a row previews its set-up on the board (`SetupPreview`);
  * pressing it opens it (`onOpen`), and Back returns to the game before. After them,
@@ -208,7 +208,7 @@ export function OpportunityList({
     onPreviewEnd,
     onSave: finder.onSave,
     onUnsave: saved.onUnsave,
-    // Filtered to one guide, the button names it.
+    // Where one guide alone is listed, the page or the filter button names it.
     unnamed: lessons.length === 1 ? lessons[0].shipped.id : home.id,
   };
   // Each row reads its line: once per list, not per preview.
@@ -228,10 +228,10 @@ export function OpportunityList({
       opportunityRows(
         ofLesson,
         saved.setups,
-        { lesson: home, setups: finder.found },
+        finder.found,
         lessons.map(({ shipped }) => shipped.id),
       ),
-    [ofLesson, saved.setups, home, finder.found, lessons],
+    [ofLesson, saved.setups, finder.found, lessons],
   );
   // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
   const list = (
@@ -434,7 +434,7 @@ function FinderPart({
     ? undefined
     : run.retry
       ? STOPPED_SHORT
-      : found.length
+      : found.setups.length
         ? undefined
         : run.more
           ? 'No opportunity found nearby.'

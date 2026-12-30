@@ -266,8 +266,6 @@ export function useLessonScreen({
   const listing = listsOpportunities(mode);
   const shownLine = useShownLine(store);
   const finder = useLessonFinder({ id, shipped, opponent, whom, shownLine, listing });
-  const { found } = finder;
-  const foundSetups = useMemo(() => ({ lesson: shipped, setups: found }), [shipped, found]);
   const savedSetups = useMemo(() => savedAmong(lessons, savedIn), [lessons, savedIn]);
   const saved: SavedProps = {
     setups: savedSetups,
@@ -285,14 +283,14 @@ export function useLessonScreen({
     band,
     board: shownLine,
     practicing: mode === 'practice',
-    found: finder.found,
+    found: finder.found.setups,
   });
   const walk = openedSetup?.walk;
   // Practice plays the walk also where an opening is picked, so what it shows there is of its lesson.
   // The screen waits for each lesson its guides name (`useLoadedGuides`).
   const lesson =
     (walk && mode === 'practice' && homeLesson(guides, shownPly)) || shownLesson(guides, shownPly)!;
-  const stepSources = useStepSources(lessons, savedSetups, foundSetups);
+  const stepSources = useStepSources(lessons, savedSetups, finder.found);
   const {
     game,
     profile,
@@ -756,8 +754,11 @@ function useLessonFinder({
   // The run keeps its deeper searches by `ask`, so `ask` stays while the learner is elsewhere.
   const run = useSetupFinder(asked && listing ? ask : undefined);
   const found = useMemo(
-    () => run.setups.map((setup) => estimatedSetup(run.line, setup, source)),
-    [run.line, run.setups, source],
+    () => ({
+      lesson: shipped,
+      setups: run.setups.map((setup) => estimatedSetup(run.line, setup, source)),
+    }),
+    [shipped, run.line, run.setups, source],
   );
   return {
     run,

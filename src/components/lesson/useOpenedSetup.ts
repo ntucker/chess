@@ -25,7 +25,7 @@ import { keepMeasure, saveSetup, unsaveSetup, useSavedSetup } from '@/resources/
 import { type OpportunityName, opportunityName, readOpportunity } from '@/review/address';
 
 import { forgetAction, saveAction } from './bookmark';
-import type { FinderProps, SavedProps } from './OpportunityList';
+import type { SavedProps } from './OpportunityList';
 
 interface Input {
   /** The lesson's id, under which its set-ups are saved: none before one is picked. */
@@ -47,7 +47,7 @@ interface Input {
   /** The learner is in Practice, whose run may be playing the opened set-up's walk. */
   readonly practicing: boolean;
   /** The set-up estimate's set-ups on this lesson, which open too. */
-  readonly found: FinderProps['found'];
+  readonly found: readonly SavedSetup[];
 }
 
 /** An opened set-up's guide, what its header shows, and how its measure is going. */

@@ -7,7 +7,7 @@ export const ACTION_ICON = 18;
 export const ACTION_WIDTH = 36;
 
 /** An icon button beside what is told of a person: those in one row share its room. */
-export function PersonAction(props: IconButtonProps) {
+export function PersonAction(props: Omit<IconButtonProps, 'iconSize' | 'style' | 'tipStyle'>) {
   return <IconButton {...props} iconSize={ACTION_ICON} style={BUTTON} tipStyle={SHARE} />;
 }
 

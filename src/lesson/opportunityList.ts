@@ -98,39 +98,40 @@ export interface OpportunityRows {
  * The whole list: the rows `ofLesson` (`lessonRows`), then those of the
  * `saved` and `found` set-ups no lesson row lists. A lesson row that lists
  * one forgets or saves it, and opens its guide where the lesson stores none.
- * With `guides`, the ids of those the list is filtered to, saved set-ups of the
- * others get no row of their own.
+ * A set-up saved only in guides other than `guides`, the ids of those the list
+ * shows, gets no row of its own, but the row that has it as found or as a
+ * lesson's says it is saved.
  */
 export function opportunityRows(
   ofLesson: readonly LessonRow[],
   saved: readonly SetupsIn[],
   found: SetupsIn,
-  guides?: readonly string[],
+  guides: readonly string[],
 ): OpportunityRows {
   const listed = new Set(
     ofLesson.flatMap((row) => [row, ...row.nested]).map((row) => row.setup.at),
   );
-  const own = ownSetups(saved, found);
-  const here = guides
-    ? ownSetups(
-        saved.filter(({ lesson }) => guides.includes(lesson.id)),
-        found,
-      )
-    : own;
-  const unlisted = [...here.values()].filter(({ setup }) => !listed.has(savedKey(setup)));
+  const shows = ({ lesson }: Pick<SetupsIn, 'lesson'>) => guides.includes(lesson.id);
+  // The guides shown speak first for a set-up saved in several.
+  const own = ownSetups(
+    [...saved].sort((a, b) => Number(shows(b)) - Number(shows(a))),
+    found,
+  );
+  const hasSavedRow = (each: OwnSetup) => each.from === 'saved' && shows(each);
+  const unlisted = ({ setup }: OwnSetup) => !listed.has(savedKey(setup));
   const withOwn = <Row extends OpportunityRow>(row: Row): Row =>
     listing(row, own.get(row.setup.at));
-  const unlistedSaves = unlisted.filter(({ from }) => from === 'saved').map(({ setup }) => setup);
+  const saves = [...own.values()].filter((each) => hasSavedRow(each) && unlisted(each));
   return {
     lesson: ofLesson.map((row) => ({ ...withOwn(row), nested: row.nested.map(withOwn) })),
-    saved: bySource(unlistedSaves).map(({ source, setups }) => ({
+    saved: bySource(saves.map(({ setup }) => setup)).map(({ source, setups }) => ({
       source,
-      rows: setups.map((setup) => ownRow(here.get(savedKey(setup))!)),
+      rows: setups.map((setup) => ownRow(own.get(savedKey(setup))!)),
     })),
-    // One saved in a guide filtered out is still saved.
-    found: unlisted
-      .filter(({ from }) => from === 'found')
-      .map(({ setup }) => ownRow(own.get(savedKey(setup))!)),
+    found: found.setups
+      .map((setup) => own.get(savedKey(setup))!)
+      .filter((each) => !hasSavedRow(each) && unlisted(each))
+      .map(ownRow),
   };
 }
 

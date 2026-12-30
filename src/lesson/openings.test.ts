@@ -937,6 +937,13 @@ describe('leadsTo', () => {
     expect(leadsTo(index, path, 'botvinnik')).toBe(true);
     expect(guidePly(path, 'botvinnik')).toBe(firstGuidePly(path));
   });
+
+  it('holds for one the game has left since, which no longer names it', () => {
+    const line = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'Ng5');
+    const path = guidePath(MEETING_INDEX, 'white', line);
+    expect(leadsTo(MEETING_INDEX, path, 'boden-kieseritzky')).toBe(true);
+    expect(guidePly(path, 'boden-kieseritzky')).toBeUndefined();
+  });
 });
 
 describe('lessonsFrom', () => {

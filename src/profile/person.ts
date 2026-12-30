@@ -139,15 +139,13 @@ export const sitesOf = (person: PersonId): readonly GameSite[] => [
 export const sitesWithout = (person: PersonId): readonly GameSite[] =>
   GAME_SITES.filter((site) => !sitesOf(person).includes(site));
 
-/** `accounts`, each once: the games of one that repeats would count twice. */
-const eachOnce = (accounts: readonly ProfileId[]) => firstOfEach(accounts, profileKey);
-
 /** A person as saved, without any other account that is damaged or repeats. */
 export function parsePersonId(saved: unknown): PersonId | undefined {
   const id = parseProfileId(saved);
   if (!id || !isObject(saved) || !Array.isArray(saved.also)) return id;
   const others = saved.also.flatMap((other: unknown) => parseProfileId(other) ?? []);
-  const [, ...also] = eachOnce([id, ...others]);
+  // The games of an account that repeats would count twice.
+  const [, ...also] = firstOfEach([id, ...others], profileKey);
   return also.length ? { ...id, also } : id;
 }
 
