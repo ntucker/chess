@@ -44,6 +44,19 @@ export const shippedIds = readdirSync(LESSON_FOLDER)
 export const readShippedLesson = (id: string): Lesson =>
   readLessonFile(join(LESSON_FOLDER, `${id}.lesson`));
 
+/**
+ * The lesson shipped as `id`, with the positions in `fixtures/<file>` (a
+ * position key to position) in place of its own: for a test that needs one
+ * position as an earlier import measured it, whatever a rebuild now measures.
+ */
+export const readShippedWith = (id: string, file: string): Lesson => {
+  const shipped = readShippedLesson(id);
+  const pinned: Lesson['positions'] = JSON.parse(
+    readFileSync(join(__dirname, 'fixtures', file), 'utf8'),
+  );
+  return { ...shipped, positions: { ...shipped.positions, ...pinned } };
+};
+
 /** The shared file shipped for `side`, `assets/lessons/shared/<side>.lesson`. */
 export const readShippedShared = (side: Color): SharedGuides =>
   JSON.parse(readFileSync(join(LESSON_FOLDER, 'shared', `${side}.lesson`), 'utf8'));
