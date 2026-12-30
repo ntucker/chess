@@ -3,7 +3,7 @@ import type { Uci } from '@/lesson/lesson';
 import { shuffled } from '@/shuffled';
 
 import { prepareInput, slotsPlayedFirst } from '../maia';
-import { layWeights, networkFileBytes, readNetworkFile, withoutValue } from '../network';
+import { layWeights, networkFileBytes, readNetworkFile } from '../network';
 import type { GradientNetwork } from './gradient';
 
 /** The moves to learn from a game: those of the player who had `side`. */
@@ -13,13 +13,10 @@ export interface LearnedGame {
   readonly moves: readonly Uci[];
 }
 
-/** What a network learns, and how hard. */
+/** What a network learns. */
 export interface Tuning {
+  /** One that counts twice is there twice; their order doesn't matter. */
   readonly games: readonly LearnedGame[];
-  /** How many times it goes through all the moves. */
-  readonly passes: number;
-  /** How far each weight moves in a step at most. */
-  readonly rate: number;
 }
 
 /** A move they made, and the line that led to it. */
@@ -31,14 +28,21 @@ interface LearnedMove {
 /** How many moves each step learns from: with fewer, as many moves teach more, but steps jump about. */
 const BATCH = 64;
 
+/** How far each weight moves in a step, about, once the rate has climbed. */
+const RATE = 2e-4;
+
 /** The part of the steps over which the rate climbs to its full size, before it falls to nothing. */
 const CLIMB = 0.1;
+
+/** How far it goes from the network it started as to what it learned: all the way, it is too sure of itself. */
+const REACH = 0.8;
 
 /**
  * Tunes the network in the .bin file `network` to the moves of one player: as
  * Maia learned to play like people of a rating, it goes on to learn to play
  * like them. Every weight changes, by the gradient of the played move's
- * logarithm, in the steps of the Adam method (https://arxiv.org/abs/1412.6980).
+ * logarithm, in the steps of the Adam method (https://arxiv.org/abs/1412.6980),
+ * and then goes back part of the way (`REACH`).
  * Returns a .bin file, without a value head: the network judges positions no
  * better for it. It runs for minutes, telling `onProgress` how far it is, from
  * 0 to 1, so it belongs in a worker.
@@ -46,14 +50,15 @@ const CLIMB = 0.1;
 export function tune(
   { weights, gradient, learn }: GradientNetwork,
   network: ArrayBuffer | Uint8Array,
-  { games, passes, rate }: Tuning,
+  { games }: Tuning,
   onProgress: (done: number) => void,
 ): ArrayBuffer {
-  const tuned = layWeights(withoutValue(readNetworkFile(network)), weights);
+  const maia = readNetworkFile(network);
+  const tuned = layWeights(maia, weights);
 
   const moves = games.flatMap(movesToLearn);
-  // Each step takes a whole batch: the last one's rest begins another pass.
-  const steps = Math.ceil((moves.length * passes) / BATCH);
+  // Each step takes a whole batch: the last one's rest are moves it had.
+  const steps = Math.ceil(moves.length / BATCH);
   const takeStep = adam(weights, gradient);
   let queue: LearnedMove[] = [];
   for (let step = 0; step < steps; step++) {
@@ -64,11 +69,19 @@ export function tune(
       const { pos, planes } = prepareInput(line);
       learn(planes, slotsPlayedFirst(pos, played));
     }
-    takeStep(rate * paceAt((step + 1) / (steps + 1)), BATCH);
+    takeStep(RATE * paceAt((step + 1) / (steps + 1)), BATCH);
     onProgress((step + 1) / steps);
   }
 
+  tuned.tensors.forEach((tensor, i) => goPartway(tensor, maia.tensors[i]));
   return networkFileBytes(tuned);
+}
+
+/** Leaves `weights` only `REACH` of the way from what they were `before`. */
+function goPartway(weights: Float32Array, before: Float32Array) {
+  for (let i = 0; i < weights.length; i++) {
+    weights[i] = before[i] + REACH * (weights[i] - before[i]);
+  }
 }
 
 const movesToLearn = ({ side, moves }: LearnedGame): readonly LearnedMove[] =>

@@ -8,7 +8,13 @@ import { networkExpects } from '@/maia/engine';
 import type { NetworkSource } from '@/maia/models';
 import { accountsOf, hasAccount, type PersonId, personKey } from '@/profile/person';
 import { type ProfileId, profileKey } from '@/profile/profile';
-import { parseTrained, type Trained, trainedText, type TrainingPlan } from '@/profile/training';
+import {
+  parseTrained,
+  type Trained,
+  trainedText,
+  TRAINING_VERSION,
+  type TrainingPlan,
+} from '@/profile/training';
 
 import { KeptEntity } from './keptEntity';
 import { changingProfiles, savedProfile } from './savedProfile';
@@ -135,7 +141,7 @@ export async function keepTraining(
 ) {
   // Two tabs can start in the same millisecond.
   const network = `${NAME_START}${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const trained: Trained = { network, rating, games, accounts };
+  const trained: Trained = { network, version: TRAINING_VERSION, rating, games, accounts };
   const isThis = isNetwork(trained);
   try {
     await changingProfiles(async () => {

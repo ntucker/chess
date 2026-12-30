@@ -11,7 +11,7 @@ import type { ProfileId } from '@/profile/profile';
 import { planTraining, type Trained } from '@/profile/training';
 
 import type { PersonProfile } from './profiles';
-import { getTraining, keepTraining, NoRoomError, trainedNetwork } from './training';
+import { getTraining, keepTraining, NoRoomError } from './training';
 
 /** Why a training failed: a newer build of the web app replaced its files, or the device can't keep it. */
 type TrainingFailure = 'outdated' | 'noRoom' | 'other';
@@ -42,11 +42,11 @@ export const useTrainingRun = (): TrainingRun | undefined => useQuery(TrainingRu
 let running: { readonly person: PersonId; readonly stop: AbortController } | undefined;
 
 /**
- * Trains a network on `person`'s games, or `trained`, the one there is, further
- * on those it hasn't learned from (`planTraining`), and saves it: in the
- * background, whatever screen shows, for as long as the app runs. `TrainingRun`
- * tells how it goes. `trained` is what the learner saw as they asked: looked up
- * here instead, one that was forgotten since would be trained anew.
+ * Trains a network on `person`'s games (`planTraining`), and saves it in the
+ * place of `trained`, the one there is, if any: in the background, whatever
+ * screen shows, for as long as the app runs. `TrainingRun` tells how it goes.
+ * `trained` is what the learner saw as they asked: looked up here instead, one
+ * that was forgotten since would come back.
  */
 export async function trainOn(
   ctrl: Controller,
@@ -68,8 +68,7 @@ export async function trainOn(
   report({ percent: 0 });
   try {
     const plan = planTraining(person.accounts, habitRating(person), trained);
-    const { from, rating, tuning } = plan;
-    const file = await (from ? trainedNetwork(from) : maiaNetwork(rating)).read();
+    const file = await maiaNetwork(plan.rating).read();
     let shown = 0;
     const onProgress = (done: number) => {
       const percent = Math.floor(done * 100);
@@ -77,9 +76,9 @@ export async function trainOn(
     };
     await keepTraining(
       plan,
-      // As large as what comes of it.
+      // At least as large as what comes of it, which has no value head.
       file,
-      () => tuneNetwork({ ...tuning, network: file }, onProgress, stop.signal),
+      () => tuneNetwork({ ...plan.tuning, network: file }, onProgress, stop.signal),
       stop.signal,
     );
     await ctrl.expireAll(getTraining);

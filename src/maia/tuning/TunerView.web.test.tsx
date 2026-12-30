@@ -15,7 +15,7 @@ it('tells the app when no worker starts', async () => {
       <TunerView
         script=""
         network=""
-        tuning={{ games: [], passes: 1, rate: 1e-4 }}
+        tuning={{ games: [] }}
         onProgress={async () => {}}
         onTuned={async () => {}}
         onError={onError}
