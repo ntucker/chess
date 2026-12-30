@@ -56,7 +56,6 @@ import {
   trapWords,
 } from './OpportunityMeters';
 import {
-  countText,
   DOUBT_ICON,
   DoubtIcon,
   DoubtMark,
@@ -116,7 +115,7 @@ interface Props extends ListProps {
  * A list of moves at the position on the board, one row each: `listProps`
  * says which moves, and `rowShares` which show their share of the games.
  * Stockfish's best after the guide's moves (`engineBest`) is marked as the
- * top engine move, and rare rows come last, when the learner asks for them.
+ * top engine move, and rare rows show when the learner asks for them, last or under their heading.
  *
  * Every row whose move serves an opportunity says how under it (`steps`):
  * leads to a trap, sets it, or punishes the mistake. Before the mistake, it
@@ -135,12 +134,13 @@ interface Props extends ListProps {
  * moves but its best, or a move the person played against has never played (Stockfish's own arrow
  * marks it where it is the best). Against a person with games from here (`theirs`), every row says
  * in how many of them they played its move, beside a tick at how often players at their level do
- * (`ShareBar`), and one they played once says that it is no habit yet. Where they have none and
- * their moves are guessed, the bars are striped, and a move they play more than their level
- * says what tells so. The learner's moves at a position of several guides are grouped by guide,
- * under its name (`Candidate.under`). A row's progress mark ends it, and a comfortable list's key
- * beside the heading names the marks it shows (a compact one's rows still say theirs to screen
- * readers).
+ * (`ShareBar`); a comfortable list's key says how many games they have, and a compact one leaves
+ * that to each count's tooltip. A move they played once says that it is no habit yet. Where they
+ * have no game and their moves are guessed, the bars are striped, and a move they play more than
+ * their level says what tells so. The moves at a position of several guides are grouped
+ * by guide, under its name, or as shared (`Candidate.under`). A row's progress mark ends it, and a
+ * comfortable list's key beside the heading names the marks it shows (a compact one's rows still
+ * say theirs to screen readers).
  */
 export function CandidateList({
   heading,
@@ -159,6 +159,7 @@ export function CandidateList({
   person,
   rare,
   rareShown,
+  home,
   live,
   onShowRare,
   main,
@@ -181,29 +182,35 @@ export function CandidateList({
     stepRows,
     rare,
     rareShown,
+    home,
     live,
     steps,
     shareTip,
     theirs,
   });
+  const compared = theirs !== undefined;
   // Every row keeps room for a share once one has one, so the columns line up.
-  const shareSlot = !!theirs || rows.some(({ share }) => share !== undefined);
-  const guesses = !!theirs && 'guesses' in theirs;
+  const shareSlot = compared || rows.some(({ share }) => share !== undefined);
+  const guesses = compared && 'guesses' in theirs;
   const compact = density === 'compact';
   // Counts are as wide as the longest there could be, so the bars line up too. Larger text gets
   // them no more room than that, as the moves need it: they shrink to it (`COUNT_TO_LINE`).
+  // The longest count is a move played in every game: a share of 1.
   const countLength = Math.max(
     0,
     ...rows.map(({ ofGames, guessed, share }) => {
       const longest = ofGames
-        ? countText({ games: ofGames, of: ofGames }, compact)
+        ? playedText({ share: 1, ofGames }, compared)
         : guessed && playedText({ guessed, share });
       return longest?.length ?? 0;
     }),
     // Room for the guesses before they are in, too, so they move nothing.
     guesses ? guessText(0.5).length : 0,
   );
-  const countWidth = countLength ? monoWidth('caption', countLength) : undefined;
+  // Never narrower than a share, so that a lone digit's tooltip isn't harder to tap than one.
+  const countWidth = countLength
+    ? Math.max(COMPACT_SHARE, monoWidth('caption', countLength))
+    : undefined;
   const shownMarks = new Set(
     rows.map(({ candidate }) => marks.get(candidate.move.uci)).filter((mark) => mark !== undefined),
   );
@@ -257,7 +264,7 @@ export function CandidateList({
               guessed={guessed}
               guessedFrom={guessedFrom}
               shareSlot={shareSlot}
-              compared={theirs !== undefined}
+              compared={compared}
               countWidth={countWidth}
               shareTip={rowTip(tip)}
               playable={playable}
@@ -301,7 +308,7 @@ export function CandidateList({
         ) : (
           <Eyebrow>{title}</Eyebrow>
         )}
-        {theirs ? <ShareKey name={theirs.name} guessed={guesses} rated={theirs.rated} /> : null}
+        {theirs ? <ShareKey theirs={theirs} /> : null}
         <MarkLegend marks={shownMarks} />
       </View>
       <Surface elevation="sunken" border="subtle" radius="md" style={styles.list}>
@@ -311,7 +318,7 @@ export function CandidateList({
   );
 }
 
-/** Whether `row` goes under another guide's name than the one `before` it, or under none after one that does. */
+/** Whether `row` goes under another heading than the one `before` it, or under none after one that does. */
 const startsGroup = (before: Candidate | undefined, row: Candidate) => before?.under !== row.under;
 
 /** What sets the rows of `guide` apart: a rule from the rows before them, if any (`divided`), and its name. */
@@ -576,13 +583,14 @@ function Row({
       <HabitNote icon={habit.icon} shows={habit.shows} size={styles.badgeSize - 2} />
     </MaybeTip>
   ) : null;
-  // Where the move leads, or the trap's step, under it, then whether it is a person's habit;
-  // a compact row's runs under its numbers too. A row that opens has them under it instead
-  // (`footLines`), since a button can't hold another.
+  // The guides it names, where the move leads or the trap's step, then whether it is a person's
+  // habit: a line under the row's. A row that opens has them in `footLines` instead, since a
+  // button can't hold another.
   const caption =
-    !odds && (stepText || leads || habitNote) ? (
+    !odds && (guides || stepText || leads || habitNote) ? (
       // What the line has no room for goes under the rest.
       <View style={[styles.title, STATIC.wraps]}>
+        {guides?.shows}
         {stepText}
         {leads ? (
           <Text role="caption" tone="secondary" numberOfLines={1} style={styles.step}>
@@ -595,19 +603,22 @@ function Row({
     ) : null;
   const footLines = odds ? (
     <>
-      <View style={styles.title}>
-        <TrapsToggle
-          // The words it shows come first, so saying them by voice presses it, not the row.
-          label={sentences([stepPart?.spoken, `Traps after ${san}`])}
-          open={opened}
-          onOpen={onOpen}
-          onFocus={point}
-          onTabOut={onTabOut}
-          tone={stepTone(candidate)}
-        >
-          {stepText}
-        </TrapsToggle>
-        {afterTip}
+      <View style={[styles.title, STATIC.wraps]}>
+        {guides?.shows}
+        <View style={[styles.title, STATIC.shrinks]}>
+          <TrapsToggle
+            // The words it shows come first, so saying them by voice presses it, not the row.
+            label={sentences([stepPart?.spoken, `Traps after ${san}`])}
+            open={opened}
+            onOpen={onOpen}
+            onFocus={point}
+            onTabOut={onTabOut}
+            tone={stepTone(candidate)}
+          >
+            {stepText}
+          </TrapsToggle>
+          {afterTip}
+        </View>
       </View>
       {/* In a line of its own, so a tap beside it is the row's, not its tooltip's. */}
       {habitNote && <View style={styles.title}>{habitNote}</View>}
@@ -659,23 +670,16 @@ function Row({
               hollow ? { borderWidth: 2, borderColor: tone } : { backgroundColor: tone },
             ]}
           />
-          <View style={styles.move}>
-            {/* A wide panel names the guides beside the move, or under it where they don't fit. */}
-            <View style={[styles.title, STATIC.wraps]}>
-              <View style={[styles.title, STATIC.shrinks]}>
-                <Text
-                  role="body"
-                  tone={unplayed ? 'secondary' : undefined}
-                  style={styles.san}
-                  {...SHRINK_TO_LINE}
-                >
-                  <Notation>{san}</Notation>
-                </Text>
-                <PartsBeside parts={beside} />
-              </View>
-              {styles.compact ? null : guides?.shows}
-            </View>
-            {styles.compact ? null : caption}
+          <View style={[styles.title, styles.move]}>
+            <Text
+              role="body"
+              tone={unplayed ? 'secondary' : undefined}
+              style={styles.san}
+              {...SHRINK_TO_LINE}
+            >
+              <Notation>{san}</Notation>
+            </Text>
+            <PartsBeside parts={beside} />
           </View>
           {judged || shareSlot ? (
             <View
@@ -689,7 +693,7 @@ function Row({
               <View
                 style={[
                   styles.numbers,
-                  // "0.0" close to "0/2" would read as one number.
+                  // "0.0" close to "0" would read as one number.
                   styles.compact && countWidth !== undefined && { columnGap: COUNT_GAP },
                 ]}
               >
@@ -714,12 +718,7 @@ function Row({
           ) : null}
           {markSlot ? <MarkSlot mark={mark} /> : null}
         </View>
-        {styles.compact && (guides || caption) ? (
-          <View style={styles.under}>
-            {guides?.shows}
-            {caption}
-          </View>
-        ) : null}
+        {caption ? <View style={styles.under}>{caption}</View> : null}
         {loading ? (
           // Silk's track is full width, so the insets go on a view around it.
           <View style={styles.sweep}>
@@ -793,7 +792,7 @@ function describeRow(facts: RowFacts) {
       ? undefined
       : {
           key: 'share',
-          shows: playedText(facts, styles.compact),
+          shows: playedText(facts, compared),
           tip: shareTip,
           // The tooltip says it all where the list compares.
           spoken: compared ? shareTip : `played in ${spokenGames(facts)}`,
@@ -1471,7 +1470,7 @@ interface Metrics {
 /** A density's styles, from its row's sizes, with its badges' size, which they take as a number. */
 function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boolean) {
   const sheet = StyleSheet.create({
-    // A row's line: its dot, move and numbers, over a compact row's caption (`under`).
+    // A row's line: its dot, move and numbers, over its caption (`under`).
     row: { justifyContent: 'center', gap: 1, paddingHorizontal: inset, outlineOffset: -2, ...row },
     // Around a row, its second line and what opens under that (each a `foot`), which line up with its move.
     box: { borderRadius: row.borderRadius },
@@ -1493,13 +1492,13 @@ function rowStyles({ inset, gap, dot, san, badge, row }: Metrics, compact: boole
     toggle: { paddingLeft: inset + dot + gap },
     // Off the web, too long a move shrinks to its line (`SHRINK_TO_LINE`) rather than push its badge over the share.
     san: { fontFamily: fonts.mono, fontSize: san, flexShrink: 1 },
-    // A compact row's caption runs under its numbers as well as its move.
+    // A row's caption lines up with its move, and runs on under its numbers.
     under: { paddingLeft: dot + gap },
     // A compact row's numbers, over the bar where one compares them. Where the move needs their
     // room, they give it first, but never narrower than the wider of them, a score or a person's count.
     numbersOverBar: { flexShrink: 100, minWidth: COMPACT_SCORE },
-    // With the caption under them, a compact row's numbers sit side by side as
-    // columns; narrowed (`numbersOverBar`), the share goes over the score (`wrap-reverse`).
+    // A compact row's numbers sit side by side as columns; narrowed
+    // (`numbersOverBar`), the share goes over the score (`wrap-reverse`).
     numbers: compact
       ? {
           flexDirection: 'row',
@@ -1537,7 +1536,7 @@ const SAME = StyleSheet.create({
   },
   list: { overflow: 'hidden', paddingVertical: 4 },
   divided: { marginTop: DIVIDER_GAP, borderTopWidth: StyleSheet.hairlineWidth },
-  move: { flexGrow: 1, flexShrink: 1, gap: 1 },
+  move: { flexGrow: 1, flexShrink: 1 },
   title: { flexDirection: 'row', alignItems: 'center', gap: TITLE_GAP },
   risk: { textTransform: 'capitalize' },
   mate: { fontFamily: fonts.mono, fontWeight: '600' },
@@ -1571,13 +1570,13 @@ export const COMPACT_INSET = 8;
  */
 export function comfortableFloor(list: Omit<Props, 'density'>, rows: number) {
   const shown = shownRows(list).slice(0, rows);
-  const heads = shown.filter((row, n) => startsGroup(shown[n - 1], row)).length;
+  const heads = shown.flatMap((row, n) => (startsGroup(shown[n - 1], row) ? [n] : []));
   return (
     36 +
     shown.length * 59 +
-    heads * (GUIDE_GAP + lineHeightOf('bodySm')) +
-    // The list's first head has no rule over it.
-    Math.max(heads - 1, 0) * DIVIDER_GAP +
+    heads.length * (GUIDE_GAP + lineHeightOf('bodySm')) +
+    // A head at the list's top has no rule over it.
+    heads.filter((n) => n > 0).length * DIVIDER_GAP +
     NARROW_PX.fade
   );
 }

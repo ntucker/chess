@@ -6,21 +6,11 @@ import { Icon } from '@/components/Icon';
 import { Tip } from '@/components/Tip';
 import type { Doubt } from '@/lesson/doubt';
 import type { GuessBasis } from '@/lesson/rowShares';
-import {
-  type CountedShare,
-  type GameCount,
-  gameCountText,
-  personCount,
-  playedOnce,
-} from '@/lesson/share';
-
-/** In how many of a person's games they played a move: "8 of 9", or "8/9" where there is little room (`compact`). */
-export const countText = ({ games, of }: GameCount, compact: boolean) =>
-  compact ? `${games}/${of}` : `${games} of ${of}`;
+import { type CountedShare, gameCountText, personCount, playedOnce } from '@/lesson/share';
 
 /** Said of a move a person played once: it may not be their habit. */
 export const PLAYED_ONCE = {
-  // Short, since the count beside it says "1 of 9" and a phone's row is narrow.
+  // Short, since the count beside it says "1" and a phone's row is narrow.
   text: 'May not repeat it',
   tip: 'Played in only one of the games counted, so next time they may play something else',
   /** Of a chance whose every trap rests on such a move (`Trapped.once`). */
@@ -50,14 +40,15 @@ export const spokenOnce = (text: string) => `${text}, ${PLAYED_ONCE.text.toLower
 
 /**
  * How often a move is played, as a row shows it: "36%" of a band's games, "3/9"
- * of a person's, or "3 of 9" where there is room for it, "~36%" where it is `guessed`.
+ * of a person's, or "3" in a list whose rows all count the same games (`sameGames`),
+ * where "/9" would repeat on each, and "~36%" where it is `guessed`.
  */
 export function playedText(
   { guessed, ...played }: CountedShare & { readonly guessed?: true },
-  compact = true,
+  sameGames = false,
 ): string | undefined {
   const count = personCount(played);
-  if (count) return countText(count, compact);
+  if (count) return sameGames ? `${count.games}` : `${count.games}/${count.of}`;
   if (played.share === undefined) return undefined;
   return guessed ? guessText(played.share) : shareText(played.share);
 }

@@ -1,23 +1,14 @@
-import { useTheme } from '@reactive/silk-native';
-import type { ComponentRef, Ref } from 'react';
-import type { View } from 'react-native';
-
 import { HeaderButton } from '@/components/HeaderButton';
-import { Icon, type IconName } from '@/components/Icon';
+import type { IconName } from '@/components/Icon';
 import { Tip } from '@/components/Tip';
 import { touchTarget } from '@/theme/touch';
 
 interface Props {
-  readonly ref?: Ref<ComponentRef<typeof View>>;
   readonly icon: IconName;
   readonly label: string;
   readonly tip: string;
-  readonly disabled?: boolean;
-  /** It is on, as a choice other than the usual one: in the accent. */
-  readonly on?: boolean;
-  /** Whether what it opens shows, for a button that opens something. */
-  readonly expanded?: boolean;
-  readonly onPress: () => void;
+  /** None where it can't be done now, which `tip` then says why. */
+  readonly onPress: (() => void) | undefined;
 }
 
 /** The size of its icon. */
@@ -26,26 +17,15 @@ export const ACTION_ICON = 18;
 export const ACTION_WIDTH = 36;
 
 /** An icon button beside what is told of a person: those in one row share its room. */
-export function PersonAction({
-  ref,
-  icon,
-  label,
-  tip,
-  disabled = false,
-  on,
-  expanded,
-  onPress,
-}: Props) {
-  const { accent } = useTheme().theme.semantic.color.tones;
+export function PersonAction({ icon, label, tip, onPress }: Props) {
   return (
-    <Tip tip={tip} focusable={disabled} style={SHARE}>
+    <Tip tip={tip} focusable={!onPress} style={SHARE}>
       <HeaderButton
-        ref={ref}
-        face={(ink) => <Icon name={icon} size={ACTION_ICON} color={on ? accent.text : ink} />}
+        icon={icon}
+        iconSize={ACTION_ICON}
         accessibilityRole="button"
         accessibilityLabel={label}
-        aria-expanded={expanded}
-        disabled={disabled}
+        disabled={!onPress}
         style={BUTTON}
         onPress={onPress}
       />

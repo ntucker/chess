@@ -6,3 +6,6 @@ export function focusIn(container: unknown, selector: string) {
   if (process.env.EXPO_OS !== 'web') return;
   (container as HTMLElement | null)?.querySelector<HTMLElement>(selector)?.focus();
 }
+
+/** Finds the chosen one of a group of radios, as React Native Web draws `checked`. */
+export const CHOSEN_RADIO = '[aria-checked="true"]';

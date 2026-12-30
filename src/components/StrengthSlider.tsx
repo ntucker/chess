@@ -1,6 +1,5 @@
 import {
   elevationBackground,
-  mapSliderStyle,
   Slider,
   Text,
   Tooltip,
@@ -8,15 +7,16 @@ import {
   useTheme,
 } from '@reactive/silk-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text as InlineText, View } from 'react-native';
 
 import { describeOpponent, type Opponent, OPPONENT_PRESETS, OPPONENTS } from '@/opponent/opponent';
 import { profileKey } from '@/profile/profile';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
-import { fonts } from '@/theme/theme';
+import { useFontScale } from '@/theme/Narrow';
+import { fonts, lineHeightOf } from '@/theme/theme';
+import { TOUCH_TARGET } from '@/theme/touch';
 
-import { Eyebrow } from './Eyebrow';
-import { BEYOND_THEIR_GAMES } from './opponent/words';
+import { BEYOND_THEIR_GAMES, PAST_THEIR_GAMES } from './opponent/words';
 import { useSpokenHint } from './SpokenHint';
 import { InfoMark } from './Tip';
 
@@ -59,15 +59,19 @@ function aboutOf(opponent: Opponent) {
   return estimated ? `${style} Its rating is an estimate.` : style;
 }
 
-/** The opponent setting on the strength slider: the bar's picker and a phone's settings sheet. */
-export function OpponentStrength() {
+/**
+ * The opponent setting on the strength slider: the bar's picker and a phone's
+ * settings sheet. `byEdge`: it ends near the screen's edges, as in that sheet.
+ */
+export function OpponentStrength({ byEdge }: { readonly byEdge?: boolean }) {
   const { opponent, profile } = useSettings();
   const dispatch = useSettingsDispatch();
   return (
     <StrengthSlider
       // Another person's starts over, so the stop it keeps (`kept`) is theirs.
       key={profile && profileKey(profile)}
-      heading={profile ? BEYOND_THEIR_GAMES : 'Opponent strength'}
+      byEdge={byEdge}
+      isFallback={!!profile}
       value={opponent}
       onChoose={(choice) => dispatch({ type: 'chosen', choice: { opponent: choice } })}
     />
@@ -75,16 +79,17 @@ export function OpponentStrength() {
 }
 
 interface StrengthProps {
-  /** What the strength is for, over its name and rating. */
-  readonly heading: string;
+  readonly byEdge: boolean | undefined;
+  /** It is for where a person's games don't say, not for the whole game. */
+  readonly isFallback: boolean;
   readonly value: Opponent;
   readonly onChoose: (opponent: Opponent) => void;
 }
 
 /**
  * The opponent's strength as a rating slider: a stop for each step, easiest
- * first, on a scale that breaks where one engine's stops end and the next's
- * begin. Above it, the name and rating of the stop under the thumb, which
+ * first, on a track that breaks where one engine's stops end and the next's
+ * begin. Above it, the name, engine and rating of the stop under the thumb, which
  * follow the thumb as it slides; the stop is chosen only as the thumb is let
  * go (or on each key), so sliding across full Stockfish doesn't start its
  * download. Nothing explains itself in standing text: how the stop plays is
@@ -92,7 +97,7 @@ interface StrengthProps {
  * resting mouse, the keyboard's focus, or a tap on the heading shows it); on
  * native only the heading is, since a tap on the slider moves its thumb.
  */
-function StrengthSlider({ heading: title, value, onChoose }: StrengthProps) {
+function StrengthSlider({ byEdge, isFallback, value, onChoose }: StrengthProps) {
   // The step it opened on, from its mount: the popover and the sheet unmount it as they close.
   const [kept] = useState(value);
   const steps = stepsFor(value, kept);
@@ -100,24 +105,30 @@ function StrengthSlider({ heading: title, value, onChoose }: StrengthProps) {
   const [slid, setSlid] = useState<Opponent>();
   const shown = slid ?? value;
   const shownAt = steps.indexOf(shown);
-  const { level, preset } = describeOpponent(shown);
-  const tip = aboutOf(shown);
+  const { name, preset } = describeOpponent(shown);
+  const about = aboutOf(shown);
+  const tip = isFallback ? `${BEYOND_THEIR_GAMES}: ${about}` : about;
   const [hinted, hintText] = useSpokenHint(tip);
+  const fontScale = useFontScale();
   const heading = (
-    <View>
-      <Eyebrow>{title}</Eyebrow>
-      <View style={styles.readout}>
+    <View style={styles.heading}>
+      <View style={[styles.readout, fontScale > 1 ? undefined : styles.oneLine]}>
         <Text role="heading" numberOfLines={1}>
-          {preset ?? level}
+          {preset ?? `${name} ${ratingOf(shown)}`}
         </Text>
         {preset ? (
-          <Text role="label" tone="secondary" style={styles.rating}>
-            {ratingOf(shown)}
+          <Text role="label" tone="secondary">
+            {name} <InlineText style={styles.rating}>{ratingOf(shown)}</InlineText>
           </Text>
         ) : null}
-        {/* The mark that there is more to say: a tap on the heading says it. */}
-        <InfoMark size={INFO_SIZE} style={styles.info} />
+        {isFallback ? (
+          <Text role="caption" tone="secondary" style={styles.fallback}>
+            {PAST_THEIR_GAMES}
+          </Text>
+        ) : null}
       </View>
+      {/* The mark that there is more to say: a tap on the heading says it. */}
+      <InfoMark size={INFO_SIZE} style={styles.info} />
     </View>
   );
   const slider = (
@@ -137,9 +148,9 @@ function StrengthSlider({ heading: title, value, onChoose }: StrengthProps) {
         setSlid(undefined);
         onChoose(steps[index]);
       }}
-      style={styles.slider}
+      style={[styles.slider, byEdge && styles.byEdge]}
     >
-      <Scale steps={steps} shownAt={shownAt} />
+      <Track steps={steps} shownAt={shownAt} />
     </Slider>
   );
   return (
@@ -158,12 +169,12 @@ function StrengthSlider({ heading: title, value, onChoose }: StrengthProps) {
           {slider}
         </View>
       )}
-      {/* Under the popover, clear of the scale and of the rating it opened from. */}
+      {/* Under the popover, clear of the track and of the rating it opened from. */}
       <Tooltip.Content
         side="bottom"
         align="start"
         // On native it opens from the heading's foot, with the slider under it.
-        sideOffset={WEB ? TIP_OFFSET : TIP_OFFSET + SLIDER_GAP + SLIDER_HEIGHT}
+        sideOffset={WEB ? TIP_OFFSET : TIP_OFFSET + SLIDER_GAP + SLIDER_ROOM}
       >
         {tip}
       </Tooltip.Content>
@@ -171,82 +182,54 @@ function StrengthSlider({ heading: title, value, onChoose }: StrengthProps) {
   );
 }
 
-/** Silk's slider size: the thin track and small thumb, fine as a printed scale. */
+/** Silk's slider size: the thin track and small thumb. */
 const SLIDER_SIZE = 'sm';
-/**
- * The slider's height, all of it pressable: the engines' names above the
- * track and the ratings below it, a press on any of which brings the thumb
- * to the nearest stop. More than a finger needs (touch.ts).
- */
-const SLIDER_HEIGHT = 60;
+/** What the slider takes of the layout, about its thumb's height. */
+const SLIDER_ROOM = 20;
+/** How far past its box Silk's slider takes a finger on native, above and below. */
+const SILK_REACH = WEB ? 0 : 10;
+/** How far its box goes past the layout's room, above and below, for a finger's height in all. */
+const SLIDER_REACH = (TOUCH_TARGET - SLIDER_ROOM) / 2 - SILK_REACH;
 /** Space between the heading and the slider. */
-const SLIDER_GAP = 12;
-/** Space between the thumb and the ratings under it, clear of the thumb's focus ring. */
-const RATING_GAP = 6;
+const SLIDER_GAP = 10;
 /** A stop's dot on the track. */
 const STOP_SIZE = 6;
-/** The box a stop's rating centers in, wider than "3200"; the heading marks an estimate, so the scale's ratings stay apart. */
-const RATING_WIDTH = 48;
-/** The break in the track between the engines: two slanted strokes with a gap between. */
-const BREAK = { width: 12, height: 14, stroke: 2, lean: '20deg' } as const;
-/**
- * How far right of a break's middle the next engine's name starts. The names
- * sit above the strokes, so only a little: with a saved step outside the
- * presets, Stockfish's name ends at the popover's edge.
- */
-const NAME_INSET = 4;
+/** The break in the track between two engines' stops. */
+const BREAK = { width: 9, height: 6 } as const;
 /** The mark that the heading has more to say. */
 const INFO_SIZE = 16;
-/** A popover's padding and border under the slider (OpponentPicker's). */
-const POPOVER_EDGE = 13;
-/** From the slider's foot to the tooltip: past a popover's edge around it, and 5 px on. */
-const TIP_OFFSET = POPOVER_EDGE + 5;
+/** The room a popover that ends with the slider leaves under it. */
+export const SLIDER_FOOT = 16;
+/** From the slider's foot to the tooltip: past that room and the popover's border, and 5 px on. */
+const TIP_OFFSET = SLIDER_FOOT + 1 + 5;
 
-interface ScaleProps {
+interface TrackProps {
   readonly steps: readonly Opponent[];
   /** The index of the stop under the thumb. */
   readonly shownAt: number;
 }
 
-/**
- * Where each engine's stops start among `steps` (easiest first), with its
- * name: Maia at 0, then Patricia, then Stockfish.
- */
-function engineStarts(steps: readonly Opponent[]) {
+/** The stops among `steps` (easiest first) with another engine's right before them. */
+function engineChanges(steps: readonly Opponent[]) {
   const names = steps.map((step) => describeOpponent(step).name);
-  return names.flatMap((name, start) => (names[start - 1] === name ? [] : [{ name, start }]));
+  return names.flatMap((name, start) => (start && names[start - 1] !== name ? [start] : []));
 }
 
 /**
  * What the slider draws over its track, under its thumb: a dot at each stop,
- * lit up to the thumb, its rating below, a break where one engine's stops
- * end and the next's begin (the scale jumps there, and so does the way of
- * playing), and each engine's name where its stops start, the thumb's lit.
+ * lit up to the thumb, and a break where one engine's stops end and the
+ * next's begin (the ratings jump there, and so does the way of playing).
  * Hidden from screen readers, which hear the thumb's own text.
  */
-function Scale({ steps, shownAt }: ScaleProps) {
-  const { theme, density } = useTheme();
+function Track({ steps, shownAt }: TrackProps) {
+  const { theme } = useTheme();
   const { color } = theme.semantic;
-  const { thumbSize } = mapSliderStyle(theme, { size: SLIDER_SIZE }, density);
   /** Places something `offset` right of the thumb's center at stop `index` (a half is midway). */
   const at = useSliderMarkStyle();
-  const engines = engineStarts(steps);
-  // The engine under the thumb: the last whose stops start at or before it.
-  const shownEngine = engines.findLast(({ start }) => start <= shownAt);
   // The track's own fill, so a passed stop reads as a bead on it.
   const lit = color.tones.accent.solid;
   return (
     <View aria-hidden style={StyleSheet.absoluteFill}>
-      {engines.map((engine) => (
-        <Eyebrow
-          key={engine.name}
-          tone={engine === shownEngine ? 'primary' : 'secondary'}
-          numberOfLines={1}
-          style={[styles.engine, engine.start ? at(engine.start - 0.5, NAME_INSET) : styles.first]}
-        >
-          {engine.name}
-        </Eyebrow>
-      ))}
       {steps.map((step, index) => (
         <View
           key={step}
@@ -257,58 +240,49 @@ function Scale({ steps, shownAt }: ScaleProps) {
           ]}
         />
       ))}
-      {engines.slice(1).map(({ name, start }) => (
+      {engineChanges(steps).map((index) => (
         <View
-          key={name}
+          key={index}
           style={[
             styles.break,
-            {
-              // The popover's own surface, so the track looks cut.
-              backgroundColor: elevationBackground(theme, 'overlay'),
-              borderColor: color.textSecondary,
-            },
-            at(start - 0.5, -BREAK.width / 2),
+            // The popover's own surface, so the track looks cut.
+            { backgroundColor: elevationBackground(theme, 'overlay') },
+            at(index - 0.5, -BREAK.width / 2),
           ]}
         />
-      ))}
-      {steps.map((step, index) => (
-        <Text
-          key={step}
-          role="caption"
-          tone={index === shownAt ? 'primary' : 'secondary'}
-          style={[
-            styles.rating,
-            styles.stopRating,
-            { marginTop: thumbSize / 2 + RATING_GAP },
-            at(index, -RATING_WIDTH / 2),
-          ]}
-        >
-          {describeOpponent(step).rating}
-        </Text>
       ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  readout: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 2 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  readout: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: 8,
+  },
+  // At the usual text size, what doesn't fit beside a long name ("Grandmaster") wraps out of
+  // sight whole, so the slider stays put as the name changes: only ever `fallback`, which the
+  // tip says too. Larger text shows it all.
+  oneLine: { height: lineHeightOf('heading'), overflow: 'hidden' },
+  fallback: { marginLeft: 'auto' },
+  // Beside the small text, which stands on the large name's line, under the middle of the row.
+  info: { top: 4 },
   // DM Mono, which has the "≈" Instrument Sans lacks.
   rating: { fontFamily: fonts.mono, fontVariant: ['tabular-nums'] },
-  // At the heading's far end, where it stays as the names change length.
-  info: { marginLeft: 'auto', alignSelf: 'center' },
   // Silk's slider is 100% wide; between these margins it stretches instead, so it doesn't overflow.
   slider: {
     width: 'auto',
     alignSelf: 'stretch',
-    height: SLIDER_HEIGHT,
-    marginTop: SLIDER_GAP,
-    // Put its first and last ratings level with the ends of the heading.
-    marginLeft: 5,
-    marginRight: 9,
+    height: SLIDER_ROOM + 2 * SLIDER_REACH,
+    marginTop: SLIDER_GAP - SLIDER_REACH,
+    marginBottom: -SLIDER_REACH,
   },
-  engine: { position: 'absolute', top: 0, fontSize: 10, lineHeight: 13 },
-  // Out to where the first rating starts.
-  first: { left: -5 },
+  // Its end stops clear the 30 dp at a screen's edge where Android takes a drag for Back, past the sheet's 20.
+  byEdge: { marginHorizontal: 10 },
   stop: {
     position: 'absolute',
     top: '50%',
@@ -323,16 +297,5 @@ const styles = StyleSheet.create({
     marginTop: -BREAK.height / 2,
     width: BREAK.width,
     height: BREAK.height,
-    borderLeftWidth: BREAK.stroke,
-    borderRightWidth: BREAK.stroke,
-    transform: [{ rotate: BREAK.lean }],
-  },
-  stopRating: {
-    position: 'absolute',
-    top: '50%',
-    width: RATING_WIDTH,
-    fontSize: 11,
-    lineHeight: 14,
-    textAlign: 'center',
   },
 });
