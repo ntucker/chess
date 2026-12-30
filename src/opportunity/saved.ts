@@ -64,7 +64,7 @@ export interface SavedSetup {
   readonly lines: GuideLines;
   /** Whether a measure walked `lines` (`withMeasure`). */
   readonly measured: boolean;
-  /** The `MEASURE_REVISION` that measured it: none before there were any. */
+  /** The `MEASURE_REVISION` its lines are of, the estimate's too: none on an older save. */
   readonly revision?: number;
 }
 
@@ -75,6 +75,8 @@ export interface SavedSetup {
  * counts at the part of Maia's share its players make (`mistakesMade`).
  */
 export const MEASURE_REVISION = 2;
+/** The first `MEASURE_REVISION` that corrects Maia's shares of mistakes. */
+const CORRECTED_SINCE = 2;
 
 /**
  * Whether `setup` is to be measured when opened: it never was, or its measure
@@ -107,11 +109,11 @@ const keys = new WeakMap<Pick<SavedSetup, 'line'>, PositionKey>();
 /** `setup`'s guide, from its own lines, played from the initial position, each share credited to `setup`'s source or its estimate's. Worked out once per set-up. */
 export const savedGuide = (setup: SavedSetup): OpportunityGuide =>
   cached(guides, setup, '', () => {
-    const { source, line, lines } = setup;
+    const { source, line, lines, revision = 0 } = setup;
     const sources = {
       counted: source,
       estimated: estimateSource(source),
-      corrected: true as const,
+      corrected: revision >= CORRECTED_SINCE,
     };
     return withTrap(setup, guideOf(INITIAL_FEN, line, lines, undefined, sources));
   });
@@ -161,6 +163,7 @@ export const estimatedSetup = (
       cost,
     })),
     measured: false,
+    revision: MEASURE_REVISION,
   });
 
 /**
@@ -196,7 +199,7 @@ export function withMeasure(
   }
   // Lines with no mistake yet (only the best defence searched) keep the seed's, so the guide
   // keeps its cause and a save keeps the mistake `parseSavedSetups` asks of it.
-  return holdsMistake(lines) ? rounded({ ...seed, lines }) : seed;
+  return holdsMistake(lines) ? rounded({ ...seed, lines, revision: MEASURE_REVISION }) : seed;
 }
 
 /** `setup` with its numbers to a thousandth, finer than any screen shows. */

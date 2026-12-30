@@ -42,13 +42,14 @@ export type TheirTurn = { readonly end: LineEnd } | { readonly replies: readonly
 /** A reply of the erring side's on a walked line, and the line after it. */
 export interface LineReply extends CountedShare {
   readonly uci: Uci;
-  /** Its share of the band's games here, or a person's (`ofGames`), or Maia's estimate where too few reach the position (`repliesAt`). */
+  /** Its share of the band's games here, or a person's (`ofGames`), or Maia's estimate where too few reach the position (`repliesAt`), of a mistake the part that counts (`SetupMistake`). */
   readonly share: number;
   /** `share` is an estimate standing in for the source's counts (`Replies.estimated`). */
   readonly estimated?: true;
   /**
    * Its weight in the payoff, of the replies walked here: its share, and on
-   * the best reply the games of every reply under `Limits.shareFloor` too.
+   * the best reply the games of every reply under `Limits.shareFloor` too, and
+   * those a mistake's share leaves out.
    */
   readonly weight: number;
   /** What it gives away, where it is a mistake as a set-up's are judged (`SetupMistake`). */

@@ -376,7 +376,7 @@ function repliesAfter(lines: TheirTurn, [theirs, ours, ...rest]: readonly string
 }
 
 describe('measureSetup', () => {
-  const BC5 = at(`${OPENING} d3 Bc5`);
+  const SET_UP = at(`${OPENING} d3 Bc5`);
   const BG5 = uci(`${OPENING} d3 Bc5 Bg5`);
   const BE2_REPLY = uci(`${OPENING} d3 Bc5 Be2`);
   /** The Stafford's 5...Bc5 where Maia at 1500 expects the mistake 6.Bg5 at `share`, and 6.Be2 otherwise. */
@@ -384,10 +384,10 @@ describe('measureSetup', () => {
     const answers: Answers = {
       ...known,
       replies: ({ key }) =>
-        maiaReplies(key === BC5.key ? { [BE2_REPLY]: 1 - share, [BG5]: share } : {}, 1500),
+        maiaReplies(key === SET_UP.key ? { [BE2_REPLY]: 1 - share, [BG5]: share } : {}, 1500),
     };
     const input = { start: START, side: 'black', answers } as const;
-    return { setup: measureSetup({ ...input, line: BC5.line }).setup, input, line: BC5.line };
+    return { setup: measureSetup({ ...input, line: SET_UP.line }).setup, input, line: SET_UP.line };
   };
   const measure = (sans: string) =>
     measureSetup({ start: START, line: at(sans).line, side: 'black', answers: known });

@@ -181,7 +181,7 @@ interface ShareSources {
   readonly counted?: ReplySource;
   readonly estimated?: ReplySource;
   /** The lines are the finder's, which corrects Maia's shares of mistakes (`GuideReply.corrected`). */
-  readonly corrected?: true;
+  readonly corrected?: boolean;
 }
 
 /** What a guide is called: its set-up's name, like "Pin that backfires", else its entering move, "5…Bc5". */
@@ -591,7 +591,7 @@ function replyOf(
     share: line.share,
     ofGames: line.ofGames,
     sharedBy,
-    ...(corrected && { corrected }),
+    ...(corrected && { corrected: true }),
     cost: line.cost,
     best: !!line.best,
     after,

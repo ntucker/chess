@@ -270,6 +270,15 @@ describe('savedGuide', () => {
     expect(credited(deeper(true))).toEqual([COUNTED.source, MAIA]);
     expect(credited({ ...deeper(true), source: MAIA })).toEqual([MAIA, MAIA]);
   });
+
+  it("says which mistakes count only a part of Maia's share: not those of games, nor of an older save", () => {
+    const corrected = (setup: Partial<SavedSetup>) =>
+      savedGuide({ ...OFF_GUIDE, source: MAIA, ...setup }).replies[0].corrected;
+    expect(corrected({ revision: MEASURE_REVISION })).toBe(true);
+    expect(corrected({ revision: 1 })).toBeUndefined();
+    expect(corrected({})).toBeUndefined();
+    expect(corrected({ revision: MEASURE_REVISION, source: COUNTED.source })).toBeUndefined();
+  });
 });
 
 describe('estimatedSetup and withMeasure', () => {
