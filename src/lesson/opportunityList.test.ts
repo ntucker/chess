@@ -389,6 +389,17 @@ describe('opportunityRows', () => {
     expect(found.map(brief)).toHaveLength(1);
   });
 
+  it('has one saved in several guides as the guide the list shows has it', () => {
+    const [here, other] = [
+      { lesson: GUIDED, setups: [BD6] },
+      { lesson: { ...GUIDED, id: 'other', title: 'Other' }, setups: [BD6] },
+    ];
+    const { saved } = opportunityRows([], [other, here], { lesson: GUIDED, setups: [] }, [
+      GUIDED.id,
+    ]);
+    expect(saved.flatMap(({ rows }) => rows).map(({ guide }) => guide.id)).toEqual([GUIDED.id]);
+  });
+
   it("leaves one to the lesson's row for the mistake it sets up", () => {
     const board = uciLine('e4', 'e5');
     const [mistake] = lessonOpportunities(UNGUIDED, BAND, board).mistakes;

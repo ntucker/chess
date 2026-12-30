@@ -940,7 +940,8 @@ export const lessonsFrom = <Id extends string>(
 
 /** Whether `path` gets to a position lesson `id`'s guide has, or its last position is on a line that picks it. */
 export const leadsTo = <Id extends string>(index: LessonIndex<Id>, path: GuidePath<Id>, id: Id) =>
-  path.steps.some(({ opening, guides }) => opening === id || guides.includes(id)) ||
+  goesThrough(path, id) ||
+  path.steps.some(({ guides }) => guides.includes(id)) ||
   index[id].lines.some(({ moves }) => lineKeys(moves).includes(path.steps.at(-1)!.key));
 
 /** A move listed before a lesson is picked, naming the lessons it leads to. */

@@ -93,15 +93,16 @@ export function useGuidesPlayed(
 ): GuidesPlayed & { readonly missing: readonly LessonId[] } {
   const own = useSavedGuides(loaded, (id) => savedIn(id).length > 0);
   // A saved set-up's line can bring its guide to the board too.
-  const alone = useMemo(() => playedGuides(own, savedIn), [own, savedIn]);
+  const ownPlayed = useMemo(() => playedGuides(own, savedIn), [own, savedIn]);
   const { guides, missing } = useGuidesBeside(
     own,
-    ply === undefined ? [] : alone.path.steps[ply].guides,
+    ply === undefined ? [] : ownPlayed.path.steps[ply].guides,
   );
   const both = useMemo(() => {
-    const played = guides === own ? alone : playedGuides(guides, savedIn);
+    // The same guides where none loaded beside them.
+    const played = guides === own ? ownPlayed : playedGuides(guides, savedIn);
     return { shipped: { ...guides, path: played.path }, played };
-  }, [guides, own, alone, savedIn]);
+  }, [guides, own, ownPlayed, savedIn]);
   return { ...both, missing };
 }
 
