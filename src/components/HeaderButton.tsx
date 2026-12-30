@@ -1,9 +1,10 @@
 import { a11yState, Pressable, type PressableProps, useTheme } from '@reactive/silk-native';
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import { type StyleProp, StyleSheet, type View, type ViewStyle } from 'react-native';
+import { StyleSheet, type StyleProp, type View, type ViewStyle } from 'react-native';
 
 import { narrowCalc, narrowLength, narrowStyles } from '@/theme/narrow';
 import { useNarrowStyles } from '@/theme/Narrow';
+import { DISABLED } from '@/theme/theme';
 import { TOUCH_TARGET, touchTarget } from '@/theme/touch';
 import { Icon, type IconName } from '@/components/Icon';
 
@@ -27,7 +28,6 @@ interface Base extends Pick<
   | 'accessibilityRole'
   | 'accessibilityLabel'
   | 'accessibilityHint'
-  | 'aria-expanded'
   | 'href'
   | 'hrefAttrs'
   | 'onPress'
@@ -98,6 +98,6 @@ const STYLES = narrowStyles((px) => ({
 }));
 
 const STATIC = StyleSheet.create({
-  /** As silk's controls show they do nothing now; a tap goes to the tooltip around it, which may say why. */
-  disabled: { opacity: 0.4, pointerEvents: 'none' },
+  /** A tap goes to the tooltip around it, which may say why it does nothing. */
+  disabled: { ...DISABLED, pointerEvents: 'none' },
 });

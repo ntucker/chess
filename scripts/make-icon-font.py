@@ -26,6 +26,7 @@ GLYPHS = VECTOR_ICONS / 'glyphmaps/Ionicons.json'
 OUT = ROOT / 'assets/fonts'
 
 ICONS = [
+    'add',
     'alert-circle-outline',
     'analytics-outline',
     'arrow-back',
@@ -79,7 +80,6 @@ ICONS = [
     'sparkles',
     'sunny-outline',
     'swap-vertical',
-    'time-outline',
     'timer-outline',
     'trash-outline',
     'trophy-outline',

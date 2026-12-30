@@ -5,6 +5,7 @@
     "sha256": "fa2ab7d2557819b2bfe5009e46844efa7170cf177be7735d43aa2ac1295f1d54"
   },
   "glyphs": {
+    "add": 61699,
     "alert-circle-outline": 61716,
     "analytics-outline": 61724,
     "arrow-back": 61735,
@@ -58,7 +59,6 @@
     "sparkles": 62860,
     "sunny-outline": 62894,
     "swap-vertical": 62899,
-    "time-outline": 62942,
     "timer-outline": 62945,
     "trash-outline": 62966,
     "trophy-outline": 62978,

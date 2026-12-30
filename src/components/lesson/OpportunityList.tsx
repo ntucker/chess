@@ -369,9 +369,8 @@ function GuideChoice({
           tip={alone ? aloneTip : only ? `Showing only ${only.title}` : FILTER_TIP}
           on={!!only}
           expanded={expanded}
-          disabled={alone}
           style={STATIC.filter}
-          onPress={toggle}
+          onPress={alone ? undefined : toggle}
         />
       )}
     </CountMenu>

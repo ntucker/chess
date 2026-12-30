@@ -1,8 +1,7 @@
-import { Listbox, Popover, useTheme } from '@reactive/silk-native';
+import { Listbox, Popover } from '@reactive/silk-native';
 import { type ComponentRef, type ReactNode, type Ref, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Icon, type IconName } from '@/components/Icon';
 import { FadingScroll, useFontScale } from '@/theme/Narrow';
 import { touchTarget } from '@/theme/touch';
 import { plural } from '@/words';
@@ -11,7 +10,6 @@ import { plural } from '@/words';
 export interface CountOption<T extends string> {
   readonly value: T;
   readonly label: string;
-  readonly icon?: IconName;
   readonly count: number;
 }
 
@@ -25,7 +23,7 @@ interface Opener {
 interface Props<T extends string> {
   /** Names the choice for screen readers. */
   readonly label: string;
-  /** What `count` counts, in the singular: "game". */
+  /** What `count` counts, in the singular: "trap". */
   readonly noun: string;
   /** Asked for as the menu opens. The first keeps everything, and can always be chosen; another that keeps nothing can't, unless it is the one chosen. */
   readonly options: () => readonly CountOption<T>[];
@@ -47,7 +45,6 @@ export function CountMenu<T extends string>({
   width,
   children,
 }: Props<T>) {
-  const { color } = useTheme().theme.semantic;
   const fontScale = useFontScale();
   const [open, setOpen] = useState(false);
   const button = useRef<ComponentRef<typeof View>>(null);
@@ -67,7 +64,7 @@ export function CountMenu<T extends string>({
                 if (picked) onChange(picked.value);
               }}
             >
-              {listed.map(({ value, label, icon, count }, n) => (
+              {listed.map(({ value, label, count }, n) => (
                 <Listbox.Item
                   key={value}
                   value={value}
@@ -75,7 +72,6 @@ export function CountMenu<T extends string>({
                   disabled={!count && n > 0 && value !== chosen}
                   style={styles.option}
                 >
-                  {icon ? <Icon name={icon} size={16} color={color.textSecondary} /> : null}
                   <Listbox.ItemText style={styles.label}>{label}</Listbox.ItemText>
                   <Listbox.ItemText tone="secondary">{count}</Listbox.ItemText>
                 </Listbox.Item>

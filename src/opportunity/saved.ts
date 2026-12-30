@@ -648,9 +648,8 @@ const savedPlaces = (saved: readonly SavedSetup[]): SavedPlaces =>
 const placesFound = new WeakMap<readonly SavedSetup[], Map<string, SavedPlaces>>();
 
 /**
- * The path of `guides`, also through each lesson, loaded or not, whose set-ups `savedIn` it go on
- * past its shipped guide: at a position they bring one to, its guides are in the index's order.
- * Example: a set-up saved in the Boden-Kieseritzky after 1.e4 e5 2.Nf3 Nf6 3.Bc4 Nc6 4.Ng5 puts it
+ * The path of `guides`, with each lesson, loaded or not, at the positions its set-ups `savedIn` it
+ * reach past its shipped guide too, among that position's guides in the index's order. Example: a set-up saved in the Boden-Kieseritzky after 1.e4 e5 2.Nf3 Nf6 3.Bc4 Nc6 4.Ng5 puts it
  * beside the Italian there, whatever order the moves came in. The opening named stays.
  */
 export function throughSaved(

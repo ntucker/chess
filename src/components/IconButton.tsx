@@ -13,12 +13,12 @@ export interface IconButtonProps {
   readonly label: string;
   /** What it does, or why it can't, which a disabled one tells the keyboard too. */
   readonly tip: string;
-  readonly disabled?: boolean;
   /** It is on, as a choice other than the usual one: in the accent. */
   readonly on?: boolean;
   /** Whether what it opens shows, for a button that opens something. */
   readonly expanded?: boolean;
-  readonly onPress: () => void;
+  /** None where it can't be done now, which `tip` then says why. */
+  readonly onPress: (() => void) | undefined;
   readonly style: StyleProp<ViewStyle>;
   /** Of the tooltip's box around it. */
   readonly tipStyle?: ViewStyle;
@@ -31,7 +31,6 @@ export function IconButton({
   iconSize,
   label,
   tip,
-  disabled = false,
   on,
   expanded,
   onPress,
@@ -40,14 +39,14 @@ export function IconButton({
 }: IconButtonProps) {
   const { accent } = useTheme().theme.semantic.color.tones;
   return (
-    <Tip tip={tip} focusable={disabled} style={tipStyle}>
+    <Tip tip={tip} focusable={!onPress} style={tipStyle}>
       <HeaderButton
         ref={ref}
         face={(ink) => <Icon name={icon} size={iconSize} color={on ? accent.text : ink} />}
         accessibilityRole="button"
         accessibilityLabel={label}
         aria-expanded={expanded}
-        disabled={disabled}
+        disabled={!onPress}
         style={style}
         onPress={onPress}
       />

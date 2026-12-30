@@ -6,7 +6,7 @@ import type { Lesson } from '@/lesson/lesson';
 import { readShippedLesson } from '@/lesson/lesson.fixture';
 import { lessonOpportunities, setupBoards } from '@/lesson/opportunities';
 import { RATING_BANDS } from '@/lichess/explorer';
-import { at as reached, repliesOf } from '@/opportunity/opportunity.fixture';
+import { at as reached, repliesOf, search } from '@/opportunity/opportunity.fixture';
 import { known, OPENING } from '@/opportunity/setups.fixture';
 import { type Answers, type Request } from '@/opportunity/walk';
 
@@ -50,6 +50,18 @@ const withBg5 = (bg5: number): Answers => ({
         })
       : known.replies(spot),
 });
+
+/** A host per band where 6% play 6.Bg5 and White's best after 5...Bc5 scores `white`. */
+const scoredBc5 = (white: number) =>
+  RATING_BANDS.map(() =>
+    fakeHost({
+      ...withBg5(60),
+      analysis: (spot) =>
+        spot.key === reached(`${OPENING} d3 Bc5`).key
+          ? search(`${OPENING} d3 Bc5`, [['Be2', white]], true)
+          : known.analysis(spot),
+    }),
+  );
 
 /** 3% of games play 6.Bg5, under the share floor: no set-up. */
 const rareBg5 = withBg5(30);
@@ -109,16 +121,26 @@ describe('measureSources', () => {
     expect(bestPlay[reached(`${OPENING} d3 Bc5`).key]).toBeCloseTo(0.55);
   });
 
-  it('keeps the set-up of a mistake the lesson marks, though it pays under the floor in every band', async () => {
-    // 6% play 6.Bg5: a set-up, paying 0.06 × 1 + 0.94 × 0.45 less the 0.45 before 5...Bc5.
-    const thin = () => RATING_BANDS.map(() => fakeHost(withBg5(60)));
-    expect((await setupStep(staffordLesson(), thin(), picks)).setups).toEqual([]);
-    // The lesson marks 6.Bg5 after 5...Bc5 (a study trap), so its set-up is kept whatever it pays.
+  it('keeps a set-up paying over a point, and not one paying under', async () => {
+    // 6% play 6.Bg5: the set-up pays 0.06 × 1 + 0.94 × (1 - White's score after 5...Bc5) less
+    // the 0.45 before it.
+    const kept = async (white: number) =>
+      (await setupStep(staffordLesson(), scoredBc5(white), picks)).setups.map(({ line }) => line);
+    // 0.06 + 0.94 × 0.431 - 0.45: 1.5 points.
+    expect(await kept(0.569)).toEqual([reached(`${OPENING} d3 Bc5`).line]);
+    // 0.06 + 0.94 × 0.42 - 0.45: 0.5 points.
+    expect(await kept(0.58)).toEqual([]);
+  });
+
+  it('keeps the set-up of a mistake the lesson marks, though it pays under a point in every band', async () => {
+    // 5...Bc5 gives away 0.05: 0.06 + 0.94 × 0.4 - 0.45 pays less than nothing.
     const lesson = staffordLesson();
+    expect((await setupStep(lesson, scoredBc5(0.6), picks)).setups).toEqual([]);
+    // The lesson marks 6.Bg5 after 5...Bc5 (a study trap), so its set-up is kept whatever it pays.
     const key = reached(`${OPENING} d3 Bc5`).key;
     const bg5 = { uci: uciOf(`${OPENING} d3 Bc5 Bg5`), mistake: { cost: 0.55 } };
     const trapped = { ...lesson, positions: { ...lesson.positions, [key]: at([bg5]) } };
-    const { setups } = await setupStep(trapped, thin(), picks);
+    const { setups } = await setupStep(trapped, scoredBc5(0.6), picks);
     expect(setups.map(({ line }) => line)).toEqual([reached(`${OPENING} d3 Bc5`).line]);
     expect(setups[0].measure.won).toEqual(RATING_BANDS.map(() => 0.06));
   });
