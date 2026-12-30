@@ -34,8 +34,10 @@ const counted = (lesson: Lesson, shipped = lesson): CountedLesson => ({
   lesson,
   band: BAND,
 });
-const rowsOf = (lesson = UNGUIDED, line = BOARD) =>
-  lessonRows({ lessons: [counted(lesson)], line, progress: UNTOUCHED });
+/** The rows of all of `lessons`, listed whole. */
+const allRows = (lessons: readonly CountedLesson[], line = BOARD, progress = UNTOUCHED) =>
+  lessonRows({ lessons, guides: lessons, line, progress });
+const rowsOf = (lesson = UNGUIDED, line = BOARD) => allRows([counted(lesson)], line);
 
 const MAIA = { from: 'maia', rating: 1500 } as const;
 const LICHESS = { from: 'lichess', band: 1400 } as const;
@@ -183,7 +185,7 @@ describe('lessonRows', () => {
     const passed = cleanLineEnds(his, BC5_KEY).map(positionHash);
     const progress = { ...UNTOUCHED, passed };
     const marked = (lesson: Lesson, shipped: Lesson) =>
-      at(lessonRows({ lessons: [counted(lesson, shipped)], line: BOARD, progress }), BC5_KEY).mark;
+      at(allRows([counted(lesson, shipped)], BOARD, progress), BC5_KEY).mark;
     expect(marked(his, his)).toBe('passed');
     expect(marked(his, GUIDED)).toBeUndefined();
   });
@@ -193,11 +195,7 @@ describe('lessonRows', () => {
     const { setups, mistakes } = lessonOpportunities(UNGUIDED, BAND, board);
     const [[setup], [mistake]] = [setups, mistakes];
     const seen = [setup.key, mistake.next].map(positionHash);
-    const rows = lessonRows({
-      lessons: [counted(UNGUIDED)],
-      line: board,
-      progress: { ...UNTOUCHED, seen },
-    });
+    const rows = allRows([counted(UNGUIDED)], board, { ...UNTOUCHED, seen });
     expect([at(rows, setup.key), at(rows, mistake.next)].map(({ mark }) => mark)).toEqual([
       'seen',
       'seen',
@@ -242,8 +240,11 @@ describe('lessonRows of several guides', () => {
       ]),
     ),
   };
-  const of = (line: readonly string[], ...lessons: Lesson[]) =>
-    lessonRows({ lessons: lessons.map((each) => counted(each)), line, progress: UNTOUCHED });
+  const of = (line: string[], ...lessons: Lesson[]) =>
+    allRows(
+      lessons.map((each) => counted(each)),
+      line,
+    );
   const every = (rows: readonly LessonRow[]) => rows.flatMap((row) => [row, ...row.nested]);
   const rowId = ({ key, setup: { at, mistake } }: OpportunityRow) =>
     key === at ? key : `${at} ${mistake}`;
@@ -310,15 +311,26 @@ describe('lessonRows of several guides', () => {
       ...short,
       positions: { ...positions, [BC5_KEY]: { ...entry, moves: [] } },
     };
+    const progressIn = (...done: Lesson[]) => ({
+      ...UNTOUCHED,
+      passed: done.flatMap((lesson) => cleanLineEnds(lesson, BC5_KEY).map(positionHash)),
+    });
     const passedIn = (...done: Lesson[]) =>
-      opportunityMarks([cut, long], {
-        ...UNTOUCHED,
-        passed: done.flatMap((lesson) => cleanLineEnds(lesson, BC5_KEY).map(positionHash)),
-      }).ofSetup(
+      opportunityMarks([cut, long], progressIn(...done)).ofSetup(
         lessonOpportunities(long, BAND, BOARD).setups.find((setup) => setup.key === BC5_KEY)!,
       );
     expect(passedIn(cut)).not.toBe('passed');
     expect(passedIn(cut, long)).toBe('passed');
+    // Filtered to one of them, its row says the same.
+    const [guides, listed] = [[cut, long], [long]].map((some) => some.map((each) => counted(each)));
+    const markOf = (...done: Lesson[]) =>
+      at(
+        lessonRows({ lessons: listed, guides, line: BOARD, progress: progressIn(...done) }),
+        BC5_KEY,
+      ).mark;
+    expect(passedIn(long)).not.toBe('passed');
+    expect(markOf(long)).toBe(passedIn(long));
+    expect(markOf(cut, long)).toBe('passed');
   });
 });
 

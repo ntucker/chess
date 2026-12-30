@@ -69,8 +69,8 @@ const sideOf = (index: LessonIndex<LessonId>, at: Address) =>
  * The guides `game` goes through, played as `side`, at the address `at`. A
  * lesson's own opportunity, opened, keeps the lesson its address names from where the game
  * goes through it, since in another its guide would close, or where the game is only in
- * others, at the positions its guide has too, until the board is past them (`guideStretch`); one of the
- * learner's set-ups stays open in each lesson its line leads to (`useOpenedSetup`).
+ * others, at the positions its guide has too, until the board is past them (`guideStretch`);
+ * one of the learner's set-ups stays open in each lesson its line leads to (`useOpenedSetup`).
  */
 function pathOf(
   index: LessonIndex<LessonId>,

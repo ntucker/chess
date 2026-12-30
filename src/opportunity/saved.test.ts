@@ -521,6 +521,25 @@ describe('playedGuides', () => {
     return { played, ended: endedAt(played, line, line.length) };
   };
 
+  it("has the guides that saves bring in the index's order, whichever loaded first", () => {
+    const line = uciLine('d4', 'Nf6', 'Bf4');
+    const saved = {
+      ...OFF_GUIDE,
+      line: uciLine('d4', 'Nf6', 'Bf4', 'd5', 'a3'),
+      lines: [{ uci: 'a7a6', share: 0.05, cost: 0.3, answer: 'a3a4' }],
+    };
+    const ids = ['queens-gambit', 'blackmar-diemer'];
+    const setups = [saved];
+    const path = guidePath(LESSON_INDEX, 'white', line);
+    const guidesOf = (loaded: readonly string[]) => {
+      const guides = gameGuides(LESSON_INDEX, path, loaded.map(readShippedLesson));
+      const played = playedGuides(guides, (id) => (ids.includes(id) ? setups : []));
+      return played.path.steps[line.length].guides;
+    };
+    expect(guidesOf(ids).slice(-2)).toEqual(ids);
+    expect(guidesOf([...ids].reverse())).toEqual(guidesOf(ids));
+  });
+
   it('goes through a guide past its lines where a set-up saved in it goes on', () => {
     // The Boden-Kieseritzky ends with 3...Nc6, where the Italian goes on.
     const shared = ['e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'Ng5'];

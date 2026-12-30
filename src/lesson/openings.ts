@@ -333,6 +333,12 @@ function firstPositions(lesson: Lesson): ReadonlySet<PositionKey> {
 const hostsFirst = <L extends { readonly branchOf?: unknown }>(lessons: readonly L[]) =>
   [...lessons].sort((a, b) => Number(!!a.branchOf) - Number(!!b.branchOf));
 
+/** Those of the lessons `ids` in the index, in the order a game goes on in them (`hostsFirst`). */
+export const inGuideOrder = (index: LessonIndex, ids: ReadonlySet<string>): readonly string[] =>
+  hostsFirst(Object.entries(index).map(([id, { branchOf }]) => ({ id, branchOf })))
+    .map(({ id }) => id)
+    .filter((id) => ids.has(id));
+
 /** The position after each legal move at `key`. */
 export function nextPositions(key: PositionKey): PositionKey[] {
   const pos = readPositionKey(key)!;
@@ -796,7 +802,7 @@ export function plyOf<Id extends string>({ steps }: GuidePath<Id>, id: Id): numb
 }
 
 /**
- * The plies, `from` until `to`, of the positions in a row that have lesson `id` among their guides,
+ * The plies, `from` until `to`, of the positions in a row that the guide of lesson `id` has,
  * though the game of `path` is in another there: those the board is at after `ply` moves, else the
  * next ones ahead. Undefined where the game has left the guide for good by then, or never got to
  * it. Example: 1.d4 Nf6 is a position of the Blackmar-Diemer too, until the London's 2.Bf4.
@@ -807,17 +813,25 @@ export function guideStretch<Id extends string>(
   ply: number,
 ): { readonly from: number; readonly to: number } | undefined {
   let from: number | undefined;
+  let goesOn = false;
   for (const [n, { picking, guides, ends }] of steps.entries()) {
-    if (!picking && !guides.includes(id)) {
+    // Where an opening is picked no guide speaks, so none is left.
+    if (picking) continue;
+    // A position the table doesn't list has every guide the game came through, also those it has
+    // left, or whose line ended where another's went on.
+    goesOn = guides.includes(id) && (!!ends || goesOn);
+    if (goesOn || ends?.includes(id)) from ??= n;
+    else {
       if (from !== undefined && n > ply) return { from, to: n };
       from = undefined;
     }
-    // A position the table doesn't list has every guide the game came through, also those it has
-    // left, so none begins there.
-    else if (ends && guides.includes(id)) from ??= n;
   }
   return from === undefined ? undefined : { from, to: steps.length };
 }
+
+/** Whether lesson `id` is among the guides of a position of the game of `path`, though the game may be in another there. */
+export const hasGuide = ({ steps }: GuidePath, id: string) =>
+  steps.some(({ guides }) => guides.includes(id));
 
 /** Whether `path` goes through lesson `id`: the game is in it at one of its positions. */
 export const goesThrough = <Id extends string>(path: GuidePath<Id>, id: Id) =>
@@ -957,7 +971,7 @@ export const lessonsFrom = <Id extends string>(
 /** Whether `path` gets to a position lesson `id`'s guide has, or its last position is on a line that picks it. */
 export const leadsTo = <Id extends string>(index: LessonIndex<Id>, path: GuidePath<Id>, id: Id) =>
   goesThrough(path, id) ||
-  path.steps.some(({ guides }) => guides.includes(id)) ||
+  hasGuide(path, id) ||
   index[id].lines.some(({ moves }) => lineKeys(moves).includes(path.steps.at(-1)!.key));
 
 /** A move listed before a lesson is picked, naming the lessons it leads to. */

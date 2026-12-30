@@ -7,7 +7,7 @@
 import { useDeferredValue, useMemo } from 'react';
 
 import type { Opponent } from '@/opponent/opponent';
-import { savedGuide, savedKey, type SavedSetup, type SetupsIn } from '@/opportunity/saved';
+import { ownSetups, savedGuide, type SetupsIn } from '@/opportunity/saved';
 import { personLesson } from '@/profile/lesson';
 import type { PersonGames } from '@/profile/person';
 
@@ -134,8 +134,8 @@ export function useCountedLessons({
 /**
  * Where the candidate list's steps come from besides an opened guide (`opportunitySteps`):
  * each of `lessons` (`useCountedLessons`), with the guides of the learner's `saved` set-ups in it
- * and of the set-up estimate's (`found`) they haven't saved. One saved in several lessons is in
- * each, as its lines there may get to it by other moves.
+ * and of the set-up estimate's (`found`) there. One that several lessons have is in each, as its
+ * lines there may get to it by other moves.
  * Undefined until after the screen shows, on its first render too, since a big lesson's routes
  * (`opportunityRoutes`) take a moment the first time.
  */
@@ -145,15 +145,15 @@ export function useStepSources(
   found?: SetupsIn,
 ): readonly StepSources[] | undefined {
   const sources = useMemo(() => {
-    const isSaved = new Set(saved.flatMap(({ setups }) => setups.map(savedKey)));
-    const isUnsaved = (setup: SavedSetup) => !isSaved.has(savedKey(setup));
-    const own = found ? [...saved, { ...found, setups: found.setups.filter(isUnsaved) }] : saved;
+    const ownIn = (id: string) =>
+      ownSetups(
+        saved.filter(({ lesson }) => lesson.id === id),
+        found?.lesson.id === id ? found : undefined,
+      );
     return lessons.map(({ shipped: { id }, lesson, band }): StepSources => ({
       lesson,
       band,
-      guides: own.flatMap((of) =>
-        of.lesson.id === id ? of.setups.map((setup) => savedGuide(setup)) : [],
-      ),
+      guides: [...ownIn(id).values()].map(({ setup }) => savedGuide(setup)),
     }));
   }, [lessons, saved, found]);
   // From null: React doesn't defer to an undefined start.

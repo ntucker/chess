@@ -37,35 +37,39 @@ it('never gives the last band’s sources while the new one’s are worked out',
   ]);
 });
 
-it("has a set-up saved in several lessons in each, by that lesson's own line", async () => {
-  const lines = [uciLine('d4', 'Nf6', 'a3', 'h6', 'b3'), uciLine('d4', 'Nf6', 'b3', 'h6', 'a3')];
-  const lessons = ['one', 'two'].map((id) => {
-    const lesson = { ...SAMPLE, id };
-    return { shipped: lesson, lesson, band: 0 };
-  });
-  const saved = lessons.map(({ lesson }, n) => {
-    const reply = { uci: uci('d4', 'Nf6', 'a3', 'h6', 'b3', 'g5'), share: 0.2, cost: 0.3 };
-    const setup: SavedSetup = {
-      line: lines[n],
-      source: { from: 'maia', rating: 1500 },
-      reach: 0.1,
-      trapped: 0.2,
-      gain: 0.1,
-      lines: [reply],
-      measured: false,
-    };
-    return { lesson, setups: [setup] };
-  });
-  let sources: ReturnType<typeof useStepSources>;
-  function Screen() {
-    sources = useStepSources(lessons, saved);
-    return null;
-  }
-  await act(async () => createRoot().render(<Screen />));
-  expect(sources!.map(({ guides }) => guides.map(({ line }) => line))).toEqual(
-    lines.map((line) => [line]),
-  );
-});
+it.each(['saved', 'found'])(
+  "has a set-up %s in one lesson and saved in another in each, by that lesson's own line",
+  async (from) => {
+    const lines = [uciLine('d4', 'Nf6', 'a3', 'h6', 'b3'), uciLine('d4', 'Nf6', 'b3', 'h6', 'a3')];
+    const lessons = ['one', 'two'].map((id) => {
+      const lesson = { ...SAMPLE, id };
+      return { shipped: lesson, lesson, band: 0 };
+    });
+    const saved = lessons.map(({ lesson }, n) => {
+      const reply = { uci: uci('d4', 'Nf6', 'a3', 'h6', 'b3', 'g5'), share: 0.2, cost: 0.3 };
+      const setup: SavedSetup = {
+        line: lines[n],
+        source: { from: 'maia', rating: 1500 },
+        reach: 0.1,
+        trapped: 0.2,
+        gain: 0.1,
+        lines: [reply],
+        measured: false,
+      };
+      return { lesson, setups: [setup] };
+    });
+    let sources: ReturnType<typeof useStepSources>;
+    function Screen() {
+      // Found where it is saved, it isn't the finder's any more.
+      sources = useStepSources(lessons, from === 'found' ? saved.slice(1) : saved, saved[0]);
+      return null;
+    }
+    await act(async () => createRoot().render(<Screen />));
+    expect(sources!.map(({ guides }) => guides.map(({ line }) => line))).toEqual(
+      lines.map((line) => [line]),
+    );
+  },
+);
 
 /** An opponent of each band's rating. */
 const OPPONENTS: Readonly<Record<number, Opponent>> = { 0: 1100, 2: 1500 };

@@ -145,11 +145,9 @@ export function countOpportunities(
   const { setups, mistakes } = allOpportunities(lessons, line);
   const listed = new Set([...setups, ...mistakes].map(({ opportunity: { key } }) => key));
   const ids = new Set(lessons.map(({ shipped }) => shipped.id));
-  const unlisted = saved
-    .filter(({ lesson }) => ids.has(lesson.id))
-    .flatMap((of) => of.setups.map(savedKey))
-    .filter((key) => !listed.has(key));
-  return setups.length + mistakes.length + new Set(unlisted).size;
+  const own = ownSetups(saved.filter(({ lesson }) => ids.has(lesson.id)));
+  const unlisted = [...own.keys()].filter((key) => !listed.has(key));
+  return setups.length + mistakes.length + unlisted.length;
 }
 
 /**
@@ -179,16 +177,19 @@ const opensOwn = ({ from, lesson: { id } }: OwnSetup): RowPress => ({
  */
 export function lessonRows({
   lessons,
+  guides,
   line,
   progress,
 }: {
   readonly lessons: readonly CountedLesson[];
+  /** All the guides at the position, also those the list is filtered from: a row's mark is the one its move has in the candidate list. */
+  readonly guides: readonly CountedLesson[];
   readonly line: readonly Uci[];
   readonly progress: MarkedPositions;
 }): readonly LessonRow[] {
   const ranked = allOpportunities(lessons, line);
   const marks = opportunityMarks(
-    lessons.map(({ shipped }) => shipped),
+    guides.map(({ shipped }) => shipped),
     progress,
   );
   const setups = ranked.setups.map(({ of: { lesson, band }, opportunity }) =>

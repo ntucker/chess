@@ -582,7 +582,7 @@ describe('useOpeningsGame', () => {
     await open('cue');
     expect([opening(), moves()]).toEqual([id, line]);
     expect(mockRouter.replace).not.toHaveBeenCalled();
-    // Until the game leaves it: 6.e3 is the Slav's alone.
+    // Until the game leaves it: 5.e3 is the Slav's alone.
     play(...uciLine('d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3', 'e6').slice(5));
     expect(opening()).toBe(id);
     play(uci('d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3', 'e6', 'e3'));
@@ -596,7 +596,7 @@ describe('useOpeningsGame', () => {
       ...Object.values(FIXTURE_LESSONS),
       BOTVINNIK,
     ]) as LessonIndex<LessonId>;
-    // 3.e3 is the Slav's alone.
+    // 5.e3 is the Slav's alone.
     const line = uciLine('d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3', 'e6', 'e3');
     const id = BOTVINNIK.id as LessonId;
     const { params } = opportunityHref('cue', line, 8, 'black', id);

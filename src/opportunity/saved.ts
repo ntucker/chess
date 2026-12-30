@@ -27,7 +27,7 @@ import {
   outlineOf,
   walkedLines,
 } from '@/lesson/opportunityGuide';
-import type { GuidePath } from '@/lesson/openings';
+import { type GuidePath, inGuideOrder } from '@/lesson/openings';
 import type { CountedLesson } from '@/lesson/opportunities';
 import { guideMove, lineKeys } from '@/lesson/select';
 import type { SharedGuide } from '@/lesson/shared';
@@ -700,7 +700,9 @@ export const playedGuides = (
   const lessons: Record<string, Lesson | undefined> = { ...guides.lessons };
   const shared: Record<string, SharedGuide> = { ...guides.shared };
   const places = new Map<string, SavedPlaces>();
-  for (const id of new Set([...Object.keys(lessons), ...Object.keys(shared)])) {
+  const loaded = new Set([...Object.keys(lessons), ...Object.keys(shared)]);
+  // Whichever loaded first.
+  for (const id of guides.index ? inGuideOrder(guides.index, loaded) : loaded) {
     const saved = savedIn(id);
     if (!saved.length) continue;
     const guide = lessons[id] ?? shared[id];

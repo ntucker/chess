@@ -116,7 +116,7 @@ const endsOf = (hashes: readonly string[], passed: ReadonlySet<string>): Ends =>
   !hashes.length ? 'none' : hashes.every((hash) => passed.has(hash)) ? 'passed' : 'open';
 
 /**
- * An opportunity's mark (src/lesson/opportunities.ts) among the `lessons` listed: its move's row's
+ * An opportunity's mark (src/lesson/opportunities.ts) among the `lessons` at the position: its move's row's
  * at its position (`rowMarks`), so the list and the rows agree. A set-up's move is the learner's
  * entering move; a mistake's, the other side's. Example: 6.Bg5 is passed once clean runs have
  * passed every line end below it.

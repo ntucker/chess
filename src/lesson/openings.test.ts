@@ -956,6 +956,9 @@ describe('leadsTo', () => {
     const line = uciLine('e4', 'e5', 'Nf3', 'Nf6', 'Bc4', 'Nc6', 'Ng5');
     const path = guidePath(MEETING_INDEX, 'white', line);
     expect(leadsTo(MEETING_INDEX, path, 'boden-kieseritzky')).toBe(true);
+    // Its line ends with 3...Nc6, where the Italian's goes on.
+    const at = guideStretch(path, 'boden-kieseritzky', 6);
+    expect(at).toEqual({ from: firstGuidePly(path), to: 7 });
     expect(guideStretch(path, 'boden-kieseritzky', line.length)).toBeUndefined();
   });
 });

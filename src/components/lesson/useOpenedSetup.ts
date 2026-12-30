@@ -6,7 +6,14 @@ import { keyTurn } from '@/game/replay';
 import { type Doubt, metersDoubt } from '@/lesson/doubt';
 import { guideWalk, sourceWalk, treeOf } from '@/lesson/guideWalk';
 import type { Lesson, Uci } from '@/lesson/lesson';
-import { type GuidePath, guidePath, leadsTo, openingsId, openingsLesson } from '@/lesson/openings';
+import {
+  type GuidePath,
+  guidePath,
+  hasGuide,
+  leadsTo,
+  openingsId,
+  openingsLesson,
+} from '@/lesson/openings';
 import { type MeterValues, setupMeters } from '@/lesson/opportunities';
 import { guideSetup, type OpportunityGuide, opportunityGuide } from '@/lesson/opportunityGuide';
 import { lineKeys } from '@/lesson/select';
@@ -21,7 +28,7 @@ import {
 import { type SetupMeasureRun, useSetupMeasure } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { getLesson, isLessonId, type LessonId, LessonIndexContext } from '@/resources/lesson';
-import { keepMeasure, saveSetup, unsaveSetup, useSavedSetup } from '@/resources/savedSetups';
+import { keepMeasure, saveSetup, useSavedSetup } from '@/resources/savedSetups';
 import { type OpportunityName, opportunityName, readOpportunity } from '@/review/address';
 
 import { forgetAction, saveAction } from './bookmark';
@@ -171,7 +178,7 @@ export function useOpenedSetup({
       (each) => savedKey(each) === key && sourceId(each.source) === sourceId(shown.source),
     );
     if (listed) onRename(opportunityName({ key, from: 'found', lesson: shipped.id }));
-    void ctrl.fetch(unsaveSetup, { key });
+    saved.onUnsave(key);
   };
   return {
     guide,
@@ -255,7 +262,7 @@ function useLearnersSetup({
   const leadsHere =
     inIts ||
     id === undefined ||
-    (at.from === 'saved' && path.steps.some(({ guides }) => guides.includes(at.lesson))) ||
+    (at.from === 'saved' && hasGuide(path, at.lesson)) ||
     lines.some((line) => leadsTo(index, guidePath(index, shipped.side, line), id));
   if (!leadsHere) return close();
   if (setup !== had) setLast({ opened, setup });

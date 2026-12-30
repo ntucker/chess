@@ -844,7 +844,8 @@ describe('of several guides', () => {
   it("doesn't name it again on a row set in under one of the same guide", () => {
     const both = listing(ITALIAN, EVANS);
     const inEvans = ({ guide }: OpportunityRow) => guide.id === EVANS.id;
-    const rows = lessonRows({ lessons: both.lessons, line, progress: UNTOUCHED });
+    const { lessons } = both;
+    const rows = lessonRows({ lessons, guides: lessons, line, progress: UNTOUCHED });
     expect(rows.some((row) => inEvans(row) && row.nested.some(inEvans))).toBe(true);
     const named = rows.flatMap((row) => [
       ...(inEvans(row) ? [row] : []),

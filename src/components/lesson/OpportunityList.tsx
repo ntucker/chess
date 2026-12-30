@@ -190,9 +190,10 @@ export function OpportunityList({
   useLessonsLoading(inView ? loading : []);
   // Worked out after the screen shows, and again after a change of lessons,
   // band, person, the board's position or progress, since a big lesson's walk takes a moment.
+  const guides = filter.lessons;
   const asked = useMemo(
-    () => ({ lessons, line, progress, unmet, person, players }),
-    [lessons, line, progress, unmet, person, players],
+    () => ({ lessons, guides, line, progress, unmet, person, players }),
+    [lessons, guides, line, progress, unmet, person, players],
   );
   const shown = useDeferredValue<typeof asked | undefined>(asked, undefined);
   const labelled = useLabelled();
