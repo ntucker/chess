@@ -10,9 +10,10 @@
  * 59.7% after 2,000 and 59.8% after 4,000, and Maia's 55.1%. On 12 others:
  * - learning the games in order, the newest last, guessed worse than in a
  *   random order, and counting them less the older they are no better;
- * - learning the newest 500 a second time guessed a little better than learning
- *   500 older ones a second time did (20 players);
  * - learning 500 games four times made it too sure of itself.
+ *
+ * On 20 players, a second time over the newest 500 guessed a little better than
+ * one over 500 older ones.
  */
 import { isObject, parseStoredObject } from '@/context/storage';
 import type { Expectation } from '@/maia/maia';

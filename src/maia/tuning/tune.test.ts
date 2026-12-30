@@ -80,7 +80,7 @@ describe('tune', () => {
       (most, weight, i) => Math.max(most, Math.abs(weight - before[i])),
       0,
     );
-    // Adam's first step moves a weight by the rate, here halfway through a tuning of one step.
+    // Adam's first step moves a weight by its rate, which for the only step is that of halfway through.
     const halfway = (1 + Math.cos((Math.PI * 0.4) / 0.9)) / 2;
     expect(furthest / (2e-4 * halfway)).toBeCloseTo(0.8, 2);
   }, 60_000);
