@@ -538,6 +538,11 @@ describe('playedGuides', () => {
     };
     expect(guidesOf(ids).slice(-2)).toEqual(ids);
     expect(guidesOf([...ids].reverse())).toEqual(guidesOf(ids));
+    // A move before, where the Blackmar-Diemer's own guide is.
+    const before = playedGuides(gameGuides(LESSON_INDEX, path), (id) =>
+      ids.includes(id) ? setups : [],
+    );
+    expect(before.path.steps[2].guides.filter((id) => ids.includes(id))).toEqual(ids);
   });
 
   it('goes through a guide past its lines where a set-up saved in it goes on', () => {

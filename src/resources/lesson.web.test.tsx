@@ -3,12 +3,14 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import type { GameGuides } from '@/lesson/guides';
-import type { Uci } from '@/lesson/lesson';
+import type { Lesson, Uci } from '@/lesson/lesson';
 import { uciLine } from '@/lesson/lesson.fixture';
 import { guideLesson, guidesThrough, MEETING_LESSONS } from '@/lesson/openings.fixture';
 import { lessonIndex } from '@/lesson/openings';
+import type { SavedSetup } from '@/opportunity/saved';
 
 import { type LessonId, useGuidesBeside, useSavedGuides } from './lesson';
+import { useGuidesPlayed } from './savedSetups';
 
 // Whether lessons download, as on the web, or are on the device, as on Android.
 let mockDownload = true;
@@ -45,9 +47,13 @@ const LESSONS = {
 };
 const INDEX = lessonIndex(Object.values(LESSONS));
 
-/** What `useGuides` makes of the guides of `line`, with the Boden-Kieseritzky's lesson loaded for the game. */
-function loaded<T>(line: readonly Uci[], useGuides: (guides: GameGuides) => T): T {
-  const guides = guidesThrough(INDEX, 'white', line, [LESSONS['boden-kieseritzky']]);
+/** What `useGuides` makes of the guides of `line`, with the Boden-Kieseritzky's lesson loaded for the game, or `lesson`. */
+function loaded<T>(
+  line: readonly Uci[],
+  useGuides: (guides: GameGuides) => T,
+  lesson: Lesson = LESSONS['boden-kieseritzky'],
+): T {
+  const guides = guidesThrough(INDEX, 'white', line, [lesson]);
   let given!: T;
   function Beside() {
     given = useGuides(guides);
@@ -96,5 +102,33 @@ describe('useSavedGuides', () => {
     expect(mockAsked).toBeNull();
     savedIn('italian');
     expect(mockAsked).toEqual(['italian']);
+  });
+});
+
+describe('useGuidesPlayed', () => {
+  it('loads a guide that a set-up saved in it brings to the board, by whichever order of moves', () => {
+    const saved: SavedSetup = {
+      line: uciLine('e4', 'e5', 'Nf3', 'Nc6', 'd3'),
+      source: { from: 'maia', rating: 1500 },
+      reach: 0.1,
+      trapped: 0.2,
+      gain: 0.1,
+      lines: [{ uci: 'a7a6', share: 0.2, cost: 0.3, answer: 'a2a3' }],
+      measured: true,
+    };
+    const setups = [saved];
+    const savedIn = (id: string) => (id === 'boden-kieseritzky' ? setups : []);
+    for (const line of [saved.line, uciLine('e4', 'e5', 'd3', 'Nc6', 'Nf3')]) {
+      mockAsked = null;
+      const played = () =>
+        loaded(line, (guides) => useGuidesPlayed(guides, savedIn, line.length), LESSONS.italian);
+      mockLoaded = false;
+      played();
+      expect(mockAsked).toEqual(['boden-kieseritzky']);
+      mockLoaded = true;
+      const { both } = played();
+      expect(both.played.path.steps[line.length].guides).toContain('boden-kieseritzky');
+      expect(Object.keys(both.played.lessons)).toContain('boden-kieseritzky');
+    }
   });
 });

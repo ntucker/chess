@@ -60,8 +60,9 @@ it.each(['saved', 'found'])(
     });
     let sources: ReturnType<typeof useStepSources>;
     function Screen() {
-      // Found where it is saved, it isn't the finder's any more.
-      sources = useStepSources(lessons, from === 'found' ? saved.slice(1) : saved, saved[0]);
+      // Where it is saved, the find's own way there isn't.
+      const found = { ...saved[0], setups: from === 'found' ? saved[0].setups : saved[1].setups };
+      sources = useStepSources(lessons, from === 'found' ? saved.slice(1) : saved, found);
       return null;
     }
     await act(async () => createRoot().render(<Screen />));

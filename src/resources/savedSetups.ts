@@ -12,6 +12,7 @@ import {
   type SavedSetup,
   type SavedSetups,
   savedSetupsText,
+  throughSaved,
   withMeasured,
   withoutSaved,
   withSaved,
@@ -91,8 +92,12 @@ export function useGuidesPlayed(
   savedIn: (id: string) => readonly SavedSetup[],
   ply?: number,
 ): { readonly both: GuidesPlayed; readonly missing: readonly LessonId[] } {
-  const own = useSavedGuides(loaded, (id) => savedIn(id).length > 0);
-  // A saved set-up's line can bring its guide to the board too.
+  // A saved set-up's line can bring its guide to the board too, which loads as the others do.
+  const through = useMemo(
+    () => ({ ...loaded, path: throughSaved(loaded, savedIn) }),
+    [loaded, savedIn],
+  );
+  const own = useSavedGuides(through, (id) => savedIn(id).length > 0);
   const ownPlayed = useMemo(() => playedGuides(own, savedIn), [own, savedIn]);
   const { guides, missing } = useGuidesBeside(
     own,
