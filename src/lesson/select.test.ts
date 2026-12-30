@@ -226,13 +226,16 @@ describe('candidates', () => {
       games: [games, games, games, games, games],
       ...extra,
     });
-    /** Each row: its move, its share of the games in percent, and the guides it goes under or names. */
-    const listed = (side: Lesson['side'], ...guides: readonly Lesson[]) =>
+    /** The rows at the position where `guides`, as `side`'s, have moves. */
+    const rowsFor = (side: Lesson['side'], ...guides: readonly Lesson[]) =>
       candidates(
         guides.map((one) => ({ ...one, side })),
         keyAfter(...MAIN),
         0,
-      ).map(({ san, share, under, named }) => [
+      );
+    /** Each row: its move, its share of the games in percent, and the guides it goes under or names. */
+    const listed = (side: Lesson['side'], ...guides: readonly Lesson[]) =>
+      rowsFor(side, ...guides).map(({ san, share, under, named }) => [
         san,
         Math.round((share ?? 0) * 100),
         ...(under ? [under] : []),
@@ -266,11 +269,7 @@ describe('candidates', () => {
         counted('Nd2', 9, { book: true, risk: 'sharp' }),
         counted('Nc3', 1, { book: true, risk: 'safe' }),
       ]);
-      const rows = candidates(
-        [sharp, both].map((one) => ({ ...one, side: 'white' as const })),
-        keyAfter(...MAIN),
-        0,
-      );
+      const rows = rowsFor('white', sharp, both);
       expect(rows.map(({ san }) => san)).toEqual(['Nc3', 'Nd2']);
       expect(mainCandidate(rows)?.san).toBe('Nc3');
     });
@@ -279,11 +278,7 @@ describe('candidates', () => {
       const book = { book: true };
       const gambit = guide('gambit', [counted('Nd2', 6, book), counted('Nc3', 94)]);
       const game = guide('game', [counted('exd5', 69, book), counted('e5', 25), counted('Nd2', 6)]);
-      const rows = candidates(
-        [gambit, game].map((one) => ({ ...one, side: 'white' as const })),
-        keyAfter(...MAIN),
-        0,
-      );
+      const rows = rowsFor('white', gambit, game);
       expect(rows.find(({ move }) => move.book)).toMatchObject({ san: 'Nd2', under: 'gambit' });
       expect(mainCandidate(rows)).toMatchObject({ san: 'exd5', under: 'game' });
     });

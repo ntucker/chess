@@ -6,7 +6,7 @@ import { type OpenedOpportunity, OpportunityGuide } from './OpportunityGuide';
 import { OpportunityList } from './OpportunityList';
 
 /**
- * The lesson's opportunities: the list, or in its place the guide of the
+ * The opportunities of the guides at the board: the list, or in its place the guide of the
  * opportunity the address opened (`opened`), where the lesson guides it.
  * Back from the guide shows the list again.
  */
@@ -20,7 +20,7 @@ export function OpportunityPanel({
     <OpportunityGuide
       key={opened.guide.key}
       {...opened}
-      opponent={opposite(list.lesson.side)}
+      opponent={opposite(list.home.side)}
       density={list.density}
     />
   ) : (

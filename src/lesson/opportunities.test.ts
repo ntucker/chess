@@ -550,7 +550,7 @@ describe('opportunityMarks', () => {
 
   it('marks a mistake seen once its cue was shown, passed once every line end below it is', () => {
     const marks = (progress: MarkedPositions) =>
-      opportunityMarks(LESSON, progress, list).mistakes.filter(Boolean);
+      list.mistakes.map(opportunityMarks([LESSON], progress).ofMistake).filter(Boolean);
     expect(marks(marked([]))).toEqual([]);
     expect(marks(marked([], [at('e4', 'e5', 'Qh5')]))).toEqual(['seen']);
     expect(marks(marked([at('e4', 'e5', 'Qh5', 'Nc6')]))).toEqual(['passed']);

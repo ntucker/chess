@@ -1,4 +1,4 @@
-import { useDLE, useFetch, useSuspense } from '@data-client/react';
+import { useCache, useDLE, useFetch, useSuspense } from '@data-client/react';
 import { Endpoint } from '@data-client/rest';
 import { createContext, use, useMemo } from 'react';
 
@@ -194,27 +194,45 @@ export const useSavedGuides = (guides: GameGuides, saved: (id: string) => boolea
   useLessonsToo(
     guides,
     guides.path.steps.flatMap((step) => [...step.guides, ...(step.ends ?? [])].filter(saved)),
-  );
+    true,
+  ).guides;
 
 /**
- * `guides` with the lessons of the others at the position after `ply` moves too, once they have
+ * `guides` with the lessons of `there` too, the guides at the board's position, once they have
  * loaded: their rows then say what only a lesson tells, like how often the opponent falls into a
- * trap past them. Only where lessons download (`LESSONS_DOWNLOAD`): elsewhere loading one holds up
- * the app, so `guides` stays as it is, as it does with no `ply`.
+ * trap past them. It asks for them only where lessons download (`LESSONS_DOWNLOAD`): elsewhere
+ * loading one holds up the app, so there they join once something else loads those `missing`
+ * (`useLessonsLoading`).
  *
  * ```ts
- * const beside = useGuidesBeside(guides, ply);
+ * const { guides: beside, missing } = useGuidesBeside(guides, guides.path.steps[ply].guides);
  * ```
  */
-export const useGuidesBeside = (guides: GameGuides, ply?: number): GameGuides =>
-  useLessonsToo(guides, LESSONS_DOWNLOAD && ply !== undefined ? guides.path.steps[ply].guides : []);
+export const useGuidesBeside = (guides: GameGuides, there: readonly string[]) =>
+  useLessonsToo(guides, there, LESSONS_DOWNLOAD);
 
-/** `guides` with the lessons `ids` too, once they have loaded. Nothing waits for them. */
-function useLessonsToo(guides: GameGuides, ids: readonly string[]): GameGuides {
-  const others = [...new Set(ids)].filter((id) => !guides.lessons[id]);
+/**
+ * Loads the lessons `ids`, for those who read them with `useGuidesBeside` where lessons don't
+ * download: the opportunity list calls it with those `missing` while it shows, as it lists every
+ * guide's.
+ */
+export function useLessonsLoading(ids: readonly LessonId[]) {
+  useDLE(getLessons, ids.length ? ids : null);
+}
+
+/**
+ * `guides` with the lessons `ids` too, once they have loaded, which it asks for with `load`, and
+ * those still `missing`. Nothing waits for them.
+ */
+function useLessonsToo(guides: GameGuides, ids: readonly string[], load: boolean) {
   // The ids of the index, which `GameGuides` holds as text.
-  const { data } = useDLE(getLessons, others.length ? (others as LessonId[]) : null);
-  return useMemo(() => (data ? withLessons(guides, data) : guides), [guides, data]);
+  const missing = [...new Set(ids)].filter((id) => !guides.lessons[id]) as LessonId[];
+  useLessonsLoading(load ? missing : []);
+  const data = useCache(getLessons, missing.length ? missing : null);
+  return {
+    guides: useMemo(() => (data ? withLessons(guides, data) : guides), [guides, data]),
+    missing: data ? [] : missing,
+  };
 }
 
 /** What `getLessons` and `getShared` ask for of `path`; null asks nothing. */

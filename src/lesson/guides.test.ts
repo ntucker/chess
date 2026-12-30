@@ -13,11 +13,13 @@ import {
   bookMovesAt,
   creditsAt,
   endedAt,
+  filterGuides,
   type GameGuides,
   guideAlone,
   guidesAlong,
   homeLesson,
   leftGuidesAt,
+  lessonsAt,
   neededGuides,
   shownLesson,
   wentOnFrom,
@@ -140,6 +142,69 @@ describe('shownLesson and homeLesson', () => {
     expect(shownLesson(guides, 2)).toBe(guides.openings);
     expect(homeLesson(guides, 2)).toBe(kieseritzky);
     expect(homeLesson(meetingGuides([]), 0)).toBeUndefined();
+  });
+});
+
+describe('lessonsAt', () => {
+  const both = (guides: GameGuides) => ({ shipped: guides, played: guides });
+
+  it("is home, then the others that go on from the position in the index's order, whichever loaded first", () => {
+    // 1.e4 e5 2.Bc4 Nc6 3.Nf3 is in the Italian, and the Evans Gambit, which branches from it, has it too.
+    const line = uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Nf3');
+    const [italian, evans] = ['italian', 'evans-gambit'].map((id) => readShippedLesson(id));
+    const ids = (home: Lesson, ...loaded: Lesson[]) =>
+      lessonsAt(both(guidesThrough(INDEX, 'white', line, loaded)), line.length, home).map(
+        ({ id }) => id,
+      );
+    for (const loaded of [
+      [italian, evans],
+      [evans, italian],
+    ]) {
+      expect(ids(italian, ...loaded)).toEqual(['italian', 'evans-gambit']);
+      expect(ids(evans, ...loaded)).toEqual(['evans-gambit', 'italian']);
+      // It may have no moves there.
+      expect(ids(MEETING_LESSONS['boden-kieseritzky'], ...loaded)).toEqual([
+        'boden-kieseritzky',
+        'italian',
+        'evans-gambit',
+      ]);
+    }
+    expect(ids(italian, italian)).toEqual(['italian']);
+  });
+
+  it('leaves out a guide the game came through that has nothing on from the position', () => {
+    // Past the positions they share, 4.b4 Bxb4 5.c3 is the Evans Gambit's alone.
+    const line = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'b4', 'Bxb4', 'c3');
+    const [italian, evans] = ['italian', 'evans-gambit'].map((id) => readShippedLesson(id));
+    const guides = guidesThrough(INDEX, 'white', line, [italian, evans]);
+    expect(guides.path.steps[line.length].guides).toContain('italian');
+    expect(lessonsAt(both(guides), line.length, evans)).toEqual([evans]);
+  });
+
+  it('is home alone while the opening is picked, the same list each time', () => {
+    const lessons = Object.values(MEETING_LESSONS);
+    const openings = meetingGuides(line, MEETING_LESSONS).openings;
+    const first = lessonsAt(both(meetingGuides(line, MEETING_LESSONS)), 0, openings);
+    expect(first).toEqual([openings]);
+    expect(lessonsAt(both(withLessons(guides, lessons)), 0, openings)).toBe(first);
+  });
+});
+
+describe('filterGuides', () => {
+  const [home, other] = Object.values(MEETING_LESSONS);
+  const both = [home, other].map((shipped) => ({ shipped }));
+  const kept = (filter: Parameters<typeof filterGuides>[2], from = both, page: Lesson = home) =>
+    filterGuides(from, page, filter).map(({ shipped }) => shipped.id);
+
+  it('keeps all, the one the page names wherever the game goes, or the one chosen', () => {
+    expect(kept('all')).toEqual([home.id, other.id]);
+    expect(kept('home')).toEqual([home.id]);
+    expect(kept('home', both, other)).toEqual([other.id]);
+    expect(kept({ id: other.id })).toEqual([other.id]);
+  });
+
+  it('keeps all where the one chosen has no such position', () => {
+    expect(kept({ id: other.id }, both.slice(0, 1))).toEqual([home.id]);
   });
 });
 

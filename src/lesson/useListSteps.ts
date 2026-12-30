@@ -7,7 +7,7 @@
 import { useDeferredValue, useMemo } from 'react';
 
 import type { Opponent } from '@/opponent/opponent';
-import { ownSetups, type SavedSetup, savedGuide } from '@/opportunity/saved';
+import { ownSetups, savedGuide, type SetupsIn } from '@/opportunity/saved';
 import { personLesson } from '@/profile/lesson';
 import type { PersonGames } from '@/profile/person';
 
@@ -18,9 +18,9 @@ import {
   stepRows,
   withoutAnswersAt,
 } from './guidance';
-import { type GameGuides, lessonsBeside } from './guides';
+import { type GuidesPlayed, lessonsAt } from './guides';
 import type { Lesson, PositionKey, Uci } from './lesson';
-import { keptOpportunities, lessonOpportunities } from './opportunities';
+import { type CountedLesson, keptOpportunities, lessonOpportunities } from './opportunities';
 import {
   guidePlace,
   isWayToTrap,
@@ -38,8 +38,6 @@ import type { LessonView } from './view';
 const NO_STEPS: ReadonlyMap<Uci, TrapStep> = new Map();
 /** No rows, the same each render. */
 const NO_ROWS: readonly Candidate[] = [];
-/** No set-ups found, the same each render. */
-const NO_SETUPS: readonly SavedSetup[] = [];
 
 /**
  * The steps of the list at `view`'s position, which `line` reaches, each
@@ -104,54 +102,71 @@ export function useListSteps({
 }
 
 /**
- * Where the candidate list's steps come from besides an opened guide (`opportunitySteps`):
- * `shipped`, the lesson whose opportunities the page lists, then the others loaded of `guides` at
- * the board's position after `ply` moves (`lessonsBeside`), each as the `person` played against
- * plays it if there is one (`personLesson`), in the `opponent`'s band, with the guides of the
- * learner's saved set-ups (`savedIn`) and, in the first, of the set-up estimate's (`found`), each
- * once, as the opportunity list has them (`ownSetups`). Undefined until after the screen shows, on
- * its first render too, since a big lesson's routes (`opportunityRoutes`) take a moment the first
- * time.
+ * The lessons whose opportunities the page lists at the board's position after `ply` moves of
+ * `guides`, `home` the one it names (`lessonsAt`), each as the `person` played against plays it, in
+ * the `opponent`'s band.
  */
-export function useStepSources({
-  shipped,
+export function useCountedLessons({
   guides,
   ply,
+  home,
   person,
   opponent,
-  savedIn,
-  found = NO_SETUPS,
 }: {
-  readonly shipped: Lesson;
-  /** The guides the game goes through, as shipped. */
-  readonly guides: GameGuides;
+  readonly guides: GuidesPlayed;
   readonly ply: number;
+  readonly home: Lesson;
   readonly person: PersonGames | undefined;
   readonly opponent: Opponent;
-  readonly savedIn: (id: string) => readonly SavedSetup[];
-  readonly found?: readonly SavedSetup[];
-}): readonly StepSources[] | undefined {
-  const beside = useMemo(() => lessonsBeside(guides, ply, shipped.id), [guides, ply, shipped]);
-  const sources = useMemo(
+}): readonly CountedLesson[] {
+  const lessons = useMemo(() => lessonsAt(guides, ply, home), [guides, ply, home]);
+  return useMemo(
     () =>
-      [shipped, ...beside].map((lesson): StepSources => {
-        const own = ownSetups(savedIn(lesson.id), lesson === shipped ? found : NO_SETUPS);
-        return {
-          lesson: person ? personLesson(lesson, person.games) : lesson,
-          band: opponentBand(lesson, opponent),
-          guides: [...own.values()].map(({ setup }) => savedGuide(setup)),
-        };
-      }),
-    [shipped, beside, person, opponent, savedIn, found],
+      lessons.map((shipped) => ({
+        shipped,
+        lesson: person ? personLesson(shipped, person.games) : shipped,
+        band: opponentBand(shipped, opponent),
+      })),
+    [lessons, person, opponent],
   );
+}
+
+/**
+ * Where the candidate list's steps come from besides an opened guide (`opportunitySteps`):
+ * each of `lessons` (`useCountedLessons`), with the guides of the learner's `saved` set-ups in it
+ * and of the set-up estimate's (`found`) there. One that several lessons have is in each, as its
+ * lines there may get to it by other moves.
+ * Undefined until after the screen shows, on its first render too, since a big lesson's routes
+ * (`opportunityRoutes`) take a moment the first time.
+ */
+export function useStepSources(
+  lessons: readonly CountedLesson[],
+  saved: readonly SetupsIn[],
+  found?: SetupsIn,
+): readonly StepSources[] | undefined {
+  const sources = useMemo(() => {
+    const ownIn = (id: string) =>
+      ownSetups(
+        saved.filter(({ lesson }) => lesson.id === id),
+        found?.lesson.id === id ? found : undefined,
+      );
+    return lessons.map(({ shipped: { id }, lesson, band }): StepSources => ({
+      lesson,
+      band,
+      guides: [...ownIn(id).values()].map(({ setup }) => savedGuide(setup)),
+    }));
+  }, [lessons, saved, found]);
   // From null: React doesn't defer to an undefined start.
   const deferred = useDeferredValue(sources, null);
   // Never the last lesson's or band's, whose shares the list would show, while the new one's are
-  // worked out.
-  const [{ lesson, band }] = sources;
-  return deferred && deferred[0].lesson === lesson && deferred[0].band === band
-    ? deferred
-    : undefined;
+  // worked out. A lesson listed before stays as another loads beside it.
+  return useMemo(() => {
+    const kept = deferred?.filter(({ lesson, band }) =>
+      sources.some((source) => source.lesson === lesson && source.band === band),
+    );
+    if (!kept?.length) return undefined;
+    return kept.length === deferred!.length ? deferred! : kept;
+  }, [deferred, sources]);
 }
 
 /**

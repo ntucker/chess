@@ -53,7 +53,7 @@ describe('noneCounted', () => {
   const ned = { ...newProfile({ site: 'lichess', name: 'Ned' }), games };
   const lesson = personLesson(STAFFORD, games);
   const said = (...sans: string[]) =>
-    noneCounted(playedPerson(ned), lesson, uciLine(...sans), 'Lichess players rated 1400–1599');
+    noneCounted(playedPerson(ned), [lesson], uciLine(...sans), 'Lichess players rated 1400–1599');
 
   it("names the move that leaves a person's games, or says they have none here", () => {
     expect(said(...BC5)).toBeUndefined();
@@ -63,7 +63,7 @@ describe('noneCounted', () => {
     // The learner's own move left them.
     expect(said('e4', 'e5', 'Nf3', 'd6')).toMatch(/^None of Ned's games gets here\. These count/);
     const atBlitz = (...sans: string[]) =>
-      noneCounted(playedPerson(ned, 'blitz'), lesson, uciLine(...sans), undefined);
+      noneCounted(playedPerson(ned, 'blitz'), [lesson], uciLine(...sans), undefined);
     expect(atBlitz('e4', 'e5', 'Bc4')).toBe('Ned plays 2.Bc4 in none of their 2 blitz games.');
     expect(atBlitz('e4', 'e5', 'Nf3', 'd6')).toBe("None of Ned's blitz games gets here.");
     // Also with no game at the pace, but not before any loads.
@@ -72,7 +72,7 @@ describe('noneCounted', () => {
       const atRapid = (all: typeof games) =>
         noneCounted(
           playedPerson({ ...ned, games: all }, 'rapid'),
-          personLesson(shipped, []),
+          [personLesson(shipped, [])],
           [],
           undefined,
         );
@@ -86,7 +86,7 @@ describe('noneCounted', () => {
     const played = [...games, ...['Nc3', 'Qe2'].map((san) => game('white', ...bishop, san))];
     const stafford = personLesson(STAFFORD, played);
     const after = (...sans: string[]) =>
-      noneCounted(playedPerson({ ...ned, games: played }), stafford, uciLine(...sans), undefined);
+      noneCounted(playedPerson({ ...ned, games: played }), [stafford], uciLine(...sans), undefined);
     expect(after('e4', 'e5', 'Bc4')).toBeUndefined();
     // A later move they never play still leaves them.
     expect(after(...bishop, 'd3')).toBe('Ned plays 3.d3 in none of their 2 games.');

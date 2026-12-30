@@ -1,6 +1,6 @@
 import { a11yState, Pressable, type PressableProps, useTheme } from '@reactive/silk-native';
 import type { ComponentRef, ReactNode, Ref } from 'react';
-import type { StyleProp, View, ViewStyle } from 'react-native';
+import { StyleSheet, type StyleProp, type View, type ViewStyle } from 'react-native';
 
 import { narrowCalc, narrowLength, narrowStyles } from '@/theme/narrow';
 import { useNarrowStyles } from '@/theme/Narrow';
@@ -59,7 +59,7 @@ export function HeaderButton({ icon, iconSize, face, checked, style, ...pressabl
       style={({ pressed, hovered }) => [
         styles.button,
         pressable.disabled
-          ? DISABLED
+          ? STATIC.disabled
           : (pressed || hovered) && { backgroundColor: color.tones.neutral.subtle },
         style,
       ]}
@@ -96,3 +96,8 @@ const STYLES = narrowStyles((px) => ({
     justifyContent: 'center',
   },
 }));
+
+const STATIC = StyleSheet.create({
+  /** A tap goes to the tooltip around it, which may say why it does nothing. */
+  disabled: { ...DISABLED, pointerEvents: 'none' },
+});

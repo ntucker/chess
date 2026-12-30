@@ -8,10 +8,12 @@ import { positionHash, UNTOUCHED } from '@/progress/progress';
 
 import { cleanLineEnds } from './cleanRun';
 import type { Lesson } from './lesson';
-import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
-import { lessonOpportunities } from './opportunities';
+import { keyAfter, readShippedLesson, SAMPLE, uci, uciLine } from './lesson.fixture';
+import { opportunityMarks } from './marks';
+import { type CountedLesson, lessonOpportunities } from './opportunities';
 import { BC5, START, withoutStoredLines } from './opportunityGuide.fixture';
 import {
+  countOpportunities,
   type LessonRow,
   lessonRows,
   opportunityRows,
@@ -26,8 +28,16 @@ const BAND = 2;
 const BOARD = uciLine(...START);
 const BC5_KEY = keyAfter(...BC5);
 
-const rowsOf = (lesson = UNGUIDED, line = BOARD) =>
-  lessonRows({ lesson, shipped: lesson, band: BAND, line, progress: UNTOUCHED });
+/** `lesson` as the list takes it, counted as it is unless a person's games change it. */
+const counted = (lesson: Lesson, shipped = lesson): CountedLesson => ({
+  shipped,
+  lesson,
+  band: BAND,
+});
+/** The rows of all of `lessons`, listed whole. */
+const allRows = (lessons: readonly CountedLesson[], line = BOARD, progress = UNTOUCHED) =>
+  lessonRows({ lessons, guides: lessons, line, progress });
+const rowsOf = (lesson = UNGUIDED, line = BOARD) => allRows([counted(lesson)], line);
 
 const MAIA = { from: 'maia', rating: 1500 } as const;
 const LICHESS = { from: 'lichess', band: 1400 } as const;
@@ -175,7 +185,7 @@ describe('lessonRows', () => {
     const passed = cleanLineEnds(his, BC5_KEY).map(positionHash);
     const progress = { ...UNTOUCHED, passed };
     const marked = (lesson: Lesson, shipped: Lesson) =>
-      at(lessonRows({ lesson, shipped, band: BAND, line: BOARD, progress }), BC5_KEY).mark;
+      at(allRows([counted(lesson, shipped)], BOARD, progress), BC5_KEY).mark;
     expect(marked(his, his)).toBe('passed');
     expect(marked(his, GUIDED)).toBeUndefined();
   });
@@ -185,13 +195,7 @@ describe('lessonRows', () => {
     const { setups, mistakes } = lessonOpportunities(UNGUIDED, BAND, board);
     const [[setup], [mistake]] = [setups, mistakes];
     const seen = [setup.key, mistake.next].map(positionHash);
-    const rows = lessonRows({
-      lesson: UNGUIDED,
-      shipped: UNGUIDED,
-      band: BAND,
-      line: board,
-      progress: { ...UNTOUCHED, seen },
-    });
+    const rows = allRows([counted(UNGUIDED)], board, { ...UNTOUCHED, seen });
     expect([at(rows, setup.key), at(rows, mistake.next)].map(({ mark }) => mark)).toEqual([
       'seen',
       'seen',
@@ -221,15 +225,155 @@ describe('lessonRows', () => {
   });
 });
 
+describe('lessonRows of several guides', () => {
+  /** The Stafford's lines in another guide, whose replies each win twice as much. */
+  const RICHER: Lesson = {
+    ...GUIDED,
+    id: 'richer',
+    title: 'Richer',
+    positions: Object.fromEntries(
+      Object.entries(GUIDED.positions).map(([key, entry]) => [
+        key,
+        entry.setup
+          ? { ...entry, setup: { ...entry.setup, won: entry.setup.won.map((won) => won * 2) } }
+          : entry,
+      ]),
+    ),
+  };
+  const of = (line: string[], ...lessons: Lesson[]) =>
+    allRows(
+      lessons.map((each) => counted(each)),
+      line,
+    );
+  const every = (rows: readonly LessonRow[]) => rows.flatMap((row) => [row, ...row.nested]);
+  const rowId = ({ key, setup: { at, mistake } }: OpportunityRow) =>
+    key === at ? key : `${at} ${mistake}`;
+
+  it('lists what several have once, as the first of them has it', () => {
+    const listed = (...lessons: Lesson[]) =>
+      new Map(every(of(BOARD, ...lessons)).map((row) => [rowId(row), row]));
+    for (const [first, second] of [
+      [GUIDED, RICHER],
+      [RICHER, GUIDED],
+    ]) {
+      const alone = listed(first);
+      const both = listed(first, second);
+      // Those in the first list have its numbers; the rest are the second's, as where a set-up pays
+      // too little in the first.
+      expect([...both].filter(([, { guide }]) => guide.id === first.id).length).toBeGreaterThan(0);
+      for (const [id, { guide, meters }] of both) {
+        const own = alone.get(id);
+        expect([id, guide.id]).toEqual([id, own ? first.id : second.id]);
+        if (own) expect([id, meters]).toEqual([id, own.meters]);
+      }
+      expect(every(of(BOARD, first, second))).toHaveLength(both.size);
+    }
+    const best = (lesson: Lesson) => listed(lesson).get(BC5_KEY)!.meters.share;
+    expect(best(RICHER)).not.toBe(best(GUIDED));
+  });
+
+  it('ranks those of each guide together, each saying whose it is and opening there', () => {
+    const board = uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Nf3');
+    const [italian, evans] = ['italian', 'evans-gambit'].map((id) => readShippedLesson(id));
+    const rows = of(board, italian, evans);
+    const alone = [italian, evans].flatMap((lesson) => every(of(board, lesson)));
+    const ids = (some: readonly LessonRow[]) => every(some).map(rowId).sort();
+    expect(ids(rows)).toEqual([...new Set(alone.map(rowId))].sort());
+    const guides = rows.map(({ guide }) => guide.id);
+    // Neither guide's all come first.
+    expect(guides.slice(0, guides.lastIndexOf('italian'))).toContain('evans-gambit');
+    expect(guides.slice(0, guides.lastIndexOf('evans-gambit'))).toContain('italian');
+    for (const { press, guide } of every(rows))
+      if (press.opens === 'guide') expect(press.lesson).toBe(guide.id);
+  });
+
+  it('lists a mistake of one only where no guide has a set-up it is played at', () => {
+    const board = uciLine('e4', 'e5');
+    const [{ key }] = lessonOpportunities(UNGUIDED, BAND, board).setups;
+    const { setup: _, ...entry } = UNGUIDED.positions[key];
+    // Without its measure, the position's mistakes are rows of their own.
+    const unmeasured: Lesson = {
+      ...UNGUIDED,
+      id: 'unmeasured',
+      positions: { ...UNGUIDED.positions, [key]: entry },
+    };
+    const mistakesAt = (rows: readonly LessonRow[]) =>
+      rows.filter((row) => row.setup.at === key && row.key !== key).length;
+    expect(mistakesAt(of(board, unmeasured))).toBeGreaterThan(0);
+    expect(mistakesAt(of(board, unmeasured, UNGUIDED))).toBe(0);
+  });
+
+  it('marks as passed what each guide that plays it has passed', () => {
+    // Only this one goes on to 6.Bg5's reply.
+    const [short, long] = ['short', 'long'].map((id) => ({ ...GUIDED, id }));
+    const { [BC5_KEY]: entry, ...positions } = short.positions;
+    const cut: Lesson = {
+      ...short,
+      positions: { ...positions, [BC5_KEY]: { ...entry, moves: [] } },
+    };
+    const progressIn = (...done: Lesson[]) => ({
+      ...UNTOUCHED,
+      passed: done.flatMap((lesson) => cleanLineEnds(lesson, BC5_KEY).map(positionHash)),
+    });
+    const passedIn = (...done: Lesson[]) =>
+      opportunityMarks([cut, long], progressIn(...done)).ofSetup(
+        lessonOpportunities(long, BAND, BOARD).setups.find((setup) => setup.key === BC5_KEY)!,
+      );
+    expect(passedIn(cut)).not.toBe('passed');
+    expect(passedIn(cut, long)).toBe('passed');
+    // Filtered to one of them, its row says the same.
+    const [guides, listed] = [[cut, long], [long]].map((some) => some.map((each) => counted(each)));
+    const markOf = (...done: Lesson[]) =>
+      at(
+        lessonRows({ lessons: listed, guides, line: BOARD, progress: progressIn(...done) }),
+        BC5_KEY,
+      ).mark;
+    expect(passedIn(long)).not.toBe('passed');
+    expect(markOf(long)).toBe(passedIn(long));
+    expect(markOf(cut, long)).toBe('passed');
+  });
+});
+
+describe('countOpportunities', () => {
+  it('counts what the list has of the guides given: a save no guide lists, once', () => {
+    const none = { ...SAMPLE, id: 'none' };
+    const saved = [
+      { lesson: GUIDED, setups: [LISTED, QD4] },
+      { lesson: none, setups: [QD4, BD6] },
+    ];
+    const count = (...lessons: Lesson[]) =>
+      countOpportunities(
+        lessons.map((lesson) => counted(lesson)),
+        saved,
+        BOARD,
+      );
+    const { setups, mistakes } = lessonOpportunities(GUIDED, BAND, BOARD);
+    const listed = setups.length + mistakes.length;
+    expect(count(none)).toBe(2);
+    expect(count(GUIDED)).toBe(listed + 1);
+    expect(count(GUIDED, none)).toBe(listed + 2);
+  });
+});
+
 describe('opportunityRows', () => {
+  /** The list of `rows` with set-ups `saved` in the Stafford and `found` there. */
+  const listed = (
+    rows: readonly LessonRow[],
+    saved: readonly SavedSetup[],
+    found: readonly SavedSetup[],
+  ) =>
+    opportunityRows(rows, [{ lesson: GUIDED, setups: saved }], { lesson: GUIDED, setups: found }, [
+      GUIDED.id,
+    ]);
+
   it("lists only the lesson's rows where nothing is saved or found", () => {
     const lesson = rowsOf(GUIDED);
-    expect(opportunityRows(lesson, [], [])).toEqual({ lesson, saved: [], found: [] });
+    expect(listed(lesson, [], [])).toEqual({ lesson, saved: [], found: [] });
   });
 
   it('lists a set-up both saved and found with the saved ones, each source apart', () => {
     const best = own([...START, 'd3', 'Bg4'], 'Bg5', { reach: 0.5 });
-    const { saved, found } = opportunityRows([], [QD4, best, BD6], [QD4, BE7, LISTED]);
+    const { saved, found } = listed([], [QD4, best, BD6], [QD4, BE7, LISTED]);
     expect(saved.map(({ source, rows }) => [source, rows.map(brief)])).toEqual([
       [LICHESS, [['5...Bd6', 'saved', 'guide saved']]],
       [
@@ -251,17 +395,59 @@ describe('opportunityRows', () => {
     ['found', [], [LISTED]],
     ['saved', [LISTED], [LISTED]],
   ] as const)('leaves a %s set-up to the lesson row that lists it', (from, saved, found) => {
-    const rows = opportunityRows(rowsOf(), saved, found);
+    const rows = listed(rowsOf(), saved, found);
     expect([rows.saved, rows.found]).toEqual([[], []]);
     // The lesson stores no lines for it, so its row opens the learner's own.
     expect(at(rows.lesson, BC5_KEY)).toMatchObject({
-      own: { from, setup: LISTED },
-      press: { opens: 'guide', from },
+      own: { from, lesson: GUIDED, setup: LISTED },
+      press: { opens: 'guide', lesson: 'stafford', from },
     });
-    const guided = opportunityRows(rowsOf(GUIDED), saved, found);
+    const guided = listed(rowsOf(GUIDED), saved, found);
     const row = at(guided.lesson, BC5_KEY);
-    expect(row.own).toEqual({ from, setup: LISTED });
-    expect(row.press).toEqual({ opens: 'guide' });
+    expect(row.own).toEqual({ from, lesson: GUIDED, setup: LISTED });
+    expect(row.press).toEqual({ opens: 'guide', lesson: 'stafford' });
+  });
+
+  it('lists none saved in a guide the list is filtered from, but says what it shows is saved', () => {
+    const list = (saved: SavedSetup, guides: readonly string[]) =>
+      opportunityRows(
+        rowsOf(GUIDED),
+        [{ lesson: GUIDED, setups: [saved] }],
+        { lesson: GUIDED, setups: [QD4] },
+        guides,
+      );
+    expect(list(BD6, [GUIDED.id]).saved).toHaveLength(1);
+    expect(list(BD6, ['slav']).saved).toEqual([]);
+    const { lesson, found } = list(LISTED, ['slav']);
+    expect(at(lesson, BC5_KEY).own).toEqual({ from: 'saved', lesson: GUIDED, setup: LISTED });
+    expect(found.map(brief)).toHaveLength(1);
+  });
+
+  it('lists a found set-up by what was found, though a guide the list is filtered from has it saved', () => {
+    const [saved, setup] = [BD6, own([...START, 'd3', 'Bd6'], 'Bg5', { reach: 0.4 })];
+    const other = { lesson: { ...GUIDED, id: 'other', title: 'Other' }, setups: [saved] };
+    const { found } = opportunityRows([], [other], { lesson: GUIDED, setups: [setup] }, [
+      GUIDED.id,
+    ]);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({
+      guide: { id: GUIDED.id },
+      meters: { reach: 0.4 },
+      press: { opens: 'guide', lesson: GUIDED.id, from: 'found' },
+      // Its bookmark forgets the save.
+      own: { from: 'saved', setup: saved },
+    });
+  });
+
+  it('has one saved in several guides as the guide the list shows has it', () => {
+    const [here, other] = [
+      { lesson: GUIDED, setups: [BD6] },
+      { lesson: { ...GUIDED, id: 'other', title: 'Other' }, setups: [BD6] },
+    ];
+    const { saved } = opportunityRows([], [other, here], { lesson: GUIDED, setups: [] }, [
+      GUIDED.id,
+    ]);
+    expect(saved.flatMap(({ rows }) => rows).map(({ guide }) => guide.id)).toEqual([GUIDED.id]);
   });
 
   it("leaves one to the lesson's row for the mistake it sets up", () => {
@@ -273,7 +459,7 @@ describe('opportunityRows', () => {
       line: line.slice(0, -1),
       lines: [{ uci: move.uci, cost: 0.3 }],
     };
-    const rows = opportunityRows(rowsOf(UNGUIDED, board), [setup], []);
+    const rows = listed(rowsOf(UNGUIDED, board), [setup], []);
     expect(rows.saved).toEqual([]);
     // The guide opens at the row's set-up, not at the position the mistake leads to, which keys the row.
     expect(at(rows.lesson, next)).toMatchObject({
@@ -294,9 +480,13 @@ describe('opportunityRows', () => {
       line,
       lines: [{ uci: child.setup.mistake!, cost: 0.3 }],
     };
-    const rows = opportunityRows(rowsOf(GUIDED), [setup], []);
+    const rows = listed(rowsOf(GUIDED), [setup], []);
     expect(rows.saved).toEqual([]);
-    expect(at(rows.lesson, BC5_KEY).nested[0].own).toEqual({ from: 'saved', setup });
+    expect(at(rows.lesson, BC5_KEY).nested[0].own).toEqual({
+      from: 'saved',
+      lesson: GUIDED,
+      setup,
+    });
   });
 
   it("keeps a found set-up's row as the search sharpens it, with its new numbers and mistake", () => {
@@ -305,7 +495,7 @@ describe('opportunityRows', () => {
       trapped: 0.4,
       lines: [{ uci: 'c2c3', share: 0.4, cost: 0.2 }, ...QD4.lines],
     };
-    const [before, after] = [QD4, sharper].map((each) => opportunityRows([], [], [each]).found[0]);
+    const [before, after] = [QD4, sharper].map((each) => listed([], [], [each]).found[0]);
     expect(after.key).toBe(before.key);
     expect(after.key).toBe(savedKey(QD4));
     expect([before, after].map(({ meters, setup }) => [meters.share, setup.mistake])).toEqual([

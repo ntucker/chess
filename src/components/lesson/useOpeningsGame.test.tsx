@@ -4,11 +4,23 @@ import { createRoot, type Root } from 'test-renderer';
 
 import { AT_ONCE } from '@/components/navigation';
 import type { Color } from '@/game/replay';
-import { uciLine } from '@/lesson/lesson.fixture';
+import { uci, uciLine } from '@/lesson/lesson.fixture';
 import { needsOf } from '@/lesson/guides';
-import { lessonOf, openingAt, variationLine } from '@/lesson/openings';
-import { FIXTURE_INDEX, MEETING_INDEX, MEETING_LINE } from '@/lesson/openings.fixture';
-import { LessonIndexContext, type LessonId } from '@/resources/lesson';
+import {
+  type LessonIndex,
+  lessonIndex,
+  lessonOf,
+  openingAt,
+  variationLine,
+} from '@/lesson/openings';
+import {
+  BOTVINNIK,
+  FIXTURE_INDEX,
+  FIXTURE_LESSONS,
+  MEETING_INDEX,
+  MEETING_LINE,
+} from '@/lesson/openings.fixture';
+import { LESSON_INDEX, LessonIndexContext, type LessonId } from '@/resources/lesson';
 import { clearedParams, opportunityHref, opportunityName, START_PARAMS } from '@/review/address';
 import { DEFAULT_SETTINGS } from '@/settings/settings';
 import { SettingsProvider, useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
@@ -548,6 +560,65 @@ describe('useOpeningsGame', () => {
     // The learner's set-ups stay open from one lesson into another.
     await open(opportunityName({ key: 'cue', from: 'saved', lesson: 'boden-kieseritzky' }));
     expect(opening()).toBe('italian');
+  });
+
+  it("keeps the lesson of its own opened opportunity where its guide has the game's position, though the game is in another", async () => {
+    const index = lessonIndex([
+      ...Object.values(FIXTURE_LESSONS),
+      BOTVINNIK,
+    ]) as LessonIndex<LessonId>;
+    const line = uciLine('d4', 'd5', 'c4', 'c6', 'Nf3');
+    const id = BOTVINNIK.id as LessonId;
+    const open = (opportunity?: string) =>
+      render(
+        id,
+        undefined,
+        '0.0',
+        opportunity
+          ? opportunityHref(opportunity, line, line.length, 'black', id).params
+          : { moves: line.join(' ') },
+        index,
+      );
+    await open('cue');
+    expect([opening(), moves()]).toEqual([id, line]);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    // Until the game leaves it: 5.e3 is the Slav's alone.
+    play(...uciLine('d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3', 'e6').slice(5));
+    expect(opening()).toBe(id);
+    play(uci('d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3', 'e6', 'e3'));
+    expect(opening()).toBe('slav');
+    await open();
+    expect(opening()).toBe('slav');
+  });
+
+  it("opens another guide's opportunity where the game is stepped back to a position it has, until the board goes on", async () => {
+    const index = lessonIndex([
+      ...Object.values(FIXTURE_LESSONS),
+      BOTVINNIK,
+    ]) as LessonIndex<LessonId>;
+    // 5.e3 is the Slav's alone.
+    const line = uciLine('d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6', 'Nc3', 'e6', 'e3');
+    const id = BOTVINNIK.id as LessonId;
+    const { params } = opportunityHref('cue', line, 8, 'black', id);
+    await render(id, undefined, '0.0', params, index);
+    expect([opening(), moves()]).toEqual([id, line]);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    act(() => latest().store[1]({ type: 'goto', ply: 5 }));
+    expect(opening()).toBe(id);
+    act(() => latest().store[1]({ type: 'goto', ply: 9 }));
+    expect(opening()).toBe('slav');
+  });
+
+  it("closes another guide's opportunity where the game is back to pick an opening again", async () => {
+    // The Evans Gambit has 3...Bc5 too, and 4.Bf1 Bf8 takes the bishops home.
+    const line = uciLine('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'Bf1', 'Bf8');
+    const { params } = opportunityHref('cue', line, 6, 'white', 'evans-gambit');
+    await render('evans-gambit', undefined, '0.0', params, LESSON_INDEX);
+    expect(opening()).toBe('evans-gambit');
+    act(() => latest().store[1]({ type: 'goto', ply: 8 }));
+    // The page names no opening again.
+    expect(latest().path.named).toBeUndefined();
+    expect(mockRouter.replace.mock.calls).toMatchObject([[{ pathname: '/' }, {}]]);
   });
 
   it("waits for a replace on its way before naming an opportunity's step", async () => {

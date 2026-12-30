@@ -15,13 +15,18 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { Eyebrow, useLabelled } from '@/components/Eyebrow';
 import { type IconAction, IconActions } from '@/components/IconActions';
 import { Notation } from '@/components/Notation';
+import { CountMenu } from '@/components/CountMenu';
+import { IconButton } from '@/components/IconButton';
 import { useSpokenHint } from '@/components/SpokenHint';
 import { HEADING_INFO_SIZE, HeadingTip, InfoMark, Tip } from '@/components/Tip';
+import type { GuideFilter } from '@/lesson/guides';
 import type { Lesson, PositionKey, Uci } from '@/lesson/lesson';
 import { markId } from '@/lesson/mistakes';
-import { personAhead } from '@/lesson/opportunities';
+import { type CountedLesson, personAhead } from '@/lesson/opportunities';
 import {
+  countOpportunities,
   countsOnce,
+  type GuideAt,
   type LessonRow,
   lessonRows,
   type OpportunityRow,
@@ -30,7 +35,8 @@ import {
 } from '@/lesson/opportunityList';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
 import type { SetupPreview } from '@/lesson/view';
-import { type OwnSetup, type SavedSetup, sourceId, sourceShares } from '@/opportunity/saved';
+import { type LessonId, useLessonsLoading } from '@/resources/lesson';
+import { type SavedSetup, type SetupsIn, sourceId, sourceShares } from '@/opportunity/saved';
 import { bandRatings } from '@/lichess/explorer';
 import type { SetupRun } from '@/opportunity/useFinder';
 import { estimateSource, type ReplySource } from '@/opportunity/walk';
@@ -51,11 +57,21 @@ import { usePreviewPress } from './usePreviewPress';
 import { Icon } from '@/components/Icon';
 
 interface Props {
-  readonly lesson: Lesson;
-  /** The lesson as its file has it, whose lines Practice plays: the rows' marks are of them. */
-  readonly shipped: Lesson;
-  /** The opponent's rating band (`opponentBand`), which ranks the rows. */
-  readonly band: number | undefined;
+  /** The lessons whose opportunities it lists: those of the guides at the board's position (`useCountedLessons`). */
+  readonly lessons: readonly CountedLesson[];
+  /** The one the page names, or the openings before one is picked. */
+  readonly home: Lesson;
+  /** All the lessons `lessons` is chosen from, and choosing which of them. */
+  readonly filter: {
+    readonly lessons: readonly CountedLesson[];
+    readonly onChange: (filter: GuideFilter) => void;
+    /** Whether an opening is still being picked at the position: then the page's own guide is the only one listed. */
+    readonly picking: boolean;
+  };
+  /** The other guides' lessons at the position that haven't loaded: their opportunities join as they do. */
+  readonly loading: readonly LessonId[];
+  /** Whether the learner sees the list, which then loads those. */
+  readonly shown: boolean;
   /** The board's moves from the lesson's start: the rows are the mistakes still ahead, reached from there. */
   readonly line: readonly Uci[];
   /** The side's marks (`sideMarks`), which each row's own is worked out from. */
@@ -71,10 +87,9 @@ interface Props {
   /**
    * The learner picks a set-up with a guide (`OpportunityRow.press`), or the
    * set-ups further down its guide: its guide opens in the list's place, as a
-   * history entry of its own, with the game where it is. `from` says a saved
-   * or found one's, not the lesson's.
+   * history entry of its own, with the game where it is.
    */
-  readonly onGuide: (opportunity: PositionKey, from?: OwnSetup['from']) => void;
+  readonly onGuide: (guide: GuideAt) => void;
   /** The set-up the board previews, whose row shows as pointed at. */
   readonly previewed?: SetupPreview;
   /** The learner hovers, holds or focuses a row: the board previews its set-up. */
@@ -84,7 +99,7 @@ interface Props {
    * holding a row lifts: the preview ends. Moving between rows keeps one up.
    */
   readonly onPreviewEnd: () => void;
-  /** The set-ups the learner saved on this lesson, which follow the lesson's own. */
+  /** The set-ups the learner saved in any of `filter.lessons`: those in the lessons listed follow the lessons' own. */
   readonly saved: SavedProps;
   /** The set-up estimate run from a position of the board (`useSetupFinder`), whose rows follow the saved ones. */
   readonly finder: FinderProps;
@@ -96,14 +111,14 @@ interface Props {
 }
 
 /**
- * Opens a row's opportunity, `opportunity` (`OpportunityRow.key`), as a history
- * entry of its own (`opportunityHref`): the game plays `line` (`OpportunityRow.press`).
+ * Opens a row's opportunity, at `key` (`OpportunityRow.key`) in the lesson with the id `lesson`, as a
+ * history entry of its own (`opportunityHref`): the game plays `line` (`OpportunityRow.press`).
  */
-export type OpenOpportunity = (line: readonly Uci[], opportunity: PositionKey) => void;
+export type OpenOpportunity = (line: readonly Uci[], opportunity: Omit<GuideAt, 'from'>) => void;
 
 /** The learner's saved set-ups, and forgetting one. */
 export interface SavedProps {
-  readonly setups: readonly SavedSetup[];
+  readonly setups: readonly SetupsIn[];
   /** Forgets the saved set-up at `key` (`savedKey`). */
   readonly onUnsave: (key: PositionKey) => void;
 }
@@ -122,8 +137,8 @@ export interface FinderProps {
   readonly from: 'none' | 'here' | 'elsewhere';
   /** Where its replies come from (`FinderAsk.source`), named on its source chip. */
   readonly source: ReplySource;
-  /** Its set-ups as the device would save each (`estimatedSetup`), best first. */
-  readonly found: readonly SavedSetup[];
+  /** Its set-ups as the device would save each (`estimatedSetup`), best first, of the lesson the page names. */
+  readonly found: SetupsIn;
   /** Runs the finder from the position the board shows. */
   readonly onFind: () => void;
   /** Saves one of its set-ups, as the device keeps it (`estimatedSetup`): none before a lesson is picked, since each is saved under its lesson. */
@@ -131,16 +146,17 @@ export interface FinderProps {
 }
 
 /**
- * The lesson's opportunities (`lessonOpportunities`), one row each: first
- * its measured set-ups, best first, each its name over its entering move,
+ * The opportunities of `lessons` (`lessonRows`), one row each: first
+ * their measured set-ups, best first, each its name over its entering move,
  * or its entering move over the two moves before it, a press playing up to
- * that move for the learner to play it; then its marked mistakes no set-up
+ * that move for the learner to play it; then their marked mistakes no set-up
  * holds, best first, each its name over the mistake, or the mistake over the
  * two moves before it, a press playing Act I and handing the learner the
  * board at the cue. Each row shows three meters: Set up (how often the
  * learner's games get there), Trapped (how often the opponent then errs) and
  * Gain (what each time adds to the learner's winning chances); its rank
- * multiplies them, and the two parts rank apart. A row's progress mark, the
+ * multiplies them, and the two parts rank apart. A row of a guide other than the
+ * page's names it, and `GuideChoice` picks whose rows show. A row's progress mark, the
  * one its move's row has in the candidate list, leads its moves. Hovering,
  * holding or focusing a row previews its set-up on the board (`SetupPreview`);
  * pressing it opens it (`onOpen`), and Back returns to the game before. After them,
@@ -152,9 +168,11 @@ export interface FinderProps {
  * forgets or saves it.
  */
 export function OpportunityList({
-  lesson,
-  shipped,
-  band,
+  lessons,
+  home,
+  filter,
+  loading,
+  shown: inView,
   line,
   progress,
   players,
@@ -169,11 +187,13 @@ export function OpportunityList({
   finder,
   density,
 }: Props) {
-  // Worked out after the screen shows, and again after a change of lesson,
+  useLessonsLoading(inView ? loading : []);
+  // Worked out after the screen shows, and again after a change of lessons,
   // band, person, the board's position or progress, since a big lesson's walk takes a moment.
+  const guides = filter.lessons;
   const asked = useMemo(
-    () => ({ lesson, shipped, band, line, progress, unmet, person, players }),
-    [lesson, shipped, band, line, progress, unmet, person, players],
+    () => ({ lessons, guides, line, progress, unmet, person, players }),
+    [lessons, guides, line, progress, unmet, person, players],
   );
   const shown = useDeferredValue<typeof asked | undefined>(asked, undefined);
   const labelled = useLabelled();
@@ -190,19 +210,29 @@ export function OpportunityList({
     onPreviewEnd,
     onSave: finder.onSave,
     onUnsave: saved.onUnsave,
+    unnamed: home.id,
   };
   // Each row reads its line: once per list, not per preview.
   const ofLesson = useMemo(() => (shown ? lessonRows(shown) : NONE), [shown]);
   // Until the list is worked out, the board alone says whether the person's games count.
   const listed = shown ?? asked;
   const doubt = useMemo(
-    () => (shown?.unmet && personAhead(shown.lesson, shown.line) ? undefined : listed.unmet),
+    () =>
+      shown?.unmet && shown.lessons.some(({ lesson }) => personAhead(lesson, shown.line))
+        ? undefined
+        : listed.unmet,
     [shown, listed.unmet],
   );
   // Once per run's answer and change of the saved set-ups, not per render.
   const rows = useMemo(
-    () => opportunityRows(ofLesson, saved.setups, finder.found),
-    [ofLesson, saved.setups, finder.found],
+    () =>
+      opportunityRows(
+        ofLesson,
+        saved.setups,
+        finder.found,
+        lessons.map(({ shipped }) => shipped.id),
+      ),
+    [ofLesson, saved.setups, finder.found, lessons],
   );
   // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
   const list = (
@@ -211,7 +241,7 @@ export function OpportunityList({
         <Fragment key={markId(row.setup.at, row.setup.mistake ?? '')}>
           <Row row={row} actions={actions} />
           {row.nested.map((child) => (
-            <Row key={child.key} row={child} actions={actions} indented />
+            <Row key={child.key} row={child} actions={actions} parent={row} />
           ))}
           {row.further ? <FurtherRow row={row} actions={actions} /> : null}
         </Fragment>
@@ -228,6 +258,14 @@ export function OpportunityList({
         <View style={[STATIC.line, STATIC.headWrap]}>
           <ListHeading players={listed.players} person={doubt ? undefined : listed.person} />
           {doubt ? <DoubtMark tip={doubt} /> : null}
+          <GuideChoice
+            {...filter}
+            listed={lessons}
+            home={home}
+            saved={saved.setups}
+            line={line}
+            loading={loading.length > 0}
+          />
           {anyRow ? <ColumnHeads styles={styles} /> : null}
         </View>
         {compact ? (
@@ -255,7 +293,7 @@ export function OpportunityPlaceholder() {
   const { color } = useTheme().theme.semantic;
   return (
     <Stack style={[labelled, STATIC.fill]}>
-      <ListHeading />
+      <ListHeading style={STATIC.heading} />
       <Surface elevation="sunken" border="subtle" radius="md" style={STATIC.placeholder}>
         <Icon name="sparkles" size={20} color={color.textSecondary} />
         <Text role="body" tone="secondary" style={STATIC.placeholderText}>
@@ -267,13 +305,86 @@ export function OpportunityPlaceholder() {
 }
 
 /** The list's heading, its tip saying what the list holds. */
-function ListHeading({ players, person }: Partial<Pick<Props, 'players' | 'person'>>) {
+function ListHeading({
+  players,
+  person,
+  style,
+}: Partial<Pick<Props, 'players' | 'person'>> & { readonly style?: ViewStyle }) {
   return (
-    <HeadingTip tip={listTip(countedPlayers(players, person))} style={STATIC.heading}>
+    <HeadingTip tip={listTip(countedPlayers(players, person))} style={style}>
       <Eyebrow>Opportunities</Eyebrow>
     </HeadingTip>
   );
 }
+
+/**
+ * Which guides' opportunities the list shows: a button that opens those at the board, the one the
+ * page names first, with how many each has. The page's own, once chosen, stays the page's as the
+ * game goes on in another.
+ */
+function GuideChoice({
+  lessons,
+  onChange,
+  picking,
+  listed,
+  home,
+  saved,
+  line,
+  loading,
+}: Props['filter'] &
+  Pick<Props, 'home' | 'line'> & {
+    readonly listed: Props['lessons'];
+    readonly saved: SavedProps['setups'];
+    readonly loading: boolean;
+  }) {
+  const only = listed.length < lessons.length ? listed[0].shipped : undefined;
+  const alone = lessons.length === 1;
+  const aloneTip = picking ? PICKING_TIP : loading ? LOADING_TIP : ONE_GUIDE_TIP;
+  const options = () => [
+    { value: ALL, label: 'All guides', count: countOpportunities(lessons, saved, line) },
+    ...lessons.map((each) => ({
+      value: each.shipped.id,
+      label: each.shipped.title,
+      count: countOpportunities([each], saved, line),
+    })),
+  ];
+  return (
+    <CountMenu
+      label="Which guides’ traps to list"
+      noun="trap"
+      width={GUIDE_MENU_WIDTH}
+      options={options}
+      value={only?.id ?? ALL}
+      onChange={(value) =>
+        onChange(value === ALL ? 'all' : value === home.id ? 'home' : { id: value })
+      }
+    >
+      {({ ref, expanded, toggle }) => (
+        <IconButton
+          ref={ref}
+          icon={only ? 'funnel' : 'funnel-outline'}
+          iconSize={HEADING_INFO_SIZE}
+          label={`Guides: ${only?.title ?? 'all'}`}
+          tip={alone ? aloneTip : only ? `Showing only ${only.title}` : FILTER_TIP}
+          on={!!only}
+          expanded={expanded}
+          style={STATIC.filter}
+          onPress={alone ? undefined : toggle}
+        />
+      )}
+    </CountMenu>
+  );
+}
+
+/** Every guide, among those to choose from. */
+const ALL = 'all';
+/** What its longest row needs, a guide's title with three figures. */
+const GUIDE_MENU_WIDTH = 260;
+const FILTER_TIP = "Show one guide's alone";
+// Why there is one guide alone to list, so none to choose.
+const PICKING_TIP = 'Choose a guide once the moves settle on an opening';
+const LOADING_TIP = 'Loading the other guides that have this position';
+const ONE_GUIDE_TIP = 'Only one guide has this position';
 
 /** The saved set-ups' rows, one group per source under its own heading and source chip. */
 function SavedPart({
@@ -323,7 +434,7 @@ function FinderPart({
     ? undefined
     : run.retry
       ? STOPPED_SHORT
-      : found.length
+      : found.setups.length
         ? undefined
         : run.more
           ? 'No opportunity found nearby.'
@@ -426,7 +537,7 @@ const countedPlayers = (players: string | undefined, person: NamedPerson | undef
 
 /** What the list ranks, against `players` where counted; each meter's column says what it shows (`COLUMNS`). */
 const listTip = (players: string | undefined) =>
-  `The traps the guide sets for the opponent that the board can still reach${
+  `The traps the guides here set for the opponent that the board can still reach${
     players ? `, against ${players}` : ''
   }, best first by set up \u00d7 trapped \u00d7 gain. Multiply the three percents and divide by 1,000 for about the wins knowing each adds per 1,000 games (a draw counts half). Those not measured yet come last, by how often your games set them up. Tap one to open its lines, or to play up to it where it has none.`;
 
@@ -472,6 +583,8 @@ type RowActions = Pick<
   Pick<SavedProps, 'onUnsave'> &
   Pick<FinderProps, 'onSave'> & {
     readonly styles: Styles;
+    /** The id of the guide whose rows don't name it: the one the page does. */
+    readonly unnamed: string;
   };
 
 /**
@@ -499,17 +612,20 @@ function Row({
     onPreviewEnd,
     onSave,
     onUnsave,
+    unnamed,
   },
-  indented,
+  parent,
 }: {
   readonly row: OpportunityRow;
   readonly actions: RowActions;
-  /** A set-up further down the row above's tree, set in under it. */
-  readonly indented?: boolean;
+  /** The row whose tree has this one's set-up further down: it is set in under it. */
+  readonly parent?: OpportunityRow;
 }) {
   const { color } = useTheme().theme.semantic;
   const { key, move, name, leadIn, meters, mistake, left, doubt } = row;
-  const { mark, setup, outline, own, press } = row;
+  const { mark, setup, outline, own, press, guide } = row;
+  // What is above the row already names the one it is of.
+  const from = guide.id === (parent?.guide.id ?? unnamed) ? undefined : guide.title;
   const { mates } = setup;
   const bookmark =
     own &&
@@ -547,19 +663,22 @@ function Row({
           doubt && !countsOnce(mistake, outline) && DOUBT_TIPS[doubt],
           mates && 'punished with mate',
           mark && SPOKEN_MARKS[mark],
+          from && `in ${from}`,
         ]
           .filter(Boolean)
           .join(', ')}
         {...hinted}
         onPress={() =>
-          press.opens === 'guide' ? onGuide(setup.at, press.from) : onOpen(press.line, key)
+          press.opens === 'guide'
+            ? onGuide({ key: setup.at, lesson: press.lesson, from: press.from })
+            : onOpen(press.line, { key, lesson: guide.id })
         }
         {...previewPress}
         style={({ pressed }) => [
           styles.frame,
           styles.row,
           STATIC.press,
-          indented && styles.indented,
+          parent && styles.indented,
           (pointed || pressed) && { backgroundColor: color.tones.neutral.subtle },
         ]}
       >
@@ -585,6 +704,11 @@ function Row({
             </View>
             <Meters {...meters} meter={styles.meter} />
           </View>
+          {from ? (
+            <Text role="caption" tone="secondary" aria-hidden>
+              {from}
+            </Text>
+          ) : null}
           <View style={STATIC.moves} aria-hidden>
             {/* Here, not beside the name, which has the least room to spare. */}
             {mark ? <MarkSlot mark={mark} /> : null}
@@ -627,7 +751,7 @@ function FurtherRow({
         accessibilityRole="button"
         accessibilityLabel={words}
         {...hinted}
-        onPress={() => onGuide(row.key)}
+        onPress={() => onGuide({ key: row.key, lesson: row.guide.id })}
         style={({ pressed, hovered }) => [
           styles.frame,
           styles.row,
@@ -667,6 +791,8 @@ function Bookmark({ action: { icon, tip, onPress } }: { readonly action: IconAct
 const STATIC = StyleSheet.create({
   // As wide as its words, so its tip opens over them alone.
   heading: { alignSelf: 'flex-start' },
+  // No taller than the heading's line under a mouse.
+  filter: { width: 28, height: 28, minWidth: touchTarget, minHeight: touchTarget },
   // The column heads take a line of their own where the panel is too narrow for both.
   headWrap: { flexWrap: 'wrap' },
   finderHead: { paddingTop: 10, paddingBottom: 2 },

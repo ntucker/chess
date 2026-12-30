@@ -333,6 +333,12 @@ function firstPositions(lesson: Lesson): ReadonlySet<PositionKey> {
 const hostsFirst = <L extends { readonly branchOf?: unknown }>(lessons: readonly L[]) =>
   [...lessons].sort((a, b) => Number(!!a.branchOf) - Number(!!b.branchOf));
 
+/** Those of the lessons `ids` in the index, in the order a game goes on in them (`hostsFirst`). */
+export const inGuideOrder = (index: LessonIndex, ids: ReadonlySet<string>): readonly string[] =>
+  hostsFirst(Object.entries(index).map(([id, { branchOf }]) => ({ id, branchOf })))
+    .map(({ id }) => id)
+    .filter((id) => ids.has(id));
+
 /** The position after each legal move at `key`. */
 export function nextPositions(key: PositionKey): PositionKey[] {
   const pos = readPositionKey(key)!;
@@ -604,7 +610,7 @@ export interface GuidePath<Id extends string = string> {
   readonly side: Color;
   /** After each number of moves, from none. */
   readonly steps: readonly PathStep<Id>[];
-  /** The lesson of `namedPath`, whose opportunities the page lists at every step, also those before it is named. */
+  /** The lesson of `namedPath`, which the page names at every step, also those before it is named. */
   readonly named?: Id;
 }
 
@@ -661,8 +667,10 @@ export function knownPath<Id extends string>(
   const steps: PathStep<Id>[] = [];
   for (const { key } of path.steps) steps.push(nextStep(index, side, steps, key, lessons));
   if (named === undefined) return { side, steps };
-  const from = path.steps.findIndex((step) => step.named !== undefined);
-  return namedPath({ side, steps }, named, from === -1 ? steps.length : from);
+  const isNamed = (step: PathStep<Id>) => step.named !== undefined;
+  const from = path.steps.findIndex(isNamed);
+  const to = path.steps.findLastIndex(isNamed) + 1;
+  return namedPath({ side, steps }, named, from === -1 ? to : from, to);
 }
 
 /** What guides a game of `side`, which got through `steps`, is in at `key`, its next position, as far as the index and `lessons` tell. */
@@ -765,21 +773,22 @@ const guideTable = <Id extends string>(index: LessonIndex<Id>, side: Color): Gui
 const tables = new WeakMap<LessonIndex, Map<string, GuideTable<string>>>();
 
 /**
- * `path` with the page naming `id` from its ply `from` on, wherever the game goes
+ * `path` with the page naming `id` from its ply `from` until `to`, or wherever the game goes
  * from there, except where an opening is picked: the lesson of an opportunity
  * opened from its list, or the one a review judges a game by. The same object
- * for the same path, lesson and ply.
+ * for the same path, lesson and plies.
  */
 export const namedPath = <Id extends string>(
   path: GuidePath<Id>,
   id: Id,
   from = 0,
+  to = path.steps.length,
 ): GuidePath<Id> =>
-  cached(namedPaths, path, `${id} ${from}`, () => ({
+  cached(namedPaths, path, `${id} ${from} ${to}`, () => ({
     ...path,
     named: id,
     steps: path.steps.map((step, ply) => {
-      if (step.picking || ply < from) return step;
+      if (step.picking || ply < from || ply >= to) return step;
       const guides = step.guides.includes(id as Id) ? step.guides : [...step.guides, id];
       return { ...step, guides, named: id };
     }),
@@ -791,6 +800,36 @@ export function plyOf<Id extends string>({ steps }: GuidePath<Id>, id: Id): numb
   const ply = steps.findIndex(({ opening }) => opening === id);
   return ply === -1 ? undefined : ply;
 }
+
+/**
+ * The plies, `from` until `to`, of the positions in a row that the guide of lesson `id` has,
+ * though the game of `path` is in another there: those the board is at after `ply` moves, else the
+ * next ones ahead. Undefined where the game has left the guide for good by then, or never got to
+ * it. Example: 1.d4 Nf6 is a position of the Blackmar-Diemer too, until the London's 2.Bf4.
+ */
+export function guideStretch<Id extends string>(
+  { steps }: GuidePath<Id>,
+  id: Id,
+  ply: number,
+): { readonly from: number; readonly to: number } | undefined {
+  let from: number | undefined;
+  let goesOn = false;
+  for (const [n, { guides, ends }] of steps.entries()) {
+    // A position the table doesn't list has every guide the game came through, also those it has
+    // left, or whose line ended where another's went on.
+    goesOn = guides.includes(id) && (!!ends || goesOn);
+    if (goesOn || ends?.includes(id)) from ??= n;
+    else {
+      if (from !== undefined && n > ply) return { from, to: n };
+      from = undefined;
+    }
+  }
+  return from === undefined ? undefined : { from, to: steps.length };
+}
+
+/** Whether lesson `id` is among the guides of a position of the game of `path`, though the game may be in another there. */
+export const hasGuide = ({ steps }: GuidePath, id: string) =>
+  steps.some(({ guides }) => guides.includes(id));
 
 /** Whether `path` goes through lesson `id`: the game is in it at one of its positions. */
 export const goesThrough = <Id extends string>(path: GuidePath<Id>, id: Id) =>
@@ -821,7 +860,7 @@ export function pickedFrom({ steps }: GuidePath, ply: number): number | undefine
 }
 
 /**
- * The lesson whose opportunities and set-ups the page lists after `ply` moves of
+ * The lesson the page names, whose opened guide it shows, after `ply` moves of
  * `path`: the one named, whose opened guide stays wherever the game is stepped
  * to, else `openingFrom`.
  */
@@ -927,9 +966,10 @@ export const lessonsFrom = <Id extends string>(
     ),
   );
 
-/** Whether `path` goes through lesson `id`, or its last position is on a line that picks it. */
+/** Whether `path` gets to a position lesson `id`'s guide has, or its last position is on a line that picks it. */
 export const leadsTo = <Id extends string>(index: LessonIndex<Id>, path: GuidePath<Id>, id: Id) =>
   goesThrough(path, id) ||
+  hasGuide(path, id) ||
   index[id].lines.some(({ moves }) => lineKeys(moves).includes(path.steps.at(-1)!.key));
 
 /** A move listed before a lesson is picked, naming the lessons it leads to. */

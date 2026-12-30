@@ -27,7 +27,8 @@ import {
   outlineOf,
   walkedLines,
 } from '@/lesson/opportunityGuide';
-import type { GuidePath } from '@/lesson/openings';
+import { type GuidePath, inGuideOrder } from '@/lesson/openings';
+import type { CountedLesson } from '@/lesson/opportunities';
 import { guideMove, lineKeys } from '@/lesson/select';
 import type { SharedGuide } from '@/lesson/shared';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
@@ -216,9 +217,12 @@ const roundedLines = (lines: GuideLines): GuideLines =>
 export const withSaved = (saved: SavedSetups, lesson: string, setup: SavedSetup): SavedSetups =>
   withLesson(saved, lesson, (setups) => [...without(setups, savedKey(setup)), setup]);
 
-/** `saved` without the lesson `lesson`'s set-up at `key`: the inverse of `withSaved`. */
-export const withoutSaved = (saved: SavedSetups, lesson: string, key: PositionKey): SavedSetups =>
-  withLesson(saved, lesson, (setups) => without(setups, key));
+/** `saved` without the set-up at `key`, in whichever lessons have it: the inverse of `withSaved`. */
+export const withoutSaved = (saved: SavedSetups, key: PositionKey): SavedSetups =>
+  Object.keys(saved).reduce(
+    (left, lesson) => withLesson(left, lesson, (setups) => without(setups, key)),
+    saved,
+  );
 
 /**
  * `saved` with `measured` in place of the lesson `lesson`'s set-up of the
@@ -529,26 +533,46 @@ interface SavedGroup {
   readonly setups: readonly SavedSetup[];
 }
 
-/** A set-up of the learner's own: one they saved, or one the set-up estimate found. */
+/** A lesson by its id and the name its rows show. */
+export type LessonName = Pick<Lesson, 'id' | 'title'>;
+
+/** Set-ups of the learner's own in one lesson: those they saved under it, or found on it. */
+export interface SetupsIn {
+  readonly lesson: LessonName;
+  readonly setups: readonly SavedSetup[];
+}
+
+/** The set-ups `savedIn` says the learner saved in each of `lessons`, in their order. */
+export const savedAmong = (
+  lessons: readonly CountedLesson[],
+  savedIn: (id: string) => readonly SavedSetup[],
+): readonly SetupsIn[] =>
+  lessons.map(({ shipped }) => ({ lesson: shipped, setups: savedIn(shipped.id) }));
+
+/** A set-up of the learner's own: one they saved, or one the set-up estimate found, and the lesson it is of. */
 export interface OwnSetup {
   readonly from: 'saved' | 'found';
+  readonly lesson: LessonName;
   readonly setup: SavedSetup;
 }
 
 /**
  * The learner's own set-ups, each once, by its position (`savedKey`): the
- * `saved`, then the `found` they haven't saved.
+ * `saved`, the first lesson's where several have one, then the `found` they haven't saved.
  */
 export function ownSetups(
-  saved: readonly SavedSetup[],
-  found: readonly SavedSetup[],
+  saved: readonly SetupsIn[],
+  found?: SetupsIn,
 ): ReadonlyMap<PositionKey, OwnSetup> {
   const own = new Map<PositionKey, OwnSetup>();
-  for (const setup of saved) own.set(savedKey(setup), { from: 'saved', setup });
-  for (const setup of found) {
-    const key = savedKey(setup);
-    if (!own.has(key)) own.set(key, { from: 'found', setup });
-  }
+  const add = (from: OwnSetup['from'], { lesson, setups }: SetupsIn) => {
+    for (const setup of setups) {
+      const key = savedKey(setup);
+      if (!own.has(key)) own.set(key, { from, lesson, setup });
+    }
+  };
+  for (const each of saved) add('saved', each);
+  if (found) add('found', found);
   return own;
 }
 
@@ -624,29 +648,37 @@ const savedPlaces = (saved: readonly SavedSetup[]): SavedPlaces =>
 const placesFound = new WeakMap<readonly SavedSetup[], Map<string, SavedPlaces>>();
 
 /**
- * `path` through the lessons `places` lists too, where the marks written into them go on past
- * their shipped guides. Example: a set-up saved in the Boden-Kieseritzky after 1.e4 e5 2.Nf3 Nf6
- * 3.Bc4 Nc6 4.Ng5 puts it beside the Italian there. The opening named stays.
+ * The path of `guides`, with each lesson, loaded or not, at the positions its set-ups `savedIn` it
+ * reach past its shipped guide too, among that position's guides in the index's order. Example: a set-up saved in the Boden-Kieseritzky after 1.e4 e5 2.Nf3 Nf6 3.Bc4 Nc6 4.Ng5 puts it
+ * beside the Italian there, whatever order the moves came in. The opening named stays.
  */
-function throughSaved(path: GuidePath, places: ReadonlyMap<string, SavedPlaces>): GuidePath {
-  if (!places.size) return path;
+export function throughSaved(
+  { path, index, lessons }: Pick<GameGuides, 'path' | 'index' | 'lessons'>,
+  savedIn: (id: string) => readonly SavedSetup[],
+): GuidePath {
+  const ids = index
+    ? Object.keys(index).filter((id) => index[id].side === path.side)
+    : Object.keys(lessons);
+  const places = ids.flatMap((id) => {
+    const saved = savedIn(id);
+    return saved.length ? [{ id, ...savedPlaces(saved) }] : [];
+  });
+  if (!places.length) return path;
   const steps = path.steps.map((step) => {
     if (step.picking) return step;
     const joining = (part: 'moves' | 'ends', listed: readonly string[]) =>
-      [...places].flatMap(([id, at]) =>
-        at[part].has(step.key) && !listed.includes(id) ? [id] : [],
-      );
+      places.flatMap((at) => (at[part].has(step.key) && !listed.includes(at.id) ? [at.id] : []));
     const guides = joining('moves', step.guides);
     const ends = joining('ends', step.ends ?? []);
-    return guides.length || ends.length
-      ? {
-          ...step,
-          guides: [...step.guides, ...guides],
-          ends: [...(step.ends ?? []), ...ends],
-        }
-      : step;
+    if (!guides.length && !ends.length) return step;
+    const all = [...step.guides, ...guides];
+    return {
+      ...step,
+      guides: guides.length && index ? inGuideOrder(index, new Set(all)) : all,
+      ends: [...(step.ends ?? []), ...ends],
+    };
   });
-  return { ...path, steps };
+  return steps.some((step, n) => step !== path.steps[n]) ? { ...path, steps } : path;
 }
 
 /** Each guide with the learner's saved set-ups marked in it (`playedGuides`). */
@@ -675,7 +707,6 @@ export const playedGuides = (
 ): GameGuides => {
   const lessons: Record<string, Lesson | undefined> = { ...guides.lessons };
   const shared: Record<string, SharedGuide> = { ...guides.shared };
-  const places = new Map<string, SavedPlaces>();
   for (const id of new Set([...Object.keys(lessons), ...Object.keys(shared)])) {
     const saved = savedIn(id);
     if (!saved.length) continue;
@@ -683,12 +714,11 @@ export const playedGuides = (
     const own = withOwn(guide, saved);
     if (isLesson(own)) lessons[id] = own;
     else shared[id] = own;
-    if (own.positions !== guide.positions) places.set(id, savedPlaces(saved));
   }
   return {
     ...guides,
     lessons,
     shared: guides.shared && shared,
-    path: throughSaved(guides.path, places),
+    path: throughSaved(guides, savedIn),
   };
 };

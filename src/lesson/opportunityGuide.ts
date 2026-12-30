@@ -38,6 +38,7 @@ import {
   type Uci,
 } from './lesson';
 import {
+  type CountedLesson,
   endsInMate,
   lessonOpportunities,
   opportunityRoutes,
@@ -185,19 +186,23 @@ export const guideName = ({ name, entering }: Pick<GuideOutline, 'name' | 'enter
   name ?? shownMove(entering.san, entering.ply);
 
 /**
- * The guide a cue's card opens: that of the set-up where the cue's mistake
- * is played (`before`, the position the learner's entering move led to),
- * where the lesson guides it, unless the `opened` guide's tree already holds
- * that set-up, as its own or one further down (`nested`).
+ * The guide a cue's card opens, and the id of its lesson: that of the set-up
+ * where the cue's mistake is played (`before`, the position the learner's
+ * entering move led to), of the first of `lessons` that guides it, unless the
+ * `opened` guide's tree already holds that set-up, as its own or one further
+ * down (`nested`).
  */
 export function cueGuide(
-  lesson: Lesson,
+  lessons: readonly Pick<CountedLesson, 'lesson' | 'band'>[],
   before: PositionKey,
-  band: number | undefined,
   opened: OpportunityGuide | undefined,
-): OpportunityGuide | undefined {
-  const held = opened && (opened.key === before || opened.nested.includes(before));
-  return held ? undefined : opportunityGuide(lesson, before, band);
+): { readonly guide: OpportunityGuide; readonly lesson: string } | undefined {
+  if (opened && (opened.key === before || opened.nested.includes(before))) return undefined;
+  for (const { lesson, band } of lessons) {
+    const guide = opportunityGuide(lesson, before, band);
+    if (guide) return { guide, lesson: lesson.id };
+  }
+  return undefined;
 }
 
 /**
@@ -742,14 +747,7 @@ export function guidePlace(
 }
 
 /** Where the candidate list's steps come from, besides an opened guide (`opportunitySteps`). */
-export interface StepSources {
-  /**
-   * The lesson whose set-ups and marked mistakes are its own opportunities, as
-   * the person played against plays it if there is one (`personLesson`).
-   */
-  readonly lesson: Lesson;
-  /** The opponent's band in its counts, which its set-ups' trees are read in. */
-  readonly band: number | undefined;
+export interface StepSources extends Pick<CountedLesson, 'lesson' | 'band'> {
   /** The learner's saved set-ups' guides, then the set-up estimate's (`savedGuide`). */
   readonly guides: readonly OpportunityGuide[];
 }

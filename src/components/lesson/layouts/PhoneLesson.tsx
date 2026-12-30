@@ -49,10 +49,10 @@ export function PhoneLesson({
   // The lesson whose list has shown: it stays, so swiping back to it is instant,
   // and another lesson's waits until its page shows.
   const [listedFor, setListedFor] = useState<Lesson>();
-  if (page === 'opportunities' && opportunities && listedFor !== opportunities.lesson) {
-    setListedFor(opportunities.lesson);
+  if (page === 'opportunities' && opportunities && listedFor !== opportunities.home) {
+    setListedFor(opportunities.home);
   }
-  const listed = !!opportunities && listedFor === opportunities.lesson;
+  const listed = !!opportunities && listedFor === opportunities.home;
   // The pane beside the moves: the idea, else past the guide the headline's why.
   const ideaPane = idea ? (
     <IdeaCard {...idea} density="compact" />
@@ -92,6 +92,7 @@ export function PhoneLesson({
                 <FadingScroll key={opportunities.opened?.guide.key} style={styles.list}>
                   <OpportunityPanel
                     {...opportunities}
+                    shown={page === 'opportunities'}
                     // A row that plays its line opens back on the lesson's page, where the cue's moves and idea show; a guide opens on this one.
                     onOpen={(line, key) => {
                       opportunities.onOpen(line, key);

@@ -22,10 +22,10 @@ import {
 import { countedReplies, inCleanRun, walkClean } from './cleanRun';
 import { type GuideSource, isLesson } from './guides';
 import { type BoardEnds, walkTraps, type WalkTraps } from './guideWalk';
-import type { Lesson, LessonMove, PositionKey, Uci } from './lesson';
+import type { Lesson, PositionKey, Uci } from './lesson';
 import { type LessonIndex, linesThrough, sideLessons } from './openings';
 import { freshReply, type ReplyChoice } from './opponent';
-import type { LessonOpportunities } from './opportunities';
+import type { MistakeOpportunity, SetupOpportunity } from './opportunities';
 import { guideRows, type OpportunityGuide } from './opportunityGuide';
 import type { ModeState } from './practice';
 import { type Candidate, entryWithMoves, guideMovesOf } from './select';
@@ -66,19 +66,36 @@ export function rowMarks(
   progress: MarkedPositions,
   { key, guides, learnerToMove, candidates }: Pick<LessonView, ListedView>,
 ): ReadonlyMap<Uci, Mark> {
-  const { seen, passed } = markSets(progress, side);
-  return marksBy({ candidates }, ({ move: { uci }, next }) => {
-    const listing = guideMovesOf(guides, key, uci);
-    // A row that is no guide's, as one only a person played against plays, has the marks of where
-    // it leads.
-    const playing = listing.length
-      ? listing.flatMap(({ guide, move }) => (inCleanRun(move, learnerToMove) ? [guide] : []))
-      : guides.filter(isLesson);
-    const ends = playing.map((guide) => endsPast(guide, passed, { key, uci, next }));
-    return ends.includes('passed') && (!listing.length || !ends.includes('open'))
-      ? 'passed'
-      : seenMark(seen, next);
-  });
+  const sets = markSets(progress, side);
+  return marksBy({ candidates }, ({ move: { uci }, next }) =>
+    moveMark(guides, sets, { key, uci, next }, learnerToMove),
+  );
+}
+
+/** A move played at `key`, to `next`. */
+interface PlayedAt {
+  readonly key: PositionKey;
+  readonly uci: Uci;
+  readonly next: PositionKey;
+}
+
+/** A move's mark among `guides`, the learner's or the other side's: `rowMarks`' rule. */
+function moveMark(
+  guides: readonly GuideSource[],
+  { seen, passed }: MarkSets,
+  played: PlayedAt,
+  learner: boolean,
+): Mark | undefined {
+  const listing = guideMovesOf(guides, played.key, played.uci);
+  // A row that is no guide's, as one only a person played against plays, has the marks of where
+  // it leads.
+  const playing = listing.length
+    ? listing.flatMap(({ guide, move }) => (inCleanRun(move, learner) ? [guide] : []))
+    : guides.filter(isLesson);
+  const ends = playing.map((guide) => endsPast(guide, passed, played));
+  return ends.includes('passed') && (!listing.length || !ends.includes('open'))
+    ? 'passed'
+    : seenMark(seen, played.next);
 }
 
 /** What the marks of a position's rows are read from. */
@@ -88,7 +105,7 @@ type ListedView = 'key' | 'guides' | 'candidates' | 'learnerToMove';
 function endsPast(
   guide: GuideSource,
   passed: ReadonlySet<string>,
-  { key, uci, next }: { readonly key: PositionKey; readonly uci: Uci; readonly next: PositionKey },
+  { key, uci, next }: PlayedAt,
 ): Ends {
   if (isLesson(guide)) return cleanEnds(guide, passed, next);
   return endsOf(guide.lineEnds[key]?.[uci] ?? [], passed);
@@ -99,36 +116,20 @@ const endsOf = (hashes: readonly string[], passed: ReadonlySet<string>): Ends =>
   !hashes.length ? 'none' : hashes.every((hash) => passed.has(hash)) ? 'passed' : 'open';
 
 /**
- * Each opportunity's mark (src/lesson/opportunities.ts), in the list's
- * order: its move's row's mark at its position (`rowMarks`), so the list
- * and the rows agree. A set-up's move is the learner's entering move; a
- * mistake's, the other side's. Example: 6.Bg5 is passed once clean runs have
+ * An opportunity's mark (src/lesson/opportunities.ts) among the `lessons` at the position: its move's row's
+ * at its position (`rowMarks`), so the list and the rows agree. A set-up's move is the learner's
+ * entering move; a mistake's, the other side's. Example: 6.Bg5 is passed once clean runs have
  * passed every line end below it.
  */
-export function opportunityMarks(
-  lesson: Lesson,
-  progress: MarkedPositions,
-  { setups, mistakes }: LessonOpportunities,
-): { readonly setups: (Mark | undefined)[]; readonly mistakes: (Mark | undefined)[] } {
-  const sets = markSets(progress, lesson.side);
+export function opportunityMarks(lessons: readonly Lesson[], progress: MarkedPositions) {
+  const sets = markSets(progress, lessons[0].side);
   return {
-    setups: setups.map(({ entering, key }) => moveMark(lesson, sets, entering, key, true)),
-    mistakes: mistakes.map(({ move, next }) => moveMark(lesson, sets, move, next, false)),
+    ofSetup: ({ before, entering: { uci }, key }: SetupOpportunity) =>
+      moveMark(lessons, sets, { key: before, uci, next: key }, true),
+    ofMistake: ({ key, move: { uci }, next }: MistakeOpportunity) =>
+      moveMark(lessons, sets, { key, uci, next }, false),
   };
 }
-
-/**
- * A move's mark, to `next`: a clean run's move is passed once every line end
- * below it is, any move seen once shown.
- */
-const moveMark = (
-  lesson: Lesson,
-  sets: MarkSets,
-  move: LessonMove,
-  next: PositionKey,
-  learner: boolean,
-): Mark | undefined =>
-  inCleanRun(move, learner) ? reachedMark(lesson, sets, next) : seenMark(sets.seen, next);
 
 /**
  * The mark of a clean run's move to `next`: passed once clean runs pass every

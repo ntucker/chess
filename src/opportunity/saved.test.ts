@@ -3,11 +3,12 @@ import { NED } from '@/profile/profile.fixture';
 
 import { checkLesson } from '@/lesson/check';
 import { thousandths } from '@/lesson/finds';
-import { endedAt, gameGuides, goesOnIn, guideAlone, guidesAt } from '@/lesson/guides';
+import { endedAt, gameGuides, goesOnIn, guideAlone, guidesAt, lessonsAt } from '@/lesson/guides';
 import { personCount } from '@/lesson/share';
 import { keyAfter, readShippedLesson, readShippedShared, uciLine } from '@/lesson/lesson.fixture';
 import { mistakeLine } from '@/lesson/mistakes';
 import { lessonOpportunities } from '@/lesson/opportunities';
+import { opportunityRows } from '@/lesson/opportunityList';
 import { guidePath } from '@/lesson/openings';
 import { guidePlace, guideRows } from '@/lesson/opportunityGuide';
 import { entryWithMoves, lineKeys } from '@/lesson/select';
@@ -237,8 +238,13 @@ describe('withSaved, withoutSaved and withMeasured', () => {
     const once = withSaved({}, 'stafford', OFF_GUIDE);
     const again = withSaved(once, 'stafford', COUNTED);
     expect(again).toEqual({ stafford: [COUNTED] });
-    expect(withoutSaved(again, 'stafford', savedKey(OFF_GUIDE))).toEqual({});
-    expect(withoutSaved(again, 'slav', savedKey(OFF_GUIDE))).toEqual(again);
+    expect(withoutSaved(again, savedKey(OFF_GUIDE))).toEqual({});
+    expect(withoutSaved(again, 'elsewhere')).toEqual(again);
+  });
+
+  it('forgets a set-up in each lesson that has it', () => {
+    const both = withSaved(withSaved({}, 'stafford', OFF_GUIDE), 'slav', COUNTED);
+    expect(withoutSaved(both, savedKey(OFF_GUIDE))).toEqual({});
   });
 
   it('puts a measure only in place of the same set-up from the same source that needs one', () => {
@@ -442,10 +448,22 @@ describe('estimatedSetup and withMeasure', () => {
 describe('ownSetups', () => {
   it('has a set-up both saved and found once, as saved', () => {
     const other: SavedSetup = { ...OFF_GUIDE, line: OFF_GUIDE.line.slice(0, 4) };
-    expect([...ownSetups([COUNTED], [OFF_GUIDE, other]).values()]).toEqual([
-      { from: 'saved', setup: COUNTED },
-      { from: 'found', setup: other },
+    const lesson = { id: 'stafford', title: 'Stafford Gambit' };
+    const own = ownSetups([{ lesson, setups: [COUNTED] }], { lesson, setups: [OFF_GUIDE, other] });
+    expect([...own.values()]).toEqual([
+      { from: 'saved', lesson, setup: COUNTED },
+      { from: 'found', lesson, setup: other },
     ]);
+  });
+
+  it('has a set-up saved in several lessons once, as the first has it', () => {
+    const [first, second] = ['italian', 'evans-gambit'].map((id) => ({ id, title: id }));
+    const own = ownSetups([
+      { lesson: first, setups: [] },
+      { lesson: second, setups: [COUNTED] },
+      { lesson: first, setups: [OFF_GUIDE] },
+    ]);
+    expect([...own.values()]).toEqual([{ from: 'saved', lesson: second, setup: COUNTED }]);
   });
 });
 
@@ -503,6 +521,63 @@ describe('playedGuides', () => {
     const played = playedGuides(guides, (id) => (id === ids[0] ? [saved] : []));
     return { played, ended: endedAt(played, line, line.length) };
   };
+
+  it("has the guides that saves bring in the index's order, whichever loaded first", () => {
+    const line = uciLine('d4', 'Nf6', 'Bf4');
+    const saved = {
+      ...OFF_GUIDE,
+      line: uciLine('d4', 'Nf6', 'Bf4', 'd5', 'a3'),
+      lines: [{ uci: 'a7a6', share: 0.05, cost: 0.3, answer: 'a3a4' }],
+    };
+    const ids = ['queens-gambit', 'blackmar-diemer'];
+    const setups = [saved];
+    const path = guidePath(LESSON_INDEX, 'white', line);
+    const guidesOf = (loaded: readonly string[]) => {
+      const guides = gameGuides(LESSON_INDEX, path, loaded.map(readShippedLesson));
+      const played = playedGuides(guides, (id) => (ids.includes(id) ? setups : []));
+      return played.path.steps[line.length].guides;
+    };
+    expect(guidesOf(ids).slice(-2)).toEqual(ids);
+    expect(guidesOf([...ids].reverse())).toEqual(guidesOf(ids));
+    // A move before, where the Blackmar-Diemer's own guide is.
+    const before = playedGuides(gameGuides(LESSON_INDEX, path), (id) =>
+      ids.includes(id) ? setups : [],
+    );
+    expect(before.path.steps[2].guides.filter((id) => ids.includes(id))).toEqual(ids);
+  });
+
+  it('has a set-up saved in two guides as the first in the index has it, by whichever order of moves', () => {
+    const save = (trapped: number, ...sans: string[]): SavedSetup => ({
+      ...OFF_GUIDE,
+      line: uciLine(...sans, 'a3'),
+      lines: [{ uci: 'h7h6', share: trapped, cost: 0.3, answer: 'a3a4' }],
+      trapped,
+    });
+    const saves: Record<string, readonly SavedSetup[]> = {
+      'vienna-gambit': [save(0.2, 'e4', 'e5', 'Nc3', 'Nc6', 'Nf3', 'Nf6', 'Bc4', 'a6')],
+      'bc4-system': [save(0.6, 'e4', 'e5', 'Bc4', 'Nf6', 'Nf3', 'a6', 'Nc3', 'Nc6')],
+    };
+    const [italian, ...others] = ['italian', ...Object.keys(saves)].map(readShippedLesson);
+    for (const [second, third] of [
+      ['Nf6', 'Nc6'],
+      ['Nc6', 'Nf6'],
+    ]) {
+      const line = uciLine('e4', 'e5', 'Nf3', second, 'Bc4', third, 'Nc3', 'a6');
+      const path = guidePath(LESSON_INDEX, 'white', line);
+      const shipped = gameGuides(LESSON_INDEX, path, [italian, ...others]);
+      const both = { shipped, played: playedGuides(shipped, (id) => saves[id] ?? []) };
+      const lessons = lessonsAt(both, line.length, italian);
+      const { saved } = opportunityRows(
+        [],
+        lessons.map((lesson) => ({ lesson, setups: saves[lesson.id] ?? [] })),
+        { lesson: italian, setups: [] },
+        lessons.map(({ id }) => id),
+      );
+      expect(saved.flatMap(({ rows }) => rows)).toMatchObject([
+        { guide: { id: 'bc4-system' }, own: { setup: { trapped: 0.6 } } },
+      ]);
+    }
+  });
 
   it('goes through a guide past its lines where a set-up saved in it goes on', () => {
     // The Boden-Kieseritzky ends with 3...Nc6, where the Italian goes on.

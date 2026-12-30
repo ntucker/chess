@@ -10,7 +10,8 @@ import type { Lesson, Uci } from '@/lesson/lesson';
 import { lineKeys } from '@/lesson/select';
 import type { SetupPreview } from '@/lesson/view';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
-import { lessonOpportunities } from '@/lesson/opportunities';
+import { allOpportunities, lessonOpportunities } from '@/lesson/opportunities';
+import { lessonRows, type OpportunityRow } from '@/lesson/opportunityList';
 import { guidePlace, opportunityGuide } from '@/lesson/opportunityGuide';
 import { BC5, START, withoutStoredLines } from '@/lesson/opportunityGuide.fixture';
 import { rowFamily } from '@/opportunity/families';
@@ -34,6 +35,13 @@ import { pointer, press } from './pointing.fixture';
 
 // Its font needs Expo's asset registry too.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
+/** The lessons the list asks for. */
+let mockAsked: readonly string[] = [];
+jest.mock('@/resources/lesson', () => ({
+  useLessonsLoading: (ids: readonly string[]) => {
+    mockAsked = ids;
+  },
+}));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const SHIPPED = readShippedLesson('stafford');
@@ -54,7 +62,7 @@ type OpenedGuide = Extract<OpenedOpportunity, { shown: 'all' }>;
 /** A set-up estimate run from the board's position and done, with nothing found. */
 const DONE: FinderProps = {
   run: { running: false },
-  found: [],
+  found: { lesson: STAFFORD, setups: [] },
   from: 'here',
   source: { from: 'maia', rating: 1500 },
   onFind: () => {},
@@ -107,7 +115,10 @@ const SETUP: Setup = {
 const foundHere = (...setups: Setup[]): FinderProps => ({
   ...DONE,
   run: { running: false },
-  found: setups.map((setup) => estimatedSetup(RUN_LINE, setup, DONE.source)),
+  found: {
+    lesson: STAFFORD,
+    setups: setups.map((setup) => estimatedSetup(RUN_LINE, setup, DONE.source)),
+  },
 });
 
 /** The list with one set-up from elsewhere, `SETUP` with its gain at `gain`, as its last row. */
@@ -137,7 +148,18 @@ const FIND_TIP = 'Find set-ups from this position';
 const UNSAVE_TIP = 'Remove from saved';
 /** A found row's bookmark, saving the set-up. */
 const SAVE_TIP = 'Save';
-const CONTROLS = [FIND_TIP, UNSAVE_TIP, SAVE_TIP];
+const CONTROLS = [FIND_TIP, UNSAVE_TIP, SAVE_TIP, 'Guides: all'];
+
+/** A list of `lesson`'s opportunities, the one the page names, then those of the guides `beside` it. */
+const listing = (lesson: Lesson, ...beside: Lesson[]) => {
+  const lessons = [lesson, ...beside].map((each) => ({ shipped: each, lesson: each, band: BAND }));
+  return { lessons, home: lesson, filter: { lessons, onChange: () => {}, picking: false } };
+};
+/** `setups` saved in `lesson`. */
+const savedIn = (lesson: Lesson, ...setups: SavedSetup[]): SavedProps => ({
+  ...NONE_SAVED,
+  setups: [{ lesson, setups }],
+});
 
 /** Mounts the Stafford lesson's list with `props` in the page; `update` renders it with others. */
 function mount(props: Partial<Props>) {
@@ -151,9 +173,9 @@ function mount(props: Partial<Props>) {
         <SilkProvider theme={themes.dark}>
           <SettingsProvider>
             <OpportunityPanel
-              lesson={STAFFORD}
-              shipped={STAFFORD}
-              band={BAND}
+              {...listing(STAFFORD)}
+              loading={[]}
+              shown
               line={BOARD}
               progress={UNTOUCHED}
               players="Lichess players rated 1400–1599"
@@ -241,12 +263,12 @@ describe('OpportunityList', () => {
       expect(focusable.some((tip) => tip.startsWith(column))).toBe(true);
     // A lesson that marks no mistake, with nothing saved or found: no rows, so no columns.
     const antiLondon = readShippedLesson('anti-london');
-    const empty = text({ lesson: antiLondon });
+    const empty = text({ ...listing(antiLondon) });
     for (const column of columns) expect(empty).not.toContain(column);
     // Its saved or found set-ups alone are rows too.
-    const saved = { ...NONE_SAVED, setups: [SAVED] };
-    expect(text({ lesson: antiLondon, saved })).toContain(columns[0]);
-    expect(text({ lesson: antiLondon, finder: foundHere(SETUP) })).toContain(columns[0]);
+    const saved = savedIn(antiLondon, SAVED);
+    expect(text({ ...listing(antiLondon), saved })).toContain(columns[0]);
+    expect(text({ ...listing(antiLondon), finder: foundHere(SETUP) })).toContain(columns[0]);
   });
 
   it('shows and says what knowing a row gains or costs, a dash where not measured', () => {
@@ -267,7 +289,9 @@ describe('OpportunityList', () => {
     const titles = render({}, (host) => rowsIn(host).map((row) => row.textContent ?? ''));
     expect(titles[0]).toMatch(/^5\.\.\.Bc5 #/);
     expect(titles[2]).not.toContain('#');
-    expect(worth({ lesson: unmeasured(readShippedLesson('london')), line: [] })).toMatch(/\u2013$/);
+    expect(worth({ ...listing(unmeasured(readShippedLesson('london'))), line: [] })).toMatch(
+      /\u2013$/,
+    );
   });
 
   it('dims what the person played against never plays into, and nothing without one', () => {
@@ -283,7 +307,7 @@ describe('OpportunityList', () => {
           return { never, color: getComputedStyle(name).color };
         }),
       );
-    const his = names({ lesson, person: NED });
+    const his = names({ ...listing(lesson), person: NED });
     const colors = (rows: typeof his, never: boolean) =>
       new Set(rows.filter((row) => row.never === never).map(({ color }) => color));
     expect([colors(his, true).size, colors(his, false).size]).toEqual([1, 1]);
@@ -296,18 +320,18 @@ describe('OpportunityList', () => {
     const doubt = 'only game counted from there';
     const never = (props: Partial<Props>) =>
       labels(props).filter((label) => label!.includes('set up in 0% of games'));
-    const once = never({ lesson, person: NED });
+    const once = never({ ...listing(lesson), person: NED });
     expect(once.length).toBeGreaterThan(0);
     for (const label of once) expect(label).toContain(doubt);
     const toTrap = game('white', ...BC5);
-    const twice = never({ lesson: personLesson(STAFFORD, [toTrap, toTrap]), person: NED });
+    const twice = never({ ...listing(personLesson(STAFFORD, [toTrap, toTrap])), person: NED });
     for (const label of twice) expect(label).not.toContain(doubt);
   });
 
   it("says the count of a move their only game played before the board's set-up", () => {
     const said = (...games: ReturnType<typeof game>[]) =>
       labels({
-        lesson: personLesson(SHIPPED, games),
+        ...listing(personLesson(SHIPPED, games)),
         line: uciLine(...BC5.slice(0, -1)),
         person: NED,
       }).find((label) => label!.includes('5...Bc5, '));
@@ -325,7 +349,7 @@ describe('OpportunityList', () => {
     const row = (...games: ReturnType<typeof game>[]) =>
       render(
         {
-          lesson: personLesson(STAFFORD, [other, other, ...games]),
+          ...listing(personLesson(STAFFORD, [other, other, ...games])),
           line: uciLine('e4', 'e5'),
           person: NED,
         },
@@ -373,7 +397,7 @@ describe('OpportunityList', () => {
     // Ned gets to the same trap by 1.Nf3 e5 2.e4 Nf6, never through 1.e4 e5.
     const games = [game('white', 'Nf3', 'e5', 'e4', ...BC5.slice(3), 'Bg5')];
     const said = text({
-      lesson: personLesson(STAFFORD, games),
+      ...listing(personLesson(STAFFORD, games)),
       line: uciLine('e4', 'e5'),
       person: NED,
       unmet: 'Ned plays 1.e4 in none of their one game.',
@@ -385,10 +409,13 @@ describe('OpportunityList', () => {
   it("opens a row's opportunity, its line, when it is pressed", () => {
     const onOpen = jest.fn<OpenOpportunity>();
     render({ onOpen }, (host) => {
-      act(() => host.querySelector<HTMLElement>('[role="button"]')!.click());
+      act(() => rowsIn(host)[0].click());
     });
     // Without stored lines: up to the entering move, for the learner to play it.
-    expect(onOpen).toHaveBeenCalledWith(ranked[0].line.slice(0, -1), ranked[0].key);
+    expect(onOpen).toHaveBeenCalledWith(ranked[0].line.slice(0, -1), {
+      key: ranked[0].key,
+      lesson: STAFFORD.id,
+    });
   });
 
   it("opens a mistake's row at the position it leads to, and opens or forgets a save of its set-up", () => {
@@ -397,7 +424,7 @@ describe('OpportunityList', () => {
     const [mistake] = mistakes;
     const onOpen = jest.fn<OpenOpportunity>();
     render({ line, onOpen }, (host) => act(() => rowsIn(host)[setups.length].click()));
-    expect(onOpen).toHaveBeenCalledWith(mistake.line, mistake.next);
+    expect(onOpen).toHaveBeenCalledWith(mistake.line, { key: mistake.next, lesson: STAFFORD.id });
     const onUnsave = jest.fn();
     const save: SavedSetup = {
       ...SAVED,
@@ -405,12 +432,12 @@ describe('OpportunityList', () => {
       lines: [{ uci: mistake.move.uci, cost: 0.3 }],
     };
     const onGuide = jest.fn<Props['onGuide']>();
-    render({ line, saved: { setups: [save], onUnsave }, onGuide }, (host) => {
+    render({ line, saved: { ...savedIn(STAFFORD, save), onUnsave }, onGuide }, (host) => {
       act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
       act(() => rowsIn(host)[setups.length].click());
     });
     expect(onUnsave).toHaveBeenCalledWith(mistake.key);
-    expect(onGuide).toHaveBeenCalledWith(mistake.key, 'saved');
+    expect(onGuide).toHaveBeenCalledWith({ key: mistake.key, lesson: STAFFORD.id, from: 'saved' });
   });
 
   it('previews a row while a mouse or focus is in the list, but not under a moving finger', () => {
@@ -507,7 +534,7 @@ describe('OpportunityList', () => {
 
   it("previews a set-up's likeliest mistake, and a saved one's punishment", () => {
     const onPreview = jest.fn<(setup: SetupPreview) => void>();
-    const saved = { ...NONE_SAVED, setups: [SAVED] };
+    const saved = savedIn(STAFFORD, SAVED);
     render({ finder: foundHere(SETUP), saved, onPreview }, (host) => {
       for (const row of rowsIn(host).slice(-2)) pointer(row, 'pointermove', 'mouse');
     });
@@ -530,7 +557,7 @@ describe('OpportunityList', () => {
   it('previews and names no mistake of a saved set-up whose measure found none', () => {
     const onPreview = jest.fn<(setup: SetupPreview) => void>();
     const none: SavedSetup = { ...SAVED, trapped: 0, gain: 0, lines: [], measured: true };
-    const label = render({ saved: { ...NONE_SAVED, setups: [none] }, onPreview }, (host) => {
+    const label = render({ saved: savedIn(STAFFORD, none), onPreview }, (host) => {
       const row = rowsIn(host).at(-1)!;
       pointer(row, 'pointermove', 'mouse');
       return row.getAttribute('aria-label');
@@ -562,7 +589,7 @@ describe('OpportunityList', () => {
       /^6\.\.\.Qd4, likeliest mistake 7\.O-O.*set up in 12% of games, trapped 30% of the time, knowing it gains 12%$/,
     );
     const key = lastStep([...RUN_LINE, ...SETUP.line]).key;
-    expect(onGuide).toHaveBeenCalledWith(key, 'found');
+    expect(onGuide).toHaveBeenCalledWith({ key: key, lesson: STAFFORD.id, from: 'found' });
     expect(onSave).toHaveBeenCalledWith(estimatedSetup(RUN_LINE, SETUP, DONE.source));
   });
 
@@ -575,7 +602,7 @@ describe('OpportunityList', () => {
       lines: [{ uci: cue.move.uci, share: 0.2, cost: 0.3, answer: cue.reply }],
     };
     const onUnsave = jest.fn();
-    const saved = { ...NONE_SAVED, setups: [again], onUnsave };
+    const saved = { ...savedIn(STAFFORD, again), onUnsave };
     const past = { line: [...first.line, cue.move.uci] };
     const shown = render({ ...past, saved }, (host) => {
       act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
@@ -653,7 +680,7 @@ describe('OpportunityList', () => {
   it("lists the saved set-ups under their source after the lesson's, then the found ones", () => {
     const onUnsave = jest.fn();
     const kept: SavedSetup = { ...SAVED, source: { from: 'lichess', band: 1400 } };
-    const saved = { ...NONE_SAVED, setups: [kept], onUnsave };
+    const saved = { ...savedIn(STAFFORD, kept), onUnsave };
     const shown = render({ finder: foundHere(SETUP), saved }, (host) => {
       act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
       return { text: host.textContent ?? '', labels: labelsIn(host) };
@@ -665,12 +692,12 @@ describe('OpportunityList', () => {
     expect(shown.labels.at(-2)).toMatch(/^7\.O-O, likeliest mistake 7…Bg4/);
     expect(shown.labels.at(-1)).toMatch(/^6\.\.\.Qd4/);
     const byNed = { ...SAVED, source: { ...NED, speed: 'rapid' as const } };
-    expect(text({ saved: { ...NONE_SAVED, setups: [byNed] } })).toContain('Ned · rapid');
+    expect(text({ saved: savedIn(STAFFORD, byNed) })).toContain('Ned · rapid');
   });
 
   it("doesn't call a run empty that found only set-ups listed above", () => {
     const setups = [estimatedSetup(RUN_LINE, SETUP, DONE.source)];
-    const said = text({ finder: foundHere(SETUP), saved: { ...NONE_SAVED, setups } });
+    const said = text({ finder: foundHere(SETUP), saved: savedIn(STAFFORD, ...setups) });
     expect(said).toMatch(/Saved.*From this position/);
     expect(said).not.toContain('No opportunity found');
   });
@@ -690,20 +717,23 @@ describe('OpportunityList', () => {
     };
     const onSave = jest.fn<NonNullable<FinderProps['onSave']>>();
     const onGuide = jest.fn<Props['onGuide']>();
-    const labels = render({ finder: { ...DONE, found: [found], onSave }, onGuide }, (host) => {
-      act(() => bookmarksIn(host, SAVE_TIP)[0].click());
-      act(() => rowsIn(host)[0].click());
-      return labelsIn(host);
-    });
+    const labels = render(
+      { finder: { ...DONE, found: { lesson: STAFFORD, setups: [found] }, onSave }, onGuide },
+      (host) => {
+        act(() => bookmarksIn(host, SAVE_TIP)[0].click());
+        act(() => rowsIn(host)[0].click());
+        return labelsIn(host);
+      },
+    );
     expect(labels).toHaveLength(listed);
     expect(onSave).toHaveBeenCalledWith(found);
-    expect(onGuide).toHaveBeenCalledWith(first.key, 'found');
+    expect(onGuide).toHaveBeenCalledWith({ key: first.key, lesson: STAFFORD.id, from: 'found' });
     // Saved too, its row forgets it and offers no second save.
-    const saved = { ...NONE_SAVED, setups: [found] };
-    const tips = render({ finder: { ...DONE, found: [found] }, saved }, (host) => [
-      bookmarksIn(host, UNSAVE_TIP).length,
-      bookmarksIn(host, SAVE_TIP).length,
-    ]);
+    const saved = savedIn(STAFFORD, found);
+    const tips = render(
+      { finder: { ...DONE, found: { lesson: STAFFORD, setups: [found] } }, saved },
+      (host) => [bookmarksIn(host, UNSAVE_TIP).length, bookmarksIn(host, SAVE_TIP).length],
+    );
     expect(tips).toEqual([1, 0]);
   });
 
@@ -717,7 +747,7 @@ describe('OpportunityList', () => {
     };
     const onUnsave = jest.fn();
     const onGuide = jest.fn<Props['onGuide']>();
-    const saved = { ...NONE_SAVED, setups: [again], onUnsave };
+    const saved = { ...savedIn(STAFFORD, again), onUnsave };
     const shown = render({ saved, onGuide }, (host) => {
       act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
       act(() => rowsIn(host)[0].click());
@@ -727,7 +757,109 @@ describe('OpportunityList', () => {
     expect(shown.text).not.toContain('Saved');
     expect(onUnsave).toHaveBeenCalledWith(first.key);
     // The lesson stores no lines for it: the row opens the saved one's guide.
-    expect(onGuide).toHaveBeenCalledWith(first.key, 'saved');
+    expect(onGuide).toHaveBeenCalledWith({ key: first.key, lesson: STAFFORD.id, from: 'saved' });
+  });
+});
+
+describe('of several guides', () => {
+  const [ITALIAN, EVANS] = ['italian', 'evans-gambit'].map((id) => readShippedLesson(id));
+  // The Italian's, which the page names, and the Evans Gambit has it too.
+  const line = uciLine('e4', 'e5', 'Bc4', 'Nc6', 'Nf3');
+  const IN_EVANS = `, in ${EVANS.title}`;
+
+  it('names the guide of a row not of the one the page names, and opens it there', () => {
+    const onGuide = jest.fn<Props['onGuide']>();
+    const { said, text } = render({ ...listing(ITALIAN, EVANS), line, onGuide }, (host) => {
+      const rows = rowsIn(host);
+      const said = rows.map((row) => row.getAttribute('aria-label')!);
+      const evans = rows[said.findIndex((label) => label.endsWith(IN_EVANS))];
+      act(() => evans.click());
+      return { said, text: evans.textContent };
+    });
+    expect(text).toContain(EVANS.title);
+    expect(onGuide).toHaveBeenCalledWith({
+      key: expect.any(String),
+      lesson: EVANS.id,
+      from: undefined,
+    });
+    // The page's own say nothing more.
+    expect(said.some((label) => !label.includes(', in '))).toBe(true);
+    expect(said.join()).not.toContain(`in ${ITALIAN.title}`);
+  });
+
+  it('chooses which guides it lists, the one the page names first, with how many traps each has', () => {
+    const both = listing(EVANS, ITALIAN);
+    const onChange = jest.fn<Props['filter']['onChange']>();
+    const choices = (props: Partial<Props>, pick: string) => {
+      const { host, unmount } = mount({ ...both, line, ...props });
+      const button = host.querySelector<HTMLElement>('[aria-label^="Guides: "]')!;
+      act(() => button.click());
+      const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')];
+      const said = options.map((option) => option.getAttribute('aria-label')!);
+      act(() => options[said.findIndex((label) => label.startsWith(pick))].click());
+      unmount();
+      return [button.getAttribute('aria-label'), ...said];
+    };
+    const filter = { ...both.filter, onChange };
+    const count = (lesson: Lesson, ...beside: Lesson[]) => {
+      const { setups, mistakes } = allOpportunities(listing(lesson, ...beside).lessons, line);
+      return setups.length + mistakes.length;
+    };
+    const said = choices({ filter }, ITALIAN.title);
+    expect(said).toEqual([
+      'Guides: all',
+      `All guides, ${count(EVANS, ITALIAN)} traps`,
+      `${EVANS.title}, ${count(EVANS)} traps`,
+      `${ITALIAN.title}, ${count(ITALIAN)} traps`,
+    ]);
+    expect(onChange).toHaveBeenLastCalledWith({ id: ITALIAN.id });
+    // The page's own is whichever it names from then on.
+    choices({ filter }, EVANS.title);
+    expect(onChange).toHaveBeenLastCalledWith('home');
+    const [only] = choices({ filter, lessons: both.lessons.slice(0, 1) }, 'All guides');
+    expect(only).toBe(`Guides: ${EVANS.title}`);
+    expect(onChange).toHaveBeenLastCalledWith('all');
+    // One with nothing here but a save can be chosen too.
+    const bare = { ...ITALIAN, positions: {} };
+    const { lessons } = listing(EVANS, bare);
+    const saving = { lessons, filter: { ...filter, lessons }, saved: savedIn(bare, SAVED) };
+    expect(choices(saving, ITALIAN.title)).toContain(`${ITALIAN.title}, 1 trap`);
+    expect(onChange).toHaveBeenLastCalledWith({ id: ITALIAN.id });
+  });
+
+  it('names on its rows the guide it is filtered to, which nothing else on a phone shows', () => {
+    const both = listing(ITALIAN, EVANS);
+    const said = labels({ ...both, line, lessons: both.lessons.slice(1) });
+    expect(said.filter((label) => label!.endsWith(IN_EVANS)).length).toBeGreaterThan(0);
+  });
+
+  it('offers no choice where one guide has the position', () => {
+    const disabled = render({ ...listing(ITALIAN), line }, (host) =>
+      host.querySelector('[aria-label^="Guides: "]')!.getAttribute('aria-disabled'),
+    );
+    expect(disabled).toBe('true');
+  });
+
+  it("doesn't name it again on a row set in under one of the same guide", () => {
+    const both = listing(ITALIAN, EVANS);
+    const inEvans = ({ guide }: OpportunityRow) => guide.id === EVANS.id;
+    const { lessons } = both;
+    const rows = lessonRows({ lessons, guides: lessons, line, progress: UNTOUCHED });
+    expect(rows.some((row) => inEvans(row) && row.nested.some(inEvans))).toBe(true);
+    const named = rows.flatMap((row) => [
+      ...(inEvans(row) ? [row] : []),
+      ...(inEvans(row) ? [] : row.nested.filter(inEvans)),
+    ]);
+    const said = labels({ ...both, line }).filter((label) => label!.endsWith(IN_EVANS));
+    expect(said).toHaveLength(named.length);
+  });
+
+  it('loads the guides that are missing, once it shows', () => {
+    const { update, unmount } = mount({ loading: ['evans-gambit'], shown: false });
+    expect(mockAsked).toEqual([]);
+    update({ loading: ['evans-gambit'] });
+    expect(mockAsked).toEqual(['evans-gambit']);
+    unmount();
   });
 });
 
@@ -747,7 +879,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
 
   it('reads as cause and effect, and opens in place with the game where it is', () => {
     const onGuide = jest.fn<Props['onGuide']>();
-    const row = render({ lesson: GUIDED, onGuide }, (host) => {
+    const row = render({ ...listing(GUIDED), onGuide }, (host) => {
       const found = rowsIn(host).find((each) => each.textContent?.includes('after 5.d3'))!;
       act(() => found.click());
       return found.textContent;
@@ -755,7 +887,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     // Its name first (plan, piece 8), then its line.
     expect(row).toMatch(/after 5\.d3 \d+%: 5…Bc5 · 6\.Bg5\? \d+% Nxe4! # \+1/);
     expect(row?.startsWith(guide.name!)).toBe(true);
-    expect(onGuide).toHaveBeenCalledWith(key, undefined);
+    expect(onGuide).toHaveBeenCalledWith({ key: key, lesson: GUIDED.id });
   });
 
   it("shows the opened set-up's guide in the list's place: get there, then every reply", () => {
@@ -773,7 +905,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
       onPreviewEnd: () => {},
       onBack,
     };
-    const shown = render({ lesson: GUIDED, opened }, (host) => {
+    const shown = render({ ...listing(GUIDED), opened }, (host) => {
       const text = host.textContent ?? '';
       const rows = [...host.querySelectorAll<HTMLElement>('[role="button"]')];
       act(() => rows.find((row) => row.getAttribute('aria-label')?.startsWith('6.Bg5'))!.click());
@@ -797,7 +929,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
 
   it('draws another guide opened from one, a navigation in a transition, before asking for its families', () => {
     const other = opportunityGuide(GUIDED, keyAfter(...START, 'e5', 'Ne4'), BAND)!;
-    const { host, update, unmount } = mount({ lesson: GUIDED });
+    const { host, update, unmount } = mount({ ...listing(GUIDED) });
     /** Opens `shown`: whether its row `label` is drawn by the time a family is asked for. */
     const drawsFirst = (shown: typeof guide, label: string) => {
       let drawn: boolean | undefined;
@@ -816,7 +948,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
         onPreviewEnd: () => {},
         onBack: () => {},
       };
-      act(() => startTransition(() => update({ lesson: GUIDED, opened })));
+      act(() => startTransition(() => update({ ...listing(GUIDED), opened })));
       expect(host.querySelector('[aria-label^="Same trap on"]')).not.toBeNull();
       return drawn;
     };
@@ -834,8 +966,8 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
       lines: [{ uci: reply.move.uci, cost: 0.3, answer: reply.answer!.uci }],
     };
     const onUnsave = jest.fn();
-    const saved = { ...NONE_SAVED, setups: [again], onUnsave };
-    const shown = render({ lesson: GUIDED, saved }, (host) => {
+    const saved = { ...savedIn(STAFFORD, again), onUnsave };
+    const shown = render({ ...listing(GUIDED), saved }, (host) => {
       act(() => bookmarksIn(host, UNSAVE_TIP)[0].click());
       return host.textContent ?? '';
     });
@@ -845,7 +977,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
 
   it('sets the listed set-ups further down its guide under its row, and counts the rest, which open its guide', () => {
     const onGuide = jest.fn<Props['onGuide']>();
-    const labels = render({ lesson: GUIDED, onGuide }, (host) => {
+    const labels = render({ ...listing(GUIDED), onGuide }, (host) => {
       const buttons = [...host.querySelectorAll<HTMLElement>('[role="button"]')];
       const named = buttons.map((each) => each.getAttribute('aria-label') ?? '');
       act(() => buttons[rowIn(named).further].click());
@@ -858,7 +990,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     expect(labels.slice(at + 1, further).map((label) => label.slice(0, prefix.length))).toContain(
       prefix,
     );
-    expect(onGuide).toHaveBeenCalledWith(key);
+    expect(onGuide).toHaveBeenCalledWith({ key: key, lesson: GUIDED.id });
   });
 
   it("sets in, under its row, the listed set-ups its guide reaches through those set-ups' own lines", () => {
@@ -871,7 +1003,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     );
     const reached = opportunityGuide(GUIDED, key, BAND)!.nested.filter((next) => listed.has(next));
     expect(reached).toContain(hxg4);
-    const labels = render({ lesson: GUIDED }, (host) =>
+    const labels = render({ ...listing(GUIDED) }, (host) =>
       [...host.querySelectorAll<HTMLElement>('[role="button"]')].map(
         (each) => each.getAttribute('aria-label') ?? '',
       ),

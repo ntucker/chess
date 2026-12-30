@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import type { PhonePage } from '@/components/PhonePages';
+import type { GuideAt } from '@/lesson/opportunityList';
 import { themes } from '@/theme/theme';
 
 import type { OpenOpportunity } from '../OpportunityList';
@@ -28,7 +29,8 @@ jest.mock('../CandidateList', () => {
   };
 });
 jest.mock('../IdeaCard', () => ({ IdeaCard: () => 'idea', IdeaAside: () => 'aside' }));
-let mockListProps: { onOpen: OpenOpportunity; onGuide: (opportunity: string) => void } | undefined;
+let mockListProps:
+  { onOpen: OpenOpportunity; onGuide: (guide: GuideAt) => void; shown: boolean } | undefined;
 jest.mock('../OpportunityList', () => ({
   OpportunityList: (props: typeof mockListProps) => {
     mockListProps = props;
@@ -121,9 +123,20 @@ describe('PhoneLesson', () => {
     expect(dots()).toBe(2);
     render('lesson', {
       ...MODEL,
-      opportunities: { onOpen: () => {}, lesson: {} },
+      opportunities: { onOpen: () => {}, home: {} },
     } as unknown as LessonScreenModel);
     expect(dots()).toBe(3);
+  });
+
+  it('tells the opportunity list whether its page shows, as it loads lessons only then', () => {
+    const model = {
+      ...MODEL,
+      opportunities: { onOpen: () => {}, home: {} },
+    } as unknown as LessonScreenModel;
+    render('opportunities', model);
+    expect(mockListProps!.shown).toBe(true);
+    render('lesson', model);
+    expect(mockListProps!.shown).toBe(false);
   });
 
   it("ends the scoresheet's page above the dots, as its table doesn't fade at its foot", () => {
@@ -139,10 +152,10 @@ describe('PhoneLesson', () => {
 
   describe('with opportunities', () => {
     const onOpen = jest.fn<OpenOpportunity>();
-    const onGuide = jest.fn();
+    const onGuide = jest.fn<(guide: GuideAt) => void>();
     const model = {
       ...MODEL,
-      opportunities: { onOpen, onGuide, lesson: {} },
+      opportunities: { onOpen, onGuide, home: {} },
     } as unknown as LessonScreenModel;
 
     it('lists them one swipe before the lesson, only once their page shows, then keeps them', () => {
@@ -161,7 +174,7 @@ describe('PhoneLesson', () => {
       mockListProps = undefined;
       const next = {
         ...model,
-        opportunities: { onOpen, lesson: {} },
+        opportunities: { onOpen, home: {} },
       } as unknown as LessonScreenModel;
       render('lesson', next);
       expect(mockListProps).toBeUndefined();
@@ -172,16 +185,17 @@ describe('PhoneLesson', () => {
     it('opens a row picked and goes back to the lesson, where the cue shows', () => {
       const onPage = jest.fn();
       render('opportunities', model, onPage);
-      act(() => mockListProps!.onOpen(['e2e4'], 'cue'));
-      expect(onOpen).toHaveBeenCalledWith(['e2e4'], 'cue');
+      act(() => mockListProps!.onOpen(['e2e4'], { key: 'cue', lesson: 'italian' }));
+      expect(onOpen).toHaveBeenCalledWith(['e2e4'], { key: 'cue', lesson: 'italian' });
       expect(onPage).toHaveBeenCalledWith('lesson');
     });
 
     it("stays on the list's page for a guide, which opens in the list's place", () => {
       const onPage = jest.fn();
       render('opportunities', model, onPage);
-      act(() => mockListProps!.onGuide('setup'));
-      expect(onGuide).toHaveBeenCalledWith('setup');
+      const guide = { key: 'setup', lesson: 'italian' };
+      act(() => mockListProps!.onGuide(guide));
+      expect(onGuide).toHaveBeenCalledWith(guide);
       expect(onPage).not.toHaveBeenCalled();
     });
   });

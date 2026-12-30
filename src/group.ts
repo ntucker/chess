@@ -9,3 +9,7 @@ export function groupBy<T, K>(items: readonly T[], keyOf: (item: T) => K): Map<K
   }
   return groups;
 }
+
+/** The first of `items` with each key (`keyOf`), in order. */
+export const firstOfEach = <T, K>(items: readonly T[], keyOf: (item: T) => K): T[] =>
+  [...groupBy(items, keyOf).values()].map(([first]) => first);

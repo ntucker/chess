@@ -48,22 +48,22 @@ export function describePerson(
 }
 
 /**
- * Why the board after `line` is in none of `person`'s games, where `lesson`
- * counts none there, as they play it (`personLesson`), and that `players`
+ * Why the board after `line` is in none of `person`'s games, where none of `lessons`
+ * counts one there, as they play it (`personLesson`), and that `players`
  * count instead: "Ned plays 2.Nf3 in none of their 92 games. These count
  * Lichess players rated 1800–1999." Their games can still count further on
  * (`personAhead`).
  */
 export function noneCounted(
   person: PlayedPerson,
-  lesson: Lesson,
+  lessons: readonly Lesson[],
   line: readonly Uci[],
   players: string | undefined,
 ): string | undefined {
   // Another order of moves can come back to their games.
   const keys = lineKeys(line);
-  if (personPlaysFrom(lesson, keys.at(-1)!)) return undefined;
-  const side = opposite(lesson.side);
+  if (lessons.some((lesson) => personPlaysFrom(lesson, keys.at(-1)!))) return undefined;
+  const side = opposite(lessons[0].side);
   // From their games, not the lesson's counts, which leave out a move it doesn't list.
   const theirs = keys.map((key) => (keyTurn(key) === side ? playedAt(person.games, key) : []));
   // The last of their turns the line shares with their games, as it can leave them, come back and leave again.

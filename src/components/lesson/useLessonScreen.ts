@@ -31,9 +31,11 @@ import {
   neededGuides,
   shownLesson,
   wentOnFrom,
+  type GuideFilter,
+  filterGuides,
 } from '@/lesson/guides';
 import { countedBranches } from '@/lesson/guideWalk';
-import { type Lesson, type PositionKey, type Uci } from '@/lesson/lesson';
+import { type Lesson, type Uci } from '@/lesson/lesson';
 import { guideMarks } from '@/lesson/marks';
 import {
   guidePath,
@@ -50,12 +52,13 @@ import {
   candidatesAgainst,
   explorerBand,
   isGuideRow,
-  opponentBand,
   pathNames,
 } from '@/lesson/select';
 import { initialScreen, screenReducer } from '@/lesson/screen';
 import { useLesson } from '@/lesson/useLesson';
-import { useStepSources } from '@/lesson/useListSteps';
+import type { GuideAt } from '@/lesson/opportunityList';
+import type { CountedLesson } from '@/lesson/opportunities';
+import { useCountedLessons, useStepSources } from '@/lesson/useListSteps';
 import {
   previewedCandidate,
   previewedGuideRow,
@@ -65,12 +68,11 @@ import {
 import { useListShares } from '@/lichess/useListShares';
 import { rowFamily } from '@/opportunity/families';
 import { MAIA_RATINGS } from '@/maia/ratings';
-import { estimatedSetup } from '@/opportunity/saved';
+import { estimatedSetup, savedAmong } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { describePerson, noneCounted } from '@/components/opponent/words';
-import { personLesson } from '@/profile/lesson';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import type { NamedPerson, PersonChoice, PersonGames } from '@/profile/person';
 import { profileKey } from '@/profile/profile';
@@ -83,7 +85,6 @@ import { saveSetup, unsaveSetup, useGuidesPlayed, useSavedIn } from '@/resources
 import {
   opportunityHref,
   opportunityName,
-  type OpportunityName,
   type PlayedGame,
   positionHref,
   reviewHref,
@@ -192,14 +193,14 @@ export interface LessonScreenModel {
   /** In Practice, whether the learner's move at a cue punished the mistake. */
   readonly opportunity: ComponentProps<typeof OpportunityCard> | null;
   /**
-   * The list of the lesson's opportunities and the finder's, in Explore, as
+   * The list of the guides' opportunities and the finder's, in Explore, as
    * its inputs (before a lesson is picked, the finder's alone): the list
-   * works the lesson's rows out itself, once it shows, since a big lesson's
+   * works the guides' rows out itself, once it shows, since a big lesson's
    * walk takes a moment. Null in Practice, unless an open guide
    * can be played (`opportunitiesShown`).
    * Not `opportunity`, the Practice card after the learner's move at a cue.
    */
-  readonly opportunities: Omit<ComponentProps<typeof OpportunityPanel>, 'density'> | null;
+  readonly opportunities: Omit<ComponentProps<typeof OpportunityPanel>, 'density' | 'shown'> | null;
   /** The game's moves. */
   readonly scoresheet: Omit<ComponentProps<typeof Scoresheet>, 'fill'>;
   readonly settings: Pick<ComponentProps<typeof LessonControls>, 'mode' | 'onMode'>;
@@ -233,28 +234,31 @@ export function useLessonScreen({
   const index = use(LessonIndexContext);
   const [{ ply: shownPly }] = store;
   const savedIn = useSavedIn();
-  const { shipped: shippedGuides, played: guides } = useGuidesPlayed(
-    loadedGuides,
-    savedIn,
-    shownPly,
-  );
+  const { both, missing } = useGuidesPlayed(loadedGuides, savedIn, shownPly);
+  const { shipped: shippedGuides, played: guides } = both;
   const { path: guidesPath } = shippedGuides;
-  // The lesson whose opportunities the page lists, also stepped back to where it is picked.
+  // The lesson the page names, also stepped back to where it is picked.
   const picked = homeLesson(shippedGuides, shownPly);
   // `getLessons` loads by `LessonId`.
   const id = picked?.id as LessonId | undefined;
-  const saved = savedIn(id);
   // The lesson the whole game leads to, whichever the move shown is in: what a link to it names.
   const led = latestOpening(guidesPath) as LessonId | undefined;
-  // What the opportunities read: the lesson's file; before one is picked, the openings alone.
+  // As it ships; before one is picked, the openings.
   const shipped = picked ?? shippedGuides.openings;
   const { auto, opponent, profile: whom } = useSettings();
   // Whom the learner plays against: the opportunities' numbers count their games where they have some.
   const person = usePlayedPerson(whom);
-  const counted = person ? personLesson(shipped, person.games) : shipped;
+  // Every lesson whose opportunities the page lists, the one it names first.
+  const lessons = useCountedLessons({
+    guides: both,
+    ply: shownPly,
+    home: shipped,
+    person,
+    opponent,
+  });
+  const [{ lesson: counted, band }] = lessons;
+  const [filtered, setGuideFilter] = useGuideFilter(lessons, shipped);
   const players = bandPlayers(shipped, opponent);
-  // The opponent's band in the file's own counts.
-  const band = opponentBand(shipped, opponent);
   const screen = useReducer(screenReducer, initialScreen);
   // Explore, or Practice with whether the run is clean.
   const [{ mode: modeState }] = screen;
@@ -262,11 +266,10 @@ export function useLessonScreen({
   const listing = listsOpportunities(mode);
   const shownLine = useShownLine(store);
   const finder = useLessonFinder({ id, shipped, opponent, whom, shownLine, listing });
-  const savedSetups: SavedProps = {
-    setups: saved,
-    onUnsave: (key) => {
-      if (id) void ctrl.fetch(unsaveSetup, { lesson: id, key });
-    },
+  const savedSetups = useMemo(() => savedAmong(lessons, savedIn), [lessons, savedIn]);
+  const saved: SavedProps = {
+    setups: savedSetups,
+    onUnsave: (key) => void ctrl.fetch(unsaveSetup, { key }),
   };
   // The set-up the address opened, as its guide: the lesson's, a saved one's or the finder's.
   // Its first measure goes on in Practice, whose run plays its walk once measured.
@@ -278,24 +281,17 @@ export function useLessonScreen({
     onRename: renameOpportunity,
     saved,
     band,
+    path: guidesPath,
     board: shownLine,
     practicing: mode === 'practice',
-    found: finder.found,
+    found: finder.found.setups,
   });
   const walk = openedSetup?.walk;
   // Practice plays the walk also where an opening is picked, so what it shows there is of its lesson.
   // The screen waits for each lesson its guides name (`useLoadedGuides`).
   const lesson =
     (walk && mode === 'practice' && homeLesson(guides, shownPly)) || shownLesson(guides, shownPly)!;
-  const stepSources = useStepSources({
-    shipped,
-    guides: shippedGuides,
-    ply: shownPly,
-    person,
-    opponent,
-    savedIn,
-    found: finder.found,
-  });
+  const stepSources = useStepSources(lessons, savedSetups, finder.found);
   const {
     game,
     profile,
@@ -361,13 +357,15 @@ export function useLessonScreen({
     guidance.trapIn === 'cue' && guidance.trap ? pastNote(guidance.trap.note) : undefined;
   const cueStatus = acts && cueFacts && { replied: acts.replied, payoff: acts.payoff, ...cueFacts };
   // A guide opens with the whole game where it is.
-  const openGuide = (key: PositionKey, from?: OpportunityName['from']) => {
-    const name = from ? opportunityName({ key, from, lesson: shipped.id }) : key;
-    push(opportunityHref(name, game.moves, game.ply, learner, id, played));
+  const openGuide = ({ key, lesson: of, from }: GuideAt) => {
+    const name = from ? opportunityName({ key, from, lesson: of }) : key;
+    // A lesson's own is at that lesson's address; the learner's opens wherever the game is.
+    const at = from ? id : (of as LessonId);
+    push(opportunityHref(name, game.moves, game.ply, learner, at, played));
   };
   // The guide the cue's card opens, where the list shows.
   const guideOfCue =
-    acts && listing ? cueGuide(counted, acts.cue.before, band, openedSetup?.guide) : undefined;
+    acts && listing ? cueGuide(lessons, acts.cue.before, openedSetup?.guide) : undefined;
   // The card is for notes, or for the notes of a candidate pointed at.
   // Only the guide's have any.
   const ideaCard =
@@ -577,7 +575,10 @@ export function useLessonScreen({
     cue:
       acts && (guideOfCue || mistakeNote)
         ? {
-            guide: guideOfCue && { guide: guideOfCue, onOpen: () => openGuide(guideOfCue.key) },
+            guide: guideOfCue && {
+              guide: guideOfCue.guide,
+              onOpen: () => openGuide({ key: guideOfCue.guide.key, lesson: guideOfCue.lesson }),
+            },
             note: mistakeNote,
           }
         : null,
@@ -596,18 +597,31 @@ export function useLessonScreen({
     // In Practice, only an open guide shows: its branches and their marks.
     opportunities: shown
       ? {
-          lesson: counted,
-          shipped,
-          band,
+          lessons: filtered,
+          home: shipped,
+          filter: {
+            lessons,
+            onChange: setGuideFilter,
+            picking: guidesPath.steps[shownPly].picking,
+          },
+          loading: missing,
           line: shownLine,
           progress,
           players,
           person,
-          unmet: person && noneCounted(person, counted, shownLine, players),
+          unmet:
+            person &&
+            noneCounted(
+              person,
+              filtered.map((each) => each.lesson),
+              shownLine,
+              players,
+            ),
           // A history entry of its own, so Back returns to the game as left
           // (`useOpeningsGame`). A row's line replaces the game, an imported
           // one's players with it; a guide opens with the whole game where it is.
-          onOpen: (line, key) => push(opportunityHref(key, line, line.length, learner, id)),
+          onOpen: (line, { key, lesson: of }) =>
+            push(opportunityHref(key, line, line.length, learner, of as LessonId)),
           onGuide: openGuide,
           opened: openedSetup &&
             place && {
@@ -642,7 +656,7 @@ export function useLessonScreen({
           previewed: previewedSetup(guidance.preview),
           onPreview: pointOpportunity,
           onPreviewEnd: leave,
-          saved: savedSetups,
+          saved,
           finder,
         }
       : null,
@@ -687,6 +701,13 @@ function jumpTo([game, dispatch]: GameStore, guide: OpportunityGuide, path: read
       ? { type: 'goto', ply: line.length }
       : { type: 'newGame', moves: line },
   );
+}
+
+/** Those of `lessons` whose opportunities the list shows, all until the learner filters them, and filtering them. */
+function useGuideFilter(lessons: readonly CountedLesson[], home: Lesson) {
+  const [filter, setFilter] = useState<GuideFilter>('all');
+  const filtered = useMemo(() => filterGuides(lessons, home, filter), [lessons, home, filter]);
+  return [filtered, setFilter] as const;
 }
 
 /**
@@ -734,8 +755,11 @@ function useLessonFinder({
   // The run keeps its deeper searches by `ask`, so `ask` stays while the learner is elsewhere.
   const run = useSetupFinder(asked && listing ? ask : undefined);
   const found = useMemo(
-    () => run.setups.map((setup) => estimatedSetup(run.line, setup, source)),
-    [run.line, run.setups, source],
+    () => ({
+      lesson: shipped,
+      setups: run.setups.map((setup) => estimatedSetup(run.line, setup, source)),
+    }),
+    [shipped, run.line, run.setups, source],
   );
   return {
     run,

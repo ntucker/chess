@@ -3,7 +3,7 @@ import { Endpoint } from '@data-client/rest';
 import { useCallback, useMemo } from 'react';
 
 import { readStorage, storageKey, writeStorage } from '@/context/storage';
-import type { GameGuides } from '@/lesson/guides';
+import type { GameGuides, GuidesPlayed } from '@/lesson/guides';
 import type { PositionKey } from '@/lesson/lesson';
 import {
   parseSavedSetups,
@@ -12,13 +12,14 @@ import {
   type SavedSetup,
   type SavedSetups,
   savedSetupsText,
+  throughSaved,
   withMeasured,
   withoutSaved,
   withSaved,
 } from '@/opportunity/saved';
 
 import { KeptEntity } from './keptEntity';
-import { useGuidesBeside, useSavedGuides } from './lesson';
+import { type LessonId, useGuidesBeside, useSavedGuides } from './lesson';
 import { StorageSync } from './storageSync';
 
 /** Where the saved set-ups are kept (`savedSetupsText`), under the name the first saved finds took. */
@@ -76,34 +77,38 @@ export function useSavedIn(): (id: string | undefined) => readonly SavedSetup[] 
   return useCallback((id) => (id && lessons?.[id]) || NO_SETUPS, [lessons]);
 }
 
-/** The guides of a game in both forms its readers take, along the path the learner's set-ups give it. */
-interface GuidesPlayed {
-  /** Its lessons as they ship, along `played`'s path. */
-  readonly shipped: GameGuides;
-  /** Its lessons with the learner's set-ups in them (`playedGuides`). */
-  readonly played: GameGuides;
-}
-
 /**
  * The game's guides `loaded`, with the lesson of each the learner saved a set-up in
  * (`useSavedGuides`) and, for the board after `ply` moves, those of the others there once they load
- * (`useGuidesBeside`). The lesson screen and the review list a position's moves alike by it.
+ * (`useGuidesBeside`), with those still `missing`. The lesson screen and the review list a
+ * position's moves alike by it.
  *
  * ```ts
- * const { played } = useGuidesPlayed(guides, useSavedIn(), ply);
+ * const { both, missing } = useGuidesPlayed(guides, useSavedIn(), ply);
  * ```
  */
 export function useGuidesPlayed(
   loaded: GameGuides,
   savedIn: (id: string) => readonly SavedSetup[],
   ply?: number,
-): GuidesPlayed {
-  const own = useSavedGuides(loaded, (id) => savedIn(id).length > 0);
-  const guides = useGuidesBeside(own, ply);
-  return useMemo(() => {
-    const played = playedGuides(guides, savedIn);
+): { readonly both: GuidesPlayed; readonly missing: readonly LessonId[] } {
+  // A saved set-up's line can bring its guide to the board too, which loads as the others do.
+  const through = useMemo(
+    () => ({ ...loaded, path: throughSaved(loaded, savedIn) }),
+    [loaded, savedIn],
+  );
+  const own = useSavedGuides(through, (id) => savedIn(id).length > 0);
+  const ownPlayed = useMemo(() => playedGuides(own, savedIn), [own, savedIn]);
+  const { guides, missing } = useGuidesBeside(
+    own,
+    ply === undefined ? [] : ownPlayed.path.steps[ply].guides,
+  );
+  const both = useMemo(() => {
+    // The same guides where none loaded beside them.
+    const played = guides === own ? ownPlayed : playedGuides(guides, savedIn);
     return { shipped: { ...guides, path: played.path }, played };
-  }, [guides, savedIn]);
+  }, [guides, own, ownPlayed, savedIn]);
+  return { both, missing };
 }
 
 /**
@@ -138,16 +143,15 @@ export const saveSetup = new Endpoint(
 );
 
 /**
- * Forgets the lesson `lesson`'s saved set-up at `key` (`savedKey`), the
- * inverse of `saveSetup`.
+ * Forgets the saved set-up at `key` (`savedKey`), the inverse of `saveSetup`: in each lesson
+ * that has it, since the learner sees one.
  *
  * ```ts
- * ctrl.fetch(unsaveSetup, { lesson: 'stafford', key });
+ * ctrl.fetch(unsaveSetup, { key });
  * ```
  */
 export const unsaveSetup = new Endpoint(
-  async ({ lesson, key }: { lesson: string; key: PositionKey }) =>
-    save(withoutSaved(saved(), lesson, key)),
+  async ({ key }: { key: PositionKey }) => save(withoutSaved(saved(), key)),
   { schema: DeviceSetups, sideEffect: true, name: 'unsaveSetup' },
 );
 
