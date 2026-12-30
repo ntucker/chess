@@ -731,6 +731,17 @@ describe('traps opponents could set', () => {
     expect(said).toContain(`Of lichess players rated ${players}, as none of your games got here.`);
   });
 
+  it('marks one that depends on a move of one game, though they made its mistake in two', async () => {
+    jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
+    const after = (reply: string) => game('white', ...FIVE, 'd3', 'Bc5', 'Bg5', 'Nxe4', reply);
+    await open({}, [after('Bxd8'), after('Be3')], lessonIndex([STAFFORD]));
+    const said = card('6.Bg5');
+    expect(said).toContain('2 of your 2 games');
+    expect(said).toContain('depends on a move you played in only one game');
+    await open({}, times(2, after('Bxd8')), lessonIndex([STAFFORD]));
+    expect(card('6.Bg5')).not.toContain('in only one game');
+  });
+
   it('counts the same players until newer games are looked through', async () => {
     const load = jest.spyOn(LESSONS, 'stafford').mockResolvedValue({ default: STAFFORD });
     await open({}, [game('white', ...FIVE)], lessonIndex([STAFFORD]));

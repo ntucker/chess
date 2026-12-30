@@ -11,7 +11,7 @@ import { type LessonIndex, startsWith } from '@/lesson/openings';
 import { rankOpportunities } from '@/lesson/opportunities';
 import { trappedOnce } from '@/lesson/opportunityGuide';
 import { lineKeys, opponentBand } from '@/lesson/select';
-import { moveShare, personCount } from '@/lesson/share';
+import { moveShare, personCount, playedOnce } from '@/lesson/share';
 import type { Opponent } from '@/opponent/opponent';
 import type { Steps } from '@/slices';
 
@@ -46,7 +46,7 @@ export interface OwnTrap {
   readonly cost: number;
   /** The first of their moves on `line`, by its place there, that none of their games got to choose. */
   readonly unmetPly: number | undefined;
-  /** They played `mistake`, or a move it all rests on, in only one game, and may not repeat it. */
+  /** They played `mistake`, or a move that all of its reach or its traps rest on, in only one game, and may not repeat it. */
   readonly once: boolean;
 }
 
@@ -121,7 +121,7 @@ export function* ownTraps(
         played,
         cost: score,
         unmetPly: playedAlong(games, side, line).find(({ of }) => !of)?.ply,
-        once: played === 1 || !!reachOnce || trappedOnce(theirs, key, band),
+        once: playedOnce(cue) || !!reachOnce || trappedOnce(theirs, key, band),
       },
     ];
   });

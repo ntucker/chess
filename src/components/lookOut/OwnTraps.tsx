@@ -73,7 +73,7 @@ function OwnTrapCard({ trap }: { readonly trap: OwnTrap }) {
         </Tip>
         {once ? (
           <Tip
-            tip="You made this mistake, or a move that leads to it, in only one game, so you may not play it again."
+            tip="This trap depends on a move you played in only one game, so next time you may play something else."
             focusable
           >
             <DoubtIcon size={16} />

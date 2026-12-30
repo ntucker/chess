@@ -16,7 +16,7 @@ import type { ProfileGame } from './profile';
 import { game } from './profile.fixture';
 
 const STAFFORD = readShippedLesson('stafford');
-/** The Stafford's trap at 5...Bc5, where 6.Bg5? loses the queen. */
+/** The Stafford's trap at 5...Bc5, where 6.Bg5? lets Black offer the queen, and taking it gets White mated. */
 const PIN = ['e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6', 'Nxc6', 'dxc6', 'd3', 'Bc5'];
 
 const times = (count: number, played: ProfileGame) => Array.from({ length: count }, () => played);
@@ -151,6 +151,9 @@ describe('ownTraps', () => {
     const fell = game('white', ...PIN, 'Bg5', 'Nxe4', 'Bxd8');
     expect(atPin([fell, game('white', ...PIN, 'g3')])).toMatchObject({ once: true, played: 1 });
     expect(atPin([fell, fell])).toMatchObject({ once: false, played: 2 });
+    // Twice in the mistake, but only once in the move after it that pays it off.
+    const kept = game('white', ...PIN, 'Bg5', 'Nxe4', 'Be3');
+    expect(atPin([fell, kept])).toMatchObject({ once: true, met: 2, played: 2 });
   });
 
   it('says so of a mistake they made once, though they made another there too', () => {
