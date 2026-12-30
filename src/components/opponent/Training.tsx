@@ -2,7 +2,6 @@ import { useController, useDLE } from '@data-client/react';
 import { Button, Progress, Text } from '@reactive/silk-native';
 import { StyleSheet, View } from 'react-native';
 
-import { Icon } from '@/components/Icon';
 import { InfoMark, Tip } from '@/components/Tip';
 import { NEW_VERSION } from '@/files/newVersion';
 import { reload } from '@/files/reload';
@@ -14,91 +13,97 @@ import { stopTraining, trainOn, type TrainingRun, useTrainingRun } from '@/resou
 import { negated, touchPadding, touchTarget } from '@/theme/touch';
 import { plural } from '@/words';
 
+import { MenuAction } from './MenuAction';
 import { ACTION_ICON, ACTION_WIDTH, PersonAction } from './PersonAction';
 
 /**
- * Trains the guesses at a person's moves on their games, at a press: how far
- * that is while it runs, then how many games it learned from, with a press to
- * tune it further once there are games it hasn't learned, and one to forget it.
- * Without a person it is only the training that runs, whoever that is on.
+ * How far the training that runs is, whoever that is on, with a press to stop
+ * it, and why the last one failed, if that was on `person`.
  */
-export function TrainingLine({ person }: { readonly person: PersonProfile | undefined }) {
+export function TrainingProgress({ person }: { readonly person: PersonProfile | undefined }) {
   const run = useTrainingRun();
-  const isRunning = run?.percent !== undefined;
-  const isTheirs = !!person && !!run?.isOf(person);
-  if (!person && !isRunning) return null;
+  if (run?.percent !== undefined) return <Running name={run.name} percent={run.percent} />;
+  return run?.failure && person && run.isOf(person) ? <Failure failure={run.failure} /> : null;
+}
+
+/** How many games the network that guesses `person`'s moves learned from, if one was trained on them. */
+export function TrainedOn({ person }: { readonly person: PersonProfile }) {
+  const { data } = useDLE(getTraining, person);
+  if (!data?.trained) return null;
+  const { games } = data.trained;
   return (
-    <View style={styles.lines}>
-      {!person || (isRunning && isTheirs) ? null : (
-        <Trained person={person} waitsFor={isRunning ? run.name : undefined} />
-      )}
-      {isRunning ? <Running name={run.name} percent={run.percent} /> : null}
-      {isTheirs && run?.failure ? <Failure failure={run.failure} /> : null}
-    </View>
+    <Tip
+      tip={`Where ${person.name} has no game, their moves are guessed by Maia, trained on ${plural(games, 'game')} of theirs.`}
+      style={styles.known}
+    >
+      <Text role="label" tone="secondary" style={styles.text}>
+        Trained on {plural(games, 'game')}
+      </Text>
+      <InfoMark size={14} />
+    </Tip>
   );
 }
 
-/** What is trained on `person`, if anything, and the press that trains; while someone else is trained, it `waitsFor` them. */
-function Trained({
+/**
+ * Trains the guesses at a person's moves on their games, tunes them further
+ * once there are games they haven't learned, and forgets it all: nothing of
+ * that while they are being trained. Either closes the menu it is in
+ * (`onClose`): `TrainingProgress` shows how a training goes, and what is
+ * forgotten takes the pressed button with it.
+ */
+export function TrainingActions({
   person,
-  waitsFor,
+  onClose,
 }: {
   readonly person: PersonProfile;
-  readonly waitsFor: string | undefined;
+  readonly onClose: () => void;
 }) {
   const ctrl = useController();
-  const { name, accounts } = person;
+  const run = useTrainingRun();
   const { data } = useDLE(getTraining, person);
+  const isRunning = run?.percent !== undefined;
+  if (isRunning && run.isOf(person)) return null;
+  const { name, accounts } = person;
   const trained = data?.trained;
   const fresh = trained ? countNewGames(accounts, trained) : 0;
   const whyNot =
-    whyWait(person, waitsFor) ??
+    whyWait(person, isRunning ? run.name : undefined) ??
     (data ? undefined : `Looks for what was learned from ${name}'s games before.`) ??
     (trained && !fresh ? `It has learned from all of ${name}'s games.` : undefined);
+  const train = () => {
+    onClose();
+    void trainOn(ctrl, person, trained);
+  };
+  const forget = () => {
+    onClose();
+    void forgetTraining(ctrl, person);
+  };
   return (
-    <View>
-      {trained ? (
-        <View style={styles.row}>
-          <Tip
-            tip={`Where ${name} has no game, their moves are guessed by Maia, trained on ${plural(trained.games, 'game')} of theirs.`}
-            style={styles.known}
-          >
-            <Text role="label" tone="secondary" style={styles.text}>
-              Trained on {plural(trained.games, 'game')}
-            </Text>
-            <InfoMark size={14} />
-          </Tip>
-          <View style={styles.action}>
-            <PersonAction
-              icon="arrow-undo"
-              label="Forget the training"
-              tip={`Forget all that was learned from ${name}'s games, and guess their moves from positions like theirs again.`}
-              onPress={() => void forgetTraining(ctrl, person)}
-            />
-          </View>
-        </View>
-      ) : null}
-      <Tip
+    <>
+      <MenuAction
+        icon="barbell-outline"
         tip={
           whyNot ??
           (trained
             ? `Learn from all of ${name}'s games again, with ${plural(fresh, 'new game')}. It takes as long as the first time.`
             : `Learn from ${name}'s games to guess their moves better where they have no game. It takes minutes, longer the more games there are, while you play on. Keep the app open until it's done.`)
         }
-        focusable={!!whyNot}
+        onPress={whyNot ? undefined : train}
       >
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={!!whyNot}
-          onPress={() => void trainOn(ctrl, person, trained)}
+        {trained
+          ? `Further tune${fresh ? ` · ${plural(fresh, 'new game')}` : ''}`
+          : `Train on ${name}`}
+      </MenuAction>
+      {trained ? (
+        <MenuAction
+          icon="arrow-undo"
+          tip={`Forget all that was learned from ${name}'s games, and guess their moves from positions like theirs again.`}
+          onPress={forget}
         >
-          <Icon name="barbell-outline" size={15} />{' '}
-          {trained ? 'Further tune' : 'Train on this player'}
-          {fresh ? ` · ${plural(fresh, 'new game')}` : ''}
-        </Button>
-      </Tip>
-    </View>
+          Forget the training
+        </MenuAction>
+      ) : null}
+    </>
   );
 }
 
@@ -161,11 +166,10 @@ function whyWait({ name, accounts, games }: PersonProfile, other: string | undef
 }
 
 const styles = StyleSheet.create({
-  lines: { gap: 8 },
   failure: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  known: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  known: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   text: { flexShrink: 1 },
-  // As wide as one of the buttons beside the games, and as far right as the last, to stand under it.
+  // The button takes a share of a row (`PersonAction`), here one of its own that ends its icon where the line ends.
   action: {
     flexDirection: 'row',
     width: ACTION_WIDTH,

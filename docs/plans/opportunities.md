@@ -190,9 +190,9 @@ which `bandShare` reads for the thin bands. The lesson's own positions store it 
 counting a question the answer store lacks as no games. A position no band has measured yet splits
 its games equally among the guide's moves.
 In a set-up's lines, a band is not asked for counts below a move fewer than `MIN_GAMES` of its games
-play; it stores no games there, and Maia's share stands in. The importer keeps set-ups whose payoff
-from the position before the entering move is 10 points (`MISTAKE_LOSS`) or more, plus every study
-trap. The live list ("From this position") sorts by score and shows any set-up with a payoff over 1
+play; it stores no games there, and Maia's share stands in. The importer first selects set-ups whose
+payoff from the position before the entering move is 10 points (`MISTAKE_LOSS`) or more, plus the
+measured set-ups already marked as study traps or finds, then leaves out the least worth (piece M). The live list ("From this position") sorts by score and shows any set-up with a payoff over 1
 point, always including the best few ahead of the board. Payoffs the live finder estimates from
 sketches are labeled estimates and never ranked with stored ones. Besides `GAMBIT_FLOOR`, the share
 floor, `MIN_GAMES`, the reach floor and these two payoff floors, nothing decides a set-up:
@@ -573,6 +573,12 @@ exits share one order, by the share of games in the band that reaches them most
 (`scripts/import-study/setupSources.ts`), and one budget per lesson: after 30,000 answers no more
 are started (#475). Example: 9.2% of 1800 games reach the position after the London's 1.d4 d5 2.Bf4
 e6 3.e3 Nf6, by any move order, so 4.Nf3 there is measured 9th.
+
+Once measured, a set-up is left out when it is worth too little (Nathaniel, 2026-12-29): in every
+band that scores it (at least one), it is among the lowest-scored rows of the lesson's list from the
+start, set-ups and marked mistakes together, that add under 1% of all its rows' scores
+(`negligibleSetups`). Marked mistakes count toward that total and always stay, and so do study traps
+and finds. Example: 58 of the 85 set-ups in Berlin's shipped lesson are this small.
 
 Off the guide (Nathaniel, 2026-12-11; #416): the importer also looks for traps past the exits, the
 common opponent moves that leave the guide once the lesson is picked, and writes the lines it keeps

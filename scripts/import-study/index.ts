@@ -166,7 +166,14 @@ import {
 } from './finds';
 import { cpuGate, limitCpu } from './cpuGate';
 import { bandHosts } from './finderHost';
-import { boardScores, measureSources, SETUP_BUDGET, type SetupSource } from './guideSetups';
+import {
+  boardScores,
+  measureSources,
+  NEGLIGIBLE_SHARE,
+  splitNegligible,
+  SETUP_BUDGET,
+  type SetupSource,
+} from './guideSetups';
 import { closeWhileBusy, onWsl } from './idleGate';
 import { lichessFetch } from './lichessFetch';
 import { nodeMaiaShares } from './maia';
@@ -177,6 +184,7 @@ import {
   lichessExplorer,
   type LichessExplorer,
   withEstimates,
+  withEstimatesFrom,
 } from './popularity';
 import {
   derive,
@@ -519,7 +527,7 @@ async function buildWithEngines(
   if (counting) {
     // The guide's moves past each set-up are picked by their counts, as the finds' are.
     const counted = await addPopularity(lesson, explorer.ask, sourcesOf(explorer));
-    const { hosts, scouts, stop } = await bandHosts(counted, RATING_BANDS, explorer, ENGINES);
+    const { hosts, scouts, maia, stop } = await bandHosts(counted, RATING_BANDS, explorer, ENGINES);
     try {
       // Past the exits, the moves that pick the lesson, after which the app keeps it off the guide.
       const picks = lessonIndex(indexedWith(INDEX_FILE, counted))[lesson.id].lines.map(
@@ -527,19 +535,36 @@ async function buildWithEngines(
       );
       const sources = await setupSources(counted, hosts, picks);
       const found = await measureSources(counted, sources, hosts, { scouts });
-      lesson = writeSetups(lesson, found.setups, found.bestPlay);
+      // Every set-up written once to judge them.
+      const all = writeSetups(lesson, found.setups, found.bestPlay);
+      // Any band's host will do: the bands share their searches.
+      const [boards, allCounted] = await Promise.all([
+        boardScores(all, hosts[0]),
+        addPopularity(all, explorer.ask, sourcesOf(explorer)),
+      ]);
+      // With Maia's estimates where counts are thin, as the written lesson gets them, from the
+      // hosts' threads, which wait at the CPU gate as `yarn stats` needs.
+      const judged = await withEstimatesFrom(
+        withBestPlay(allCounted, boards),
+        (line, band) => maia.shares(maiaForBand(band), line),
+        ENGINES,
+      );
+      const { kept, dropped } = splitNegligible(lesson, judged, found.setups);
+      lesson = withBestPlay(writeSetups(lesson, kept, found.bestPlay), boards);
+      // A dropped set-up's booked reply can have hidden boards that now lead to a kept one.
+      const opened = await boardScores(lesson, hosts[0]);
+      lesson = withBestPlay(lesson, opened);
       const measured = sources.slice(0, sources.length - found.skipped.length);
       const tally = (of: readonly SetupSource[]) => {
         const book = of.filter(({ from }) => from === 'book').length;
         return `${book} book moves and ${of.length - book} exits`;
       };
       console.log(
-        `set-ups: ${found.setups.length} written from ${tally(measured)}: ${found.setups.map(({ line }) => sans(lesson, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${tally(found.skipped)} left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
+        `set-ups: ${kept.length} written from ${tally(measured)}: ${kept.map(({ line }) => sans(all, line)).join('; ') || 'none'}; ${dropped.length} left out as adding under ${NEGLIGIBLE_SHARE * 100}% of the lesson's value in every band that scores them: ${dropped.map(({ line }) => sans(all, line)).join('; ') || 'none'}; ${found.asked} answers asked, ${tally(found.skipped)} left unmeasured past the budget of ${SETUP_BUDGET}; ${found.differing} band choices off the stored lines`,
       );
-      // Any band's host will do: the bands share their searches.
-      const boards = await boardScores(lesson, hosts[0]);
-      lesson = withBestPlay(lesson, boards);
-      console.log(`board scores: ${Object.keys(boards).length} positions searched in full`);
+      console.log(
+        `board scores: ${Object.keys(boards).length + Object.keys(opened).length} positions searched in full`,
+      );
     } finally {
       stop();
     }
