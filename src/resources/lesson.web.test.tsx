@@ -19,12 +19,12 @@ jest.mock('./lessonData', () => ({
     return mockDownload;
   },
 }));
-/** The lessons asked for beside the game's, none where nothing is. */
-let mockAsked: readonly LessonId[] | null = null;
+/** The lessons each request asked for, over the last hook rendered (`loaded`). */
+let mockAsked: (readonly LessonId[])[] = [];
 let mockLoaded = false;
 jest.mock('@data-client/react', () => ({
   useDLE: (_endpoint: unknown, ids: readonly LessonId[] | null) => {
-    mockAsked = ids;
+    if (ids) mockAsked.push(ids);
     return {};
   },
   useCache: (_endpoint: unknown, ids: readonly LessonId[] | null) =>
@@ -55,6 +55,7 @@ function loaded<T>(
 ): T {
   const guides = guidesThrough(INDEX, 'white', line, [lesson]);
   let given!: T;
+  mockAsked = [];
   function Beside() {
     given = useGuides(guides);
     return null;
@@ -71,23 +72,23 @@ describe('useGuidesBeside', () => {
 
   it('loads the other guides at the position behind the screen, where one is no longer picked', () => {
     expect(Object.keys(beside(LINE).guides.lessons)).toEqual(['boden-kieseritzky']);
-    expect(mockAsked).toEqual(['italian']);
+    expect(mockAsked).toEqual([['italian']]);
     mockLoaded = true;
     expect(beside(LINE).guides.lessons).toEqual(LESSONS);
     beside(LINE.slice(0, 2));
-    expect(mockAsked).toBeNull();
+    expect(mockAsked).toEqual([]);
     beside(LINE.slice(0, 5));
-    expect(mockAsked).toBeNull();
+    expect(mockAsked).toEqual([]);
   });
 
   it('asks for none on a device that holds them, says which are missing, and has those something else loaded', () => {
     mockDownload = false;
     const { guides, missing } = beside(LINE);
     expect([Object.keys(guides.lessons), missing]).toEqual([['boden-kieseritzky'], ['italian']]);
-    expect(mockAsked).toBeNull();
+    expect(mockAsked).toEqual([]);
     mockLoaded = true;
     expect(beside(LINE)).toMatchObject({ guides: { lessons: LESSONS }, missing: [] });
-    expect(mockAsked).toBeNull();
+    expect(mockAsked).toEqual([]);
   });
 });
 
@@ -99,9 +100,9 @@ describe('useSavedGuides', () => {
         useSavedGuides(guides, (id) => saved.includes(id)),
       );
     savedIn();
-    expect(mockAsked).toBeNull();
+    expect(mockAsked).toEqual([]);
     savedIn('italian');
-    expect(mockAsked).toEqual(['italian']);
+    expect(mockAsked).toEqual([['italian']]);
   });
 });
 
@@ -118,13 +119,14 @@ describe('useGuidesPlayed', () => {
     };
     const setups = [saved];
     const savedIn = (id: string) => (id === 'boden-kieseritzky' ? setups : []);
+    // A device asks for no guide beside the board's, so only for the save's.
+    mockDownload = false;
     for (const line of [saved.line, uciLine('e4', 'e5', 'd3', 'Nc6', 'Nf3')]) {
-      mockAsked = null;
       const played = () =>
         loaded(line, (guides) => useGuidesPlayed(guides, savedIn, line.length), LESSONS.italian);
       mockLoaded = false;
       played();
-      expect(mockAsked).toEqual(['boden-kieseritzky']);
+      expect(mockAsked).toEqual([['boden-kieseritzky']]);
       mockLoaded = true;
       const { both } = played();
       expect(both.played.path.steps[line.length].guides).toContain('boden-kieseritzky');

@@ -663,6 +663,7 @@ export function throughSaved(
     const saved = savedIn(id);
     return saved.length ? [{ id, ...savedPlaces(saved) }] : [];
   });
+  if (!places.length) return path;
   const steps = path.steps.map((step) => {
     if (step.picking) return step;
     const joining = (part: 'moves' | 'ends', listed: readonly string[]) =>
