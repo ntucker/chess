@@ -59,14 +59,18 @@ function aboutOf(opponent: Opponent) {
   return estimated ? `${style} Its rating is an estimate.` : style;
 }
 
-/** The opponent setting on the strength slider: the bar's picker and a phone's settings sheet. */
-export function OpponentStrength() {
+/**
+ * The opponent setting on the strength slider: the bar's picker and a phone's
+ * settings sheet. `byEdge`: it ends near the screen's edges, as in that sheet.
+ */
+export function OpponentStrength({ byEdge }: { readonly byEdge?: boolean }) {
   const { opponent, profile } = useSettings();
   const dispatch = useSettingsDispatch();
   return (
     <StrengthSlider
       // Another person's starts over, so the stop it keeps (`kept`) is theirs.
       key={profile && profileKey(profile)}
+      byEdge={byEdge}
       isFallback={!!profile}
       value={opponent}
       onChoose={(choice) => dispatch({ type: 'chosen', choice: { opponent: choice } })}
@@ -75,6 +79,7 @@ export function OpponentStrength() {
 }
 
 interface StrengthProps {
+  readonly byEdge: boolean | undefined;
   /** It is for where a person's games don't say, not for the whole game. */
   readonly isFallback: boolean;
   readonly value: Opponent;
@@ -92,7 +97,7 @@ interface StrengthProps {
  * resting mouse, the keyboard's focus, or a tap on the heading shows it); on
  * native only the heading is, since a tap on the slider moves its thumb.
  */
-function StrengthSlider({ isFallback, value, onChoose }: StrengthProps) {
+function StrengthSlider({ byEdge, isFallback, value, onChoose }: StrengthProps) {
   // The step it opened on, from its mount: the popover and the sheet unmount it as they close.
   const [kept] = useState(value);
   const steps = stepsFor(value, kept);
@@ -143,7 +148,7 @@ function StrengthSlider({ isFallback, value, onChoose }: StrengthProps) {
         setSlid(undefined);
         onChoose(steps[index]);
       }}
-      style={styles.slider}
+      style={[styles.slider, byEdge && styles.byEdge]}
     >
       <Track steps={steps} shownAt={shownAt} />
     </Slider>
@@ -276,6 +281,8 @@ const styles = StyleSheet.create({
     marginTop: SLIDER_GAP - SLIDER_REACH,
     marginBottom: -SLIDER_REACH,
   },
+  // Its end stops clear the 30 dp at a screen's edge where Android takes a drag for Back, past the sheet's 20.
+  byEdge: { marginHorizontal: 10 },
   stop: {
     position: 'absolute',
     top: '50%',
