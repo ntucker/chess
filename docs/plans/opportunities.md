@@ -191,7 +191,7 @@ counting a question the answer store lacks as no games. A position no band has m
 its games equally among the guide's moves.
 In a set-up's lines, a band is not asked for counts below a move fewer than `MIN_GAMES` of its games
 play; it stores no games there, and Maia's share stands in. The importer first selects set-ups whose
-payoff from the position before the entering move is over 1 point, plus the measured set-ups
+payoff from the position before the entering move is over 1 point in some rating band, plus the measured set-ups
 already marked as study traps or finds, then leaves out the least worth (piece M). (It used 10
 points, `MISTAKE_LOSS`, until Nathaniel's call on 2026-12-30: that floor ignores reach, and dropped
 the Vienna's 4.e5, which 6.4% of games reach and which pays just under 10 points.) The live list
