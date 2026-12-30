@@ -22,7 +22,7 @@ export type Judgements = Readonly<Record<RepeatedMove['id'], Judgement>>;
 
 /**
  * What Stockfish made of the moves the learner repeats (`RepeatedMove.id`): a
- * minute or two of searches on a phone, which it takes only once.
+ * minute or two of searches on a phone, not taken again while these are kept.
  */
 export class DeviceJudgements extends KeptEntity {
   readonly moves: Judgements = {};

@@ -207,8 +207,8 @@ const forgetProfile = new Endpoint(
     },
     sideEffect: true,
     name: 'forgetProfile',
-    // So that they are asked for again however long after: the store forgets that an entity was
-    // invalidated once this passes, and takes a kept answer without its entity for an empty one.
+    // So that their games are asked for again however long after: the store forgets that an entity
+    // was invalidated once this passes, and takes a kept answer without its entity for an empty one.
     dataExpiryLength: Infinity,
   },
 );

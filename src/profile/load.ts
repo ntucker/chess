@@ -14,6 +14,7 @@ import { lichessPlayerPgn } from '@/lichess/games';
 import type { PositionKey, Uci } from '@/lesson/lesson';
 import { positionHash } from '@/progress/progress';
 import { SiteFailure } from '@/sites/answer';
+import { inSlices, type Steps } from '@/slices';
 
 import {
   gameKey,
@@ -107,7 +108,7 @@ async function askLichess(name: string, ask: Ask): Promise<Page> {
     speeds: PROFILE_SPEEDS,
     ...('after' in ask ? { since: ask.after } : { until: ask.before }),
   });
-  const read = await readGames(splitPgn(pgn), { site: 'lichess', name });
+  const read = await inSlices(readGames(splitPgn(pgn), { site: 'lichess', name }));
   const times = read.map(({ at }) => at);
   return {
     games: read.flatMap(({ game }) => game ?? []),
@@ -136,7 +137,7 @@ async function askChesscom(name: string, ask: Ask): Promise<Page> {
     if (!(error instanceof SiteFailure && error.status === 404)) throw error;
     return [];
   });
-  const read = await readGames(pgns, { site: 'chess.com', name });
+  const read = await inSlices(readGames(pgns, { site: 'chess.com', name }));
   return {
     games: read.flatMap(({ game }) => game ?? []),
     covers: { from: starts[index], to: starts[index + 1] ?? starts[index] },
@@ -167,28 +168,22 @@ function monthStart(month: string) {
 /**
  * The games of `pgns`, one each, by when each started, with what practising against
  * `player` needs of it, unless it doesn't count: another pace, a variant, no
- * move of theirs, or neither player theirs. It reads a slice at a time
- * between frames, since replaying a page's games takes a phone a while.
+ * move of theirs, or neither player theirs. A step for each, since replaying
+ * a page's games takes a phone a while.
  */
-async function readGames(
+function* readGames(
   pgns: readonly string[],
   player: ProfileId,
-): Promise<{ at: number; game?: ProfileGame }[]> {
+): Steps<{ at: number; game?: ProfileGame }[]> {
   const read: { at: number; game?: ProfileGame }[] = [];
-  let until = performance.now() + SLICE_MS;
   for (const pgn of pgns) {
     const [parsed] = parsePgn(pgn);
     const at = parsed && startedAt(parsed);
     if (at !== undefined) read.push({ at, game: readGame(parsed, at, player) });
-    if (performance.now() < until) continue;
-    await new Promise((resolve) => setTimeout(resolve));
-    until = performance.now() + SLICE_MS;
+    yield;
   }
   return read;
 }
-
-/** How long a slice of reading takes: half of a frame. */
-const SLICE_MS = 8;
 
 function readGame(
   parsed: Game<PgnNodeData>,

@@ -30,13 +30,14 @@ import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { touchTarget } from '@/theme/touch';
 
 import { CostlyMoves } from './CostlyMoves';
+import { OwnTraps } from './OwnTraps';
 import { WeakOpenings } from './WeakOpenings';
 import { Working } from './Working';
 
 /**
  * What to look out for (/look-out): what the learner's own lichess or
- * chess.com games show, the moves they keep playing that cost them, and the
- * openings they score below their level in.
+ * chess.com games show, the moves they keep playing that cost them, the
+ * openings they score below their level in, and the traps their moves allow.
  * `name` is one they typed on Import.
  */
 export function LookOutPage({ name }: { readonly name?: string }) {
@@ -170,13 +171,18 @@ export function LookOut({ name }: { readonly name?: string }) {
 /** What the games show. */
 function Findings({ profile }: { readonly profile: Profile }) {
   const { games } = profile;
+  // `ProfileGamesLine` says why it failed, with a way to try again.
+  const { loading } = useProfileLoading(profile);
   // The lists wait for every game asked for, since each game can change their counts and order,
   // and keep the last ones while older games load. Stockfish starts with those here.
   const [whole, setWhole] = useState<Profile['games']>();
-  if (hasWanted(profile) && whole !== games) setWhole(games);
+  // Traps take seconds to find, so they wait for games played since the last visit too.
+  const [newest, setNewest] = useState<Profile>();
+  if (hasWanted(profile)) {
+    if (whole !== games) setWhole(games);
+    if (!loading && newest !== profile) setNewest(profile);
+  }
   const found = useCostlyMoves(whole ?? games, !!whole);
-  // `ProfileGamesLine` says why, with a way to try again.
-  const { loading } = useProfileLoading(profile);
   const waiting = (
     <Working
       label="Loading your games"
@@ -191,6 +197,9 @@ function Findings({ profile }: { readonly profile: Profile }) {
       <Stack gap="6" style={styles.list}>
         <List heading="Openings you score below your level in">
           {whole ? <WeakOpenings games={whole} /> : waiting}
+        </List>
+        <List heading="Traps opponents could set for you">
+          {newest ? <OwnTraps profile={newest} /> : waiting}
         </List>
       </Stack>
       <View style={styles.list}>
