@@ -501,9 +501,7 @@ export const settleCounted = <R extends { readonly requests: readonly Request[] 
  * as the app lists it from a board at the position before, or where it is a set-up in
  * some band and `lesson` already marks a mistake there. The plan keeps
  * "every study trap"; the finds the opportunities step marked (./finds.ts)
- * are kept too (and never left out as negligible), so every mark the list
- * shows is ranked as a set-up. The
- * importer builds `lesson` from its sources on every run, so a set-up's own
+ * are kept too (and never left out as negligible). The importer builds `lesson` from its sources on every run, so a set-up's own
  * marks from a run before never keep it.
  */
 function keptSetup(lesson: Lesson, entered: Node, measured: readonly (Setup | undefined)[]) {
