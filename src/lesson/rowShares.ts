@@ -7,12 +7,13 @@
  */
 import { chanceText, shareText } from '@/analysis/quality';
 import { mistakesMade } from '@/maia/ratings';
-import { sourceId, sourceShares } from '@/opportunity/saved';
+import { sourceShares } from '@/opportunity/saved';
 import type { LiveShares } from '@/opportunity/walk';
 import { type Guess, isTheirOwn, type SimilarPlay } from '@/profile/habits';
 import { gameNoun } from '@/profile/person';
 import { plural } from '@/words';
 
+import { thousandths } from './finds';
 import { shownRows } from './guidance';
 import type { ListProps } from './guideList';
 import { isCountedMistake, type SharedReply, type TrapStep } from './opportunityGuide';
@@ -133,9 +134,12 @@ function mistakeShare(
   shown: Shares[number],
 ): Shares[number] {
   if (shown?.sharedBy?.from !== 'maia' || shown.corrected || !isCountedMistake(step)) return shown;
+  const { rating } = shown.sharedBy;
   const trap = replyShare(row, step.among);
-  if (!trap?.corrected || sourceId(trap.sharedBy!) !== sourceId(shown.sharedBy)) return shown;
-  return { ...shown, share: shown.share! * mistakesMade(shown.sharedBy.rating) };
+  const alike =
+    trap?.corrected && trap.sharedBy?.from === 'maia' && trap.sharedBy.rating === rating;
+  // Rounded as the trap's is, so both read the same percentage.
+  return alike ? { ...shown, share: thousandths(shown.share * mistakesMade(rating)) } : shown;
 }
 
 /** Whether `shares` give more rows one than `most`, or as many that make up more of the games. */
@@ -258,12 +262,14 @@ export const asksShares = (
 const offersChoice = (shared: number, guided = 0) => shared > 1 || (guided > 1 && shared > 0);
 
 /** A share, and whose replies it counts or estimates where not the lesson's games. */
-type SourcedShare = CountedShare & Pick<SharedReply, 'sharedBy' | 'corrected'>;
+interface SourcedShare extends Pick<SharedReply, 'ofGames' | 'sharedBy' | 'corrected'> {
+  readonly share: number;
+}
 /** Each listed row's share, where it has one. */
 type Shares = readonly (SourcedShare | undefined)[];
 
 /** The share `row`'s move has among a trap's `replies`. */
 export function replyShare({ move }: Candidate, replies: readonly SharedReply[]) {
   const reply = replies.find((listed) => listed.move.uci === move.uci);
-  return reply?.share === undefined ? undefined : reply;
+  return reply?.share === undefined ? undefined : { ...reply, share: reply.share };
 }

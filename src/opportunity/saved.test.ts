@@ -294,10 +294,16 @@ describe('estimatedSetup and withMeasure', () => {
     expect(seed.lines).toEqual([
       { uci: setup!.mistakes[0].uci, share: 0.3, cost: expect.any(Number) },
     ]);
-    expect(seed.measured).toBe(false);
+    expect(seed).toMatchObject({ measured: false, revision: MEASURE_REVISION });
     // While it runs: its lines as far as they go, its numbers the estimate's.
-    const walking = withMeasure(seed, { walked: measure.walked, whole: false });
-    expect(walking).toMatchObject({ reach: 0.6, trapped: seed.trapped, measured: false });
+    const older = { ...seed, revision: undefined };
+    const walking = withMeasure(older, { walked: measure.walked, whole: false });
+    expect(walking).toMatchObject({
+      reach: 0.6,
+      trapped: seed.trapped,
+      measured: false,
+      revision: MEASURE_REVISION,
+    });
     expect(walking.lines.length).toBeGreaterThan(seed.lines.length);
     // The walk's lines to a thousandth, as a whole measure's: what a save mid-measure keeps.
     const rounded = (n?: number) => n === undefined || thousandths(n) === n;

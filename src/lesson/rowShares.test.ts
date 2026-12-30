@@ -212,7 +212,7 @@ describe("a mistake's share", () => {
         {
           kind: 'reply',
           among: [
-            { ...NF6, share: 1 - share, sharedBy },
+            { ...NF6, share: 0.8, sharedBy },
             { ...D5, share, sharedBy, ...(!raw && { corrected: true }) },
           ],
           cost: cost ?? undefined,
@@ -240,7 +240,12 @@ describe("a mistake's share", () => {
     [
       'corrected once where the trap has the only estimates',
       { candidates: [d5], stepRows: [nf6], steps: trap(0.15) },
-      [0.15, 0.85],
+      [0.15, 0.8],
+    ],
+    [
+      'rounded as the trap rounds it, so both read 23%',
+      { live: { ...live, shares: { g8f6: 0.7, d7d5: 0.2998 } }, steps: trap(0.225) },
+      [0.7, 0.225],
     ],
     [
       "never the trap's own, estimated by another move order",
