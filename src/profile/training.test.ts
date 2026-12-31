@@ -91,9 +91,9 @@ describe('planTraining', () => {
     );
   });
 
-  it('teaches a game by its side and moves alone', () => {
-    const plan = planTraining([account(NED, games(1000, 1))], 1600);
-    expect(plan.tuning.games[0]).toEqual({ side: 'white', moves: PLAYED.moves });
+  it('teaches a whole game by its side and moves alone', () => {
+    const plan = planTraining([account(NED, [{ ...PLAYED, later: ['g1f3'] }])], 1600);
+    expect(plan.tuning.games[0]).toEqual({ side: 'white', moves: [...PLAYED.moves, 'g1f3'] });
   });
 });
 

@@ -18,6 +18,7 @@ const keep = (name: string, checked: number, share: number, count = 1) => {
     speed: 'blitz',
     side: 'white',
     moves: ['e2e4'],
+    later: [],
     movedIn: ['start'],
     opening,
   } as const;

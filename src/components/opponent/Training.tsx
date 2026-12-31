@@ -7,7 +7,7 @@ import { NEW_VERSION } from '@/files/newVersion';
 import { reload } from '@/files/reload';
 import { GUESSED_PLIES } from '@/profile/habits';
 import { hasAllWanted, type PersonId } from '@/profile/person';
-import { FEWEST_GAMES, countNewGames } from '@/profile/training';
+import { FEWEST_GAMES, countNewGames, pastGuesses } from '@/profile/training';
 import type { PersonProfile } from '@/resources/profiles';
 import { forgetTraining, getTraining, useTrained } from '@/resources/training';
 import { stopTraining, trainOn, type TrainingRun, useTrainingRun } from '@/resources/trainingRun';
@@ -32,9 +32,13 @@ export function TrainedOn({ person }: { readonly person: PersonId }) {
   const trained = useTrained(person);
   if (!trained) return null;
   const { games, rating } = trained;
+  // One trained before whole games were learned stops where the openings do.
+  const until = pastGuesses(GUESSED_PLIES, trained)
+    ? ` up to move ${GUESSED_PLIES / 2}, where its ${rating} level plays on. Tune it further for whole games.`
+    : ', all game long.';
   return (
     <Tip
-      tip={`Where ${person.name} has no game, Maia guesses their moves up to move ${GUESSED_PLIES / 2}, trained from its ${rating} level on ${plural(games, 'game')} of theirs. After that, its ${rating} level plays.`}
+      tip={`Where ${person.name} has no game, Maia, trained from its ${rating} level on ${plural(games, 'game')} of theirs, guesses their moves${until}`}
       style={styles.known}
     >
       <Text role="label" tone="secondary" style={styles.text}>
@@ -86,8 +90,8 @@ export function TrainingActions({
         tip={
           whyNot ??
           (trained
-            ? `Learn from all of ${name}'s games again${fresh ? `, with ${plural(fresh, 'new game')}` : ''}. It takes minutes, longer the more games there are.`
-            : `Learn from ${name}'s games to guess their moves better where they have no game. It takes minutes, longer the more games there are, while you play on. Keep the app open until it's done.`)
+            ? `Learn from all of ${name}'s games again${fresh ? `, with ${plural(fresh, 'new game')}` : ''}. It can take half an hour or more for 2,000 games, less for fewer.`
+            : `Learn from ${name}'s games to guess their moves better where they have no game. It can take half an hour or more for 2,000 games, less for fewer, while you play on. Keep the app open until it's done.`)
         }
         onPress={whyNot ? undefined : train}
       >

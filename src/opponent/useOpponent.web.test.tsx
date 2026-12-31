@@ -94,6 +94,7 @@ describe('useTrainedRating', () => {
     speed,
     side: 'white',
     moves: [],
+    later: [],
     movedIn: [],
     rating,
   });

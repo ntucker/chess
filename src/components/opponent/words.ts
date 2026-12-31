@@ -4,12 +4,11 @@ import type { Lesson, Uci } from '@/lesson/lesson';
 import { lineKeys, personPlaysFrom } from '@/lesson/select';
 import { gameCountText } from '@/lesson/share';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
-import { GUESSED_PLIES } from '@/profile/habits';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import { pastTheirGames } from '@/profile/opponent';
 import { gameNoun, type PlayedPerson } from '@/profile/person';
 import { profileKey } from '@/profile/profile';
-import type { Trained } from '@/profile/training';
+import { pastGuesses, type Trained } from '@/profile/training';
 import { plural } from '@/words';
 
 /** What the opponent's strength is for with a person chosen: they play their own moves first. */
@@ -32,9 +31,9 @@ function theirMoves(profile: PlayedPerson, side: Color, line: readonly string[])
  * games don't say. `last` is whose place the game says the last move was
  * played in (`useGame`): `marker` says a guess where there is room for little
  * else. `trained` is what a network trained on them learned from, if one is:
- * `opponent` plays in its place from `GUESSED_PLIES` on, and where the last move
- * couldn't be guessed. `rated` is whether the lead ends before the person's own rating, not
- * before a level that plays (`OpponentPicker`).
+ * `opponent` plays in its place where it doesn't guess (`pastGuesses`), and
+ * where the last move couldn't be guessed. `rated` is whether the lead ends
+ * before the person's own rating, not before a level that plays (`OpponentPicker`).
  */
 export function describePerson(
   profile: PlayedPerson,
@@ -42,7 +41,7 @@ export function describePerson(
   line: readonly string[],
   opponent: Opponent,
   last: InPlaceOf | undefined,
-  trained?: Pick<Trained, 'games'>,
+  trained?: Pick<Trained, 'games' | 'version'>,
 ) {
   // Someone else's guess stays on the board when another person is chosen.
   const person = profileKey(profile);
@@ -54,7 +53,7 @@ export function describePerson(
   // Of the move that led here: on their next turn a guess is tried again.
   const failed = !isTheirTurn && last?.unguessed === person;
   const learned =
-    trained && theirNextPly < GUESSED_PLIES && !failed
+    trained && !pastGuesses(theirNextPly, trained) && !failed
       ? {
           lead: `${guessed ? 'Guessed moves' : `${whose} guesses`} · rated`,
           style: `${whose} Maia plays like them, trained on ${plural(trained.games, 'game')}.`,

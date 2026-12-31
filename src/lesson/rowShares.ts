@@ -183,11 +183,15 @@ function guessedShares(
 
 /** Each of `rows` with how likely the Maia that plays on finds its move. */
 function estimatedShares(rows: readonly Candidate[], { name, estimates }: MaiaPlaysOn) {
-  const headingTip = `${name} plays on here: moves are guessed only up to move ${GUESSED_PLIES / 2}. ${sourceShares(estimates.source)}`;
+  // Until Maia has answered, there is nothing to tell of.
+  const answered = Object.keys(estimates.shares).length > 0;
+  const headingTip = answered
+    ? `${name} plays on here: moves are guessed only up to move ${GUESSED_PLIES / 2}. ${sourceShares(estimates.source)}`
+    : undefined;
   return {
     rows: rows.map((candidate, n) => ({
       candidate,
-      // None until Maia has answered, where `liveShare` would say 0.
+      // None until then, where `liveShare` would say 0.
       share: estimates.shares[candidate.move.uci],
       guessed: true as const,
       shareTip: n === 0 ? headingTip : undefined,

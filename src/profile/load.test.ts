@@ -163,6 +163,7 @@ describe('loading from lichess', () => {
         speed: 'blitz',
         side: 'white',
         moves: ['e2e4', 'e7e5', 'g1f3'],
+        later: [],
         movedIn: [positionHash(keyAfter()), expect.any(String)],
         rating: 1437,
         against: 1502,
@@ -174,13 +175,14 @@ describe('loading from lichess', () => {
   });
 });
 
-it("keeps a long game's first moves only", async () => {
+it("counts a long game's first moves only, and keeps the rest", async () => {
   // Both queen's knights out and back, 8 moves a round.
   const round = (n: number) =>
     `${n}. Nc3 Nc6 ${n + 1}. Nb1 Nb8 ${n + 2}. Na3 Na6 ${n + 3}. Nb1 Nb8`;
   serve(() => pgn(1, {}, `${[1, 5, 9, 13].map(round).join(' ')} *`));
   const [game] = (await askGames(ERIK, { before: undefined })).games;
   expect(game.moves).toHaveLength(PROFILE_PLIES);
+  expect(game.later).toHaveLength(32 - PROFILE_PLIES);
   expect(game.movedIn).toHaveLength(PROFILE_PLIES / 2);
 });
 

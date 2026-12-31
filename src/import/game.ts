@@ -57,19 +57,13 @@ export const gamesFromPgn = (pgn: string): ImportedGame[] =>
 /** Each game of a site's export as its own PGN, for reading many a few at a time. */
 export const splitPgn = (pgn: string): string[] => pgn.split(/\n\s*\n(?=\[Event )/);
 
-/**
- * One game a PGN holds, unless it is standard chess with no moves. `plies`
- * stops its moves after that many, for a reader of many games' openings.
- */
-export function importedGame(
-  game: Game<PgnNodeData>,
-  plies: number = Infinity,
-): ImportedGame | undefined {
+/** One game a PGN holds, unless it is standard chess with no moves. */
+export function importedGame(game: Game<PgnNodeData>): ImportedGame | undefined {
   const tag = (name: string) => tagOf(game, name);
   const variant = tag('Variant');
   const fen = tag('FEN');
   const standard = (!fen || isStartFen(fen)) && (!variant || /^(standard|chess)$/i.test(variant));
-  const moves = standard ? mainLine(game.moves.mainline(), plies) : [];
+  const moves = standard ? mainLine(game.moves.mainline()) : [];
   if (standard && !moves.length) return undefined;
   return {
     moves,
@@ -109,12 +103,11 @@ function isStartFen(fen: string) {
   return !!pos && positionKey(pos) === START_KEY;
 }
 
-/** The main line's first `plies` moves as UCI, up to the first that isn't legal. */
-function mainLine(nodes: Iterable<{ readonly san: string }>, plies: number): Uci[] {
+/** The main line's moves as UCI, up to the first that isn't legal. */
+function mainLine(nodes: Iterable<{ readonly san: string }>): Uci[] {
   const pos = Chess.default();
   const moves: Uci[] = [];
   for (const { san } of nodes) {
-    if (moves.length >= plies) break;
     const uci = sanToUci(pos, san);
     if (!uci) break;
     playMove(pos, uci);

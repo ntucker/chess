@@ -12,10 +12,7 @@ import type { Opponent } from './opponent';
  * person chosen, the Maia it started from. The step set before is back once the training is
  * forgotten.
  *
- * That Maia plays on where the network's guesses end (`GUESSED_PLIES`), since the network learned
- * only openings. Measured on 4 chess.com players, a network trained on 600 of each one's games, in
- * 8,731 positions past there of their next 120: that Maia's likeliest move was theirs 53.6% of the
- * time, and the network's 52.2%.
+ * That Maia plays on where the network's guesses end (`pastGuesses`), or it fails to guess.
  */
 export function useOpponent(): Opponent {
   const { opponent } = useSettings();

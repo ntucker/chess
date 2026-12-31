@@ -193,15 +193,17 @@ function readGame(
   const speed = paceOf(parsed);
   // Before its moves are replayed, which most of the time goes to.
   if (!speed || !PROFILE_SPEEDS.includes(speed)) return undefined;
-  const imported = importedGame(parsed, PROFILE_PLIES);
+  const imported = importedGame(parsed);
   const side = imported?.standard ? sidePlayed(imported.players, name) : undefined;
   if (!imported || !side) return undefined;
-  const { moves, ratings, result, opening, from } = imported;
+  const { ratings, result, opening, from } = imported;
+  const moves = imported.moves.slice(0, PROFILE_PLIES);
+  const later = imported.moves.slice(PROFILE_PLIES);
   const movedIn = positionsOf(moves, side).map(positionHash);
   if (!movedIn.length) return undefined;
   const rating = ratings[side];
   const against = ratings[opposite(side)];
-  return { at, site, speed, side, moves, movedIn, rating, against, result, opening, from };
+  return { at, site, speed, side, moves, later, movedIn, rating, against, result, opening, from };
 }
 
 /** The positions of `moves`, legal from the start, in which `side` made one of them. */

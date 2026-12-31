@@ -401,6 +401,7 @@ describe('a person’s games', () => {
     // Until Maia has answered, a row has none, not 0%.
     const waiting = { ...playsOn, estimates: { ...playsOn.estimates, shares: {} } };
     expect(sharesBy(waiting).rows.map(({ share }) => share)).toEqual([undefined, undefined]);
+    expect(sharesBy(waiting).headingTip).toBeUndefined();
     expect(headingTip).toMatch(/^Maia 1900 plays on here: .* up to move 16\. Estimates: /);
     expect(asksShares([nf6, d5], { theirs: playsOn })).toBe(false);
   });

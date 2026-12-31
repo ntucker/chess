@@ -21,6 +21,8 @@ import { USERNAME } from '@/import/input';
 import type { Uci } from '@/lesson/lesson';
 import { describeOpponent, type Opponent, opponentEngine, OPPONENTS } from '@/opponent/opponent';
 
+import { movesText, parseMovesText } from './moveText';
+
 /** Whose games: a player's name on one site, matched in any case, as both sites match it. */
 export interface ProfileId {
   readonly site: GameSite;
@@ -63,6 +65,8 @@ export interface ProfileGame {
   readonly side: Color;
   /** Its first `PROFILE_PLIES` moves, both sides'. */
   readonly moves: readonly Uci[];
+  /** The moves after those, both sides', kept for a network trained on them alone to learn from. */
+  readonly later: readonly Uci[];
   /**
    * The `positionHash` of each position they moved in, in order. `moves` says
    * as much, but replaying 500 games takes a phone seconds, at every start.
@@ -112,7 +116,7 @@ export const movesOf = (side: Color, moves: readonly Uci[]) =>
 /** The paces whose games count: a bullet game's moves say less about a person's openings. */
 export const PROFILE_SPEEDS: readonly Speed[] = ['blitz', 'rapid', 'classical'];
 
-/** How many moves of each game are kept, both sides': past move 12 two games hardly ever still agree. */
+/** How many moves of each game count as its opening (`ProfileGame.moves`), both sides': past move 12 two games hardly ever still agree. */
 export const PROFILE_PLIES = 24;
 
 /** How many games load at first, and how many more each time the learner asks. */
@@ -177,9 +181,9 @@ const PEOPLES_LEVELS = OPPONENTS.filter((opponent) =>
 );
 
 /** The shape `profileText` writes; a save in another version reads as one without games, and loads as many again. */
-const VERSION = 3;
+const VERSION = 4;
 
-/** `profile` as the text the device keeps, each game's lists in one string, which takes a third less room, and the site once. */
+/** `profile` as the text the device keeps, each game's lists in one string, its moves the shortest (`movesText`), which takes much less room, and the site once. */
 export const profileText = (profile: ProfileGames) =>
   JSON.stringify({
     version: VERSION,
@@ -187,7 +191,8 @@ export const profileText = (profile: ProfileGames) =>
     games: profile.games.map((game) => ({
       ...game,
       site: undefined,
-      moves: game.moves.join(' '),
+      moves: movesText(game.moves),
+      later: movesText(game.later),
       movedIn: game.movedIn.join(' '),
     })),
   });
@@ -226,6 +231,7 @@ function parseGame(site: GameSite, saved: unknown): ProfileGame | undefined {
     !isObject(saved) ||
     typeof saved.at !== 'number' ||
     typeof saved.moves !== 'string' ||
+    typeof saved.later !== 'string' ||
     typeof saved.movedIn !== 'string'
   ) {
     return undefined;
@@ -233,7 +239,9 @@ function parseGame(site: GameSite, saved: unknown): ProfileGame | undefined {
   const side = oneOf(COLORS, saved.side);
   const speed = oneOf(PROFILE_SPEEDS, saved.speed);
   if (!side || !speed) return undefined;
-  const moves = saved.moves.split(' ');
+  const moves = parseMovesText(saved.moves);
+  const later = parseMovesText(saved.later);
+  if (!moves || !later) return undefined;
   const movedIn = saved.movedIn.split(' ');
   // One position for each move of theirs, which counting them relies on.
   if (movedIn.length !== movesOf(side, moves).length) return undefined;
@@ -243,6 +251,7 @@ function parseGame(site: GameSite, saved: unknown): ProfileGame | undefined {
     speed,
     side,
     moves,
+    later,
     movedIn,
     rating: typeof saved.rating === 'number' ? saved.rating : undefined,
     against: typeof saved.against === 'number' ? saved.against : undefined,

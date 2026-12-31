@@ -8,6 +8,7 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import { uciLine } from '@/lesson/lesson.fixture';
 import type { TunerRequest } from '@/maia/tuning/tuner.worker';
+import { GUESSED_PLIES } from '@/profile/habits';
 import { accountsOf, type PersonId } from '@/profile/person';
 import {
   GAMES_STEP,
@@ -242,6 +243,21 @@ describe('Training', () => {
       { uci: 'g2g4', share: 0.9, level: 0 },
       { uci: 'e2e4', share: 0.05, level: 1 },
     ]);
+
+    // Late in the game too, but not by a network that learned only openings.
+    const late = Array.from({ length: GUESSED_PLIES / 4 }, () =>
+      uciLine('Nf3', 'Nf6', 'Ng1', 'Ng8'),
+    ).flat();
+    const guessLate = async () => {
+      const lateGuesses = personGuesses(ctrl(), person)(late);
+      await settled();
+      return lateGuesses;
+    };
+    expect(await guessLate()).toEqual([{ uci: 'g2g4', share: 0.9 }]);
+    const key = Object.keys(localStorage).find((name) => name.includes('training/'))!;
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage[key]), version: 2 }));
+    await reopen(NED);
+    expect(await guessLate()).toEqual([]);
   });
 
   it('tunes further on new games too, only at a press', async () => {

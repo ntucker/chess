@@ -3,15 +3,9 @@ import { useMemo } from 'react';
 
 import { useInFront } from '@/context/inFront';
 import type { Uci } from '@/lesson/lesson';
-import {
-  GUESSED_PLIES,
-  type GuessedMoves,
-  likely,
-  type LikelyMove,
-  sharesInOrder,
-} from '@/profile/habits';
+import { type GuessedMoves, likely, type LikelyMove, sharesInOrder } from '@/profile/habits';
 import type { PersonGames } from '@/profile/person';
-import type { Trained } from '@/profile/training';
+import { pastGuesses, type Trained } from '@/profile/training';
 
 import { habitGuesses, useEstimate, useHabitGuesses } from './habits';
 import { getTrainedShares, getTraining, TrainedEstimate, trainedKey } from './training';
@@ -26,7 +20,7 @@ export const personGuesses =
   async (line: readonly Uci[]): Promise<readonly LikelyMove[]> => {
     const { trained } = await ctrl.fetchIfStale(getTraining, person);
     if (!trained) return habitGuesses(ctrl, person)(line);
-    if (line.length >= GUESSED_PLIES) return [];
+    if (pastGuesses(line.length, trained)) return [];
     const { shares } = await ctrl.fetchIfStale(getTrainedShares, trainedKey(trained, line));
     return likely(sharesInOrder(shares));
   };
@@ -54,7 +48,7 @@ function useTrainedGuesses(
   line: readonly Uci[],
 ): GuessedMoves | undefined {
   const inFront = useInFront();
-  const asked = line.length < GUESSED_PLIES ? trained : undefined;
+  const asked = pastGuesses(line.length, trained) ? undefined : trained;
   const key = asked ? trainedKey(asked, line) : null;
   const { error } = useDLE(getTrainedShares, inFront ? key : null);
   const shares = useQuery(TrainedEstimate, key)?.shares;
