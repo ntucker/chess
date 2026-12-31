@@ -307,5 +307,7 @@ describe('sameOpportunity', () => {
     expect(sameOpportunity(setup, { ...setup })).toBe(true);
     expect(sameOpportunity(guideRow, { ...guideRow })).toBe(true);
     expect(sameOpportunity(setup, guideRow)).toBe(false);
+    // Another way there is another walk.
+    expect(sameOpportunity(setup, { ...setup, route: ['g1f3'] })).toBe(false);
   });
 });

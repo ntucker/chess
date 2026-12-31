@@ -46,6 +46,7 @@ import {
   type SetupOpportunity,
 } from './opportunities';
 import { withoutTrapAt } from './mistakes';
+import { sameLine } from './openings';
 import { estimatedBy, guideMove, lineKeys } from './select';
 import { setupTree } from './setupTree';
 import { bandShares, type CountedShare, playedOnce } from './share';
@@ -231,7 +232,7 @@ export function guideOutline(
   const usual = cached(outlines, lesson, `${key} ${band}`, () =>
     fromSetup(lesson, key, band, outlineOf),
   );
-  return usual && line && usual.line.join() !== line.join()
+  return usual && line && !sameLine(usual.line, line)
     ? fromSetup(lesson, key, band, outlineOf, line)
     : usual;
 }

@@ -69,7 +69,7 @@ export interface OpportunityRow {
  * (`GuideOutline.before`, `entering`).
  */
 export interface RouteWords {
-  /** All of them on a route of `WHOLE_ROUTE` or fewer, else only the first. */
+  /** All the moves before those two on a route of `WHOLE_ROUTE` or fewer, else only the first. */
   readonly lead: readonly GuideMove[];
   /** Moves between `lead` and the last two go unsaid. */
   readonly skips: boolean;

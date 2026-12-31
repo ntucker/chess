@@ -148,7 +148,7 @@ describe('lessonBoard', () => {
     expect(board(ADVANCE, SETUP).board.previewCut).toBe(true);
   });
 
-  it('plays the last move of a board on the way to a set-up, with its arrow, and cuts to one that skips moves', () => {
+  it('plays the last move of a board on the way to a set-up, with its arrow, and cuts to one with no move to play', () => {
     const on = (move?: string) => {
       const { input } = board(ADVANCE);
       const at = keyAfter(...ADVANCE, 'Bf5', 'Nf3');
