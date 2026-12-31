@@ -522,8 +522,8 @@ function Row({
     own &&
     (own.from === 'saved' ? forgetAction(() => onUnsave(setup.at)) : saveAction(onSave, own.setup));
   const pointed = previewed !== undefined && sameOpportunity(previewed, setup);
-  // Apart from the caption, so that a step of the walk redraws the pointed row's alone.
-  const walked = pointed ? walk : undefined;
+  // Apart from the caption, so that a step of the walk redraws the pointed row's alone. Nothing walks without a route.
+  const walked = pointed && setup.route?.length ? walk : undefined;
   const preview = () => onPreview(setup);
   const previewPress = usePreviewPress(preview, onPreviewEnd, pointed);
   // The finder sharpens its rows in place as it searches (a row's likeliest

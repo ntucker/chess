@@ -874,9 +874,9 @@ export function withOdds(
 }
 
 /** The key of each position on `guide`'s line from the start, worked out once per guide. */
-const routeKeys = (guide: OpportunityGuide): readonly PositionKey[] =>
+export const routeKeys = (guide: GuideOutline): readonly PositionKey[] =>
   cached(guideLineKeys, guide, '', () => lineKeys(guide.line));
-const guideLineKeys = new WeakMap<OpportunityGuide, Map<string, readonly PositionKey[]>>();
+const guideLineKeys = new WeakMap<GuideOutline, Map<string, readonly PositionKey[]>>();
 
 /**
  * The moves from the start to `guide`'s row `path` (moves from the set-up),

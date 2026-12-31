@@ -274,14 +274,13 @@ describe('OpportunityList', () => {
   });
 
   it('shows and says what knowing a row gains or costs, a dash where not measured', () => {
-    // The row's words up to its caption, so its last meter ends them.
+    // The last of the last row's meters.
     const worth = (props: Partial<Props>) =>
       render(
         props,
         (host) =>
-          rowsIn(host)
-            .at(-1)!
-            .textContent?.split(/after |(?:4\.Nxc6|1\.d4) –/)[0],
+          rowsIn(host).at(-1)!.querySelector('[aria-hidden="true"]:has(> :nth-child(3))')!
+            .lastElementChild!.textContent,
       );
     expect(worth(foundAt(0.17))).toMatch(/\+17%$/);
     expect(render(foundAt(0.17), labelsIn).at(-1)).toContain('knowing it gains 17%');

@@ -365,7 +365,7 @@ function keepDrawn(layer: HTMLElement, pieces: readonly ShownPiece[], by: 'at' |
   const wanted = new Map(pieces.map((piece) => [by === 'at' ? piece.at : sliding(piece), piece]));
   for (const piece of drawnPieces(layer)) {
     if (piece.classList.contains('leaving') || !wanted.delete(piece.dataset[by]!)) piece.remove();
-    // Or the next cut would fade it in again.
+    // What stays is there already: the next cut must not fade it in again.
     else piece.classList.remove('arriving');
   }
   return [...wanted.values()];

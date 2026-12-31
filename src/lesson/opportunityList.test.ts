@@ -256,6 +256,12 @@ describe('opportunityRows', () => {
       { nth: 8, move: { san: 'Qd4', ply: 12 } },
     ]);
     expect(routeAt('d4').setup.route).toBeUndefined();
+    // A move later than saved, so numbered from the board.
+    const late = ['e3', 'e6', 'e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6'];
+    const { move, way, outline, setup } = routeAt(...late);
+    expect([move, way?.[0].move?.ply, outline?.entering.ply]).toEqual(['7...Qd4', 9, 14]);
+    expect(outline?.cause?.reply.move.ply).toBe(15);
+    expect(setup.at).toBe(savedKey(QD4));
   });
 
   it('lists a set-up both saved and found with the saved ones, each source apart', () => {

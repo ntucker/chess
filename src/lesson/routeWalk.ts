@@ -7,7 +7,7 @@
  */
 import { readPositionKey } from '@/game/replay';
 
-import type { PositionKey } from './lesson';
+import type { PositionKey, Uci } from './lesson';
 import { startsWith } from './openings';
 import { lineKeys } from './select';
 import type { RoutePreview, SetupPreview } from './view';
@@ -55,15 +55,18 @@ export function routeStops(
   if (!route) return [];
   const keys = lineKeys(route, readPositionKey(key));
   if (keys.length !== route.length + 1 || keys.at(-1) !== at) return [];
-  const lengths = new Set([...stopsOf(route.length), ...(from ? [from] : [])]);
-  return [...lengths]
-    .sort((a, b) => a - b)
-    .map((shown, n, all) => ({
-      kind: 'route',
-      at: keys[shown],
-      route: route.slice(0, shown),
-      ...(shown - (all[n - 1] ?? 0) === 1 && { move: route[shown - 1] }),
-    }));
+  const stop = (shown: number, move?: Uci): RoutePreview => ({
+    kind: 'route',
+    at: keys[shown],
+    route: route.slice(0, shown),
+    ...(move && { move }),
+  });
+  // Each plays a move or cuts as the row's words say, wherever the walk goes on from.
+  const stops = stopsOf(route.length).map((shown, n, all) =>
+    stop(shown, shown - (all[n - 1] ?? 0) === 1 ? route[shown - 1] : undefined),
+  );
+  if (!from || stops.some((each) => each.route.length === from)) return stops;
+  return [...stops, stop(from)].sort((a, b) => a.route.length - b.route.length);
 }
 
 /** Which walk pointing at `setup` from `key` is, `straight` there or not: a finder's row sharpening in place keeps its own going. */

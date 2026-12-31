@@ -59,6 +59,17 @@ describe('a walk', () => {
     expect(shownStop(nextStop(child))?.move).toBeUndefined();
   });
 
+  it('cuts where the row has a dash, even one move on from where it goes on', () => {
+    // Left after three moves for a route whose words skip to its fourth.
+    const parent = [1, 2, 3].reduce(nextStop, startWalk(HERE, setup(3, 7)));
+    const child = startWalk(HERE, setup(3, 9), { before: parent });
+    expect(child.shown).toBe(3);
+    const [dash, next] = [nextStop(child), nextStop(nextStop(child))].map(shownStop);
+    expect(dash).toMatchObject({ at: keyAfter(...LINE.slice(0, 7)) });
+    expect(dash?.move).toBeUndefined();
+    expect(next?.move).toBe(uciLine(...LINE)[7]);
+  });
+
   it('is over at once where nothing walks: no route there, or going straight', () => {
     expect(startWalk(HERE, { at: HERE })).toMatchObject({ stops: [], settled: true });
     expect(startWalk(HERE, setup(3, 10), { straight: true })).toMatchObject({ settled: true });

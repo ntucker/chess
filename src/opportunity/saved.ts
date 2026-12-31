@@ -103,11 +103,6 @@ export function savedKey(setup: Pick<SavedSetup, 'line'>): PositionKey {
 }
 const keys = new WeakMap<Pick<SavedSetup, 'line'>, PositionKey>();
 
-/** The key of each position on `setup`'s line, from the initial position on. Worked out once per set-up. */
-export const savedKeys = (setup: SavedSetup): readonly PositionKey[] =>
-  cached(lineKeysOf, setup, '', () => lineKeys(setup.line));
-const lineKeysOf = new WeakMap<SavedSetup, Map<string, readonly PositionKey[]>>();
-
 /** `setup`'s guide, from its own lines, played from the initial position, each share credited to `setup`'s source or its estimate's. Worked out once per set-up. */
 export const savedGuide = (setup: SavedSetup): OpportunityGuide =>
   cached(guides, setup, '', () => {

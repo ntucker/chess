@@ -20,7 +20,6 @@ import {
   ownSetups,
   type SavedSetup,
   savedKey,
-  savedKeys,
   savedOutline,
 } from '@/opportunity/saved';
 import type { ReplySource } from '@/opportunity/walk';
@@ -37,7 +36,7 @@ import {
   setupMeters,
 } from './opportunities';
 import { startsWith } from './openings';
-import { type GuideMove, type GuideOutline, guideOutline } from './opportunityGuide';
+import { type GuideMove, type GuideOutline, guideOutline, routeKeys } from './opportunityGuide';
 import { stopsOf } from './routeWalk';
 import type { LineLeft } from './select';
 import { type CountedShare, playedOnce } from './share';
@@ -298,13 +297,16 @@ function mistakeRow(
  * what each of those pays) until a measure walks its lines.
  */
 function ownRow(own: OwnSetup, board: Board): OpportunityRow {
-  const outline = savedOutline(own.setup);
+  const saved = savedOutline(own.setup);
+  // From the board's position on, whichever moves led the board there.
+  const from = routeKeys(saved).lastIndexOf(positionKey(board.pos));
+  const route = from < 0 ? undefined : own.setup.line.slice(from);
+  // Got there in more or fewer moves, the board numbers those ahead its own way.
+  const renumbered = route && from !== board.line.length;
+  const line = renumbered ? [...board.line, ...route] : own.setup.line;
+  const outline = renumbered ? savedOutline({ ...own.setup, line }) : saved;
   // No cause where its measure found no trap (`savedOutline`).
   const { key, entering, cause } = outline;
-  const { line } = own.setup;
-  // From the board's position on, whichever moves led the board there.
-  const from = savedKeys(own.setup).lastIndexOf(positionKey(board.pos));
-  const route = from < 0 ? undefined : line.slice(from);
   return {
     key,
     setup: {
