@@ -36,13 +36,14 @@ afterEach(async () => {
   root = undefined;
 });
 
-/** Renders the provider, and answers every settings value its child rendered with. */
+/** Renders the provider, and answers every settings value its child rendered with, each known already. */
 async function renderSettings(choose?: Partial<Settings>) {
   const seen: Settings[] = [];
   function Child() {
     const settings = useSettings();
     const dispatch = useSettingsDispatch();
     seen.push(settings);
+    expect(useKnownSettings()).toBe(settings);
     if (choose && settings.opponent !== choose.opponent) {
       queueMicrotask(() => dispatch({ type: 'chosen', choice: choose }));
     }
@@ -64,24 +65,6 @@ describe('SettingsProvider', () => {
     stored.settings = JSON.stringify({ opponent: 1900, evaluationEngine: 'maia' });
     const seen = await renderSettings();
     expect(seen[0]).toEqual({ ...DEFAULT_SETTINGS, opponent: 1900, evaluationEngine: 'maia' });
-  });
-
-  it('knows the remembered settings from the first frame on native', async () => {
-    stored.settings = JSON.stringify({ opponent: 1900 });
-    const seen: (Settings | undefined)[] = [];
-    function Child() {
-      seen.push(useKnownSettings());
-      return null;
-    }
-    await act(async () => {
-      root = createRoot();
-      root.render(
-        <SettingsProvider>
-          <Child />
-        </SettingsProvider>,
-      );
-    });
-    expect(seen[0]).toEqual({ ...DEFAULT_SETTINGS, opponent: 1900 });
   });
 
   it('reads the evaluation engine saved before settings were one object', async () => {
