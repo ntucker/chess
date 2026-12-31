@@ -31,7 +31,8 @@ export interface Settings {
   /**
    * Who plays the other side: a step on the ladder of `Opponent`. While a
    * person plays (`profile`), who plays where they have no game, which each
-   * person has their own of.
+   * person has their own of. Only what sets it reads it: `useOpponent()` says who plays, since a
+   * network trained on them leaves it unused.
    */
   readonly opponent: Opponent;
   /**

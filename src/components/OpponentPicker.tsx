@@ -10,7 +10,7 @@ import {
 import { hoversControl } from '@/pointing';
 import { reload } from '@/files/reload';
 import { describeOpponent, opponentEngine } from '@/opponent/opponent';
-import { useOpponent, useTrainedPerson } from '@/opponent/useOpponent';
+import { useOpponent, useTrainedRating } from '@/opponent/useOpponent';
 import { hasAllWanted, loadedShare } from '@/profile/person';
 import { type DownloadFailure, useFullStockfishDownload } from '@/resources/download';
 import { usePerson } from '@/resources/profiles';
@@ -55,7 +55,7 @@ const THUMB = '[role="slider"]';
  */
 export function OpponentPicker() {
   const opponent = useOpponent();
-  const trained = useTrainedPerson();
+  const trainedRating = useTrainedRating();
   const { color } = useTheme().theme.semantic;
   const [opened, setOpened] = useState<Opened>();
   const trigger = useRef<ComponentRef<typeof View>>(null);
@@ -67,7 +67,7 @@ export function OpponentPicker() {
   const pressing = useRef<AbortController>(undefined);
   const popoverId = useId();
   // What a press focuses: the slider, or, where a trained network leaves none, who plays.
-  const focused = trained ? CHOSEN_RADIO : THUMB;
+  const focusTarget = trainedRating === undefined ? THUMB : CHOSEN_RADIO;
   useEffect(
     () => () => {
       clearTimeout(closing.current);
@@ -85,7 +85,7 @@ export function OpponentPicker() {
   const press = () => {
     open('pressed');
     // One the pointer has already opened; any other focuses it as it opens.
-    focusIn(content.current, focused);
+    focusIn(content.current, focusTarget);
   };
   const close = () => {
     clearTimeout(closing.current);
@@ -134,7 +134,7 @@ export function OpponentPicker() {
   };
 
   const described = describeOpponent(opponent);
-  const level = trained ? String(trained.rating) : described.level;
+  const level = trainedRating === undefined ? described.level : String(trainedRating);
   return (
     <>
       <Pressable
@@ -191,7 +191,7 @@ export function OpponentPicker() {
           // Silk's Popover focuses its first control as it opens. Opened by pointing, it takes no focus.
           onOpenAutoFocus={(event) => {
             event.preventDefault();
-            if (opened === 'pressed') focusIn(content.current, focused);
+            if (opened === 'pressed') focusIn(content.current, focusTarget);
           }}
           onPointerEnter={(event) => hoverPopover(event, true)}
           onPointerLeave={(event) => hoverPopover(event, false)}

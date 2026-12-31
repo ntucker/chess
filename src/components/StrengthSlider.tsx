@@ -10,17 +10,17 @@ import { useState } from 'react';
 import { StyleSheet, Text as InlineText, View } from 'react-native';
 
 import { describeOpponent, type Opponent, OPPONENT_PRESETS, OPPONENTS } from '@/opponent/opponent';
-import { type TrainedPerson, useTrainedPerson } from '@/opponent/useOpponent';
+import { useTrainedRating } from '@/opponent/useOpponent';
 import { profileKey } from '@/profile/profile';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { useFontScale } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 import { TOUCH_TARGET } from '@/theme/touch';
-import { plural } from '@/words';
 
+import { TrainedOn } from './opponent/Training';
 import { BEYOND_THEIR_GAMES, PAST_THEIR_GAMES } from './opponent/words';
 import { useSpokenHint } from './SpokenHint';
-import { InfoMark, Tip } from './Tip';
+import { InfoMark } from './Tip';
 
 const WEB = process.env.EXPO_OS === 'web';
 
@@ -64,14 +64,21 @@ function aboutOf(opponent: Opponent) {
 /**
  * The opponent setting on the strength slider: the bar's picker and a phone's
  * settings sheet. With a network trained on the person chosen there is nothing
- * to set, so their rating shows in its place (`TrainedStrength`). `byEdge`: it
- * ends near the screen's edges, as in that sheet.
+ * to set, so their rating shows in its place. `byEdge`: it ends near the
+ * screen's edges, as in that sheet.
  */
 export function OpponentStrength({ byEdge }: { readonly byEdge?: boolean }) {
   const { opponent, profile } = useSettings();
   const dispatch = useSettingsDispatch();
-  const trained = useTrainedPerson();
-  if (trained) return <TrainedStrength person={trained} />;
+  const rating = useTrainedRating();
+  if (profile && rating !== undefined) {
+    return (
+      <View style={styles.rated}>
+        <Text role="heading">Rated {rating}</Text>
+        <TrainedOn person={profile} />
+      </View>
+    );
+  }
   return (
     <StrengthSlider
       // Another person's starts over, so the stop it keeps (`kept`) is theirs.
@@ -81,25 +88,6 @@ export function OpponentStrength({ byEdge }: { readonly byEdge?: boolean }) {
       value={opponent}
       onChoose={(choice) => dispatch({ type: 'chosen', choice: { opponent: choice } })}
     />
-  );
-}
-
-/** How strong a network trained on a person plays: as they do, so their rating, and what it learned from. */
-function TrainedStrength({ person }: { readonly person: TrainedPerson }) {
-  const { name, rating, root, games } = person;
-  return (
-    <Tip
-      tip={`Plays like ${name}: their own moves, and where they have no game, Maia's guesses, trained on ${plural(games, 'game')} of theirs from its ${root} level.`}
-      style={styles.heading}
-    >
-      <View style={styles.readout}>
-        <Text role="heading">Rated {rating}</Text>
-        <Text role="label" tone="secondary">
-          Trained on {plural(games, 'game')}
-        </Text>
-      </View>
-      <InfoMark size={INFO_SIZE} style={styles.info} />
-    </Tip>
   );
 }
 
@@ -283,15 +271,21 @@ function Track({ steps, shownAt }: TrackProps) {
   );
 }
 
+/** A large word and small ones after it, on one line of text while there is room. */
+const WORDS_ROW = {
+  flexDirection: 'row',
+  flexWrap: 'wrap',
+  alignItems: 'baseline',
+  columnGap: 8,
+} as const;
+
 const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   readout: {
     flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    columnGap: 8,
+    ...WORDS_ROW,
   },
+  rated: WORDS_ROW,
   // At the usual text size, what doesn't fit beside a long name ("Grandmaster") wraps out of
   // sight whole, so the slider stays put as the name changes: only ever `fallback`, which the
   // tip says too. Larger text shows it all.

@@ -1,5 +1,5 @@
 import { describeOpponent, OPPONENT_PRESETS } from '@/opponent/opponent';
-import { useTrainedPerson } from '@/opponent/useOpponent';
+import { useTrained } from '@/resources/training';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 
 import { FootnoteChoice } from './FootnoteChoice';
@@ -18,7 +18,8 @@ const OPTIONS = OPPONENT_PRESETS.map((opponent) => {
 export function OpponentChoice() {
   const { opponent, profile } = useSettings();
   const dispatch = useSettingsDispatch();
-  if (useTrainedPerson()) return null;
+  const trained = useTrained(profile);
+  if (trained) return null;
   return (
     <FootnoteChoice
       name="Opponent"

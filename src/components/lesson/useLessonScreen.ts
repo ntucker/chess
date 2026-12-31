@@ -69,7 +69,7 @@ import { estimatedSetup } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
-import { useOpponent, useTrainedPerson } from '@/opponent/useOpponent';
+import { useOpponent } from '@/opponent/useOpponent';
 import { describePerson, noneCounted } from '@/components/opponent/words';
 import { personLesson } from '@/profile/lesson';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
@@ -81,6 +81,7 @@ import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/reso
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
 import { usePlayedPerson } from '@/resources/profiles';
 import { saveSetup, unsaveSetup, useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
+import { useTrained } from '@/resources/training';
 import {
   opportunityHref,
   opportunityName,
@@ -251,7 +252,7 @@ export function useLessonScreen({
   const shipped = picked ?? shippedGuides.openings;
   const { auto, profile: whom } = useSettings();
   const opponent = useOpponent();
-  const trained = useTrainedPerson();
+  const trained = useTrained(whom);
   // Whom the learner plays against: the opportunities' numbers count their games where they have some.
   const person = usePlayedPerson(whom);
   const counted = person ? personLesson(shipped, person.games) : shipped;

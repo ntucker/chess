@@ -13,7 +13,7 @@ import { useInFront } from '@/context/inFront';
 import { requireProvider } from '@/context/requireProvider';
 import type { EvaluationEngine } from '@/evaluation/evaluation';
 import { type OpponentEngine, opponentEngine } from '@/opponent/opponent';
-import { useOpponent } from '@/opponent/useOpponent';
+import { useKnownOpponent } from '@/opponent/useOpponent';
 import { useSettings } from '@/settings/SettingsProvider';
 
 /**
@@ -27,6 +27,9 @@ export const KEEP_MS = 60_000;
  * its first question, in a host of its own (`NetworkHost` in `src/maia/`).
  */
 type HostedEngine = Exclude<EvaluationEngine | OpponentEngine['engine'], 'maia'>;
+
+/** What runs each engine. */
+type Hosts = Readonly<Record<HostedEngine, ReactElement>>;
 
 /** How many screens need each engine (`useNeedsStockfish`, `useNeedsPatricia`). */
 type Screens = Readonly<Partial<Record<HostedEngine, number>>>;
@@ -49,26 +52,31 @@ export function EnginesWhileNeeded({
   hosts,
   children,
 }: {
-  readonly hosts: Readonly<Record<HostedEngine, ReactElement>>;
+  readonly hosts: Hosts;
   readonly children: ReactNode;
 }) {
-  const { evaluationEngine } = useSettings();
-  const opponent = useOpponent();
   const [screens, setScreens] = useState<Screens>({});
-  const needed = (engine: HostedEngine) =>
-    engine === evaluationEngine ||
-    engine === opponentEngine(opponent).engine ||
-    Boolean(screens[engine]);
   return (
     <DemandContext value={setScreens}>
       {children}
-      {(Object.keys(hosts) as HostedEngine[]).map((engine) => (
-        <Kept key={engine} needed={needed(engine)}>
-          {hosts[engine]}
-        </Kept>
-      ))}
+      <NeededHosts hosts={hosts} screens={screens} />
     </DemandContext>
   );
+}
+
+/** The hosts of the engines something needs: apart, since it draws anew with every change of the store. */
+function NeededHosts({ hosts, screens }: { readonly hosts: Hosts; readonly screens: Screens }) {
+  const { evaluationEngine } = useSettings();
+  const opponent = useKnownOpponent();
+  const needed = (engine: HostedEngine) =>
+    engine === evaluationEngine ||
+    (opponent !== undefined && engine === opponentEngine(opponent).engine) ||
+    Boolean(screens[engine]);
+  return (Object.keys(hosts) as HostedEngine[]).map((engine) => (
+    <Kept key={engine} needed={needed(engine)}>
+      {hosts[engine]}
+    </Kept>
+  ));
 }
 
 /** Runs an engine's host, its child, from when it's `needed` until `KEEP_MS` after it no longer is. */

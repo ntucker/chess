@@ -3,11 +3,11 @@ import type { Lesson, Uci } from '@/lesson/lesson';
 import { lineKeys, personPlaysFrom } from '@/lesson/select';
 import { gameCountText } from '@/lesson/share';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
-import type { TrainedPerson } from '@/opponent/useOpponent';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import { pastTheirGames } from '@/profile/opponent';
 import { gameNoun, type PlayedPerson } from '@/profile/person';
 import { profileKey } from '@/profile/profile';
+import type { Trained } from '@/profile/training';
 import { plural } from '@/words';
 
 /** What the opponent's strength is for with a person chosen: they play their own moves first. */
@@ -37,16 +37,19 @@ export function describePerson(
   line: readonly string[],
   opponent: Opponent,
   guessedBy: string | undefined,
-  trained?: Pick<TrainedPerson, 'games'>,
+  trained?: Pick<Trained, 'games'>,
 ) {
   // Someone else's guess stays on the board when another person is chosen.
   const guessed = guessedBy === profileKey(profile);
   const whose = guessed ? 'Guessed moves, then' : theirMoves(profile, side, line);
   const { lead, style } = describeOpponent(opponent);
+  const plays = trained
+    ? `Maia plays like them, trained on ${plural(trained.games, 'game')}.`
+    : style;
   return {
     name: profile.name,
     lead: `${whose} ${lead.toLowerCase()}`,
-    style: `${whose} ${trained ? `Maia plays like them, trained on ${plural(trained.games, 'game')}.` : style}`,
+    style: `${whose} ${plays}`,
     marker: guessed ? 'Guessed ·' : '',
   };
 }

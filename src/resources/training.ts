@@ -1,4 +1,4 @@
-import type { Controller } from '@data-client/react';
+import { type Controller, useDLE } from '@data-client/react';
 import { Endpoint, Entity } from '@data-client/rest';
 
 import { clearStorage, readStorage, storageKey, storedKeys, writeStorage } from '@/context/storage';
@@ -69,6 +69,10 @@ export const getTraining = new Endpoint(
     dataExpiryLength: Infinity,
   },
 );
+
+/** The network trained on `person`, if there is one and the device has been asked. */
+export const useTrained = (person: PersonId | undefined): Trained | undefined =>
+  useDLE(getTraining, person ?? null).data?.trained;
 
 /** The network that `trained` tells of. */
 export const trainedNetwork = ({ network }: Pick<Trained, 'network'>): NetworkSource => ({

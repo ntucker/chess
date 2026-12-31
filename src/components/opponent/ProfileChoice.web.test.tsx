@@ -335,7 +335,7 @@ describe('ProfileChoice', () => {
     // Focus still goes into the popover, for the keyboard.
     expect(document.activeElement).toBe(named('Ned'));
 
-    // Nobody in particular has the slider, and so does Ned once it is forgotten.
+    // The slider is there for anyone else, and for Ned again, at the step set before, once it is forgotten.
     await press('Anyone');
     expect(slider()!.getAttribute('aria-valuetext')).toMatch(/^1500/);
     await press('Ned');
