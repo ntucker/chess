@@ -270,7 +270,7 @@ export function trappedOnce(lesson: Lesson, key: PositionKey, band: number | und
 }
 
 /** The share in `band` of the opponent's move before `line`'s last (the entering move): none where the lesson lacks it. */
-function beforeShare(lesson: Lesson, line: readonly Uci[], band: number | undefined) {
+export function beforeShare(lesson: Lesson, line: readonly Uci[], band: number | undefined) {
   if (line.length < 2) return undefined;
   const at = positionKey(playUnchecked(parsePosition(lesson.start)!, ...line.slice(0, -2)));
   const move = guideMove(lesson, at, line[line.length - 2]);

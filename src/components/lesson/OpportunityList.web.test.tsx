@@ -252,7 +252,13 @@ describe('OpportunityList', () => {
   it('shows and says what knowing a row gains or costs, a dash where not measured', () => {
     // The row's words up to its caption, so its last meter ends them.
     const worth = (props: Partial<Props>) =>
-      render(props, (host) => rowsIn(host).at(-1)!.textContent?.split('after ')[0]);
+      render(
+        props,
+        (host) =>
+          rowsIn(host)
+            .at(-1)!
+            .textContent?.split(/after |4\.Nxc6 –/)[0],
+      );
     expect(worth(foundAt(0.17))).toMatch(/\+17%$/);
     expect(render(foundAt(0.17), labelsIn).at(-1)).toContain('knowing it gains 17%');
     // Under 10%, a tenth, as reach and share show it, so the three multiply as they rank.
@@ -434,6 +440,7 @@ describe('OpportunityList', () => {
     const setup: SetupPreview = {
       kind: 'setup',
       at: first.key,
+      route: first.line.slice(BOARD.length),
       mistake: cue.move.uci,
       reply: cue.reply,
       mates: cue.mates,
@@ -480,7 +487,8 @@ describe('OpportunityList', () => {
     const onPreview = jest.fn<(setup: SetupPreview) => void>();
     const onPreviewEnd = jest.fn<() => void>();
     const at = positionAfter([...RUN_LINE, ...SETUP.line]);
-    const previewed: SetupPreview = { kind: 'setup', at, mistake: 'e1g1', mates: false };
+    const route = [...RUN_LINE, ...SETUP.line].slice(BOARD.length);
+    const previewed: SetupPreview = { kind: 'setup', at, route, mistake: 'e1g1', mates: false };
     const { update, unmount } = mount({
       finder: foundHere(SETUP),
       previewed,
@@ -515,6 +523,7 @@ describe('OpportunityList', () => {
     expect(kept).toEqual({
       kind: 'setup',
       at: positionAfter(SAVED.line),
+      route: SAVED.line.slice(BOARD.length),
       mistake: 'c8g4',
       reply: 'e2g4',
       mates: false,
@@ -522,6 +531,7 @@ describe('OpportunityList', () => {
     expect(setup).toEqual({
       kind: 'setup',
       at: positionAfter([...RUN_LINE, ...SETUP.line]),
+      route: [...RUN_LINE, ...SETUP.line].slice(BOARD.length),
       mistake: 'e1g1',
       mates: false,
     });
@@ -539,6 +549,7 @@ describe('OpportunityList', () => {
     expect(onPreview.mock.lastCall![0]).toEqual({
       kind: 'setup',
       at: positionAfter(SAVED.line),
+      route: SAVED.line.slice(BOARD.length),
       mates: false,
     });
   });
@@ -559,7 +570,7 @@ describe('OpportunityList', () => {
     });
     expect(said.labels).toHaveLength(listed + 1);
     expect(said.labels.at(-1)).toMatch(
-      /^6\.\.\.Qd4, likeliest mistake 7\.O-O.*set up in 12% of games, trapped 30% of the time, knowing it gains 12%$/,
+      /^6\.\.\.Qd4, from here 4\.Nxc6, likeliest mistake 7\.O-O.*set up in 12% of games, trapped 30% of the time, knowing it gains 12%$/,
     );
     const key = lastStep([...RUN_LINE, ...SETUP.line]).key;
     expect(onGuide).toHaveBeenCalledWith(key, 'found');
@@ -662,7 +673,7 @@ describe('OpportunityList', () => {
     expect(shown.text).toMatch(/Saved.*lichess 1400–1599.*From this position.*Maia 1500/);
     // The saved set-up, then the found one.
     expect(shown.labels).toHaveLength(listed + 2);
-    expect(shown.labels.at(-2)).toMatch(/^7\.O-O, likeliest mistake 7…Bg4/);
+    expect(shown.labels.at(-2)).toMatch(/^7\.O-O, from here 4\.Nxc6, likeliest mistake 7…Bg4/);
     expect(shown.labels.at(-1)).toMatch(/^6\.\.\.Qd4/);
     const byNed = { ...SAVED, source: { ...NED, speed: 'rapid' as const } };
     expect(text({ saved: { ...NONE_SAVED, setups: [byNed] } })).toContain('Ned · rapid');
@@ -739,7 +750,7 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   /** Where in the list's `labels` 5...Bc5's row stands, and where the rows set in under it end: at the count of the rest. */
   const rowIn = (labels: readonly string[]) => {
     const at = labels.findIndex((label) =>
-      label.startsWith(`${guide.name}, 5...Bc5, likeliest mistake 6.Bg5`),
+      label.startsWith(`${guide.name}, 5...Bc5, from here 4.Nxc6, likeliest mistake 6.Bg5`),
     );
     const further = labels.findIndex((label, i) => i > at && label.endsWith('further down'));
     return { at, further };
@@ -748,14 +759,40 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
   it('reads as cause and effect, and opens in place with the game where it is', () => {
     const onGuide = jest.fn<Props['onGuide']>();
     const row = render({ lesson: GUIDED, onGuide }, (host) => {
-      const found = rowsIn(host).find((each) => each.textContent?.includes('after 5.d3'))!;
+      const found = rowsIn(host).find((each) => each.textContent?.includes('5.d3'))!;
       act(() => found.click());
       return found.textContent;
     });
     // Its name first (plan, piece 8), then its line.
-    expect(row).toMatch(/after 5\.d3 \d+%: 5…Bc5 · 6\.Bg5\? \d+% Nxe4! # \+1/);
+    expect(row).toMatch(/4\.Nxc6 dxc6 5\.d3 \d+% Bc5 · 6\.Bg5\? \d+% Nxe4! # \+1/);
     expect(row?.startsWith(guide.name!)).toBe(true);
     expect(onGuide).toHaveBeenCalledWith(key, undefined);
+  });
+
+  it('leads with the way from the board, and lights each move as the board walks there', () => {
+    const line = uciLine(...BC5);
+    const at = { kind: 'setup', at: key, mistake: 'c1g5', reply: 'f6e4', mates: true } as const;
+    const words = (board: readonly string[], walk?: Props['walk']) =>
+      render(
+        {
+          lesson: GUIDED,
+          line: board,
+          walk,
+          previewed: walk && { ...at, route: line.slice(board.length) },
+        },
+        (host) => {
+          const row = rowsIn(host).find((each) => each.textContent?.includes('6.Bg5?'))!;
+          const shown = [...row.querySelectorAll<HTMLElement>('span, div')].filter(
+            (each) => each.style.textDecoration === 'underline',
+          );
+          return { text: row.textContent, shown: shown.map((each) => each.textContent) };
+        },
+      );
+    // Far off, a dash for the moves between; a move off, the guide's own words.
+    expect(words(line.slice(0, 5)).text).toMatch(/3…Nc6 – 5\.d3 \d+% Bc5 · 6\.Bg5\?/);
+    expect(words(line.slice(0, -1)).text).toMatch(/after 5\.d3 \d+%: 5…Bc5 · 6\.Bg5\?/);
+    expect(words(line.slice(0, 5), { shown: 1, settled: false }).shown).toEqual(['3…Nc6']);
+    expect(words(line.slice(0, 5), { shown: 5, settled: true }).shown).toEqual([]);
   });
 
   it("shows the opened set-up's guide in the list's place: get there, then every reply", () => {

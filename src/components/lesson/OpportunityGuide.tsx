@@ -1,6 +1,6 @@
 import { Badge, Pressable, Spinner, Surface, Text, useTheme } from '@reactive/silk-native';
-import { type ReactNode, useDeferredValue, useEffect, useEffectEvent } from 'react';
-import { Text as RNText, StyleSheet, View } from 'react-native';
+import { Fragment, type ReactNode, useDeferredValue, useEffect, useEffectEvent } from 'react';
+import { Text as RNText, StyleSheet, type TextStyle, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
 import { ButtonWithControls } from '@/components/ButtonWithControls';
@@ -26,7 +26,9 @@ import {
   guideRowPreview,
   guideRows,
 } from '@/lesson/opportunityGuide';
+import type { RouteWords } from '@/lesson/opportunityList';
 import { sameOpportunity } from '@/lesson/peek';
+import type { Walked } from '@/lesson/routeWalk';
 import { type CountedShare, playedOnce } from '@/lesson/share';
 import { mistakeTip } from '@/lesson/trapMarks';
 import type { GuideRowPreview } from '@/lesson/view';
@@ -832,19 +834,55 @@ const movePhrase = ({ san, ply }: GuideMove) => shownMove(san, ply);
  * likeliest mistake with its share and the learner's answer, # where that
  * line mates, and "+n" for its other mistakes there. It wraps, so the
  * mistake always shows. Example: "after 5.d3 36%: 5…Bc5 · 6.Bg5? 15% Nxe4! #",
- * on a phone's narrow row "5.d3 36% 5…Bc5 · …".
+ * on a phone's narrow row "5.d3 36% 5…Bc5 · …". Two moves or more from the
+ * board, it leads with its `way` there instead: "3…Nc6 – 5.d3 36% Bc5 · …",
+ * the dash for the moves between. As the board walks there (`walk`), each
+ * move it has played brightens, the one it shows underlined.
  */
 export function GuideCaption({
   guide: { before, entering, cause },
+  way,
+  ahead = 0,
+  walk,
   compact,
 }: {
   readonly guide: GuideOutline;
+  readonly way?: RouteWords;
+  /** How many moves the set-up is from the board (`SetupPreview.route`), where its line goes through the board. */
+  readonly ahead?: number;
+  readonly walk?: Walked;
   readonly compact: boolean;
 }) {
-  const { danger } = useTheme().theme.semantic.color.tones;
+  const { color } = useTheme().theme.semantic;
+  const { danger } = color.tones;
+  /** The look of the words for the move that is `nth` on the way. */
+  const lit = (nth: number): TextStyle | undefined => {
+    if (!walk || nth < 1 || (!walk.settled && nth > walk.shown)) return undefined;
+    const showing = !walk.settled && nth === walk.shown;
+    return { color: color.textPrimary, textDecorationLine: showing ? 'underline' : undefined };
+  };
   return (
     <Text role="caption" tone="secondary" style={styles.cause}>
-      {before ? (
+      {way ? (
+        <>
+          {way.lead.map((move, n) => (
+            <Fragment key={move.ply}>
+              <RNText style={lit(n + 1)}>
+                <Notation>{answerName(move, n === 0)}</Notation>
+              </RNText>{' '}
+            </Fragment>
+          ))}
+          {way.skips ? (
+            <>
+              <RNText style={lit(ahead - 2)}>–</RNText>{' '}
+            </>
+          ) : null}
+          <RNText style={lit(ahead - 1)}>
+            <Notation>{answerName(way.before, way.skips || !way.lead.length)}</Notation>
+          </RNText>
+          {way.before.share === undefined ? null : ` ${playedText(way.before)}`}{' '}
+        </>
+      ) : before ? (
         <>
           {compact ? null : 'after '}
           <Notation>{movePhrase(before)}</Notation>
@@ -852,7 +890,9 @@ export function GuideCaption({
           {compact ? ' ' : ': '}
         </>
       ) : null}
-      <Notation>{movePhrase(entering)}</Notation>
+      <RNText style={lit(ahead)}>
+        <Notation>{way ? answerName(way.entering, false) : movePhrase(entering)}</Notation>
+      </RNText>
       {cause ? (
         <>
           {' · '}
@@ -871,6 +911,10 @@ export function GuideCaption({
     </Text>
   );
 }
+
+/** What a screen reader is told of the way to a set-up: the move that starts it from the board. */
+export const spokenWay = ({ lead: [first], before }: RouteWords) =>
+  `from here ${movePhrase(first ?? before)}`;
 
 /** What a screen reader is told of `GuideCaption`: the likeliest mistake, after the move before the set-up where they played that once. */
 export const spokenCause = ({ before, cause }: GuideOutline) =>

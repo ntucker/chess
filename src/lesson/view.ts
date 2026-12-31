@@ -301,6 +301,8 @@ export interface SetupPreview {
   readonly kind: 'setup';
   /** The position the mistake is played in. */
   readonly at: PositionKey;
+  /** The moves from the board's position to `at`, which the board walks there (`routeWalk.ts`): none where its line doesn't go through the board's. */
+  readonly route?: readonly Uci[];
   /** The other side's mistake there: the likeliest, where several are. None at a saved set-up whose measure found none. */
   readonly mistake?: Uci;
   /** The learner's reply that punishes it, where known. */
@@ -352,11 +354,21 @@ export interface GuideRowPreview {
 /** What an opportunity's row previews: a list row its set-up, a guide row its last moves. */
 export type OpportunityPreview = SetupPreview | GuideRowPreview;
 
-export type Preview = CandidatePreview | OpportunityPreview;
+/** A board on the way from the game's to a list row's set-up (`routeWalk.ts`). */
+export interface RoutePreview {
+  readonly kind: 'route';
+  readonly at: PositionKey;
+  /** The moves to it from the board's position, at least one. */
+  readonly route: readonly Uci[];
+  /** It is more than one move on from the board shown before it, so the board cuts to it rather than play its last. */
+  readonly skips: boolean;
+}
+
+export type Preview = CandidatePreview | OpportunityPreview | RoutePreview;
 
 /**
  * The position a preview shows on the board, if it shows one: a sliding
- * candidate's, after its move, or an opportunity row's.
+ * candidate's, after its move, or an opportunity row's, or one on the way there.
  */
 export const previewedKey = (preview: Preview | undefined): PositionKey | undefined =>
   previewedOpportunity(preview)?.at ?? slidCandidate(preview)?.next;
@@ -377,14 +389,19 @@ export const slidCandidate = (preview: Preview | undefined): Candidate | undefin
 export const previewedSetup = (preview: Preview | undefined): SetupPreview | undefined =>
   preview?.kind === 'setup' ? preview : undefined;
 
+/** The board a preview shows on the way to a list row's set-up, if it is on the way. */
+export const previewedRoute = (preview: Preview | undefined): RoutePreview | undefined =>
+  preview?.kind === 'route' ? preview : undefined;
+
 /** The guide row a preview shows, if it shows one. */
 export const previewedGuideRow = (preview: Preview | undefined): GuideRowPreview | undefined =>
   preview?.kind === 'guideRow' ? preview : undefined;
 
-/** What an opportunity row's preview shows, a list row's or a guide row's, if it shows one. */
+/** What an opportunity row's preview shows, a list row's (or a board on the way to it) or a guide row's, if it shows one. */
 export const previewedOpportunity = (
   preview: Preview | undefined,
-): OpportunityPreview | undefined => (preview?.kind === 'candidate' ? undefined : preview);
+): OpportunityPreview | RoutePreview | undefined =>
+  preview?.kind === 'candidate' ? undefined : preview;
 
 /**
  * What `pointer` previews in `view`: an opportunity row what it carries, or a

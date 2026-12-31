@@ -29,6 +29,7 @@ import {
   type OpportunityRows,
 } from '@/lesson/opportunityList';
 import { opportunityKey, sameOpportunity } from '@/lesson/peek';
+import type { Walked } from '@/lesson/routeWalk';
 import type { SetupPreview } from '@/lesson/view';
 import { type OwnSetup, type SavedSetup, sourceId, sourceShares } from '@/opportunity/saved';
 import { bandRatings } from '@/lichess/explorer';
@@ -41,7 +42,7 @@ import { fonts } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
 import { plural } from '@/words';
 
-import { GuideCaption, spokenCause, STOPPED_SHORT } from './OpportunityGuide';
+import { GuideCaption, spokenCause, spokenWay, STOPPED_SHORT } from './OpportunityGuide';
 import { COLUMNS, MATE_MARK, Meters, metersRow, spokenMeters } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
 import { DOUBT_TIPS, DoubtMark, spokenPlayed } from './PlayedCount';
@@ -77,6 +78,8 @@ interface Props {
   readonly onGuide: (opportunity: PositionKey, from?: OwnSetup['from']) => void;
   /** The set-up the board previews, whose row shows as pointed at. */
   readonly previewed?: SetupPreview;
+  /** How far the board has walked to it, which its row's caption follows. */
+  readonly walk?: Walked;
   /** The learner hovers, holds or focuses a row: the board previews its set-up. */
   readonly onPreview: (setup: SetupPreview) => void;
   /**
@@ -163,6 +166,7 @@ export function OpportunityList({
   onOpen,
   onGuide,
   previewed,
+  walk,
   onPreview,
   onPreviewEnd,
   saved,
@@ -184,6 +188,7 @@ export function OpportunityList({
     styles,
     density,
     previewed,
+    walk,
     onOpen,
     onGuide,
     onPreview,
@@ -201,8 +206,8 @@ export function OpportunityList({
   );
   // Once per run's answer and change of the saved set-ups, not per render.
   const rows = useMemo(
-    () => opportunityRows(ofLesson, saved.setups, finder.found),
-    [ofLesson, saved.setups, finder.found],
+    () => opportunityRows(ofLesson, saved.setups, finder.found, listed.line),
+    [ofLesson, saved.setups, finder.found, listed.line],
   );
   // A lesson that marks none of the opponent's mistakes lists the saved and the finder's alone.
   const list = (
@@ -467,7 +472,7 @@ const OPENS_GUIDE = 'Opens its lines';
  */
 type RowActions = Pick<
   Props,
-  'density' | 'previewed' | 'onOpen' | 'onGuide' | 'onPreview' | 'onPreviewEnd'
+  'density' | 'previewed' | 'walk' | 'onOpen' | 'onGuide' | 'onPreview' | 'onPreviewEnd'
 > &
   Pick<SavedProps, 'onUnsave'> &
   Pick<FinderProps, 'onSave'> & {
@@ -479,7 +484,8 @@ type RowActions = Pick<
  * since they are longer than most names. Pressing it opens its opportunity
  * (`OpenOpportunity`), or its guide. A mouse moving on it, a finger holding it
  * or keyboard focus previews its set-up on the board
- * (`OpportunityRow.setup`), until the mouse or focus leaves the list or the finger
+ * (`OpportunityRow.setup`): the board walks there from its own position, the
+ * caption's moves lighting up with it (`routeWalk.ts`), until the mouse or focus leaves the list or the finger
  * lifts; a hold plays nothing. A set-up that changes while previewed is
  * previewed anew. A saved or found set-up's bookmark, beside it, forgets or
  * saves it; every row keeps the bookmark's room, so the meters line up down
@@ -493,6 +499,7 @@ function Row({
     styles,
     density,
     previewed,
+    walk,
     onOpen,
     onGuide,
     onPreview,
@@ -509,7 +516,7 @@ function Row({
 }) {
   const { color } = useTheme().theme.semantic;
   const { key, move, name, leadIn, meters, mistake, left, doubt } = row;
-  const { mark, setup, outline, own, press } = row;
+  const { mark, setup, outline, way, own, press } = row;
   const { mates } = setup;
   const bookmark =
     own &&
@@ -540,6 +547,7 @@ function Row({
         accessibilityLabel={[
           name,
           move,
+          way && spokenWay(way),
           outline ? spokenCause(outline) : leadIn,
           ...spokenMeters(meters),
           mistake?.ofGames !== undefined && `mistake played in ${spokenPlayed(mistake)}`,
@@ -590,7 +598,13 @@ function Row({
             {mark ? <MarkSlot mark={mark} /> : null}
             <View style={STATIC.shrink}>
               {outline ? (
-                <GuideCaption guide={outline} compact={density === 'compact'} />
+                <GuideCaption
+                  guide={outline}
+                  way={way}
+                  ahead={setup.route?.length}
+                  walk={pointed ? walk : undefined}
+                  compact={density === 'compact'}
+                />
               ) : caption ? (
                 <Text role="caption" tone="secondary" style={STATIC.mono} numberOfLines={1}>
                   <Notation>{caption}</Notation>

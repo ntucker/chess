@@ -19,7 +19,7 @@ import {
 import { makeSquare, opposite, parseSquare, parseUci } from 'chessops/util';
 
 import { type Drawing, engineArrow, moveArrow, type Tone } from '@/board/drawing';
-import { parsePositionKey, pieceAt, playLine, type Position } from '@/game/replay';
+import { keyTurn, parsePositionKey, pieceAt, playLine, type Position } from '@/game/replay';
 import { NO_PARTS } from '@/opportunity/trapParts';
 
 import type { Guidance, PlayedBack } from './guidance';
@@ -42,6 +42,7 @@ import {
   type LandedTrap,
   type OpportunityPreview,
   previewedOpportunity,
+  type RoutePreview,
   type SetupPreview,
   slidCandidate,
 } from './view';
@@ -92,15 +93,24 @@ function ideasDrawings(ideas: readonly BoardIdea[], shown: PositionKey, learner:
  * row (Nathaniel, 2026-12-11).
  */
 function opportunityDrawings(
-  row: OpportunityPreview,
+  row: OpportunityPreview | RoutePreview,
   learner: Color,
   trapsMarked: boolean,
 ): Drawing[] {
+  if (row.kind === 'route') return routeDrawings(row, learner);
   const trap = trapsMarked ? rowTrap(row) : NO_PARTS;
   const moves = row.kind === 'setup' ? setupDrawings(row, trap) : guideRowDrawings(row);
   const marks = partsMarks(trap);
   return [...moves, ...(marks.length ? marks : setupLabels(row, learner, moves))];
 }
+
+/**
+ * The move just walked on the way to a set-up, in its side's tone (`toneOf`):
+ * unnumbered, since 1 and 2 are the mistake and its answer there. None where
+ * the walk skipped moves.
+ */
+const routeDrawings = ({ at, route, skips }: RoutePreview, learner: Color): Drawing[] =>
+  skips ? [] : [moveArrow(route.at(-1)!, toneOf(opposite(keyTurn(at)), learner))];
 
 /**
  * What a piece with a purpose does, as its label says it in a square's

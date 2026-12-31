@@ -9,19 +9,21 @@
  * dragged one does.
  */
 import type { Square } from '@/board/drawing';
-import { lastMoveBadge } from '@/board/drawing';
+import { lastMoveBadge, moveArrow } from '@/board/drawing';
 import type { BoardProps } from '@/board/props';
 import { type Color, pieceAt, type Position } from '@/game/replay';
 
 import { lessonDrawings, type PlaybackFrame, trapDrawings } from './drawings';
 import type { Guidance } from './guidance';
-import type { PositionKey } from './lesson';
+import type { PositionKey, Uci } from './lesson';
 import type { Candidate } from './select';
 import type { MarkedTrap } from './trapMarks';
 import {
   previewedGuideRow,
   previewedKey,
   previewedOpportunity,
+  previewedRoute,
+  previewedSetup,
   shownKey,
   slidCandidate,
 } from './view';
@@ -60,6 +62,7 @@ export function lessonBoard({
 }: LessonBoardInput): LessonBoard {
   const previewed = previewedKey(guidance.preview);
   const shown = frame ?? current;
+  const onRoute = frame ? undefined : previewedRoute(guidance.preview);
   // The position whose last move and check the board marks, if any. An
   // opportunity row's position is often many moves from the game, so the
   // game's marks, which the board paints on its own pieces under the
@@ -76,8 +79,14 @@ export function lessonBoard({
     dests: frame ? {} : current.dests,
     lastMove: markedPosition?.move && [markedPosition.move.from, markedPosition.move.to],
     preview: frame ? undefined : previewed,
-    // A trap family's boards cut from one to the next, so what changes stands out.
-    previewCut: !frame && previewedGuideRow(guidance.preview)?.step !== undefined,
+    // A trap family's boards cut from one to the next, so what changes stands out. So do those that
+    // skip moves on the way to a set-up; at the set-up, a walk has already moved every piece.
+    previewCut:
+      !frame &&
+      (previewedGuideRow(guidance.preview)?.step !== undefined ||
+        !!onRoute?.skips ||
+        !!previewedSetup(guidance.preview)),
+    previewMove: onRoute && !onRoute.skips ? moveSquares(onRoute.route.at(-1)!) : undefined,
     drawings: frame
       ? frameDrawings(frame, guidance.markedTrap)
       : [
@@ -87,6 +96,11 @@ export function lessonBoard({
     check: markedPosition?.check ?? false,
   };
 }
+
+const moveSquares = (uci: Uci): readonly [Square, Square] => {
+  const { from, to } = moveArrow(uci, 'main');
+  return [from, to];
+};
 
 /** A playback's board draws nothing but the pieces of the trap playing back that stand on it. */
 const frameDrawings = ({ key }: PlaybackFrame, trap: MarkedTrap | undefined) =>

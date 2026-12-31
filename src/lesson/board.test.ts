@@ -130,7 +130,7 @@ describe('lessonBoard', () => {
     ]);
   });
 
-  it('cuts to a trap family board rather than sliding, and slides to any other preview', () => {
+  it('cuts to a trap family board and a set-up rather than sliding, and slides to another guide row', () => {
     const row = {
       kind: 'guideRow',
       at: keyAfter(...ADVANCE, 'Bf5'),
@@ -144,7 +144,29 @@ describe('lessonBoard', () => {
       previewCut: true,
     });
     expect(board(ADVANCE, { at: 'opportunity', preview: row }).board.previewCut).toBe(false);
-    expect(board(ADVANCE, SETUP).board.previewCut).toBe(false);
+    // A walk has already moved the set-up's pieces, and one no walk leads to must not seem to come from here.
+    expect(board(ADVANCE, SETUP).board.previewCut).toBe(true);
+  });
+
+  it('plays the last move of a board on the way to a set-up, with its arrow, and cuts to one that skips moves', () => {
+    const on = (skips: boolean) => {
+      const { input } = board(ADVANCE);
+      const at = keyAfter(...ADVANCE, 'Bf5', 'Nf3');
+      const preview = { kind: 'route', at, route: ['c8f5', 'g1f3'], skips } as const;
+      return lessonBoard({ ...input, guidance: { ...input.guidance, preview } });
+    };
+    expect(on(false)).toMatchObject({
+      preview: keyAfter(...ADVANCE, 'Bf5', 'Nf3'),
+      previewCut: false,
+      previewMove: ['g1', 'f3'],
+    });
+    expect(on(false).drawings).toContainEqual({
+      kind: 'arrow',
+      from: 'g1',
+      to: 'f3',
+      tone: 'other',
+    });
+    expect(on(true)).toMatchObject({ previewCut: true, previewMove: undefined });
   });
 
   it("badges the last move's label, but not on a preview", () => {

@@ -35,6 +35,12 @@ export interface BoardProps {
    */
   readonly previewCut?: boolean;
   /**
+   * The preview is one move on from the one shown before it, this one, from
+   * and to: its piece slides on from where that preview had it, and the
+   * others stay.
+   */
+  readonly previewMove?: readonly [Square, Square];
+  /**
    * What to draw over the position, or over `preview` while there is one.
    * Changing only these never resets the position, so it can change while a
    * piece is being dragged.

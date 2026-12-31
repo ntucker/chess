@@ -15,6 +15,7 @@ import { FIXTURE_INDEX, FIXTURE_LESSONS } from './openings.fixture';
 import { HOLD_MS } from './peek';
 import type { ModeState } from './practice';
 import { initialScreen, screenReducer } from './screen';
+import { WALK_MS } from './routeWalk';
 import { useLesson } from './useLesson';
 import { PLAYBACK_STEP_MS } from './usePlayback';
 import { previewedCandidate } from './view';
@@ -237,6 +238,10 @@ describe('useLesson Practice run', () => {
 });
 
 describe('useLesson opportunity rows', () => {
+  beforeEach(() => void jest.useFakeTimers());
+  afterEach(() => void jest.useRealTimers());
+  const after = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+
   /** A set-up a move ahead of 3...dxe4 4.Nxe4: the position after 4...Bf5, where 5.Bd3? Bxd3. */
   const setup = {
     kind: 'setup',
@@ -249,13 +254,32 @@ describe('useLesson opportunity rows', () => {
   it("previews a row's set-up until the list is left, or the board pressed", async () => {
     await exploreAfter('e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4', 'Nxe4');
     await act(async () => lesson().pointOpportunity(setup));
+    // Its row is pointed at from the start; the board goes there once the pointer rests.
+    expect(lesson().pointedSetup).toBe(setup);
+    expect(lesson().guidance.preview).toBeUndefined();
+    await after(WALK_MS.dwell);
     expect(lesson().guidance.preview).toBe(setup);
     expect(lesson().board.preview).toBe(setup.at);
     await act(async () => lesson().leave());
     expect(lesson().board.preview).toBeUndefined();
     await act(async () => lesson().pointOpportunity(setup));
+    await after(WALK_MS.dwell);
     await act(async () => lesson().board.onPress?.('e4'));
     expect(lesson().board.preview).toBeUndefined();
+  });
+
+  it('walks there a move at a time, each with its move to play', async () => {
+    await exploreAfter('e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4');
+    const walked = { ...setup, route: ['c3e4', 'c8f5'] };
+    await act(async () => lesson().pointOpportunity(walked));
+    await after(WALK_MS.dwell);
+    expect(lesson().board.previewMove).toEqual(['c3', 'e4']);
+    expect(lesson().routeWalk).toMatchObject({ shown: 1, settled: false });
+    await after(WALK_MS.beat);
+    expect(lesson().board).toMatchObject({ preview: setup.at, previewMove: ['c8', 'f5'] });
+    await after(WALK_MS.beat);
+    expect(lesson().guidance.preview).toBe(walked);
+    expect(lesson().routeWalk).toMatchObject({ shown: 2, settled: true });
   });
 });
 

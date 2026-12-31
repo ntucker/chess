@@ -460,6 +460,32 @@ describe('a preview that cuts (trap family boards)', () => {
     expect(previewPieces()).toEqual(['e4 white pawn', 'c3 white knight arriving']);
   });
 
+  it('slides a piece on from where the last preview had it, one move on', () => {
+    // 1.e4 e5 2.Nf3 Nf6 3.Nxe5: the knight goes on from f3, though the game has it on g1.
+    const NXE5 = 'rnbqkb1r/pppp1ppp/5n2/4N3/4P3/8/PPPP1PPP/RNBQKB1R b KQkq - 0 1';
+    show(E4_NF3, false);
+    const pawn = document.querySelector('cg-preview piece[data-square="e4"]');
+    // Where each piece is laid out before it slides.
+    const starts: string[] = [];
+    const add = jest.spyOn(Node.prototype, 'appendChild').mockImplementation(function (
+      this: Node,
+      child,
+    ) {
+      const { dataset, style } = child as unknown as HTMLElement;
+      if (dataset?.square === 'e5') starts.push(style.transform);
+      return this.insertBefore(child, null);
+    });
+    act(() =>
+      root.render(<Board {...board({ preview: NXE5, previewMove: ['f3', 'e5'] as const })} />),
+    );
+    frame();
+    add.mockRestore();
+    // f3 is the sixth file, sixth row from the top.
+    expect(starts).toEqual(['translate(500%, 500%)']);
+    expect(document.querySelector('cg-preview piece[data-square="e4"]')).toBe(pawn);
+    expect(document.querySelector('cg-preview piece[data-square="f3"]')).toBeNull();
+  });
+
   it('slides again once the cut ends, dropping a piece still fading out', () => {
     show(E4_NF3, true);
     show(E4_NC3, true);

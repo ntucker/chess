@@ -224,12 +224,12 @@ describe('lessonRows', () => {
 describe('opportunityRows', () => {
   it("lists only the lesson's rows where nothing is saved or found", () => {
     const lesson = rowsOf(GUIDED);
-    expect(opportunityRows(lesson, [], [])).toEqual({ lesson, saved: [], found: [] });
+    expect(opportunityRows(lesson, [], [], [])).toEqual({ lesson, saved: [], found: [] });
   });
 
   it('lists a set-up both saved and found with the saved ones, each source apart', () => {
     const best = own([...START, 'd3', 'Bg4'], 'Bg5', { reach: 0.5 });
-    const { saved, found } = opportunityRows([], [QD4, best, BD6], [QD4, BE7, LISTED]);
+    const { saved, found } = opportunityRows([], [QD4, best, BD6], [QD4, BE7, LISTED], []);
     expect(saved.map(({ source, rows }) => [source, rows.map(brief)])).toEqual([
       [LICHESS, [['5...Bd6', 'saved', 'guide saved']]],
       [
@@ -251,14 +251,14 @@ describe('opportunityRows', () => {
     ['found', [], [LISTED]],
     ['saved', [LISTED], [LISTED]],
   ] as const)('leaves a %s set-up to the lesson row that lists it', (from, saved, found) => {
-    const rows = opportunityRows(rowsOf(), saved, found);
+    const rows = opportunityRows(rowsOf(), saved, found, []);
     expect([rows.saved, rows.found]).toEqual([[], []]);
     // The lesson stores no lines for it, so its row opens the learner's own.
     expect(at(rows.lesson, BC5_KEY)).toMatchObject({
       own: { from, setup: LISTED },
       press: { opens: 'guide', from },
     });
-    const guided = opportunityRows(rowsOf(GUIDED), saved, found);
+    const guided = opportunityRows(rowsOf(GUIDED), saved, found, []);
     const row = at(guided.lesson, BC5_KEY);
     expect(row.own).toEqual({ from, setup: LISTED });
     expect(row.press).toEqual({ opens: 'guide' });
@@ -273,7 +273,7 @@ describe('opportunityRows', () => {
       line: line.slice(0, -1),
       lines: [{ uci: move.uci, cost: 0.3 }],
     };
-    const rows = opportunityRows(rowsOf(UNGUIDED, board), [setup], []);
+    const rows = opportunityRows(rowsOf(UNGUIDED, board), [setup], [], board);
     expect(rows.saved).toEqual([]);
     // The guide opens at the row's set-up, not at the position the mistake leads to, which keys the row.
     expect(at(rows.lesson, next)).toMatchObject({
@@ -294,7 +294,7 @@ describe('opportunityRows', () => {
       line,
       lines: [{ uci: child.setup.mistake!, cost: 0.3 }],
     };
-    const rows = opportunityRows(rowsOf(GUIDED), [setup], []);
+    const rows = opportunityRows(rowsOf(GUIDED), [setup], [], []);
     expect(rows.saved).toEqual([]);
     expect(at(rows.lesson, BC5_KEY).nested[0].own).toEqual({ from: 'saved', setup });
   });
@@ -305,7 +305,9 @@ describe('opportunityRows', () => {
       trapped: 0.4,
       lines: [{ uci: 'c2c3', share: 0.4, cost: 0.2 }, ...QD4.lines],
     };
-    const [before, after] = [QD4, sharper].map((each) => opportunityRows([], [], [each]).found[0]);
+    const [before, after] = [QD4, sharper].map(
+      (each) => opportunityRows([], [], [each], []).found[0],
+    );
     expect(after.key).toBe(before.key);
     expect(after.key).toBe(savedKey(QD4));
     expect([before, after].map(({ meters, setup }) => [meters.share, setup.mistake])).toEqual([

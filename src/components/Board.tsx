@@ -58,6 +58,7 @@ export default function Board({
   check,
   preview,
   previewCut = false,
+  previewMove,
   drawings = [],
   ending,
   onMove,
@@ -128,7 +129,10 @@ export default function Board({
     frame.current = requestAnimationFrame(() => {
       if (!api.current) return;
       api.current.state.dom.elements.wrap.classList.toggle('preview-cut', previewCut);
-      const previewElement = drawPreview(api.current, layer, orientation, previewCut);
+      const previewElement = drawPreview(api.current, layer, orientation, {
+        cut: previewCut,
+        move: previewMove,
+      });
       markPieces(api.current, marks, layer, previewElement);
       stageEnding(api.current, act);
     });
@@ -214,6 +218,7 @@ export default function Board({
 
   useEffect(() => api.current?.set(marksConfig(marks)), [marks]);
 
+  // Not after `previewMove`, a new array with each message to a web view: it changes with `layer`.
   useEffect(() => markAfterDraw(), [position, marks, layer, previewCut, act]);
 
   return (
@@ -291,13 +296,14 @@ const CUT_STYLE = timeVariables('cut', CUT_TIMES);
 /**
  * Draws the preview's pieces in their own layer, each placed by its square
  * so it follows the board's size without measuring it, and returns the
- * layer: sliding from where the game has them, or by a `cut` (`cutTo`).
+ * layer: sliding from where the game has them, by a `cut` (`cutTo`), or on
+ * by one `move` from the preview drawn before.
  */
 function drawPreview(
   board: Api,
   { pieces }: PreviewLayer,
   orientation: Color,
-  cut: boolean,
+  { cut, move }: { readonly cut: boolean; readonly move?: readonly [Square, Square] },
 ): HTMLElement {
   const { container, board: squares } = board.state.dom.elements;
   let layer = container.querySelector<HTMLElement>(PREVIEW_TAG);
@@ -307,6 +313,7 @@ function drawPreview(
   }
   const shown = pieces.map((piece) => ({ ...piece, at: standing(piece, orientation) }));
   if (cut) cutTo(layer, shown, orientation);
+  else if (move) moveOn(layer, shown, move, orientation);
   else slideTo(layer, shown, orientation);
   return layer;
 }
@@ -330,7 +337,33 @@ function slideTo(layer: HTMLElement, pieces: readonly ShownPiece[], orientation:
   for (const piece of drawnPieces(layer)) {
     if (piece.classList.contains('leaving') || !wanted.delete(piece.dataset.slid!)) piece.remove();
   }
-  const added = [...wanted.values()].map((shown) => ({
+  slideIn(layer, [...wanted.values()], orientation);
+}
+
+/**
+ * `pieces` one move (`from`, `to`) on from those `layer` has: its piece
+ * slides on from `from`, wherever the game has it, and those already standing
+ * stay. A castling rook, which the move doesn't name, slides from the game's square.
+ */
+function moveOn(
+  layer: HTMLElement,
+  pieces: readonly ShownPiece[],
+  [from, to]: readonly [Square, Square],
+  orientation: Color,
+) {
+  const wanted = new Map(pieces.map((piece) => [piece.at, piece]));
+  for (const piece of drawnPieces(layer)) {
+    if (piece.classList.contains('leaving') || !wanted.delete(piece.dataset.at!)) piece.remove();
+  }
+  const moved = [...wanted.values()].map((piece) =>
+    piece.square === to ? { ...piece, from } : piece,
+  );
+  slideIn(layer, moved, orientation);
+}
+
+/** Adds `pieces` to `layer`, each sliding from its `from`. */
+function slideIn(layer: HTMLElement, pieces: readonly ShownPiece[], orientation: Color) {
+  const added = pieces.map((shown) => ({
     piece: addPiece(layer, shown, shown.from, orientation),
     square: shown.square,
   }));
