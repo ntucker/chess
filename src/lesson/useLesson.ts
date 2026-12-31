@@ -68,6 +68,7 @@ export function useLesson(
   screen: ScreenStore,
   {
     pending,
+    reducedMotion = false,
     playedThrough = false,
     walk,
     opened,
@@ -76,6 +77,8 @@ export function useLesson(
     facing,
   }: {
     readonly pending: boolean;
+    /** The device asks for less motion (`useLessonPreview`). */
+    readonly reducedMotion?: boolean;
     readonly playedThrough?: boolean;
     readonly walk?: Lesson;
     /** The opened opportunity's guide. */
@@ -208,7 +211,7 @@ export function useLesson(
     side: lesson.side,
   });
 
-  const pointed = useLessonPreview(screen, { view, added, pending });
+  const pointed = useLessonPreview(screen, { view, added, pending, reducedMotion });
   const { previewed, lifted, note, playing } = pointed;
   const playedNote = playing?.played;
   const best = analysis?.lines[0].uci;
@@ -302,6 +305,8 @@ export function useLesson(
     progress,
     /** The note pointed at on the idea card. */
     pointedNote: shown.pointed,
+    pointedSetup: pointed.pointedSetup,
+    routeWalk: pointed.walk,
     /** The candidate list shows its rare rows (`Guidance.rare`). */
     rareShown,
     /** The learner shows or hides the candidate list's rare rows. */

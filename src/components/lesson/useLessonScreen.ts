@@ -1,4 +1,5 @@
 import { useController, useDLE } from '@data-client/react';
+import { useReducedMotion } from '@reactive/silk-native';
 import { type ComponentProps, use, useMemo, useReducer, useState } from 'react';
 
 import type { Header } from '@/components/Header';
@@ -59,12 +60,7 @@ import {
 import { initialScreen, screenReducer } from '@/lesson/screen';
 import { useLesson } from '@/lesson/useLesson';
 import { useStepSources } from '@/lesson/useListSteps';
-import {
-  previewedCandidate,
-  previewedGuideRow,
-  previewedSetup,
-  type NotePlace,
-} from '@/lesson/view';
+import { previewedCandidate, previewedGuideRow, type NotePlace } from '@/lesson/view';
 import { useListShares } from '@/lichess/useListShares';
 import { rowFamily } from '@/opportunity/families';
 import { MAIA_RATINGS } from '@/maia/ratings';
@@ -271,6 +267,7 @@ export function useLessonScreen({
   const [{ mode: modeState }] = screen;
   const { mode } = modeState;
   const listing = listsOpportunities(mode);
+  const reducedMotion = useReducedMotion();
   const shownLine = useShownLine(store);
   const finder = useLessonFinder({ id, shipped, opponent, whom, shownLine, listing });
   const savedSetups: SavedProps = {
@@ -329,6 +326,8 @@ export function useLessonScreen({
     showRare,
     pointRow,
     pointOpportunity,
+    pointedSetup,
+    routeWalk,
     reachCard,
     pointNote,
     leaveNote,
@@ -337,6 +336,7 @@ export function useLessonScreen({
     chooseMode,
   } = useLesson(lesson, store, screen, {
     pending,
+    reducedMotion,
     // `played` holds only while the board has all of a game played elsewhere: nobody plays on from its end.
     playedThrough: !!played,
     walk,
@@ -654,7 +654,8 @@ export function useLessonScreen({
                     noTrap: !openedSetup.guide.cause,
                   }),
             },
-          previewed: previewedSetup(guidance.preview),
+          previewed: pointedSetup,
+          walk: routeWalk,
           onPreview: pointOpportunity,
           onPreviewEnd: leave,
           saved: savedSetups,

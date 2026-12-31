@@ -336,15 +336,17 @@ export interface CandidatePreview {
 
 /**
  * An opportunity's set-up shown before the game gets there: the board shows
- * `at`, where the other side can make the mistake, sliding there from the
- * game's position, with the mistake and the learner's punishing reply
- * drawn. Example: the Stafford's 5.d3 Bc5 shows the position after 5...Bc5,
+ * `at`, where the other side can make the mistake, once it has walked there
+ * from the game's position (`routeWalk.ts`), with the mistake and the
+ * learner's punishing reply drawn. Example: the Stafford's 5.d3 Bc5 shows the position after 5...Bc5,
  * with 6.Bg5 and 6...Nxe4 drawn on it.
  */
 export interface SetupPreview {
   readonly kind: 'setup';
   /** The position the mistake is played in. */
   readonly at: PositionKey;
+  /** The moves from the board's position to `at`, which the board walks there (`routeWalk.ts`): none where its line doesn't go through the board's. */
+  readonly route?: readonly Uci[];
   /** The other side's mistake there: the likeliest, where several are. None at a saved set-up whose measure found none. */
   readonly mistake?: Uci;
   /** The learner's reply that punishes it, where known. */
@@ -396,11 +398,21 @@ export interface GuideRowPreview {
 /** What an opportunity's row previews: a list row its set-up, a guide row its last moves. */
 export type OpportunityPreview = SetupPreview | GuideRowPreview;
 
-export type Preview = CandidatePreview | OpportunityPreview;
+/** A board on the way from the game's to a list row's set-up (`routeWalk.ts`). */
+export interface RoutePreview {
+  readonly kind: 'route';
+  readonly at: PositionKey;
+  /** The moves to it from the board's position, at least one. */
+  readonly route: readonly Uci[];
+  /** The last of them, which the board plays there. None where it cuts there instead: the board shown before was further off, or on another line. */
+  readonly move?: Uci;
+}
+
+export type Preview = CandidatePreview | OpportunityPreview | RoutePreview;
 
 /**
  * The position a preview shows on the board, if it shows one: a sliding
- * candidate's, after its move, or an opportunity row's.
+ * candidate's, after its move, or an opportunity row's, or one on the way there.
  */
 export const previewedKey = (preview: Preview | undefined): PositionKey | undefined =>
   previewedOpportunity(preview)?.at ?? slidCandidate(preview)?.next;
@@ -421,14 +433,19 @@ export const slidCandidate = (preview: Preview | undefined): Candidate | undefin
 export const previewedSetup = (preview: Preview | undefined): SetupPreview | undefined =>
   preview?.kind === 'setup' ? preview : undefined;
 
+/** The board a preview shows on the way to a list row's set-up, if it is on the way. */
+export const previewedRoute = (preview: Preview | undefined): RoutePreview | undefined =>
+  preview?.kind === 'route' ? preview : undefined;
+
 /** The guide row a preview shows, if it shows one. */
 export const previewedGuideRow = (preview: Preview | undefined): GuideRowPreview | undefined =>
   preview?.kind === 'guideRow' ? preview : undefined;
 
-/** What an opportunity row's preview shows, a list row's or a guide row's, if it shows one. */
+/** What an opportunity row's preview shows, a list row's (or a board on the way to it) or a guide row's, if it shows one. */
 export const previewedOpportunity = (
   preview: Preview | undefined,
-): OpportunityPreview | undefined => (preview?.kind === 'candidate' ? undefined : preview);
+): OpportunityPreview | RoutePreview | undefined =>
+  preview?.kind === 'candidate' ? undefined : preview;
 
 /**
  * What `pointer` previews in `view`: an opportunity row what it carries, or a

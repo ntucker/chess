@@ -9,7 +9,14 @@ import type { BoardNote } from './mistakes';
 import { samePointer } from './peek';
 import type { ScreenStore } from './screen';
 import type { Candidate } from './select';
-import { type LessonView, type OpportunityPreview, type Pointer, preview } from './view';
+import { useRouteWalk } from './useRouteWalk';
+import {
+  type LessonView,
+  type OpportunityPreview,
+  type Pointer,
+  preview,
+  previewedSetup,
+} from './view';
 
 /** What the learner does on the board besides playing a move. */
 export interface BoardPointing {
@@ -26,7 +33,8 @@ export interface BoardPointing {
  * picked up, the idea card's note, the idea playing back, and the handlers
  * that point, in the panel (`pointing`) and on the board (`boardPointing`).
  * `added` are the rows the list shows besides the guide's. While
- * `pending`, a lesson is loading and nothing previews.
+ * `pending`, a lesson is loading and nothing previews. With `reducedMotion`
+ * the board goes straight to a set-up pointed at rather than walk there.
  */
 export function useLessonPreview(
   [{ peek }, dispatch]: ScreenStore,
@@ -34,10 +42,12 @@ export function useLessonPreview(
     view,
     added,
     pending,
+    reducedMotion,
   }: {
     readonly view: LessonView;
     readonly added: readonly Candidate[];
     readonly pending: boolean;
+    readonly reducedMotion: boolean;
   },
 ) {
   const { key } = view;
@@ -46,7 +56,12 @@ export function useLessonPreview(
   // A playback plays in its candidate's position, wherever the pointer goes.
   const pointer = playing ? playing.from : here?.candidate;
   const previewOf = useCallback((at: Pointer) => preview(view, at, added), [view, added]);
-  const previewed = useMemo(() => pointer && previewOf(pointer), [pointer, previewOf]);
+  const pointed = useMemo(() => pointer && previewOf(pointer), [pointer, previewOf]);
+  const pointedSetup = previewedSetup(pointed);
+  // Under an idea playing back nothing walks: the board is the idea's.
+  const walkedTo = playing ? undefined : pointedSetup;
+  const { walk, shown } = useRouteWalk(key, walkedTo, reducedMotion);
+  const previewed = walkedTo ? shown : pointed;
   // Rows report every mouse move, and a dispatch renders the screen even when
   // the reducer keeps its state, so the mouse moving on a row already pointed
   // at sends none. By `peek`, not `here`: the row's preview may be hidden by
@@ -55,6 +70,10 @@ export function useLessonPreview(
     peek?.key === key && samePointer(peek.candidate, candidate);
   return {
     previewed,
+    /** The set-up of the opportunity list's row pointed at, from when it is, before the board has walked there. */
+    pointedSetup,
+    /** How far the board has walked to it. */
+    walk,
     /** A dragged piece's square, or else that of one a click selected. */
     lifted: pointer?.at === 'drag' ? pointer.from : here?.selected,
     /** The idea card's note pointed at. */
@@ -103,7 +122,11 @@ export function useLessonPreview(
         // keeps the piece selected and this lets it go (a known gap).
         if (!drag) dispatch({ type: 'select', key });
       },
-      select: (selected) => dispatch({ type: 'select', key, selected }),
+      select: (selected) => {
+        // A row pointed at whose board hasn't left the game yet would cover the piece picked.
+        if (walk && !shown) dispatch({ type: 'candidate', key });
+        dispatch({ type: 'select', key, selected });
+      },
       endPreview: () => dispatch({ type: 'candidate', key }),
     } satisfies BoardPointing,
   };

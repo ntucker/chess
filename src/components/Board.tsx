@@ -58,6 +58,7 @@ export default function Board({
   check,
   preview,
   previewCut = false,
+  previewMove,
   drawings = [],
   ending,
   onMove,
@@ -128,7 +129,10 @@ export default function Board({
     frame.current = requestAnimationFrame(() => {
       if (!api.current) return;
       api.current.state.dom.elements.wrap.classList.toggle('preview-cut', previewCut);
-      const previewElement = drawPreview(api.current, layer, orientation, previewCut);
+      const previewElement = drawPreview(api.current, layer, orientation, {
+        cut: previewCut,
+        move: previewMove,
+      });
       markPieces(api.current, marks, layer, previewElement);
       stageEnding(api.current, act);
     });
@@ -214,6 +218,7 @@ export default function Board({
 
   useEffect(() => api.current?.set(marksConfig(marks)), [marks]);
 
+  // Not after `previewMove`, a new array on every render: it changes only when `preview`, and so `layer`, does.
   useEffect(() => markAfterDraw(), [position, marks, layer, previewCut, act]);
 
   return (
@@ -291,13 +296,14 @@ const CUT_STYLE = timeVariables('cut', CUT_TIMES);
 /**
  * Draws the preview's pieces in their own layer, each placed by its square
  * so it follows the board's size without measuring it, and returns the
- * layer: sliding from where the game has them, or by a `cut` (`cutTo`).
+ * layer: sliding from where the game has them, by a `cut` (`cutTo`), or on
+ * by one `move` from the preview drawn before.
  */
 function drawPreview(
   board: Api,
   { pieces }: PreviewLayer,
   orientation: Color,
-  cut: boolean,
+  { cut, move }: { readonly cut: boolean; readonly move?: readonly [Square, Square] },
 ): HTMLElement {
   const { container, board: squares } = board.state.dom.elements;
   let layer = container.querySelector<HTMLElement>(PREVIEW_TAG);
@@ -307,6 +313,7 @@ function drawPreview(
   }
   const shown = pieces.map((piece) => ({ ...piece, at: standing(piece, orientation) }));
   if (cut) cutTo(layer, shown, orientation);
+  else if (move) moveOn(layer, shown, move, orientation);
   else slideTo(layer, shown, orientation);
   return layer;
 }
@@ -326,11 +333,47 @@ const sliding = (piece: ShownPiece) => `${piece.from}${piece.at}`;
  * already drawn stays, so redrawing the same preview never restarts its slide.
  */
 function slideTo(layer: HTMLElement, pieces: readonly ShownPiece[], orientation: Color) {
-  const wanted = new Map(pieces.map((piece) => [sliding(piece), piece]));
+  slideIn(layer, keepDrawn(layer, pieces, 'slid'), orientation);
+}
+
+/**
+ * `pieces` one move (`from`, `to`) on from those `layer` has: its piece
+ * slides on from `from`, wherever the game has it, and those already standing
+ * stay. A castling rook, which the move doesn't name, slides from the game's
+ * square. A piece landing where the game has its like (a pawn recaptures on a
+ * square the game's pawn still stands on) shows there at once: the preview
+ * draws only what differs from the game.
+ */
+function moveOn(
+  layer: HTMLElement,
+  pieces: readonly ShownPiece[],
+  [from, to]: readonly [Square, Square],
+  orientation: Color,
+) {
+  const moved = keepDrawn(layer, pieces, 'at').map((piece) =>
+    piece.square === to ? { ...piece, from } : piece,
+  );
+  slideIn(layer, moved, orientation);
+}
+
+/**
+ * Removes the pieces drawn in `layer` that are none of `pieces`, told apart by
+ * where they stand (`at`) or also by where they slid from (`slid`), and
+ * returns those of `pieces` not drawn yet.
+ */
+function keepDrawn(layer: HTMLElement, pieces: readonly ShownPiece[], by: 'at' | 'slid') {
+  const wanted = new Map(pieces.map((piece) => [by === 'at' ? piece.at : sliding(piece), piece]));
   for (const piece of drawnPieces(layer)) {
-    if (piece.classList.contains('leaving') || !wanted.delete(piece.dataset.slid!)) piece.remove();
+    if (piece.classList.contains('leaving') || !wanted.delete(piece.dataset[by]!)) piece.remove();
+    // What stays is there already: the next cut must not fade it in again.
+    else piece.classList.remove('arriving');
   }
-  const added = [...wanted.values()].map((shown) => ({
+  return [...wanted.values()];
+}
+
+/** Adds `pieces` to `layer`, each sliding from its `from`. */
+function slideIn(layer: HTMLElement, pieces: readonly ShownPiece[], orientation: Color) {
+  const added = pieces.map((shown) => ({
     piece: addPiece(layer, shown, shown.from, orientation),
     square: shown.square,
   }));

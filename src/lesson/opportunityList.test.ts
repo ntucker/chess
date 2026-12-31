@@ -10,6 +10,7 @@ import { cleanLineEnds } from './cleanRun';
 import type { Lesson } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { lessonOpportunities } from './opportunities';
+import { guideOutline } from './opportunityGuide';
 import { BC5, START, withoutStoredLines } from './opportunityGuide.fixture';
 import {
   type LessonRow,
@@ -102,6 +103,21 @@ describe('lessonRows', () => {
     // How often they fall for it, which only its lines tell.
     expect(doubtAt(GUIDED, there, fell)).toBe('restsOnce');
     expect(doubtAt(UNGUIDED, there, fell)).toBe('playedOnce');
+  });
+
+  it("tells a set-up by the board's move order, not its guide's", () => {
+    const sicilian = readShippedLesson('sicilian');
+    const E5 = ['e4', 'c5', 'Nf3', 'e5', 'd4', 'cxd4'];
+    const key = keyAfter(...E5);
+    // Its guide gets there by 2.d4 cxd4 3.Nf3 e5.
+    const usual = guideOutline(sicilian, key, BAND);
+    expect(usual?.line).not.toEqual(uciLine(...E5));
+    for (const moves of [4, 5, 6]) {
+      const { outline, setup } = at(rowsOf(sicilian, uciLine(...E5.slice(0, moves))), key);
+      expect([outline?.before?.san, outline?.entering.san]).toEqual(['d4', 'cxd4']);
+      expect(outline?.cause).toEqual(usual?.cause);
+      expect(setup.route).toEqual(uciLine(...E5).slice(moves));
+    }
   });
 
   it('lists the set-ups, then the mistakes no set-up holds, in the order they rank', () => {
@@ -224,12 +240,39 @@ describe('lessonRows', () => {
 describe('opportunityRows', () => {
   it("lists only the lesson's rows where nothing is saved or found", () => {
     const lesson = rowsOf(GUIDED);
-    expect(opportunityRows(lesson, [], [])).toEqual({ lesson, saved: [], found: [] });
+    expect(opportunityRows(lesson, [], [], [])).toEqual({ lesson, saved: [], found: [] });
+  });
+
+  it("goes on from the board's position, whichever moves led there", () => {
+    const line = [...START, 'd3', 'Bc5', 'Be2', 'Qd4'];
+    const routeAt = (...sans: string[]) =>
+      opportunityRows([], [QD4], [], uciLine(...sans)).saved[0].rows[0];
+    // The Petroff's moves in another order: 1.Nf3 Nf6 2.e4 e5.
+    const other = ['Nf3', 'Nf6', 'e4', 'e5'];
+    expect(keyAfter(...other)).toBe(keyAfter(...line.slice(0, 4)));
+    expect(routeAt(...other).setup.route).toEqual(uciLine(...line).slice(4));
+    expect(routeAt(...other).way).toMatchObject([
+      { nth: 1, move: { san: line[4], ply: 5 } },
+      { nth: 6 },
+      { nth: 7, move: { san: 'Be2' } },
+      { nth: 8, move: { san: 'Qd4', ply: 12 } },
+    ]);
+    expect(routeAt('d4').setup.route).toBeUndefined();
+    // One move away, after the move the board just played: 6.d3, not the saved 6.Be2.
+    const swapped = routeAt(...START, 'Be2', 'Bc5', 'd3');
+    expect(swapped.setup.route).toEqual(uciLine(...line).slice(-1));
+    expect(swapped.outline?.before?.san).toBe('d3');
+    // A move later than saved, so numbered from the board.
+    const late = ['e3', 'e6', 'e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6'];
+    const { move, way, outline, setup } = routeAt(...late);
+    expect([move, way?.[0].move?.ply, outline?.entering.ply]).toEqual(['7...Qd4', 9, 14]);
+    expect(outline?.cause?.reply.move.ply).toBe(15);
+    expect(setup.at).toBe(savedKey(QD4));
   });
 
   it('lists a set-up both saved and found with the saved ones, each source apart', () => {
     const best = own([...START, 'd3', 'Bg4'], 'Bg5', { reach: 0.5 });
-    const { saved, found } = opportunityRows([], [QD4, best, BD6], [QD4, BE7, LISTED]);
+    const { saved, found } = opportunityRows([], [QD4, best, BD6], [QD4, BE7, LISTED], []);
     expect(saved.map(({ source, rows }) => [source, rows.map(brief)])).toEqual([
       [LICHESS, [['5...Bd6', 'saved', 'guide saved']]],
       [
@@ -251,14 +294,14 @@ describe('opportunityRows', () => {
     ['found', [], [LISTED]],
     ['saved', [LISTED], [LISTED]],
   ] as const)('leaves a %s set-up to the lesson row that lists it', (from, saved, found) => {
-    const rows = opportunityRows(rowsOf(), saved, found);
+    const rows = opportunityRows(rowsOf(), saved, found, []);
     expect([rows.saved, rows.found]).toEqual([[], []]);
     // The lesson stores no lines for it, so its row opens the learner's own.
     expect(at(rows.lesson, BC5_KEY)).toMatchObject({
       own: { from, setup: LISTED },
       press: { opens: 'guide', from },
     });
-    const guided = opportunityRows(rowsOf(GUIDED), saved, found);
+    const guided = opportunityRows(rowsOf(GUIDED), saved, found, []);
     const row = at(guided.lesson, BC5_KEY);
     expect(row.own).toEqual({ from, setup: LISTED });
     expect(row.press).toEqual({ opens: 'guide' });
@@ -273,7 +316,7 @@ describe('opportunityRows', () => {
       line: line.slice(0, -1),
       lines: [{ uci: move.uci, cost: 0.3 }],
     };
-    const rows = opportunityRows(rowsOf(UNGUIDED, board), [setup], []);
+    const rows = opportunityRows(rowsOf(UNGUIDED, board), [setup], [], board);
     expect(rows.saved).toEqual([]);
     // The guide opens at the row's set-up, not at the position the mistake leads to, which keys the row.
     expect(at(rows.lesson, next)).toMatchObject({
@@ -294,7 +337,7 @@ describe('opportunityRows', () => {
       line,
       lines: [{ uci: child.setup.mistake!, cost: 0.3 }],
     };
-    const rows = opportunityRows(rowsOf(GUIDED), [setup], []);
+    const rows = opportunityRows(rowsOf(GUIDED), [setup], [], []);
     expect(rows.saved).toEqual([]);
     expect(at(rows.lesson, BC5_KEY).nested[0].own).toEqual({ from: 'saved', setup });
   });
@@ -305,7 +348,9 @@ describe('opportunityRows', () => {
       trapped: 0.4,
       lines: [{ uci: 'c2c3', share: 0.4, cost: 0.2 }, ...QD4.lines],
     };
-    const [before, after] = [QD4, sharper].map((each) => opportunityRows([], [], [each]).found[0]);
+    const [before, after] = [QD4, sharper].map(
+      (each) => opportunityRows([], [], [each], []).found[0],
+    );
     expect(after.key).toBe(before.key);
     expect(after.key).toBe(savedKey(QD4));
     expect([before, after].map(({ meters, setup }) => [meters.share, setup.mistake])).toEqual([

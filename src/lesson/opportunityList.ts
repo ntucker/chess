@@ -4,7 +4,16 @@
  * (`src/components/lesson/OpportunityList.tsx`) draws them. Each set-up is
  * listed once: by a lesson row, else as the learner's own (`ownSetups`).
  */
-import { lineText, numberedMove } from '@/game/replay';
+import { Chess } from 'chessops/chess';
+
+import {
+  lineText,
+  numberedMove,
+  parsePosition,
+  playMove,
+  playUnchecked,
+  positionKey,
+} from '@/game/replay';
 import {
   bySource,
   type OwnSetup,
@@ -26,7 +35,9 @@ import {
   type SetupOpportunity,
   setupMeters,
 } from './opportunities';
-import { type GuideOutline, guideOutline } from './opportunityGuide';
+import { sameLine, startsWith } from './openings';
+import { type GuideMove, type GuideOutline, guideOutline, routeKeys } from './opportunityGuide';
+import { stopsOf } from './routeWalk';
 import type { LineLeft } from './select';
 import { type CountedShare, playedOnce } from './share';
 import type { SetupPreview } from './view';
@@ -52,9 +63,27 @@ export interface OpportunityRow {
   readonly mark?: Mark;
   /** A guided set-up's outline, whose line the row reads as cause and effect. */
   readonly outline?: GuideOutline;
+  /** The way there from the board, where its line goes through the board. A guided set-up's only from two moves off: nearer, its outline says it all. */
+  readonly way?: readonly RouteWord[];
   /** The saved or found set-up the row lists, which its bookmark forgets or saves. */
   readonly own?: OwnSetup;
   readonly press: RowPress;
+}
+
+/**
+ * What a row says of a stop on the board's way to its set-up (`stopsOf`): the
+ * move played there, or, where the walk skipped moves to it, a dash.
+ */
+export interface RouteWord {
+  /** How many of the route's moves the board shows there (`Walked.shown`). */
+  readonly nth: number;
+  readonly move?: GuideMove;
+}
+
+/** The board the rows' routes go on from: its moves, and the position after them. */
+interface Board {
+  readonly line: readonly Uci[];
+  readonly pos: Chess;
 }
 
 type RowPress =
@@ -86,12 +115,15 @@ export interface OpportunityRows {
  * The whole list: the rows `ofLesson` (`lessonRows`), then those of the
  * `saved` and `found` set-ups no lesson row lists. A lesson row that lists
  * one forgets or saves it, and opens its guide where the lesson stores none.
+ * `line` is the board's moves, which each row's route goes on from.
  */
 export function opportunityRows(
   ofLesson: readonly LessonRow[],
   saved: readonly SavedSetup[],
   found: readonly SavedSetup[],
+  line: readonly Uci[],
 ): OpportunityRows {
+  const board = { line, pos: playUnchecked(Chess.default(), ...line) };
   const listed = new Set(
     ofLesson.flatMap((row) => [row, ...row.nested]).map((row) => row.setup.at),
   );
@@ -104,9 +136,9 @@ export function opportunityRows(
     lesson: ofLesson.map((row) => ({ ...withOwn(row), nested: row.nested.map(withOwn) })),
     saved: bySource(unlistedSaves).map(({ source, setups }) => ({
       source,
-      rows: setups.map((setup) => ownRow({ from: 'saved', setup })),
+      rows: setups.map((setup) => ownRow({ from: 'saved', setup }, board)),
     })),
-    found: unlisted.filter(({ from }) => from === 'found').map(ownRow),
+    found: unlisted.filter(({ from }) => from === 'found').map((found) => ownRow(found, board)),
   };
 }
 
@@ -144,11 +176,12 @@ export function lessonRows({
 }): readonly LessonRow[] {
   const ranked = lessonOpportunities(lesson, band, line);
   const marks = opportunityMarks(shipped, progress, ranked);
+  const board = { line, pos: playUnchecked(parsePosition(lesson.start)!, ...line) };
   const setups = ranked.setups.map((setup, i) =>
-    measuredRow(setup, marks.setups[i], guideOutline(lesson, setup.key, band)),
+    measuredRow(setup, board, marks.setups[i], guideOutline(lesson, setup.key, band, setup.line)),
   );
   const mistakes = ranked.mistakes.map((mistake, i) => ({
-    ...mistakeRow(mistake, marks.mistakes[i]),
+    ...mistakeRow(mistake, board, marks.mistakes[i]),
     nested: [],
     further: 0,
   }));
@@ -181,6 +214,7 @@ function rowDoubt(
  */
 function measuredRow(
   setup: SetupOpportunity,
+  board: Board,
   mark: Mark | undefined,
   outline: GuideOutline | undefined,
 ): OpportunityRow {
@@ -190,11 +224,13 @@ function measuredRow(
   const cause = outline?.cause;
   const name = outline?.name ?? cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name;
   const mistake = cause?.reply ?? likeliest;
+  const route = routeFrom(board, line);
   return {
     key,
     setup: {
       kind: 'setup',
       at: key,
+      route,
       ...(cause
         ? { mistake: cause.reply.move.uci, reply: cause.reply.answer?.uci, mates: cause.mates }
         : { mistake: likeliest.move.uci, reply: likeliest.reply, mates: likeliest.mates }),
@@ -209,6 +245,7 @@ function measuredRow(
     doubt: rowDoubt(setup, mistake, outline),
     mark,
     outline,
+    way: wayFrom(board, route, outline ? 2 : 1),
     press: outline
       ? { opens: 'guide' }
       : {
@@ -220,13 +257,25 @@ function measuredRow(
 }
 
 /** A marked mistake as a row: a press plays Act I and the mistake, handing the learner the board at the cue. */
-function mistakeRow(opportunity: MistakeOpportunity, mark: Mark | undefined): OpportunityRow {
+function mistakeRow(
+  opportunity: MistakeOpportunity,
+  board: Board,
+  mark: Mark | undefined,
+): OpportunityRow {
   const { key, move, san, line, next, reply, reach, share, ofGames, mates, gain, left } =
     opportunity;
   const name = move.mistake?.name;
+  const route = routeFrom(board, line.slice(0, -1));
   return {
     key: next,
-    setup: { kind: 'setup', at: key, mistake: move.uci, reply, mates },
+    setup: {
+      kind: 'setup',
+      at: key,
+      route,
+      mistake: move.uci,
+      reply,
+      mates,
+    },
     move: numberedMove(san, line.length),
     name,
     leadIn: name ? undefined : leadIn(line),
@@ -235,6 +284,7 @@ function mistakeRow(opportunity: MistakeOpportunity, mark: Mark | undefined): Op
     left,
     doubt: rowDoubt(opportunity, opportunity),
     mark,
+    way: wayFrom(board, route, 1),
     press: { opens: 'game', line, hint: 'Plays the line up to your cue' },
   };
 }
@@ -246,8 +296,14 @@ function mistakeRow(opportunity: MistakeOpportunity, mark: Mark | undefined): Op
  * Trapped and Gain an estimate's (the share of replies that are mistakes,
  * what each of those pays) until a measure walks its lines.
  */
-function ownRow(own: OwnSetup): OpportunityRow {
-  const outline = savedOutline(own.setup);
+function ownRow(own: OwnSetup, board: Board): OpportunityRow {
+  const saved = savedOutline(own.setup);
+  // From the board's position on, whichever moves led the board there.
+  const from = routeKeys(saved).lastIndexOf(positionKey(board.pos));
+  const route = from < 0 ? undefined : own.setup.line.slice(from);
+  // Told by the moves played on the board, which can be others, or more or fewer.
+  const line = route ? [...board.line, ...route] : own.setup.line;
+  const outline = sameLine(line, own.setup.line) ? saved : savedOutline({ ...own.setup, line });
   // No cause where its measure found no trap (`savedOutline`).
   const { key, entering, cause } = outline;
   return {
@@ -255,18 +311,41 @@ function ownRow(own: OwnSetup): OpportunityRow {
     setup: {
       kind: 'setup',
       at: key,
+      route,
       mistake: cause?.reply.move.uci,
       reply: cause?.reply.answer?.uci,
       mates: !!cause?.mates,
     },
-    move: numberedMove(entering.san, own.setup.line.length),
+    move: numberedMove(entering.san, line.length),
     meters: setupMeters(own.setup),
     mistake: cause?.reply,
     doubt: rowDoubt(own.setup, cause?.reply, outline),
     outline,
+    way: wayFrom(board, route, 2),
     own,
     press: { opens: 'guide', from: own.from },
   };
+}
+
+/** The moves of `line` after the `board`'s, where it goes through the board. */
+const routeFrom = (board: Board, line: readonly Uci[]): readonly Uci[] | undefined =>
+  startsWith(line, board.line) ? line.slice(board.line.length) : undefined;
+
+/** `routeWords`, for a route of `least` moves or more. */
+const wayFrom = (board: Board, route: readonly Uci[] | undefined, least: number) =>
+  route && route.length >= least ? routeWords(board, route) : undefined;
+
+/** What a row says of each stop on its `route`, the moves on from the `board`. */
+function routeWords(board: Board, route: readonly Uci[]): readonly RouteWord[] {
+  const pos = board.pos.clone();
+  return stopsOf(route.length).map(({ nth, plays }, n, all) => {
+    if (!plays) {
+      playUnchecked(pos, ...route.slice(all[n - 1].nth, nth));
+      return { nth };
+    }
+    const uci = route[nth - 1];
+    return { nth, move: { uci, san: playMove(pos, uci)!.san, ply: board.line.length + nth } };
+  });
 }
 
 /** The two moves before a line's last, numbered: "after 5.e5 Ne4"; nothing for a line that short. */

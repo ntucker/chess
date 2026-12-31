@@ -46,6 +46,7 @@ import {
   type SetupOpportunity,
 } from './opportunities';
 import { withoutTrapAt } from './mistakes';
+import { sameLine } from './openings';
 import { estimatedBy, guideMove, lineKeys } from './select';
 import { setupTree } from './setupTree';
 import { bandShares, type CountedShare, playedOnce } from './share';
@@ -218,14 +219,25 @@ export function opportunityGuide(
 /**
  * The outline of `lesson`'s set-up's guide (`opportunityGuide`), what its
  * list row shows, without building the tree: a big lesson lists dozens of
- * set-ups. Worked out once per lesson, set-up and band.
+ * set-ups. Worked out once per lesson, set-up and band, but for a row whose
+ * `line` there, the board's own, takes the moves in another order than the
+ * guide's: its outline tells that line.
  */
 export function guideOutline(
   lesson: Lesson,
   key: PositionKey,
   band: number | undefined,
+  line?: readonly Uci[],
 ): GuideOutline | undefined {
-  return cached(outlines, lesson, `${key} ${band}`, () => fromSetup(lesson, key, band, outlineOf));
+  const usual = cached(outlines, lesson, `${key} ${band}`, () =>
+    fromSetup(lesson, key, band, outlineOf),
+  );
+  if (!usual || !line || sameLine(usual.line, line)) return usual;
+  // The replies are numbered on from the line: after as many moves only the way in is another,
+  // and reading them all again for each row of a big lesson takes long.
+  return usual.line.length === line.length
+    ? { ...usual, ...wayIn(lesson.start, line, beforeShare(lesson, line, band)).way }
+    : fromSetup(lesson, key, band, outlineOf, line);
 }
 
 const guides = new WeakMap<Lesson, Map<string, OpportunityGuide | undefined>>();
@@ -234,13 +246,15 @@ const rowPreviews = new WeakMap<OpportunityGuide, Map<string, GuideRowPreview>>(
 
 /**
  * `build` (`guideOf` or `outlineOf`) run on `lesson`'s set-up at `key`, read
- * in `band`, with the set-up's name and idea (see `opportunityGuide`).
+ * in `band`, with the set-up's name and idea (see `opportunityGuide`), reached
+ * by the guide's moves unless by `given`.
  */
 function fromSetup<Built extends GuideOutline>(
   lesson: Lesson,
   key: PositionKey,
   band: number | undefined,
   build: (...from: Parameters<typeof guideOf>) => Built,
+  given?: readonly Uci[],
 ): Built | undefined {
   const setup = lesson.positions[key]?.setup;
   const lines = setupTree(lesson, key);
@@ -248,7 +262,7 @@ function fromSetup<Built extends GuideOutline>(
   const rowIn = (band: number | undefined) =>
     lessonOpportunities(lesson, band, []).setups.find((row) => row.key === key);
   // The line in is its list row's; one that traps too little in the band to be listed still has a guide.
-  const line = (rowIn(band) ?? rowIn(undefined))?.line;
+  const line = given ?? (rowIn(band) ?? rowIn(undefined))?.line;
   if (!line) return undefined;
   const defence = lines.moves.find(isBestDefence)?.uci;
   const played = withDefence(bandLines(lines, band), defence);
@@ -863,9 +877,9 @@ export function withOdds(
 }
 
 /** The key of each position on `guide`'s line from the start, worked out once per guide. */
-const routeKeys = (guide: OpportunityGuide): readonly PositionKey[] =>
+export const routeKeys = (guide: GuideOutline): readonly PositionKey[] =>
   cached(guideLineKeys, guide, '', () => lineKeys(guide.line));
-const guideLineKeys = new WeakMap<OpportunityGuide, Map<string, readonly PositionKey[]>>();
+const guideLineKeys = new WeakMap<GuideOutline, Map<string, readonly PositionKey[]>>();
 
 /**
  * The moves from the start to `guide`'s row `path` (moves from the set-up),

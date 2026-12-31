@@ -1,5 +1,5 @@
 import { Badge, Pressable, Spinner, Surface, Text, useTheme } from '@reactive/silk-native';
-import { type ReactNode, useDeferredValue, useEffect, useEffectEvent } from 'react';
+import { Fragment, type ReactNode, useDeferredValue, useEffect, useEffectEvent } from 'react';
 import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
@@ -26,7 +26,9 @@ import {
   guideRowPreview,
   guideRows,
 } from '@/lesson/opportunityGuide';
+import type { RouteWord } from '@/lesson/opportunityList';
 import { sameOpportunity } from '@/lesson/peek';
+import type { Walked } from '@/lesson/routeWalk';
 import { type CountedShare, playedOnce } from '@/lesson/share';
 import { mistakeTip } from '@/lesson/trapMarks';
 import type { GuideRowPreview } from '@/lesson/view';
@@ -794,7 +796,7 @@ function MovePair({
       {theirs && ours ? between : null}
       {ours ? (
         <RNText style={{ color: success.text }}>
-          <Notation>{`${answerName(ours, !theirs)}${mistake ? '!' : ''}`}</Notation>
+          <Notation>{`${moveInLine(ours, !theirs)}${mistake ? '!' : ''}`}</Notation>
         </RNText>
       ) : null}
     </>
@@ -817,10 +819,10 @@ function Chip({
 }
 
 /**
- * The learner's move after the opponent's: White's numbered, Black's bare
- * after White's ("6.Bg5 Nxe4"), and numbered where it starts the row.
+ * A move of a line: White's numbered, Black's bare after White's
+ * ("6.Bg5 Nxe4"), and numbered where it `starts` the line.
  */
-const answerName = (move: GuideMove, starts: boolean) =>
+const moveInLine = (move: GuideMove, starts: boolean) =>
   starts || move.ply % 2 === 1 ? movePhrase(move) : move.san;
 
 /** A move as the scoresheet names it: "6.Bg5", "5…Bc5". */
@@ -832,27 +834,42 @@ const movePhrase = ({ san, ply }: GuideMove) => shownMove(san, ply);
  * likeliest mistake with its share and the learner's answer, # where that
  * line mates, and "+n" for its other mistakes there. It wraps, so the
  * mistake always shows. Example: "after 5.d3 36%: 5…Bc5 · 6.Bg5? 15% Nxe4! #",
- * on a phone's narrow row "5.d3 36% 5…Bc5 · …".
+ * on a phone's narrow row "5.d3 36% 5…Bc5 · …". Two moves or more from the
+ * board, it leads with its `way` there instead: "3…Nc6 – 5.d3 36% Bc5 · …",
+ * the dash for the moves between. As the board walks there (`walk`), each
+ * move it has played brightens, the one it shows marked.
  */
 export function GuideCaption({
   guide: { before, entering, cause },
+  way,
+  walk,
   compact,
 }: {
   readonly guide: GuideOutline;
+  readonly way?: readonly RouteWord[];
+  readonly walk?: Walked;
   readonly compact: boolean;
 }) {
   const { danger } = useTheme().theme.semantic.color.tones;
   return (
     <Text role="caption" tone="secondary" style={styles.cause}>
-      {before ? (
+      {way ? (
+        <RouteWay way={way} walk={walk} before={before} />
+      ) : (
         <>
-          {compact ? null : 'after '}
-          <Notation>{movePhrase(before)}</Notation>
-          {before.share === undefined ? null : ` ${playedText(before)}`}
-          {compact ? ' ' : ': '}
+          {before ? (
+            <>
+              {compact ? null : 'after '}
+              <Notation>{movePhrase(before)}</Notation>
+              {before.share === undefined ? null : ` ${playedText(before)}`}
+              {compact ? ' ' : ': '}
+            </>
+          ) : null}
+          <WalkedWord nth={1} walk={walk}>
+            {movePhrase(entering)}
+          </WalkedWord>
         </>
-      ) : null}
-      <Notation>{movePhrase(entering)}</Notation>
+      )}
       {cause ? (
         <>
           {' · '}
@@ -871,6 +888,66 @@ export function GuideCaption({
     </Text>
   );
 }
+
+/**
+ * The way from the board to a set-up, as its row's caption says it: the moves
+ * the board stops at, a dash for those it skips, and the share of the one
+ * `before` the last. Each lights up as the board gets there (`walk`).
+ */
+export function RouteWay({
+  way,
+  walk,
+  before,
+}: {
+  readonly way: readonly RouteWord[];
+  readonly walk?: Walked;
+  readonly before?: CountedShare;
+}) {
+  return way.map(({ nth, move }, n) => (
+    <Fragment key={nth}>
+      {n ? ' ' : null}
+      <WalkedWord nth={nth} walk={walk}>
+        {move ? moveInLine(move, !way[n - 1]?.move) : '–'}
+      </WalkedWord>
+      {n === way.length - 2 && before?.share !== undefined ? ` ${playedText(before)}` : null}
+    </Fragment>
+  ));
+}
+
+/**
+ * The word for a route's `nth` move, brighter once the board's `walk` has
+ * played it and marked while the board shows it: not by an underline, which
+ * Android leaves out of words that change at the same size
+ * (facebook/react-native#58847).
+ */
+function WalkedWord({
+  nth,
+  walk,
+  children,
+}: {
+  readonly nth: number;
+  readonly walk?: Walked;
+  readonly children: string;
+}) {
+  const { color } = useTheme().theme.semantic;
+  const showing = walk && !walk.settled && nth === walk.shown;
+  return (
+    <RNText
+      style={
+        walk &&
+        (walk.settled || nth <= walk.shown) && {
+          color: color.textPrimary,
+          backgroundColor: showing ? color.tones.accent.subtle : undefined,
+        }
+      }
+    >
+      <Notation>{children}</Notation>
+    </RNText>
+  );
+}
+
+/** What a screen reader is told of the way to a set-up: the move that starts it from the board, always the first word. */
+export const spokenWay = ([first]: readonly RouteWord[]) => `from here ${movePhrase(first.move!)}`;
 
 /** What a screen reader is told of `GuideCaption`: the likeliest mistake, after the move before the set-up where they played that once. */
 export const spokenCause = ({ before, cause }: GuideOutline) =>
