@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { InfoMark, Tip } from '@/components/Tip';
 import { NEW_VERSION } from '@/files/newVersion';
 import { reload } from '@/files/reload';
+import { GUESSED_PLIES } from '@/profile/habits';
 import { hasAllWanted, type PersonId } from '@/profile/person';
 import { FEWEST_GAMES, countNewGames } from '@/profile/training';
 import type { PersonProfile } from '@/resources/profiles';
@@ -33,7 +34,7 @@ export function TrainedOn({ person }: { readonly person: PersonId }) {
   const { games, rating } = trained;
   return (
     <Tip
-      tip={`Where ${person.name} has no game, their moves are guessed by Maia, trained from its ${rating} level on ${plural(games, 'game')} of theirs.`}
+      tip={`Where ${person.name} has no game, Maia guesses their moves up to move ${GUESSED_PLIES / 2}, trained from its ${rating} level on ${plural(games, 'game')} of theirs. After that, its ${rating} level plays.`}
       style={styles.known}
     >
       <Text role="label" tone="secondary" style={styles.text}>

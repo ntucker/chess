@@ -10,7 +10,7 @@ import {
 import { hoversControl } from '@/pointing';
 import { reload } from '@/files/reload';
 import { describeOpponent, opponentEngine } from '@/opponent/opponent';
-import { useOpponent, useTrainedRating } from '@/opponent/useOpponent';
+import { useKnownOpponent, useOpponent, useTrainedRating } from '@/opponent/useOpponent';
 import { hasAllWanted, loadedShare } from '@/profile/person';
 import { type DownloadFailure, useFullStockfishDownload } from '@/resources/download';
 import { usePerson } from '@/resources/profiles';
@@ -66,8 +66,9 @@ export function OpponentPicker() {
   // Set while a press that began in the popover is held: aborting it stops listening for its lift.
   const pressing = useRef<AbortController>(undefined);
   const popoverId = useId();
-  // What a press focuses: the slider, or, where a trained network leaves none, who plays.
-  const focusTarget = trainedRating === undefined ? THUMB : CHOSEN_RADIO;
+  // What a press focuses: the slider, or who plays, where a trained network leaves none or may yet.
+  const isKnown = useKnownOpponent() !== undefined;
+  const focusTarget = isKnown && trainedRating === undefined ? THUMB : CHOSEN_RADIO;
   useEffect(
     () => () => {
       clearTimeout(closing.current);

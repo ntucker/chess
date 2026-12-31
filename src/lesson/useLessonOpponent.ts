@@ -3,7 +3,7 @@ import { useController } from '@data-client/react';
 import { useMemo, useState } from 'react';
 
 import type { GameOpponent, GameState } from '@/game/game';
-import { useOpponent } from '@/opponent/useOpponent';
+import { useKnownOpponent, useOpponent } from '@/opponent/useOpponent';
 import { leastMet, profileOpponent } from '@/profile/opponent';
 import type { PlayedPerson } from '@/profile/person';
 import type { MarkedPositions } from '@/progress/progress';
@@ -56,18 +56,19 @@ export function useLessonOpponent({
   const ctrl = useController();
   const { auto } = useSettings();
   const opponent = useOpponent();
+  const known = useKnownOpponent();
   // Warm once a line picks the opening, so it's ready before the guide runs
   // out, even with auto play off for now. Not while the openings are picked,
   // where nobody replies: the start page doesn't download Maia's network
   // (1 MB). So a first move that leaves every lesson starts that load, and
   // the opponent's first reply waits on it.
-  useWarmOpponent(picking ? undefined : opponent);
+  useWarmOpponent(picking ? undefined : known);
   const payoffCue = acts?.payoff === 'playing' ? acts.cue : undefined;
   const payoff = useMemo(() => payoffCue && payoffReplies(payoffCue), [payoffCue]);
   // For as long as the lesson is open, so its runs meet more of their moves.
   const [pickFor] = useState(leastMet);
   if (!replies || !opponentPlays(mode.mode, auto, game, picking)) return undefined;
-  const engine = gameOpponent(ctrl, opponent);
+  const engine = gameOpponent(ctrl, known);
   if (replier) {
     const pick = mode.mode === 'practice' ? pickFor(replier) : undefined;
     return profileOpponent(replier, personGuesses(ctrl, replier.whole), engine, pick);

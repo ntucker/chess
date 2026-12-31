@@ -81,8 +81,16 @@ const getPatriciaMove = new Endpoint(
   { name: 'getPatriciaMove', dataExpiryLength: Infinity, errorExpiryLength: 0 },
 );
 
-/** `opponent` as the opponent of a game (useGame). */
-export function gameOpponent(ctrl: Controller, opponent: Opponent): GameOpponent {
+/** Until it is known who plays: asked for a move, it thinks on, and the game asks whoever it turns out to be. */
+const NOT_YET_KNOWN: GameOpponent = {
+  id: 'not yet known',
+  name: '',
+  reply: () => new Promise(() => {}),
+};
+
+/** `opponent` as the opponent of a game (useGame), or undefined until it is known (`useKnownOpponent`). */
+export function gameOpponent(ctrl: Controller, opponent: Opponent | undefined): GameOpponent {
+  if (opponent === undefined) return NOT_YET_KNOWN;
   return {
     id: String(opponent),
     name: describeOpponent(opponent).name,

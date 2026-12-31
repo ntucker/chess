@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { StyleSheet, Text as InlineText, View } from 'react-native';
 
 import { describeOpponent, type Opponent, OPPONENT_PRESETS, OPPONENTS } from '@/opponent/opponent';
-import { useTrainedRating } from '@/opponent/useOpponent';
+import { useKnownOpponent, useTrainedRating } from '@/opponent/useOpponent';
 import { profileKey } from '@/profile/profile';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { useFontScale } from '@/theme/Narrow';
@@ -71,6 +71,7 @@ export function OpponentStrength({ byEdge }: { readonly byEdge?: boolean }) {
   const { opponent, profile } = useSettings();
   const dispatch = useSettingsDispatch();
   const rating = useTrainedRating();
+  const isKnown = useKnownOpponent() !== undefined;
   if (profile && rating !== undefined) {
     return (
       <View style={styles.rated}>
@@ -85,6 +86,8 @@ export function OpponentStrength({ byEdge }: { readonly byEdge?: boolean }) {
       key={profile && profileKey(profile)}
       byEdge={byEdge}
       isFallback={!!profile}
+      // With a network trained on them, a choice made before that is known would replace the step kept for once it is forgotten.
+      disabled={!isKnown}
       value={opponent}
       onChoose={(choice) => dispatch({ type: 'chosen', choice: { opponent: choice } })}
     />
@@ -95,6 +98,7 @@ interface StrengthProps {
   readonly byEdge: boolean | undefined;
   /** It is for where a person's games don't say, not for the whole game. */
   readonly isFallback: boolean;
+  readonly disabled: boolean;
   readonly value: Opponent;
   readonly onChoose: (opponent: Opponent) => void;
 }
@@ -110,7 +114,7 @@ interface StrengthProps {
  * resting mouse, the keyboard's focus, or a tap on the heading shows it); on
  * native only the heading is, since a tap on the slider moves its thumb.
  */
-function StrengthSlider({ byEdge, isFallback, value, onChoose }: StrengthProps) {
+function StrengthSlider({ byEdge, isFallback, disabled, value, onChoose }: StrengthProps) {
   // The step it opened on, from its mount: the popover and the sheet unmount it as they close.
   const [kept] = useState(value);
   const steps = stepsFor(value, kept);
@@ -154,6 +158,7 @@ function StrengthSlider({ byEdge, isFallback, value, onChoose }: StrengthProps) 
       min={0}
       max={steps.length - 1}
       step={1}
+      disabled={disabled}
       value={[shownAt]}
       thumbValueText={[spoken(shown)]}
       onValueChange={([index]) => setSlid(steps[index])}

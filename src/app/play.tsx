@@ -17,7 +17,7 @@ import { usePlayAddress } from '@/components/usePlayAddress';
 import { type Color, colorName, opposite } from '@/game/replay';
 import { useGame, useShownLine } from '@/game/useGame';
 import { describeOpponent } from '@/opponent/opponent';
-import { useOpponent } from '@/opponent/useOpponent';
+import { useKnownOpponent, useOpponent } from '@/opponent/useOpponent';
 import { profileOpponent } from '@/profile/opponent';
 import { personGuesses } from '@/resources/guesses';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
@@ -36,14 +36,15 @@ export default function PlayScreen() {
   const ctrl = useController();
   const { profile: chosen, evaluationEngine } = useSettings();
   const opponent = useOpponent();
+  const known = useKnownOpponent();
   const trained = useTrained(chosen);
   const profile = usePlayedPerson(chosen);
   const opponentDownload = useOpponentDownload();
   const labelled = useLabelled();
   const { store, side: playerColor, setSide: setPlayerColor } = usePlayAddress();
   const back = useBackToReview();
-  useWarmOpponent(opponent);
-  const engine = gameOpponent(ctrl, opponent);
+  useWarmOpponent(known);
+  const engine = gameOpponent(ctrl, known);
   const game = useGame(
     store,
     profile ? profileOpponent(profile, personGuesses(ctrl, profile.whole), engine) : engine,

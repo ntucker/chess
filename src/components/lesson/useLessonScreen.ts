@@ -81,7 +81,6 @@ import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/reso
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
 import { usePlayedPerson } from '@/resources/profiles';
 import { saveSetup, unsaveSetup, useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
-import { useTrained } from '@/resources/training';
 import {
   opportunityHref,
   opportunityName,
@@ -252,7 +251,6 @@ export function useLessonScreen({
   const shipped = picked ?? shippedGuides.openings;
   const { auto, profile: whom } = useSettings();
   const opponent = useOpponent();
-  const trained = useTrained(whom);
   // Whom the learner plays against: the opportunities' numbers count their games where they have some.
   const person = usePlayedPerson(whom);
   const counted = person ? personLesson(shipped, person.games) : shipped;
@@ -348,8 +346,7 @@ export function useLessonScreen({
   // The list guesses their next move, as the game may have their last.
   const listGuesses = !!view.theirs && 'guesses' in view.theirs;
   const guessedBy = replier && listGuesses ? profileKey(replier) : game.guessedBy;
-  const asPerson =
-    replier && describePerson(replier, rival, shownLine, opponent, guessedBy, trained);
+  const asPerson = replier && describePerson(replier, rival, shownLine, opponent, guessedBy);
   const shown = opportunitiesShown(mode, !!walk);
   // A Practice run inside an open guide starts once its opening is picked (`pickingMoves`):
   // nobody replies before that.

@@ -24,11 +24,16 @@ jest.mock('@/maia/engine', () => ({
 }));
 // The files the device keeps, in the place of the browser's caches, which jsdom lacks.
 const mockFiles = new Map<string, ArrayBuffer>();
+/** What listing them waits for. */
+let mockFilesListed: Promise<void> | undefined;
 jest.mock('@/files/savedFile', () => ({
   readSavedFile: async (name: string) => mockFiles.get(name),
   writeSavedFile: async (name: string, bytes: ArrayBuffer) => void mockFiles.set(name, bytes),
   removeSavedFile: async (name: string) => void mockFiles.delete(name),
-  savedFiles: async () => [...mockFiles.keys()],
+  savedFiles: async () => {
+    await mockFilesListed;
+    return [...mockFiles.keys()];
+  },
 }));
 jest.mock('@/files/assetBytes', () => ({ assetBytes: async () => new ArrayBuffer(4) }));
 /** A training goes on until it is stopped. */
@@ -89,6 +94,7 @@ beforeEach(async () => {
     return pages.shift()!();
   };
   mockFiles.clear();
+  mockFilesListed = undefined;
   host = document.createElement('div');
   document.body.append(host);
   await open();
@@ -325,7 +331,18 @@ describe('ProfileChoice', () => {
     const trained = { network: 'trained-1', version: 2, rating: 1400, games: 60, accounts: [ned] };
     localStorage.setItem('training/trained-1', JSON.stringify(trained));
     mockFiles.set('trained-1', new ArrayBuffer(4));
+    // Until the device has said whether one is trained on Ned, the step can't be changed unseen.
+    let listed = () => {};
+    mockFilesListed = new Promise((resolve) => (listed = resolve));
     await open();
+    await act(async () => trigger().click());
+    expect(document.activeElement).toBe(named('Ned'));
+    await act(async () =>
+      slider()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })),
+    );
+    expect(slider()!.getAttribute('aria-valuetext')).toMatch(/^Full Stockfish/);
+    await act(async () => trigger().click());
+    listed();
     await pass(100);
     expect(trigger().textContent).toBe('1437');
     expect(trigger().getAttribute('aria-label')).toBe('Plays like a 1437, opponent strength');

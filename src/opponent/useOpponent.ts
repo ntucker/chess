@@ -24,7 +24,8 @@ export function useOpponent(): Opponent {
 
 /**
  * `useOpponent`, or undefined until the device has said whether a network is trained on the person
- * chosen: for what is costly to start for the wrong one, such as an engine's download.
+ * chosen: for what must not be done for the wrong one, such as starting an engine or changing the
+ * step set.
  */
 export function useKnownOpponent(): Opponent | undefined {
   const { opponent, profile } = useSettings();
