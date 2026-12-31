@@ -43,7 +43,7 @@ export const FEWEST_GAMES = 50;
 /**
  * The way networks are trained now. Raise it when training on the same games
  * would guess better, which offers whoever was trained before to train again.
- * The first learned at most the newest 500 games, and the second only the openings of all.
+ * Version 1 learned at most the newest 500 games, and version 2 only the openings of all.
  */
 export const TRAINING_VERSION = 3;
 

@@ -63,6 +63,15 @@ describe('a person kept on the device', () => {
         movedIn: 'abc',
       },
       { at: 1, speed: 'blitz', side: 'black', moves: 'e2e4', later: '', movedIn: 'abc' },
+      // Only its later moves are damaged.
+      {
+        at: 1,
+        speed: 'blitz',
+        side: 'black',
+        moves: movesText(['e2e4', 'e7e5']),
+        later: 'g1f3',
+        movedIn: 'abc',
+      },
     ];
     expect(read({ ...erik, games })).toEqual(newProfile({ site: 'lichess', name: 'Erik' }));
     expect(read({ ...erik, games, site: 'playchess' })).toBeUndefined();

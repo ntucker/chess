@@ -49,6 +49,8 @@ export function TrainedOn({ person }: { readonly person: PersonId }) {
   );
 }
 
+const HOW_LONG = 'It can take half an hour or more for 2,000 games, less for fewer';
+
 /**
  * Trains the guesses at a person's moves on their games, tunes them further
  * once there are games they haven't learned, and forgets it all: nothing of
@@ -90,8 +92,8 @@ export function TrainingActions({
         tip={
           whyNot ??
           (trained
-            ? `Learn from all of ${name}'s games again${fresh ? `, with ${plural(fresh, 'new game')}` : ''}. It can take half an hour or more for 2,000 games, less for fewer.`
-            : `Learn from ${name}'s games to guess their moves better where they have no game. It can take half an hour or more for 2,000 games, less for fewer, while you play on. Keep the app open until it's done.`)
+            ? `Learn from all of ${name}'s games again${fresh ? `, with ${plural(fresh, 'new game')}` : ''}. ${HOW_LONG}.`
+            : `Learn from ${name}'s games to guess their moves better where they have no game. ${HOW_LONG}, while you play on. Keep the app open until it's done.`)
         }
         onPress={whyNot ? undefined : train}
       >
