@@ -9,6 +9,7 @@ import {
   facingIds,
   type FacingGuides,
   type FacingMove,
+  facingMoves,
   facingRows,
   facingSources,
   facingText,
@@ -234,6 +235,23 @@ describe('guidance beside the other side', () => {
     expect(sans(facingRows(many, []).slice(1, 2))).toEqual(['Nc3', 'c3', 'h3', 'a3']);
   });
 
+  it("puts each guide's most played moves first", () => {
+    const part = facingParts(lessons, index)['anti-london'];
+    const at = (title: string, ...ucis: Uci[]) => ({
+      ...part,
+      title,
+      positions: { [view.key]: { variation: 'main', moves: ucis.map((uci) => ({ uci })) } },
+    });
+    const parts = [at('One', 'c2c3', 'h2h3', 'a2a3'), at('Two', 'g1f3', 'b1d2')];
+    expect([...facingMoves(parts, view.key).keys()]).toEqual([
+      'c2c3',
+      'g1f3',
+      'h2h3',
+      'b1d2',
+      'a2a3',
+    ]);
+  });
+
   it('previews a move only they have', () => {
     expect(preview(view, { at: 'row', uci: 'c2c3' })).toBeUndefined();
     expect(preview(view, { at: 'row', uci: 'c2c3' }, rows)).toMatchObject({
@@ -270,8 +288,10 @@ describe('guidance beside the other side', () => {
 describe('facingSources', () => {
   it("credits the other side's guide only where it says something", () => {
     const { view } = viewOf(...LINE);
-    expect(facingSources(view.facing!.guides, view.ply)).toContain(antiLondon.sources[0]);
-    expect(facingSources(view.facing!.guides, 0)).toEqual([]);
+    expect(facingSources(view.facing, view.ply)).toContain(antiLondon.sources[0]);
+    const silent = { ...view.facing!, moves: new Map(), notes: [] };
+    expect(facingSources(silent, view.ply)).toEqual([]);
+    expect(facingSources(undefined, view.ply)).toEqual([]);
   });
 });
 

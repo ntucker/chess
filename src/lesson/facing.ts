@@ -87,13 +87,14 @@ export function facingMoves(
 ): ReadonlyMap<Uci, readonly FacingMove[]> {
   const mover = keyTurn(key);
   const all = parts.flatMap((part) =>
-    (entryWithMoves(part, key)?.moves ?? []).map((move) => ({
+    (entryWithMoves(part, key)?.moves ?? []).map((move, place) => ({
+      place,
       uci: move.uci,
       said: { title: part.title, says: saysOf(move, mover === part.side) },
     })),
   );
-  // Array.sort is stable, so moves alike stay in the guides' order.
-  all.sort((a, b) => ORDER.indexOf(a.said.says) - ORDER.indexOf(b.said.says));
+  // A part has its moves most played first (./facingPart.ts), so of moves alike each guide's most played lead.
+  all.sort((a, b) => ORDER.indexOf(a.said.says) - ORDER.indexOf(b.said.says) || a.place - b.place);
   return new Map(
     [...groupBy(all, ({ uci }) => uci)].map(([uci, moves]) => [uci, moves.map(({ said }) => said)]),
   );
@@ -110,6 +111,9 @@ function saysOf(move: LessonMove, own: boolean): FacingMove['says'] {
   if (move.mistake) return own ? 'warns' : 'punishes';
   return 'covers';
 }
+
+/** How many moves the other side's guides only cover the list has at most (`facingRows`). */
+const COVERED_ROWS = 3;
 
 /**
  * The rows of `view`'s other side's moves that `taken` lacks, under a heading of their own
@@ -136,8 +140,6 @@ export function facingRows(
   const under = title ? facingHeading({ side, title }) : `${colorName(side)}'s guides`;
   return rows.map((row) => ({ ...row, facing: true, under }));
 }
-
-const COVERED_ROWS = 3;
 
 /** The title of the guide that all of `rows` are from, where it is one. */
 function onlyGuide(rows: readonly Candidate[], moves: Facing['moves']): string | undefined {
@@ -183,7 +185,10 @@ export function facingText(moves: readonly FacingMove[]): string | undefined {
 }
 
 /** The sources of the guides that say something after `ply` moves, of the position or the move into it. */
-export const facingSources = (guides: FacingGuides, ply: number): readonly LessonSource[] =>
-  [...facingAt(guides, ply), ...facingAt(guides, ply - 1)].flatMap(
+export function facingSources(facing: Facing | undefined, ply: number): readonly LessonSource[] {
+  if (!facing?.moves.size && !facing?.notes.length) return [];
+  const { guides } = facing;
+  return [...facingAt(guides, ply), ...facingAt(guides, ply - 1)].flatMap(
     ({ id }) => guides.index[id].sources,
   );
+}

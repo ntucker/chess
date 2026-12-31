@@ -228,7 +228,7 @@ export function CandidateList({
   const openedHere = opened?.position === position ? opened.uci : undefined;
   const labelled = useLabelled();
   // The other side's guides' rows come after the toggle of the others' rare ones.
-  const guided = rows.filter(({ candidate }) => !candidate.facing).length;
+  const others = rows.filter(({ candidate }) => !candidate.facing).length;
   const rowViews = rows.map(
     ({ candidate, share, ofGames, level, guessed, guessedFrom, shareTip: tip }, index) => [
       startsGroup(rows[index - 1]?.candidate, candidate) ? (
@@ -285,7 +285,7 @@ export function CandidateList({
   // (a deeper search re-ranking Stockfish's) still glide.
   const list = (
     <MotionList key={position} layoutDependency={`${rareShown} ${openedHere}`}>
-      {rowViews.slice(0, guided).flat()}
+      {rowViews.slice(0, others).flat()}
       {rare.length ? (
         <MotionView id={RARE_TOGGLE}>
           <RareToggle
@@ -297,7 +297,7 @@ export function CandidateList({
           />
         </MotionView>
       ) : null}
-      {rowViews.slice(guided).flat()}
+      {rowViews.slice(others).flat()}
     </MotionList>
   );
   const title = owner ? `${owner}'s ${heading}` : heading;

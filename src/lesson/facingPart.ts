@@ -77,7 +77,7 @@ function facingPart(lesson: Lesson, reader: Reader): FacingPart {
  * The positions of `lesson` that a game of the `reader`'s gets to: those their guides have moves at
  * too, and all that the lesson goes on with from there, past their guides' end, but after a move of
  * theirs that their guides have others for (`PLIES_OFF_GUIDE`). Of a position where they are still
- * picking an opening, only itself and what answers their moves, or a part would hold most of its lesson.
+ * picking an opening, only itself and what follows their moves so, or a part would hold most of its lesson.
  */
 function positionsRead({ positions, side }: Lesson, reader: Reader): ReadonlySet<PositionKey> {
   /** How many plies it goes on for from each position. */
