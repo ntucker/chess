@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-import { DEFAULT_SETTINGS, type Settings } from './settings';
+import { DEFAULT_SETTINGS, type Settings, SETTINGS_KEY } from './settings';
 import { SettingsProvider, useKnownSettings, useSettings } from './SettingsProvider';
 
 // The web path: defaults first, as the pre-rendered page has them, then the
@@ -42,7 +42,7 @@ describe('SettingsProvider on the web', () => {
   });
 
   it('knows none until the remembered settings are read, then those, or the defaults without any', async () => {
-    localStorage.setItem('settings', JSON.stringify({ evaluationEngine: 'maia' }));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ evaluationEngine: 'maia' }));
     const saved = { ...DEFAULT_SETTINGS, evaluationEngine: 'maia' };
     expect(await renderSettings(useKnownSettings)).toEqual([undefined, saved]);
     await act(async () => root?.unmount());

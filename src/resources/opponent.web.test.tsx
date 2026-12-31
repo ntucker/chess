@@ -7,6 +7,7 @@ import { maiaMove } from '@/maia/engine';
 import type { Opponent } from '@/opponent/opponent';
 import { useKnownOpponent } from '@/opponent/useOpponent';
 import { saveTrained } from '@/profile/training.fixture';
+import { SETTINGS_KEY } from '@/settings/settings';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 
 import { useWarmOpponent } from './opponent';
@@ -38,7 +39,7 @@ function Screen() {
 
 /** Opens a page that plays, with `settings` saved, and answers which of Maia's ratings started. */
 async function open(settings?: object) {
-  if (settings) localStorage.setItem('settings', JSON.stringify(settings));
+  if (settings) localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   root = createRoot(document.createElement('div'));
   await act(async () =>
     root.render(
