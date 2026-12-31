@@ -345,7 +345,7 @@ describe('ProfileChoice', () => {
     listed();
     await pass(100);
     expect(trigger().textContent).toBe('1437');
-    expect(trigger().getAttribute('aria-label')).toBe('Plays like a 1437, opponent strength');
+    expect(trigger().getAttribute('aria-label')).toBe('Rated 1437, opponent strength');
     await act(async () => trigger().click());
     expect(slider()).toBeNull();
     expect(popover()!.textContent).toContain('Rated 1437Trained on 60 games');

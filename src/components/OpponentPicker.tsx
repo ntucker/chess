@@ -136,12 +136,13 @@ export function OpponentPicker() {
 
   const described = describeOpponent(opponent);
   const level = trainedRating === undefined ? described.level : String(trainedRating);
+  const spoken = trainedRating === undefined ? `${described.lead} ${level}` : `Rated ${level}`;
   return (
     <>
       <Pressable
         ref={trigger}
         accessibilityRole="button"
-        accessibilityLabel={`${described.lead} ${level}, opponent strength`}
+        accessibilityLabel={`${spoken}, opponent strength`}
         aria-expanded={opened !== undefined}
         {...(WEB ? { 'aria-haspopup': 'dialog', 'aria-controls': popoverId } : {})}
         onKeyDown={onTriggerKey}
