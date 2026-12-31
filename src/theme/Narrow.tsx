@@ -93,6 +93,15 @@ export const useNarrowPageScrolls: () => boolean = NARROW_CSS_LOADS
   : () => useNativeArea().height < NARROW_PAGE_MIN;
 
 /**
+ * Whether what a control opens over the page rises as a `Sheet`, as on a
+ * narrow page, rather than beside the control. Any control may ask, even on a
+ * pre-rendered page, which says no: nothing is open there.
+ */
+export const useOpensSheet: () => boolean = NARROW_CSS_LOADS
+  ? mediaHook(PHONE_QUERY, () => false)
+  : useIsNarrowArea;
+
+/**
  * A hook saying whether `query` matches, and `server` before there's a
  * window. It matches on first use: a module the export loads has no window.
  */

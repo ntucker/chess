@@ -13,12 +13,17 @@ import {
 } from '@/resources/download';
 import { describeOpponent } from '@/opponent/opponent';
 import { SettingsProvider } from '@/settings/SettingsProvider';
+import { useOpensSheet } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
 
 import { OpponentPicker, useOpponentDownload } from './OpponentPicker';
 
 // Its font loads through Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
+jest.mock('@/theme/Narrow', () => ({
+  ...jest.requireActual<typeof import('@/theme/Narrow')>('@/theme/Narrow'),
+  useOpensSheet: jest.fn(() => false),
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -370,5 +375,33 @@ describe('OpponentPicker', () => {
     // The download stays in the store once another opponent is picked.
     press('Home');
     expect(disc()).toBe('');
+  });
+
+  describe('on a narrow page', () => {
+    beforeEach(async () => {
+      jest.mocked(useOpensSheet).mockReturnValue(true);
+      await show(<OpponentPicker key="narrow" />);
+    });
+    afterEach(() => {
+      jest.mocked(useOpensSheet).mockReturnValue(false);
+    });
+    const sheet = () => document.querySelector<HTMLElement>('[data-testid="sheet"]');
+
+    it('opens the choices in a sheet, which stays as one is made', () => {
+      act(() => trigger().click());
+      expect(sheet()!.contains(thumb())).toBe(true);
+      expect(popover()?.getAttribute('aria-label')).not.toBe('Opponent');
+      act(() => thumb()!.focus());
+      press('End');
+      expect(trigger().textContent).toBe('Full Stockfish');
+      expect(sheet()).not.toBeNull();
+      act(() => sheet()!.querySelector<HTMLElement>('[aria-label="Close"]')!.click());
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('leaves the sheet closed while only pointed at', () => {
+      point('mouseenter');
+      expect(sheet()).toBeNull();
+    });
   });
 });

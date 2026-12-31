@@ -59,7 +59,7 @@ export function LessonSettings({ open, onClose, learner, onPlayAs, sources, ...c
         <SideChoice side={learner} onChange={onPlayAs} />
         <LessonControls {...controls} />
         <ProfileChoice />
-        <OpponentStrength byEdge />
+        <OpponentStrength />
         <SourceCredits sources={sources} />
         {/* At each end of one line; where large text wraps them, the gap keeps the links' taps apart. */}
         <Inline gap="4" align="center" justify="between">

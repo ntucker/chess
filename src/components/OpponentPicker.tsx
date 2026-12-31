@@ -1,4 +1,4 @@
-import { Popover, Pressable, Text, useTheme } from '@reactive/silk-native';
+import { Popover, Pressable, Stack, Text, useTheme } from '@reactive/silk-native';
 import { type ComponentRef, useEffect, useId, useRef, useState } from 'react';
 import {
   type KeyDownEvent,
@@ -16,11 +16,13 @@ import { type DownloadFailure, useFullStockfishDownload } from '@/resources/down
 import { usePerson } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 import { OUTDATED_NEEDS } from '@/stockfish/fullFiles';
-import { FadingScroll } from '@/theme/Narrow';
+import { FadingScroll, useOpensSheet } from '@/theme/Narrow';
 
 import { CHOSEN_RADIO, focusIn } from './focusIn';
+import { haptic } from './haptics';
 import { ProfileChoice } from './opponent/ProfileChoice';
 import type { DiscDownload } from './PlayerBar';
+import { Sheet } from './Sheet';
 import { OpponentStrength, SLIDER_FOOT } from './StrengthSlider';
 import { TIPPED_TEXT } from './Tip';
 import { Icon } from '@/components/Icon';
@@ -53,12 +55,16 @@ const THUMB = '[role="slider"]';
  * lands elsewhere. Choosing a stop leaves it open, to try the next one. From
  * the keyboard, Enter, Space or the up and down arrows open it with the thumb
  * focused, the arrows, Home and End choose, and Escape closes it.
+ *
+ * On a narrow page the same choices rise in a `Sheet`, as the lesson's
+ * settings do, which only a press or a key opens.
  */
 export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) {
   const opponent = useOpponent();
   const trainedRating = useTrainedRating();
   const { color } = useTheme().theme.semantic;
   const [opened, setOpened] = useState<Opened>();
+  const inSheet = useOpensSheet();
   const trigger = useRef<ComponentRef<typeof View>>(null);
   const content = useRef<ComponentRef<typeof View>>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -85,6 +91,7 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   };
   /** Opens it by a press (or key), which moves focus onto the slider; pointing leaves it on the trigger. */
   const press = () => {
+    if (inSheet) haptic('sheetOpened');
     open('pressed');
     // One the pointer has already opened; any other focuses it as it opens.
     focusIn(content.current, focusTarget);
@@ -97,8 +104,8 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   // The two report in either order as the pointer crosses from one to the other.
   const hover = (part: 'trigger' | 'popover', on: boolean) => {
     over.current[part] = on;
-    if (on) return open('hover');
-    leave();
+    if (!on) return leave();
+    if (!inSheet) open('hover');
   };
   /** Closes a popover opened by pointing, a moment after the pointer is off it and its trigger. */
   const leave = () => {
@@ -139,6 +146,12 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   const shownRating = rated ? trainedRating : undefined;
   const level = shownRating === undefined ? described.level : String(shownRating);
   const spoken = shownRating === undefined ? `${described.lead} ${level}` : `Rated ${level}`;
+  const choices = (
+    <Stack gap="5">
+      <ProfileChoice onHold={() => open('pressed')} />
+      <OpponentStrength />
+    </Stack>
+  );
   return (
     <>
       <Pressable
@@ -177,38 +190,41 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
         }}
       </Pressable>
       {opponentEngine(opponent).engine === 'stockfish-full' ? <FullStockfishFailure /> : null}
-      <Popover.Root
-        open={opened !== undefined}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) close();
-        }}
-        anchor={trigger}
-      >
-        <Popover.Content
-          nativeID={popoverId}
-          role="dialog"
-          aria-label="Opponent"
-          side="bottom"
-          align="start"
-          sideOffset={6}
-          ref={content}
-          // Silk's Popover focuses its first control as it opens. Opened by pointing, it takes no focus.
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            if (opened === 'pressed') focusIn(content.current, focusTarget);
+      {inSheet ? (
+        <Sheet open={opened !== undefined} title="Opponent" onClose={close}>
+          {choices}
+        </Sheet>
+      ) : (
+        <Popover.Root
+          open={opened !== undefined}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) close();
           }}
-          onPointerEnter={(event) => hoverPopover(event, true)}
-          onPointerLeave={(event) => hoverPopover(event, false)}
-          onPointerDown={holdWhilePressed}
-          style={styles.popover}
+          anchor={trigger}
         >
-          {/* A short window, or a phone, may not have room for all of it. */}
-          <FadingScroll contentStyle={styles.content}>
-            <ProfileChoice onHold={() => open('pressed')} />
-            <OpponentStrength />
-          </FadingScroll>
-        </Popover.Content>
-      </Popover.Root>
+          <Popover.Content
+            nativeID={popoverId}
+            role="dialog"
+            aria-label="Opponent"
+            side="bottom"
+            align="start"
+            sideOffset={6}
+            ref={content}
+            // Silk's Popover focuses its first control as it opens. Opened by pointing, it takes no focus.
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              if (opened === 'pressed') focusIn(content.current, focusTarget);
+            }}
+            onPointerEnter={(event) => hoverPopover(event, true)}
+            onPointerLeave={(event) => hoverPopover(event, false)}
+            onPointerDown={holdWhilePressed}
+            style={styles.popover}
+          >
+            {/* A short window may not have room for all of it. */}
+            <FadingScroll contentStyle={styles.content}>{choices}</FadingScroll>
+          </Popover.Content>
+        </Popover.Root>
+      )}
     </>
   );
 }
@@ -282,8 +298,7 @@ const styles = StyleSheet.create({
   failure: { flexShrink: 1, minWidth: 0 },
   reload: { flexShrink: 0 },
   underlined: { textDecorationLine: 'underline' },
-  // As wide as a 360 px phone allows (Silk keeps 8 px from each edge).
   popover: { width: 344, padding: 0 },
   // The foot's is in place of the pane's room for its fade (`FadingScroll`); the slider's tooltip opens past it.
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: SLIDER_FOOT, gap: 20 },
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: SLIDER_FOOT },
 });

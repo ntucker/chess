@@ -6,7 +6,7 @@ import {
   useSliderMarkStyle,
   useTheme,
 } from '@reactive/silk-native';
-import { useState } from 'react';
+import { use, useState } from 'react';
 import { StyleSheet, Text as InlineText, View } from 'react-native';
 
 import { describeOpponent, type Opponent, OPPONENT_PRESETS, OPPONENTS } from '@/opponent/opponent';
@@ -17,6 +17,7 @@ import { useFontScale } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 import { TOUCH_TARGET } from '@/theme/touch';
 
+import { InSheet } from './InnerScroll';
 import { TrainedOn } from './opponent/Training';
 import { BEYOND_THEIR_GAMES, PAST_THEIR_GAMES } from './opponent/words';
 import { useSpokenHint } from './SpokenHint';
@@ -62,12 +63,11 @@ function aboutOf(opponent: Opponent) {
 }
 
 /**
- * The opponent setting on the strength slider: the bar's picker and a phone's
- * settings sheet. With a network trained on the person chosen there is nothing
- * to set, so their rating shows in its place. `byEdge`: it ends near the
- * screen's edges, as in that sheet.
+ * The opponent setting on the strength slider: the bar's picker and the
+ * lesson's settings sheet. With a network trained on the person chosen there is nothing
+ * to set, so their rating shows in its place.
  */
-export function OpponentStrength({ byEdge }: { readonly byEdge?: boolean }) {
+export function OpponentStrength() {
   const { opponent, profile } = useSettings();
   const dispatch = useSettingsDispatch();
   const rating = useTrainedRating();
@@ -84,7 +84,6 @@ export function OpponentStrength({ byEdge }: { readonly byEdge?: boolean }) {
     <StrengthSlider
       // Another person's starts over, so the stop it keeps (`kept`) is theirs.
       key={profile && profileKey(profile)}
-      byEdge={byEdge}
       isFallback={!!profile}
       // With a network trained on them, a choice made before that is known would replace the step kept for once it is forgotten.
       disabled={!isKnown}
@@ -95,7 +94,6 @@ export function OpponentStrength({ byEdge }: { readonly byEdge?: boolean }) {
 }
 
 interface StrengthProps {
-  readonly byEdge: boolean | undefined;
   /** It is for where a person's games don't say, not for the whole game. */
   readonly isFallback: boolean;
   readonly disabled: boolean;
@@ -114,7 +112,7 @@ interface StrengthProps {
  * resting mouse, the keyboard's focus, or a tap on the heading shows it); on
  * native only the heading is, since a tap on the slider moves its thumb.
  */
-function StrengthSlider({ byEdge, isFallback, disabled, value, onChoose }: StrengthProps) {
+function StrengthSlider({ isFallback, disabled, value, onChoose }: StrengthProps) {
   // The step it opened on, from its mount: the popover and the sheet unmount it as they close.
   const [kept] = useState(value);
   const steps = stepsFor(value, kept);
@@ -127,6 +125,8 @@ function StrengthSlider({ byEdge, isFallback, disabled, value, onChoose }: Stren
   const tip = isFallback ? `${BEYOND_THEIR_GAMES}: ${about}` : about;
   const [hinted, hintText] = useSpokenHint(tip);
   const fontScale = useFontScale();
+  // A sheet's slider ends near the screen's edges.
+  const byEdge = use(InSheet);
   const heading = (
     <View style={styles.heading}>
       <View style={[styles.readout, fontScale > 1 ? undefined : styles.oneLine]}>
