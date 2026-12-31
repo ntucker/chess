@@ -403,14 +403,16 @@ describe('OpponentPicker', () => {
       expect(trigger().getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('shows no sheet for a popover that pointing opened before the page narrowed', async () => {
+    it('closes a popover that pointing opened as the page narrows', async () => {
       jest.mocked(useOpensSheet).mockReturnValue(false);
       await show(<OpponentPicker key="narrowing" />);
       point('mouseenter');
       expect(popover()).not.toBeNull();
       jest.mocked(useOpensSheet).mockReturnValue(true);
+      // A changed prop, so it renders again and reads the mock.
       await show(<OpponentPicker key="narrowing" rated />);
       expect(sheet()).toBeNull();
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
     });
 
     it('leaves the sheet closed while only pointed at', () => {

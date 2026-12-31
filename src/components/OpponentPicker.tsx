@@ -66,6 +66,8 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   const { color } = useTheme().theme.semantic;
   const [opened, setOpened] = useState<Opened>();
   const opensSheet = useOpensSheet();
+  // The page narrowed under a popover that pointing opened: only a press opens the sheet.
+  if (opensSheet && opened === 'hover') setOpened(undefined);
   const trigger = useRef<ComponentRef<typeof View>>(null);
   const content = useRef<ComponentRef<typeof View>>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -194,7 +196,7 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
       </Pressable>
       {opponentEngine(opponent).engine === 'stockfish-full' ? <FullStockfishFailure /> : null}
       {opensSheet ? (
-        <Sheet open={opened === 'pressed'} title="Opponent" onClose={close}>
+        <Sheet open={opened !== undefined} title="Opponent" onClose={close}>
           {choices}
         </Sheet>
       ) : (
