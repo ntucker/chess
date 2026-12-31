@@ -1,6 +1,6 @@
 import { Badge, Pressable, Spinner, Surface, Text, useTheme } from '@reactive/silk-native';
 import { Fragment, type ReactNode, useDeferredValue, useEffect, useEffectEvent } from 'react';
-import { Text as RNText, StyleSheet, type TextStyle, View } from 'react-native';
+import { Text as RNText, StyleSheet, View } from 'react-native';
 
 import { percent } from '@/analysis/quality';
 import { ButtonWithControls } from '@/components/ButtonWithControls';
@@ -26,7 +26,7 @@ import {
   guideRowPreview,
   guideRows,
 } from '@/lesson/opportunityGuide';
-import type { RouteWords } from '@/lesson/opportunityList';
+import type { RouteWord } from '@/lesson/opportunityList';
 import { sameOpportunity } from '@/lesson/peek';
 import type { Walked } from '@/lesson/routeWalk';
 import { type CountedShare, playedOnce } from '@/lesson/share';
@@ -842,52 +842,34 @@ const movePhrase = ({ san, ply }: GuideMove) => shownMove(san, ply);
 export function GuideCaption({
   guide: { before, entering, cause },
   way,
-  ahead = 0,
   walk,
   compact,
 }: {
   readonly guide: GuideOutline;
-  readonly way?: RouteWords;
-  /** How many moves the set-up is from the board (`SetupPreview.route`), where its line goes through the board. */
-  readonly ahead?: number;
+  readonly way?: readonly RouteWord[];
   readonly walk?: Walked;
   readonly compact: boolean;
 }) {
-  const { color } = useTheme().theme.semantic;
-  const { danger } = color.tones;
-  /** The look of the words for the move that is `nth` on the way. */
-  const lit = (nth: number): TextStyle | undefined => {
-    if (!walk || nth < 1 || (!walk.settled && nth > walk.shown)) return undefined;
-    const showing = !walk.settled && nth === walk.shown;
-    return { color: color.textPrimary, textDecorationLine: showing ? 'underline' : undefined };
-  };
+  const { danger } = useTheme().theme.semantic.color.tones;
   return (
     <Text role="caption" tone="secondary" style={styles.cause}>
-      {way?.lead.map((move, n) => (
-        <Fragment key={move.ply}>
-          <RNText style={lit(n + 1)}>
-            <Notation>{moveInLine(move, n === 0)}</Notation>
-          </RNText>{' '}
-        </Fragment>
-      ))}
-      {way?.skips ? (
+      {way ? (
+        <RouteWay way={way} walk={walk} before={before} />
+      ) : (
         <>
-          <RNText style={lit(ahead - 2)}>–</RNText>{' '}
+          {before ? (
+            <>
+              {compact ? null : 'after '}
+              <Notation>{movePhrase(before)}</Notation>
+              {before.share === undefined ? null : ` ${playedText(before)}`}
+              {compact ? ' ' : ': '}
+            </>
+          ) : null}
+          <WalkedWord nth={1} walk={walk}>
+            {movePhrase(entering)}
+          </WalkedWord>
         </>
-      ) : null}
-      {before ? (
-        <>
-          {way || compact ? null : 'after '}
-          <RNText style={lit(ahead - 1)}>
-            <Notation>{moveInLine(before, !way || way.skips || !way.lead.length)}</Notation>
-          </RNText>
-          {before.share === undefined ? null : ` ${playedText(before)}`}
-          {way || compact ? ' ' : ': '}
-        </>
-      ) : null}
-      <RNText style={lit(ahead)}>
-        <Notation>{moveInLine(entering, !way)}</Notation>
-      </RNText>
+      )}
       {cause ? (
         <>
           {' · '}
@@ -907,9 +889,60 @@ export function GuideCaption({
   );
 }
 
-/** What a screen reader is told of the way to a set-up: the move that starts it from the board. */
-export const spokenWay = ({ lead: [first] }: RouteWords, { before, entering }: GuideOutline) =>
-  `from here ${movePhrase(first ?? before ?? entering)}`;
+/**
+ * The way from the board to a set-up, as its row's caption says it: the moves
+ * the board stops at, a dash for those it skips, and the share of the one
+ * `before` the last. Each lights up as the board gets there (`walk`).
+ */
+export function RouteWay({
+  way,
+  walk,
+  before,
+}: {
+  readonly way: readonly RouteWord[];
+  readonly walk?: Walked;
+  readonly before?: CountedShare;
+}) {
+  return way.map(({ nth, move }, n) => (
+    <Fragment key={nth}>
+      {n ? ' ' : null}
+      <WalkedWord nth={nth} walk={walk}>
+        {move ? moveInLine(move, !way[n - 1]?.move) : '–'}
+      </WalkedWord>
+      {n === way.length - 2 && before?.share !== undefined ? ` ${playedText(before)}` : null}
+    </Fragment>
+  ));
+}
+
+/** The word for a route's `nth` move, brighter once the board's `walk` has played it and underlined while the board shows it. */
+function WalkedWord({
+  nth,
+  walk,
+  children,
+}: {
+  readonly nth: number;
+  readonly walk?: Walked;
+  readonly children: string;
+}) {
+  const { color } = useTheme().theme.semantic;
+  const showing = walk && !walk.settled && nth === walk.shown;
+  return (
+    <RNText
+      style={
+        walk &&
+        (walk.settled || nth <= walk.shown) && {
+          color: color.textPrimary,
+          textDecorationLine: showing ? 'underline' : undefined,
+        }
+      }
+    >
+      <Notation>{children}</Notation>
+    </RNText>
+  );
+}
+
+/** What a screen reader is told of the way to a set-up: the move that starts it from the board, always the first word. */
+export const spokenWay = ([first]: readonly RouteWord[]) => `from here ${movePhrase(first.move!)}`;
 
 /** What a screen reader is told of `GuideCaption`: the likeliest mistake, after the move before the set-up where they played that once. */
 export const spokenCause = ({ before, cause }: GuideOutline) =>

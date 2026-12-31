@@ -222,8 +222,31 @@ describe('OpportunityList', () => {
     const said = labels();
     expect(said).toHaveLength(listed);
     expect(said[0]).toMatch(
-      /^5\.\.\.Bc5, after 4\.\.\.dxc6 5\.Nc3, set up in 27% of games, trapped 26% of the time, knowing it gains 61%, punished with mate$/,
+      /^5\.\.\.Bc5, from here 4\.Nxc6, after 4\.\.\.dxc6 5\.Nc3, set up in 27% of games, trapped 26% of the time, knowing it gains 61%, punished with mate$/,
     );
+  });
+
+  it('says the way to a row without a guide, and lights it as the board walks there', () => {
+    // A mistake no listed set-up holds, whose set-up is the position before it.
+    const [mistake] = lessonOpportunities(STAFFORD, BAND, BOARD).mistakes;
+    const { key: at, line, move, reply, mates } = mistake;
+    const route = line.slice(BOARD.length, -1);
+    const previewed: SetupPreview = { kind: 'setup', at, route, mistake: move.uci, reply, mates };
+    const underlined = (walk: Props['walk']) =>
+      render({ previewed, walk }, (host) =>
+        [...host.querySelectorAll<HTMLElement>('span, div')]
+          .filter((each) => each.style.textDecoration === 'underline')
+          .map((each) => each.textContent),
+      );
+    const stops = routeStops(positionAfter(BOARD), { at, route });
+    expect(stops.length).toBeGreaterThan(1);
+    for (const { route: played, move: last } of stops) {
+      const san = last && lastStep([...BOARD, ...played]).move!.san;
+      const [word, ...others] = underlined({ shown: played.length, settled: false });
+      expect(word).toContain(san ?? '–');
+      expect(others).toEqual([]);
+    }
+    expect(underlined({ shown: route.length, settled: true })).toEqual([]);
   });
 
   it("names each meter's column in its tooltip, over rows only", () => {
@@ -258,7 +281,7 @@ describe('OpportunityList', () => {
         (host) =>
           rowsIn(host)
             .at(-1)!
-            .textContent?.split(/after |4\.Nxc6 –/)[0],
+            .textContent?.split(/after |(?:4\.Nxc6|1\.d4) –/)[0],
       );
     expect(worth(foundAt(0.17))).toMatch(/\+17%$/);
     expect(render(foundAt(0.17), labelsIn).at(-1)).toContain('knowing it gains 17%');
@@ -338,7 +361,9 @@ describe('OpportunityList', () => {
         },
         (host) => {
           const found = rowsIn(host).find((each) =>
-            each.getAttribute('aria-label')!.startsWith('5...Bc5, after 4...dxc6 5.d3'),
+            each
+              .getAttribute('aria-label')!
+              .startsWith('5...Bc5, from here 2.Nf3, after 4...dxc6 5.d3'),
           )!;
           const name = found.querySelector<HTMLElement>('[dir="auto"]')!;
           return {

@@ -16,7 +16,7 @@ import type { RoutePreview, SetupPreview } from './view';
 export const WALK_MS = { dwell: 120, beat: 300 } as const;
 
 /** Routes of this many moves or fewer walk, and a row's caption names, every move. */
-export const WHOLE_ROUTE = 4;
+const WHOLE_ROUTE = 4;
 
 /** Where a walk is, as the pointed row's caption follows it. */
 export interface Walked {
@@ -35,8 +35,8 @@ export interface Walk extends Walked {
   readonly resting: boolean;
 }
 
-/** How many of a route's `length` moves each stop of its walk shows. */
-const stopsOf = (length: number): readonly number[] =>
+/** How many of a route's `length` moves each stop of its walk shows, which its row's words follow (`routeWords`). */
+export const stopsOf = (length: number): readonly number[] =>
   length <= WHOLE_ROUTE
     ? Array.from({ length }, (_, n) => n + 1)
     : [1, length - 2, length - 1, length];
@@ -44,26 +44,34 @@ const stopsOf = (length: number): readonly number[] =>
 /**
  * The boards a walk from `key` to `setup` stops at. None where its route
  * doesn't lead there from `key`: a set-up found from another position, or a
- * row worked out for the board before this one.
+ * row worked out for the board before this one. A walk that goes on from
+ * another's end, `from` moves along, stops there too.
  */
 export function routeStops(
   key: PositionKey,
   { route, at }: Pick<SetupPreview, 'route' | 'at'>,
+  from?: number,
 ): RoutePreview[] {
   if (!route) return [];
   const keys = lineKeys(route, readPositionKey(key));
   if (keys.length !== route.length + 1 || keys.at(-1) !== at) return [];
-  return stopsOf(route.length).map((shown, n, all) => ({
-    kind: 'route',
-    at: keys[shown],
-    route: route.slice(0, shown),
-    ...(shown - (all[n - 1] ?? 0) === 1 && { move: route[shown - 1] }),
-  }));
+  const lengths = new Set([...stopsOf(route.length), ...(from ? [from] : [])]);
+  return [...lengths]
+    .sort((a, b) => a - b)
+    .map((shown, n, all) => ({
+      kind: 'route',
+      at: keys[shown],
+      route: route.slice(0, shown),
+      ...(shown - (all[n - 1] ?? 0) === 1 && { move: route[shown - 1] }),
+    }));
 }
 
-/** Which walk pointing at `setup` from `key` is: a finder's row sharpening in place keeps its own going. */
-export const walkId = (key: PositionKey, { at, route }: Pick<SetupPreview, 'route' | 'at'>) =>
-  `${key} ${at} ${route?.join()}`;
+/** Which walk pointing at `setup` from `key` is, `straight` there or not: a finder's row sharpening in place keeps its own going. */
+export const walkId = (
+  key: PositionKey,
+  { at, route }: Pick<SetupPreview, 'route' | 'at'>,
+  straight = false,
+) => `${key} ${at} ${route?.join()} ${straight}`;
 
 /**
  * The walk to `setup` from `key`, from as far along as the walk `before` it
@@ -75,11 +83,12 @@ export function startWalk(
   setup: Pick<SetupPreview, 'route' | 'at'>,
   { before, straight }: { readonly before?: Walk; readonly straight?: boolean } = {},
 ): Walk {
-  const stops = straight ? [] : routeStops(key, setup);
   const on = before && shownStop(before)?.route;
+  const further = on && setup.route && startsWith(setup.route, on);
+  const stops = straight ? [] : routeStops(key, setup, further ? on.length : undefined);
   const reached = on && stops.findLast(({ route }) => startsWith(on, route));
   return {
-    id: walkId(key, setup),
+    id: walkId(key, setup, straight),
     stops,
     shown: reached?.route.length ?? 0,
     resting: true,

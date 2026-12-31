@@ -18,7 +18,7 @@ export function useRouteWalk(
 ): { readonly walk?: Walk; readonly shown?: RoutePreview | SetupPreview } {
   const [last, setWalk] = useState<Walk>();
   const walk =
-    last?.id === (setup && walkId(key, setup))
+    last?.id === (setup && walkId(key, setup, straight))
       ? last
       : setup && startWalk(key, setup, { before: last, straight });
   if (walk !== last) setWalk(walk);

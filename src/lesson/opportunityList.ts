@@ -6,13 +6,21 @@
  */
 import { Chess } from 'chessops/chess';
 
-import { lineSans, lineText, numberedMove, parsePosition, playUnchecked } from '@/game/replay';
+import {
+  lineText,
+  numberedMove,
+  parsePosition,
+  playMove,
+  playUnchecked,
+  positionKey,
+} from '@/game/replay';
 import {
   bySource,
   type OwnSetup,
   ownSetups,
   type SavedSetup,
   savedKey,
+  savedKeys,
   savedOutline,
 } from '@/opportunity/saved';
 import type { ReplySource } from '@/opportunity/walk';
@@ -30,7 +38,7 @@ import {
 } from './opportunities';
 import { startsWith } from './openings';
 import { type GuideMove, type GuideOutline, guideOutline } from './opportunityGuide';
-import { WHOLE_ROUTE } from './routeWalk';
+import { stopsOf } from './routeWalk';
 import type { LineLeft } from './select';
 import { type CountedShare, playedOnce } from './share';
 import type { SetupPreview } from './view';
@@ -56,23 +64,21 @@ export interface OpportunityRow {
   readonly mark?: Mark;
   /** A guided set-up's outline, whose line the row reads as cause and effect. */
   readonly outline?: GuideOutline;
-  /** A guided set-up's way there from the board, at least two moves off. */
-  readonly way?: RouteWords;
+  /** The way there from the board, where its line goes through the board. A guided set-up's only from two moves off: nearer, its outline says it all. */
+  readonly way?: readonly RouteWord[];
   /** The saved or found set-up the row lists, which its bookmark forgets or saves. */
   readonly own?: OwnSetup;
   readonly press: RowPress;
 }
 
 /**
- * What a row says of the moves from the board to its set-up
- * (`SetupPreview.route`) before the last two, which are its outline's
- * (`GuideOutline.before`, `entering`).
+ * What a row says of a stop on the board's way to its set-up (`stopsOf`): the
+ * move played there, or, where the walk skipped moves to it, a dash.
  */
-export interface RouteWords {
-  /** All the moves before those two on a route of `WHOLE_ROUTE` or fewer, else only the first. */
-  readonly lead: readonly GuideMove[];
-  /** Moves between `lead` and the last two go unsaid. */
-  readonly skips: boolean;
+export interface RouteWord {
+  /** How many of the route's moves the board shows there (`Walked.shown`). */
+  readonly nth: number;
+  readonly move?: GuideMove;
 }
 
 /** The board the rows' routes go on from: its moves, and the position after them. */
@@ -240,7 +246,7 @@ function measuredRow(
     doubt: rowDoubt(setup, mistake, outline),
     mark,
     outline,
-    way: outline && routeWords(board, route),
+    way: wayFrom(board, line, route, outline ? 2 : 1),
     press: outline
       ? { opens: 'guide' }
       : {
@@ -260,12 +266,13 @@ function mistakeRow(
   const { key, move, san, line, next, reply, reach, share, ofGames, mates, gain, left } =
     opportunity;
   const name = move.mistake?.name;
+  const route = routeFrom(board, line.slice(0, -1));
   return {
     key: next,
     setup: {
       kind: 'setup',
       at: key,
-      route: routeFrom(board, line.slice(0, -1)),
+      route,
       mistake: move.uci,
       reply,
       mates,
@@ -278,6 +285,7 @@ function mistakeRow(
     left,
     doubt: rowDoubt(opportunity, opportunity),
     mark,
+    way: wayFrom(board, line.slice(0, -1), route, 1),
     press: { opens: 'game', line, hint: 'Plays the line up to your cue' },
   };
 }
@@ -294,7 +302,9 @@ function ownRow(own: OwnSetup, board: Board): OpportunityRow {
   // No cause where its measure found no trap (`savedOutline`).
   const { key, entering, cause } = outline;
   const { line } = own.setup;
-  const route = routeFrom(board, line);
+  // From the board's position on, whichever moves led the board there.
+  const from = savedKeys(own.setup).lastIndexOf(positionKey(board.pos));
+  const route = from < 0 ? undefined : line.slice(from);
   return {
     key,
     setup: {
@@ -310,7 +320,7 @@ function ownRow(own: OwnSetup, board: Board): OpportunityRow {
     mistake: cause?.reply,
     doubt: rowDoubt(own.setup, cause?.reply, outline),
     outline,
-    way: routeWords(board, route),
+    way: wayFrom(board, line, route, 2),
     own,
     press: { opens: 'guide', from: own.from },
   };
@@ -320,18 +330,30 @@ function ownRow(own: OwnSetup, board: Board): OpportunityRow {
 const routeFrom = (board: Board, line: readonly Uci[]): readonly Uci[] | undefined =>
   startsWith(line, board.line) ? line.slice(board.line.length) : undefined;
 
-/** What a row says of its `route` before its outline's words. Nothing nearer than two moves, where those say it all. */
-function routeWords(
-  { line, pos }: Board,
+/** `routeWords`, for a route of `least` moves or more. */
+const wayFrom = (
+  board: Board,
+  line: readonly Uci[],
   route: readonly Uci[] | undefined,
-): RouteWords | undefined {
-  if (!route || route.length < 2) return undefined;
-  const skips = route.length > WHOLE_ROUTE;
-  const lead = route.slice(0, skips ? 1 : -2);
-  return {
-    skips,
-    lead: lineSans(lead, pos).map((san, n) => ({ uci: lead[n], san, ply: line.length + n + 1 })),
-  };
+  least: number,
+) => (route && route.length >= least ? routeWords(board, line, route) : undefined);
+
+/** What a row says of each stop on its `route`, `line`'s last moves, from the `board`. */
+function routeWords(
+  board: Board,
+  line: readonly Uci[],
+  route: readonly Uci[],
+): readonly RouteWord[] {
+  const from = line.length - route.length;
+  const pos = board.pos.clone();
+  return stopsOf(route.length).map((nth, n, all) => {
+    const [uci, ...skipped] = route.slice(all[n - 1] ?? 0, nth);
+    if (skipped.length) {
+      playUnchecked(pos, uci, ...skipped);
+      return { nth };
+    }
+    return { nth, move: { uci, san: playMove(pos, uci)!.san, ply: from + nth } };
+  });
 }
 
 /** The two moves before a line's last, numbered: "after 5.e5 Ne4"; nothing for a line that short. */

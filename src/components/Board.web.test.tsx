@@ -490,7 +490,10 @@ describe('a preview that cuts (trap family boards)', () => {
     show(E4_NF3, true);
     show(E4_NC3, true);
     show(E4_NF3, false);
-    expect(previewPieces()).toEqual(['e4 white pawn arriving', 'f3 white knight']);
+    expect(previewPieces()).toEqual(['e4 white pawn', 'f3 white knight']);
     expect(document.querySelector('.cg-wrap')!.classList.contains('preview-cut')).toBe(false);
+    // What stands there already doesn't fade in again at the next cut.
+    show(E4_NF3, true);
+    expect(previewPieces()).toEqual(['e4 white pawn', 'f3 white knight']);
   });
 });

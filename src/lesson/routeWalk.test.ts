@@ -49,6 +49,16 @@ describe('a walk', () => {
     expect(nextStop(last)).toMatchObject({ shown: 7, settled: true });
   });
 
+  it("goes on from another's end though its own stops skip that", () => {
+    const parent = settled(startWalk(HERE, setup(3, 6)));
+    const child = startWalk(HERE, setup(3, 10), { before: parent });
+    expect(shownOf(child)).toEqual([1, 3, 5, 6, 7]);
+    expect(child.shown).toBe(3);
+    expect(shownStop(child)?.at).toBe(keyAfter(...LINE.slice(0, 6)));
+    expect(shownStop(nextStop(child))).toMatchObject({ at: keyAfter(...LINE.slice(0, 8)) });
+    expect(shownStop(nextStop(child))?.move).toBeUndefined();
+  });
+
   it('is over at once where nothing walks: no route there, or going straight', () => {
     expect(startWalk(HERE, { at: HERE })).toMatchObject({ stops: [], settled: true });
     expect(startWalk(HERE, setup(3, 10), { straight: true })).toMatchObject({ settled: true });

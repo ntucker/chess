@@ -127,7 +127,11 @@ export function useLessonPreview(
         // keeps the piece selected and this lets it go (a known gap).
         if (!drag) dispatch({ type: 'select', key });
       },
-      select: (selected) => dispatch({ type: 'select', key, selected }),
+      select: (selected) => {
+        // A row pointed at whose board hasn't left the game yet would cover the piece picked.
+        if (walk && !shown) dispatch({ type: 'candidate', key });
+        dispatch({ type: 'select', key, selected });
+      },
       endPreview: () => dispatch({ type: 'candidate', key }),
     } satisfies BoardPointing,
   };

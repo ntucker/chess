@@ -42,7 +42,7 @@ import { fonts } from '@/theme/theme';
 import { touchTarget } from '@/theme/touch';
 import { plural } from '@/words';
 
-import { GuideCaption, spokenCause, spokenWay, STOPPED_SHORT } from './OpportunityGuide';
+import { GuideCaption, RouteWay, spokenCause, spokenWay, STOPPED_SHORT } from './OpportunityGuide';
 import { COLUMNS, MATE_MARK, Meters, metersRow, spokenMeters } from './OpportunityMeters';
 import { forgetAction, saveAction } from './bookmark';
 import { DOUBT_TIPS, DoubtMark, spokenPlayed } from './PlayedCount';
@@ -549,7 +549,7 @@ function Row({
         accessibilityLabel={[
           name,
           move,
-          outline && way && spokenWay(way, outline),
+          way && way.length > 1 && spokenWay(way),
           outline ? spokenCause(outline) : leadIn,
           ...spokenMeters(meters),
           mistake?.ofGames !== undefined && `mistake played in ${spokenPlayed(mistake)}`,
@@ -603,10 +603,20 @@ function Row({
                 <GuideCaption
                   guide={outline}
                   way={way}
-                  ahead={setup.route?.length}
                   walk={walked}
                   compact={density === 'compact'}
                 />
+              ) : way ? (
+                <Text role="caption" tone="secondary" style={STATIC.mono}>
+                  <RouteWay way={way} walk={walked} />
+                  {/* A mistake's row, whose set-up is the position before it. */}
+                  {name && key !== setup.at ? (
+                    <>
+                      {' · '}
+                      <Notation>{move}</Notation>
+                    </>
+                  ) : null}
+                </Text>
               ) : caption ? (
                 <Text role="caption" tone="secondary" style={STATIC.mono} numberOfLines={1}>
                   <Notation>{caption}</Notation>

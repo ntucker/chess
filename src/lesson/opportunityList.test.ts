@@ -241,6 +241,23 @@ describe('opportunityRows', () => {
     expect(opportunityRows(lesson, [], [], [])).toEqual({ lesson, saved: [], found: [] });
   });
 
+  it("goes on from the board's position, whichever moves led there", () => {
+    const line = [...START, 'd3', 'Bc5', 'Be2', 'Qd4'];
+    const routeAt = (...sans: string[]) =>
+      opportunityRows([], [QD4], [], uciLine(...sans)).saved[0].rows[0];
+    // The Petroff's moves in another order: 1.Nf3 Nf6 2.e4 e5.
+    const other = ['Nf3', 'Nf6', 'e4', 'e5'];
+    expect(keyAfter(...other)).toBe(keyAfter(...line.slice(0, 4)));
+    expect(routeAt(...other).setup.route).toEqual(uciLine(...line).slice(4));
+    expect(routeAt(...other).way).toMatchObject([
+      { nth: 1, move: { san: line[4], ply: 5 } },
+      { nth: 6 },
+      { nth: 7, move: { san: 'Be2' } },
+      { nth: 8, move: { san: 'Qd4', ply: 12 } },
+    ]);
+    expect(routeAt('d4').setup.route).toBeUndefined();
+  });
+
   it('lists a set-up both saved and found with the saved ones, each source apart', () => {
     const best = own([...START, 'd3', 'Bg4'], 'Bg5', { reach: 0.5 });
     const { saved, found } = opportunityRows([], [QD4, best, BD6], [QD4, BE7, LISTED], []);

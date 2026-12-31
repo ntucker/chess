@@ -278,11 +278,32 @@ describe('useLesson opportunity rows', () => {
     });
     await act(async () => lesson().pointOpportunity(walked));
     expect(lesson().guidance.preview).toBe(walked);
-    const other = { ...walked, at: keyAfter(...ADVANCE_TO, 'Nxe4', 'Nf6') };
+    const other = {
+      ...walked,
+      at: keyAfter(...ADVANCE_TO, 'Nxe4', 'Nf6'),
+      route: uciLine(...ADVANCE_TO, 'Nxe4', 'Nf6').slice(-2),
+    };
     const drawn = renders.length;
     await act(async () => lesson().pointOpportunity(other));
     expect(renders.slice(drawn).map(({ board }) => board.preview)).not.toContain(undefined);
     expect(lesson().guidance.preview).toBe(other);
+  });
+
+  it('goes straight there once reduced motion turns on, partway', async () => {
+    await exploreAfter(...ADVANCE_TO);
+    await act(async () => lesson().pointOpportunity(walked));
+    await after(WALK_MS.dwell);
+    await act(async () => render(<Lesson start={uciLine(...ADVANCE_TO)} reducedMotion />));
+    expect(lesson().guidance.preview).toBe(walked);
+  });
+
+  it('walks nowhere once the board is pressed before the pointer has rested', async () => {
+    await exploreAfter(...ADVANCE_TO);
+    await act(async () => lesson().pointOpportunity(walked));
+    await act(async () => lesson().board.onPress?.('g1'));
+    await after(WALK_MS.dwell + 5 * WALK_MS.beat);
+    expect(lesson().board.preview).toBeUndefined();
+    expect(lesson().pointedSetup).toBeUndefined();
   });
 
   it('walks there a move at a time, each with its move to play', async () => {
