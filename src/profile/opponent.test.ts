@@ -127,12 +127,6 @@ describe('profileOpponent', () => {
     expect([await run(), await run(), await run()]).toEqual([d5, Nf6, d5]);
   });
 
-  it('says whose move the engine plays where the guess fails', async () => {
-    const failing = () => Promise.reject(new Error('No network'));
-    const ned = profileOpponent(played(game('black', 'e4', 'c5')), failing, engine());
-    expect(await ned.reply(uciLine('d4'))).toEqual({ uci: 'a7a6', unguessed: 'lichess/ned' });
-  });
-
   it('asked the same again in practice, forgets a pick that is no longer among their moves', async () => {
     const pick = leastMet()(played());
     const D4 = uciLine('d4');

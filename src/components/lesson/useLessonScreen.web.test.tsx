@@ -1750,7 +1750,11 @@ describe('useLessonScreen', () => {
       from: 'https://lichess.org/q7ZvsdUF',
       result: '1-0',
     } as const;
+    // Whoever is played against is none of them, and their rating isn't shown as one's.
+    playAgainst(profileOf(game('white', 'd4', 'd5')));
+    mockTrained = { games: 60 };
     await mount(<Screen picked={CARO_KANN} start={played.moves.slice()} played={played} />);
+    expect(shown().strengthRated).toBe(false);
     const { board, review, share, link } = shown();
     expect([board.rival.name, board.player?.name]).toEqual(['Lance5500', 'TryingHard87']);
     expect(board.rival.detail).toBe('White');

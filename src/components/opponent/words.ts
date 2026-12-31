@@ -32,8 +32,8 @@ function theirMoves(profile: PlayedPerson, side: Color, line: readonly string[])
  * games don't say. `last` is whose place the game says the last move was
  * played in (`useGame`): `marker` says a guess where there is room for little
  * else. `trained` is what a network trained on them learned from, if one is:
- * `opponent` plays in its place from `GUESSED_PLIES` on, and where it failed to
- * guess. `rated` is whether the lead ends before the person's own rating, not
+ * `opponent` plays in its place from `GUESSED_PLIES` on, and where the last move
+ * couldn't be guessed. `rated` is whether the lead ends before the person's own rating, not
  * before a level that plays (`OpponentPicker`).
  */
 export function describePerson(
@@ -49,10 +49,12 @@ export function describePerson(
   const guessed = last?.guessed === person;
   const whose = guessed ? 'Guessed moves, then' : theirMoves(profile, side, line);
   const { lead, style } = describeOpponent(opponent);
-  // By the ply of their next move, which is the one after the learner's.
-  const theirNextPly = line.length + (moverAt(line.length) === side ? 0 : 1);
+  const isTheirTurn = moverAt(line.length) === side;
+  const theirNextPly = isTheirTurn ? line.length : line.length + 1;
+  // Of the move that led here: on their next turn a guess is tried again.
+  const failed = !isTheirTurn && last?.unguessed === person;
   const learned =
-    trained && theirNextPly < GUESSED_PLIES && last?.unguessed !== person
+    trained && theirNextPly < GUESSED_PLIES && !failed
       ? {
           lead: `${guessed ? 'Guessed moves' : `${whose} guesses`} · rated`,
           style: `${whose} Maia plays like them, trained on ${plural(trained.games, 'game')}.`,

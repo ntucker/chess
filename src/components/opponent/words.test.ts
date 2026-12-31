@@ -63,11 +63,18 @@ describe('describePerson', () => {
       rated: false,
     });
     // Where the network couldn't guess their last move, that level played it.
-    expect(byTrained(['d2d4', 'a7a6', 'c2c4'], { unguessed: 'lichess/ned' })).toMatchObject({
+    expect(byTrained(['d2d4', 'a7a6'], { unguessed: 'lichess/ned' })).toMatchObject({
       lead: 'Past their games, plays like a',
       rated: false,
     });
-    expect(byTrained(['d2d4', 'a7a6', 'c2c4'], { unguessed: 'lichess/erik' }).rated).toBe(true);
+    expect(byTrained(['d2d4', 'a7a6'], { unguessed: 'lichess/erik' }).rated).toBe(true);
+    // It is asked again on their next turn.
+    expect(byTrained(['d2d4', 'a7a6', 'c2c4'], { unguessed: 'lichess/ned' }).rated).toBe(true);
+    // Their games may have the position even so late: their move comes first, then no guess.
+    expect(byTrained([...shuffled, 'e2e4'])).toMatchObject({
+      lead: 'Their moves, then plays like a',
+      rated: false,
+    });
     // White's last guess is the move before, so Black's turn after it tells who plays next.
     const asWhite = (plies: number) =>
       describePerson(playedPerson(past), 'white', shuffled.slice(0, plies), 1500, undefined, {

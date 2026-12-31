@@ -563,7 +563,8 @@ export function useLessonScreen({
       // The side is the lesson's once one is picked.
       onSwap: picking ? () => onPlayAs(rival) : undefined,
     },
-    strengthRated: asPerson?.rated,
+    // Not beside the name of an imported game's player.
+    strengthRated: played?.players ? false : asPerson?.rated,
     stepper: { san: game.plies[game.ply].move?.san, ply: game.ply, started },
     headline: {
       ...headline,

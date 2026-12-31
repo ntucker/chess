@@ -187,7 +187,8 @@ function estimatedShares(rows: readonly Candidate[], { name, estimates }: MaiaPl
   return {
     rows: rows.map((candidate, n) => ({
       candidate,
-      share: liveShare(candidate.move.uci, estimates)?.share,
+      // None until Maia has answered, where `liveShare` would say 0.
+      share: estimates.shares[candidate.move.uci],
       guessed: true as const,
       shareTip: n === 0 ? headingTip : undefined,
     })),
