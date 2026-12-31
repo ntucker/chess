@@ -412,6 +412,7 @@ describe('OpponentPicker', () => {
       // A changed prop, so it renders again and reads the mock.
       await show(<OpponentPicker key="narrowing" rated />);
       expect(sheet()).toBeNull();
+      expect(popover()).toBeNull();
       expect(trigger().getAttribute('aria-expanded')).toBe('false');
     });
 

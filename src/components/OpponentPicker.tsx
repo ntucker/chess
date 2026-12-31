@@ -71,8 +71,8 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   const trigger = useRef<ComponentRef<typeof View>>(null);
   const content = useRef<ComponentRef<typeof View>>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // Whether the pointer is over the trigger, and over the popover.
-  const over = useRef({ trigger: false, popover: false });
+  // Which of the two the pointer is over: entering one leaves the other, even one that unmounted under it.
+  const over = useRef<'trigger' | 'popover'>(undefined);
   // Set while a press that began in the popover is held: aborting it stops listening for its lift.
   const pressing = useRef<AbortController>(undefined);
   const popoverId = useId();
@@ -101,19 +101,22 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   };
   const close = () => {
     clearTimeout(closing.current);
-    over.current.popover = false;
+    if (over.current === 'popover') over.current = undefined;
     setOpened(undefined);
   };
   // The two report in either order as the pointer crosses from one to the other.
   const hover = (part: 'trigger' | 'popover', on: boolean) => {
-    over.current[part] = on;
-    if (on) return open('hover');
+    if (on) {
+      over.current = part;
+      return open('hover');
+    }
+    if (over.current === part) over.current = undefined;
     leave();
   };
   /** Closes a popover opened by pointing, a moment after the pointer is off it and its trigger. */
   const leave = () => {
     // A press (a slide) that strays off the popover keeps it until the pointer lifts.
-    if (pressing.current || over.current.trigger || over.current.popover) return;
+    if (pressing.current || over.current) return;
     clearTimeout(closing.current);
     closing.current = setTimeout(
       () => setOpened((was) => (was === 'hover' ? undefined : was)),
