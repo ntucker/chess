@@ -13,14 +13,37 @@ import {
 } from '@/resources/download';
 import { describeOpponent } from '@/opponent/opponent';
 import { SettingsProvider } from '@/settings/SettingsProvider';
+import { PHONE_QUERY } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
 
+import { haptic } from './haptics';
 import { OpponentPicker, useOpponentDownload } from './OpponentPicker';
 
 // Its font loads through Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
+jest.mock('./haptics', () => ({ haptic: jest.fn() }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** A window whose page is `narrow` or not, which a test can change. */
+const screen = { narrow: false, changes: new Set<() => void>() };
+const resize = (narrow: boolean) =>
+  act(() => {
+    screen.narrow = narrow;
+    screen.changes.forEach((change) => change());
+  });
+// The width's list is made once, on first use, so every test shares this one.
+const { matchMedia } = window;
+window.matchMedia = (media) =>
+  media === PHONE_QUERY
+    ? ({
+        get matches() {
+          return screen.narrow;
+        },
+        addEventListener: (_: string, change: () => void) => screen.changes.add(change),
+        removeEventListener: (_: string, change: () => void) => screen.changes.delete(change),
+      } as unknown as MediaQueryList)
+    : matchMedia(media);
 
 let root: Root | undefined;
 let host: HTMLElement;
@@ -68,7 +91,7 @@ afterEach(async () => {
 });
 
 const trigger = () => host.querySelector<HTMLElement>('[aria-expanded]')!;
-const popover = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const popover = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Opponent"]');
 const thumb = () => document.querySelector<HTMLElement>('[role="slider"]');
 /** The stop under the thumb, as a screen reader says it. */
 const stop = () => thumb()?.getAttribute('aria-valuetext');
@@ -332,7 +355,8 @@ describe('OpponentPicker', () => {
     act(() => trigger().click());
     press('End');
     expect(trigger().textContent).toBe('Full Stockfish');
-    const progress = () => trigger().nextElementSibling?.textContent;
+    // The closed sheet's empty place follows the trigger too.
+    const progress = () => trigger().nextElementSibling?.textContent || undefined;
     // Nothing yet: the host hasn't started, or found the files in the cache.
     expect(progress()).toBeUndefined();
     const report = (percent: number, failure?: DownloadFailure) =>
@@ -370,5 +394,67 @@ describe('OpponentPicker', () => {
     // The download stays in the store once another opponent is picked.
     press('Home');
     expect(disc()).toBe('');
+  });
+
+  describe('on a narrow page', () => {
+    beforeEach(() => {
+      jest.mocked(haptic).mockClear();
+      resize(true);
+    });
+    afterEach(() => resize(false));
+    const sheet = () => document.querySelector<HTMLElement>('[data-testid="sheet"]');
+    const isOpen = () => trigger().getAttribute('aria-expanded') === 'true';
+
+    it('opens the choices in a sheet, which stays as one is made', () => {
+      act(() => trigger().click());
+      expect(haptic).toHaveBeenCalledTimes(1);
+      expect(haptic).toHaveBeenCalledWith('sheetOpened');
+      expect(sheet()!.contains(thumb())).toBe(true);
+      act(() => thumb()!.focus());
+      press('End');
+      expect(trigger().textContent).toBe('Full Stockfish');
+      expect(isOpen()).toBe(true);
+      act(() => sheet()!.querySelector<HTMLElement>('[aria-label="Close"]')!.click());
+      expect(isOpen()).toBe(false);
+    });
+
+    it('takes the focus as a key opens it', () => {
+      act(() => trigger().focus());
+      press('ArrowDown');
+      expect(document.querySelector('[aria-modal="true"]')!.contains(document.activeElement)).toBe(
+        true,
+      );
+    });
+
+    it('leaves the sheet closed while only pointed at', () => {
+      point('mouseenter');
+      expect(sheet()).toBeNull();
+      expect(isOpen()).toBe(false);
+    });
+
+    it('keeps an open sheet, and what its controls hold, as the page widens', () => {
+      act(() => trigger().click());
+      const slider = thumb();
+      expect(slider).not.toBeNull();
+      resize(false);
+      expect(sheet()!.contains(slider)).toBe(true);
+      expect(trigger().hasAttribute('aria-controls')).toBe(false);
+      expect(popover()).toBeNull();
+    });
+
+    it('never turns a popover that pointing opened into a sheet, and closes it as the window resizes', () => {
+      resize(false);
+      point('mouseenter');
+      expect(popover()).not.toBeNull();
+      resize(true);
+      expect(sheet()).toBeNull();
+      act(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(popover()).toBeNull();
+      expect(isOpen()).toBe(false);
+      act(() => trigger().click());
+      expect(sheet()).not.toBeNull();
+    });
   });
 });
