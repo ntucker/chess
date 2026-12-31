@@ -61,6 +61,12 @@ describe('describePerson', () => {
       lead: 'Past their games, plays like a',
       playsOn: true,
     });
+    // White's last guess is the move before, so Black's turn after it tells who plays next.
+    const asWhite = (plies: number) =>
+      describePerson(playedPerson(past), 'white', shuffled.slice(0, plies), 1500, undefined, {
+        games: 60,
+      }).playsOn;
+    expect([GUESSED_PLIES - 2, GUESSED_PLIES - 1].map(asWhite)).toEqual([false, true]);
     // A guess at another person's move, chosen before: also one with the same name elsewhere.
     for (const other of ['lichess/erik', 'chess.com/ned']) {
       expect(described(past, other)).toEqual(described(past));

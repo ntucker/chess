@@ -1,4 +1,4 @@
-import { type Color, keyTurn, lineSans, numberedMove, opposite } from '@/game/replay';
+import { type Color, keyTurn, lineSans, moverAt, numberedMove, opposite } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { lineKeys, personPlaysFrom } from '@/lesson/select';
 import { gameCountText } from '@/lesson/share';
@@ -45,7 +45,9 @@ export function describePerson(
   const guessed = guessedBy === profileKey(profile);
   const whose = guessed ? 'Guessed moves, then' : theirMoves(profile, side, line);
   const { lead, style } = describeOpponent(opponent);
-  const playsOn = line.length >= GUESSED_PLIES;
+  // From their next move on, unless their games have it even so late.
+  const nextTurn = line.length + (moverAt(line.length) === side ? 0 : 1);
+  const playsOn = nextTurn >= GUESSED_PLIES && pastTheirGames(profile, side, line);
   const learned =
     trained && !playsOn
       ? {
