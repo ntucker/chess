@@ -143,9 +143,9 @@ import {
   type Candidate,
   mainCandidate,
   moveCandidates,
-  unlistedCandidates,
   neverPlayed,
   underHeadings,
+  unlistedCandidates,
 } from './select';
 import type { MarkedTrap } from './trapMarks';
 import {
@@ -515,14 +515,13 @@ const listedMoves = (shown: JudgedList, rareShown: boolean) =>
   ].map(({ move }) => move.uci);
 
 /**
- * The row of `shown` to search where it leads next: one Stockfish rates,
- * `listed` or pointed at or dragged, whose verdict is missing or
- * `provisional`, or is a mistake without the reply that punishes it (its
- * `refutation`). The other side's guides' rows keep their early verdict (`verdictSearch`) until
- * pointed at, since a search for each is more work than the rest of the list. One search at a time: a search already started runs on, so
- * pointing at row after row doesn't keep restarting them; then the row
- * pointed at, even one whose search gave up (pointing tries it again); then
- * the first not searched.
+ * The row of `shown` to search where it leads next: one Stockfish rates, `listed` or
+ * pointed at or dragged, whose verdict is missing or `provisional`, or is a mistake
+ * without the reply that punishes it (its `refutation`). The other side's guides' rows
+ * keep their early verdict (`verdictSearch`) until pointed at, since a search for each is
+ * more work than the rest of the list. One search at a time: a search already started runs
+ * on, so pointing at row after row doesn't keep restarting them; then the row pointed at,
+ * even one whose search gave up (pointing tries it again); then the first not searched.
  */
 function rowSearch(
   shown: JudgedList,

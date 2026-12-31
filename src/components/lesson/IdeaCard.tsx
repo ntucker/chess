@@ -99,7 +99,7 @@ export function IdeaCard({
   const lead = compact ? <Lead>{`${title}${leadsTo ? ` (${leadsTo})` : ''}: `}</Lead> : undefined;
   // With no notes the card names the move itself ("No notes on g6"), so leads only to say where it goes.
   const emptyLead = leadsTo ? lead : undefined;
-  // The other side's guides are always named: their "you" is the other player.
+  // The other side's guides always have a heading: their "you" is the other player.
   const headed = notes.some(({ lesson }) => lesson.facing || lesson.id !== notes[0].lesson.id);
   return (
     <Stack

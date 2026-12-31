@@ -15,7 +15,7 @@ import type { GuidePages, LessonMove, LessonSource, PositionKey, Uci } from './l
 import { playsAsBook } from './lesson';
 import { type GuidePath, type LessonIndex, type PathStep, stepAfter } from './openings';
 import { type Candidate, entryWithMoves, unlistedCandidates } from './select';
-import type { LessonView } from './view';
+import type { Facing, LessonView } from './view';
 
 /** The other side's guides that a game goes through, with the parts loaded of them. */
 export interface FacingGuides {
@@ -39,7 +39,7 @@ export interface FacingMove {
   readonly says: (typeof SENSES)[number][0];
 }
 
-/** What a guide can say of a move, the ones to look at first first, and how a row puts it for one guide and for several. */
+/** What a guide can say of a move, in the order rows and sentences go, and how a row puts it for one guide and for several. */
 const SENSES = [
   ['recommends', 'recommends this', 'recommend this'],
   ['punishes', 'punishes this', 'punish this'],
@@ -80,7 +80,7 @@ const partsIn = (
         return part && key in part.positions ? [part] : [];
       });
 
-/** What `parts` say of each move they have at `key`, the ones to look at first first (`ORDER`). */
+/** What `parts` say of each move they have at `key`, in the order of what they say (`ORDER`). */
 export function facingMoves(
   parts: readonly FacingPart[],
   key: PositionKey,
@@ -124,9 +124,15 @@ export function facingRows(
   const { moves, guides } = view.facing;
   const { side } = guides.path;
   const rows = unlistedCandidates(view.key, moves.keys(), taken);
-  const [title, ...others] = facingTitles(rows.map(({ move }) => moves.get(move.uci)!));
-  const under = others.length ? `${colorName(side)}'s guides` : facingHeading({ side, title });
+  const title = onlyGuide(rows, moves);
+  const under = title ? facingHeading({ side, title }) : `${colorName(side)}'s guides`;
   return rows.map((row) => ({ ...row, facing: true, under }));
+}
+
+/** The title of the guide that all of `rows` are from, where it is one. */
+function onlyGuide(rows: readonly Candidate[], moves: Facing['moves']): string | undefined {
+  const [title, ...others] = facingTitles(rows.map(({ move }) => moves.get(move.uci)!));
+  return others.length ? undefined : title;
 }
 
 /** A guide's title where the page is about the other side's: "Black's guide: Anti-London". */
@@ -145,8 +151,9 @@ export function facingWords(
 ): ReadonlyMap<Uci, string> {
   if (!facing) return new Map();
   const { moves } = facing;
-  const oneGuide = facingTitles(rows.map(({ move }) => moves.get(move.uci)!)).length === 1;
-  const told = new Set([...own, ...(oneGuide ? rows : [])].map(({ move }) => move.uci));
+  const told = new Set(
+    [...own, ...(onlyGuide(rows, moves) ? rows : [])].map(({ move }) => move.uci),
+  );
   return new Map(
     [...moves].flatMap(([uci, said]) => {
       const text = facingText(said.filter(({ says }) => says !== 'covers' || !told.has(uci)));

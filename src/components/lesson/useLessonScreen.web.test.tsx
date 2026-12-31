@@ -422,6 +422,10 @@ describe('useLessonScreen', () => {
       ['e4', "Black's guide: Anti-London"],
     ]);
     expect(shown().sources.map(({ title }) => title)).toContain('Anti-London');
+    // What has loaded stays while another guide's part loads.
+    mockFacing.mockReturnValue(undefined);
+    await act(async () => shown().moves!.onPoint('e2e3'));
+    expect(shown().moves!.facingRows).toHaveLength(1);
 
     mockFacing.mockClear();
     await act(async () => shown().settings.onMode('practice'));

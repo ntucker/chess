@@ -31,7 +31,8 @@ import type { Candidate } from './select';
  * another is `provisional` until where its move leads is searched, which
  * settles it (`engineVerdict`), so a settled row agrees with the label its
  * move gets once played. A move no search lists any more keeps the verdict
- * it last had there, `provisional` too, until it is judged again.
+ * it last had there, `provisional` too, until it is judged again. A `facing` row's stays so until
+ * it is pointed at (`verdictSearch`).
  *
  * `verdicts` is the same map until one changes, so a screen built from it
  * holds through each depth of a search that changes none.
