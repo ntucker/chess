@@ -107,10 +107,10 @@ function opportunityDrawings(
 /**
  * The move just walked on the way to a set-up, in its side's tone (`toneOf`):
  * unnumbered, since 1 and 2 are the mistake and its answer there. None where
- * the walk skipped moves.
+ * the board cut there.
  */
-const routeDrawings = ({ at, route, skips }: RoutePreview, learner: Color): Drawing[] =>
-  skips ? [] : [moveArrow(route.at(-1)!, toneOf(opposite(keyTurn(at)), learner))];
+const routeDrawings = ({ at, move }: RoutePreview, learner: Color): Drawing[] =>
+  move ? [moveArrow(move, toneOf(opposite(keyTurn(at)), learner))] : [];
 
 /**
  * What a piece with a purpose does, as its label says it in a square's

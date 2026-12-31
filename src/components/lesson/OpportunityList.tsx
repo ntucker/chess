@@ -84,7 +84,7 @@ interface Props {
   readonly onPreview: (setup: SetupPreview) => void;
   /**
    * The mouse or focus leaves the list (`PointingArea`), or the finger
-   * holding a row lifts: the preview ends. Moving between rows keeps one up.
+   * holding a row lifts: the preview ends.
    */
   readonly onPreviewEnd: () => void;
   /** The set-ups the learner saved on this lesson, which follow the lesson's own. */
@@ -522,6 +522,8 @@ function Row({
     own &&
     (own.from === 'saved' ? forgetAction(() => onUnsave(setup.at)) : saveAction(onSave, own.setup));
   const pointed = previewed !== undefined && sameOpportunity(previewed, setup);
+  // Apart from the caption, so that a step of the walk redraws the pointed row's alone.
+  const walked = pointed ? walk : undefined;
   const preview = () => onPreview(setup);
   const previewPress = usePreviewPress(preview, onPreviewEnd, pointed);
   // The finder sharpens its rows in place as it searches (a row's likeliest
@@ -547,7 +549,7 @@ function Row({
         accessibilityLabel={[
           name,
           move,
-          way && spokenWay(way),
+          outline && way && spokenWay(way, outline),
           outline ? spokenCause(outline) : leadIn,
           ...spokenMeters(meters),
           mistake?.ofGames !== undefined && `mistake played in ${spokenPlayed(mistake)}`,
@@ -602,7 +604,7 @@ function Row({
                   guide={outline}
                   way={way}
                   ahead={setup.route?.length}
-                  walk={pointed ? walk : undefined}
+                  walk={walked}
                   compact={density === 'compact'}
                 />
               ) : caption ? (

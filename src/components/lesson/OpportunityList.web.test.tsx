@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 
 import { lastStep, numberedMove } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
+import { routeStops } from '@/lesson/routeWalk';
 import { lineKeys } from '@/lesson/select';
 import type { SetupPreview } from '@/lesson/view';
 import { keyAfter, readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
@@ -474,6 +475,7 @@ describe('OpportunityList', () => {
     const previewed: SetupPreview = {
       kind: 'setup',
       at: first.key,
+      route: first.line.slice(BOARD.length),
       mistake: cue.move.uci,
       reply: cue.reply,
       mates: cue.mates,
@@ -791,8 +793,13 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
     // Far off, a dash for the moves between; a move off, the guide's own words.
     expect(words(line.slice(0, 5)).text).toMatch(/3…Nc6 – 5\.d3 \d+% Bc5 · 6\.Bg5\?/);
     expect(words(line.slice(0, -1)).text).toMatch(/after 5\.d3 \d+%: 5…Bc5 · 6\.Bg5\?/);
-    expect(words(line.slice(0, 5), { shown: 1, settled: false }).shown).toEqual(['3…Nc6']);
-    expect(words(line.slice(0, 5), { shown: 5, settled: true }).shown).toEqual([]);
+    // Each of the walk's stops underlines what the row says there.
+    const from = line.slice(0, 5);
+    const stops = routeStops(positionAfter(from), { at: key, route: line.slice(5) });
+    expect(
+      stops.map(({ route }) => words(from, { shown: route.length, settled: false }).shown),
+    ).toEqual([['3…Nc6'], ['–'], ['5.d3'], ['Bc5']]);
+    expect(words(from, { shown: 5, settled: true }).shown).toEqual([]);
   });
 
   it("shows the opened set-up's guide in the list's place: get there, then every reply", () => {

@@ -149,24 +149,29 @@ describe('lessonBoard', () => {
   });
 
   it('plays the last move of a board on the way to a set-up, with its arrow, and cuts to one that skips moves', () => {
-    const on = (skips: boolean) => {
+    const on = (move?: string) => {
       const { input } = board(ADVANCE);
       const at = keyAfter(...ADVANCE, 'Bf5', 'Nf3');
-      const preview = { kind: 'route', at, route: ['c8f5', 'g1f3'], skips } as const;
+      const preview = {
+        kind: 'route',
+        at,
+        route: uciLine(...ADVANCE, 'Bf5', 'Nf3').slice(-2),
+        move,
+      } as const;
       return lessonBoard({ ...input, guidance: { ...input.guidance, preview } });
     };
-    expect(on(false)).toMatchObject({
+    expect(on('g1f3')).toMatchObject({
       preview: keyAfter(...ADVANCE, 'Bf5', 'Nf3'),
       previewCut: false,
       previewMove: ['g1', 'f3'],
     });
-    expect(on(false).drawings).toContainEqual({
+    expect(on('g1f3').drawings).toContainEqual({
       kind: 'arrow',
       from: 'g1',
       to: 'f3',
       tone: 'other',
     });
-    expect(on(true)).toMatchObject({ previewCut: true, previewMove: undefined });
+    expect(on()).toMatchObject({ previewCut: true, previewMove: undefined });
   });
 
   it("badges the last move's label, but not on a preview", () => {

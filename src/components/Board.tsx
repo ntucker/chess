@@ -218,7 +218,7 @@ export default function Board({
 
   useEffect(() => api.current?.set(marksConfig(marks)), [marks]);
 
-  // Not after `previewMove`, a new array with each message to a web view: it changes with `layer`.
+  // Not after `previewMove`, a new array on every render: it changes only when `preview`, and so `layer`, does.
   useEffect(() => markAfterDraw(), [position, marks, layer, previewCut, act]);
 
   return (
@@ -333,17 +333,16 @@ const sliding = (piece: ShownPiece) => `${piece.from}${piece.at}`;
  * already drawn stays, so redrawing the same preview never restarts its slide.
  */
 function slideTo(layer: HTMLElement, pieces: readonly ShownPiece[], orientation: Color) {
-  const wanted = new Map(pieces.map((piece) => [sliding(piece), piece]));
-  for (const piece of drawnPieces(layer)) {
-    if (piece.classList.contains('leaving') || !wanted.delete(piece.dataset.slid!)) piece.remove();
-  }
-  slideIn(layer, [...wanted.values()], orientation);
+  slideIn(layer, keepDrawn(layer, pieces, 'slid'), orientation);
 }
 
 /**
  * `pieces` one move (`from`, `to`) on from those `layer` has: its piece
  * slides on from `from`, wherever the game has it, and those already standing
- * stay. A castling rook, which the move doesn't name, slides from the game's square.
+ * stay. A castling rook, which the move doesn't name, slides from the game's
+ * square. A piece landing where the game has its like (a pawn recaptures on a
+ * square the game's pawn still stands on) shows there at once: the preview
+ * draws only what differs from the game.
  */
 function moveOn(
   layer: HTMLElement,
@@ -351,14 +350,23 @@ function moveOn(
   [from, to]: readonly [Square, Square],
   orientation: Color,
 ) {
-  const wanted = new Map(pieces.map((piece) => [piece.at, piece]));
-  for (const piece of drawnPieces(layer)) {
-    if (piece.classList.contains('leaving') || !wanted.delete(piece.dataset.at!)) piece.remove();
-  }
-  const moved = [...wanted.values()].map((piece) =>
+  const moved = keepDrawn(layer, pieces, 'at').map((piece) =>
     piece.square === to ? { ...piece, from } : piece,
   );
   slideIn(layer, moved, orientation);
+}
+
+/**
+ * Removes the pieces drawn in `layer` that are none of `pieces`, told apart by
+ * where they stand (`at`) or also by where they slid from (`slid`), and
+ * returns those of `pieces` not drawn yet.
+ */
+function keepDrawn(layer: HTMLElement, pieces: readonly ShownPiece[], by: 'at' | 'slid') {
+  const wanted = new Map(pieces.map((piece) => [by === 'at' ? piece.at : sliding(piece), piece]));
+  for (const piece of drawnPieces(layer)) {
+    if (piece.classList.contains('leaving') || !wanted.delete(piece.dataset[by]!)) piece.remove();
+  }
+  return [...wanted.values()];
 }
 
 /** Adds `pieces` to `layer`, each sliding from its `from`. */

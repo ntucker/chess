@@ -4,7 +4,9 @@
  * (`src/components/lesson/OpportunityList.tsx`) draws them. Each set-up is
  * listed once: by a lesson row, else as the learner's own (`ownSetups`).
  */
-import { lineSans, lineText, numberedMove } from '@/game/replay';
+import { Chess } from 'chessops/chess';
+
+import { lineSans, lineText, numberedMove, parsePosition, playUnchecked } from '@/game/replay';
 import {
   bySource,
   type OwnSetup,
@@ -26,7 +28,8 @@ import {
   type SetupOpportunity,
   setupMeters,
 } from './opportunities';
-import { beforeShare, type GuideMove, type GuideOutline, guideOutline } from './opportunityGuide';
+import { startsWith } from './openings';
+import { type GuideMove, type GuideOutline, guideOutline } from './opportunityGuide';
 import { WHOLE_ROUTE } from './routeWalk';
 import type { LineLeft } from './select';
 import { type CountedShare, playedOnce } from './share';
@@ -60,15 +63,22 @@ export interface OpportunityRow {
   readonly press: RowPress;
 }
 
-/** What a row says of the moves from the board to its set-up (`SetupPreview.route`), whose first is the board's next. */
+/**
+ * What a row says of the moves from the board to its set-up
+ * (`SetupPreview.route`) before the last two, which are its outline's
+ * (`GuideOutline.before`, `entering`).
+ */
 export interface RouteWords {
-  /** Its first moves: all those before `before` on a route of `WHOLE_ROUTE` or fewer, else only its first. */
+  /** All of them on a route of `WHOLE_ROUTE` or fewer, else only the first. */
   readonly lead: readonly GuideMove[];
-  /** Moves between `lead` and `before` go unsaid. */
+  /** Moves between `lead` and the last two go unsaid. */
   readonly skips: boolean;
-  /** The opponent's move before the entering move, with its share, where counted. */
-  readonly before: GuideMove & CountedShare;
-  readonly entering: GuideMove;
+}
+
+/** The board the rows' routes go on from: its moves, and the position after them. */
+interface Board {
+  readonly line: readonly Uci[];
+  readonly pos: Chess;
 }
 
 type RowPress =
@@ -108,6 +118,7 @@ export function opportunityRows(
   found: readonly SavedSetup[],
   line: readonly Uci[],
 ): OpportunityRows {
+  const board = { line, pos: playUnchecked(Chess.default(), ...line) };
   const listed = new Set(
     ofLesson.flatMap((row) => [row, ...row.nested]).map((row) => row.setup.at),
   );
@@ -120,9 +131,9 @@ export function opportunityRows(
     lesson: ofLesson.map((row) => ({ ...withOwn(row), nested: row.nested.map(withOwn) })),
     saved: bySource(unlistedSaves).map(({ source, setups }) => ({
       source,
-      rows: setups.map((setup) => ownRow({ from: 'saved', setup }, line)),
+      rows: setups.map((setup) => ownRow({ from: 'saved', setup }, board)),
     })),
-    found: unlisted.filter(({ from }) => from === 'found').map((found) => ownRow(found, line)),
+    found: unlisted.filter(({ from }) => from === 'found').map((found) => ownRow(found, board)),
   };
 }
 
@@ -160,25 +171,16 @@ export function lessonRows({
 }): readonly LessonRow[] {
   const ranked = lessonOpportunities(lesson, band, line);
   const marks = opportunityMarks(shipped, progress, ranked);
+  const board = { line, pos: playUnchecked(parsePosition(lesson.start)!, ...line) };
   const setups = ranked.setups.map((setup, i) =>
-    measuredRow(setup, line, marks.setups[i], guideOutline(lesson, setup.key, band)),
+    measuredRow(setup, board, marks.setups[i], guideOutline(lesson, setup.key, band, setup.line)),
   );
   const mistakes = ranked.mistakes.map((mistake, i) => ({
-    ...mistakeRow(mistake, line, marks.mistakes[i]),
+    ...mistakeRow(mistake, board, marks.mistakes[i]),
     nested: [],
     further: 0,
   }));
-  // Worded once the rows are nested, since only those listed say their way.
-  const worded = <Row extends OpportunityRow>(row: Row): Row => {
-    const { route } = row.setup;
-    if (!row.outline || !route) return row;
-    const way = [...line, ...route];
-    return { ...row, way: routeWords(way, line.length, beforeShare(lesson, way, band)) };
-  };
-  const rows: readonly LessonRow[] = [
-    ...nestRows(setups).map((row) => ({ ...worded(row), nested: row.nested.map(worded) })),
-    ...mistakes,
-  ];
+  const rows: readonly LessonRow[] = [...nestRows(setups), ...mistakes];
   return [...rows.filter((row) => !isLeft(row)), ...rows.filter(isLeft)];
 }
 
@@ -207,7 +209,7 @@ function rowDoubt(
  */
 function measuredRow(
   setup: SetupOpportunity,
-  board: readonly Uci[],
+  board: Board,
   mark: Mark | undefined,
   outline: GuideOutline | undefined,
 ): OpportunityRow {
@@ -217,12 +219,13 @@ function measuredRow(
   const cause = outline?.cause;
   const name = outline?.name ?? cues.find(({ move }) => move.mistake?.name)?.move.mistake?.name;
   const mistake = cause?.reply ?? likeliest;
+  const route = routeFrom(board, line);
   return {
     key,
     setup: {
       kind: 'setup',
       at: key,
-      route: routeFrom(board, line),
+      route,
       ...(cause
         ? { mistake: cause.reply.move.uci, reply: cause.reply.answer?.uci, mates: cause.mates }
         : { mistake: likeliest.move.uci, reply: likeliest.reply, mates: likeliest.mates }),
@@ -237,6 +240,7 @@ function measuredRow(
     doubt: rowDoubt(setup, mistake, outline),
     mark,
     outline,
+    way: outline && routeWords(board, route),
     press: outline
       ? { opens: 'guide' }
       : {
@@ -250,7 +254,7 @@ function measuredRow(
 /** A marked mistake as a row: a press plays Act I and the mistake, handing the learner the board at the cue. */
 function mistakeRow(
   opportunity: MistakeOpportunity,
-  board: readonly Uci[],
+  board: Board,
   mark: Mark | undefined,
 ): OpportunityRow {
   const { key, move, san, line, next, reply, reach, share, ofGames, mates, gain, left } =
@@ -285,10 +289,10 @@ function mistakeRow(
  * Trapped and Gain an estimate's (the share of replies that are mistakes,
  * what each of those pays) until a measure walks its lines.
  */
-function ownRow(own: OwnSetup, board: readonly Uci[]): OpportunityRow {
+function ownRow(own: OwnSetup, board: Board): OpportunityRow {
   const outline = savedOutline(own.setup);
   // No cause where its measure found no trap (`savedOutline`).
-  const { key, entering, cause, before } = outline;
+  const { key, entering, cause } = outline;
   const { line } = own.setup;
   const route = routeFrom(board, line);
   return {
@@ -306,38 +310,27 @@ function ownRow(own: OwnSetup, board: readonly Uci[]): OpportunityRow {
     mistake: cause?.reply,
     doubt: rowDoubt(own.setup, cause?.reply, outline),
     outline,
-    way: route && routeWords(line, board.length, before),
+    way: routeWords(board, route),
     own,
     press: { opens: 'guide', from: own.from },
   };
 }
 
 /** The moves of `line` after the `board`'s, where it goes through the board. */
-const routeFrom = (board: readonly Uci[], line: readonly Uci[]): readonly Uci[] | undefined =>
-  board.length <= line.length && board.every((uci, n) => uci === line[n])
-    ? line.slice(board.length)
-    : undefined;
+const routeFrom = (board: Board, line: readonly Uci[]): readonly Uci[] | undefined =>
+  startsWith(line, board.line) ? line.slice(board.line.length) : undefined;
 
-/**
- * What a row says of `line` after its first `from` moves, up to the entering
- * move, its last; `share` is that of the move before it. Nothing nearer than
- * two moves, where the guide's own words say it all.
- */
+/** What a row says of its `route` before its outline's words. Nothing nearer than two moves, where those say it all. */
 function routeWords(
-  line: readonly Uci[],
-  from: number,
-  share: CountedShare | undefined,
+  { line, pos }: Board,
+  route: readonly Uci[] | undefined,
 ): RouteWords | undefined {
-  const last = line.length - 1;
-  const ahead = line.length - from;
-  if (ahead < 2) return undefined;
-  const moves = lineSans(line).map((san, n): GuideMove => ({ uci: line[n], san, ply: n + 1 }));
-  const skips = ahead > WHOLE_ROUTE;
+  if (!route || route.length < 2) return undefined;
+  const skips = route.length > WHOLE_ROUTE;
+  const lead = route.slice(0, skips ? 1 : -2);
   return {
-    lead: moves.slice(from, skips ? from + 1 : last - 1),
     skips,
-    before: { ...share, ...moves[last - 1] },
-    entering: moves[last],
+    lead: lineSans(lead, pos).map((san, n) => ({ uci: lead[n], san, ply: line.length + n + 1 })),
   };
 }
 

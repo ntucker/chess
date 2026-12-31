@@ -16,18 +16,20 @@ export function useRouteWalk(
   setup: SetupPreview | undefined,
   straight: boolean,
 ): { readonly walk?: Walk; readonly shown?: RoutePreview | SetupPreview } {
-  const [walk, setWalk] = useState<Walk>();
-  if (walk?.id !== (setup && walkId(key, setup))) {
-    setWalk(setup && startWalk(key, setup, straight ? undefined : walk));
-  }
+  const [last, setWalk] = useState<Walk>();
+  const walk =
+    last?.id === (setup && walkId(key, setup))
+      ? last
+      : setup && startWalk(key, setup, { before: last, straight });
+  if (walk !== last) setWalk(walk);
   useEffect(() => {
     if (!walk || walk.settled) return;
     const timer = setTimeout(
-      () => setWalk(nextStop(walk, straight)),
+      () => setWalk(nextStop(walk)),
       walk.resting ? WALK_MS.dwell : WALK_MS.beat,
     );
     return () => clearTimeout(timer);
-  }, [walk, straight]);
+  }, [walk]);
   // Kept by hand, since the guidance built from it is.
   const stop = useMemo(() => walk && shownStop(walk), [walk]);
   return { walk, shown: walk?.settled ? setup : stop };

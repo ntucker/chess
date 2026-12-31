@@ -218,14 +218,22 @@ export function opportunityGuide(
 /**
  * The outline of `lesson`'s set-up's guide (`opportunityGuide`), what its
  * list row shows, without building the tree: a big lesson lists dozens of
- * set-ups. Worked out once per lesson, set-up and band.
+ * set-ups. Worked out once per lesson, set-up and band, but for a row whose
+ * `line` there, the board's own, takes the moves in another order than the
+ * guide's: its outline tells that line.
  */
 export function guideOutline(
   lesson: Lesson,
   key: PositionKey,
   band: number | undefined,
+  line?: readonly Uci[],
 ): GuideOutline | undefined {
-  return cached(outlines, lesson, `${key} ${band}`, () => fromSetup(lesson, key, band, outlineOf));
+  const usual = cached(outlines, lesson, `${key} ${band}`, () =>
+    fromSetup(lesson, key, band, outlineOf),
+  );
+  return usual && line && usual.line.join() !== line.join()
+    ? fromSetup(lesson, key, band, outlineOf, line)
+    : usual;
 }
 
 const guides = new WeakMap<Lesson, Map<string, OpportunityGuide | undefined>>();
@@ -234,13 +242,15 @@ const rowPreviews = new WeakMap<OpportunityGuide, Map<string, GuideRowPreview>>(
 
 /**
  * `build` (`guideOf` or `outlineOf`) run on `lesson`'s set-up at `key`, read
- * in `band`, with the set-up's name and idea (see `opportunityGuide`).
+ * in `band`, with the set-up's name and idea (see `opportunityGuide`), reached
+ * by the guide's moves unless by `given`.
  */
 function fromSetup<Built extends GuideOutline>(
   lesson: Lesson,
   key: PositionKey,
   band: number | undefined,
   build: (...from: Parameters<typeof guideOf>) => Built,
+  given?: readonly Uci[],
 ): Built | undefined {
   const setup = lesson.positions[key]?.setup;
   const lines = setupTree(lesson, key);
@@ -248,7 +258,7 @@ function fromSetup<Built extends GuideOutline>(
   const rowIn = (band: number | undefined) =>
     lessonOpportunities(lesson, band, []).setups.find((row) => row.key === key);
   // The line in is its list row's; one that traps too little in the band to be listed still has a guide.
-  const line = (rowIn(band) ?? rowIn(undefined))?.line;
+  const line = given ?? (rowIn(band) ?? rowIn(undefined))?.line;
   if (!line) return undefined;
   const defence = lines.moves.find(isBestDefence)?.uci;
   const played = withDefence(bandLines(lines, band), defence);
@@ -270,7 +280,7 @@ export function trappedOnce(lesson: Lesson, key: PositionKey, band: number | und
 }
 
 /** The share in `band` of the opponent's move before `line`'s last (the entering move): none where the lesson lacks it. */
-export function beforeShare(lesson: Lesson, line: readonly Uci[], band: number | undefined) {
+function beforeShare(lesson: Lesson, line: readonly Uci[], band: number | undefined) {
   if (line.length < 2) return undefined;
   const at = positionKey(playUnchecked(parsePosition(lesson.start)!, ...line.slice(0, -2)));
   const move = guideMove(lesson, at, line[line.length - 2]);

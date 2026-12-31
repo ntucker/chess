@@ -58,12 +58,14 @@ function Lesson({
   start,
   pending = false,
   playedThrough = false,
+  reducedMotion = false,
   of = SAMPLE,
   through,
 }: {
   readonly start: readonly string[];
   readonly pending?: boolean;
   readonly playedThrough?: boolean;
+  readonly reducedMotion?: boolean;
   readonly of?: LessonFile;
   /** The guides a game of these moves goes through: `of`'s alone without it. */
   readonly through?: (moves: readonly Uci[]) => GameGuides;
@@ -73,6 +75,7 @@ function Lesson({
   const shown = useLesson(of, store, screen, {
     pending,
     playedThrough,
+    reducedMotion,
     guides: through?.(store[0].moves),
   });
   renders.push({ ...shown, modeState: screen[0].mode });
@@ -242,6 +245,7 @@ describe('useLesson opportunity rows', () => {
   afterEach(() => void jest.useRealTimers());
   const after = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
 
+  const ADVANCE_TO = ['e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4'];
   /** A set-up a move ahead of 3...dxe4 4.Nxe4: the position after 4...Bf5, where 5.Bd3? Bxd3. */
   const setup = {
     kind: 'setup',
@@ -254,24 +258,39 @@ describe('useLesson opportunity rows', () => {
   it("previews a row's set-up until the list is left, or the board pressed", async () => {
     await exploreAfter('e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4', 'Nxe4');
     await act(async () => lesson().pointOpportunity(setup));
-    // Its row is pointed at from the start; the board goes there once the pointer rests.
-    expect(lesson().pointedSetup).toBe(setup);
-    expect(lesson().guidance.preview).toBeUndefined();
-    await after(WALK_MS.dwell);
+    // No route leads there from the board, so nothing walks.
     expect(lesson().guidance.preview).toBe(setup);
     expect(lesson().board.preview).toBe(setup.at);
     await act(async () => lesson().leave());
     expect(lesson().board.preview).toBeUndefined();
     await act(async () => lesson().pointOpportunity(setup));
-    await after(WALK_MS.dwell);
     await act(async () => lesson().board.onPress?.('e4'));
     expect(lesson().board.preview).toBeUndefined();
   });
 
+  /** The same from 3...dxe4, two moves off. */
+  const walked = { ...setup, route: uciLine(...ADVANCE_TO, 'Nxe4', 'Bf5').slice(-2) };
+
+  it('with reduced motion goes straight there, and from one row to the next', async () => {
+    await act(async () => {
+      root = createRoot();
+      render(<Lesson start={uciLine(...ADVANCE_TO)} reducedMotion />);
+    });
+    await act(async () => lesson().pointOpportunity(walked));
+    expect(lesson().guidance.preview).toBe(walked);
+    const other = { ...walked, at: keyAfter(...ADVANCE_TO, 'Nxe4', 'Nf6') };
+    const drawn = renders.length;
+    await act(async () => lesson().pointOpportunity(other));
+    expect(renders.slice(drawn).map(({ board }) => board.preview)).not.toContain(undefined);
+    expect(lesson().guidance.preview).toBe(other);
+  });
+
   it('walks there a move at a time, each with its move to play', async () => {
     await exploreAfter('e4', 'c6', 'd4', 'd5', 'Nc3', 'dxe4');
-    const walked = { ...setup, route: ['c3e4', 'c8f5'] };
     await act(async () => lesson().pointOpportunity(walked));
+    // Its row is pointed at from the start; the board leaves the game once the pointer rests.
+    expect(lesson().pointedSetup).toBe(walked);
+    expect(lesson().guidance.preview).toBeUndefined();
     await after(WALK_MS.dwell);
     expect(lesson().board.previewMove).toEqual(['c3', 'e4']);
     expect(lesson().routeWalk).toMatchObject({ shown: 1, settled: false });

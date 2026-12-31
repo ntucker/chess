@@ -84,9 +84,9 @@ export function lessonBoard({
     previewCut:
       !frame &&
       (previewedGuideRow(guidance.preview)?.step !== undefined ||
-        !!onRoute?.skips ||
+        (!!onRoute && !onRoute.move) ||
         !!previewedSetup(guidance.preview)),
-    previewMove: onRoute && !onRoute.skips ? moveSquares(onRoute.route.at(-1)!) : undefined,
+    previewMove: onRoute?.move ? moveSquares(onRoute.move) : undefined,
     drawings: frame
       ? frameDrawings(frame, guidance.markedTrap)
       : [

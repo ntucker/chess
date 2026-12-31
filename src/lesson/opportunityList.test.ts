@@ -10,6 +10,7 @@ import { cleanLineEnds } from './cleanRun';
 import type { Lesson } from './lesson';
 import { keyAfter, readShippedLesson, uci, uciLine } from './lesson.fixture';
 import { lessonOpportunities } from './opportunities';
+import { guideOutline } from './opportunityGuide';
 import { BC5, START, withoutStoredLines } from './opportunityGuide.fixture';
 import {
   type LessonRow,
@@ -102,6 +103,19 @@ describe('lessonRows', () => {
     // How often they fall for it, which only its lines tell.
     expect(doubtAt(GUIDED, there, fell)).toBe('restsOnce');
     expect(doubtAt(UNGUIDED, there, fell)).toBe('playedOnce');
+  });
+
+  it("tells a set-up by the board's move order, not its guide's", () => {
+    const sicilian = readShippedLesson('sicilian');
+    const E5 = ['e4', 'c5', 'Nf3', 'e5', 'd4', 'cxd4'];
+    const key = keyAfter(...E5);
+    // Its guide gets there by 2.d4 cxd4 3.Nf3 e5.
+    expect(guideOutline(sicilian, key, BAND)?.line).not.toEqual(uciLine(...E5));
+    for (const moves of [4, 5, 6]) {
+      const { outline, setup } = at(rowsOf(sicilian, uciLine(...E5.slice(0, moves))), key);
+      expect([outline?.before?.san, outline?.entering.san]).toEqual(['d4', 'cxd4']);
+      expect(setup.route).toEqual(uciLine(...E5).slice(moves));
+    }
   });
 
   it('lists the set-ups, then the mistakes no set-up holds, in the order they rank', () => {

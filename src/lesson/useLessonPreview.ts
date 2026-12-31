@@ -64,8 +64,9 @@ export function useLessonPreview(
   const pointed = useMemo(() => pointer && previewOf(pointer), [pointer, previewOf]);
   const pointedSetup = previewedSetup(pointed);
   // Under an idea playing back nothing walks: the board is the idea's.
-  const { walk, shown } = useRouteWalk(key, playing ? undefined : pointedSetup, reducedMotion);
-  const previewed = playing || !pointedSetup ? pointed : shown;
+  const walkedTo = playing ? undefined : pointedSetup;
+  const { walk, shown } = useRouteWalk(key, walkedTo, reducedMotion);
+  const previewed = walkedTo ? shown : pointed;
   // Rows report every mouse move, and a dispatch renders the screen even when
   // the reducer keeps its state, so the mouse moving on a row already pointed
   // at sends none. By `peek`, not `here`: the row's preview may be hidden by

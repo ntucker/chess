@@ -292,9 +292,9 @@ export interface CandidatePreview {
 
 /**
  * An opportunity's set-up shown before the game gets there: the board shows
- * `at`, where the other side can make the mistake, sliding there from the
- * game's position, with the mistake and the learner's punishing reply
- * drawn. Example: the Stafford's 5.d3 Bc5 shows the position after 5...Bc5,
+ * `at`, where the other side can make the mistake, once it has walked there
+ * from the game's position (`routeWalk.ts`), with the mistake and the
+ * learner's punishing reply drawn. Example: the Stafford's 5.d3 Bc5 shows the position after 5...Bc5,
  * with 6.Bg5 and 6...Nxe4 drawn on it.
  */
 export interface SetupPreview {
@@ -360,8 +360,8 @@ export interface RoutePreview {
   readonly at: PositionKey;
   /** The moves to it from the board's position, at least one. */
   readonly route: readonly Uci[];
-  /** It is more than one move on from the board shown before it, so the board cuts to it rather than play its last. */
-  readonly skips: boolean;
+  /** The last of them, which the board plays there. None where it cuts there instead: the board shown before was further off, or on another line. */
+  readonly move?: Uci;
 }
 
 export type Preview = CandidatePreview | OpportunityPreview | RoutePreview;

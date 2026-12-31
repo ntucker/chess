@@ -209,12 +209,12 @@ export const samePointer = (a?: Pointer, b?: Pointer) =>
 
 /**
  * What an opportunity row's preview draws, as a key: a list row's one mistake
- * in one position, punished alike; a guide row's moves in one position, and
+ * in one position, reached by one route, punished alike; a guide row's moves in one position, and
  * the family step it is, if one.
  */
 export function opportunityKey(row: OpportunityPreview): string {
   if (row.kind === 'setup')
-    return `setup ${row.at} ${row.mistake ?? ''} ${row.reply ?? ''} ${row.mates}`;
+    return `setup ${row.at} ${row.route?.join() ?? ''} ${row.mistake ?? ''} ${row.reply ?? ''} ${row.mates}`;
   const step = row.step ? `${row.step.row} ${row.step.index}` : '';
   return `guideRow ${row.at} ${row.led ?? ''} ${row.reply ?? ''} ${row.mistake} ${row.answer ?? ''} ${step}`;
 }

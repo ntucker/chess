@@ -5,9 +5,11 @@
  * skips to just before its last two and walks those, so any walk ends within
  * a second and a half. Pure; `useRouteWalk.ts` times it.
  */
-import { playLine, readPositionKey } from '@/game/replay';
+import { readPositionKey } from '@/game/replay';
 
 import type { PositionKey } from './lesson';
+import { startsWith } from './openings';
+import { lineKeys } from './select';
 import type { RoutePreview, SetupPreview } from './view';
 
 /** A row is pointed at for `dwell` before its walk moves, so sweeping down the list leaves the board still; each stop then shows for `beat` (milliseconds). */
@@ -27,7 +29,7 @@ export interface Walked {
 export interface Walk extends Walked {
   /** Which walk it is (`walkId`): another starts anew. */
   readonly id: string;
-  /** Each stop's board, nearest first; none where nothing walks (`routeStops`), and the board cuts to the set-up. */
+  /** Each stop's board, nearest first; none where nothing walks (`routeStops`): the board cuts to the set-up at once. */
   readonly stops: readonly RoutePreview[];
   /** Its board has not moved since the row was pointed at. */
   readonly resting: boolean;
@@ -49,51 +51,50 @@ export function routeStops(
   { route, at }: Pick<SetupPreview, 'route' | 'at'>,
 ): RoutePreview[] {
   if (!route) return [];
-  const keys = Array.from(playLine(route, readPositionKey(key)), (step) => step.key);
+  const keys = lineKeys(route, readPositionKey(key));
   if (keys.length !== route.length + 1 || keys.at(-1) !== at) return [];
   return stopsOf(route.length).map((shown, n, all) => ({
     kind: 'route',
     at: keys[shown],
     route: route.slice(0, shown),
-    skips: shown - (all[n - 1] ?? 0) > 1,
+    ...(shown - (all[n - 1] ?? 0) === 1 && { move: route[shown - 1] }),
   }));
 }
 
 /** Which walk pointing at `setup` from `key` is: a finder's row sharpening in place keeps its own going. */
 export const walkId = (key: PositionKey, { at, route }: Pick<SetupPreview, 'route' | 'at'>) =>
-  `${key} ${at} ${route?.length}`;
+  `${key} ${at} ${route?.join()}`;
 
 /**
  * The walk to `setup` from `key`, from as far along as the walk `before` it
  * already shows, so a set-up further down another's line goes on from there.
+ * `straight`, for reduced motion, goes to the set-up at once.
  */
 export function startWalk(
   key: PositionKey,
   setup: Pick<SetupPreview, 'route' | 'at'>,
-  before?: Walk,
+  { before, straight }: { readonly before?: Walk; readonly straight?: boolean } = {},
 ): Walk {
-  const stops = routeStops(key, setup);
+  const stops = straight ? [] : routeStops(key, setup);
   const on = before && shownStop(before)?.route;
-  const reached = on && stops.findLast(({ route }) => route.every((uci, n) => uci === on[n]));
+  const reached = on && stops.findLast(({ route }) => startsWith(on, route));
   return {
     id: walkId(key, setup),
     stops,
     shown: reached?.route.length ?? 0,
     resting: true,
-    settled: false,
+    settled: !stops.length,
   };
 }
 
-/** `walk` at its next stop, or once past its last, or to go `straight` there, at the set-up. */
-export function nextStop(walk: Walk, straight = false): Walk {
-  const next = straight ? undefined : walk.stops.find(({ route }) => route.length > walk.shown);
-  return next
-    ? { ...walk, shown: next.route.length, resting: false }
-    : { ...walk, shown: walk.stops.at(-1)?.route.length ?? 0, resting: false, settled: true };
+/** `walk` at its next stop, or once past its last, at the set-up. */
+export function nextStop(walk: Walk): Walk {
+  const next = walk.stops.find(({ route }) => route.length > walk.shown);
+  return { ...walk, resting: false, ...(next ? { shown: next.route.length } : { settled: true }) };
 }
 
 /** The stop `walk`'s board shows, if it has left the game's. A walk that starts partway cuts there. */
 export function shownStop({ stops, shown, resting }: Walk): RoutePreview | undefined {
   const stop = stops.find(({ route }) => route.length === shown);
-  return stop && resting ? { ...stop, skips: true } : stop;
+  return stop && resting ? { ...stop, move: undefined } : stop;
 }

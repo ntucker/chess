@@ -796,7 +796,7 @@ function MovePair({
       {theirs && ours ? between : null}
       {ours ? (
         <RNText style={{ color: success.text }}>
-          <Notation>{`${answerName(ours, !theirs)}${mistake ? '!' : ''}`}</Notation>
+          <Notation>{`${moveInLine(ours, !theirs)}${mistake ? '!' : ''}`}</Notation>
         </RNText>
       ) : null}
     </>
@@ -819,10 +819,10 @@ function Chip({
 }
 
 /**
- * The learner's move after the opponent's: White's numbered, Black's bare
- * after White's ("6.Bg5 Nxe4"), and numbered where it starts the row.
+ * A move of a line: White's numbered, Black's bare after White's
+ * ("6.Bg5 Nxe4"), and numbered where it `starts` the line.
  */
-const answerName = (move: GuideMove, starts: boolean) =>
+const moveInLine = (move: GuideMove, starts: boolean) =>
   starts || move.ply % 2 === 1 ? movePhrase(move) : move.san;
 
 /** A move as the scoresheet names it: "6.Bg5", "5…Bc5". */
@@ -863,35 +863,30 @@ export function GuideCaption({
   };
   return (
     <Text role="caption" tone="secondary" style={styles.cause}>
-      {way ? (
+      {way?.lead.map((move, n) => (
+        <Fragment key={move.ply}>
+          <RNText style={lit(n + 1)}>
+            <Notation>{moveInLine(move, n === 0)}</Notation>
+          </RNText>{' '}
+        </Fragment>
+      ))}
+      {way?.skips ? (
         <>
-          {way.lead.map((move, n) => (
-            <Fragment key={move.ply}>
-              <RNText style={lit(n + 1)}>
-                <Notation>{answerName(move, n === 0)}</Notation>
-              </RNText>{' '}
-            </Fragment>
-          ))}
-          {way.skips ? (
-            <>
-              <RNText style={lit(ahead - 2)}>–</RNText>{' '}
-            </>
-          ) : null}
-          <RNText style={lit(ahead - 1)}>
-            <Notation>{answerName(way.before, way.skips || !way.lead.length)}</Notation>
-          </RNText>
-          {way.before.share === undefined ? null : ` ${playedText(way.before)}`}{' '}
+          <RNText style={lit(ahead - 2)}>–</RNText>{' '}
         </>
-      ) : before ? (
+      ) : null}
+      {before ? (
         <>
-          {compact ? null : 'after '}
-          <Notation>{movePhrase(before)}</Notation>
+          {way || compact ? null : 'after '}
+          <RNText style={lit(ahead - 1)}>
+            <Notation>{moveInLine(before, !way || way.skips || !way.lead.length)}</Notation>
+          </RNText>
           {before.share === undefined ? null : ` ${playedText(before)}`}
-          {compact ? ' ' : ': '}
+          {way || compact ? ' ' : ': '}
         </>
       ) : null}
       <RNText style={lit(ahead)}>
-        <Notation>{way ? answerName(way.entering, false) : movePhrase(entering)}</Notation>
+        <Notation>{moveInLine(entering, !way)}</Notation>
       </RNText>
       {cause ? (
         <>
@@ -913,8 +908,8 @@ export function GuideCaption({
 }
 
 /** What a screen reader is told of the way to a set-up: the move that starts it from the board. */
-export const spokenWay = ({ lead: [first], before }: RouteWords) =>
-  `from here ${movePhrase(first ?? before)}`;
+export const spokenWay = ({ lead: [first] }: RouteWords, { before, entering }: GuideOutline) =>
+  `from here ${movePhrase(first ?? before ?? entering)}`;
 
 /** What a screen reader is told of `GuideCaption`: the likeliest mistake, after the move before the set-up where they played that once. */
 export const spokenCause = ({ before, cause }: GuideOutline) =>
