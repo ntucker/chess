@@ -1,6 +1,6 @@
 import { useDLE, useFetch, useSuspense } from '@data-client/react';
 import { Endpoint } from '@data-client/rest';
-import { createContext, use, useMemo } from 'react';
+import { createContext, use, useMemo, useState } from 'react';
 
 import INDEX from '@/assets/lessons/index.json';
 import { explainLoadFailure } from '@/files/newVersion';
@@ -272,7 +272,12 @@ export function useFacingGuides(
   const path = guidePath(index, opposite(own.side), line);
   // `GameGuides` holds the index's ids as text.
   const ids = shown ? facingIds(path, own as GuidePath<LessonId>) : [];
-  const { data: parts } = useDLE(getFacing, ids.length ? ids : null);
+  const { data } = useDLE(getFacing, ids.length ? ids : null);
+  // Those loaded last stay while a move to one more guide loads it (react.dev, "storing information
+  // from previous renders").
+  const [loaded, setLoaded] = useState(data);
+  if (data && data !== loaded) setLoaded(data);
+  const parts = ids.length ? (data ?? loaded) : undefined;
   return useMemo(() => parts && { index, path, parts }, [index, path, parts]);
 }
 

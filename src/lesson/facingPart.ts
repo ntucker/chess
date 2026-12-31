@@ -6,7 +6,8 @@
  */
 import { type Color, keyPast, keyTurn, opposite } from '@/game/replay';
 
-import type { GuidePages, Lesson, LessonPosition, Note, PositionKey, Uci } from './lesson';
+import type { GuidePages, Lesson, LessonPosition, PositionKey, Uci } from './lesson';
+import { namesMistake } from './mistakes';
 import { type LessonIndex, openingsLesson } from './openings';
 import { withLines } from './shared';
 
@@ -81,9 +82,7 @@ function positionsRead({ positions, side }: Lesson, reader: Reader): ReadonlySet
   const goesOnFor = new Map<PositionKey, number>();
   const queue = Object.keys(positions)
     .filter((key) => positions[key].moves.length && reader.moves.has(key))
-    .map((key) => ({ key, plies: reader.picksAt(key) ? 0 : Infinity }))
-    // The queue is taken from its end, so what goes on furthest comes first.
-    .sort((a, b) => (a.plies === b.plies ? 0 : a.plies - b.plies));
+    .map((key) => ({ key, plies: reader.picksAt(key) ? 0 : Infinity }));
   for (let at = queue.pop(); at; at = queue.pop()) {
     const { key, plies } = at;
     if (!(key in positions) || plies <= (goesOnFor.get(key) ?? -1)) continue;
@@ -91,16 +90,13 @@ function positionsRead({ positions, side }: Lesson, reader: Reader): ReadonlySet
     const known = keyTurn(key) === side ? undefined : reader.moves.get(key);
     for (const { uci, notes } of positions[key].moves) {
       const left = (known && !known.has(uci) ? Math.min(PLIES_OFF_GUIDE, plies) : plies) - 1;
-      const least = notes?.some(namesMistake) ? 0 : -1;
-      if (Math.max(left, least) >= 0)
-        queue.push({ key: keyPast(key, uci), plies: Math.max(left, least) });
+      // The mark a note names is a move of the position after its own, which draws it.
+      const next = Math.max(left, notes?.some(namesMistake) ? 0 : -1);
+      if (next >= 0) queue.push({ key: keyPast(key, uci), plies: next });
     }
   }
   return new Set(goesOnFor.keys());
 }
-
-/** Whether `note` names a marked mistake, a move from the position after its own, whose mark draws it. */
-const namesMistake = (note: Note) => note.ideas?.some(({ type }) => type === 'mistake') ?? false;
 
 /** `lesson`'s position `key` without what only its own learner's list and opportunities read. */
 function readEntry(lesson: Lesson, key: PositionKey): LessonPosition {

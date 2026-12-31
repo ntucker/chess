@@ -12,7 +12,7 @@ import type { NamedPerson } from '@/profile/person';
 import type { Mark, MarkedPositions } from '@/progress/progress';
 
 import { type CandidateWords, candidateWords, type Leads } from './candidateWords';
-import { facingText } from './facing';
+import { facingWords } from './facing';
 import { type Guidance, guidance, type GuidanceInput, type LessonSwitches } from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import { listMarks } from './marks';
@@ -76,7 +76,7 @@ export interface ListProps extends Leads {
   readonly stepRows: readonly Candidate[];
   /** The other side's guides' moves that no other row lists (`Guidance.facingRows`), last, under whose they are. */
   readonly facingRows: readonly Candidate[];
-  /** What the other side's guides say of the listed moves (`facingText`). */
+  /** What the other side's guides say of the listed moves (`facingWords`). */
   readonly facing: ReadonlyMap<Uci, string>;
   /** Whose traps `steps` serve, where not the learner's (`trapWords`). */
   readonly trapsBy: Color | undefined;
@@ -148,7 +148,7 @@ export function listProps({
     steps: shown.steps,
     stepRows,
     facingRows,
-    facing: facingWords(view, facingRows),
+    facing: facingWords(view.facing, view.candidates.filter(isGuideRow), facingRows),
     trapsBy: learner === lesson.side ? undefined : lesson.side,
     person,
     // A trap's replies can show their guide's shares in every kind of list (`rowShares`).
@@ -156,20 +156,6 @@ export function listProps({
     theirs: view.theirs,
     marks,
   };
-}
-
-/** `ListProps.facing` at `view`'s position, where `rows` go under the name of the guide they are from, and the learner's guides' under theirs. */
-function facingWords(
-  { candidates, facing }: Pick<LessonView, 'candidates' | 'facing'>,
-  rows: readonly Candidate[],
-): ReadonlyMap<Uci, string> {
-  const named = new Set([...candidates.filter(isGuideRow), ...rows].map(({ move }) => move.uci));
-  return new Map(
-    [...(facing?.moves ?? [])].flatMap(([uci, moves]) => {
-      const text = facingText(moves, !named.has(uci));
-      return text ? [[uci, text]] : [];
-    }),
-  );
 }
 
 /** Stockfish's top moves alone. */

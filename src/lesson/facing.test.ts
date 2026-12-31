@@ -1,14 +1,22 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { type Color, keyPast, keyTurn, opposite } from '@/game/replay';
+import { type Color, COLORS, keyPast, keyTurn, opposite } from '@/game/replay';
 import type { PersonGames } from '@/profile/person';
 import { LESSON_INDEX } from '@/resources/lesson';
 
 import { candidateWords } from './candidateWords';
-import { facingIds, type FacingGuides, facingRows, facingText, facingTitles } from './facing';
+import {
+  facingIds,
+  type FacingGuides,
+  facingRows,
+  facingSources,
+  facingText,
+  facingTitles,
+  facingWords,
+} from './facing';
 import { type FacingParts, facingParts } from './facingPart';
 import { guidance } from './guidance';
-import { creditsAt, gameGuides, type GameGuides, shownLesson } from './guides';
+import { gameGuides, type GameGuides, shownLesson } from './guides';
 import type { Lesson, LessonMove, Note, Uci } from './lesson';
 import {
   keyAfter,
@@ -107,7 +115,7 @@ describe('withFacing', () => {
   it("lists their guide's moves past the end of the learner's own, as moves alone", () => {
     const { view } = viewOf(...LINE);
     expect(view.candidates).toEqual([]);
-    const rows = facingRows(view.key, view.facing!, view.candidates);
+    const rows = facingRows(view, view.candidates);
     expect(rows.map(({ san, under, facing, move }) => ({ san, under, facing, move }))).toEqual([
       // The learner's mistake first: that guide teaches its answer.
       {
@@ -118,8 +126,10 @@ describe('withFacing', () => {
       },
       { san: 'c3', under: "Black's guide: Anti-London", facing: true, move: { uci: 'c2c3' } },
     ]);
-    expect(facingText(view.facing!.moves.get('g1f3')!)).toBe('Anti-London punishes this');
-    expect(facingText(view.facing!.moves.get('c2c3')!)).toBeUndefined();
+    // Its heading says that the guide covers 4.c3 too.
+    expect(facingWords(view.facing, [], rows)).toEqual(
+      new Map([['g1f3', 'Anti-London punishes this']]),
+    );
   });
 
   it("reads their opponent's mistake as a trap the learner can fall into", () => {
@@ -174,7 +184,7 @@ describe('withFacing', () => {
 
 describe('guidance beside the other side', () => {
   const { view } = viewOf(...LINE);
-  const rows = facingRows(view.key, view.facing!, []);
+  const rows = facingRows(view, []);
   const shown = (at: Partial<Parameters<typeof guidance>[0]> = {}) =>
     guidance({ ...EXPLORE, view, facingRows: rows, ...at });
 
@@ -225,30 +235,45 @@ describe('guidance beside the other side', () => {
   });
 });
 
-describe('creditsAt', () => {
+describe('facingSources', () => {
   it("credits the other side's guide only where it says something", () => {
-    const { through, view } = viewOf(...LINE);
-    const urls = (facing?: FacingGuides) =>
-      creditsAt(through, view.ply, facing).map(({ url }) => url);
-    expect(urls()).not.toContain('https://example.com/anti');
-    expect(urls(view.facing?.guides)).toContain('https://example.com/anti');
+    const { view } = viewOf(...LINE);
+    expect(facingSources(view.facing!.guides, view.ply)).toContain(antiLondon.sources[0]);
+    expect(facingSources(view.facing!.guides, 0)).toEqual([]);
+  });
+});
+
+describe('facingWords', () => {
+  const { view } = viewOf(...LINE);
+  const facing = view.facing!;
+  const rows = facingRows(view, []);
+  const COVERS = 'Anti-London covers this';
+
+  it("says that a guide only covers a move on Stockfish's rows, not on the learner's guides'", () => {
+    expect(facingWords(facing, [], []).get('c2c3')).toBe(COVERS);
+    expect(facingWords(facing, rows, []).get('c2c3')).toBeUndefined();
+  });
+
+  it('says it too where the heading stands for several guides', () => {
+    const moves = new Map([
+      ...facing.moves,
+      ['h2h3', [{ title: 'Slav', says: 'covers' }] as const],
+    ]);
+    const several = { ...view, facing: { ...facing, moves } };
+    const both = facingRows(several, []);
+    expect(new Set(both.map(({ under }) => under))).toEqual(new Set(["Black's guides"]));
+    const words = facingWords(several.facing, [], both);
+    expect([words.get('c2c3'), words.get('h2h3')]).toEqual([COVERS, 'Slav covers this']);
   });
 });
 
 describe('facingText', () => {
-  it('says that a guide only covers a move where no name over its row does', () => {
-    const covers = [{ title: 'Anti-London', says: 'covers' }] as const;
-    expect(facingText(covers)).toBeUndefined();
-    expect(facingText(covers, true)).toBe('Anti-London covers this');
-  });
-
   it('names each guide by what it says, those that agree together', () => {
     expect(
       facingText([
         { title: 'Slav Defence', says: 'recommends' },
         { title: 'Anti-London', says: 'recommends' },
         { title: "King's Indian Defence", says: 'warns' },
-        { title: 'Albin', says: 'covers' },
       ]),
     ).toBe("Slav Defence and Anti-London recommend this; King's Indian Defence warns against this");
   });
@@ -258,7 +283,6 @@ describe('the shipped lessons, from both sides', () => {
   const shipped = Object.keys(LESSON_INDEX).map(readShippedLesson);
   const byId = Object.fromEntries(shipped.map((lesson) => [lesson.id, lesson]));
   const parts = Object.fromEntries(shipped.map(({ id }) => [id, readShippedFacing(id)]));
-  const SIDES: readonly Color[] = ['white', 'black'];
 
   it('has the lesson’s moves and notes in each part', () => {
     for (const part of Object.values(parts)) {
@@ -303,7 +327,7 @@ describe('the shipped lessons, from both sides', () => {
     return lines;
   }
 
-  it.each(SIDES)(
+  it.each(COLORS)(
     'shows %s every position without an error, each row once and under a name',
     (side) => {
       const lines = linesOf(side);
@@ -320,13 +344,13 @@ describe('the shipped lessons, from both sides', () => {
         if (!view.facing) continue;
         shown++;
         const ids = facingIds(guides.path, path);
-        const rows = facingRows(view.key, view.facing, view.candidates);
+        const rows = facingRows(view, view.candidates);
         const all = [...view.candidates, ...rows].map(({ move }) => move.uci);
         expect(new Set(all).size).toBe(all.length);
         expect(rows.every(({ under, move }) => under && Object.keys(move).join() === 'uci')).toBe(
           true,
         );
-        expect(facingTitles(view.facing.moves).length).toBeLessThanOrEqual(ids.length);
+        expect(facingTitles(view.facing.moves.values()).length).toBeLessThanOrEqual(ids.length);
         const words = candidateWords({
           lesson,
           index: LESSON_INDEX,

@@ -143,6 +143,7 @@ import {
   type Candidate,
   mainCandidate,
   moveCandidates,
+  unlistedCandidates,
   neverPlayed,
   underHeadings,
 } from './select';
@@ -416,14 +417,11 @@ export function withoutAnswersAt(
  * Example: past the Stafford's guide, a found set-up's entering move that
  * isn't among Stockfish's top three.
  */
-export function stepRows(
+export const stepRows = (
   key: PositionKey,
   steps: ReadonlyMap<Uci, TrapStep>,
   listed: readonly Candidate[],
-): Candidate[] {
-  const unlisted = [...steps.keys()].filter((uci) => !listed.some(({ move }) => move.uci === uci));
-  return moveCandidates(key, unlisted);
-}
+): Candidate[] => unlistedCandidates(key, steps.keys(), listed);
 
 /**
  * Whether what the other side's guides say shows (`LessonView.facing`): in Explore only, since they
@@ -520,7 +518,8 @@ const listedMoves = (shown: JudgedList, rareShown: boolean) =>
  * The row of `shown` to search where it leads next: one Stockfish rates,
  * `listed` or pointed at or dragged, whose verdict is missing or
  * `provisional`, or is a mistake without the reply that punishes it (its
- * `refutation`). One search at a time: a search already started runs on, so
+ * `refutation`). The other side's guides' rows keep their early verdict (`verdictSearch`) until
+ * pointed at, since a search for each is more work than the rest of the list. One search at a time: a search already started runs on, so
  * pointing at row after row doesn't keep restarting them; then the row
  * pointed at, even one whose search gave up (pointing tries it again); then
  * the first not searched.
@@ -552,7 +551,9 @@ function rowSearch(
   };
   // A move pointed at or dragged searches even off the list, as a rare one the list hides.
   const pointed = shown.pointedMove;
-  const waiting = [...listed, ...(pointed ? [pointed] : [])].filter(
+  const early = new Set(shown.facingRows.map(({ move }) => move.uci));
+  const settling = listed.filter((uci) => !early.has(uci) || searchOf(uci) === 'started');
+  const waiting = [...settling, ...(pointed ? [pointed] : [])].filter(
     (uci) => rated(uci) && !settled(uci) && searchOf(uci) !== 'final',
   );
   return (
@@ -680,11 +681,10 @@ export function guidance(input: GuidanceInput): Guidance {
         )
       : restingNotes(view, explore, switches);
   const allowed = (idea: BoardIdea) => !isLearnerTrap(idea) || switches.showTraps;
-  const ideas = notes.flatMap((shown) => noteIdeas(shown, allowed));
-  // Of the notes on the learner's own guides.
-  const ownIdeas = notes
-    .filter(({ lesson }) => !lesson.facing)
-    .flatMap((shown) => noteIdeas(shown, allowed));
+  const ideasOf = (from: readonly ShownNote[]) =>
+    from.flatMap((shown) => noteIdeas(shown, allowed));
+  const ideas = ideasOf(notes);
+  const ownIdeas = ideasOf(notes.filter(({ lesson }) => !lesson.facing));
   const moveIdeas = new Set(
     notes.filter((shown) => !isPositionNote(shown)).flatMap(({ note }) => note.ideas ?? []),
   );

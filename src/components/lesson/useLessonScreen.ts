@@ -23,7 +23,8 @@ import {
 } from '@/lesson/guidance';
 import { candidateWords } from '@/lesson/candidateWords';
 import type { ReachedCue } from '@/lesson/cue';
-import { facingTitles } from '@/lesson/facing';
+import { uniqueSources } from '@/lesson/credits';
+import { facingSources, facingTitles } from '@/lesson/facing';
 import { listProps } from '@/lesson/guideList';
 import {
   creditsAt,
@@ -502,7 +503,7 @@ export function useLessonScreen({
       modeState.mode === 'practice' ? { clean: modeState.clean, verdict: game.quality } : undefined,
     ending,
     cue: cueStatus,
-    facing: view.facing && facingTitles(view.facing.moves),
+    facing: view.facing && facingTitles(view.facing.moves.values()),
   });
   // Where Stockfish's moves or a person's stand in for the guide's, a narrow page
   // tells why in the idea pane's place. A failure keeps the headline's.
@@ -678,7 +679,10 @@ export function useLessonScreen({
     },
     settings: { mode, onMode: chooseMode },
     learner,
-    sources: creditsAt(guides, view.ply, view.facing?.guides),
+    sources: uniqueSources([
+      ...creditsAt(guides, view.ply),
+      ...(view.facing ? facingSources(view.facing.guides, view.ply) : []),
+    ]),
     onLeave: leave,
   };
 }

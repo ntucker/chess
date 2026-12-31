@@ -13,7 +13,7 @@
 import type { SquareName } from 'chessops/types';
 
 import type { Drag } from '@/board/pointer';
-import { type Color, dropMove, keyTurn, sanAt, shownMove } from '@/game/replay';
+import { dropMove, keyTurn, sanAt, shownMove } from '@/game/replay';
 import { bandRatings } from '@/lichess/explorer';
 import type { Opponent } from '@/opponent/opponent';
 import type { LiveShares } from '@/opportunity/walk';
@@ -187,8 +187,6 @@ export interface LessonView {
 
 /** What the other side's guides say of a position. */
 export interface Facing {
-  /** Their side. */
-  readonly side: Color;
   readonly guides: FacingGuides;
   /** What they say of each move they have, the view's candidates or not. */
   readonly moves: ReadonlyMap<Uci, readonly FacingMove[]>;
@@ -204,12 +202,12 @@ export function withFacing(view: LessonView, guides: FacingGuides | undefined): 
   const { key, ply, line, keys } = view;
   if (!guides || view.through.path.steps[ply].picking) return view;
   const here = facingAt(guides, ply);
-  const before = ply === 0 ? [] : facingAt(guides, ply - 1);
+  const before = facingAt(guides, ply - 1);
   const notes =
     ply === 0 ? [] : facingNotes(before, here, line.slice(0, ply), keys[ply - 1], key, view.notes);
   const moves = facingMoves(here, key);
   if (!moves.size && !notes.length) return view;
-  return { ...view, facing: { side: guides.path.side, guides, moves, notes } };
+  return { ...view, facing: { guides, moves, notes } };
 }
 
 /** The other side's notes for the idea card at `after` (`cardPlaces`), but for those in the words of one of `own`. */

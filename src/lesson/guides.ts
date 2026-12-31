@@ -27,7 +27,6 @@ import {
   stepAfter,
 } from './openings';
 import { nextMoves } from './named';
-import { type FacingGuides, facingSources } from './facing';
 import { bookLabel, guideMove } from './select';
 import type { SharedGuide, SharedGuides } from './shared';
 
@@ -366,14 +365,9 @@ export function wentOnFrom(
 
 /**
  * Every source the page credits after `ply` moves: those of each guide whose rows and notes
- * it shows, of the one whose opportunities it lists, and of the openings the game came through;
- * then those of the other side's guides it shows beside them (`LessonView.facing`).
+ * it shows, of the one whose opportunities it lists, and of the openings the game came through.
  */
-export function creditsAt(
-  guides: GameGuides,
-  ply: number,
-  facing?: FacingGuides,
-): readonly LessonSource[] {
+export function creditsAt(guides: GameGuides, ply: number): readonly LessonSource[] {
   const { openings, lessons, index, path } = guides;
   const { key, picking, guides: here } = path.steps[ply];
   const from = path.steps[ply - 1];
@@ -392,6 +386,5 @@ export function creditsAt(
   return uniqueSources([
     ...(picking || !here.length ? openings.sources : []),
     ...ids.flatMap((id) => (id && (lessons[id] ?? index?.[id])?.sources) || []),
-    ...(facing ? facingSources(facing, ply) : []),
   ]);
 }

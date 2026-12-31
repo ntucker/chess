@@ -180,10 +180,10 @@ export function useLesson(
   if (stale(peek?.key) || stale(rareKey)) dispatch({ type: 'board', key });
   const rareShown = rareKey === key;
 
-  const { analysis, top } = useEngineRows({ view, line, mode, picking });
+  const { analysis, top } = useEngineRows({ view: againstView, line, mode, picking });
   // `place`: where the board is in the opened guide, for its panel's rows.
   const { place, steps, stepRows } = useListSteps({
-    view,
+    view: againstView,
     line,
     mode,
     picking,
@@ -192,10 +192,7 @@ export function useLesson(
     top,
   });
   const facingShown = useMemo(
-    () =>
-      view.facing
-        ? facingRows(view.key, view.facing, [...view.candidates, ...top, ...stepRows])
-        : NO_ROWS,
+    () => facingRows(view, [...view.candidates, ...top, ...stepRows]),
     [view, top, stepRows],
   );
   // The rows beside the guide's: Stockfish's top moves, those of moves that serve an opportunity,
@@ -312,8 +309,6 @@ export function useLesson(
     ...pointed.pointing,
   };
 }
-
-const NO_ROWS: readonly Candidate[] = [];
 
 /**
  * Works out where the lines of `lesson` and of the `guides` loaded beside it end (`impliedEnds`) a

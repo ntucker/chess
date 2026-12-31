@@ -399,7 +399,7 @@ function useGuideList({
     savedIn,
   });
   const { steps, stepRows } = useListSteps({
-    view,
+    view: againstView,
     line,
     mode: 'explore',
     picking,
@@ -407,8 +407,7 @@ function useGuideList({
     withheld,
   });
   const facingShown = useMemo(
-    () =>
-      view?.facing ? facingRows(view.key, view.facing, [...view.candidates, ...stepRows]) : NO_ROWS,
+    () => facingRows(view, [...(view?.candidates ?? []), ...stepRows]),
     [view, stepRows],
   );
   const side = lesson?.side ?? learner;
