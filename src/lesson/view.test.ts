@@ -241,6 +241,11 @@ describe('lessonView', () => {
         ['Nf3', 0.3],
       ]);
       expect(seen.theirs).toMatchObject({ name: 'Maia 1900', estimates: { shares } });
+      // Until Maia has answered, the list waits, as for guesses.
+      const waiting = againstPerson(view(past), 1900, NED, {
+        estimated: { rating: 1900, shares: {} },
+      });
+      expect(waiting).toMatchObject({ candidates: [], theirs: { name: 'Maia 1900' } });
       const unplayed = profileOf(game('white', 'd4', 'd5', 'c4'));
       expect(againstPerson(view(MAIN), 1900, unplayed, { estimated })).toEqual(view(MAIN));
     });

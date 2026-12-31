@@ -112,8 +112,8 @@ export function useGame(
      * started with.
      */
     lastMover: state.playedBy.at(-1)?.name ?? lastColor,
-    /** Whom the opponent's last move, up to the one shown, was a guess at (`Reply`); undefined where it wasn't one. */
-    guessedBy: state.playedBy.findLast((_, at) => at < ply && moverAt(at) !== side)?.guessed,
+    /** Whose place the opponent's last move, up to the one shown, was played in (`Reply`), if they made one. */
+    lastInPlaceOf: state.playedBy.findLast((_, at) => at < ply && moverAt(at) !== side),
     ply,
     plies,
     current,

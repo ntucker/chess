@@ -144,8 +144,8 @@ export interface LessonScreenModel {
   readonly board: Pick<BoardColumnProps, 'game' | 'board' | 'onSwap' | 'player'> & {
     readonly rival: Pick<BoardColumnProps['rival'], 'name' | 'detail' | 'narrowDetail'>;
   };
-  /** The opponent's strength shown is that of the engine that plays on (`OpponentPicker`). */
-  readonly strengthPlaysOn: boolean | undefined;
+  /** The opponent's strength shown is the person's own rating (`OpponentPicker`). */
+  readonly strengthRated: boolean | undefined;
   /** The move on the board, for the stepper's middle; `started` once the game has a move. */
   readonly stepper: Pick<ComponentProps<typeof ScoresheetOpener>, 'san' | 'ply'> & {
     readonly started: boolean;
@@ -361,14 +361,14 @@ export function useLessonScreen({
   // The list tells who makes their next move, as the game may have their last: a guess of theirs,
   // or the Maia that plays on, which nobody's guess stands beside.
   const { theirs } = view;
-  const guessedBy =
+  const inPlaceOf =
     replier && theirs && 'guesses' in theirs
-      ? profileKey(replier)
+      ? { guessed: profileKey(replier) }
       : theirs && 'estimates' in theirs
         ? undefined
-        : game.guessedBy;
+        : game.lastInPlaceOf;
   const asPerson =
-    replier && describePerson(replier, rival, shownLine, opponent, guessedBy, trained);
+    replier && describePerson(replier, rival, shownLine, opponent, inPlaceOf, trained);
   const shown = opportunitiesShown(mode, !!walk);
   // A Practice run inside an open guide starts once its opening is picked (`pickingMoves`):
   // nobody replies before that.
@@ -563,7 +563,7 @@ export function useLessonScreen({
       // The side is the lesson's once one is picked.
       onSwap: picking ? () => onPlayAs(rival) : undefined,
     },
-    strengthPlaysOn: asPerson?.playsOn,
+    strengthRated: asPerson?.rated,
     stepper: { san: game.plies[game.ply].move?.san, ply: game.ply, started },
     headline: {
       ...headline,

@@ -12,6 +12,8 @@ import { useEstimate } from '@/resources/habits';
 import type { Uci } from './lesson';
 import { againstPerson, type LessonView, type LessonViewInput } from './view';
 
+const NO_SHARES = {};
+
 /**
  * `view`, the guide's where `line` leads, against `profile` (`againstPerson`),
  * with how often players at their level play each move once that is asked for
@@ -50,7 +52,14 @@ export function useAgainstPerson<View extends LessonView | undefined>(
     !counted.candidates.length &&
     known !== undefined &&
     isMaia(known);
-  const estimated = useEstimate(asksMaia ? known : undefined, line).data;
+  const rating = asksMaia ? known : undefined;
+  const { data, error } = useEstimate(rating, line);
+  // Until Maia has answered, no shares: the list waits for them, rather than ask lichess for others.
+  const shares = data?.shares ?? NO_SHARES;
+  const estimated = useMemo(
+    () => (rating === undefined || error ? undefined : { rating, shares }),
+    [rating, error, shares],
+  );
   return useMemo(
     () =>
       view && profile && (level || guessed || estimated)

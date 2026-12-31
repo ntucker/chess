@@ -434,12 +434,8 @@ const guessedRow = (row: Candidate, { share, level }: Guess, rating: MaiaRating)
 
 /** The moves likely at `key` by `live`'s shares, where no guide has any, the likeliest first. */
 export function likelyMoves(key: PositionKey, live: LiveShares): Candidate[] {
-  const pos = parsePositionKey(key);
-  if (!pos) return [];
-  return likely(sharesInOrder(live.shares)).flatMap(({ uci }) => {
-    const row = rowOf(pos, uci, []);
-    return row ? [{ ...row, ...liveShare(uci, live) }] : [];
-  });
+  const ucis = likely(sharesInOrder(live.shares)).map(({ uci }) => uci);
+  return moveCandidates(key, ucis).map((row) => ({ ...row, ...liveShare(row.move.uci, live) }));
 }
 
 /** Whether `share` counts the lesson's games, not another source's or an estimate's. */

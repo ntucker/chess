@@ -1,3 +1,4 @@
+import type { InPlaceOf } from '@/game/game';
 import { type Color, keyTurn, lineSans, moverAt, numberedMove, opposite } from '@/game/replay';
 import type { Lesson, Uci } from '@/lesson/lesson';
 import { lineKeys, personPlaysFrom } from '@/lesson/select';
@@ -28,30 +29,31 @@ function theirMoves(profile: PlayedPerson, side: Color, line: readonly string[])
 /**
  * How `profile` plays `side` after `line`, as `describeOpponent` words
  * it: their own moves, then guesses at them, then `opponent`'s where their
- * games don't say. `guessedBy` is who the game says guessed the last move
- * (`useGame`): `marker` says it where there is room for little else. `trained`
- * is what a network trained on them learned from, if one is: it guesses until
- * `GUESSED_PLIES`, and `opponent` plays on from there (`playsOn`).
+ * games don't say. `last` is whose place the game says the last move was
+ * played in (`useGame`): `marker` says a guess where there is room for little
+ * else. `trained` is what a network trained on them learned from, if one is:
+ * `opponent` plays in its place from `GUESSED_PLIES` on, and where it failed to
+ * guess. `rated` is whether the lead ends before the person's own rating, not
+ * before a level that plays (`OpponentPicker`).
  */
 export function describePerson(
   profile: PlayedPerson,
   side: Color,
   line: readonly string[],
   opponent: Opponent,
-  guessedBy: string | undefined,
+  last: InPlaceOf | undefined,
   trained?: Pick<Trained, 'games'>,
 ) {
   // Someone else's guess stays on the board when another person is chosen.
-  const guessed = guessedBy === profileKey(profile);
+  const person = profileKey(profile);
+  const guessed = last?.guessed === person;
   const whose = guessed ? 'Guessed moves, then' : theirMoves(profile, side, line);
   const { lead, style } = describeOpponent(opponent);
-  // From their next move on, unless their games have it even so late.
-  const nextTurn = line.length + (moverAt(line.length) === side ? 0 : 1);
-  const playsOn = nextTurn >= GUESSED_PLIES && pastTheirGames(profile, side, line);
+  // By the ply of their next move, which is the one after the learner's.
+  const theirNextPly = line.length + (moverAt(line.length) === side ? 0 : 1);
   const learned =
-    trained && !playsOn
+    trained && theirNextPly < GUESSED_PLIES && last?.unguessed !== person
       ? {
-          // Before the person's own rating (`OpponentPicker`), not a level that plays.
           lead: `${guessed ? 'Guessed moves' : `${whose} guesses`} · rated`,
           style: `${whose} Maia plays like them, trained on ${plural(trained.games, 'game')}.`,
         }
@@ -61,7 +63,7 @@ export function describePerson(
     lead: learned?.lead ?? `${whose} ${lead.toLowerCase()}`,
     style: learned?.style ?? `${whose} ${style}`,
     marker: guessed ? 'Guessed ·' : '',
-    playsOn,
+    rated: !!learned,
   };
 }
 

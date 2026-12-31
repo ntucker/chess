@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
+import type { InPlaceOf } from '@/game/game';
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
 import { describeOpponent } from '@/opponent/opponent';
@@ -17,7 +18,7 @@ describe('describePerson', () => {
   it('says whether their games are still to come, are past, or a move was guessed', () => {
     const ned = newProfile({ site: 'lichess', name: 'Ned' });
     const described = (profile: ProfileGames, guessedBy?: string) =>
-      describePerson(playedPerson(profile), 'black', ['e2e4'], 1500, guessedBy);
+      describePerson(playedPerson(profile), 'black', ['e2e4'], 1500, { guessed: guessedBy });
     const lead = (profile: ProfileGames) => described(profile).lead;
     expect(lead(ned)).toMatch(/^Until their games load, [a-z]/);
     expect(lead({ ...ned, complete: true })).toMatch(/^Past their games, [a-z]/);
@@ -43,15 +44,15 @@ describe('describePerson', () => {
       });
     }
     // A network trained on them plays like them, not like its level.
-    const byTrained = (line: readonly string[], guessedBy?: string) =>
-      describePerson(playedPerson(theirs), 'black', line, 1500, guessedBy, { games: 60 });
+    const byTrained = (line: readonly string[], last?: InPlaceOf) =>
+      describePerson(playedPerson(theirs), 'black', line, 1500, last, { games: 60 });
     const trained = (line: readonly string[]) => byTrained(line).style;
     // The bar ends in the person's own rating, which is not a level that plays.
     expect(byTrained(['e2e4'])).toMatchObject({
       lead: 'Their moves, then guesses · rated',
-      playsOn: false,
+      rated: true,
     });
-    expect(byTrained(['e2e4'], 'lichess/ned').lead).toBe('Guessed moves · rated');
+    expect(byTrained(['e2e4'], { guessed: 'lichess/ned' }).lead).toBe('Guessed moves · rated');
     expect(trained(['e2e4'])).toBe('Their moves, then Maia plays like them, trained on 60 games.');
     // Past where it guesses, the level it started from plays on.
     const shuffled = Array.from({ length: GUESSED_PLIES / 4 }, () => KNIGHTS_OUT_AND_BACK).flat();
@@ -59,14 +60,20 @@ describe('describePerson', () => {
     expect(trained(shuffled)).toBe(`Past their games, ${describeOpponent(1500).style}`);
     expect(byTrained(shuffled)).toMatchObject({
       lead: 'Past their games, plays like a',
-      playsOn: true,
+      rated: false,
     });
+    // Where the network couldn't guess their last move, that level played it.
+    expect(byTrained(['d2d4', 'a7a6', 'c2c4'], { unguessed: 'lichess/ned' })).toMatchObject({
+      lead: 'Past their games, plays like a',
+      rated: false,
+    });
+    expect(byTrained(['d2d4', 'a7a6', 'c2c4'], { unguessed: 'lichess/erik' }).rated).toBe(true);
     // White's last guess is the move before, so Black's turn after it tells who plays next.
     const asWhite = (plies: number) =>
       describePerson(playedPerson(past), 'white', shuffled.slice(0, plies), 1500, undefined, {
         games: 60,
-      }).playsOn;
-    expect([GUESSED_PLIES - 2, GUESSED_PLIES - 1].map(asWhite)).toEqual([false, true]);
+      }).rated;
+    expect([GUESSED_PLIES - 2, GUESSED_PLIES - 1].map(asWhite)).toEqual([true, false]);
     // A guess at another person's move, chosen before: also one with the same name elsewhere.
     for (const other of ['lichess/erik', 'chess.com/ned']) {
       expect(described(past, other)).toEqual(described(past));

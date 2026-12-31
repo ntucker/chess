@@ -64,7 +64,7 @@ describe('profileOpponent', () => {
     expect(await ned.reply(E4)).toBe('c7c5');
     expect(await ned.reply(uciLine('e4', 'c5', 'Nf3'))).toBe('e7e6');
     expect(beyond.reply).not.toHaveBeenCalled();
-    expect(await ned.reply(uciLine('d4'))).toBe('a7a6');
+    expect(await ned.reply(uciLine('d4'))).toEqual({ uci: 'a7a6', unguessed: 'lichess/ned' });
   });
 
   it('passes over a move that repeats the position while they played another', async () => {
@@ -92,7 +92,7 @@ describe('profileOpponent', () => {
     expect(await run(first)).toBe('c7c5');
     expect(await run([...E4])).toBe('e7e5');
     expect(await run([...E4])).toBe('c7c5');
-    expect(await run(uciLine('d4'))).toBe('a7a6');
+    expect(await run(uciLine('d4'))).toEqual({ uci: 'a7a6', unguessed: 'lichess/ned' });
   });
 
   it('meets each of their moves, also where two of them lead to one position', async () => {
@@ -127,6 +127,12 @@ describe('profileOpponent', () => {
     expect([await run(), await run(), await run()]).toEqual([d5, Nf6, d5]);
   });
 
+  it('says whose move the engine plays where the guess fails', async () => {
+    const failing = () => Promise.reject(new Error('No network'));
+    const ned = profileOpponent(played(game('black', 'e4', 'c5')), failing, engine());
+    expect(await ned.reply(uciLine('d4'))).toEqual({ uci: 'a7a6', unguessed: 'lichess/ned' });
+  });
+
   it('asked the same again in practice, forgets a pick that is no longer among their moves', async () => {
     const pick = leastMet()(played());
     const D4 = uciLine('d4');
@@ -134,14 +140,17 @@ describe('profileOpponent', () => {
     const reply = (games: ProfileGame[], guessing = guess) =>
       profileOpponent(played(...games), guessing, engine(), pick).reply(D4);
     expect(await reply([])).toEqual({ uci: 'd7d5', guessed: 'lichess/ned' });
-    expect(await reply([], none)).toBe('a7a6');
+    expect(await reply([], none)).toEqual({ uci: 'a7a6', unguessed: 'lichess/ned' });
     // Their games came meanwhile.
     expect(await reply([game('black', 'd4', 'Nf6')])).toBe('g8f6');
   });
 
   it('leaves the move to the engine where the guess fails', async () => {
     const guess = () => Promise.reject(new Error('no network'));
-    expect(await profileOpponent(played(), guess, engine()).reply(E4)).toBe('a7a6');
+    expect(await profileOpponent(played(), guess, engine()).reply(E4)).toEqual({
+      uci: 'a7a6',
+      unguessed: 'lichess/ned',
+    });
   });
 
   it('is asked again as Practice starts, which picks another way', () => {

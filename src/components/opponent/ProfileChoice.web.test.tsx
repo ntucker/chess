@@ -113,14 +113,14 @@ async function open() {
   await draw();
 }
 
-/** Draws the app, its board past where moves are guessed or not (`playsOn`). */
-const draw = (playsOn = false) =>
+/** Draws the app, the strength after words for the person's own rating or not (`rated`). */
+const draw = (rated = true) =>
   act(async () =>
     root!.render(
       <DataProvider managers={managers}>
         <SilkProvider theme={themes.dark}>
           <SettingsProvider>
-            <OpponentPicker playsOn={playsOn} />
+            <OpponentPicker rated={rated} />
             <ProfileLoader />
           </SettingsProvider>
         </SilkProvider>
@@ -350,8 +350,8 @@ describe('ProfileChoice', () => {
     await pass(100);
     expect(trigger().textContent).toBe('1437');
     expect(trigger().getAttribute('aria-label')).toBe('Rated 1437, opponent strength');
-    // Past what the network guesses, the level it started from plays on.
-    await draw(true);
+    // Where the network doesn't guess, the level it started from plays.
+    await draw(false);
     expect(trigger().getAttribute('aria-label')).toBe('Plays like a 1400, opponent strength');
     await draw();
     await act(async () => trigger().click());
