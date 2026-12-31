@@ -7,7 +7,6 @@ import {
   parseTrained,
   planTraining,
   type Trained,
-  trainedGuesses,
   trainedText,
   TRAINING_VERSION,
 } from './training';
@@ -96,14 +95,6 @@ describe('planTraining', () => {
     const plan = planTraining([account(NED, games(1000, 1))], 1600);
     expect(plan.tuning.games[0]).toEqual({ side: 'white', moves: PLAYED.moves });
   });
-});
-
-it('has the likeliest move first', () => {
-  expect(trainedGuesses({ a2a3: 0.1, e2e4: 0.7, d2d4: 0.2 }).map(({ uci }) => uci)).toEqual([
-    'e2e4',
-    'd2d4',
-    'a2a3',
-  ]);
 });
 
 it('knows an account without games as one it learned nothing of', () => {

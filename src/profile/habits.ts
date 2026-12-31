@@ -132,6 +132,12 @@ export interface GuessedMoves {
 export const likely = <Move extends LikelyMove>(guessed: readonly Move[]): readonly Move[] =>
   guessed.filter(({ share }, i) => i === 0 || share >= LIKELY);
 
+/** The moves of `shares`, a network's, the likeliest first. */
+export const sharesInOrder = (shares: Expectation['shares']): readonly LikelyMove[] =>
+  Object.entries(shares)
+    .map(([uci, share]) => ({ uci, share }))
+    .sort((a, b) => b.share - a.share);
+
 /** Whether players at their level likely play the move of a guess, whatever they do themselves. */
 export const likelyAtLevel = ({ level }: Guess) => level >= LIKELY;
 

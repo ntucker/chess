@@ -17,15 +17,21 @@ export interface GameOpponent {
   reply(line: readonly string[]): Promise<Reply>;
 }
 
-/** An opponent's move (UCI). A guess at what a person would play says whose move it guesses, by an id. */
-export type Reply = string | { readonly uci: string; readonly guessed: string };
+/** An opponent's move (UCI). In a person's place, it says by an id whose move it guesses, or whose couldn't be guessed. */
+export type Reply = string | ({ readonly uci: string } & InPlaceOf);
+
+/** Whose place a move was played in. */
+export interface InPlaceOf {
+  /** Whom it was a guess at. */
+  readonly guessed?: string;
+  /** Whom the engine played for, with no guess at their move to be had. */
+  readonly unguessed?: string;
+}
 
 /** Who played a move. */
-interface Mover {
+interface Mover extends InPlaceOf {
   /** The opponent's name (`GameOpponent.name`). */
   readonly name: string;
-  /** Whom it was a guess at (`Reply`). */
-  readonly guessed?: string;
 }
 
 export interface GameState {
@@ -116,7 +122,10 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const moves = [...state.moves, uci];
       return {
         moves,
-        playedBy: [...state.playedBy, { name: action.name, guessed: action.guessed }],
+        playedBy: [
+          ...state.playedBy,
+          { name: action.name, guessed: action.guessed, unguessed: action.unguessed },
+        ],
         // Follow the reply only if the player was looking at the latest move.
         ply: state.ply === state.moves.length ? moves.length : state.ply,
       };

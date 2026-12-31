@@ -90,27 +90,28 @@ describe('useGame', () => {
     expect(game()).toMatchObject({ thinking: true, replying: false });
   });
 
-  it("says whether the opponent's last move shown was a guess", async () => {
+  it("says whether the opponent's last move shown was a guess, or the engine's for want of one", async () => {
     const ned = scripted('Ned');
     await render({ opponent: ned.opponent, side: 'white', active: true });
     await act(async () => game().play('e2e4'));
-    expect(game().guessedBy).toBeUndefined();
+    expect(game().lastInPlaceOf?.guessed).toBeUndefined();
     ned.asked[0].answer({ uci: 'e7e5', guessed: 'ned' });
     await think();
-    expect(game()).toMatchObject({ guessedBy: 'ned', lastMover: 'Ned' });
+    expect(game()).toMatchObject({ lastInPlaceOf: { guessed: 'ned' }, lastMover: 'Ned' });
     await act(async () => game().play('g1f3'));
-    expect(game().guessedBy).toBe('ned');
-    ned.asked[1].answer('b8c6');
+    expect(game().lastInPlaceOf?.guessed).toBe('ned');
+    ned.asked[1].answer({ uci: 'b8c6', unguessed: 'ned' });
     await think();
-    expect(game().guessedBy).toBeUndefined();
+    expect(game().lastInPlaceOf?.guessed).toBeUndefined();
+    expect(game().lastInPlaceOf?.unguessed).toBe('ned');
     await act(async () => game().goto(2));
-    expect(game().guessedBy).toBe('ned');
+    expect(game().lastInPlaceOf?.guessed).toBe('ned');
     await act(async () => game().goto(1));
-    expect(game().guessedBy).toBeUndefined();
+    expect(game().lastInPlaceOf?.guessed).toBeUndefined();
     // The same move, played by hand.
     await render({ side: 'white', active: true });
     await act(async () => game().play('e7e5'));
-    expect(game().guessedBy).toBeUndefined();
+    expect(game().lastInPlaceOf?.guessed).toBeUndefined();
   });
 
   it('asks nobody when there is no opponent, and lets the player move both sides', async () => {

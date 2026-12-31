@@ -4,7 +4,7 @@
  * the guides' moves alike. Example: after 1.e4 c6 in the Caro-Kann the list
  * is "White's likely replies", and 2.Nc3's row leads to "Two Knights". Against
  * a person with games from there, or whose replies are guessed, it is theirs:
- * "ned_example's likely replies".
+ * "ned_example's likely replies". Past where they are guessed, it is the Maia's that plays on.
  */
 import { type Color, colorName, opposite } from '@/game/replay';
 

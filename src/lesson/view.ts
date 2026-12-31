@@ -15,6 +15,7 @@ import type { SquareName } from 'chessops/types';
 import type { Drag } from '@/board/pointer';
 import { dropMove, keyTurn, sanAt, shownMove } from '@/game/replay';
 import { bandRatings } from '@/lichess/explorer';
+import type { MaiaRating } from '@/maia/ratings';
 import type { Opponent } from '@/opponent/opponent';
 import type { LiveShares } from '@/opportunity/walk';
 import type { GuessedMoves } from '@/profile/habits';
@@ -35,6 +36,7 @@ import {
   candidatesAgainst,
   explorerBand,
   guideMove,
+  likelyMoves,
   lineKeys,
   lineVariation,
   type TheirReplies,
@@ -118,8 +120,11 @@ export interface LessonViewInput {
   readonly opponent: Opponent;
 }
 
-/** What a person plays in a position, as its rows compare it with players at their level: counted in their games, or guessed. */
-export type TheirMoves = TheirGames | TheirGuesses;
+/**
+ * What the person played against plays in a position, as its rows compare it with players at their
+ * level: counted in their games, or guessed; or what the Maia that plays on for them does.
+ */
+export type TheirMoves = TheirGames | TheirGuesses | MaiaPlaysOn;
 
 /** Whose moves are compared, and with whom. */
 interface Compared extends NamedPerson {
@@ -136,6 +141,14 @@ export interface TheirGames extends Compared {
 
 /** How likely a person is to play each move where none of their games is (`Guess`); `guesses` is empty while they are worked out. */
 export interface TheirGuesses extends Compared, GuessedMoves {}
+
+/** The Maia that plays for a person past where their moves are guessed: its moves, not theirs. */
+export interface MaiaPlaysOn {
+  /** What a list calls it: "Maia 1900". */
+  readonly name: string;
+  /** How likely it finds each move. */
+  readonly estimates: LiveShares;
+}
 
 export interface LessonView {
   /** The guides the game goes through. */
@@ -157,7 +170,7 @@ export interface LessonView {
   readonly variation: readonly VariationOf[];
   /** The guides' moves, rare ones last (`Candidate.rare`), after those `theirs` count; the list is `Guidance.candidates`. */
   readonly candidates: readonly Candidate[];
-  /** Whose games the candidates' shares count, or whose moves they guess, on the opponent's turn against a person. */
+  /** Whose games the candidates' shares count, or whose moves they guess or estimate, on the opponent's turn against a person. */
   readonly theirs?: TheirMoves;
   /** The idea card's notes: the move that led here, then the position (`cardPlaces`). */
   readonly notes: readonly ShownNote[];
@@ -231,14 +244,22 @@ const NO_GUIDES: readonly GuidePages[] = [];
  * how often players at their level play it (`level` or the guide's share:
  * `atLevel`), or where they have no game, with the moves they are likely to
  * play first (`guessed`), or while those are worked out, the guide's in its
- * own order; `view` itself on the learner's turn, or where nothing is guessed
- * either.
+ * own order. Where Maia plays on for them (`estimated`), its likely moves are listed, unless the
+ * guide has moves there. `view` itself on the learner's turn, or where none of these tells.
  */
 export function againstPerson(
   view: LessonView,
   opponent: Opponent,
   { name, speed, games }: PersonGames,
-  { level, guessed }: { readonly level?: LiveShares; readonly guessed?: GuessedMoves } = {},
+  {
+    level,
+    guessed,
+    estimated,
+  }: {
+    readonly level?: LiveShares;
+    readonly guessed?: GuessedMoves;
+    readonly estimated?: { readonly rating: MaiaRating; readonly shares: LiveShares['shares'] };
+  } = {},
 ): LessonView {
   if (view.learnerToMove) return view;
   const against = (replies: TheirReplies, theirs: TheirMoves): LessonView => ({
@@ -250,6 +271,15 @@ export function againstPerson(
   if (played.length) {
     const rated = bandRatings(explorerBand(opponent));
     return against({ played, level }, { name, speed, games: gamesIn(played), rated, level });
+  }
+  if (estimated && !view.candidates.length) {
+    const { rating, shares } = estimated;
+    const estimates: LiveShares = { shares, source: { from: 'maia', rating } };
+    return {
+      ...view,
+      candidates: likelyMoves(view.key, estimates),
+      theirs: { name: `Maia ${rating}`, estimates },
+    };
   }
   if (!guessed) return view;
   const theirs = { ...guessed, name, speed, rated: `about ${guessed.rating}` };

@@ -14,7 +14,13 @@ import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import type { MaiaRating } from '@/maia/ratings';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
 import { estimateSource, type LiveShares, type ReplySource } from '@/opportunity/walk';
-import { type Guess, type GuessedMoves, likely, likelyAtLevel } from '@/profile/habits';
+import {
+  type Guess,
+  type GuessedMoves,
+  likely,
+  likelyAtLevel,
+  sharesInOrder,
+} from '@/profile/habits';
 import { gamesIn, type PlayedMove } from '@/profile/moves';
 import { listed } from '@/words';
 
@@ -425,6 +431,12 @@ const guessedRow = (row: Candidate, { share, level }: Guess, rating: MaiaRating)
   guessed: true as const,
   atLevel: { share: level, sharedBy: { from: 'maia', rating } } satisfies LevelShare,
 });
+
+/** The moves likely at `key` by `live`'s shares, where no guide has any, the likeliest first. */
+export function likelyMoves(key: PositionKey, live: LiveShares): Candidate[] {
+  const ucis = likely(sharesInOrder(live.shares)).map(({ uci }) => uci);
+  return moveCandidates(key, ucis).map((row) => ({ ...row, ...liveShare(row.move.uci, live) }));
+}
 
 /** Whether `share` counts the lesson's games, not another source's or an estimate's. */
 export const isLessonCount = (share: Pick<Candidate, 'sharedBy'> | undefined) =>

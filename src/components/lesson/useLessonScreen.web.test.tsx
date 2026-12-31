@@ -79,6 +79,12 @@ jest.mock('@/resources/guesses', () => ({
   ...jest.requireActual<object>('@/resources/guesses'),
   useGuesses: () => undefined,
 }));
+// Whether a network is trained on the person played against: not unless a test says.
+let mockTrained: { readonly games: number } | undefined;
+jest.mock('@/resources/training', () => ({
+  ...jest.requireActual<object>('@/resources/training'),
+  useTrained: () => mockTrained,
+}));
 // No lichess account unless a test answers: asking would load Maia's networks.
 const mockLichessShares = jest.fn<typeof useLichessShares>(() => undefined);
 jest.mock('@/lichess/useLichessShares', () => ({
@@ -321,6 +327,7 @@ afterEach(async () => {
   mockSignedIn = false;
   mockPerson = undefined;
   mockSettings.profile = undefined;
+  mockTrained = undefined;
   mockProgress = {};
   mockFetch.mockImplementation(async () => {});
   mockLichessShares.mockReset();
@@ -1036,6 +1043,26 @@ describe('useLessonScreen', () => {
       expect(practiced().map(({ san }) => san)).toEqual(['Nf3', 'Nxf7']);
     });
 
+    it("ends the opponent's name in their own rating only while the trained person plays", async () => {
+      playAgainst(profileOf(game('white', 'd4', 'd5')));
+      mockTrained = { games: 60 };
+      await open({
+        ...SEED,
+        lines: [
+          { ...SEED.lines[0], share: 0.6 },
+          { uci: uci(...SAN.slice(0, 6), 'Nf3'), share: 0.4, best: true },
+        ],
+        measured: true,
+      });
+      const bar = () => [shown().strengthRated, shown().board.rival.detail];
+      expect(bar()).toEqual([true, expect.stringMatching(/ · rated$/)]);
+      // The guide's moves play in Practice inside it, then the level does.
+      await act(async () => shown().settings.onMode('practice'));
+      expect(bar()).toEqual([undefined, "The guide's moves, then plays like a"]);
+      await act(async () => shown().settings.onMode('explore'));
+      expect(bar()).toEqual([true, expect.stringMatching(/ · rated$/)]);
+    });
+
     it('practices inside a found one opened before a lesson is picked, once measured', async () => {
       const start = NXF7.slice(0, 5);
       const run = { line: start, setups: [MEASURED], running: false };
@@ -1723,7 +1750,11 @@ describe('useLessonScreen', () => {
       from: 'https://lichess.org/q7ZvsdUF',
       result: '1-0',
     } as const;
+    // Whoever is played against is none of them, and their rating isn't shown as one's.
+    playAgainst(profileOf(game('white', 'd4', 'd5')));
+    mockTrained = { games: 60 };
     await mount(<Screen picked={CARO_KANN} start={played.moves.slice()} played={played} />);
+    expect(shown().strengthRated).toBe(false);
     const { board, review, share, link } = shown();
     expect([board.rival.name, board.player?.name]).toEqual(['Lance5500', 'TryingHard87']);
     expect(board.rival.detail).toBe('White');

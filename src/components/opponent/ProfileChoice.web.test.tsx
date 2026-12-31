@@ -110,19 +110,23 @@ afterEach(async () => {
 /** Opens the app, with what is saved. */
 async function open() {
   root = createRoot(host);
-  await act(async () =>
+  await draw();
+}
+
+/** Draws the app, the strength after words for the person's own rating or not (`rated`). */
+const draw = (rated = true) =>
+  act(async () =>
     root!.render(
       <DataProvider managers={managers}>
         <SilkProvider theme={themes.dark}>
           <SettingsProvider>
-            <OpponentPicker />
+            <OpponentPicker rated={rated} />
             <ProfileLoader />
           </SettingsProvider>
         </SilkProvider>
       </DataProvider>,
     ),
   );
-}
 
 const popover = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Opponent"]');
 /** The menu of whoever is chosen. */
@@ -346,6 +350,10 @@ describe('ProfileChoice', () => {
     await pass(100);
     expect(trigger().textContent).toBe('1437');
     expect(trigger().getAttribute('aria-label')).toBe('Rated 1437, opponent strength');
+    // Where the network doesn't guess, the level it started from plays.
+    await draw(false);
+    expect(trigger().getAttribute('aria-label')).toBe('Plays like a 1400, opponent strength');
+    await draw();
     await act(async () => trigger().click());
     expect(slider()).toBeNull();
     expect(popover()!.textContent).toContain('Rated 1437Trained on 60 games');

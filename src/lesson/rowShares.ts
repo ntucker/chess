@@ -8,7 +8,7 @@
 import { chanceText, shareText } from '@/analysis/quality';
 import { sourceShares } from '@/opportunity/saved';
 import type { LiveShares } from '@/opportunity/walk';
-import { type Guess, isTheirOwn, type SimilarPlay } from '@/profile/habits';
+import { GUESSED_PLIES, type Guess, isTheirOwn, type SimilarPlay } from '@/profile/habits';
 import { gameNoun } from '@/profile/person';
 import { plural } from '@/words';
 
@@ -17,7 +17,7 @@ import type { ListProps } from './guideList';
 import type { SharedReply } from './opportunityGuide';
 import { type Candidate, isLessonCount, type LevelShare, liveShare, ownShare } from './select';
 import { type CountedShare, gameCountText, theirGamesText } from './share';
-import type { TheirGames, TheirGuesses } from './view';
+import type { MaiaPlaysOn, TheirGames, TheirGuesses } from './view';
 
 /** What a guess of a person's habit rests on: positions like the one on the board, or a network trained on their games. */
 export interface GuessBasis {
@@ -35,7 +35,7 @@ interface SharedRow extends CountedShare {
   readonly shareTip: string | undefined;
   /** Beside a person's games, or a guess of their move, how often players at their level play it, from 0 to 1. */
   readonly level?: number;
-  /** `share` is a guess of how likely the person is to play it. */
+  /** `share` is a guess of how likely the person, or the Maia that plays on for them, is to play it. */
   readonly guessed?: true;
   /** Where the guess is much likelier than for their level, what tells so. */
   readonly guessedFrom?: GuessBasis;
@@ -49,7 +49,8 @@ interface SharedRow extends CountedShare {
  * (`sharedBy`). Where the person played against has games from the position
  * (`theirs`), every row says in how many of them they played its move, a lone
  * row's too, and how often players at their level do; where they have none and
- * their moves are guessed, how likely each is.
+ * their moves are guessed, how likely each is. Where Maia plays on for them, every row shows how
+ * likely it finds the move.
  */
 export function rowShares({
   live,
@@ -65,6 +66,7 @@ export function rowShares({
   readonly headingTip: string | undefined;
 } {
   const rows = shownRows(list);
+  if (theirs && 'estimates' in theirs) return estimatedShares(rows, theirs);
   if (theirs) {
     return 'guesses' in theirs ? guessedShares(rows, theirs) : theirShares(rows, theirs);
   }
@@ -179,6 +181,21 @@ function guessedShares(
   };
 }
 
+/** Each of `rows` with how likely the Maia that plays on finds its move. */
+function estimatedShares(rows: readonly Candidate[], { name, estimates }: MaiaPlaysOn) {
+  const headingTip = `${name} plays on here: moves are guessed only up to move ${GUESSED_PLIES / 2}. ${sourceShares(estimates.source)}`;
+  return {
+    rows: rows.map((candidate, n) => ({
+      candidate,
+      // None until Maia has answered, where `liveShare` would say 0.
+      share: estimates.shares[candidate.move.uci],
+      guessed: true as const,
+      shareTip: n === 0 ? headingTip : undefined,
+    })),
+    headingTip,
+  };
+}
+
 const basisOf = (name: string, { similar }: Guess, rated: string): GuessBasis =>
   similar
     ? { from: 'similar', tip: habitText(name, similar, rated) }
@@ -221,7 +238,7 @@ function comparedText(played: string, atLevel: LevelShare | undefined, rated: st
  * guide's lone, uncounted move beside Stockfish's best. A list of estimates
  * asks too, so its shares don't switch between them and lichess's counts as
  * Stockfish's rows come and go. How many of `rows` are the guide's doesn't
- * change the answer. Not where a person's games are counted instead (`theirs`).
+ * change the answer. Not against a person, whose moves have shares of their own (`theirs`).
  */
 export const asksShares = (
   rows: readonly Candidate[],

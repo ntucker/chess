@@ -71,8 +71,12 @@ export const profileOpponent = (
       next: keyPast(key, uci),
     }));
     const uci = (pick ?? freshReply)(replies, keys, line)?.uci;
-    if (!uci) return beyond.reply(line);
-    return guessed ? { uci, guessed: profileKey(profile) } : uci;
+    const person = profileKey(profile);
+    if (!uci) {
+      const reply = await beyond.reply(line);
+      return { uci: typeof reply === 'string' ? reply : reply.uci, unguessed: person };
+    }
+    return guessed ? { uci, guessed: person } : uci;
   },
 });
 

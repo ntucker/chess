@@ -57,7 +57,8 @@ export default function PlayScreen() {
   const rivalColor = opposite(playerColor);
   const shownLine = useShownLine(store);
   const person =
-    profile && describePerson(profile, rivalColor, shownLine, opponent, game.guessedBy, trained);
+    profile &&
+    describePerson(profile, rivalColor, shownLine, opponent, game.lastInPlaceOf, trained);
   const { name, lead } = person ?? describeOpponent(opponent);
   // Not `game`, which changes every move, so `newGame` and the header's restart don't either.
   const restart = game.newGame;
@@ -81,7 +82,7 @@ export default function PlayScreen() {
             detail: `${colorName(rivalColor)} · ${lead.toLowerCase()}`,
             // Beside a name, a phone has no room for the words of a guess.
             narrowDetail: person?.marker || undefined,
-            detailControl: <OpponentPicker />,
+            detailControl: <OpponentPicker rated={person?.rated} />,
             download: opponentDownload,
           }}
           board={{

@@ -8,6 +8,7 @@ import type { Guess } from '@/profile/habits';
 import { keyAfter } from './lesson.fixture';
 import type { SharedReply, TrapStep } from './opportunityGuide';
 import { asksShares, rowShares } from './rowShares';
+import type { MaiaPlaysOn } from './view';
 import { type Candidate, type LevelShare, moveCandidates } from './select';
 
 const [nf6, d5, e5] = moveCandidates(keyAfter('e4', 'c6', 'Qh5'), ['g8f6', 'd7d5', 'e7e5']);
@@ -371,6 +372,37 @@ describe('a person’s games', () => {
         tip: 'From their games Maia learned that Ned plays this more often than players rated about 1800',
       });
     });
+  });
+
+  it('has the share of every row by the Maia that plays on, and asks for no other', () => {
+    const playsOn = {
+      name: 'Maia 1900',
+      estimates: {
+        shares: { [nf6.move.uci]: 0.6, [d5.move.uci]: 0.02 },
+        source: { from: 'maia', rating: 1900 },
+      },
+    } as const;
+    const sharesBy = (theirs: MaiaPlaysOn) =>
+      rowShares({
+        candidates: [nf6],
+        engineBest: d5,
+        stepRows: [],
+        rare: [],
+        rareShown: false,
+        steps: undefined,
+        shareTip: 'guide',
+        theirs,
+      });
+    const { rows, headingTip } = sharesBy(playsOn);
+    expect(rows.map(({ share, guessed }) => [share, guessed])).toEqual([
+      [0.6, true],
+      [0.02, true],
+    ]);
+    // Until Maia has answered, a row has none, not 0%.
+    const waiting = { ...playsOn, estimates: { ...playsOn.estimates, shares: {} } };
+    expect(sharesBy(waiting).rows.map(({ share }) => share)).toEqual([undefined, undefined]);
+    expect(headingTip).toMatch(/^Maia 1900 plays on here: .* up to move 16\. Estimates: /);
+    expect(asksShares([nf6, d5], { theirs: playsOn })).toBe(false);
   });
 
   it('asks lichess for nothing', () => {

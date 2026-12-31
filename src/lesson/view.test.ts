@@ -227,6 +227,29 @@ describe('lessonView', () => {
       expect(againstPerson(view(ADVANCE), 1500, NED, { guessed })).toEqual(view(ADVANCE));
     });
 
+    it("lists the likely moves of the Maia that plays on, but not in a guide's place", () => {
+      const past = [...ADVANCE, 'a6'];
+      const shares = {
+        [uci(...past, 'f4')]: 0.04,
+        [uci(...past, 'Nf3')]: 0.3,
+        [uci(...past, 'h4')]: 0.5,
+      };
+      const estimated = { rating: 1900, shares } as const;
+      const seen = againstPerson(view(past), 1900, NED, { estimated });
+      expect(seen.candidates.map(({ san, share }) => [san, share])).toEqual([
+        ['h4', 0.5],
+        ['Nf3', 0.3],
+      ]);
+      expect(seen.theirs).toMatchObject({ name: 'Maia 1900', estimates: { shares } });
+      // Until Maia has answered, the list waits, as for guesses.
+      const waiting = againstPerson(view(past), 1900, NED, {
+        estimated: { rating: 1900, shares: {} },
+      });
+      expect(waiting).toMatchObject({ candidates: [], theirs: { name: 'Maia 1900' } });
+      const unplayed = profileOf(game('white', 'd4', 'd5', 'c4'));
+      expect(againstPerson(view(MAIN), 1900, unplayed, { estimated })).toEqual(view(MAIN));
+    });
+
     it("keeps the guide's rows until the guesses are in", () => {
       const past = profileOf(game('white', 'd4', 'd5', 'c4'));
       const waiting = { guessed: { rating: 1500, guesses: [] } } as const;

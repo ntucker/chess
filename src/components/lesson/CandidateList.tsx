@@ -193,10 +193,12 @@ export function CandidateList({
     shareTip,
     theirs,
   });
-  const compared = theirs !== undefined;
+  // The Maia that plays on for a person is compared with nobody.
+  const beside = theirs && !('estimates' in theirs) ? theirs : undefined;
+  const compared = beside !== undefined;
   // Every row keeps room for a share once one has one, so the columns line up.
   const shareSlot = compared || rows.some(({ share }) => share !== undefined);
-  const guesses = compared && 'guesses' in theirs;
+  const guesses = compared && 'guesses' in beside;
   const compact = density === 'compact';
   // Counts are as wide as the longest there could be, so the bars line up too. Larger text gets
   // them no more room than that, as the moves need it: they shrink to it (`COUNT_TO_LINE`).
@@ -320,7 +322,7 @@ export function CandidateList({
         ) : (
           <Eyebrow>{title}</Eyebrow>
         )}
-        {theirs ? <ShareKey theirs={theirs} /> : null}
+        {beside ? <ShareKey theirs={beside} /> : null}
         <MarkLegend marks={shownMarks} />
       </View>
       <Surface elevation="sunken" border="subtle" radius="md" style={styles.list}>
@@ -811,7 +813,11 @@ function describeRow(facts: RowFacts) {
           shows: playedText(facts, compared),
           tip: shareTip,
           // The tooltip says it all where the list compares.
-          spoken: compared ? shareTip : `played in ${spokenGames(facts)}`,
+          spoken: compared
+            ? shareTip
+            : facts.guessed
+              ? `likely ${chanceText(share)} of the time`
+              : `played in ${spokenGames(facts)}`,
         };
   const parts: readonly RowPart[] = [
     ...beside,

@@ -178,7 +178,7 @@ describe('useLesson at a cue', () => {
     await play('a6');
     await replyTime();
     expect(lesson().game.moves.at(-1)).toBe('h2h3');
-    expect(lesson().game.guessedBy).toBe(profileKey(ned));
+    expect(lesson().game.lastInPlaceOf?.guessed).toBe(profileKey(ned));
     expect(mockLearnedFrom).toBe(ned);
   });
 

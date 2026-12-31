@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { type DimensionValue, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import type { TheirMoves } from '@/lesson/view';
+import type { TheirGames, TheirGuesses } from '@/lesson/view';
 import { gameNoun } from '@/profile/person';
 import { useFontScale } from '@/theme/Narrow';
 import { plural } from '@/words';
@@ -89,7 +89,7 @@ function Fill({
  * which the rows leave to it, or that they are guessed. And to the ticks of
  * players rated like them.
  */
-export function ShareKey({ theirs }: { readonly theirs: TheirMoves }) {
+export function ShareKey({ theirs }: { readonly theirs: TheirGames | TheirGuesses }) {
   const guessed = 'guesses' in theirs;
   const { color } = useTheme().theme.semantic;
   const largeText = useFontScale() > 1;
