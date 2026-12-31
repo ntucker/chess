@@ -29,6 +29,7 @@ import {
 } from './lesson.fixture';
 import { guidePath, lessonIndex } from './openings';
 import { guideLesson } from './openings.fixture';
+import type { BoardIdea } from './mistakes';
 import { asksShares, rowShares } from './rowShares';
 import type { Candidate } from './select';
 import { mostPlayedFirst } from './share';
@@ -206,6 +207,24 @@ describe('guidance beside the other side', () => {
     const back = viewOf('d4', 'd5', 'Bf4').view;
     const previewed = preview(back, { at: 'row', uci: 'c7c5' });
     expect(previewed).toMatchObject({ kind: 'candidate', notes: [{ note: OPENED }] });
+  });
+
+  it("draws their note on a previewed move where the learner's own draw nothing", () => {
+    const { view: back, lesson } = viewOf('d4', 'd5', 'Bf4');
+    const previewed = preview(back, { at: 'row', uci: 'c7c5' });
+    if (previewed?.kind !== 'candidate') throw new Error('c7c5 is a candidate');
+    const [theirs] = previewed.notes;
+    const theirPlan: BoardIdea = { type: 'plan', side: 'black', routes: [] };
+    const drawnWith = (own: BoardIdea) => {
+      const notes = [
+        { ...theirs, lesson, note: { text: 'Yours.', ideas: [own] } },
+        { ...theirs, note: { text: 'Theirs.', ideas: [theirPlan] } },
+      ];
+      return shown({ view: back, preview: { ...previewed, notes } }).drawn.map(({ idea }) => idea);
+    };
+    expect(drawnWith({ type: 'evaluation', value: 'equal' })).toContain(theirPlan);
+    const yourPlan: BoardIdea = { type: 'plan', side: 'white', routes: [] };
+    expect(drawnWith(yourPlan)).toEqual([yourPlan]);
   });
 
   it('previews the move that enters their guide with its note, where they say nothing yet', () => {

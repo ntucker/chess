@@ -104,7 +104,7 @@ function positionsRead({ positions, side }: Lesson, reader: Reader): ReadonlySet
 }
 
 /**
- * `lesson`'s position `key` without what only its own learner's list and opportunities read, its
+ * `lesson`'s position `key` without the counts and gains only its own learner's list reads, its
  * moves most played first, which nothing in the part tells any more.
  */
 function readEntry(lesson: Lesson, key: PositionKey): LessonPosition {

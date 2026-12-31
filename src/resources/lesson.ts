@@ -269,16 +269,16 @@ export function useFacingGuides(
   shown: boolean,
 ): FacingGuides | undefined {
   const index = use(LessonIndexContext);
-  const path = guidePath(index, opposite(own.side), line);
+  const path = shown ? guidePath(index, opposite(own.side), line) : undefined;
   // `GameGuides` holds the index's ids as text.
-  const ids = shown ? facingIds(path, own as GuidePath<LessonId>) : [];
+  const ids = path ? facingIds(path, own as GuidePath<LessonId>) : [];
   const { data } = useDLE(getFacing, ids.length ? ids : null);
   // Those loaded last stay while a move to one more guide loads it (react.dev, "storing information
   // from previous renders").
   const [loaded, setLoaded] = useState(data);
   if (data && data !== loaded) setLoaded(data);
   const parts = ids.length ? (data ?? loaded) : undefined;
-  return useMemo(() => parts && { index, path, parts }, [index, path, parts]);
+  return useMemo(() => path && parts && { index, path, parts }, [index, path, parts]);
 }
 
 /** `guides` with the lessons `ids` too, once they have loaded. Nothing waits for them. */

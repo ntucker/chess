@@ -31,7 +31,7 @@ export interface FacingMove {
   readonly title: string;
   /**
    * - `recommends`: its own learner's move, which it teaches them.
-   * - `finds`: its own learner's move too, but the opportunity finder's, not the guide's (`LessonMove.found`).
+   * - `finds`: its own learner's move too, but the opportunity finder's, not the guide's (`bookLabel`).
    * - `punishes`: a mistake of the reader's, which it teaches how to answer.
    * - `warns`: a mistake of its own learner's.
    * - `covers`: another move it goes on after.
@@ -120,9 +120,9 @@ const COVERED_ROWS = 3;
 /**
  * The rows of `view`'s other side's moves that `taken` lacks, under a heading of their own
  * (`Candidate.under`) that says whose guide they are from. As moves alone: a guide's labels are its
- * own learner's, so none may read as the reader's book move. Of those the guides only cover, the
- * `COVERED_ROWS` most played, since a study can have twenty at one position and says nothing here
- * of any.
+ * own learner's, so none may read as the reader's book move. Of those the guides only cover, just
+ * the first `COVERED_ROWS`, each guide's most played before any guide's next, since a study can
+ * have twenty at one position and says nothing here of any.
  */
 export function facingRows(
   view: Pick<LessonView, 'key' | 'facing'> | undefined,
@@ -132,7 +132,7 @@ export function facingRows(
   const { moves, guides } = view.facing;
   const { side } = guides.path;
   const unlisted = unlistedCandidates(view.key, moves.keys(), taken);
-  // `moves` has them last, the most played first.
+  // `moves` has them last, in the order `facingMoves` gives.
   const covered = unlisted.filter(({ move }) =>
     moves.get(move.uci)!.every(({ says }) => says === 'covers'),
   );

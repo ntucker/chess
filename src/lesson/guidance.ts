@@ -1000,8 +1000,11 @@ function boardShown({
   if (pointed) {
     return { candidates: [], drawn: ideas.filter(({ idea }) => pointed.ideas?.includes(idea)) };
   }
-  // Two sides' plans at once would read as one.
-  if (slidCandidate(preview)) return { candidates: [], drawn: ownIdeas.length ? ownIdeas : ideas };
+  if (slidCandidate(preview)) {
+    // Two sides' plans at once would read as one.
+    const ownDraws = ownIdeas.some(({ idea }) => drawsOnBoard(idea));
+    return { candidates: [], drawn: ownDraws ? ownIdeas : ideas };
+  }
   if (lifted) return { candidates: liftable.filter(({ from }) => from === lifted), drawn: [] };
   if (!candidates.length) return { candidates, drawn: ownIdeas };
   if (showMoves)
