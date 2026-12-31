@@ -46,13 +46,17 @@ describe('addressMoves', () => {
     expect(addressMoves('e2e4 e2e5 e7e5')).toEqual(['e2e4']);
   });
 
-  it("writes castling as the game does, the king's two-square move, however the link does", () => {
-    const line = (white: string, black: string) =>
-      `e2e4 e7e5 g1f3 g8f6 f1c4 f8c5 ${white} ${black} d2d3`;
-    const recorded = line('e1g1', 'e8g8').split(' ');
-    expect(addressMoves(line('e1h1', 'e8h8'))).toEqual(recorded);
-    expect(addressMoves(line('e1g1', 'e8g8'))).toEqual(recorded);
-    expect(addressPlayed({ moves: line('e1h1', 'e8h8'), held: '1' })?.moves).toEqual(recorded);
+  // Each line ends with the castled rooks moving, legal only if castling moved them too.
+  it.each([
+    ['kingside', 'e2e4 e7e5 g1f3 g8f6 f1c4 f8c5', 'e1h1 e8h8', 'e1g1 e8g8', 'f1e1 f8e8'],
+    ['queenside', 'd2d4 d7d5 b1c3 b8c6 c1f4 c8f5 d1d2 d8d7', 'e1a1 e8a8', 'e1c1 e8c8', 'd1e1 d8e8'],
+  ])("writes %s castling as the king's two-square move, however the link does", (...line) => {
+    const [, before, ontoRook, twoSquares, after] = line;
+    const recorded = `${before} ${twoSquares} ${after}`;
+    const linked = `${before} ${ontoRook} ${after}`;
+    expect(addressMoves(linked)).toEqual(recorded.split(' '));
+    expect(addressMoves(recorded)).toEqual(recorded.split(' '));
+    expect(addressPlayed({ moves: linked, held: '1' })?.moves).toEqual(recorded.split(' '));
   });
 });
 

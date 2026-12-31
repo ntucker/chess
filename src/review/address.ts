@@ -205,7 +205,7 @@ export function addressPly(ply?: string): number | undefined {
  * a link may be written elsewhere, up to the first that isn't legal:
  * `?moves=e2e4 e2e5 e7e5` reads as 1.e4.
  */
-export const addressMoves = (moves = ''): Uci[] => recordedLine(moves.split(' '));
+export const addressMoves = (moves = ''): Uci[] => (moves ? recordedLine(moves.split(' ')) : []);
 
 /**
  * "Play on from here": the game's page, starting a game that has played
