@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
+import { storageKey } from '@/context/storage';
 import { type PlayedPerson, playedPerson } from '@/profile/person';
 import type { ProfileGame, ProfileId } from '@/profile/profile';
 import { profileOf } from '@/profile/profile.fixture';
@@ -55,7 +56,8 @@ async function read() {
       </DataProvider>,
     ),
   );
-  await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  // The device's answer is only promises, which have all settled by the next task.
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
   return answer;
 }
 
@@ -68,7 +70,7 @@ function train() {
     games: 60,
     accounts: [{ ...NED, since: 1, until: 2 }],
   };
-  localStorage.setItem('training/trained-1', trainedText(trained));
+  localStorage.setItem(storageKey('training/trained-1'), trainedText(trained));
   mockFiles = Promise.resolve(['trained-1']);
 }
 
@@ -89,7 +91,7 @@ describe('useOpponent', () => {
 
   it('is the Maia their network started from', async () => {
     train();
-    expect(await read()).toEqual([1600, 1600, expect.anything()]);
+    expect(await read()).toEqual([1600, 1600, 1600]);
   });
 });
 
