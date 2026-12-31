@@ -22,6 +22,8 @@ import { gamesIn, playedAt } from '@/profile/moves';
 import type { NamedPerson, PersonGames } from '@/profile/person';
 
 import { type LinePlace, linePlace } from './cleanRun';
+import { facingAfter, facingAt, type FacingGuides, type FacingMove, facingMoves } from './facing';
+import type { FacingPart } from './facingPart';
 import { type GuidedLine, lineCue, type ReachedCue } from './cue';
 import { type GameGuides, guideAlone, guidesAfter, guidesAlong, type GuideSource } from './guides';
 import type { GuidePages, Idea, Lesson, PositionKey, Uci } from './lesson';
@@ -179,7 +181,49 @@ export interface LessonView {
   readonly cueNotes: readonly ShownNote[];
   /** The key of each position of the line: index `n` is the position after `n` moves. */
   readonly keys: readonly PositionKey[];
+  /** What the other side's guides say of the position (`withFacing`), told apart from all the above. */
+  readonly facing?: Facing;
 }
+
+/** What the other side's guides say of a position. */
+export interface Facing {
+  readonly guides: FacingGuides;
+  /** What they say of each move they have, the view's candidates or not. */
+  readonly moves: ReadonlyMap<Uci, readonly FacingMove[]>;
+  /** Their notes for the idea card, after `LessonView.notes`: none in the same words as one of those. */
+  readonly notes: readonly ShownNote[];
+}
+
+/**
+ * `view` with what the other side's guides say there (`facing`); `view` itself while the
+ * learner picks an opening. Where they say nothing it is empty, since a move previewed from there
+ * can still enter one. It changes nothing else of the view.
+ */
+export function withFacing(view: LessonView, guides: FacingGuides | undefined): LessonView {
+  const { key, ply, line, keys } = view;
+  if (!guides || view.through.path.steps[ply].picking) return view;
+  const here = facingAt(guides, ply);
+  const before = facingAt(guides, ply - 1);
+  const notes =
+    ply === 0 ? [] : facingNotes(before, here, line.slice(0, ply), keys[ply - 1], key, view.notes);
+  return { ...view, facing: { guides, moves: facingMoves(here, key), notes } };
+}
+
+/** The other side's notes for the idea card at `after` (`cardPlaces`), but for those in the words of one of `own`. */
+function facingNotes(
+  movers: readonly FacingPart[],
+  parts: readonly FacingPart[],
+  line: readonly Uci[],
+  before: PositionKey,
+  after: PositionKey,
+  own: readonly ShownNote[],
+): ShownNote[] {
+  return cardPlaces([...new Set([...movers, ...parts])], parts, line, before, after)
+    .filter(({ note }) => !own.some((shown) => shown.note.text === note.text))
+    .map((place) => shownNote(place, NO_GUIDES));
+}
+/** Practice, which holds what gives a move away, never shows these notes. */
+const NO_GUIDES: readonly GuidePages[] = [];
 
 /**
  * `view`, the guide's, with the moves `profile` played on the board first
@@ -405,8 +449,8 @@ export const previewedOpportunity = (
 
 /**
  * What `pointer` previews in `view`: an opportunity row what it carries, or a
- * candidate among the guide's and the rows of Stockfish's top moves listed
- * beside them (`engine`, see `engineCandidates`). A row previews its move,
+ * candidate among the guide's and the rows `added` beside them: Stockfish's top
+ * moves, those that serve an opportunity and the other side's guides'. A row previews its move,
  * sliding, rare or not. A piece dragged over a square previews its candidate
  * landing there, rare ones too, without sliding, since the piece itself is
  * there. Example: after 1.e4, dragging the c7 pawn over c6 previews 1...c6;
@@ -415,10 +459,10 @@ export const previewedOpportunity = (
 export function preview(
   view: LessonView,
   pointer: Pointer,
-  engine: readonly Candidate[] = [],
+  added: readonly Candidate[] = [],
 ): Preview | undefined {
   if (pointer.at === 'opportunity') return pointer.preview;
-  const found = pointed(view.key, [...view.candidates, ...engine], pointer);
+  const found = pointed(view.key, [...view.candidates, ...added], pointer);
   if (!found) return undefined;
   const { move, next } = found.candidate;
   return { kind: 'candidate', ...found, notes: previewNotes(view, move.uci, next) };
@@ -439,16 +483,20 @@ function pointed(
   return candidate && { candidate, slide: false };
 }
 
-/** The idea card once `uci` is played from the board's position to `after`. */
+/** The idea card once `uci` is played from the board's position to `after`, the other side's notes after the guides'. */
 function previewNotes(
-  { through, guides, key, line, ply }: LessonView,
+  { through, guides, key, line, ply, facing }: LessonView,
   uci: Uci,
   after: PositionKey,
 ): ShownNote[] {
   const next = guidesAfter(through, ply, after);
-  return cardPlaces(guides, next, [...line.slice(0, ply), uci], key, after).map((place) =>
-    shownNote(place, next),
-  );
+  const played = [...line.slice(0, ply), uci];
+  const notes = cardPlaces(guides, next, played, key, after).map((place) => shownNote(place, next));
+  if (!facing) return notes;
+  const { guides: others } = facing;
+  const movers = facingAt(others, ply);
+  const parts = facingAfter(others, ply, after);
+  return [...notes, ...facingNotes(movers, parts, played, key, after, notes)];
 }
 
 /**

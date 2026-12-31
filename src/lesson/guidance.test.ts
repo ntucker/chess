@@ -1487,6 +1487,29 @@ describe('verdictSearch', () => {
     expect(next(false, new Map([[common, 'failed']]))).toEqual(where);
   });
 
+  it("searches where a row of the other side's guides leads only once it is pointed at", () => {
+    const list = judgedList(at());
+    const [theirs, ...candidates] = list.candidates;
+    const search = (states: Record<string, SearchState>, pointedMove?: string) =>
+      verdictSearch(
+        { ...list, candidates, facingRows: [theirs], pointedMove },
+        {
+          line: [],
+          searches: [],
+          rareShown: false,
+          ready: true,
+          stateOf: (_search, [uci]) => states[uci] ?? 'none',
+        },
+      )?.line[0];
+    const done = Object.fromEntries(candidates.map(({ move }) => [move.uci, 'final' as const]));
+    const { uci } = theirs.move;
+    expect(search({})).toBe(candidates[0].move.uci);
+    expect(search(done)).toBeUndefined();
+    expect(search(done, uci)).toBe(uci);
+    // Once started it runs on.
+    expect(search({ ...done, [uci]: 'started' })).toBe(uci);
+  });
+
   it('takes a search already started, then the row pointed at, even one that gave up', () => {
     const pointed = at({ at: 'row', uci: 'c6c5' });
     expect(searchLesson(pointed, false, true, none)).toBe('c6c5');

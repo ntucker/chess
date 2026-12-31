@@ -32,7 +32,7 @@ export interface BoardPointing {
  * (`peek.ts`): the preview of a candidate or an opportunity's row, the piece
  * picked up, the idea card's note, the idea playing back, and the handlers
  * that point, in the panel (`pointing`) and on the board (`boardPointing`).
- * `top` and `stepRows` are the rows the list shows besides the guide's. While
+ * `added` are the rows the list shows besides the guide's. While
  * `pending`, a lesson is loading and nothing previews. With `reducedMotion`
  * the board goes straight to a set-up pointed at rather than walk there.
  */
@@ -40,14 +40,12 @@ export function useLessonPreview(
   [{ peek }, dispatch]: ScreenStore,
   {
     view,
-    top,
-    stepRows,
+    added,
     pending,
     reducedMotion,
   }: {
     readonly view: LessonView;
-    readonly top: readonly Candidate[];
-    readonly stepRows: readonly Candidate[];
+    readonly added: readonly Candidate[];
     readonly pending: boolean;
     readonly reducedMotion: boolean;
   },
@@ -57,10 +55,7 @@ export function useLessonPreview(
   const playing = here?.kind === 'play' ? here : undefined;
   // A playback plays in its candidate's position, wherever the pointer goes.
   const pointer = playing ? playing.from : here?.candidate;
-  const previewOf = useCallback(
-    (at: Pointer) => preview(view, at, [...top, ...stepRows]),
-    [view, top, stepRows],
-  );
+  const previewOf = useCallback((at: Pointer) => preview(view, at, added), [view, added]);
   const pointed = useMemo(() => pointer && previewOf(pointer), [pointer, previewOf]);
   const pointedSetup = previewedSetup(pointed);
   // Under an idea playing back nothing walks: the board is the idea's.

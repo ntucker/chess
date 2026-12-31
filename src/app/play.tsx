@@ -17,10 +17,12 @@ import { usePlayAddress } from '@/components/usePlayAddress';
 import { type Color, colorName, opposite } from '@/game/replay';
 import { useGame, useShownLine } from '@/game/useGame';
 import { describeOpponent } from '@/opponent/opponent';
+import { useKnownOpponent, useOpponent } from '@/opponent/useOpponent';
 import { profileOpponent } from '@/profile/opponent';
 import { personGuesses } from '@/resources/guesses';
 import { gameOpponent, useWarmOpponent } from '@/resources/opponent';
 import { usePlayedPerson } from '@/resources/profiles';
+import { useTrained } from '@/resources/training';
 import { reviewHref } from '@/review/address';
 import { useSettings } from '@/settings/SettingsProvider';
 import { Icon } from '@/components/Icon';
@@ -32,14 +34,17 @@ import { Icon } from '@/components/Icon';
  */
 export default function PlayScreen() {
   const ctrl = useController();
-  const { opponent, profile: chosen, evaluationEngine } = useSettings();
+  const { profile: chosen, evaluationEngine } = useSettings();
+  const opponent = useOpponent();
+  const known = useKnownOpponent();
+  const trained = useTrained(chosen);
   const profile = usePlayedPerson(chosen);
   const opponentDownload = useOpponentDownload();
   const labelled = useLabelled();
   const { store, side: playerColor, setSide: setPlayerColor } = usePlayAddress();
   const back = useBackToReview();
-  useWarmOpponent(opponent);
-  const engine = gameOpponent(ctrl, opponent);
+  useWarmOpponent(known);
+  const engine = gameOpponent(ctrl, known);
   const game = useGame(
     store,
     profile ? profileOpponent(profile, personGuesses(ctrl, profile.whole), engine) : engine,
@@ -52,7 +57,7 @@ export default function PlayScreen() {
   const rivalColor = opposite(playerColor);
   const shownLine = useShownLine(store);
   const person =
-    profile && describePerson(profile, rivalColor, shownLine, opponent, game.guessedBy);
+    profile && describePerson(profile, rivalColor, shownLine, opponent, game.guessedBy, trained);
   const { name, lead } = person ?? describeOpponent(opponent);
   // Not `game`, which changes every move, so `newGame` and the header's restart don't either.
   const restart = game.newGame;

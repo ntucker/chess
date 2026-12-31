@@ -5,10 +5,11 @@ import { StyleSheet, View } from 'react-native';
 import { InfoMark, Tip } from '@/components/Tip';
 import { NEW_VERSION } from '@/files/newVersion';
 import { reload } from '@/files/reload';
-import { hasAllWanted } from '@/profile/person';
+import { GUESSED_PLIES } from '@/profile/habits';
+import { hasAllWanted, type PersonId } from '@/profile/person';
 import { FEWEST_GAMES, countNewGames } from '@/profile/training';
 import type { PersonProfile } from '@/resources/profiles';
-import { forgetTraining, getTraining } from '@/resources/training';
+import { forgetTraining, getTraining, useTrained } from '@/resources/training';
 import { stopTraining, trainOn, type TrainingRun, useTrainingRun } from '@/resources/trainingRun';
 import { negated, touchPadding, touchTarget } from '@/theme/touch';
 import { plural } from '@/words';
@@ -27,13 +28,13 @@ export function TrainingProgress({ person }: { readonly person: PersonProfile | 
 }
 
 /** How many games the network that guesses `person`'s moves learned from, if one was trained on them. */
-export function TrainedOn({ person }: { readonly person: PersonProfile }) {
-  const { data } = useDLE(getTraining, person);
-  if (!data?.trained) return null;
-  const { games } = data.trained;
+export function TrainedOn({ person }: { readonly person: PersonId }) {
+  const trained = useTrained(person);
+  if (!trained) return null;
+  const { games, rating } = trained;
   return (
     <Tip
-      tip={`Where ${person.name} has no game, their moves are guessed by Maia, trained on ${plural(games, 'game')} of theirs.`}
+      tip={`Where ${person.name} has no game, Maia guesses their moves up to move ${GUESSED_PLIES / 2}, trained from its ${rating} level on ${plural(games, 'game')} of theirs. After that, its ${rating} level plays.`}
       style={styles.known}
     >
       <Text role="label" tone="secondary" style={styles.text}>

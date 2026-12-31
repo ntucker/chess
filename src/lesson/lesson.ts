@@ -55,6 +55,11 @@ export interface Lesson<I = Idea> {
   readonly variations: Readonly<Record<VariationId, Variation>>;
   readonly positions: Readonly<Record<PositionKey, LessonPosition<I>>>;
   /**
+   * It is read by a learner of the other side (./facing.ts), so the learner's traps in it are the
+   * other side's mistakes. Only a lesson's part for them has it (./facingPart.ts), never a lesson file.
+   */
+  readonly facing?: true;
+  /**
    * What an opened guide's walk (`guideWalk`, `sourceWalk`) is. Only a walk
    * has one, never a lesson file.
    */
@@ -76,12 +81,13 @@ export interface Lesson<I = Idea> {
 /**
  * What a guide says position by position: its moves, notes and names. A lesson has it whole, and
  * its side's shared file has it at the positions several guides have moves for, and just around
- * them (./shared.ts). Whatever reads this reads either; what follows a guide's lines takes a
+ * them (./shared.ts); its part for the other side has it where a game of theirs gets to
+ * (./facingPart.ts). Whatever reads this reads either; what follows a guide's lines takes a
  * `Lesson`, since it would take the end of the file's part for the end of a line.
  */
 export type GuidePages<I = Idea> = Pick<
   Lesson<I>,
-  'id' | 'title' | 'side' | 'variations' | 'popularity' | 'positions' | 'walk'
+  'id' | 'title' | 'side' | 'variations' | 'popularity' | 'positions' | 'walk' | 'facing'
 >;
 
 export interface LessonSource {

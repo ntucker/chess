@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { type Color, playMove, positionKey, readPositionKey, sanToUci } from '@/game/replay';
 import type { ProfileGames } from '@/profile/profile';
 
+import type { FacingPart } from './facingPart';
 import { type Lesson, type LessonMove, type PositionKey, readLesson, type Uci } from './lesson';
 import { lineKeys } from './select';
 import type { SharedGuides } from './shared';
@@ -60,6 +61,10 @@ export const readShippedWith = (id: string, file: string): Lesson => {
 /** The shared file shipped for `side`, `assets/lessons/shared/<side>.lesson`. */
 export const readShippedShared = (side: Color): SharedGuides =>
   JSON.parse(readFileSync(join(LESSON_FOLDER, 'shared', `${side}.lesson`), 'utf8'));
+
+/** What the lesson shipped as `id` says to the other side, `assets/lessons/facing/<id>.lesson`. */
+export const readShippedFacing = (id: string): FacingPart =>
+  JSON.parse(readFileSync(join(LESSON_FOLDER, 'facing', `${id}.lesson`), 'utf8'));
 
 /**
  * A hand-made lesson for tests: the Caro-Kann's first six moves, at least one

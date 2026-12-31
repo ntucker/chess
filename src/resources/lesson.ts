@@ -1,13 +1,15 @@
 import { useDLE, useFetch, useSuspense } from '@data-client/react';
 import { Endpoint } from '@data-client/rest';
-import { createContext, use, useMemo } from 'react';
+import { createContext, use, useMemo, useState } from 'react';
 
 import INDEX from '@/assets/lessons/index.json';
 import { explainLoadFailure } from '@/files/newVersion';
-import type { Color } from '@/game/replay';
+import { type Color, opposite } from '@/game/replay';
 import { type Lesson, type PositionKey, readLesson, type Uci } from '@/lesson/lesson';
 import { gameGuides, type GameGuides, isLesson, neededGuides, withLessons } from '@/lesson/guides';
-import type { GuidePath, LessonIndex } from '@/lesson/openings';
+import { facingIds, type FacingGuides } from '@/lesson/facing';
+import type { FacingPart, FacingParts } from '@/lesson/facingPart';
+import { type GuidePath, guidePath, type LessonIndex } from '@/lesson/openings';
 import { bookLabel } from '@/lesson/select';
 import type { SharedGuides } from '@/lesson/shared';
 import { loadOnce } from '@/maia/loadOnce';
@@ -131,6 +133,49 @@ export const getShared = new Endpoint(
   { name: 'getShared', dataExpiryLength: Infinity },
 );
 
+/** What each lesson says to the other side, loaded as a lesson is. */
+export const FACING: Record<LessonId, FileImport> = {
+  'caro-kann': () => import('@/assets/lessons/facing/caro-kann.lesson'),
+  slav: () => import('@/assets/lessons/facing/slav.lesson'),
+  'anti-london': () => import('@/assets/lessons/facing/anti-london.lesson'),
+  london: () => import('@/assets/lessons/facing/london.lesson'),
+  'ruy-lopez': () => import('@/assets/lessons/facing/ruy-lopez.lesson'),
+  sicilian: () => import('@/assets/lessons/facing/sicilian.lesson'),
+  'bc4-system': () => import('@/assets/lessons/facing/bc4-system.lesson'),
+  albin: () => import('@/assets/lessons/facing/albin.lesson'),
+  'open-game': () => import('@/assets/lessons/facing/open-game.lesson'),
+  'queens-gambit': () => import('@/assets/lessons/facing/queens-gambit.lesson'),
+  french: () => import('@/assets/lessons/facing/french.lesson'),
+  'anti-sicilian': () => import('@/assets/lessons/facing/anti-sicilian.lesson'),
+  italian: () => import('@/assets/lessons/facing/italian.lesson'),
+  'kings-indian': () => import('@/assets/lessons/facing/kings-indian.lesson'),
+  'boden-kieseritzky': () => import('@/assets/lessons/facing/boden-kieseritzky.lesson'),
+  stafford: () => import('@/assets/lessons/facing/stafford.lesson'),
+  lucchini: () => import('@/assets/lessons/facing/lucchini.lesson'),
+  berlin: () => import('@/assets/lessons/facing/berlin.lesson'),
+  'evans-gambit': () => import('@/assets/lessons/facing/evans-gambit.lesson'),
+  'vienna-gambit': () => import('@/assets/lessons/facing/vienna-gambit.lesson'),
+  'tennison-gambit': () => import('@/assets/lessons/facing/tennison-gambit.lesson'),
+  'leonhardt-gambit': () => import('@/assets/lessons/facing/leonhardt-gambit.lesson'),
+  'blackmar-diemer': () => import('@/assets/lessons/facing/blackmar-diemer.lesson'),
+  scandinavian: () => import('@/assets/lessons/facing/scandinavian.lesson'),
+};
+
+/**
+ * What each of the lessons `ids` says to the other side (src/lesson/facingPart.ts), by id. Ships
+ * and loads as a lesson does, each a small part of one.
+ */
+export const getFacing = new Endpoint(
+  async (ids: readonly LessonId[]): Promise<FacingParts> => {
+    const parts = await Promise.all(ids.map((id) => loadFacing(id)));
+    return Object.fromEntries(parts.map((part) => [part.id, part]));
+  },
+  { name: 'getFacing', dataExpiryLength: Infinity },
+);
+
+/** Each part's file, read once. Trusted, as the shared files are. */
+const loadFacing = loadOnce(async (id: LessonId) => (await fileData(FACING[id])) as FacingPart);
+
 /** What imports a file of assets/lessons, as Metro makes it a module (src/types/lesson.d.ts). */
 type FileImport = () => Promise<{ readonly default: unknown }>;
 
@@ -208,6 +253,33 @@ export const useSavedGuides = (guides: GameGuides, saved: (id: string) => boolea
  */
 export const useGuidesBeside = (guides: GameGuides, ply?: number): GameGuides =>
   useLessonsToo(guides, LESSONS_DOWNLOAD && ply !== undefined ? guides.path.steps[ply].guides : []);
+
+/**
+ * What the other side's guides say of the game of `line`, `own` being the path of the learner's,
+ * once their parts have loaded (`getFacing`): nothing waits for them, and where they can't
+ * load the page shows the learner's guides alone. Undefined until then, and with nothing asked unless `shown`.
+ *
+ * ```ts
+ * const facing = useFacingGuides(guides.path, moves, showsFacing(mode));
+ * ```
+ */
+export function useFacingGuides(
+  own: GuidePath,
+  line: readonly Uci[],
+  shown: boolean,
+): FacingGuides | undefined {
+  const index = use(LessonIndexContext);
+  const path = shown ? guidePath(index, opposite(own.side), line) : undefined;
+  // `GameGuides` holds the index's ids as text.
+  const ids = path ? facingIds(path, own as GuidePath<LessonId>) : [];
+  const { data } = useDLE(getFacing, ids.length ? ids : null);
+  // Those loaded last stay while a move to one more guide loads it (react.dev, "storing information
+  // from previous renders").
+  const [loaded, setLoaded] = useState(data);
+  if (data && data !== loaded) setLoaded(data);
+  const parts = ids.length ? (data ?? loaded) : undefined;
+  return useMemo(() => path && parts && { index, path, parts }, [index, path, parts]);
+}
 
 /** `guides` with the lessons `ids` too, once they have loaded. Nothing waits for them. */
 function useLessonsToo(guides: GameGuides, ids: readonly string[]): GameGuides {

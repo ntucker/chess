@@ -72,7 +72,7 @@ export function rowShares({
   const guided = list.candidates.length + (list.rareShown ? list.rare.length : 0);
   const shares: Shares = live
     ? rows.map(({ move }) => liveShare(move.uci, live))
-    : guideShares(rows, steps, guided);
+    : guideShares(withoutFacing(rows), steps, guided);
   const first = shares.findIndex((shown) => shown !== undefined);
   const source = shares[first]?.sharedBy;
   const headingTip = first < 0 ? undefined : source ? sourceShares(source) : shareTip;
@@ -226,7 +226,16 @@ function comparedText(played: string, atLevel: LevelShare | undefined, rated: st
 export const asksShares = (
   rows: readonly Candidate[],
   { steps, theirs }: Partial<Pick<ListProps, 'steps' | 'theirs'>> = {},
-) => !theirs && offersChoice(rows.length) && !guideShares(rows, steps).every(isLessonCount);
+) => {
+  const own = withoutFacing(rows);
+  return !theirs && offersChoice(own.length) && !guideShares(own, steps).every(isLessonCount);
+};
+
+/**
+ * `rows`, a list's, without the other side's guides', its last: those have no share but one asked
+ * for live, and ask for none.
+ */
+const withoutFacing = (rows: readonly Candidate[]) => rows.filter(({ facing }) => !facing);
 
 /**
  * Rows' own shares show where they offer a choice: more than one row has

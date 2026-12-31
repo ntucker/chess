@@ -36,6 +36,18 @@ describe('describeStatus', () => {
     });
   });
 
+  it("names the other side's guides that go on where the learner's stops", () => {
+    const detail = (place: LessonView['place'], facing: string[], auto = true) =>
+      describeStatus(view(place), { ...INPUT, lineEnded: place === 'end', facing, auto }).detail;
+    expect(detail('beyond', ['Anti-Italian'])).toBe(
+      "Black's guide goes on from here: Anti-Italian. Step back to return to yours, or play on against Maia.",
+    );
+    expect(detail('end', ['One', 'Two'], false)).toBe(
+      "Black's guides go on from here: One and Two. Step back to return to yours, or play on, moving both sides.",
+    );
+    expect(detail('beyond', [])).toMatch(/^This position isn't in the lesson\./);
+  });
+
   it("tells a clean run that its line is done where the guide's own move ended it", () => {
     const ended = (lineCompleted: boolean, clean: boolean) =>
       describeStatus(view('end'), {

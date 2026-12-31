@@ -525,6 +525,8 @@ describe('ReviewPanel against the guide', () => {
     opportunities: new Set(),
     steps: undefined,
     stepRows: [],
+    facingRows: [],
+    facing: new Map(),
     trapsBy: undefined,
     person: undefined,
     shareTip: undefined,

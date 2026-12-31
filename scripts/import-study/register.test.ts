@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { COLORS } from '@/game/replay';
+import { facingParts } from '@/lesson/facingPart';
 import { SAMPLE } from '@/lesson/lesson.fixture';
 import { lessonIndex } from '@/lesson/openings';
 import { sharedGuides } from '@/lesson/shared';
@@ -14,21 +15,28 @@ import { derive, indexedWith, registered, writeDerived } from './register';
 const tempFile = (name: string) => join(mkdtempSync(join(tmpdir(), 'register-')), name);
 
 describe('registered', () => {
-  it('adds a lesson to LESSONS once, quoting its key only when Prettier would', () => {
-    let source = "export const LESSONS = {\n  a: () => import('@/assets/lessons/a.lesson'),\n};\n";
+  /** Both registries with the lessons `ids`. */
+  const registries = (...ids: string[]) =>
+    ['LESSONS', 'FACING: Record<LessonId, FileImport>']
+      .map((name, n) => {
+        const entries = ids.map((id) => {
+          const key = id.includes('-') ? `'${id}'` : id;
+          return `  ${key}: () => import('@/assets/lessons/${n ? 'facing/' : ''}${id}.lesson'),\n`;
+        });
+        return `export const ${name} = {\n${entries.join('')}};\n`;
+      })
+      .join('');
+
+  it('adds a lesson to LESSONS and FACING once, quoting its key only when Prettier would', () => {
+    let source = registries('a');
     for (const id of ['b', 'c-d', 'b', 'c-d']) source = registered(source, id);
-    expect(source).toBe(
-      "export const LESSONS = {\n  a: () => import('@/assets/lessons/a.lesson'),\n  b: () => import('@/assets/lessons/b.lesson'),\n  'c-d': () => import('@/assets/lessons/c-d.lesson'),\n};\n",
-    );
+    expect(source).toBe(registries('a', 'b', 'c-d'));
   });
 
   it("adds a lesson with another object's key", () => {
     const shared = "export const SHARED = {\n  white: () => import('w'),\n};\n";
-    const lessons = 'export const LESSONS = {\n};\n';
-    const added = registered(shared + lessons, 'white');
-    expect(added).toBe(
-      `${shared}export const LESSONS = {\n  white: () => import('@/assets/lessons/white.lesson'),\n};\n`,
-    );
+    const added = registered(shared + registries(), 'white');
+    expect(added).toBe(shared + registries('white'));
     expect(registered(added, 'white')).toBe(added);
   });
 
@@ -39,6 +47,9 @@ describe('registered', () => {
 
   it('refuses a file without the registry', () => {
     expect(() => registered('export const OTHER = {};\n', 'b')).toThrow('Could not find LESSONS');
+    expect(() => registered('export const LESSONS = {\n};\n', 'b')).toThrow(
+      'Could not find FACING',
+    );
   });
 });
 
@@ -71,6 +82,10 @@ describe('indexedWith and writeDerived', () => {
     for (const side of COLORS) {
       const shared = readFileSync(join(dirname(file), 'shared', `${side}.lesson`), 'utf8');
       expect(JSON.parse(shared)).toEqual(sharedGuides([other, SAMPLE], side));
+    }
+    for (const [id, part] of Object.entries(facingParts([other, SAMPLE], index))) {
+      const facing = readFileSync(join(dirname(file), 'facing', `${id}.lesson`), 'utf8');
+      expect(JSON.parse(facing)).toEqual(JSON.parse(JSON.stringify(part)));
     }
   });
 });

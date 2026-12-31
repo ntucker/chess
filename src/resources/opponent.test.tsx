@@ -111,6 +111,18 @@ describe('gameOpponent', () => {
   ] as const)('credits %s’s moves to %s', (opponent, name) => {
     expect(gameOpponent(newController(), opponent).name).toBe(name);
   });
+
+  it('asks no engine until it is known who plays, and is another opponent then', async () => {
+    jest.mocked(maiaMove).mockReset().mockResolvedValue('e2e4');
+    const unknown = gameOpponent(newController(), undefined);
+    const answered = jest.fn();
+    void Promise.resolve(unknown.reply([])).then(answered, answered);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(answered).not.toHaveBeenCalled();
+    expect(maiaMove).not.toHaveBeenCalled();
+    // The game asks again as this changes.
+    expect(gameOpponent(newController(), 1500).id).not.toBe(unknown.id);
+  });
 });
 
 describe('useWarmOpponent', () => {

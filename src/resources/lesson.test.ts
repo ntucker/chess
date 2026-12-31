@@ -7,15 +7,31 @@ import { NAMED_MOVE } from '@/game/notation';
 import { COLORS, parsePosition, positionKey } from '@/game/replay';
 import { checkLesson } from '@/lesson/check';
 import { lineGoesOn } from '@/lesson/cleanRun';
+import { facingParts } from '@/lesson/facingPart';
 import type { GuidePages, Lesson, PositionKey } from '@/lesson/lesson';
-import { readShippedLesson, readShippedShared, SAMPLE, shippedIds } from '@/lesson/lesson.fixture';
+import {
+  readShippedFacing,
+  readShippedLesson,
+  readShippedShared,
+  SAMPLE,
+  shippedIds,
+} from '@/lesson/lesson.fixture';
 import { markedMoves, markId } from '@/lesson/mistakes';
 import { lessonIndex, startsWith } from '@/lesson/openings';
 import { measuredIn } from '@/lesson/share';
 import { sharedGuides } from '@/lesson/shared';
 import { RATING_BANDS } from '@/lichess/explorer';
 
-import { getLesson, getShared, LESSON_INDEX, type LessonId, LESSONS, SHARED } from './lesson';
+import {
+  FACING,
+  getFacing,
+  getLesson,
+  getShared,
+  LESSON_INDEX,
+  type LessonId,
+  LESSONS,
+  SHARED,
+} from './lesson';
 
 jest.mock('@/files/readAsset', () => ({ readAsset: jest.fn() }));
 
@@ -45,6 +61,7 @@ function playedBefore(lesson: Lesson): Map<string, Set<string>> {
 describe('shipped lessons', () => {
   it('registers every file in assets/lessons', () => {
     expect(Object.keys(LESSONS).sort()).toEqual([...shippedIds].sort());
+    expect(Object.keys(FACING).sort()).toEqual([...shippedIds].sort());
   });
 
   it.each(shippedIds)('%s passes the rules checker', (id) => {
@@ -119,6 +136,11 @@ describe('shipped lessons', () => {
     expect(readShippedShared(side)).toEqual(sharedGuides(lessons, side));
   });
 
+  it('has what each lesson says to the other side as their files say', () => {
+    const parts = Object.fromEntries(shippedIds.map((id) => [id, readShippedFacing(id)]));
+    expect(parts).toEqual(facingParts(lessons, LESSON_INDEX));
+  });
+
   it.each(COLORS)("goes on in %s's shared file wherever the lesson's line does", (side) => {
     // A line's end is told from either (`endedAt`).
     const goesOn = (guide: GuidePages, keys: readonly PositionKey[]) =>
@@ -165,6 +187,15 @@ describe('getLesson on Android', () => {
     const text = async () => '{"london":{}}';
     jest.mocked(readAsset).mockResolvedValueOnce({ text } as Awaited<ReturnType<typeof readAsset>>);
     expect(await getShared('white')).toEqual({ london: {} });
+    expect(readAsset).toHaveBeenCalledWith(asset);
+  });
+
+  it('reads what lessons say to the other side the same way, by lesson', async () => {
+    const asset = 9;
+    jest.spyOn(FACING, 'albin').mockResolvedValueOnce({ default: asset });
+    const text = async () => '{"id":"albin"}';
+    jest.mocked(readAsset).mockResolvedValueOnce({ text } as Awaited<ReturnType<typeof readAsset>>);
+    expect(await getFacing(['albin'])).toEqual({ albin: { id: 'albin' } });
     expect(readAsset).toHaveBeenCalledWith(asset);
   });
 });
