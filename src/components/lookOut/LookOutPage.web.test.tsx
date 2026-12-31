@@ -170,7 +170,7 @@ async function open(
   complete = true,
 ) {
   localStorage.setItem(storageKey('accounts'), accountsText(accounts));
-  localStorage.setItem('profile/lichess/ned', profileText({ ...profileOf(...games), complete }));
+  localStorage.setItem('games/lichess/ned', profileText({ ...profileOf(...games), complete }));
   const kept = Object.entries(judged).flatMap(([move, judgement]) =>
     repeatedMoves(games).flatMap(({ id, uci }) => (uci === move ? [[id, judgement] as const] : [])),
   );
@@ -385,7 +385,7 @@ it('leaves out a move whose lesson fails to load, says so, and tries again', asy
 const OLGA =
   '[Event "Rated"]\n[UTCDate "2026.12.01"]\n[UTCTime "10:00:00"]\n[White "Olga"]\n[Black "Anna"]\n[TimeControl "180+2"]\n\n1. e4 e5 *\n\n';
 /** Whose games the device keeps. */
-const keptOf = () => Object.keys(localStorage).filter((key) => key.startsWith('profile/'));
+const keptOf = () => Object.keys(localStorage).filter((key) => key.startsWith('games/'));
 const chips = () =>
   Array.from(host.querySelectorAll('[role="radio"]'), ({ textContent }) => textContent);
 
@@ -408,12 +408,12 @@ it('keeps a name typed beside the others, until they take it away', async () => 
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(host.textContent).toContain('2...f6');
   expect(chips()).toEqual(['Olga', 'Ned']);
-  expect(keptOf()).toEqual(['profile/lichess/ned', 'profile/lichess/olga']);
+  expect(keptOf()).toEqual(['games/lichess/ned', 'games/lichess/olga']);
   await act(async () => button(/^Olga, lichess$/)!.click());
   await act(async () => button(/^Remove Olga/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(chips()).toEqual(['Ned']);
-  expect(keptOf()).toEqual(['profile/lichess/ned']);
+  expect(keptOf()).toEqual(['games/lichess/ned']);
 });
 
 it("shows a name's games again long after they looked at another", async () => {
@@ -464,7 +464,7 @@ it('takes away a chess.com name for good, though it is also their account there'
   await act(async () => button(/^Remove Olga/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(chips()).toEqual(['Ned']);
-  expect(keptOf()).toEqual(['profile/lichess/ned']);
+  expect(keptOf()).toEqual(['games/lichess/ned']);
 });
 
 it('shows the chess.com name they pick though another tab just kept another as their account', async () => {
@@ -514,12 +514,12 @@ it('takes away the chess.com name shown, not another that another tab just saved
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(chips()).toEqual(['Ned', 'Ada']);
   expect(parseAccounts(localStorage.getItem(storageKey('accounts'))!)).toEqual(other);
-  expect(keptOf()).toEqual(['profile/lichess/ned']);
+  expect(keptOf()).toEqual(['games/lichess/ned']);
 });
 
 it("takes an account's games off the device when they sign out", async () => {
   await open(JUDGED);
-  expect(keptOf()).toEqual(['profile/lichess/ned']);
+  expect(keptOf()).toEqual(['games/lichess/ned']);
   await act(async () => button(/^Sign out/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(keptOf()).toEqual([]);
@@ -533,7 +533,7 @@ it('leaves the games of someone they also practise against, until that is over t
   await act(async () => button(/^Sign out/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(host.textContent).not.toContain('2...f6');
-  expect(keptOf()).toEqual(['profile/lichess/ned']);
+  expect(keptOf()).toEqual(['games/lichess/ned']);
   await act(async () => button(/^Stop practising/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(keptOf()).toEqual([]);
@@ -555,7 +555,7 @@ it('leaves the games of an account of someone they also practise against', async
   await act(async () => button(/^Sign out/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(host.textContent).not.toContain('2...f6');
-  expect(keptOf().sort()).toEqual(['profile/chess.com/kim', 'profile/lichess/ned']);
+  expect(keptOf().sort()).toEqual(['games/chess.com/kim', 'games/lichess/ned']);
 });
 
 it.each([
@@ -570,7 +570,7 @@ it.each([
   await act(async () => button(/^Open the page again/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
   expect(button(/^Remove Ned/)).toBeDefined();
-  expect(keptOf()).toEqual(['profile/lichess/ned']);
+  expect(keptOf()).toEqual(['games/lichess/ned']);
 });
 
 it.each([
@@ -583,7 +583,7 @@ it.each([
     await open(JUDGED, GAMES, FIXTURE_INDEX, undefined, { lichess: NED }, false);
     const older = () => button(/^Load older games$/)!;
     expect(older().getAttribute('aria-disabled')).toBe('true');
-    const key = 'profile/lichess/ned';
+    const key = 'games/lichess/ned';
     localStorage.removeItem(key);
     await act(async () =>
       window.dispatchEvent(new StorageEvent('storage', { key, newValue: null })),
@@ -620,7 +620,7 @@ it.each([
     await act(async () => button(/^Open the page again/)!.click());
     again([1, 2].map(played('1. a3 a6')).join(''));
     await act(async () => jest.advanceTimersByTimeAsync(1000));
-    const saved = parseProfile(localStorage.getItem('profile/lichess/ned') ?? '');
+    const saved = parseProfile(localStorage.getItem('games/lichess/ned') ?? '');
     expect(saved?.games).toHaveLength(2);
     expect(host.querySelector('[aria-label^="Loading Ned\'s games"]')).toBeNull();
   },
@@ -640,7 +640,7 @@ it('loads every page when they open again right after two came and were removed'
     expect(keptOf()).toEqual([]);
     await act(async () => button(/^Open the page again/)!.click());
     await act(async () => jest.advanceTimersByTimeAsync(100));
-    const saved = parseProfile(localStorage.getItem('profile/lichess/ned') ?? '');
+    const saved = parseProfile(localStorage.getItem('games/lichess/ned') ?? '');
     expect(saved?.games).toHaveLength(1);
     expect(host.querySelector('[aria-label^="Loading Ned\'s games"]')).toBeNull();
   };
@@ -843,7 +843,7 @@ it('takes their games off the device', async () => {
   await open(JUDGED);
   await act(async () => button(/^Remove Ned/)!.click());
   await act(async () => jest.advanceTimersByTimeAsync(1000));
-  expect(parseProfile(localStorage.getItem('profile/lichess/ned') ?? '')).toBeUndefined();
+  expect(parseProfile(localStorage.getItem('games/lichess/ned') ?? '')).toBeUndefined();
   expect(host.textContent).not.toContain('2...f6');
 });
 

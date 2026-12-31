@@ -132,7 +132,14 @@ export const profileKey = ({ site, name }: ProfileId) => `${site}/${name.toLower
 export const idOf = ({ site, name }: ProfileId): ProfileId => ({ site, name });
 
 /** What every account's games are kept under. */
-export const PROFILES = storageKey('profile/');
+export const PROFILES = storageKey('games/');
+
+/**
+ * What versions of the app that kept only openings had them under. Such a version still open in
+ * another tab reads whole games as none, and one key for both would have each load its own over
+ * the other's without end.
+ */
+export const OPENINGS_ONLY = storageKey('profile/');
 
 /** Where an account's games are kept (`profileText`). */
 export const profileStorageKey = (id: ProfileId) => `${PROFILES}${profileKey(id)}`;
@@ -202,10 +209,13 @@ export function parseProfile(text: string): ProfileGames | undefined {
   const { version, games, loaded, complete, wanted, checked, ...saved } = parseStoredObject(text);
   const id = parseProfileId(saved);
   if (!id || !Array.isArray(games)) return undefined;
-  const empty = { ...newProfile(id), wanted: parseWanted(wanted) };
-  if (version !== VERSION) return empty;
+  if (version !== VERSION) {
+    // A page can have brought more than were wanted.
+    return { ...newProfile(id), wanted: parseWanted(Math.max(parseWanted(wanted), games.length)) };
+  }
   return {
-    ...empty,
+    ...newProfile(id),
+    wanted: parseWanted(wanted),
     games: games.flatMap((game: unknown) => parseGame(id.site, game) ?? []),
     loaded:
       isObject(loaded) && typeof loaded.from === 'number' && typeof loaded.to === 'number'

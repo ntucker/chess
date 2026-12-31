@@ -143,11 +143,11 @@ const named = (name: string | RegExp) =>
 const press = (name: string | RegExp) => act(async () => named(name)!.click());
 const pass = (ms: number) => act(async () => jest.advanceTimersByTimeAsync(ms));
 const settings = () => JSON.parse(localStorage.getItem('settings') ?? '{}');
-const saved = (site = 'lichess') => parseProfile(localStorage.getItem(`profile/${site}/ned`) ?? '');
+const saved = (site = 'lichess') => parseProfile(localStorage.getItem(`games/${site}/ned`) ?? '');
 
 /** Has another tab save `text` as Ned's games on `site`. */
 async function savedElsewhere(text: string, site = 'lichess') {
-  const key = `profile/${site}/ned`;
+  const key = `games/${site}/ned`;
   localStorage.setItem(key, text);
   await act(async () => window.dispatchEvent(new StorageEvent('storage', { key, newValue: text })));
 }
@@ -410,7 +410,7 @@ describe('ProfileChoice', () => {
   });
 
   describe('beside another tab', () => {
-    const KEY = 'profile/lichess/ned';
+    const KEY = 'games/lichess/ned';
     /** Ends the turn each lock is held for, by its name. */
     const ends = new Map<string, Promise<unknown>>();
     const request = <T,>(name: string, work: () => Promise<T>) => {
@@ -432,7 +432,7 @@ describe('ProfileChoice', () => {
       pages = [() => new Promise((resolve) => (answer = resolve))];
       await pickNed();
       let done = () => {};
-      void request('profile/ change', () => new Promise<void>((resolve) => (done = resolve)));
+      void request('games/ change', () => new Promise<void>((resolve) => (done = resolve)));
       await act(async () => answer(answered(pgns(5).join(''))));
       await pass(100);
       expect(saved()!.games).toHaveLength(0);
@@ -463,7 +463,7 @@ describe('ProfileChoice', () => {
       await press("Add Ned's chess.com account");
       await pass(1000);
       let done = () => {};
-      const change = 'profile/ change';
+      const change = 'games/ change';
       void request(change, () => new Promise<void>((resolve) => (done = resolve)));
       await press('Count as Ned: Ned from chess.com');
       await act(async () => answer(answered(pgns(5).join(''))));
@@ -483,7 +483,7 @@ describe('ProfileChoice', () => {
       await press("Add Ned's chess.com account");
       await pass(1000);
       let done = () => {};
-      const change = 'profile/ change';
+      const change = 'games/ change';
       void request(change, () => new Promise<void>((resolve) => (done = resolve)));
       await press('Count as Ned: Ned from chess.com');
       await pass(100);

@@ -128,10 +128,11 @@ export function planTraining(
   replaces?: Trained,
 ): TrainingPlan {
   const games = gamesOfAll(accounts);
+  const learned = games.map(asLearned);
   return {
     replaces,
     rating,
-    tuning: { games: [...games, ...games.slice(0, LEARNED_TWICE)].map(asLearned) },
+    tuning: { games: [...learned, ...learned.slice(0, LEARNED_TWICE)] },
     games: games.length,
     accounts: accounts.map(learnedAccount),
   };

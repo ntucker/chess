@@ -19,6 +19,7 @@ import {
   type LoadedSpan,
   MOST_GAMES,
   newProfile,
+  OPENINGS_ONLY,
   type ProfileGame,
   type ProfileGames,
   type ProfileId,
@@ -150,6 +151,20 @@ const withoutGames = (person: ProfileGames): ProfileGames => ({
 });
 
 /**
+ * Has everyone whose openings an earlier version of the app kept load as many games again, whole.
+ * An earlier version open in another tab then loads no more of theirs (`stopped`).
+ */
+function forgetOpeningsOnly() {
+  for (const before of storedKeys(OPENINGS_ONLY)) {
+    const wanting = savedUnder(before);
+    clearStorage(before);
+    const key = PROFILES + before.slice(OPENINGS_ONLY.length);
+    // Kept already where a tab of the earlier version saved them after this one took them over.
+    if (wanting && !readStorage(key)) writeStorage(key, profileText(wanting));
+  }
+}
+
+/**
  * `id` with its games on the device: none at first, which starts keeping
  * them, until `useProfileLoading` brings some.
  */
@@ -248,6 +263,8 @@ export const wantMoreGames = new Endpoint(
  */
 export class ProfilesSync extends StorageSync {
   constructor() {
+    // Before anything reads them.
+    forgetOpeningsOnly();
     super(PROFILES, (controller, key, removed) => {
       const account = key.slice(PROFILES.length);
       // First, since the account may have been added again since.

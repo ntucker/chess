@@ -3,11 +3,11 @@ import { afterEach, describe, expect, it } from '@jest/globals';
 import { storageKey, storedKeys } from '@/context/storage';
 import { GAMES_STEP, newProfile, parseProfile, profileText } from '@/profile/profile';
 
-import { getProfile, ROOM_FOR_GAMES, wantMoreGames } from './profiles';
+import { getProfile, ProfilesSync, ROOM_FOR_GAMES, wantMoreGames } from './profiles';
 
 afterEach(() => localStorage.clear());
 
-const PEOPLE = storageKey('profile/');
+const PEOPLE = storageKey('games/');
 const lichess = (name: string) => ({ site: 'lichess', name }) as const;
 
 /** Keeps a person last played at `checked`, whose `count` games take about `share` of the room there is for games. */
@@ -45,6 +45,36 @@ it('asks for the games again when another tab took them off the device', async (
     { ...newProfile(lichess('ned')), wanted: 2 * GAMES_STEP },
   ]);
   expect(await getProfile(lichess('ned'))).toMatchObject({ wanted: 2 * GAMES_STEP });
+});
+
+describe('games an earlier version kept only the openings of', () => {
+  const before = `${storageKey('profile/')}lichess/ned`;
+  const saveBefore = (count: number) =>
+    localStorage.setItem(
+      before,
+      JSON.stringify({ ...lichess('Ned'), version: 3, wanted: 500, games: Array(count).fill({}) }),
+    );
+
+  it('load again whole, as many as there were', async () => {
+    saveBefore(1200);
+    new ProfilesSync();
+    expect(localStorage.getItem(before)).toBeNull();
+    expect(await getProfile(lichess('Ned'))).toEqual({
+      ...newProfile(lichess('Ned')),
+      wanted: 1200,
+    });
+  });
+
+  it('leave the whole ones alone when a tab of that version saves them again', async () => {
+    keep('ned', 5, 0.1, 3);
+    const whole = await getProfile(lichess('ned'));
+    expect(whole).toMatchObject({ checked: 5, games: { length: 3 } });
+    saveBefore(1);
+    expect(await getProfile(lichess('ned'))).toEqual(whole);
+    new ProfilesSync();
+    expect(await getProfile(lichess('ned'))).toEqual(whole);
+    expect(localStorage.getItem(before)).toBeNull();
+  });
 });
 
 describe("the room for people's games", () => {

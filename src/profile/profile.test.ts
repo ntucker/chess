@@ -84,6 +84,9 @@ describe('a person kept on the device', () => {
     expect(read(before)).toEqual({ ...again, wanted: 1000 });
     expect(read({ ...before, wanted: 9000 })).toEqual({ ...again, wanted: 2000 });
     expect(read({ ...before, wanted: 'all' })).toEqual(again);
+    // Newer games come on top of those wanted.
+    const more = Array.from({ length: 1200 }, () => ({}));
+    expect(read({ ...before, games: more })).toEqual({ ...again, wanted: 1200 });
   });
 
   it('is one person however the name is typed, and another on the other site', () => {

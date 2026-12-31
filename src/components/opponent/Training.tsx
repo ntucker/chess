@@ -49,7 +49,8 @@ export function TrainedOn({ person }: { readonly person: PersonId }) {
   );
 }
 
-const HOW_LONG = 'It can take half an hour or more for 2,000 games, less for fewer';
+const HOW_LONG =
+  "It can take half an hour or more for 2,000 games, less for fewer, while you play on. Keep the app open until it's done.";
 
 /**
  * Trains the guesses at a person's moves on their games, tunes them further
@@ -92,8 +93,8 @@ export function TrainingActions({
         tip={
           whyNot ??
           (trained
-            ? `Learn from all of ${name}'s games again${fresh ? `, with ${plural(fresh, 'new game')}` : ''}. ${HOW_LONG}.`
-            : `Learn from ${name}'s games to guess their moves better where they have no game. ${HOW_LONG}, while you play on. Keep the app open until it's done.`)
+            ? `Learn from all of ${name}'s games again${fresh ? `, with ${plural(fresh, 'new game')}` : ''}. ${HOW_LONG}`
+            : `Learn from ${name}'s games to guess their moves better where they have no game. ${HOW_LONG}`)
         }
         onPress={whyNot ? undefined : train}
       >
