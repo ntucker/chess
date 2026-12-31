@@ -18,8 +18,8 @@ import type { Opponent } from './opponent';
  * time, and the network's 52.2%.
  */
 export function useOpponent(): Opponent {
-  const { opponent, profile } = useSettings();
-  return useTrained(profile)?.rating ?? opponent;
+  const { opponent } = useSettings();
+  return useKnownOpponent() ?? opponent;
 }
 
 /**
@@ -27,10 +27,10 @@ export function useOpponent(): Opponent {
  * chosen: for what is costly to start for the wrong one, such as an engine's download.
  */
 export function useKnownOpponent(): Opponent | undefined {
-  const { profile } = useSettings();
+  const { opponent, profile } = useSettings();
   const { data, error } = useDLE(getTraining, profile ?? null);
-  const opponent = useOpponent();
-  return !profile || data || error ? opponent : undefined;
+  if (profile && !data && !error) return undefined;
+  return data?.trained?.rating ?? opponent;
 }
 
 /**

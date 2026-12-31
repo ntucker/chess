@@ -28,9 +28,6 @@ export const KEEP_MS = 60_000;
  */
 type HostedEngine = Exclude<EvaluationEngine | OpponentEngine['engine'], 'maia'>;
 
-/** What runs each engine. */
-type Hosts = Readonly<Record<HostedEngine, ReactElement>>;
-
 /** How many screens need each engine (`useNeedsStockfish`, `useNeedsPatricia`). */
 type Screens = Readonly<Partial<Record<HostedEngine, number>>>;
 
@@ -52,31 +49,26 @@ export function EnginesWhileNeeded({
   hosts,
   children,
 }: {
-  readonly hosts: Hosts;
+  readonly hosts: Readonly<Record<HostedEngine, ReactElement>>;
   readonly children: ReactNode;
 }) {
-  const [screens, setScreens] = useState<Screens>({});
-  return (
-    <DemandContext value={setScreens}>
-      {children}
-      <NeededHosts hosts={hosts} screens={screens} />
-    </DemandContext>
-  );
-}
-
-/** The hosts of the engines something needs: apart, since it draws anew with every change of the store. */
-function NeededHosts({ hosts, screens }: { readonly hosts: Hosts; readonly screens: Screens }) {
   const { evaluationEngine } = useSettings();
   const opponent = useKnownOpponent();
+  const [screens, setScreens] = useState<Screens>({});
   const needed = (engine: HostedEngine) =>
     engine === evaluationEngine ||
     (opponent !== undefined && engine === opponentEngine(opponent).engine) ||
     Boolean(screens[engine]);
-  return (Object.keys(hosts) as HostedEngine[]).map((engine) => (
-    <Kept key={engine} needed={needed(engine)}>
-      {hosts[engine]}
-    </Kept>
-  ));
+  return (
+    <DemandContext value={setScreens}>
+      {children}
+      {(Object.keys(hosts) as HostedEngine[]).map((engine) => (
+        <Kept key={engine} needed={needed(engine)}>
+          {hosts[engine]}
+        </Kept>
+      ))}
+    </DemandContext>
+  );
 }
 
 /** Runs an engine's host, its child, from when it's `needed` until `KEEP_MS` after it no longer is. */
