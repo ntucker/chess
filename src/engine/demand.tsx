@@ -13,6 +13,7 @@ import { useInFront } from '@/context/inFront';
 import { requireProvider } from '@/context/requireProvider';
 import type { EvaluationEngine } from '@/evaluation/evaluation';
 import { type OpponentEngine, opponentEngine } from '@/opponent/opponent';
+import { useKnownOpponent } from '@/opponent/useOpponent';
 import { useSettings } from '@/settings/SettingsProvider';
 
 /**
@@ -51,11 +52,12 @@ export function EnginesWhileNeeded({
   readonly hosts: Readonly<Record<HostedEngine, ReactElement>>;
   readonly children: ReactNode;
 }) {
-  const { evaluationEngine, opponent } = useSettings();
+  const { evaluationEngine } = useSettings();
+  const opponent = useKnownOpponent();
   const [screens, setScreens] = useState<Screens>({});
   const needed = (engine: HostedEngine) =>
     engine === evaluationEngine ||
-    engine === opponentEngine(opponent).engine ||
+    (opponent !== undefined && engine === opponentEngine(opponent).engine) ||
     Boolean(screens[engine]);
   return (
     <DemandContext value={setScreens}>

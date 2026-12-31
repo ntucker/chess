@@ -10,12 +10,14 @@ import { useState } from 'react';
 import { StyleSheet, Text as InlineText, View } from 'react-native';
 
 import { describeOpponent, type Opponent, OPPONENT_PRESETS, OPPONENTS } from '@/opponent/opponent';
+import { useKnownOpponent, useTrainedRating } from '@/opponent/useOpponent';
 import { profileKey } from '@/profile/profile';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { useFontScale } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 import { TOUCH_TARGET } from '@/theme/touch';
 
+import { TrainedOn } from './opponent/Training';
 import { BEYOND_THEIR_GAMES, PAST_THEIR_GAMES } from './opponent/words';
 import { useSpokenHint } from './SpokenHint';
 import { InfoMark } from './Tip';
@@ -61,17 +63,31 @@ function aboutOf(opponent: Opponent) {
 
 /**
  * The opponent setting on the strength slider: the bar's picker and a phone's
- * settings sheet. `byEdge`: it ends near the screen's edges, as in that sheet.
+ * settings sheet. With a network trained on the person chosen there is nothing
+ * to set, so their rating shows in its place. `byEdge`: it ends near the
+ * screen's edges, as in that sheet.
  */
 export function OpponentStrength({ byEdge }: { readonly byEdge?: boolean }) {
   const { opponent, profile } = useSettings();
   const dispatch = useSettingsDispatch();
+  const rating = useTrainedRating();
+  const isKnown = useKnownOpponent() !== undefined;
+  if (profile && rating !== undefined) {
+    return (
+      <View style={styles.rated}>
+        <Text role="heading">Rated {rating}</Text>
+        <TrainedOn person={profile} />
+      </View>
+    );
+  }
   return (
     <StrengthSlider
       // Another person's starts over, so the stop it keeps (`kept`) is theirs.
       key={profile && profileKey(profile)}
       byEdge={byEdge}
       isFallback={!!profile}
+      // With a network trained on them, a choice made before that is known would replace the step kept for once it is forgotten.
+      disabled={!isKnown}
       value={opponent}
       onChoose={(choice) => dispatch({ type: 'chosen', choice: { opponent: choice } })}
     />
@@ -82,6 +98,7 @@ interface StrengthProps {
   readonly byEdge: boolean | undefined;
   /** It is for where a person's games don't say, not for the whole game. */
   readonly isFallback: boolean;
+  readonly disabled: boolean;
   readonly value: Opponent;
   readonly onChoose: (opponent: Opponent) => void;
 }
@@ -97,7 +114,7 @@ interface StrengthProps {
  * resting mouse, the keyboard's focus, or a tap on the heading shows it); on
  * native only the heading is, since a tap on the slider moves its thumb.
  */
-function StrengthSlider({ byEdge, isFallback, value, onChoose }: StrengthProps) {
+function StrengthSlider({ byEdge, isFallback, disabled, value, onChoose }: StrengthProps) {
   // The step it opened on, from its mount: the popover and the sheet unmount it as they close.
   const [kept] = useState(value);
   const steps = stepsFor(value, kept);
@@ -141,6 +158,7 @@ function StrengthSlider({ byEdge, isFallback, value, onChoose }: StrengthProps) 
       min={0}
       max={steps.length - 1}
       step={1}
+      disabled={disabled}
       value={[shownAt]}
       thumbValueText={[spoken(shown)]}
       onValueChange={([index]) => setSlid(steps[index])}
@@ -258,15 +276,21 @@ function Track({ steps, shownAt }: TrackProps) {
   );
 }
 
+/** A large word and small ones after it, on one line of text while there is room. */
+const WORDS_ROW = {
+  flexDirection: 'row',
+  flexWrap: 'wrap',
+  alignItems: 'baseline',
+  columnGap: 8,
+} as const;
+
 const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   readout: {
     flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    columnGap: 8,
+    ...WORDS_ROW,
   },
+  rated: WORDS_ROW,
   // At the usual text size, what doesn't fit beside a long name ("Grandmaster") wraps out of
   // sight whole, so the slider stays put as the name changes: only ever `fallback`, which the
   // tip says too. Larger text shows it all.

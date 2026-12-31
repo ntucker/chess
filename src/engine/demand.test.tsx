@@ -15,6 +15,12 @@ jest.mock('@/settings/SettingsProvider', () => ({
   useSettings: () => mockSettings,
 }));
 
+/** Whether the device has said who plays yet. */
+let mockIsKnown = true;
+jest.mock('@/opponent/useOpponent', () => ({
+  useKnownOpponent: () => (mockIsKnown ? mockSettings.opponent : undefined),
+}));
+
 // How many hosts are mounted now, and how many were ever started.
 let hosts = 0;
 let starts = 0;
@@ -92,6 +98,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   jest.useFakeTimers();
   mockSettings.evaluationEngine = 'maia';
+  mockIsKnown = true;
   mockSettings.opponent = 1500;
 });
 
@@ -163,6 +170,16 @@ describe('EnginesWhileNeeded', () => {
     expect(fullHost).toBe(true);
     await wait(1);
     expect(fullHost).toBe(false);
+  });
+
+  it('starts no opponent before it is known who plays', async () => {
+    mockSettings.opponent = 'stockfish-full';
+    mockIsKnown = false;
+    await render([]);
+    expect(fullHost).toBe(false);
+    mockIsKnown = true;
+    await render([]);
+    expect(fullHost).toBe(true);
   });
 
   it('runs Patricia, not Stockfish, while a screen needs it, and a minute after', async () => {

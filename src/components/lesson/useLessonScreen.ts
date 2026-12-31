@@ -69,6 +69,7 @@ import { estimatedSetup } from '@/opportunity/saved';
 import { useSetupFinder } from '@/opportunity/useFinder';
 import type { ReplySource } from '@/opportunity/walk';
 import { describeOpponent, isMaia, type Opponent } from '@/opponent/opponent';
+import { useOpponent } from '@/opponent/useOpponent';
 import { describePerson, noneCounted } from '@/components/opponent/words';
 import { personLesson } from '@/profile/lesson';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
@@ -248,7 +249,8 @@ export function useLessonScreen({
   const led = latestOpening(guidesPath) as LessonId | undefined;
   // What the opportunities read: the lesson's file; before one is picked, the openings alone.
   const shipped = picked ?? shippedGuides.openings;
-  const { auto, opponent, profile: whom } = useSettings();
+  const { auto, profile: whom } = useSettings();
+  const opponent = useOpponent();
   // Whom the learner plays against: the opportunities' numbers count their games where they have some.
   const person = usePlayedPerson(whom);
   const counted = person ? personLesson(shipped, person.games) : shipped;
