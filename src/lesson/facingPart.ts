@@ -9,6 +9,7 @@ import { type Color, keyPast, keyTurn, opposite } from '@/game/replay';
 import type { GuidePages, Lesson, LessonPosition, PositionKey, Uci } from './lesson';
 import { namesMistake } from './mistakes';
 import { type LessonIndex, openingsLesson } from './openings';
+import { mostPlayedFirst } from './share';
 import { withLines } from './shared';
 
 /** One lesson's part, as the other side reads it: its `positions` are the lesson's, without counts and set-ups. */
@@ -20,8 +21,9 @@ export interface FacingPart extends GuidePages {
 export type FacingParts = Readonly<Record<string, FacingPart>>;
 
 /**
- * How many more plies a part goes on after a move of the reader's that no guide of theirs has: the
- * answer to it, so the reader sees what it runs into, without every line of the lesson's.
+ * How many more plies a part goes on after a move of the reader's that no guide of theirs has, so
+ * the reader sees what it runs into without every line of the lesson's: the answer to it and their
+ * moves then, each with its answer, as any move of theirs has.
  */
 const PLIES_OFF_GUIDE = 2;
 
@@ -75,7 +77,7 @@ function facingPart(lesson: Lesson, reader: Reader): FacingPart {
  * The positions of `lesson` that a game of the `reader`'s gets to: those their guides have moves at
  * too, and all that the lesson goes on with from there, past their guides' end, but after a move of
  * theirs that their guides have others for (`PLIES_OFF_GUIDE`). Of a position where they are still
- * picking an opening, only itself, or a part would hold most of its lesson.
+ * picking an opening, only itself and what answers their moves, or a part would hold most of its lesson.
  */
 function positionsRead({ positions, side }: Lesson, reader: Reader): ReadonlySet<PositionKey> {
   /** How many plies it goes on for from each position. */
@@ -87,24 +89,30 @@ function positionsRead({ positions, side }: Lesson, reader: Reader): ReadonlySet
     const { key, plies } = at;
     if (!(key in positions) || plies <= (goesOnFor.get(key) ?? -1)) continue;
     goesOnFor.set(key, plies);
-    const known = keyTurn(key) === side ? undefined : reader.moves.get(key);
+    const readersTurn = keyTurn(key) !== side;
+    const known = reader.moves.get(key);
     for (const { uci, notes } of positions[key].moves) {
-      const left = (known && !known.has(uci) ? Math.min(PLIES_OFF_GUIDE, plies) : plies) - 1;
-      // The mark a note names is a move of the position after its own, which draws it.
-      const next = Math.max(left, notes?.some(namesMistake) ? 0 : -1);
+      const left = readersTurn && known && !known.has(uci) ? PLIES_OFF_GUIDE : plies;
+      // Each move of the reader's has its answer. The mark a note names is a move of the position
+      // after its own, which draws it.
+      const least = readersTurn || notes?.some(namesMistake) ? 0 : -1;
+      const next = Math.max(left - 1, least);
       if (next >= 0) queue.push({ key: keyPast(key, uci), plies: next });
     }
   }
   return new Set(goesOnFor.keys());
 }
 
-/** `lesson`'s position `key` without what only its own learner's list and opportunities read. */
+/**
+ * `lesson`'s position `key` without what only its own learner's list and opportunities read, its
+ * moves most played first, which nothing in the part tells any more.
+ */
 function readEntry(lesson: Lesson, key: PositionKey): LessonPosition {
   const { variation, notes, moves } = lesson.positions[key];
   return {
     variation,
     ...(notes && { notes }),
-    moves: withLines(lesson, key, moves).map(
+    moves: withLines(lesson, key, [...moves].sort(mostPlayedFirst)).map(
       ({ games: _games, estimate: _estimate, mistake, ...move }) => {
         if (!mistake) return move;
         const { gain: _gain, ...mark } = mistake;

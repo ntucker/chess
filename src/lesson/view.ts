@@ -195,8 +195,9 @@ export interface Facing {
 }
 
 /**
- * `view` with what the other side's guides say there (`facing`); `view` itself where they say nothing,
- * or while the learner picks an opening. It changes nothing else of the view.
+ * `view` with what the other side's guides say there (`facing`); `view` itself while the
+ * learner picks an opening. Where they say nothing it is empty, since a move previewed from there
+ * can still enter one. It changes nothing else of the view.
  */
 export function withFacing(view: LessonView, guides: FacingGuides | undefined): LessonView {
   const { key, ply, line, keys } = view;
@@ -205,9 +206,7 @@ export function withFacing(view: LessonView, guides: FacingGuides | undefined): 
   const before = facingAt(guides, ply - 1);
   const notes =
     ply === 0 ? [] : facingNotes(before, here, line.slice(0, ply), keys[ply - 1], key, view.notes);
-  const moves = facingMoves(here, key);
-  if (!moves.size && !notes.length) return view;
-  return { ...view, facing: { guides, moves, notes } };
+  return { ...view, facing: { guides, moves: facingMoves(here, key), notes } };
 }
 
 /** The other side's notes for the idea card at `after` (`cardPlaces`), but for those in the words of one of `own`. */

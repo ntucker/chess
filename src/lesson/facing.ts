@@ -114,7 +114,9 @@ function saysOf(move: LessonMove, own: boolean): FacingMove['says'] {
 /**
  * The rows of `view`'s other side's moves that `taken` lacks, under a heading of their own
  * (`Candidate.under`) that says whose guide they are from. As moves alone: a guide's labels are its
- * own learner's, so none may read as the reader's book move.
+ * own learner's, so none may read as the reader's book move. Of those the guides only cover, the
+ * `COVERED_ROWS` most played, since a study can have twenty at one position and says nothing here
+ * of any.
  */
 export function facingRows(
   view: Pick<LessonView, 'key' | 'facing'> | undefined,
@@ -123,11 +125,19 @@ export function facingRows(
   if (!view?.facing) return [];
   const { moves, guides } = view.facing;
   const { side } = guides.path;
-  const rows = unlistedCandidates(view.key, moves.keys(), taken);
+  const unlisted = unlistedCandidates(view.key, moves.keys(), taken);
+  // `moves` has them last, the most played first.
+  const covered = unlisted.filter(({ move }) =>
+    moves.get(move.uci)!.every(({ says }) => says === 'covers'),
+  );
+  const left = new Set(covered.slice(COVERED_ROWS));
+  const rows = unlisted.filter((row) => !left.has(row));
   const title = onlyGuide(rows, moves);
   const under = title ? facingHeading({ side, title }) : `${colorName(side)}'s guides`;
   return rows.map((row) => ({ ...row, facing: true, under }));
 }
+
+const COVERED_ROWS = 3;
 
 /** The title of the guide that all of `rows` are from, where it is one. */
 function onlyGuide(rows: readonly Candidate[], moves: Facing['moves']): string | undefined {

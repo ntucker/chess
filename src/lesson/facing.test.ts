@@ -8,6 +8,7 @@ import { candidateWords } from './candidateWords';
 import {
   facingIds,
   type FacingGuides,
+  type FacingMove,
   facingRows,
   facingSources,
   facingText,
@@ -29,6 +30,8 @@ import {
 import { guidePath, lessonIndex } from './openings';
 import { guideLesson } from './openings.fixture';
 import { asksShares, rowShares } from './rowShares';
+import type { Candidate } from './select';
+import { mostPlayedFirst } from './share';
 import { againstPerson, lessonView, preview, withFacing } from './view';
 
 const LINE = ['d4', 'd5', 'Bf4', 'c5', 'e3', 'Nc6'];
@@ -166,7 +169,10 @@ describe('withFacing', () => {
     expect(withFacing(whilePicking, guides)).toBe(whilePicking);
     const at = viewOf(...LINE).own;
     expect(withFacing(at, undefined)).toBe(at);
-    expect(withFacing(at, facingIn({}, 'white', at.line))).toBe(at);
+    expect(withFacing(at, facingIn({}, 'white', at.line)).facing).toMatchObject({
+      moves: new Map(),
+      notes: [],
+    });
   });
 
   it('keeps what it says beside the moves of a person played against', () => {
@@ -200,6 +206,32 @@ describe('guidance beside the other side', () => {
     const back = viewOf('d4', 'd5', 'Bf4').view;
     const previewed = preview(back, { at: 'row', uci: 'c7c5' });
     expect(previewed).toMatchObject({ kind: 'candidate', notes: [{ note: OPENED }] });
+  });
+
+  it('previews the move that enters their guide with its note, where they say nothing yet', () => {
+    const { view: before } = viewOf('d4', 'd5', 'Bf4');
+    const { guides } = before.facing!;
+    const steps = guides.path.steps.map((step) => ({ ...step, picking: true }));
+    const picking = withFacing(viewOf('d4', 'd5', 'Bf4').own, {
+      ...guides,
+      path: { ...guides.path, steps },
+    });
+    expect(picking.facing?.moves.size).toBe(0);
+    expect(preview(picking, { at: 'row', uci: 'c7c5' })).toMatchObject({
+      notes: [{ note: OPENED }],
+    });
+  });
+
+  it('lists every move they say something of, and the three most played of those they only cover', () => {
+    const only = (says: FacingMove['says']) => [{ title: 'Anti-London', says }];
+    const moves = new Map([
+      ['b1c3', only('punishes')],
+      ...['g1f3', 'c2c3', 'h2h3', 'a2a3', 'b1d2'].map((uci) => [uci, only('covers')] as const),
+    ]);
+    const many = { ...view, facing: { ...view.facing!, moves } };
+    const sans = (taken: readonly Candidate[]) => facingRows(many, taken).map(({ san }) => san);
+    expect(sans([])).toEqual(['Nc3', 'Nf3', 'c3', 'h3']);
+    expect(sans(facingRows(many, []).slice(1, 2))).toEqual(['Nc3', 'c3', 'h3', 'a3']);
   });
 
   it('previews a move only they have', () => {
@@ -284,14 +316,32 @@ describe('the shipped lessons, from both sides', () => {
   const byId = Object.fromEntries(shipped.map((lesson) => [lesson.id, lesson]));
   const parts = Object.fromEntries(shipped.map(({ id }) => [id, readShippedFacing(id)]));
 
-  it('has the lesson’s moves and notes in each part', () => {
+  it('goes on after every move of the reader’s that the lesson goes on after', () => {
+    const cut = Object.values(parts).flatMap(({ id, side, positions }) =>
+      Object.entries(positions).flatMap(([key, { moves }]) =>
+        keyTurn(key) === side
+          ? []
+          : moves
+              .map(({ uci }) => keyPast(key, uci))
+              .filter((next) => next in byId[id].positions && !(next in positions)),
+      ),
+    );
+    expect(cut).toEqual([]);
+    // A move none of their guides have, where they are still picking one.
+    expect(parts['open-game'].positions).toHaveProperty([keyAfter('e4', 'e5', 'Qh5')]);
+  });
+
+  it('has the lesson’s moves, most played first, and its notes in each part', () => {
     for (const part of Object.values(parts)) {
       const lesson = byId[part.id];
       const differ = Object.entries(part.positions).filter(
         ([key, { variation, moves, notes }]) =>
           variation !== lesson.positions[key].variation ||
           moves.map((move) => move.uci).join() !==
-            lesson.positions[key].moves.map((move) => move.uci).join() ||
+            [...lesson.positions[key].moves]
+              .sort(mostPlayedFirst)
+              .map((move) => move.uci)
+              .join() ||
           JSON.stringify(notes) !== JSON.stringify(lesson.positions[key].notes),
       );
       expect({ id: part.id, differ }).toEqual({ id: part.id, differ: [] });

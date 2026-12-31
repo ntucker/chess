@@ -228,7 +228,7 @@ export function CandidateList({
   const openedHere = opened?.position === position ? opened.uci : undefined;
   const labelled = useLabelled();
   // The other side's guides' rows come after the toggle of the others' rare ones.
-  const guided = rows.length - facingRows.length;
+  const guided = rows.filter(({ candidate }) => !candidate.facing).length;
   const rowViews = rows.map(
     ({ candidate, share, ofGames, level, guessed, guessedFrom, shareTip: tip }, index) => [
       startsGroup(rows[index - 1]?.candidate, candidate) ? (
