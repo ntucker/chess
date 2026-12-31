@@ -19,6 +19,7 @@ import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
 import { lessonView, withFacing } from '@/lesson/view';
 import { useListShares } from '@/lichess/useListShares';
+import { useOpponent } from '@/opponent/useOpponent';
 import { type SavedSetup } from '@/opportunity/saved';
 import { type SavedProgress, touched } from '@/progress/progress';
 import {
@@ -372,7 +373,7 @@ function useGuideList({
 }) {
   const index = use(LessonIndexContext);
   const settings = useSettings();
-  const { opponent } = settings;
+  const opponent = useOpponent();
   // The position the move was played in, `plies[at]`, and the moves to it.
   const at = Math.max(ply - 1, 0);
   const { shipped: beside, played } = useGuidesPlayed(gameGuides, savedIn, at);

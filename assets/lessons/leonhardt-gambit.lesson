@@ -553,7 +553,7 @@
 "2kr3r/ppp1bppp/4pn2/3n4/1P1PN3/P2PB2P/4NPP1/R1R3K1 b - -":{"variation":"3-qe5","moves":[{"uci":"b7b6","games":[0,0,0,0,0],"estimate":[0.015,0.011,0.006,0.009,0.013]}],"games":[0,0,0,0,0]},
 "2kr3r/p1p1bppp/1p2pn2/3n4/1P1PN3/P2PB2P/4NPP1/R1R3K1 w - -":{"variation":"3-qe5","moves":[{"uci":"c1c6"}]},
 "2kr3r/p1p1bppp/1pR1pn2/3n4/1P1PN3/P2PB2P/4NPP1/R5K1 b - -":{"variation":"3-qe5","moves":[{"uci":"c8b7","games":[0,0,0,0,0],"estimate":[0.195,0.295,0.449,0.521,0.602]}],"games":[0,0,0,0,0]},
-"3r3r/pkp1bppp/1pR1pn2/3n4/1P1PN3/P2PB2P/4NPP1/R5K1 w - -":{"variation":"3-qe5","moves":[{"uci":"a1c1","notes":[{"text":"Black's lost time in the opening and middlegame is now telling, and Black collapses under your pressure.","original":"Black pretty much exploded in here. Thanks to black's lost of tempo in both the opening and middlegame scene. Black exploded and lost the game.","model":"claude-sonnet-5-5"}]}]},
+"3r3r/pkp1bppp/1pR1pn2/3n4/1P1PN3/P2PB2P/4NPP1/R5K1 w - -":{"variation":"3-qe5","moves":[{"uci":"a1c1","notes":[{"text":"Black is slightly better here and went on to win the game.","original":"Black pretty much exploded in here. Thanks to black's lost of tempo in both the opening and middlegame scene. Black exploded and lost the game.","model":"claude-opus-5-6"}]}]},
 "3r3r/pkp1bppp/1pR1pn2/3n4/1P1PN3/P2PB2P/4NPP1/2R3K1 b - -":{"variation":"3-qe5","moves":[{"uci":"d8d7","games":[0,0,0,0,0],"estimate":[0.111,0.145,0.161,0.302,0.375]}],"games":[0,0,0,0,0]},
 "7r/pkprbppp/1pR1pn2/3n4/1P1PN3/P2PB2P/4NPP1/2R3K1 w - -":{"variation":"3-qe5","moves":[{"uci":"g2g4"}]},
 "7r/pkprbppp/1pR1pn2/3n4/1P1PN1P1/P2PB2P/4NP2/2R3K1 b - -":{"variation":"3-qe5","moves":[{"uci":"h8a8","games":[0,0,0,0,0],"estimate":[0.004,0.005,0.004,0.013,0.008]}],"games":[0,0,0,0,0]},

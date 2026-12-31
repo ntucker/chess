@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { haptic } from '@/components/haptics';
 import { useNeedsStockfish } from '@/engine/demand';
 import { type GameStore, useGame, useShownLine } from '@/game/useGame';
+import { useOpponent } from '@/opponent/useOpponent';
 import { usePlayedPerson } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 import { SLICE_MS } from '@/slices';
@@ -96,7 +97,7 @@ export function useLesson(
   const lesson = playedWalk ?? explored;
   const walking = !!playedWalk;
   const settings = useSettings();
-  const { opponent } = settings;
+  const opponent = useOpponent();
   // Moves are labelled by Stockfish whatever judges the bar: Maia's judgement
   // could call a book move a mistake. So Stockfish runs while this is in front.
   useNeedsStockfish();

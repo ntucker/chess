@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 
 import { useLevelShares } from '@/lichess/useLevelShares';
+import { useKnownOpponent } from '@/opponent/useOpponent';
 import type { PlayedPerson } from '@/profile/person';
 import { useGuesses } from '@/resources/guesses';
 
@@ -34,7 +35,8 @@ export function useAgainstPerson<View extends LessonView | undefined>(
   );
   // Asked for even where the guide counts every move of its own: Stockfish's best and the
   // opportunities' moves join the list later, and compare too.
-  const level = useLevelShares(line, opponent, listed && !!counted?.theirs);
+  const isKnown = useKnownOpponent() !== undefined;
+  const level = useLevelShares(line, opponent, isKnown && listed && !!counted?.theirs);
   const guessed = useGuesses(
     profile?.whole,
     line,
