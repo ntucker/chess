@@ -36,10 +36,12 @@ const WEB = process.env.EXPO_OS === 'web';
 const HOVER_GRACE_MS = 200;
 
 /**
- * What keeps the popover open: the pointer on it or its trigger, or a press of
- * the trigger (or a key), which holds until another, as typing a name in it does.
+ * What opened the choices, and in what. A popover stays open for the pointer
+ * on it or its trigger, or from a press of the trigger (or a key) until
+ * another, as typing a name in it does. A narrow page's `sheet` stays a sheet
+ * until it closes, so widening the page keeps what is typed in it.
  */
-type Opened = 'hover' | 'pressed';
+type Opened = 'hover' | 'pressed' | 'sheet';
 
 /** The slider's thumb, which the arrows that open the popover go on to move. */
 const THUMB = '[role="slider"]';
@@ -66,8 +68,7 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   const { color } = useTheme().theme.semantic;
   const [opened, setOpened] = useState<Opened>();
   const opensSheet = useOpensSheet();
-  // The page narrowed under a popover that pointing opened: only a press opens the sheet.
-  if (opensSheet && opened === 'hover') setOpened(undefined);
+  const inSheet = opened ? opened === 'sheet' : opensSheet;
   const trigger = useRef<ComponentRef<typeof View>>(null);
   const content = useRef<ComponentRef<typeof View>>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -92,10 +93,12 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
     // Pointing never undoes a press.
     setOpened((was) => (how === 'hover' ? (was ?? how) : how));
   };
+  /** Opens the choices, or keeps them open, until a press closes them. */
+  const hold = () => open(inSheet ? 'sheet' : 'pressed');
   /** Opens it by a press (or key), which moves focus onto the popover's slider; pointing leaves it on the trigger. */
   const press = () => {
-    if (opensSheet) haptic('sheetOpened');
-    open('pressed');
+    if (inSheet) haptic('sheetOpened');
+    hold();
     // One the pointer has already opened; any other focuses it as it opens.
     focusIn(content.current, focusTarget);
   };
@@ -154,7 +157,7 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   const spoken = shownRating === undefined ? `${described.lead} ${level}` : `Rated ${level}`;
   const choices = (
     <Stack gap="5">
-      <ProfileChoice onHold={() => open('pressed')} />
+      <ProfileChoice onHold={hold} />
       <OpponentStrength />
     </Stack>
   );
@@ -166,12 +169,12 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
         accessibilityLabel={`${spoken}, opponent strength`}
         aria-expanded={opened !== undefined}
         {...(WEB
-          ? { 'aria-haspopup': 'dialog', 'aria-controls': opensSheet ? undefined : popoverId }
+          ? { 'aria-haspopup': 'dialog', 'aria-controls': inSheet ? undefined : popoverId }
           : {})}
         onKeyDown={onTriggerKey}
         hitSlop={8}
-        onHoverIn={opensSheet ? undefined : () => hover('trigger', true)}
-        onHoverOut={opensSheet ? undefined : () => hover('trigger', false)}
+        onHoverIn={inSheet ? undefined : () => hover('trigger', true)}
+        onHoverOut={inSheet ? undefined : () => hover('trigger', false)}
         onPress={() => (opened === 'pressed' ? close() : press())}
         style={styles.trigger}
       >
@@ -198,7 +201,7 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
         }}
       </Pressable>
       {opponentEngine(opponent).engine === 'stockfish-full' ? <FullStockfishFailure /> : null}
-      {opensSheet ? (
+      {inSheet ? (
         <Sheet open={opened !== undefined} title="Opponent" onClose={close}>
           {choices}
         </Sheet>

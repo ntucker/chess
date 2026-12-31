@@ -13,7 +13,7 @@ import {
 } from '@/resources/download';
 import { describeOpponent } from '@/opponent/opponent';
 import { SettingsProvider } from '@/settings/SettingsProvider';
-import { useOpensSheet } from '@/theme/Narrow';
+import { PHONE_QUERY } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
 
 import { haptic } from './haptics';
@@ -22,12 +22,28 @@ import { OpponentPicker, useOpponentDownload } from './OpponentPicker';
 // Its font loads through Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
 jest.mock('./haptics', () => ({ haptic: jest.fn() }));
-jest.mock('@/theme/Narrow', () => ({
-  ...jest.requireActual<typeof import('@/theme/Narrow')>('@/theme/Narrow'),
-  useOpensSheet: jest.fn(() => false),
-}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** A window whose page is `narrow` or not, which a test can change. */
+const screen = { narrow: false, changes: new Set<() => void>() };
+const resize = (narrow: boolean) =>
+  act(() => {
+    screen.narrow = narrow;
+    screen.changes.forEach((change) => change());
+  });
+// The width's list is made once, on first use, so every test shares this one.
+const { matchMedia } = window;
+window.matchMedia = (media) =>
+  media === PHONE_QUERY
+    ? ({
+        get matches() {
+          return screen.narrow;
+        },
+        addEventListener: (_: string, change: () => void) => screen.changes.add(change),
+        removeEventListener: (_: string, change: () => void) => screen.changes.delete(change),
+      } as unknown as MediaQueryList)
+    : matchMedia(media);
 
 let root: Root | undefined;
 let host: HTMLElement;
@@ -380,45 +396,66 @@ describe('OpponentPicker', () => {
   });
 
   describe('on a narrow page', () => {
-    beforeEach(async () => {
-      jest.mocked(useOpensSheet).mockReturnValue(true);
-      await show(<OpponentPicker key="narrow" />);
-    });
-    afterEach(() => {
-      jest.mocked(useOpensSheet).mockReturnValue(false);
-    });
+    beforeEach(() => resize(true));
+    afterEach(() => resize(false));
     const sheet = () => document.querySelector<HTMLElement>('[data-testid="sheet"]');
+    const isOpen = () => trigger().getAttribute('aria-expanded') === 'true';
 
     it('opens the choices in a sheet, which stays as one is made', () => {
       act(() => trigger().click());
       expect(haptic).toHaveBeenCalledTimes(1);
       expect(haptic).toHaveBeenCalledWith('sheetOpened');
       expect(sheet()!.contains(thumb())).toBe(true);
-      expect(popover()?.getAttribute('aria-label')).not.toBe('Opponent');
       act(() => thumb()!.focus());
       press('End');
       expect(trigger().textContent).toBe('Full Stockfish');
-      expect(sheet()).not.toBeNull();
+      expect(isOpen()).toBe(true);
       act(() => sheet()!.querySelector<HTMLElement>('[aria-label="Close"]')!.click());
-      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+      expect(isOpen()).toBe(false);
     });
 
-    it('closes a popover that pointing opened as the page narrows', async () => {
-      jest.mocked(useOpensSheet).mockReturnValue(false);
-      await show(<OpponentPicker key="narrowing" />);
-      point('mouseenter');
-      expect(popover()).not.toBeNull();
-      jest.mocked(useOpensSheet).mockReturnValue(true);
-      // A changed prop, so it renders again and reads the mock.
-      await show(<OpponentPicker key="narrowing" rated />);
-      expect(sheet()).toBeNull();
-      expect(popover()).toBeNull();
-      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    it('takes the focus as a key opens it', () => {
+      act(() => trigger().focus());
+      press('ArrowDown');
+      expect(document.querySelector('[aria-modal="true"]')!.contains(document.activeElement)).toBe(
+        true,
+      );
     });
 
     it('leaves the sheet closed while only pointed at', () => {
       point('mouseenter');
       expect(sheet()).toBeNull();
+      expect(isOpen()).toBe(false);
+    });
+
+    it('keeps an open sheet, and what its controls hold, as the page widens', () => {
+      act(() => trigger().click());
+      const slider = thumb();
+      expect(slider).not.toBeNull();
+      resize(false);
+      expect(sheet()!.contains(slider)).toBe(true);
+      act(() => sheet()!.querySelector<HTMLElement>('[aria-label="Close"]')!.click());
+      act(() => trigger().click());
+      expect(popover()!.getAttribute('aria-label')).toBe('Opponent');
+    });
+
+    it('keeps a popover that pointing opened one as the page narrows, until the pointer leaves', () => {
+      jest.useFakeTimers();
+      try {
+        resize(false);
+        point('mouseenter');
+        const opened = popover();
+        expect(opened).not.toBeNull();
+        resize(true);
+        expect(popover()).toBe(opened);
+        expect(sheet()).toBeNull();
+        point('mouseleave');
+        act(() => jest.advanceTimersByTime(250));
+        expect(popover()).toBeNull();
+        expect(isOpen()).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
     });
   });
 });
