@@ -19,6 +19,7 @@ import {
   type LoadedSpan,
   MOST_GAMES,
   newProfile,
+  OPENINGS_ONLY,
   type ProfileGame,
   type ProfileGames,
   type ProfileId,
@@ -26,6 +27,7 @@ import {
   PROFILES,
   profileStorageKey,
   profileText,
+  withoutGames,
 } from '@/profile/profile';
 import { RETRY_AFTER_MS } from '@/sites/answer';
 import { inTurn } from '@/sites/turn';
@@ -143,11 +145,28 @@ function keep(id: ProfileId, text: string) {
   writeStorage(profileStorageKey(id), text);
 }
 
-/** `person` with none of their games, wanting as many again: a page can bring more than were wanted. */
-const withoutGames = (person: ProfileGames): ProfileGames => ({
-  ...newProfile(person),
-  wanted: Math.max(person.wanted, person.games.length),
-});
+/**
+ * Has everyone whose openings an earlier version of the app kept load as many games again, whole.
+ * An earlier version open in another tab then loads no more of theirs (`stopped`).
+ */
+function forgetOpeningsOnly() {
+  for (const before of storedKeys(OPENINGS_ONLY)) {
+    const wanting = savedUnder(before);
+    clearStorage(before);
+    const key = PROFILES + before.slice(OPENINGS_ONLY.length);
+    // Kept already where a tab of the earlier version saved them after this one took them over.
+    if (wanting && !readStorage(key)) writeStorage(key, profileText(wanting));
+  }
+}
+
+/** Every account with games on the device, or that wants some, whether or not anything still names it. */
+export const savedAccounts = () => storedKeys(PROFILES).map(accountUnder);
+
+/** The account whose games are kept under `key`, its name in lower case (`profileKey`). */
+function accountUnder(key: string): ProfileId {
+  const [site, name] = key.slice(PROFILES.length).split('/') as [ProfileId['site'], string];
+  return { site, name };
+}
 
 /**
  * `id` with its games on the device: none at first, which starts keeping
@@ -248,20 +267,21 @@ export const wantMoreGames = new Endpoint(
  */
 export class ProfilesSync extends StorageSync {
   constructor() {
+    // Before anything reads them.
+    forgetOpeningsOnly();
     super(PROFILES, (controller, key, removed) => {
-      const account = key.slice(PROFILES.length);
+      const account = accountUnder(key);
       // First, since the account may have been added again since.
-      if (removed) habitsRemoved(controller, account);
+      if (removed) habitsRemoved(controller, profileKey(account));
       const profile = savedUnder(key) ?? (removed ? stopped(controller, account) : undefined);
       if (profile) controller.setResponse(getProfile, idOf(profile), profile);
     });
   }
 }
 
-/** What this tab has of `account` (its `profileKey`), missing nothing: a page of it would have nowhere to be saved. */
-function stopped(ctrl: Controller, account: string): ProfileGames | undefined {
-  const [site, name] = account.split('/') as [ProfileId['site'], string];
-  const shown = ctrl.get(Profile, { site, name }, ctrl.getState());
+/** What this tab has of `account`, missing nothing: a page of it would have nowhere to be saved. */
+function stopped(ctrl: Controller, account: ProfileId): ProfileGames | undefined {
+  const shown = ctrl.get(Profile, account, ctrl.getState());
   return shown && { ...shown, wanted: shown.games.length, checked: Date.now() };
 }
 

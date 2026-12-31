@@ -4,10 +4,11 @@ import { useMemo } from 'react';
 import { useLevelShares } from '@/lichess/useLevelShares';
 import { isMaia } from '@/opponent/opponent';
 import { useKnownOpponent } from '@/opponent/useOpponent';
-import { GUESSED_PLIES } from '@/profile/habits';
 import type { PlayedPerson } from '@/profile/person';
+import { pastGuesses } from '@/profile/training';
 import { useGuesses } from '@/resources/guesses';
 import { useEstimate } from '@/resources/habits';
+import { useTrained } from '@/resources/training';
 
 import type { Uci } from './lesson';
 import { againstPerson, type LessonView, type LessonViewInput } from './view';
@@ -45,10 +46,11 @@ export function useAgainstPerson<View extends LessonView | undefined>(
   const level = useLevelShares(line, opponent, known !== undefined && listed && !!counted?.theirs);
   const beyondGames = listed && !!counted && !counted.learnerToMove && !counted.theirs;
   const guessed = useGuesses(profile?.whole, line, beyondGames);
+  const trained = useTrained(profile);
   const asksMaia =
     !!profile &&
     beyondGames &&
-    line.length >= GUESSED_PLIES &&
+    pastGuesses(line.length, trained) &&
     !counted.candidates.length &&
     known !== undefined &&
     isMaia(known);

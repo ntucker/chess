@@ -12,6 +12,11 @@
  *   random order, and counting them less the older they are no better;
  * - learning 500 games four times made it too sure of itself.
  *
+ * Those learned only the first 12 moves of each game. Whole games, measured on 4 more players with
+ * 500 or 2,000 games each, in 25,127 positions of their next 200: its likeliest move was theirs as
+ * often in moves 1 to 12 (53.9%), 51.6% against 50.0% in moves 13 to 16, and 49.9% against 48.3%
+ * past those, where Maia's was 49.5%. It takes two to four times as long.
+ *
  * On 20 players, a second time over the newest 500 guessed a little better than
  * one over 500 older ones.
  */
@@ -19,6 +24,7 @@ import { isObject, parseStoredObject } from '@/context/storage';
 import type { LearnedGame, Tuning } from '@/maia/tuning/tune';
 import { isMaiaRating, type MaiaRating } from '@/maia/ratings';
 
+import { GUESSED_PLIES } from './habits';
 import { gamesOfAll } from './person';
 import {
   parseProfileId,
@@ -37,9 +43,19 @@ export const FEWEST_GAMES = 50;
 /**
  * The way networks are trained now. Raise it when training on the same games
  * would guess better, which offers whoever was trained before to train again.
- * The first learned at most the newest 500 games.
+ * Version 1 learned at most the newest 500 games, and version 2 only the openings of all.
  */
-export const TRAINING_VERSION = 2;
+export const TRAINING_VERSION = 3;
+
+/** The first way that learned whole games (`pastGuesses`). */
+const WHOLE_GAMES = 3;
+
+/**
+ * Whether a person's moves are no longer guessed after `plies` moves: late in a game, unless
+ * `trained`, the network that guesses, if one is, learned from whole games.
+ */
+export const pastGuesses = (plies: number, trained: Pick<Trained, 'version'> | undefined) =>
+  plies >= GUESSED_PLIES && !(trained && trained.version >= WHOLE_GAMES);
 
 /** An account whose games a network learned from. */
 interface LearnedAccount extends ProfileId {
@@ -112,17 +128,21 @@ export function planTraining(
   replaces?: Trained,
 ): TrainingPlan {
   const games = gamesOfAll(accounts);
+  const learned = games.map(asLearned);
   return {
     replaces,
     rating,
-    tuning: { games: [...games, ...games.slice(0, LEARNED_TWICE)].map(asLearned) },
+    tuning: { games: [...learned, ...learned.slice(0, LEARNED_TWICE)] },
     games: games.length,
     accounts: accounts.map(learnedAccount),
   };
 }
 
 /** Only what is learned from: the rest would cross to the web view as text. */
-const asLearned = ({ side, moves }: ProfileGame): LearnedGame => ({ side, moves });
+const asLearned = ({ side, moves, later }: ProfileGame): LearnedGame => ({
+  side,
+  moves: [...moves, ...later],
+});
 
 export const trainedText = (trained: Trained) => JSON.stringify(trained);
 

@@ -19,10 +19,10 @@ export interface Tuning {
   readonly games: readonly LearnedGame[];
 }
 
-/** A move they made, and the line that led to it. */
+/** A move they made: the one after `ply` moves of the game. */
 interface LearnedMove {
-  readonly line: readonly Uci[];
-  readonly played: Uci;
+  readonly moves: readonly Uci[];
+  readonly ply: number;
 }
 
 /** How many moves each step learns from: with fewer, as many moves teach more, but steps jump about. */
@@ -65,9 +65,9 @@ export function tune(
     gradient.fill(0);
     for (let i = 0; i < BATCH; i++) {
       if (!queue.length) queue = shuffled(moves);
-      const { line, played } = queue.pop()!;
-      const { pos, planes } = prepareInput(line);
-      learn(planes, slotsPlayedFirst(pos, played));
+      const { moves: game, ply } = queue.pop()!;
+      const { pos, planes } = prepareInput(game.slice(0, ply));
+      learn(planes, slotsPlayedFirst(pos, game[ply]));
     }
     takeStep(RATE * paceAt((step + 1) / (steps + 1)), BATCH);
     onProgress((step + 1) / steps);
@@ -85,9 +85,7 @@ function goPartway(weights: Float32Array, before: Float32Array) {
 }
 
 const movesToLearn = ({ side, moves }: LearnedGame): readonly LearnedMove[] =>
-  moves.flatMap((played, ply) =>
-    moverAt(ply) === side ? [{ line: moves.slice(0, ply), played }] : [],
-  );
+  moves.flatMap((_, ply) => (moverAt(ply) === side ? [{ moves, ply }] : []));
 
 /** How much of the full rate a step takes, `done` of the way through: it climbs, then falls along half a cosine wave. */
 const paceAt = (done: number) =>

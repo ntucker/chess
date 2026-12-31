@@ -143,11 +143,11 @@ const named = (name: string | RegExp) =>
 const press = (name: string | RegExp) => act(async () => named(name)!.click());
 const pass = (ms: number) => act(async () => jest.advanceTimersByTimeAsync(ms));
 const settings = () => JSON.parse(localStorage.getItem('settings') ?? '{}');
-const saved = (site = 'lichess') => parseProfile(localStorage.getItem(`profile/${site}/ned`) ?? '');
+const saved = (site = 'lichess') => parseProfile(localStorage.getItem(`games/${site}/ned`) ?? '');
 
 /** Has another tab save `text` as Ned's games on `site`. */
 async function savedElsewhere(text: string, site = 'lichess') {
-  const key = `profile/${site}/ned`;
+  const key = `games/${site}/ned`;
   localStorage.setItem(key, text);
   await act(async () => window.dispatchEvent(new StorageEvent('storage', { key, newValue: text })));
 }
@@ -409,8 +409,26 @@ describe('ProfileChoice', () => {
     expect(menu()!.textContent).toContain('10 games');
   });
 
+  it('takes off the device, at its start, the games of whoever nothing names any more', async () => {
+    pages = [() => answered(pgns(5).join(''))];
+    await pickNed();
+    await act(async () => root!.unmount());
+    const olga = (site: 'lichess' | 'chess.com') => ({ ...saved()!, site, name: 'Olga' });
+    localStorage.setItem('games/lichess/olga', profileText(olga('lichess')));
+    localStorage.setItem('games/chess.com/olga', profileText(olga('chess.com')));
+    // As an earlier version of the app kept them.
+    localStorage.setItem('profile/lichess/anna', profileText({ ...saved()!, name: 'Anna' }));
+    const mine = [{ site: 'chess.com', name: 'Olga' }];
+    localStorage.setItem('settings', JSON.stringify({ ...settings(), mine }));
+    await open();
+    await pass(100);
+    const kept = Object.keys(localStorage).filter((key) => /^(games|profile)\//.test(key));
+    expect(kept.sort()).toEqual(['games/chess.com/olga', 'games/lichess/ned']);
+    expect(saved()!.games).toHaveLength(5);
+  });
+
   describe('beside another tab', () => {
-    const KEY = 'profile/lichess/ned';
+    const KEY = 'games/lichess/ned';
     /** Ends the turn each lock is held for, by its name. */
     const ends = new Map<string, Promise<unknown>>();
     const request = <T,>(name: string, work: () => Promise<T>) => {

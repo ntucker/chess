@@ -6,11 +6,17 @@ import { accountsOf } from '@/profile/person';
 import { type ProfileId, profileKey } from '@/profile/profile';
 import { getAccounts } from '@/resources/accounts';
 import { useHabitsLoading } from '@/resources/habits';
-import { forgetAccount, type Profile, usePerson, useProfileLoading } from '@/resources/profiles';
+import {
+  forgetAccount,
+  type Profile,
+  savedAccounts,
+  usePerson,
+  useProfileLoading,
+} from '@/resources/profiles';
 import { getTraining } from '@/resources/training';
 import { useTrainingRun } from '@/resources/trainingRun';
 import { isPerson } from '@/settings/settings';
-import { useSettings } from '@/settings/SettingsProvider';
+import { useKnownSettings, useSettings } from '@/settings/SettingsProvider';
 import { RETRY_AFTER_MS } from '@/sites/answer';
 
 /**
@@ -64,21 +70,18 @@ function useRetry({
  */
 function useForgetting() {
   const ctrl = useController();
-  const { people, mine } = useSettings();
+  const settings = useKnownSettings();
   const accounts = useDLE(getAccounts).data;
-  // Only what was named here before: the settings may still be on their way.
-  const before = useRef<readonly ProfileId[]>([]);
+  const before = useRef<readonly ProfileId[]>(undefined);
   useEffect(() => {
-    const theirs = people.flatMap(accountsOf);
-    if (!accounts) {
-      // Those removed before the accounts are read go once they are.
-      before.current = [...before.current, ...theirs, ...mine];
-      return;
-    }
-    const named = [...theirs, ...ownNames(mine, accounts)];
-    for (const id of before.current) {
+    if (!settings || !accounts) return;
+    const { people, mine } = settings;
+    const named = [...people.flatMap(accountsOf), ...ownNames(mine, accounts)];
+    // At first all on the device: another version of the app, which keeps them elsewhere, may have
+    // been told to remove one.
+    for (const id of before.current ?? savedAccounts()) {
       if (!named.some(isPerson(id))) void forgetAccount(ctrl, id);
     }
     before.current = named;
-  }, [ctrl, people, mine, accounts]);
+  }, [ctrl, settings, accounts]);
 }

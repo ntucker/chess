@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { movesText } from './moveText';
 import { levelFor, newProfile, parseProfile, playerOf, profileKey, profileText } from './profile';
 
 const PERSON = {
@@ -11,6 +12,7 @@ const PERSON = {
       speed: 'blitz',
       side: 'black',
       moves: ['e2e4', 'c7c5'],
+      later: ['g1f3', 'a7a8n', 'h7g8q'],
       movedIn: ['abc'],
       rating: 1437,
       against: 1502,
@@ -30,15 +32,46 @@ describe('a person kept on the device', () => {
     expect(parseProfile(profileText(PERSON))).toEqual(PERSON);
   });
 
-  const erik = { version: 3, site: 'lichess', name: 'Erik' };
+  const erik = { version: 4, site: 'lichess', name: 'Erik' };
   const read = (saved: unknown) => parseProfile(JSON.stringify(saved));
 
   it('loses only what is damaged: a game, or everything in a text that is not theirs', () => {
     const games = [
-      { at: 'today', speed: 'blitz', side: 'black', moves: 'e2e4 e7e5', movedIn: 'abc' },
-      { at: 1, speed: 'brisk', side: 'black', moves: 'e2e4 e7e5', movedIn: 'abc' },
+      {
+        at: 'today',
+        speed: 'blitz',
+        side: 'black',
+        moves: movesText(['e2e4', 'e7e5']),
+        later: '',
+        movedIn: 'abc',
+      },
+      {
+        at: 1,
+        speed: 'brisk',
+        side: 'black',
+        moves: movesText(['e2e4', 'e7e5']),
+        later: '',
+        movedIn: 'abc',
+      },
       // A position missing for one of Black's two moves.
-      { at: 1, speed: 'blitz', side: 'black', moves: 'e2e4 e7e5 g1f3 b8c6', movedIn: 'abc' },
+      {
+        at: 1,
+        speed: 'blitz',
+        side: 'black',
+        moves: movesText(['e2e4', 'e7e5', 'g1f3', 'b8c6']),
+        later: '',
+        movedIn: 'abc',
+      },
+      { at: 1, speed: 'blitz', side: 'black', moves: 'e2e4', later: '', movedIn: 'abc' },
+      // Only its later moves are damaged.
+      {
+        at: 1,
+        speed: 'blitz',
+        side: 'black',
+        moves: movesText(['e2e4', 'e7e5']),
+        later: 'g1f3',
+        movedIn: 'abc',
+      },
     ];
     expect(read({ ...erik, games })).toEqual(newProfile({ site: 'lichess', name: 'Erik' }));
     expect(read({ ...erik, games, site: 'playchess' })).toBeUndefined();
@@ -46,11 +79,14 @@ describe('a person kept on the device', () => {
   });
 
   it('loads as many games again when an earlier version of the app saved them', () => {
-    const before = { ...JSON.parse(profileText(PERSON)), version: 2 };
+    const before = { ...JSON.parse(profileText(PERSON)), version: 3 };
     const again = newProfile({ site: 'lichess', name: 'Erik' });
     expect(read(before)).toEqual({ ...again, wanted: 1000 });
     expect(read({ ...before, wanted: 9000 })).toEqual({ ...again, wanted: 2000 });
     expect(read({ ...before, wanted: 'all' })).toEqual(again);
+    // Newer games come on top of those wanted.
+    const more = Array.from({ length: 1200 }, () => ({}));
+    expect(read({ ...before, games: more })).toEqual({ ...again, wanted: 1200 });
   });
 
   it('is one person however the name is typed, and another on the other site', () => {

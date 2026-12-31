@@ -57,6 +57,7 @@ import type { ReplySource } from '@/opportunity/walk';
 import type { PersonChoice } from '@/profile/person';
 import { game, NED, profileOf } from '@/profile/profile.fixture';
 import { newProfile, type ProfileGames, type ProfileId } from '@/profile/profile';
+import { TRAINING_VERSION, type Trained } from '@/profile/training';
 import { type FacingParts, facingParts } from '@/lesson/facingPart';
 import { addMark } from '@/resources/progress';
 import { keepMeasure, saveSetup, unsaveSetup } from '@/resources/savedSetups';
@@ -80,7 +81,7 @@ jest.mock('@/resources/guesses', () => ({
   useGuesses: () => undefined,
 }));
 // Whether a network is trained on the person played against: not unless a test says.
-let mockTrained: { readonly games: number } | undefined;
+let mockTrained: Pick<Trained, 'games' | 'version'> | undefined;
 jest.mock('@/resources/training', () => ({
   ...jest.requireActual<object>('@/resources/training'),
   useTrained: () => mockTrained,
@@ -1045,7 +1046,7 @@ describe('useLessonScreen', () => {
 
     it("ends the opponent's name in their own rating only while the trained person plays", async () => {
       playAgainst(profileOf(game('white', 'd4', 'd5')));
-      mockTrained = { games: 60 };
+      mockTrained = { games: 60, version: TRAINING_VERSION };
       await open({
         ...SEED,
         lines: [
@@ -1752,7 +1753,7 @@ describe('useLessonScreen', () => {
     } as const;
     // Whoever is played against is none of them, and their rating isn't shown as one's.
     playAgainst(profileOf(game('white', 'd4', 'd5')));
-    mockTrained = { games: 60 };
+    mockTrained = { games: 60, version: TRAINING_VERSION };
     await mount(<Screen picked={CARO_KANN} start={played.moves.slice()} played={played} />);
     expect(shown().strengthRated).toBe(false);
     const { board, review, share, link } = shown();
