@@ -422,16 +422,46 @@ describe('useLessonScreen', () => {
       ['e4', "Black's guide: Anti-London"],
     ]);
     expect(shown().sources.map(({ title }) => title)).toContain('Anti-London');
-    // What has loaded stays while another guide's part loads.
-    mockFacing.mockReturnValue(undefined);
-    await act(async () => shown().moves!.onPoint('e2e3'));
-    expect(shown().moves!.facingRows).toHaveLength(1);
 
     mockFacing.mockClear();
     await act(async () => shown().settings.onMode('practice'));
     expect(mockFacing).not.toHaveBeenCalled();
     expect(shown().moves?.facingRows ?? []).toEqual([]);
     expect(shown().sources.map(({ title }) => title)).not.toContain('Anti-London');
+    mockFacing.mockReset();
+  });
+
+  it("keeps what the other side's guides say while a move to one more loads it", async () => {
+    const line = ['d4', 'd5', 'Bf4', 'Nf6', 'e3', 'e6'];
+    const titled = (id: string, title: string, ...lines: string[][]) => ({
+      ...guideLesson(id, 'black', ...lines),
+      title,
+    });
+    const london = guideLesson('london', 'white', [...line, 'Nf3']);
+    // The second one gets to the position after 3...e6 by another order of moves.
+    const lessons = [
+      london,
+      titled('anti-london', 'Anti-London', [...line, 'c3']),
+      titled('slav', 'Slav', ['d4', 'Nf6', 'Bf4', 'e6', 'e3', 'd5', 'Nc3']),
+    ] as const;
+    const index = lessonIndex(lessons) as LessonIndex<LessonId>;
+    const both = facingParts(lessons, index);
+    const { slav: _slav, ...one } = both;
+    mockFacing.mockImplementation((ids) => (ids.length === 1 ? one : undefined));
+    const facingSans = () => shown().moves!.facingRows.map(({ san }) => san);
+    await mount(
+      <Screen picked={london} side="white" start={uciLine(...line.slice(0, 5))} />,
+      index,
+    );
+    expect(mockFacing).toHaveBeenLastCalledWith(['anti-london']);
+
+    await act(async () => shown().moves!.onPlay(shown().moves!.candidates[0]));
+    expect(mockFacing).toHaveBeenLastCalledWith(['anti-london', 'slav']);
+    expect(facingSans()).toEqual(['c3']);
+
+    mockFacing.mockReturnValue(both);
+    await act(async () => shown().moves!.onPoint('g1f3'));
+    expect(facingSans()).toEqual(['c3', 'Nc3']);
     mockFacing.mockReset();
   });
 

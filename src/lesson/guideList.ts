@@ -174,8 +174,8 @@ export interface GuideList extends ListProps {
  * marked, and listed with the common rows even where rare (`guidance`).
  * `picking`: the moves there pick the opening (`PathStep.picking`). `steps` and
  * `stepRows` are what the moves do for the opportunities (`useListSteps`):
- * past the guide's moves only those rows list, and undefined where none do;
- * their chances count the games of `person` first.
+ * past the guide's moves only those rows list, and the other side's guides' (`facingRows`),
+ * and undefined where none do; their chances count the games of `person` first.
  */
 export function guideList({
   lesson,
@@ -231,7 +231,7 @@ export function guideList({
   return list && { ...list, played };
 }
 
-/** Past the guide's moves: the rows are only those a trap counts, not a side's likely ones. */
+/** Over `stepRows` past the guide's moves: only those a trap counts, not a side's likely ones. */
 const TRAPS_HEADING: CandidateWords['heading'] = {
   heading: "Moves in the lesson's traps",
   owner: undefined,

@@ -139,7 +139,7 @@ export function useLesson(
   const { progress, marks } = useProgressMarks({
     lesson,
     walk,
-    view,
+    view: againstView,
     picking,
     mode: run,
     ended,
