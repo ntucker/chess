@@ -3,7 +3,12 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { DEFAULT_SETTINGS, type Settings } from './settings';
-import { SettingsProvider, useSettings, useSettingsDispatch } from './SettingsProvider';
+import {
+  SettingsProvider,
+  useKnownSettings,
+  useSettings,
+  useSettingsDispatch,
+} from './SettingsProvider';
 
 // Babel builds process.env.EXPO_OS in, and Jest builds for iOS, so these run
 // the native path: the first render already has the remembered settings. The
@@ -59,6 +64,24 @@ describe('SettingsProvider', () => {
     stored.settings = JSON.stringify({ opponent: 1900, evaluationEngine: 'maia' });
     const seen = await renderSettings();
     expect(seen[0]).toEqual({ ...DEFAULT_SETTINGS, opponent: 1900, evaluationEngine: 'maia' });
+  });
+
+  it('knows the remembered settings from the first frame on native', async () => {
+    stored.settings = JSON.stringify({ opponent: 1900 });
+    const seen: (Settings | undefined)[] = [];
+    function Child() {
+      seen.push(useKnownSettings());
+      return null;
+    }
+    await act(async () => {
+      root = createRoot();
+      root.render(
+        <SettingsProvider>
+          <Child />
+        </SettingsProvider>,
+      );
+    });
+    expect(seen[0]).toEqual({ ...DEFAULT_SETTINGS, opponent: 1900 });
   });
 
   it('reads the evaluation engine saved before settings were one object', async () => {

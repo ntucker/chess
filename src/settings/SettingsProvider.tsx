@@ -55,8 +55,7 @@ export function SettingsProvider({ children }: { readonly children: ReactNode })
   const [settings, dispatch] = useReducer(settingsReducer, undefined, () =>
     NATIVE ? (loadSettings() ?? DEFAULT_SETTINGS) : DEFAULT_SETTINGS,
   );
-  // Whether the remembered settings have been read. With none remembered, `settings` doesn't
-  // change as they are, so it can't tell.
+  // Its own state, since reading them leaves `settings` as it is when none are remembered.
   const [isLoaded, markLoaded] = useReducer(() => true, NATIVE);
 
   const load = useEffectEvent(() => {
