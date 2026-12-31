@@ -45,6 +45,15 @@ describe('addressMoves', () => {
   it('stops at the first move that is not legal', () => {
     expect(addressMoves('e2e4 e2e5 e7e5')).toEqual(['e2e4']);
   });
+
+  it("writes castling as the game does, the king's two-square move, however the link does", () => {
+    const line = (white: string, black: string) =>
+      `e2e4 e7e5 g1f3 g8f6 f1c4 f8c5 ${white} ${black} d2d3`;
+    const recorded = line('e1g1', 'e8g8').split(' ');
+    expect(addressMoves(line('e1h1', 'e8h8'))).toEqual(recorded);
+    expect(addressMoves(line('e1g1', 'e8g8'))).toEqual(recorded);
+    expect(addressPlayed({ moves: line('e1h1', 'e8h8'), held: '1' })?.moves).toEqual(recorded);
+  });
 });
 
 describe('playOnHref', () => {
