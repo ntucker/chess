@@ -64,10 +64,10 @@ export interface Candidate {
   readonly guide?: string;
   /**
    * Where the position is several guides', the heading this row goes under (`underHeadings`): the
-   * title of the guide whose move it is, or `SHARED`.
+   * title of the guide whose move it is, or `SHARED`. A `facing` row's says whose guide it is from.
    */
   readonly under?: string;
-  /** The titles of the guides whose move a `SHARED` row is, where they aren't all of those there. */
+  /** The titles of the guides whose move a `SHARED` row is, where they aren't all of those there; of a `facing` row's, those that say no more of it. */
   readonly named?: readonly string[];
   /**
    * The move's share of the candidates' games in the band, from 0 to 1;
@@ -95,6 +95,8 @@ export interface Candidate {
   readonly rare?: boolean;
   /** A row of Stockfish's top moves (`engineCandidates`), not the guide's. */
   readonly engine?: true;
+  /** A move only the other side's guides have (`facingRows`), under a heading that says so. */
+  readonly facing?: true;
 }
 
 /** How often players in the opponent's band play a move, and whose replies estimate that where it isn't a count of their games. */

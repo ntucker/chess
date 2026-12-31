@@ -2,25 +2,32 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { type Color, COLORS } from '@/game/replay';
+import { type FacingParts, facingParts } from '@/lesson/facingPart';
 import { readLesson, type Lesson } from '@/lesson/lesson';
 import { type LessonIndex, lessonIndex } from '@/lesson/openings';
 import { sharedGuides, type SharedGuides } from '@/lesson/shared';
 
-import { sharedJson } from './lessonJson';
+import { facingJson, sharedJson } from './lessonJson';
+
+/** The registries of src/resources/lesson.ts with a file for each lesson, and the folder of assets/lessons it is in. */
+const REGISTRIES = { LESSONS: '', FACING: 'facing/' };
 
 /**
- * `source` (src/resources/lesson.ts) with lesson `id` in its `LESSONS`
- * registry, added unless it is there; throws when it has no registry, before
+ * `source` (src/resources/lesson.ts) with lesson `id` in its `LESSONS` and `FACING`
+ * registries, added unless it is there; throws when it lacks one, before
  * the importer writes anything. Writes and finds the key as Prettier formats
  * it: quoted only when it isn't an identifier.
  */
 export function registered(source: string, id: string): string {
   const key = /^[A-Za-z_$][\w$]*$/.test(id) ? id : `'${id}'`;
-  const [registry] = /export const LESSONS = \{\n(?:.*\n)*?(?=\};)/.exec(source) ?? [];
-  if (!registry) throw new Error('Could not find LESSONS in the lesson registry');
-  if (registry.includes(`\n  ${key}:`)) return source;
-  const entry = `  ${key}: () => import('@/assets/lessons/${id}.lesson'),\n`;
-  return source.replace(registry, () => registry + entry);
+  return Object.entries(REGISTRIES).reduce((before, [name, folder]) => {
+    const start = new RegExp(`export const ${name}\\b.* = \\{\\n(?:.*\\n)*?(?=\\};)`);
+    const [registry] = start.exec(before) ?? [];
+    if (!registry) throw new Error(`Could not find ${name} in the lesson registry`);
+    if (registry.includes(`\n  ${key}:`)) return before;
+    const entry = `  ${key}: () => import('@/assets/lessons/${folder}${id}.lesson'),\n`;
+    return before.replace(registry, () => registry + entry);
+  }, source);
 }
 
 /** The lesson in the file `path` (JSON), checked as `readLesson` checks it. */
@@ -52,6 +59,8 @@ export interface Derived {
   readonly index: LessonIndex;
   /** Each side's shared file. */
   readonly shared: Readonly<Record<Color, SharedGuides>>;
+  /** What each lesson says to the other side. */
+  readonly facing: FacingParts;
 }
 
 /** What `lessons`, all of them, give; throws where `lessonIndex` does. */
@@ -63,19 +72,30 @@ export function derive(lessons: readonly Lesson[]): Derived {
       white: sharedGuides(lessons, 'white'),
       black: sharedGuides(lessons, 'black'),
     },
+    facing: facingParts(lessons, index),
   };
 }
 
-/** Writes the lesson index `file`, one lesson a line, and each side's shared file in the folder `shared` beside it. */
-export function writeDerived(file: string, { index, shared }: Derived) {
+/**
+ * Writes the lesson index `file`, one lesson a line, and in the folders beside it each side's
+ * `shared` file and each lesson's `facing` one.
+ */
+export function writeDerived(file: string, { index, shared, facing }: Derived) {
   const lines = Object.entries(index).map(
     ([id, entry]) => `  ${JSON.stringify(id)}: ${JSON.stringify(entry)}`,
   );
   writeFileSync(file, `{\n${lines.join(',\n')}\n}\n`);
-  const folder = join(dirname(file), 'shared');
-  mkdirSync(folder, { recursive: true });
+  const folder = (name: string) => {
+    const path = join(dirname(file), name);
+    mkdirSync(path, { recursive: true });
+    return path;
+  };
+  const sharedFolder = folder('shared');
   for (const side of COLORS)
-    writeFileSync(join(folder, `${side}.lesson`), sharedJson(shared[side]));
+    writeFileSync(join(sharedFolder, `${side}.lesson`), sharedJson(shared[side]));
+  const facingFolder = folder('facing');
+  for (const [id, part] of Object.entries(facing))
+    writeFileSync(join(facingFolder, `${id}.lesson`), facingJson(part));
 }
 
 /** Writes what the lesson index `file`'s lessons give (`derive`), as their files are now. */

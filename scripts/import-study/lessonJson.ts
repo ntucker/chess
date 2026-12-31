@@ -1,3 +1,4 @@
+import type { FacingPart } from '@/lesson/facingPart';
 import { mapMoves, type Lesson, type LessonMove } from '@/lesson/lesson';
 import type { SharedGuides } from '@/lesson/shared';
 
@@ -10,6 +11,10 @@ export function lessonJson(lesson: Lesson): string {
 /** A side's shared file as JSON, with one position per line as in `lessonJson`. */
 export const sharedJson = (shared: SharedGuides): string =>
   `${entryLines(shared, ({ positions, lineEnds, ...rest }) => withLines(rest, { positions, lineEnds }))}\n`;
+
+/** What a lesson says to the other side as JSON, with one position per line as in `lessonJson`. */
+export const facingJson = ({ positions, ...rest }: FacingPart): string =>
+  `${withLines(rest, { positions })}\n`;
 
 /** `fields` as a JSON object on one line, followed by each of `records` with an entry per line. */
 function withLines(

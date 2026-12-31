@@ -61,6 +61,8 @@ interface StatusInput {
   readonly ending?: Verdict;
   /** The cue the board is in, in Explore (`cueHeadline`). */
   readonly cue?: CueStatus;
+  /** The titles of the other side's guides that go on from here (`Facing.moves`). */
+  readonly facing?: readonly string[];
 }
 
 /** A cue's acts with the moves its headline names, as the scoresheet writes them. */
@@ -114,6 +116,7 @@ export function describeStatus(
     practice,
     ending,
     cue,
+    facing = [],
   }: StatusInput,
 ): Status {
   if (loading) return { eyebrow: picking ? OPENINGS_TITLE : title, ...LOADING };
@@ -129,6 +132,9 @@ export function describeStatus(
   if (cue) return { eyebrow, ...cueHeadline(cue) };
   // Beyond the guide with auto play off, nobody replies: the learner moves both sides.
   const playOn = auto ? `play on against ${engine}` : 'play on, moving both sides';
+  const goesOn =
+    facing.length > 0 &&
+    `${rival}'s ${facing.length > 1 ? 'guides go' : 'guide goes'} on from here: ${listed(facing)}. Step back to return to yours, or ${playOn}.`;
   if (lineEnded && lineCompleted && practice?.clean)
     return {
       eyebrow,
@@ -149,7 +155,7 @@ export function describeStatus(
       detail:
         practice && !practice.clean
           ? 'This run wasn’t clean: a slip, a take-back, or Practice chosen after your first move. Go back to your first move and play it through.'
-          : `The guide stops here. Step back to try another branch, or ${playOn}.`,
+          : goesOn || `The guide stops here. Step back to try another branch, or ${playOn}.`,
       pastGuide: LINE_END,
     };
   // An `end` place is always a line end the headline tells (see above).
@@ -157,7 +163,9 @@ export function describeStatus(
     return {
       eyebrow,
       title: `${OFF_GUIDE}.`,
-      detail: `This position isn't in the lesson. Step back to return to the guide, or ${playOn}.`,
+      detail:
+        goesOn ||
+        `This position isn't in the lesson. Step back to return to the guide, or ${playOn}.`,
       pastGuide: OFF_GUIDE,
     };
   const leftDetail = practice && left && leftText(left);

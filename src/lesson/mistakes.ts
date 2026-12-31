@@ -32,7 +32,7 @@ export interface Trap {
   /** The marked move, then the guide's moves after it (`mistakeLine`). */
   readonly moves: readonly Uci[];
   readonly verdict?: Mistake['verdict'];
-  /** The learner's side plays the mistake: a trap the learner can fall into, not an opportunity. */
+  /** The learner's side, or whoever reads a `facing` guide, plays the mistake: a trap they can fall into, not an opportunity. */
   readonly learnerFalls: boolean;
 }
 
@@ -184,7 +184,7 @@ function trapAt(shown: GuidePages, key: PositionKey, uci: Uci): Trap {
       type: 'trap',
       moves: mistakeLine(lesson, key, move),
       ...(move.mistake.verdict && { verdict: move.mistake.verdict }),
-      learnerFalls: readPositionKey(key)!.turn === lesson.side,
+      learnerFalls: (readPositionKey(key)!.turn === lesson.side) !== !!lesson.facing,
     };
     byKey.set(id, trap);
   }

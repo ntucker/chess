@@ -23,7 +23,7 @@ import type { Candidate } from './select';
  * `searches` that still have rows to judge: those `analysis`, that
  * position's, doesn't list once it is final. The list's owner runs them
  * (`verdictSearch`), one after another: the rows a list shows from the
- * start, all in one search, then the rare ones. A row that joins the list
+ * start, all in one search, then the other side's guides' (`Candidate.facing`), then the rare ones. A row that joins the list
  * later is searched without those already judged.
  *
  * A row is judged as soon as a search of the position lists its move, once
@@ -69,7 +69,11 @@ export function useRowVerdicts({
       !isFinal(owns[n]) &&
       !settled.lines.some((listed) => listed.uci === uci),
   );
-  const searches = [waiting.filter(({ rare }) => !rare), waiting.filter(({ rare }) => rare)]
+  const searches = [
+    waiting.filter(({ rare, facing }) => !rare && !facing),
+    waiting.filter(({ facing }) => facing),
+    waiting.filter(({ rare }) => rare),
+  ]
     .filter((together) => together.length > 0)
     .map((together) => movesSearch(together.map(({ move }) => move.uci)));
   // The verdicts shown last at this position, kept across renders (react.dev,

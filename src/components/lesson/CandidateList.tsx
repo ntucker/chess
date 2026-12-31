@@ -116,6 +116,8 @@ interface Props extends ListProps {
  * says which moves, and `rowShares` which show their share of the games.
  * Stockfish's best after the guide's moves (`engineBest`) is marked as the
  * top engine move, and rare rows show when the learner asks for them, last or under their heading.
+ * After them come the moves only the other side's guides have (`facingRows`), under whose they are;
+ * what those guides say of any row's move, it says under it (`facing`).
  *
  * Every row whose move serves an opportunity says how under it (`steps`):
  * leads to a trap, sets it, or punishes the mistake. Before the mistake, it
@@ -131,8 +133,8 @@ interface Props extends ListProps {
  * Pointing at a row previews its move on the board; pressing it plays the move when it's the
  * learner's to play. Each row's dot matches its arrow on the board; the dot of a row the board
  * draws no arrow for is hollow: a rare row's, an opportunity's added row, one of Stockfish's top
- * moves but its best, or a move the person played against has never played (Stockfish's own arrow
- * marks it where it is the best). Against a person with games from here (`theirs`), every row says
+ * moves but its best, one only the other side's guides have, or a move the person played against has
+ * never played (Stockfish's own arrow marks it where it is the best). Against a person with games from here (`theirs`), every row says
  * in how many of them they played its move, beside a tick at how often players at their level do
  * (`ShareBar`); a comfortable list's key says how many games they have, and a compact one leaves
  * that to each count's tooltip. A move they played once says that it is no habit yet. Where they
@@ -155,6 +157,8 @@ export function CandidateList({
   opportunities,
   steps,
   stepRows,
+  facingRows,
+  facing,
   trapsBy,
   person,
   rare,
@@ -180,6 +184,7 @@ export function CandidateList({
     candidates,
     engineBest,
     stepRows,
+    facingRows,
     rare,
     rareShown,
     home,
@@ -222,59 +227,65 @@ export function CandidateList({
   const [opened, setOpened] = useState<{ readonly position: string; readonly uci: Uci }>();
   const openedHere = opened?.position === position ? opened.uci : undefined;
   const labelled = useLabelled();
+  // The other side's guides' rows come after the toggle of the others' rare ones.
+  const guided = rows.length - facingRows.length;
+  const rowViews = rows.map(
+    ({ candidate, share, ofGames, level, guessed, guessedFrom, shareTip: tip }, index) => [
+      startsGroup(rows[index - 1]?.candidate, candidate) ? (
+        <MotionView key={`guide ${candidate.under}`} id={`guide ${candidate.under}`}>
+          <GroupHead guide={candidate.under} divided={index > 0} styles={styles} />
+        </MotionView>
+      ) : null,
+      <MotionView key={candidate.move.uci} id={candidate.move.uci}>
+        <Row
+          candidate={candidate}
+          main={candidate === main}
+          topEngine={candidate === engineBest}
+          added={stepRows.includes(candidate) || !!candidate.facing}
+          book={book.get(candidate.move.uci) ?? bookLabel(candidate.move)}
+          judged={verdicts !== undefined}
+          verdict={verdicts?.get(candidate.move.uci)}
+          opportunity={opportunities.has(candidate.move.uci)}
+          step={steps?.get(candidate.move.uci)}
+          words={words}
+          opened={candidate.move.uci === openedHere}
+          onOpen={(open) => setOpened(open ? { position, uci: candidate.move.uci } : undefined)}
+          pointed={candidate.move.uci === pointed}
+          loading={candidate.move.uci === loadingMove}
+          playedTip={candidate.move.uci === played ? playedTip : undefined}
+          mark={marks.get(candidate.move.uci)}
+          // Every row keeps room for a mark once one has one, so their shares line up.
+          markSlot={shownMarks.size > 0}
+          leadsTo={compact && !leadsAlways(candidate) ? undefined : leadsTo(candidate)}
+          named={candidate.named}
+          facing={facing.get(candidate.move.uci)}
+          styles={styles}
+          share={share}
+          ofGames={ofGames}
+          level={level}
+          guessed={guessed}
+          guessedFrom={guessedFrom}
+          shareSlot={shareSlot}
+          compared={compared}
+          countWidth={countWidth}
+          shareTip={rowTip(tip)}
+          playable={playable}
+          onPlay={onPlay}
+          onPoint={onPoint}
+          onTabOut={
+            index === rows.length - 1 && (candidate.facing || !rare.length) ? onTabOut : undefined
+          }
+        />
+      </MotionView>,
+    ],
+  );
   // Showing or hiding the rare rows, or a row's traps, slides the rows below; rare rows fade in or out.
   // Another position's moves are another list, so leaving one with its rare rows shown
   // swaps the rows at once instead of fading them, while rows reordered in one position
   // (a deeper search re-ranking Stockfish's) still glide.
   const list = (
     <MotionList key={position} layoutDependency={`${rareShown} ${openedHere}`}>
-      {rows.flatMap(
-        ({ candidate, share, ofGames, level, guessed, guessedFrom, shareTip: tip }, index) => [
-          startsGroup(rows[index - 1]?.candidate, candidate) ? (
-            <MotionView key={`guide ${candidate.under}`} id={`guide ${candidate.under}`}>
-              <GroupHead guide={candidate.under} divided={index > 0} styles={styles} />
-            </MotionView>
-          ) : null,
-          <MotionView key={candidate.move.uci} id={candidate.move.uci}>
-            <Row
-              candidate={candidate}
-              main={candidate === main}
-              topEngine={candidate === engineBest}
-              added={stepRows.includes(candidate)}
-              book={book.get(candidate.move.uci) ?? bookLabel(candidate.move)}
-              judged={verdicts !== undefined}
-              verdict={verdicts?.get(candidate.move.uci)}
-              opportunity={opportunities.has(candidate.move.uci)}
-              step={steps?.get(candidate.move.uci)}
-              words={words}
-              opened={candidate.move.uci === openedHere}
-              onOpen={(open) => setOpened(open ? { position, uci: candidate.move.uci } : undefined)}
-              pointed={candidate.move.uci === pointed}
-              loading={candidate.move.uci === loadingMove}
-              playedTip={candidate.move.uci === played ? playedTip : undefined}
-              mark={marks.get(candidate.move.uci)}
-              // Every row keeps room for a mark once one has one, so their shares line up.
-              markSlot={shownMarks.size > 0}
-              leadsTo={compact && !leadsAlways(candidate) ? undefined : leadsTo(candidate)}
-              named={candidate.named}
-              styles={styles}
-              share={share}
-              ofGames={ofGames}
-              level={level}
-              guessed={guessed}
-              guessedFrom={guessedFrom}
-              shareSlot={shareSlot}
-              compared={compared}
-              countWidth={countWidth}
-              shareTip={rowTip(tip)}
-              playable={playable}
-              onPlay={onPlay}
-              onPoint={onPoint}
-              onTabOut={!rare.length && index === rows.length - 1 ? onTabOut : undefined}
-            />
-          </MotionView>,
-        ],
-      )}
+      {rowViews.slice(0, guided).flat()}
       {rare.length ? (
         <MotionView id={RARE_TOGGLE}>
           <RareToggle
@@ -282,10 +293,11 @@ export function CandidateList({
             count={rare.length}
             shown={rareShown}
             onToggle={() => onShowRare(!rareShown)}
-            onTabOut={onTabOut}
+            onTabOut={facingRows.length ? undefined : onTabOut}
           />
         </MotionView>
       ) : null}
+      {rowViews.slice(guided).flat()}
     </MotionList>
   );
   const title = owner ? `${owner}'s ${heading}` : heading;
@@ -355,7 +367,7 @@ function RareToggle({
   readonly count: number;
   readonly shown: boolean;
   readonly onToggle: () => void;
-  readonly onTabOut: () => void;
+  readonly onTabOut?: () => void;
 }) {
   const { theme } = useTheme();
   // Never singular: a list hides rare rows only when at least FEWEST_RARE are rare.
@@ -424,6 +436,8 @@ interface RowFacts extends CountedShare {
   readonly leadsTo?: string;
   /** The titles of the guides it names (`Candidate.named`). */
   readonly named?: readonly string[];
+  /** What the other side's guides say of the move (`ListProps.facing`). */
+  readonly facing?: string;
   readonly playable: boolean;
   /** The list's density's styles. */
   readonly styles: Styles;
@@ -431,7 +445,7 @@ interface RowFacts extends CountedShare {
 
 interface RowProps extends RowFacts {
   readonly main: boolean;
-  /** A move only an opportunity lists (`stepRows`). */
+  /** A move only an opportunity or the other side's guides list (`stepRows`, `facingRows`). */
   readonly added: boolean;
   /** Its traps show under it, by the learner's next move. */
   readonly opened: boolean;
@@ -474,6 +488,7 @@ function Row({
   markSlot,
   leadsTo,
   named,
+  facing,
   styles,
   share,
   ofGames,
@@ -531,6 +546,7 @@ function Row({
     shareTip,
     leadsTo,
     named,
+    facing,
     playable,
     styles,
   });
@@ -828,10 +844,10 @@ function describeRow(facts: RowFacts) {
   };
 }
 
-/** The guides a row names, of the several at its position. */
-function guidesPart({ named }: RowFacts) {
-  if (!named?.length) return undefined;
-  const titles = named.join(', ');
+/** The guides a row names, of the several at its position, and what the other side's say of its move. */
+function guidesPart({ named = [], facing }: RowFacts) {
+  if (!named.length && !facing) return undefined;
+  const titles = [named.join(', '), facing].filter(Boolean).join(' · ');
   return {
     key: 'guides',
     shows: (

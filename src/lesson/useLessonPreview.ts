@@ -25,20 +25,18 @@ export interface BoardPointing {
  * (`peek.ts`): the preview of a candidate or an opportunity's row, the piece
  * picked up, the idea card's note, the idea playing back, and the handlers
  * that point, in the panel (`pointing`) and on the board (`boardPointing`).
- * `top` and `stepRows` are the rows the list shows besides the guide's. While
+ * `added` are the rows the list shows besides the guide's. While
  * `pending`, a lesson is loading and nothing previews.
  */
 export function useLessonPreview(
   [{ peek }, dispatch]: ScreenStore,
   {
     view,
-    top,
-    stepRows,
+    added,
     pending,
   }: {
     readonly view: LessonView;
-    readonly top: readonly Candidate[];
-    readonly stepRows: readonly Candidate[];
+    readonly added: readonly Candidate[];
     readonly pending: boolean;
   },
 ) {
@@ -47,10 +45,7 @@ export function useLessonPreview(
   const playing = here?.kind === 'play' ? here : undefined;
   // A playback plays in its candidate's position, wherever the pointer goes.
   const pointer = playing ? playing.from : here?.candidate;
-  const previewOf = useCallback(
-    (at: Pointer) => preview(view, at, [...top, ...stepRows]),
-    [view, top, stepRows],
-  );
+  const previewOf = useCallback((at: Pointer) => preview(view, at, added), [view, added]);
   const previewed = useMemo(() => pointer && previewOf(pointer), [pointer, previewOf]);
   // Rows report every mouse move, and a dispatch renders the screen even when
   // the reducer keeps its state, so the mouse moving on a row already pointed

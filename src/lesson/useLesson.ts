@@ -15,6 +15,7 @@ import { usePlayedPerson } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 import { SLICE_MS } from '@/slices';
 
+import { type FacingGuides, facingRows } from './facing';
 import { cueActs, guidance, listsReplies } from './guidance';
 import {
   bookMoves,
@@ -42,7 +43,7 @@ import { usePracticeRun } from './usePracticeRun';
 import { useProgressMarks } from './useProgressMarks';
 import { useRowVerdicts } from './useRowVerdicts';
 import { useVerdictSearch } from './useVerdictSearch';
-import { lessonView } from './view';
+import { lessonView, withFacing } from './view';
 
 /**
  * The lesson `explored` played on the board, the game held in `store` and
@@ -71,6 +72,7 @@ export function useLesson(
     opened,
     stepSources,
     guides,
+    facing,
   }: {
     readonly pending: boolean;
     readonly playedThrough?: boolean;
@@ -84,6 +86,8 @@ export function useLesson(
      * (`shownLesson`). Without them the game is all in `explored`'s.
      */
     readonly guides?: GameGuides;
+    /** What is loaded of the other side's guides, where the page shows it (`showsFacing`). */
+    readonly facing?: FacingGuides;
   },
 ) {
   const [{ mode: run, peek, rareKey }, dispatch] = screen;
@@ -121,11 +125,12 @@ export function useLesson(
   // plays its own moves instead, and so does a cue for as long as its payoff takes.
   const profile = usePlayedPerson(walking ? undefined : settings.profile);
   const replier = acts?.payoff === 'playing' ? undefined : profile;
-  const view = useAgainstPerson(guideView, line, {
+  const againstView = useAgainstPerson(guideView, line, {
     opponent,
     profile: replier,
     listed: listsReplies({ mode, picking, switches: settings }),
   });
+  const view = useMemo(() => withFacing(againstView, facing), [againstView, facing]);
   const ended = useMemo(() => endedAt(played, moves, shownPly), [played, moves, shownPly]);
   const { lineEnd } = view;
   const lineCompleted =
@@ -186,17 +191,26 @@ export function useLesson(
     opened,
     top,
   });
-  // Every row Stockfish judges, as the board's search deepens: the guide's,
-  // its own top moves, and those of moves that serve an opportunity.
+  const facingShown = useMemo(
+    () =>
+      view.facing
+        ? facingRows(view.key, view.facing, [...view.candidates, ...top, ...stepRows])
+        : NO_ROWS,
+    [view, top, stepRows],
+  );
+  // The rows beside the guide's: Stockfish's top moves, those of moves that serve an opportunity,
+  // and the other side's guides'.
+  const added = useMemo(() => [...top, ...stepRows, ...facingShown], [top, stepRows, facingShown]);
+  // Stockfish judges every row, as the board's search deepens.
   const { verdicts, searches } = useRowVerdicts({
     line,
-    rows: [...view.candidates, ...top, ...stepRows],
+    rows: [...view.candidates, ...added],
     analysis,
     mover: current.turn,
     side: lesson.side,
   });
 
-  const pointed = useLessonPreview(screen, { view, top, stepRows, pending });
+  const pointed = useLessonPreview(screen, { view, added, pending });
   const { previewed, lifted, note, playing } = pointed;
   const playedNote = playing?.played;
   const best = analysis?.lines[0].uci;
@@ -220,6 +234,7 @@ export function useLesson(
         quality,
         steps,
         stepRows,
+        facingRows: facingShown,
       }),
     [
       view,
@@ -238,6 +253,7 @@ export function useLesson(
       quality,
       steps,
       stepRows,
+      facingShown,
     ],
   );
   useVerdictSearch({ shown, line, searches, rareShown, final, quality });
@@ -296,6 +312,8 @@ export function useLesson(
     ...pointed.pointing,
   };
 }
+
+const NO_ROWS: readonly Candidate[] = [];
 
 /**
  * Works out where the lines of `lesson` and of the `guides` loaded beside it end (`impliedEnds`) a

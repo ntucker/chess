@@ -1,0 +1,158 @@
+/**
+ * What the other side's guides say of a game (docs: src/lesson/AGENTS.md): playing the London down
+ * a line the Anti-London covers, what that guide says of the position, of each move and past the
+ * learner's own guide. The lesson is about the learner's guides, so this stays apart from what they say
+ * (`GameGuides`): nothing that decides what is book, what the opponent plays or what Practice
+ * tests can read it. The view holds it beside its own (`LessonView.facing`), and every place that
+ * shows it says which guide it is from.
+ */
+import { type Color, colorName, keyTurn } from '@/game/replay';
+import { groupBy } from '@/group';
+import { listed } from '@/words';
+
+import type { FacingPart, FacingParts } from './facingPart';
+import type { GuidePages, LessonMove, LessonSource, PositionKey, Uci } from './lesson';
+import { playsAsBook } from './lesson';
+import { type GuidePath, type LessonIndex, type PathStep, stepAfter } from './openings';
+import { type Candidate, entryWithMoves, moveCandidates } from './select';
+
+/** The other side's guides that a game goes through, with the parts loaded of them. */
+export interface FacingGuides {
+  readonly index: LessonIndex;
+  /** The path of the other side's guides (`guidePath`), for the moves the learner's game has. */
+  readonly path: GuidePath;
+  /** By lesson id: a guide not loaded, or not yet, says nothing. */
+  readonly parts: FacingParts;
+}
+
+/** What the other side's guide says of a move there, to whoever plays against it. */
+export interface FacingMove {
+  /** The guide's title. */
+  readonly title: string;
+  /**
+   * - `recommends`: its own learner's move, which it teaches them.
+   * - `punishes`: a mistake of the reader's, which it teaches how to answer.
+   * - `warns`: a mistake of its own learner's.
+   * - `covers`: another move it goes on after.
+   */
+  readonly says: 'recommends' | 'punishes' | 'warns' | 'covers';
+}
+
+/**
+ * The ids of the guides to load for `path`: those of every position of the game where neither side
+ * is picking an opening (`own`, the learner's path), so that stepping through it loads no more.
+ */
+export const facingIds = <Id extends string>(path: GuidePath<Id>, own: GuidePath<Id>): Id[] => [
+  ...new Set(
+    path.steps.flatMap(({ picking, guides }, n) =>
+      picking || (own.steps[n]?.picking ?? true) ? [] : guides,
+    ),
+  ),
+];
+
+/** What each of the other side's guides at the position after `ply` moves says: none while they pick an opening. */
+export const facingAt = ({ path, parts }: FacingGuides, ply: number) =>
+  partsIn(parts, path.steps[ply]);
+
+/** `facingAt` for `key`, reached by a move from the position after `ply` moves, whether the game plays it or not. */
+export const facingAfter = ({ index, path, parts }: FacingGuides, ply: number, key: PositionKey) =>
+  partsIn(parts, stepAfter(index, path, ply, key));
+
+const partsIn = (parts: FacingParts, { picking, guides, key }: PathStep): readonly FacingPart[] =>
+  picking
+    ? []
+    : guides.flatMap((id) => {
+        const part = (parts as Partial<FacingParts>)[id];
+        // The table of guides doesn't list every position: there `guides` are those the game came through.
+        return part && key in part.positions ? [part] : [];
+      });
+
+/** What `parts` say of each move they have at `key`, the ones to look at first first (`ORDER`). */
+export function facingMoves(
+  parts: readonly FacingPart[],
+  key: PositionKey,
+): ReadonlyMap<Uci, readonly FacingMove[]> {
+  const mover = keyTurn(key);
+  const all = parts.flatMap((part) =>
+    (entryWithMoves(part, key)?.moves ?? []).map((move) => ({
+      uci: move.uci,
+      said: { title: part.title, says: saysOf(move, mover === part.side) },
+    })),
+  );
+  // Array.sort is stable, so moves alike stay in the guides' order.
+  all.sort((a, b) => ORDER.indexOf(a.said.says) - ORDER.indexOf(b.said.says));
+  return new Map(
+    [...groupBy(all, ({ uci }) => uci)].map(([uci, moves]) => [uci, moves.map(({ said }) => said)]),
+  );
+}
+
+/** The titles of the guides with a move among `moves`. */
+export const facingTitles = (moves: ReadonlyMap<Uci, readonly FacingMove[]>): string[] => [
+  ...new Set([...moves.values()].flatMap((said) => said.map(({ title }) => title))),
+];
+
+const ORDER: readonly FacingMove['says'][] = ['recommends', 'punishes', 'warns', 'covers'];
+
+/** What a guide says of `move`, its own learner's (`own`) or the reader's. */
+function saysOf(move: LessonMove, own: boolean): FacingMove['says'] {
+  if (own && playsAsBook(move)) return 'recommends';
+  if (move.mistake) return own ? 'warns' : 'punishes';
+  return 'covers';
+}
+
+/**
+ * The rows of `moves` at `key` that `listed` lacks, under a heading of their own (`Candidate.under`)
+ * that says whose guide they are from. As moves alone: a guide's labels are its own learner's,
+ * so none may read as the reader's book move.
+ */
+export function facingRows(
+  key: PositionKey,
+  {
+    side,
+    moves,
+  }: { readonly side: Color; readonly moves: ReadonlyMap<Uci, readonly FacingMove[]> },
+  listed: readonly Candidate[],
+): Candidate[] {
+  const unlisted = [...moves.keys()].filter((uci) => !listed.some(({ move }) => move.uci === uci));
+  const titles = new Set(unlisted.flatMap((uci) => moves.get(uci)!.map(({ title }) => title)));
+  const [title, ...others] = titles;
+  const under = others.length ? `${colorName(side)}'s guides` : guideOf({ side, title });
+  return moveCandidates(key, unlisted).map((row) => {
+    // What the others say of it names them (`facingText`).
+    const covering = moves.get(row.move.uci)!.filter(({ says }) => says === 'covers');
+    const named = others.length ? covering.map(({ title }) => title) : [];
+    return { ...row, facing: true, under, ...(named.length && { named }) };
+  });
+}
+
+/** A guide's title where the page is about the other side's: "Black's guide: Anti-London". */
+export const guideOf = ({ side, title }: Pick<GuidePages, 'side' | 'title'>) =>
+  `${colorName(side)}'s guide: ${title}`;
+
+/**
+ * What a row says the other side's guides think of its move: "Anti-London recommends this". Of one
+ * they only cover, nothing, unless no guide's name says where it is from (`unnamed`): "Anti-London covers this".
+ */
+export function facingText(moves: readonly FacingMove[], unnamed = false): string | undefined {
+  const bySense = groupBy(moves, ({ says }) => says);
+  const said = SENSES.filter(([says]) => says !== 'covers' || unnamed).flatMap(
+    ([says, one, several]) => {
+      const titles = bySense.get(says)?.map(({ title }) => title) ?? [];
+      return titles.length ? [`${listed(titles)} ${titles.length > 1 ? several : one}`] : [];
+    },
+  );
+  return said.join('; ') || undefined;
+}
+
+const SENSES = [
+  ['recommends', 'recommends this', 'recommend this'],
+  ['punishes', 'punishes this', 'punish this'],
+  ['warns', 'warns against this', 'warn against this'],
+  ['covers', 'covers this', 'cover this'],
+] as const;
+
+/** The sources of the guides that say something after `ply` moves, of the position or the move into it. */
+export const facingSources = (guides: FacingGuides, ply: number): readonly LessonSource[] =>
+  [...facingAt(guides, ply), ...(ply === 0 ? [] : facingAt(guides, ply - 1))].flatMap(
+    ({ id }) => guides.index[id].sources,
+  );

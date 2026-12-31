@@ -22,6 +22,7 @@ import {
   momentUrl,
   type VideoMoment,
 } from '@/lesson/lesson';
+import { guideOf } from '@/lesson/facing';
 import type { BoardIdea, BoardNote } from '@/lesson/mistakes';
 import type { Playback, Playing } from '@/lesson/usePlayback';
 import type { NotePlace } from '@/lesson/view';
@@ -74,7 +75,7 @@ interface Props {
  * each note's kind, its sentence, the study's own words behind "More", the
  * study's verdict, a play-through for a plan, a line or a trap, and a mark
  * naming the AI model that wrote it where no guide explains the move, each
- * under its guide's title where several speak. A note
+ * under its guide's title where several speak, or one of the other side's (`guideOf`). A note
  * whose idea is on the board, pointed at or playing back, lights its rule in
  * that idea's color.
  */
@@ -98,7 +99,8 @@ export function IdeaCard({
   const lead = compact ? <Lead>{`${title}${leadsTo ? ` (${leadsTo})` : ''}: `}</Lead> : undefined;
   // With no notes the card names the move itself ("No notes on g6"), so leads only to say where it goes.
   const emptyLead = leadsTo ? lead : undefined;
-  const oneGuide = notes.every(({ lesson }) => lesson.id === notes[0].lesson.id);
+  // The other side's guides are always named: their "you" is the other player.
+  const named = notes.some(({ lesson }) => lesson.facing || lesson.id !== notes[0].lesson.id);
   return (
     <Stack
       style={compact ? undefined : labelled}
@@ -111,9 +113,9 @@ export function IdeaCard({
         <View>
           {notes.map((shown, index) => (
             <Fragment key={shownNoteKey(shown)}>
-              {oneGuide || shown.lesson.id === notes[index - 1]?.lesson.id ? null : (
+              {!named || shown.lesson.id === notes[index - 1]?.lesson.id ? null : (
                 <GuideName style={[index > 0 && styles.nextGuide, compact && styles.compactGuide]}>
-                  {shown.lesson.title}
+                  {shown.lesson.facing ? guideOf(shown.lesson) : shown.lesson.title}
                 </GuideName>
               )}
               <NoteView

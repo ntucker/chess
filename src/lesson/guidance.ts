@@ -109,6 +109,11 @@
  *   is its mistake, or punishes it. Such a move nothing else lists gets a
  *   row of its own after them (`stepRows`), judged like the guide's, whose
  *   arrow shows only when it is previewed or its piece picked up.
+ * - What the other side's guides say (`LessonView.facing`) shows in Explore
+ *   only (`showsFacing`), after the learner's own guides' and under a name that says
+ *   whose it is: their notes, their moves that nothing else lists
+ *   (`facingRows`), drawn only when previewed or picked up, and what they say
+ *   of the moves listed.
  * - An opportunity row previewed, a list row's set-up (`SetupPreview`) or a
  *   guide row's line (`GuideRowPreview`), shows its own position, so the
  *   board draws nothing of the game's: no candidates, ideas or analysis
@@ -210,6 +215,8 @@ export interface GuidanceInput {
   readonly steps?: ReadonlyMap<Uci, TrapStep>;
   /** The rows of those moves nothing else lists (`stepRows`). */
   readonly stepRows?: readonly Candidate[];
+  /** The rows of the other side's guides' moves nothing else lists (`facingRows`). */
+  readonly facingRows?: readonly Candidate[];
   /**
    * The move a reviewed game played at the position: its row lists with the
    * common ones even where rare, so it shows while the rarer rows stay hidden.
@@ -278,6 +285,8 @@ export interface Guidance {
    * Stockfish's rows list (`stepRows`), after them; the board draws none at rest.
    */
   readonly stepRows: readonly Candidate[];
+  /** The rows of the other side's guides' moves nothing else lists, after all the others; the board draws none at rest. */
+  readonly facingRows: readonly Candidate[];
   /**
    * Stockfish's verdict on each candidate, by move, where the list shows
    * verdicts and each row's change in pawns: in Explore. A candidate missing
@@ -417,6 +426,12 @@ export function stepRows(
 }
 
 /**
+ * Whether what the other side's guides say shows (`LessonView.facing`): in Explore only, since they
+ * name the answers to what Practice tests the learner on, and the opponent plays none of it.
+ */
+export const showsFacing = (mode: LessonMode) => mode === 'explore';
+
+/**
  * Whether Stockfish's moves and its verdicts show, on the list or the board:
  * in Explore only, since each can name the answer Practice tests the learner
  * on. So in Practice the lesson searches nothing for them.
@@ -440,7 +455,10 @@ const listsTopMoves = (view: LessonView, mode: LessonMode) =>
  * dragged. The lesson's list has Stockfish's rows too, which the review shows
  * on a card of their own.
  */
-export type JudgedList = Pick<Guidance, 'candidates' | 'stepRows' | 'rare' | 'verdicts'> &
+export type JudgedList = Pick<
+  Guidance,
+  'candidates' | 'stepRows' | 'facingRows' | 'rare' | 'verdicts'
+> &
   Partial<Pick<Guidance, 'top'>> & { readonly pointedMove?: Uci };
 
 /** The lesson's list as `verdictSearch` judges it: the move pointed at is its preview's. */
@@ -495,6 +513,7 @@ const listedMoves = (shown: JudgedList, rareShown: boolean) =>
     ...shown.stepRows,
     ...(shown.top ?? []),
     ...(rareShown ? shown.rare : []),
+    ...shown.facingRows,
   ].map(({ move }) => move.uci);
 
 /**
@@ -515,7 +534,9 @@ function rowSearch(
   // Stockfish rates the guide's rows and the opportunities', whose verdict
   // may still be coming, and its own rows, judged from the board's analysis.
   const guideRows = new Set(
-    [...shown.candidates, ...shown.stepRows, ...shown.rare].map(({ move }) => move.uci),
+    [...shown.candidates, ...shown.stepRows, ...shown.rare, ...shown.facingRows].map(
+      ({ move }) => move.uci,
+    ),
   );
   const rated = (uci: Uci) => guideRows.has(uci) || verdicts.has(uci);
   // A `provisional` verdict counts as unjudged, so where the move leads is
@@ -585,7 +606,8 @@ export function listedEngineMoves(
  * A list's rows, in order: the guide's (or Stockfish's), Stockfish's best
  * after them, the opportunities' moves nothing else lists, then the rare ones
  * while shown. Where the rows have headings, each comes with the others under its
- * own, those of the guide titled `home` before other guides' (`underHeadings`).
+ * own, those of the guide titled `home` before other guides' (`underHeadings`). The other side's
+ * guides' come last, under theirs.
  */
 export const shownRows = ({
   candidates,
@@ -594,6 +616,7 @@ export const shownRows = ({
   rare,
   rareShown,
   home,
+  facingRows = NO_ROWS,
 }: {
   readonly candidates: readonly Candidate[];
   readonly engineBest?: Candidate;
@@ -602,11 +625,14 @@ export const shownRows = ({
   readonly rareShown: boolean;
   /** The title of the guide the page is on. */
   readonly home?: string;
-}) =>
-  underHeadings(
+  readonly facingRows?: readonly Candidate[];
+}) => [
+  ...underHeadings(
     [...candidates, ...(engineBest ? [engineBest] : []), ...stepRows, ...(rareShown ? rare : [])],
     home,
-  );
+  ),
+  ...facingRows,
+];
 
 /**
  * Whether the opponent's replies are listed: in Explore, where the moves pick
@@ -655,6 +681,10 @@ export function guidance(input: GuidanceInput): Guidance {
       : restingNotes(view, explore, switches);
   const allowed = (idea: BoardIdea) => !isLearnerTrap(idea) || switches.showTraps;
   const ideas = notes.flatMap((shown) => noteIdeas(shown, allowed));
+  // Of the notes on the learner's own guides.
+  const ownIdeas = notes
+    .filter(({ lesson }) => !lesson.facing)
+    .flatMap((shown) => noteIdeas(shown, allowed));
   const moveIdeas = new Set(
     notes.filter((shown) => !isPositionNote(shown)).flatMap(({ note }) => note.ideas ?? []),
   );
@@ -679,12 +709,14 @@ export function guidance(input: GuidanceInput): Guidance {
   const pointedNote = !playing && pointed && pointable.includes(pointed) ? pointed : undefined;
   const top = engine?.top ?? NO_ROWS;
   const added = input.stepRows ?? [];
+  const facing = input.facingRows ?? [];
   const board = boardShown({
     candidates,
-    liftable: [...withRare, ...top, ...added],
+    liftable: [...withRare, ...top, ...added, ...facing],
     preview,
     lifted,
     ideas,
+    ownIdeas,
     playing,
     pointed: pointedNote,
     showMoves: movesShown,
@@ -758,6 +790,7 @@ export function guidance(input: GuidanceInput): Guidance {
     top,
     steps: input.steps,
     stepRows: added,
+    facingRows: facing,
     verdicts,
     opportunities: explore ? pointedOut(view, picking, input.steps) : NO_OPPORTUNITIES,
     refutation,
@@ -934,7 +967,8 @@ const isCandidate = (view: LessonView, uci: Uci | undefined) =>
  * (`liftable`: dragged or selected); or else the listed candidates, but for
  * those the person played against never plays, with only traps beside them
  * (every idea where none are listed); with `showMoves` off, the traps and the
- * ideas of the move just played instead.
+ * ideas of the move just played instead. The other side's guides' ideas draw
+ * only pointed at, or with a sliding preview the learner's own guides draw nothing for.
  */
 function boardShown({
   candidates,
@@ -942,6 +976,7 @@ function boardShown({
   preview,
   lifted,
   ideas,
+  ownIdeas,
   playing,
   pointed,
   showMoves,
@@ -954,6 +989,8 @@ function boardShown({
   /** The square of the piece in hand: a drag, or a piece selected by a click. */
   readonly lifted?: Candidate['from'];
   readonly ideas: readonly ShownIdea[];
+  /** Of `ideas`, those of the learner's own guides. */
+  readonly ownIdeas: readonly ShownIdea[];
   readonly playing?: ShownPlayback;
   readonly pointed?: BoardNote;
   readonly showMoves: boolean;
@@ -964,17 +1001,18 @@ function boardShown({
   if (pointed) {
     return { candidates: [], drawn: ideas.filter(({ idea }) => pointed.ideas?.includes(idea)) };
   }
-  if (slidCandidate(preview)) return { candidates: [], drawn: ideas };
+  // Two sides' plans at once would read as one.
+  if (slidCandidate(preview)) return { candidates: [], drawn: ownIdeas.length ? ownIdeas : ideas };
   if (lifted) return { candidates: liftable.filter(({ from }) => from === lifted), drawn: [] };
-  if (!candidates.length) return { candidates, drawn: ideas };
+  if (!candidates.length) return { candidates, drawn: ownIdeas };
   if (showMoves)
     return {
       candidates: candidates.filter((row) => !neverPlayed(row)),
-      drawn: ideas.filter(isTrap),
+      drawn: ownIdeas.filter(isTrap),
     };
   return {
     candidates: [],
-    drawn: ideas.filter((shown) => isTrap(shown) || moveIdeas.has(shown.idea)),
+    drawn: ownIdeas.filter((shown) => isTrap(shown) || moveIdeas.has(shown.idea)),
   };
 }
 
@@ -984,7 +1022,7 @@ function restingNotes(
   explore: boolean,
   switches: LessonSwitches,
 ): readonly ShownNote[] {
-  if (explore) return view.notes;
+  if (explore) return view.facing ? [...view.notes, ...view.facing.notes] : view.notes;
   return [...practiceNotes(view, switches.showTraps), ...freedNotes(view, switches.auto)];
 }
 

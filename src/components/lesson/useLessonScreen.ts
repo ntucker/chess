@@ -16,12 +16,14 @@ import { type GameStore, useShownLine } from '@/game/useGame';
 import {
   listsOpportunities,
   newsShown,
+  showsFacing,
   showsStockfish,
   opportunitiesShown,
   shownRows,
 } from '@/lesson/guidance';
 import { candidateWords } from '@/lesson/candidateWords';
 import type { ReachedCue } from '@/lesson/cue';
+import { facingTitles } from '@/lesson/facing';
 import { listProps } from '@/lesson/guideList';
 import {
   creditsAt,
@@ -76,7 +78,13 @@ import type { NamedPerson, PersonChoice, PersonGames } from '@/profile/person';
 import { profileKey } from '@/profile/profile';
 import type { Mark } from '@/progress/progress';
 import { getLichessSignedIn } from '@/resources/accounts';
-import { getLessons, getShared, LessonIndexContext, type LessonId } from '@/resources/lesson';
+import {
+  getLessons,
+  getShared,
+  LessonIndexContext,
+  type LessonId,
+  useFacingGuides,
+} from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
 import { usePlayedPerson } from '@/resources/profiles';
 import { saveSetup, unsaveSetup, useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
@@ -287,6 +295,7 @@ export function useLessonScreen({
   // The screen waits for each lesson its guides name (`useLoadedGuides`).
   const lesson =
     (walk && mode === 'practice' && homeLesson(guides, shownPly)) || shownLesson(guides, shownPly)!;
+  const facing = useFacingGuides(guides.path, store[0].moves, showsFacing(mode));
   const stepSources = useStepSources({
     shipped,
     guides: shippedGuides,
@@ -331,6 +340,7 @@ export function useLessonScreen({
     opened: openedSetup?.guide,
     stepSources,
     guides,
+    facing,
   });
   const { acts, opportunity } = guidance;
   // The screen's last hook: what follows is worked out from these, and the
@@ -369,9 +379,10 @@ export function useLessonScreen({
   const guideOfCue =
     acts && listing ? cueGuide(counted, acts.cue.before, band, openedSetup?.guide) : undefined;
   // The card is for notes, or for the notes of a candidate pointed at.
-  // Only the guide's have any.
+  // Only the guides' have any.
   const ideaCard =
     guidance.notes.length > 0 ||
+    guidance.facingRows.length > 0 ||
     (guidance.candidates.length > 0 && view.candidates.some(isGuideRow));
   const names = pathNames(view.variation);
   const { result } = game.latest;
@@ -491,6 +502,7 @@ export function useLessonScreen({
       modeState.mode === 'practice' ? { clean: modeState.clean, verdict: game.quality } : undefined,
     ending,
     cue: cueStatus,
+    facing: view.facing && facingTitles(view.facing.moves),
   });
   // Where Stockfish's moves or a person's stand in for the guide's, a narrow page
   // tells why in the idea pane's place. A failure keeps the headline's.
@@ -666,7 +678,7 @@ export function useLessonScreen({
     },
     settings: { mode, onMode: chooseMode },
     learner,
-    sources: creditsAt(guides, view.ply),
+    sources: creditsAt(guides, view.ply, view.facing?.guides),
     onLeave: leave,
   };
 }
