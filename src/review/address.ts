@@ -1,4 +1,4 @@
-import { type Color, COLORS, replay } from '@/game/replay';
+import { type Color, COLORS, recordedLine } from '@/game/replay';
 import { gameLink, type GameOrigin, parseRating, pgnResult } from '@/game/origin';
 import { LESSON_MODES, type LessonMode } from '@/lesson/guidance';
 import type { PositionKey, Uci } from '@/lesson/lesson';
@@ -201,14 +201,11 @@ export function addressPly(ply?: string): number | undefined {
 }
 
 /**
- * The moves an address names, as `reviewHref` or `playOnHref` wrote them, up
- * to the first that isn't legal: `?moves=e2e4 e2e5 e7e5` reads as 1.e4.
+ * The moves an address names, as the game records them (`recordedLine`), since
+ * a link may be written elsewhere, up to the first that isn't legal:
+ * `?moves=e2e4 e2e5 e7e5` reads as 1.e4.
  */
-export function addressMoves(moves = ''): Uci[] {
-  if (!moves) return [];
-  const line = moves.split(' ');
-  return line.slice(0, replay(line).length - 1);
-}
+export const addressMoves = (moves = ''): Uci[] => (moves ? recordedLine(moves.split(' ')) : []);
 
 /**
  * "Play on from here": the game's page, starting a game that has played

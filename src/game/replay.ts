@@ -401,6 +401,23 @@ export function recordedMove(pos: Chess, uci: string): string | undefined {
   return makeUci({ from: move.from, to: kingCastlesTo(pos.turn, side) });
 }
 
+/**
+ * `line` from the start with each move as the game records it
+ * (`recordedMove`), up to the first that isn't legal: how moves from outside
+ * the app, such as a link's, come in. Stockfish quits on castling written `e1h1`.
+ */
+export function recordedLine(line: readonly string[]): string[] {
+  const pos = Chess.default();
+  const recorded: string[] = [];
+  for (const uci of line) {
+    const played = recordedMove(pos, uci);
+    if (!played) break;
+    playUnchecked(pos, played);
+    recorded.push(played);
+  }
+  return recorded;
+}
+
 /** A piece a move can take, as material counts it: any but a king. */
 export type TakenRole = Exclude<Role, 'king'>;
 
