@@ -15,9 +15,10 @@ const NED: ProfileId = { site: 'lichess', name: 'Ned' };
 
 let mockChosen: ProfileId | undefined;
 const mockSet = 'stockfish-full';
-jest.mock('@/settings/SettingsProvider', () => ({
-  useSettings: () => ({ opponent: mockSet, profile: mockChosen }),
-}));
+jest.mock('@/settings/SettingsProvider', () => {
+  const useSettings = () => ({ opponent: mockSet, profile: mockChosen });
+  return { useSettings, useKnownSettings: useSettings };
+});
 let mockPerson: PlayedPerson | undefined;
 jest.mock('@/resources/profiles', () => ({ usePlayedPerson: () => mockPerson }));
 /** What the device answers when asked for the networks it keeps. */

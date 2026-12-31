@@ -3,7 +3,7 @@ import { useDLE } from '@data-client/react';
 import { profileRating } from '@/profile/profile';
 import { usePlayedPerson } from '@/resources/profiles';
 import { getTraining, useTrained } from '@/resources/training';
-import { useSettings } from '@/settings/SettingsProvider';
+import { useKnownSettings, useSettings } from '@/settings/SettingsProvider';
 
 import type { Opponent } from './opponent';
 
@@ -23,15 +23,15 @@ export function useOpponent(): Opponent {
 }
 
 /**
- * `useOpponent`, or undefined until the device has said whether a network is trained on the person
- * chosen: for what must not be done for the wrong one, such as starting an engine or changing the
- * step set.
+ * `useOpponent`, or undefined until the remembered settings are read (`useKnownSettings`) and the
+ * device has said whether a network is trained on the person chosen: for what must not be done for
+ * the wrong one, such as starting an engine or changing the step set.
  */
 export function useKnownOpponent(): Opponent | undefined {
-  const { opponent, profile } = useSettings();
-  const { data, error } = useDLE(getTraining, profile ?? null);
-  if (profile && !data && !error) return undefined;
-  return data?.trained?.rating ?? opponent;
+  const settings = useKnownSettings();
+  const { data, error } = useDLE(getTraining, settings?.profile ?? null);
+  if (!settings || (settings.profile && !data && !error)) return undefined;
+  return data?.trained?.rating ?? settings.opponent;
 }
 
 /**

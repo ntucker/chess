@@ -47,4 +47,7 @@ export const dataClient = (controller: () => object) => ({
   useQuery: () => undefined,
 });
 
-export const settingsProvider = (settings: () => Settings) => ({ useSettings: settings });
+export const settingsProvider = (settings: () => Settings) => ({
+  useSettings: settings,
+  useKnownSettings: settings,
+});

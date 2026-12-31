@@ -14,7 +14,7 @@ import { requireProvider } from '@/context/requireProvider';
 import type { EvaluationEngine } from '@/evaluation/evaluation';
 import { type OpponentEngine, opponentEngine } from '@/opponent/opponent';
 import { useKnownOpponent } from '@/opponent/useOpponent';
-import { useSettings } from '@/settings/SettingsProvider';
+import { useKnownSettings } from '@/settings/SettingsProvider';
 
 /**
  * How long an engine keeps running once nothing needs it, so stepping out of
@@ -52,7 +52,7 @@ export function EnginesWhileNeeded({
   readonly hosts: Readonly<Record<HostedEngine, ReactElement>>;
   readonly children: ReactNode;
 }) {
-  const { evaluationEngine } = useSettings();
+  const evaluationEngine = useKnownSettings()?.evaluationEngine;
   const opponent = useKnownOpponent();
   const [screens, setScreens] = useState<Screens>({});
   const needed = (engine: HostedEngine) =>
