@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it } from '@jest/globals';
 
 import { parsePosition, positionKey } from '@/game/replay';
@@ -74,10 +78,15 @@ describe('bandHosts', () => {
         asked.push(`${name} ${band}`);
         return { counts: { e2e4: 200 }, total: 200 };
       };
-    const { hosts, scouts, stop } = await bandHosts(testLesson({}), [1400], {
-      ask: recording('ask'),
-      prefetch: recording('prefetch'),
-    });
+    // Empty stores: opening the committed ones can outlast Jest's time limit on a busy machine.
+    const root = mkdtempSync(join(tmpdir(), 'finder-host-'));
+    const { hosts, scouts, stop } = await bandHosts(
+      testLesson({}),
+      [1400],
+      { ask: recording('ask'), prefetch: recording('prefetch') },
+      1,
+      root,
+    );
     try {
       const spot = { line: [], key: positionKey(parsePosition(testLesson({}).start)!) };
       await hosts[0].answer([{ kind: 'replies', spot }]);
@@ -85,6 +94,7 @@ describe('bandHosts', () => {
       expect(asked).toEqual(['ask 1400', 'prefetch 1400']);
     } finally {
       stop();
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

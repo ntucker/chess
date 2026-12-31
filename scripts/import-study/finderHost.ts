@@ -102,13 +102,15 @@ export const finderHost = async (
  * A host per band of `bands` over `lesson`, in their order, as `finderHost`
  * makes one: they share `engines` engines, the answer stores and the guide,
  * so a search one host got is known to all, and `stop` (any host's) stops
- * them all.
+ * them all. Stockfish's stores are under `root` (default: the committed ones);
+ * lichess's are the explorer's own.
  */
 export const bandHosts = (
   lesson: Lesson,
   bands: readonly number[],
   explorer: HostExplorer,
   engines = 1,
+  root?: string,
 ): Promise<HostGroup> =>
   hosts(
     bands.map((band) => ({ from: 'lichess', band })),
@@ -119,6 +121,7 @@ export const bandHosts = (
       return played.length ? played.map((move) => move.uci) : undefined;
     },
     engines,
+    root,
   );
 
 /**
