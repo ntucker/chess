@@ -10,6 +10,7 @@ import {
 import { hoversControl } from '@/pointing';
 import { reload } from '@/files/reload';
 import { describeOpponent, opponentEngine } from '@/opponent/opponent';
+import { useOpponent, useTrainedPerson } from '@/opponent/useOpponent';
 import { hasAllWanted, loadedShare } from '@/profile/person';
 import { type DownloadFailure, useFullStockfishDownload } from '@/resources/download';
 import { usePerson } from '@/resources/profiles';
@@ -17,7 +18,7 @@ import { useSettings } from '@/settings/SettingsProvider';
 import { OUTDATED_NEEDS } from '@/stockfish/fullFiles';
 import { FadingScroll } from '@/theme/Narrow';
 
-import { focusIn } from './focusIn';
+import { CHOSEN_RADIO, focusIn } from './focusIn';
 import { ProfileChoice } from './opponent/ProfileChoice';
 import type { DiscDownload } from './PlayerBar';
 import { OpponentStrength, SLIDER_FOOT } from './StrengthSlider';
@@ -44,7 +45,8 @@ const THUMB = '[role="slider"]';
 /**
  * The opponent's step on the difficulty ladder ("1500", "Stockfish") as a
  * control in running text, opening who the opponent plays as (`ProfileChoice`)
- * and a rating slider with a stop for each step.
+ * and a rating slider with a stop for each step, or the person's rating where
+ * a network trained on them plays (`OpponentStrength`).
  * With a mouse the slider opens as the pointer comes onto the trigger and
  * closes once it has left both; a press or tap keeps it open until a press
  * lands elsewhere. Choosing a stop leaves it open, to try the next one. From
@@ -52,7 +54,8 @@ const THUMB = '[role="slider"]';
  * focused, the arrows, Home and End choose, and Escape closes it.
  */
 export function OpponentPicker() {
-  const { opponent } = useSettings();
+  const opponent = useOpponent();
+  const trained = useTrainedPerson();
   const { color } = useTheme().theme.semantic;
   const [opened, setOpened] = useState<Opened>();
   const trigger = useRef<ComponentRef<typeof View>>(null);
@@ -63,6 +66,8 @@ export function OpponentPicker() {
   // Set while a press that began in the popover is held: aborting it stops listening for its lift.
   const pressing = useRef<AbortController>(undefined);
   const popoverId = useId();
+  // What a press focuses: the slider, or, where a trained network leaves none, who plays.
+  const focused = trained ? CHOSEN_RADIO : THUMB;
   useEffect(
     () => () => {
       clearTimeout(closing.current);
@@ -80,7 +85,7 @@ export function OpponentPicker() {
   const press = () => {
     open('pressed');
     // One the pointer has already opened; any other focuses it as it opens.
-    focusIn(content.current, THUMB);
+    focusIn(content.current, focused);
   };
   const close = () => {
     clearTimeout(closing.current);
@@ -128,13 +133,14 @@ export function OpponentPicker() {
     press();
   };
 
-  const { level, lead } = describeOpponent(opponent);
+  const described = describeOpponent(opponent);
+  const level = trained ? String(trained.rating) : described.level;
   return (
     <>
       <Pressable
         ref={trigger}
         accessibilityRole="button"
-        accessibilityLabel={`${lead} ${level}, opponent strength`}
+        accessibilityLabel={`${described.lead} ${level}, opponent strength`}
         aria-expanded={opened !== undefined}
         {...(WEB ? { 'aria-haspopup': 'dialog', 'aria-controls': popoverId } : {})}
         onKeyDown={onTriggerKey}
@@ -185,7 +191,7 @@ export function OpponentPicker() {
           // Silk's Popover focuses its first control as it opens. Opened by pointing, it takes no focus.
           onOpenAutoFocus={(event) => {
             event.preventDefault();
-            if (opened === 'pressed') focusIn(content.current, THUMB);
+            if (opened === 'pressed') focusIn(content.current, focused);
           }}
           onPointerEnter={(event) => hoverPopover(event, true)}
           onPointerLeave={(event) => hoverPopover(event, false)}
@@ -211,7 +217,8 @@ export function OpponentPicker() {
  * setting decides.
  */
 export function useOpponentDownload(): DiscDownload | undefined {
-  const { opponent, profile: chosen } = useSettings();
+  const { profile: chosen } = useSettings();
+  const opponent = useOpponent();
   const profile = usePerson(chosen);
   const download = useFullStockfishDownload();
   if (opponentEngine(opponent).engine === 'stockfish-full' && download && !download.failure) {

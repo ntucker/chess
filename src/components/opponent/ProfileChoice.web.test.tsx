@@ -309,6 +309,43 @@ describe('ProfileChoice', () => {
     expect(thumb().getAttribute('aria-valuetext')).toBe('1400');
   });
 
+  it('shows their rating in place of the slider while a network trained on them plays', async () => {
+    pages = [() => answered(pgns(5).join(''))];
+    await pickNed();
+    const slider = () => popover()!.querySelector('[role="slider"]');
+    const trigger = () => host.querySelector<HTMLElement>('[aria-expanded]')!;
+    // A step set before the training, which must not show or play beside it.
+    await act(async () =>
+      slider()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })),
+    );
+    expect(trigger().textContent).toBe('Full Stockfish');
+
+    await act(async () => root!.unmount());
+    const ned = { site: 'lichess', name: 'Ned', since: 1, until: 1700000000 };
+    const trained = { network: 'trained-1', version: 2, rating: 1400, games: 60, accounts: [ned] };
+    localStorage.setItem('training/trained-1', JSON.stringify(trained));
+    mockFiles.set('trained-1', new ArrayBuffer(4));
+    await open();
+    await pass(100);
+    expect(trigger().textContent).toBe('1437');
+    expect(trigger().getAttribute('aria-label')).toBe('Plays like a 1437, opponent strength');
+    await act(async () => trigger().click());
+    expect(slider()).toBeNull();
+    expect(popover()!.textContent).toContain('Rated 1437Trained on 60 games');
+    // Focus still goes into the popover, for the keyboard.
+    expect(document.activeElement).toBe(named('Ned'));
+
+    // Nobody in particular has the slider, and so does Ned once it is forgotten.
+    await press('Anyone');
+    expect(slider()!.getAttribute('aria-valuetext')).toMatch(/^1500/);
+    await press('Ned');
+    expect(slider()).toBeNull();
+    await pressNed();
+    await press('Forget the training');
+    await pass(100);
+    expect(slider()!.getAttribute('aria-valuetext')).toMatch(/^Full Stockfish/);
+  });
+
   it('says why loading stopped, and goes on from there', async () => {
     pages = [
       () => answered(pgns(100).join('')),

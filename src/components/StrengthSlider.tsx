@@ -10,15 +10,17 @@ import { useState } from 'react';
 import { StyleSheet, Text as InlineText, View } from 'react-native';
 
 import { describeOpponent, type Opponent, OPPONENT_PRESETS, OPPONENTS } from '@/opponent/opponent';
+import { type TrainedPerson, useTrainedPerson } from '@/opponent/useOpponent';
 import { profileKey } from '@/profile/profile';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 import { useFontScale } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 import { TOUCH_TARGET } from '@/theme/touch';
+import { plural } from '@/words';
 
 import { BEYOND_THEIR_GAMES, PAST_THEIR_GAMES } from './opponent/words';
 import { useSpokenHint } from './SpokenHint';
-import { InfoMark } from './Tip';
+import { InfoMark, Tip } from './Tip';
 
 const WEB = process.env.EXPO_OS === 'web';
 
@@ -61,11 +63,15 @@ function aboutOf(opponent: Opponent) {
 
 /**
  * The opponent setting on the strength slider: the bar's picker and a phone's
- * settings sheet. `byEdge`: it ends near the screen's edges, as in that sheet.
+ * settings sheet. With a network trained on the person chosen there is nothing
+ * to set, so their rating shows in its place (`TrainedStrength`). `byEdge`: it
+ * ends near the screen's edges, as in that sheet.
  */
 export function OpponentStrength({ byEdge }: { readonly byEdge?: boolean }) {
   const { opponent, profile } = useSettings();
   const dispatch = useSettingsDispatch();
+  const trained = useTrainedPerson();
+  if (trained) return <TrainedStrength person={trained} />;
   return (
     <StrengthSlider
       // Another person's starts over, so the stop it keeps (`kept`) is theirs.
@@ -75,6 +81,25 @@ export function OpponentStrength({ byEdge }: { readonly byEdge?: boolean }) {
       value={opponent}
       onChoose={(choice) => dispatch({ type: 'chosen', choice: { opponent: choice } })}
     />
+  );
+}
+
+/** How strong a network trained on a person plays: as they do, so their rating, and what it learned from. */
+function TrainedStrength({ person }: { readonly person: TrainedPerson }) {
+  const { name, rating, root, games } = person;
+  return (
+    <Tip
+      tip={`Plays like ${name}: their own moves, and where they have no game, Maia's guesses, trained on ${plural(games, 'game')} of theirs from its ${root} level.`}
+      style={styles.heading}
+    >
+      <View style={styles.readout}>
+        <Text role="heading">Rated {rating}</Text>
+        <Text role="label" tone="secondary">
+          Trained on {plural(games, 'game')}
+        </Text>
+      </View>
+      <InfoMark size={INFO_SIZE} style={styles.info} />
+    </Tip>
   );
 }
 

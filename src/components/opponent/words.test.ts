@@ -38,6 +38,11 @@ describe('describePerson', () => {
         marker: 'Guessed ·',
       });
     }
+    // A network trained on them plays like them, not like its level.
+    const trained = describePerson(playedPerson(theirs), 'black', ['e2e4'], 1500, undefined, {
+      games: 60,
+    });
+    expect(trained.style).toBe('Their moves, then Maia plays like them, trained on 60 games.');
     // A guess at another person's move, chosen before: also one with the same name elsewhere.
     for (const other of ['lichess/erik', 'chess.com/ned']) {
       expect(described(past, other)).toEqual(described(past));

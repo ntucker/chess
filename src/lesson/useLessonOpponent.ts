@@ -3,6 +3,7 @@ import { useController } from '@data-client/react';
 import { useMemo, useState } from 'react';
 
 import type { GameOpponent, GameState } from '@/game/game';
+import { useOpponent } from '@/opponent/useOpponent';
 import { leastMet, profileOpponent } from '@/profile/opponent';
 import type { PlayedPerson } from '@/profile/person';
 import type { MarkedPositions } from '@/progress/progress';
@@ -53,7 +54,8 @@ export function useLessonOpponent({
   readonly replies: boolean;
 }): GameOpponent | undefined {
   const ctrl = useController();
-  const { auto, opponent } = useSettings();
+  const { auto } = useSettings();
+  const opponent = useOpponent();
   // Warm once a line picks the opening, so it's ready before the guide runs
   // out, even with auto play off for now. Not while the openings are picked,
   // where nobody replies: the start page doesn't download Maia's network

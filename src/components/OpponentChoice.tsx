@@ -1,4 +1,5 @@
 import { describeOpponent, OPPONENT_PRESETS } from '@/opponent/opponent';
+import { useTrainedPerson } from '@/opponent/useOpponent';
 import { useSettings, useSettingsDispatch } from '@/settings/SettingsProvider';
 
 import { FootnoteChoice } from './FootnoteChoice';
@@ -12,10 +13,12 @@ const OPTIONS = OPPONENT_PRESETS.map((opponent) => {
 /**
  * A footnote that picks how hard the opponent plays, easiest first:
  * "Play against 1100 · 1500 · 1900 · Patricia 2250 · … · Full Stockfish".
+ * Nothing to pick where a network trained on the person chosen plays (`useOpponent`).
  */
 export function OpponentChoice() {
   const { opponent, profile } = useSettings();
   const dispatch = useSettingsDispatch();
+  if (useTrainedPerson()) return null;
   return (
     <FootnoteChoice
       name="Opponent"

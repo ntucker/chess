@@ -3,10 +3,12 @@ import type { Lesson, Uci } from '@/lesson/lesson';
 import { lineKeys, personPlaysFrom } from '@/lesson/select';
 import { gameCountText } from '@/lesson/share';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
+import type { TrainedPerson } from '@/opponent/useOpponent';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import { pastTheirGames } from '@/profile/opponent';
 import { gameNoun, type PlayedPerson } from '@/profile/person';
 import { profileKey } from '@/profile/profile';
+import { plural } from '@/words';
 
 /** What the opponent's strength is for with a person chosen: they play their own moves first. */
 export const BEYOND_THEIR_GAMES = "Where their games don't say";
@@ -26,7 +28,8 @@ function theirMoves(profile: PlayedPerson, side: Color, line: readonly string[])
  * How `profile` plays `side` after `line`, as `describeOpponent` words
  * it: their own moves, then guesses at them, then `opponent`'s where their
  * games don't say. `guessedBy` is who the game says guessed the last move
- * (`useGame`): `marker` says it where there is room for little else.
+ * (`useGame`): `marker` says it where there is room for little else. `trained`
+ * is what a network trained on them learned from, where one guesses.
  */
 export function describePerson(
   profile: PlayedPerson,
@@ -34,6 +37,7 @@ export function describePerson(
   line: readonly string[],
   opponent: Opponent,
   guessedBy: string | undefined,
+  trained?: Pick<TrainedPerson, 'games'>,
 ) {
   // Someone else's guess stays on the board when another person is chosen.
   const guessed = guessedBy === profileKey(profile);
@@ -42,7 +46,7 @@ export function describePerson(
   return {
     name: profile.name,
     lead: `${whose} ${lead.toLowerCase()}`,
-    style: `${whose} ${style}`,
+    style: `${whose} ${trained ? `Maia plays like them, trained on ${plural(trained.games, 'game')}.` : style}`,
     marker: guessed ? 'Guessed ·' : '',
   };
 }
