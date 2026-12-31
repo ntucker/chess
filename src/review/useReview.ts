@@ -7,6 +7,7 @@ import { useHeldState } from '@/context/inFront';
 import type { FinalAnalysis } from '@/evaluation/evaluation';
 import { clampPly } from '@/game/game';
 import { type Color, dropMove, placeDrop, type Ply } from '@/game/replay';
+import { facingRows } from '@/lesson/facing';
 import { guideList } from '@/lesson/guideList';
 import { bookMovesAt, type GameGuides, shownLesson } from '@/lesson/guides';
 import { shownRows, verdictSearch } from '@/lesson/guidance';
@@ -16,7 +17,7 @@ import type { Candidate } from '@/lesson/select';
 import { useAgainstPerson } from '@/lesson/useAgainstPerson';
 import { useListSteps, useStepSources } from '@/lesson/useListSteps';
 import { useRowVerdicts } from '@/lesson/useRowVerdicts';
-import { lessonView } from '@/lesson/view';
+import { lessonView, withFacing } from '@/lesson/view';
 import { useListShares } from '@/lichess/useListShares';
 import { useOpponent } from '@/opponent/useOpponent';
 import { type SavedSetup } from '@/opportunity/saved';
@@ -30,7 +31,12 @@ import {
   storedAnalyses,
   useSearch,
 } from '@/resources/analysis';
-import { type LessonId, LessonIndexContext, useGuidesOnceLoaded } from '@/resources/lesson';
+import {
+  type LessonId,
+  LessonIndexContext,
+  useFacingGuides,
+  useGuidesOnceLoaded,
+} from '@/resources/lesson';
 import { usePlayedPerson } from '@/resources/profiles';
 import { getProgress } from '@/resources/progress';
 import { useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
@@ -377,11 +383,13 @@ function useGuideList({
   // The person played against is no rival of the other side's lesson: its rivals are the learner.
   const profile = usePlayedPerson(lesson?.side === learner ? settings.profile : undefined);
   const line = useMemo(() => moves.slice(0, at), [moves, at]);
+  const facing = useFacingGuides(gameGuides.path, moves, !hidden);
   const guideView = useMemo(() => {
     if (!guides || !lesson || ply === 0) return undefined;
     return lessonView({ lesson, through: guides, line, ply: at, opponent });
   }, [guides, lesson, ply, line, at, opponent]);
-  const view = useAgainstPerson(guideView, line, { opponent, profile, listed: true });
+  const againstView = useAgainstPerson(guideView, line, { opponent, profile, listed: true });
+  const view = useMemo(() => againstView && withFacing(againstView, facing), [againstView, facing]);
   const picking = !!guides?.path.steps[at].picking;
   const sources = useStepSources({
     shipped,
@@ -392,18 +400,22 @@ function useGuideList({
     savedIn,
   });
   const { steps, stepRows } = useListSteps({
-    view,
+    view: againstView,
     line,
     mode: 'explore',
     picking,
     sources,
     withheld,
   });
+  const facingShown = useMemo(
+    () => facingRows(view, [...(view?.candidates ?? []), ...stepRows]),
+    [view, stepRows],
+  );
   const side = lesson?.side ?? learner;
   const sideProgress = useMemo(() => sideMarks(progress, index, side), [progress, index, side]);
   const { verdicts, searches } = useRowVerdicts({
     line,
-    rows: view ? [...view.candidates, ...stepRows] : NO_ROWS,
+    rows: view ? [...view.candidates, ...stepRows, ...facingShown] : NO_ROWS,
     analysis: before,
     mover: plies[at].turn,
     side: learner,
@@ -424,6 +436,7 @@ function useGuideList({
             played: moves[at],
             steps,
             stepRows,
+            facingRows: facingShown,
             book: bookMovesAt(guides, at),
             person: profile,
           })
@@ -443,6 +456,7 @@ function useGuideList({
       at,
       steps,
       stepRows,
+      facingShown,
       profile,
     ],
   );

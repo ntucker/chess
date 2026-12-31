@@ -99,6 +99,8 @@ const DEFAULTS: Parameters<typeof CandidateList>[0] = {
   opportunities: new Set(),
   steps: undefined,
   stepRows: [],
+  facingRows: [],
+  facing: new Map(),
   trapsBy: undefined,
   person: undefined,
   shareTip: undefined,
@@ -695,6 +697,25 @@ describe('CandidateList', () => {
         'e4, Traps with ...Bc5, in 21% of games, May not repeat it, Played in 1 of their 9 games',
       );
     });
+  });
+
+  it("lists the other side's guides' moves after the toggle of the rare ones, under whose they are", () => {
+    const theirs: Candidate = {
+      ...candidate('e2e4', 'e4'),
+      facing: true,
+      under: "Black's guide: Anti-London",
+    };
+    const facing = new Map([['e2e4', 'Anti-London punishes this']]);
+    for (const density of ['comfortable', 'compact'] as const) {
+      const text = render({ density, facingRows: [theirs], facing }, (host) => host.textContent!);
+      const at = [
+        /\+?1 (more|rarer)/,
+        /Black's guide: Anti-London/,
+        /Anti-London punishes this/,
+      ].map((words) => text.search(words));
+      expect(at).not.toContain(-1);
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+    }
   });
 
   it('folds the rare rows into a short last row in a compact list', () => {

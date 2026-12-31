@@ -12,6 +12,7 @@ import type { NamedPerson } from '@/profile/person';
 import type { Mark, MarkedPositions } from '@/progress/progress';
 
 import { type CandidateWords, candidateWords, type Leads } from './candidateWords';
+import { facingWords } from './facing';
 import { type Guidance, guidance, type GuidanceInput, type LessonSwitches } from './guidance';
 import type { Lesson, PositionKey, Uci } from './lesson';
 import { listMarks } from './marks';
@@ -73,6 +74,10 @@ export interface ListProps extends Leads {
    * arrow for them at rest.
    */
   readonly stepRows: readonly Candidate[];
+  /** The other side's guides' moves that no other row lists (`Guidance.facingRows`), last, under whose they are. */
+  readonly facingRows: readonly Candidate[];
+  /** What the other side's guides say of the listed moves (`facingWords`). */
+  readonly facing: ReadonlyMap<Uci, string>;
   /** Whose traps `steps` serve, where not the learner's (`trapWords`). */
   readonly trapsBy: Color | undefined;
   /** The person whose own games the steps' chances count first, if one's do (`personLesson`). */
@@ -89,7 +94,7 @@ export interface ListProps extends Leads {
  * The list of what `shown` lists at `view`'s position, in one of three kinds: the
  * candidates, with any of Stockfish's after them; past them, Stockfish's
  * top moves alone; or only the opportunities' rows, under `stepsHeading`,
- * which end the other two as well. Undefined where `shown` lists nothing.
+ * which end the other two as well, as the other side's guides' do every kind. Undefined where `shown` lists nothing.
  * `words` are `candidateWords` there, for the `learner` of `lesson`; `marks`
  * are `listMarks`.
  */
@@ -111,10 +116,10 @@ export function listProps({
   readonly lesson: Lesson;
   readonly learner: Color;
   readonly opponent: Opponent;
-  readonly view: Pick<LessonView, 'key' | 'candidates' | 'theirs'>;
+  readonly view: Pick<LessonView, 'key' | 'candidates' | 'theirs' | 'facing'>;
 } & Pick<ListProps, 'book' | 'person' | 'marks'>): ListProps | undefined {
-  const { candidates, top, stepRows } = shown;
-  if (!candidates.length && !top.length && !stepRows.length) return undefined;
+  const { candidates, top, stepRows, facingRows } = shown;
+  if (!candidates.length && !top.length && !stepRows.length && !facingRows.length) return undefined;
   // Beside candidates, Stockfish's rows are at most its best (`listedEngineMoves`).
   const listed = candidates.length
     ? {
@@ -125,7 +130,7 @@ export function listProps({
         main: shown.main,
       }
     : {
-        ...(top.length ? TOP_MOVES : stepsHeading),
+        ...(top.length ? TOP_MOVES : stepRows.length ? stepsHeading : words.heading),
         ...words.offGuide,
         candidates: top,
         engineBest: undefined,
@@ -142,6 +147,8 @@ export function listProps({
     opportunities: shown.opportunities,
     steps: shown.steps,
     stepRows,
+    facingRows,
+    facing: facingWords(view.facing, view.candidates.filter(isGuideRow), facingRows),
     trapsBy: learner === lesson.side ? undefined : lesson.side,
     person,
     // A trap's replies can show their guide's shares in every kind of list (`rowShares`).
@@ -167,8 +174,8 @@ export interface GuideList extends ListProps {
  * marked, and listed with the common rows even where rare (`guidance`).
  * `picking`: the moves there pick the opening (`PathStep.picking`). `steps` and
  * `stepRows` are what the moves do for the opportunities (`useListSteps`):
- * past the guide's moves only those rows list, and undefined where none do;
- * their chances count the games of `person` first.
+ * past the guide's moves only those rows list, and the other side's guides' (`facingRows`),
+ * and undefined where none do; their chances count the games of `person` first.
  */
 export function guideList({
   lesson,
@@ -183,6 +190,7 @@ export function guideList({
   played,
   steps,
   stepRows,
+  facingRows,
   book,
   person,
 }: {
@@ -196,7 +204,7 @@ export function guideList({
   readonly progress: MarkedPositions;
   readonly verdicts: ReadonlyMap<Uci, EngineVerdict>;
   readonly played?: Uci;
-} & Pick<GuidanceInput, 'steps' | 'stepRows'> &
+} & Pick<GuidanceInput, 'steps' | 'stepRows' | 'facingRows'> &
   Pick<ListProps, 'book' | 'person'>): GuideList | undefined {
   const list = listProps({
     shown: guidance({
@@ -208,6 +216,7 @@ export function guideList({
       played,
       steps,
       stepRows,
+      facingRows,
     }),
     words: candidateWords({ lesson, index, view, learner, picking }),
     stepsHeading: TRAPS_HEADING,
@@ -222,7 +231,7 @@ export function guideList({
   return list && { ...list, played };
 }
 
-/** Past the guide's moves: the rows are only those a trap counts, not a side's likely ones. */
+/** Over `stepRows` past the guide's moves: only those a trap counts, not a side's likely ones. */
 const TRAPS_HEADING: CandidateWords['heading'] = {
   heading: "Moves in the lesson's traps",
   owner: undefined,

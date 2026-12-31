@@ -118,7 +118,7 @@ const bareMoves = (lesson: Lesson, key: PositionKey): LessonMove[] =>
   );
 
 /** `moves` of `lesson`'s at `key`, each mark storing its line, which its guide goes on past the file to tell. */
-const withLines = (lesson: Lesson, key: PositionKey, moves: readonly LessonMove[]) =>
+export const withLines = (lesson: Lesson, key: PositionKey, moves: readonly LessonMove[]) =>
   moves.map((move) =>
     move.mistake
       ? { ...move, mistake: { ...move.mistake, line: mistakeLine(lesson, key, move).slice(1) } }

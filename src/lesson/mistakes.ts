@@ -32,7 +32,7 @@ export interface Trap {
   /** The marked move, then the guide's moves after it (`mistakeLine`). */
   readonly moves: readonly Uci[];
   readonly verdict?: Mistake['verdict'];
-  /** The learner's side plays the mistake: a trap the learner can fall into, not an opportunity. */
+  /** The learner's side, or whoever reads a `facing` guide, plays the mistake: a trap they can fall into, not an opportunity. */
   readonly learnerFalls: boolean;
 }
 
@@ -180,16 +180,21 @@ function trapAt(shown: GuidePages, key: PositionKey, uci: Uci): Trap {
     // checkLesson proves the reference names a marked guide move here.
     const move = guideMove(lesson, key, uci);
     if (!move?.mistake) throw new Error(`No marked guide move ${uci} at ${key}`);
+    const reader = lesson.facing ? opposite(lesson.side) : lesson.side;
     trap = {
       type: 'trap',
       moves: mistakeLine(lesson, key, move),
       ...(move.mistake.verdict && { verdict: move.mistake.verdict }),
-      learnerFalls: readPositionKey(key)!.turn === lesson.side,
+      learnerFalls: readPositionKey(key)!.turn === reader,
     };
     byKey.set(id, trap);
   }
   return trap;
 }
+
+/** Whether `note` names a marked mistake, a move of the position it is shown at. */
+export const namesMistake = (note: Note): note is Note & Required<Pick<Note, 'ideas'>> =>
+  note.ideas?.some(({ type }) => type === 'mistake') ?? false;
 
 /** `trapAt` answers by lesson: a lesson never changes, and the screen asks on every render. */
 const traps = new WeakMap<GuidePages, Map<string, Trap>>();
@@ -201,7 +206,7 @@ const traps = new WeakMap<GuidePages, Map<string, Trap>>();
  * a note that names none is itself.
  */
 export function boardNote(lesson: GuidePages, note: Note, at: PositionKey): BoardNote {
-  if (!note.ideas?.some(({ type }) => type === 'mistake')) return note as BoardNote;
+  if (!namesMistake(note)) return note as BoardNote;
   let byNote = boardNotes.get(lesson);
   if (!byNote) boardNotes.set(lesson, (byNote = new WeakMap()));
   let shown = byNote.get(note);

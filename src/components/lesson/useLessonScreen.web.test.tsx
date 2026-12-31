@@ -57,6 +57,7 @@ import type { ReplySource } from '@/opportunity/walk';
 import type { PersonChoice } from '@/profile/person';
 import { game, NED, profileOf } from '@/profile/profile.fixture';
 import { newProfile, type ProfileGames, type ProfileId } from '@/profile/profile';
+import { type FacingParts, facingParts } from '@/lesson/facingPart';
 import { addMark } from '@/resources/progress';
 import { keepMeasure, saveSetup, unsaveSetup } from '@/resources/savedSetups';
 
@@ -124,6 +125,8 @@ jest.mock('@data-client/react', () => ({
   useDLE: (endpoint: { name: string }, args?: unknown) => {
     if (endpoint.name === 'getSavedSetups') return { data: { lessons: mockSaved } };
     if (endpoint.name === 'getLesson') return mockHome(args as LessonId | null);
+    if (endpoint.name === 'getFacing')
+      return { data: args ? mockFacing(args as LessonId[]) : undefined };
     if (endpoint.name === 'getPerson') return { data: mockMet(args as ProfileId | null) };
     if (endpoint.name === 'getLessons')
       return { data: args ? mockBeside(args as LessonId[]) : undefined };
@@ -136,6 +139,8 @@ jest.mock('@data-client/react', () => ({
 // The other guides' lessons at the board's position (`getLessons`): never loaded, unless a test
 // says.
 const mockBeside = jest.fn((_ids: readonly LessonId[]): readonly Lesson[] | undefined => undefined);
+// What the other side's guides say (`getFacing`): never loaded, unless a test says.
+const mockFacing = jest.fn((_ids: readonly LessonId[]): FacingParts | undefined => undefined);
 /** `mockPerson`, if `asked` is them. */
 const mockMet = (asked: ProfileId | null) => {
   const { isPerson } = jest.requireActual<typeof SettingsModule>('@/settings/settings');
@@ -398,6 +403,66 @@ describe('useLessonScreen', () => {
     const row = moves!.candidates.find((candidate) => moves!.leadsTo(candidate))!;
     await act(async () => moves!.onPoint(row.move.uci));
     expect(shown().idea).toMatchObject({ title: `If ${row.san}`, leadsTo: moves!.leadsTo(row) });
+  });
+
+  it("shows the other side's guide in Explore, and asks for nothing of it in Practice", async () => {
+    const line = ['d4', 'd5', 'Bf4', 'c5'];
+    const london = guideLesson('london', 'white', [...line, 'e3']);
+    const antiLondon = {
+      ...guideLesson('anti-london', 'black', [...line, 'e3', 'Nc6'], [...line, 'e4', 'dxe4']),
+      title: 'Anti-London',
+      sources: [{ title: 'Anti-London', author: 'Someone', url: 'https://example.com/anti' }],
+    };
+    const lessons = [london, antiLondon] as const;
+    const index = lessonIndex(lessons) as LessonIndex<LessonId>;
+    mockFacing.mockReturnValue(facingParts(lessons, index));
+    await mount(<Screen picked={london} side="white" start={uciLine(...line)} />, index);
+    expect(mockFacing).toHaveBeenCalledWith(['anti-london']);
+    expect(shown().moves!.facingRows.map(({ san, under }) => [san, under])).toEqual([
+      ['e4', "Black's guide: Anti-London"],
+    ]);
+    expect(shown().sources.map(({ title }) => title)).toContain('Anti-London');
+
+    mockFacing.mockClear();
+    await act(async () => shown().settings.onMode('practice'));
+    expect(mockFacing).not.toHaveBeenCalled();
+    expect(shown().moves?.facingRows ?? []).toEqual([]);
+    expect(shown().sources.map(({ title }) => title)).not.toContain('Anti-London');
+    mockFacing.mockReset();
+  });
+
+  it("keeps what the other side's guides say while a move to one more loads it", async () => {
+    const line = ['d4', 'd5', 'Bf4', 'Nf6', 'e3', 'e6'];
+    const titled = (id: string, title: string, ...lines: string[][]) => ({
+      ...guideLesson(id, 'black', ...lines),
+      title,
+    });
+    const london = guideLesson('london', 'white', [...line, 'Nf3']);
+    // The second one gets to the position after 3...e6 by another order of moves.
+    const lessons = [
+      london,
+      titled('anti-london', 'Anti-London', [...line, 'c3']),
+      titled('slav', 'Slav', ['d4', 'Nf6', 'Bf4', 'e6', 'e3', 'd5', 'Nc3']),
+    ] as const;
+    const index = lessonIndex(lessons) as LessonIndex<LessonId>;
+    const both = facingParts(lessons, index);
+    const { slav: _slav, ...one } = both;
+    mockFacing.mockImplementation((ids) => (ids.length === 1 ? one : undefined));
+    const facingSans = () => shown().moves!.facingRows.map(({ san }) => san);
+    await mount(
+      <Screen picked={london} side="white" start={uciLine(...line.slice(0, 5))} />,
+      index,
+    );
+    expect(mockFacing).toHaveBeenLastCalledWith(['anti-london']);
+
+    await act(async () => shown().moves!.onPlay(shown().moves!.candidates[0]));
+    expect(mockFacing).toHaveBeenLastCalledWith(['anti-london', 'slav']);
+    expect(facingSans()).toEqual(['c3']);
+
+    mockFacing.mockReturnValue(both);
+    await act(async () => shown().moves!.onPoint('g1f3'));
+    expect(facingSans()).toEqual(['c3', 'Nc3']);
+    mockFacing.mockReset();
   });
 
   it('lists opportunities in Explore, running the finder from where the learner asks', async () => {

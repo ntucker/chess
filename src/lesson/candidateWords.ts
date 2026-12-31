@@ -97,9 +97,11 @@ export function candidateWords<Id extends string>({
     const opening = goesOnIn(through, ply, candidate.next, from);
     return opening && `Goes on in ${opening}`;
   };
-  const leadsTo = (candidate: Candidate) => {
+  const leadsTo = (candidate: Candidate): string | undefined => {
     const into = openings(candidate.move.uci);
     if (into.length) return into.map((id) => index[id].title).join(' or ');
+    // A move the learner's guides don't have: its heading says whose it is.
+    if (candidate.facing) return rejoins(candidate);
     if (!isGuideRow(candidate)) {
       const variation = variationOf(candidate);
       return variation === undefined

@@ -64,7 +64,7 @@ export interface Candidate {
   readonly guide?: string;
   /**
    * Where the position is several guides', the heading this row goes under (`underHeadings`): the
-   * title of the guide whose move it is, or `SHARED`.
+   * title of the guide whose move it is, or `SHARED`; a `facing` row's says whose guides they are.
    */
   readonly under?: string;
   /** The titles of the guides whose move a `SHARED` row is, where they aren't all of those there. */
@@ -95,6 +95,8 @@ export interface Candidate {
   readonly rare?: boolean;
   /** A row of Stockfish's top moves (`engineCandidates`), not the guide's. */
   readonly engine?: true;
+  /** A move only the other side's guides have (`facingRows`), under a heading that says so. */
+  readonly facing?: true;
 }
 
 /** How often players in the opponent's band play a move, and whose replies estimate that where it isn't a count of their games. */
@@ -503,6 +505,17 @@ export function moveCandidates(key: PositionKey, ucis: readonly Uci[]): Candidat
   const pos = parsePositionKey(key);
   return pos ? ucis.flatMap((uci) => candidateRow(pos, { uci }) ?? []) : [];
 }
+
+/** `moveCandidates` for those of `ucis` that no row of `listed` has. */
+export const unlistedCandidates = (
+  key: PositionKey,
+  ucis: Iterable<Uci>,
+  listed: readonly Candidate[],
+) =>
+  moveCandidates(
+    key,
+    [...ucis].filter((uci) => !listed.some(({ move }) => move.uci === uci)),
+  );
 
 /**
  * The variation a guide move played at `entry` leads into, at `next`: `next`'s,

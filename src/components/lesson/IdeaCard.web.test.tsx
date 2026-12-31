@@ -220,6 +220,22 @@ describe('IdeaCard', () => {
     expect(text([italian, italian, italian])).toBe('If Nf6One.Two.Three.');
   });
 
+  it("heads the other side's note with whose guide it is, even alone", () => {
+    const facing = {
+      ...SAMPLE,
+      id: 'london',
+      facing: true,
+      side: 'white',
+      title: 'London System',
+    } as const;
+    const text = (notes: readonly BoardNote[], guides: readonly GuidePages[]) =>
+      renderCard('comfortable', notes, false, undefined, guides).text;
+    expect(text([{ text: 'Theirs.' }], [facing])).toBe("If Nf6White's guide: London SystemTheirs.");
+    expect(text([{ text: 'Yours.' }, { text: 'Theirs.' }], [SAMPLE, facing])).toBe(
+      `If Nf6${SAMPLE.title}Yours.White's guide: London SystemTheirs.`,
+    );
+  });
+
   it("leads a compact card's words with its title and where the move leads", () => {
     expect(renderCard('compact', { text: 'Your knight eyes e4.' }).text).toMatch(
       /^If Nf6 \(Masi Variation\): Your knight eyes e4\./,
