@@ -16,10 +16,12 @@ import { SettingsProvider } from '@/settings/SettingsProvider';
 import { useOpensSheet } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
 
+import { haptic } from './haptics';
 import { OpponentPicker, useOpponentDownload } from './OpponentPicker';
 
 // Its font loads through Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
+jest.mock('./haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/theme/Narrow', () => ({
   ...jest.requireActual<typeof import('@/theme/Narrow')>('@/theme/Narrow'),
   useOpensSheet: jest.fn(() => false),
@@ -389,6 +391,7 @@ describe('OpponentPicker', () => {
 
     it('opens the choices in a sheet, which stays as one is made', () => {
       act(() => trigger().click());
+      expect(haptic).toHaveBeenCalledWith('sheetOpened');
       expect(sheet()!.contains(thumb())).toBe(true);
       expect(popover()?.getAttribute('aria-label')).not.toBe('Opponent');
       act(() => thumb()!.focus());

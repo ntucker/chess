@@ -57,14 +57,15 @@ const THUMB = '[role="slider"]';
  * focused, the arrows, Home and End choose, and Escape closes it.
  *
  * On a narrow page the same choices rise in a `Sheet`, as the lesson's
- * settings do, which only a press or a key opens.
+ * settings do, which only a press or a key opens, and which takes focus as
+ * any sheet does.
  */
 export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) {
   const opponent = useOpponent();
   const trainedRating = useTrainedRating();
   const { color } = useTheme().theme.semantic;
   const [opened, setOpened] = useState<Opened>();
-  const inSheet = useOpensSheet();
+  const opensSheet = useOpensSheet();
   const trigger = useRef<ComponentRef<typeof View>>(null);
   const content = useRef<ComponentRef<typeof View>>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -89,9 +90,9 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
     // Pointing never undoes a press.
     setOpened((was) => (how === 'hover' ? (was ?? how) : how));
   };
-  /** Opens it by a press (or key), which moves focus onto the slider; pointing leaves it on the trigger. */
+  /** Opens it by a press (or key), which moves focus onto the popover's slider; pointing leaves it on the trigger. */
   const press = () => {
-    if (inSheet) haptic('sheetOpened');
+    if (opensSheet) haptic('sheetOpened');
     open('pressed');
     // One the pointer has already opened; any other focuses it as it opens.
     focusIn(content.current, focusTarget);
@@ -104,8 +105,8 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   // The two report in either order as the pointer crosses from one to the other.
   const hover = (part: 'trigger' | 'popover', on: boolean) => {
     over.current[part] = on;
-    if (!on) return leave();
-    if (!inSheet) open('hover');
+    if (on) return open('hover');
+    leave();
   };
   /** Closes a popover opened by pointing, a moment after the pointer is off it and its trigger. */
   const leave = () => {
@@ -159,11 +160,13 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
         accessibilityRole="button"
         accessibilityLabel={`${spoken}, opponent strength`}
         aria-expanded={opened !== undefined}
-        {...(WEB ? { 'aria-haspopup': 'dialog', 'aria-controls': popoverId } : {})}
+        {...(WEB
+          ? { 'aria-haspopup': 'dialog', 'aria-controls': opensSheet ? undefined : popoverId }
+          : {})}
         onKeyDown={onTriggerKey}
         hitSlop={8}
-        onHoverIn={() => hover('trigger', true)}
-        onHoverOut={() => hover('trigger', false)}
+        onHoverIn={opensSheet ? undefined : () => hover('trigger', true)}
+        onHoverOut={opensSheet ? undefined : () => hover('trigger', false)}
         onPress={() => (opened === 'pressed' ? close() : press())}
         style={styles.trigger}
       >
@@ -190,7 +193,7 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
         }}
       </Pressable>
       {opponentEngine(opponent).engine === 'stockfish-full' ? <FullStockfishFailure /> : null}
-      {inSheet ? (
+      {opensSheet ? (
         <Sheet open={opened !== undefined} title="Opponent" onClose={close}>
           {choices}
         </Sheet>

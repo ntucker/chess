@@ -94,8 +94,8 @@ export const useNarrowPageScrolls: () => boolean = NARROW_CSS_LOADS
 
 /**
  * Whether what a control opens over the page rises as a `Sheet`, as on a
- * narrow page, rather than beside the control. Any control may ask, even on a
- * pre-rendered page, which says no: nothing is open there.
+ * narrow page, rather than beside the control. A control on a pre-rendered page
+ * may ask: it says no there, where nothing is open, so never lay out by it.
  */
 export const useOpensSheet: () => boolean = NARROW_CSS_LOADS
   ? mediaHook(PHONE_QUERY, () => false)
