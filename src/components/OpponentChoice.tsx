@@ -15,7 +15,8 @@ const OPTIONS = OPPONENT_PRESETS.map((opponent) => {
  * A footnote that picks how hard the opponent plays, easiest first:
  * "Play against 1100 · 1500 · 1900 · Patricia 2250 · … · Full Stockfish".
  * Nothing to pick where a network trained on the person chosen plays (`useOpponent`),
- * or until it is known whether one does. The pre-rendered page, with nobody chosen, has it.
+ * or until it is known whether one does. With nobody chosen it always shows, so the pre-rendered
+ * page has it.
  */
 export function OpponentChoice() {
   const { opponent, profile } = useSettings();

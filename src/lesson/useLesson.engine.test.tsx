@@ -31,7 +31,9 @@ jest.mock('@/settings/SettingsProvider', () => {
   const { DEFAULT_SETTINGS } =
     jest.requireActual<typeof import('@/settings/settings')>('@/settings/settings');
   const settings = { ...DEFAULT_SETTINGS, auto: false };
-  return { useSettings: () => settings, useKnownSettings: () => settings };
+  return jest
+    .requireActual<typeof import('./useLesson.fixture')>('./useLesson.fixture')
+    .settingsProvider(() => settings);
 });
 
 // After Black's book move, so the move labels search neither position.

@@ -3,11 +3,10 @@ import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-import { storageKey } from '@/context/storage';
 import { maiaMove } from '@/maia/engine';
 import type { Opponent } from '@/opponent/opponent';
 import { useKnownOpponent } from '@/opponent/useOpponent';
-import { TRAINING_VERSION, trainedText } from '@/profile/training';
+import { saveTrained } from '@/profile/training.fixture';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 
 import { useWarmOpponent } from './opponent';
@@ -66,19 +65,10 @@ it('starts the default where nothing is saved', async () => {
 });
 
 it('starts nothing for a saved person until the device says what is trained on them', async () => {
-  localStorage.setItem(
-    storageKey('training/trained-1'),
-    trainedText({
-      network: 'trained-1',
-      version: TRAINING_VERSION,
-      rating: 1600,
-      games: 60,
-      accounts: [{ ...NED, since: 1, until: 2 }],
-    }),
-  );
-  let answer!: (files: readonly string[]) => void;
-  mockFiles = new Promise((resolve) => (answer = resolve));
+  const network = saveTrained(NED, 1600);
+  const files = Promise.withResolvers<readonly string[]>();
+  mockFiles = files.promise;
   expect(await open({ profile: NED, people: [{ ...NED, level: 1100 }] })).toEqual([]);
-  await act(async () => answer(['trained-1']));
+  await act(async () => files.resolve([network]));
   expect(started()).toEqual([1600]);
 });

@@ -3,11 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-import { storageKey } from '@/context/storage';
 import { type PlayedPerson, playedPerson } from '@/profile/person';
 import type { ProfileGame, ProfileId } from '@/profile/profile';
 import { profileOf } from '@/profile/profile.fixture';
-import { type Trained, TRAINING_VERSION, trainedText } from '@/profile/training';
+import { saveTrained } from '@/profile/training.fixture';
 
 import { useKnownOpponent, useOpponent, useTrainedRating } from './useOpponent';
 
@@ -64,15 +63,7 @@ async function read() {
 
 /** Has the device keep a network that started from Maia at 1600 and learned from Ned's games. */
 function train() {
-  const trained: Trained = {
-    network: 'trained-1',
-    version: TRAINING_VERSION,
-    rating: 1600,
-    games: 60,
-    accounts: [{ ...NED, since: 1, until: 2 }],
-  };
-  localStorage.setItem(storageKey('training/trained-1'), trainedText(trained));
-  mockFiles = Promise.resolve(['trained-1']);
+  mockFiles = Promise.resolve([saveTrained(NED, 1600)]);
 }
 
 describe('useOpponent', () => {
