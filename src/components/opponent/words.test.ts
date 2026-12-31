@@ -2,12 +2,16 @@ import { describe, expect, it } from '@jest/globals';
 
 import { readShippedLesson, uciLine } from '@/lesson/lesson.fixture';
 import { BC5 } from '@/lesson/opportunityGuide.fixture';
+import { describeOpponent } from '@/opponent/opponent';
+import { GUESSED_PLIES } from '@/profile/habits';
 import { personLesson } from '@/profile/lesson';
 import { playedPerson } from '@/profile/person';
 import { newProfile, type ProfileGames } from '@/profile/profile';
 import { game } from '@/profile/profile.fixture';
 
 import { describePerson, noneCounted } from './words';
+
+const KNIGHTS_OUT_AND_BACK = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];
 
 describe('describePerson', () => {
   it('says whether their games are still to come, are past, or a move was guessed', () => {
@@ -39,10 +43,13 @@ describe('describePerson', () => {
       });
     }
     // A network trained on them plays like them, not like its level.
-    const trained = describePerson(playedPerson(theirs), 'black', ['e2e4'], 1500, undefined, {
-      games: 60,
-    });
-    expect(trained.style).toBe('Their moves, then Maia plays like them, trained on 60 games.');
+    const trained = (line: readonly string[]) =>
+      describePerson(playedPerson(theirs), 'black', line, 1500, undefined, { games: 60 }).style;
+    expect(trained(['e2e4'])).toBe('Their moves, then Maia plays like them, trained on 60 games.');
+    // Past where it guesses, the level it started from plays on.
+    const shuffled = Array.from({ length: GUESSED_PLIES / 4 }, () => KNIGHTS_OUT_AND_BACK).flat();
+    expect(trained(shuffled.slice(0, -1))).toMatch(/trained on 60 games/);
+    expect(trained(shuffled)).toBe(`Past their games, ${describeOpponent(1500).style}`);
     // A guess at another person's move, chosen before: also one with the same name elsewhere.
     for (const other of ['lichess/erik', 'chess.com/ned']) {
       expect(described(past, other)).toEqual(described(past));

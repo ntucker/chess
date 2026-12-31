@@ -3,6 +3,7 @@ import type { Lesson, Uci } from '@/lesson/lesson';
 import { lineKeys, personPlaysFrom } from '@/lesson/select';
 import { gameCountText } from '@/lesson/share';
 import { describeOpponent, type Opponent } from '@/opponent/opponent';
+import { GUESSED_PLIES } from '@/profile/habits';
 import { gamesIn, gamesOf, playedAt } from '@/profile/moves';
 import { pastTheirGames } from '@/profile/opponent';
 import { gameNoun, type PlayedPerson } from '@/profile/person';
@@ -29,7 +30,8 @@ function theirMoves(profile: PlayedPerson, side: Color, line: readonly string[])
  * it: their own moves, then guesses at them, then `opponent`'s where their
  * games don't say. `guessedBy` is who the game says guessed the last move
  * (`useGame`): `marker` says it where there is room for little else. `trained`
- * is what a network trained on them learned from, where one guesses.
+ * is what a network trained on them learned from, if one is: it guesses until
+ * `GUESSED_PLIES`, and `opponent` plays on from there.
  */
 export function describePerson(
   profile: PlayedPerson,
@@ -43,9 +45,10 @@ export function describePerson(
   const guessed = guessedBy === profileKey(profile);
   const whose = guessed ? 'Guessed moves, then' : theirMoves(profile, side, line);
   const { lead, style } = describeOpponent(opponent);
-  const plays = trained
-    ? `Maia plays like them, trained on ${plural(trained.games, 'game')}.`
-    : style;
+  const plays =
+    trained && line.length < GUESSED_PLIES
+      ? `Maia plays like them, trained on ${plural(trained.games, 'game')}.`
+      : style;
   return {
     name: profile.name,
     lead: `${whose} ${lead.toLowerCase()}`,
