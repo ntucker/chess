@@ -68,7 +68,6 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   const { color } = useTheme().theme.semantic;
   const [opened, setOpened] = useState<Opened>();
   const opensSheet = useOpensSheet();
-  const inSheet = opened ? opened === 'sheet' : opensSheet;
   const trigger = useRef<ComponentRef<typeof View>>(null);
   const content = useRef<ComponentRef<typeof View>>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -93,12 +92,15 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
     // Pointing never undoes a press.
     setOpened((was) => (how === 'hover' ? (was ?? how) : how));
   };
-  /** Opens the choices, or keeps them open, until a press closes them. */
-  const hold = () => open(inSheet ? 'sheet' : 'pressed');
+  /** Keeps a popover that pointing opened, as a press would. */
+  const hold = () => {
+    clearTimeout(closing.current);
+    setOpened((was) => (was === 'hover' ? 'pressed' : was));
+  };
   /** Opens it by a press (or key), which moves focus onto the popover's slider; pointing leaves it on the trigger. */
   const press = () => {
-    if (inSheet) haptic('sheetOpened');
-    hold();
+    if (opensSheet) haptic('sheetOpened');
+    open(opensSheet ? 'sheet' : 'pressed');
     // One the pointer has already opened; any other focuses it as it opens.
     focusIn(content.current, focusTarget);
   };
@@ -111,7 +113,8 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   const hover = (part: 'trigger' | 'popover', on: boolean) => {
     if (on) {
       over.current = part;
-      return open('hover');
+      if (!opensSheet) open('hover');
+      return;
     }
     if (over.current === part) over.current = undefined;
     leave();
@@ -169,13 +172,13 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
         accessibilityLabel={`${spoken}, opponent strength`}
         aria-expanded={opened !== undefined}
         {...(WEB
-          ? { 'aria-haspopup': 'dialog', 'aria-controls': inSheet ? undefined : popoverId }
+          ? { 'aria-haspopup': 'dialog', 'aria-controls': opensSheet ? undefined : popoverId }
           : {})}
         onKeyDown={onTriggerKey}
         hitSlop={8}
-        onHoverIn={inSheet ? undefined : () => hover('trigger', true)}
-        onHoverOut={inSheet ? undefined : () => hover('trigger', false)}
-        onPress={() => (opened === 'pressed' ? close() : press())}
+        onHoverIn={() => hover('trigger', true)}
+        onHoverOut={() => hover('trigger', false)}
+        onPress={() => (opened && opened !== 'hover' ? close() : press())}
         style={styles.trigger}
       >
         {({ hovered }) => {
@@ -201,41 +204,39 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
         }}
       </Pressable>
       {opponentEngine(opponent).engine === 'stockfish-full' ? <FullStockfishFailure /> : null}
-      {inSheet ? (
-        <Sheet open={opened !== undefined} title="Opponent" onClose={close}>
-          {choices}
-        </Sheet>
-      ) : (
-        <Popover.Root
-          open={opened !== undefined}
-          onOpenChange={(isOpen) => {
-            if (!isOpen) close();
+      {/* Both stay mounted, so each plays its closing however wide the page is by then. */}
+      <Sheet open={opened === 'sheet'} title="Opponent" onClose={close}>
+        {choices}
+      </Sheet>
+      <Popover.Root
+        open={opened === 'hover' || opened === 'pressed'}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) close();
+        }}
+        anchor={trigger}
+      >
+        <Popover.Content
+          nativeID={popoverId}
+          role="dialog"
+          aria-label="Opponent"
+          side="bottom"
+          align="start"
+          sideOffset={6}
+          ref={content}
+          // Silk's Popover focuses its first control as it opens. Opened by pointing, it takes no focus.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            if (opened === 'pressed') focusIn(content.current, focusTarget);
           }}
-          anchor={trigger}
+          onPointerEnter={(event) => hoverPopover(event, true)}
+          onPointerLeave={(event) => hoverPopover(event, false)}
+          onPointerDown={holdWhilePressed}
+          style={styles.popover}
         >
-          <Popover.Content
-            nativeID={popoverId}
-            role="dialog"
-            aria-label="Opponent"
-            side="bottom"
-            align="start"
-            sideOffset={6}
-            ref={content}
-            // Silk's Popover focuses its first control as it opens. Opened by pointing, it takes no focus.
-            onOpenAutoFocus={(event) => {
-              event.preventDefault();
-              if (opened === 'pressed') focusIn(content.current, focusTarget);
-            }}
-            onPointerEnter={(event) => hoverPopover(event, true)}
-            onPointerLeave={(event) => hoverPopover(event, false)}
-            onPointerDown={holdWhilePressed}
-            style={styles.popover}
-          >
-            {/* A short window may not have room for all of it. */}
-            <FadingScroll contentStyle={styles.content}>{choices}</FadingScroll>
-          </Popover.Content>
-        </Popover.Root>
-      )}
+          {/* A short window may not have room for all of it. */}
+          <FadingScroll contentStyle={styles.content}>{choices}</FadingScroll>
+        </Popover.Content>
+      </Popover.Root>
     </>
   );
 }

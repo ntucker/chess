@@ -91,7 +91,7 @@ afterEach(async () => {
 });
 
 const trigger = () => host.querySelector<HTMLElement>('[aria-expanded]')!;
-const popover = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const popover = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Opponent"]');
 const thumb = () => document.querySelector<HTMLElement>('[role="slider"]');
 /** The stop under the thumb, as a screen reader says it. */
 const stop = () => thumb()?.getAttribute('aria-valuetext');
@@ -355,7 +355,8 @@ describe('OpponentPicker', () => {
     act(() => trigger().click());
     press('End');
     expect(trigger().textContent).toBe('Full Stockfish');
-    const progress = () => trigger().nextElementSibling?.textContent;
+    // The closed sheet's empty place follows the trigger too.
+    const progress = () => trigger().nextElementSibling?.textContent || undefined;
     // Nothing yet: the host hasn't started, or found the files in the cache.
     expect(progress()).toBeUndefined();
     const report = (percent: number, failure?: DownloadFailure) =>
@@ -396,7 +397,10 @@ describe('OpponentPicker', () => {
   });
 
   describe('on a narrow page', () => {
-    beforeEach(() => resize(true));
+    beforeEach(() => {
+      jest.mocked(haptic).mockClear();
+      resize(true);
+    });
     afterEach(() => resize(false));
     const sheet = () => document.querySelector<HTMLElement>('[data-testid="sheet"]');
     const isOpen = () => trigger().getAttribute('aria-expanded') === 'true';
@@ -434,28 +438,22 @@ describe('OpponentPicker', () => {
       expect(slider).not.toBeNull();
       resize(false);
       expect(sheet()!.contains(slider)).toBe(true);
-      act(() => sheet()!.querySelector<HTMLElement>('[aria-label="Close"]')!.click());
-      act(() => trigger().click());
-      expect(popover()!.getAttribute('aria-label')).toBe('Opponent');
+      expect(popover()).toBeNull();
     });
 
-    it('keeps a popover that pointing opened one as the page narrows, until the pointer leaves', () => {
-      jest.useFakeTimers();
-      try {
-        resize(false);
-        point('mouseenter');
-        const opened = popover();
-        expect(opened).not.toBeNull();
-        resize(true);
-        expect(popover()).toBe(opened);
-        expect(sheet()).toBeNull();
-        point('mouseleave');
-        act(() => jest.advanceTimersByTime(250));
-        expect(popover()).toBeNull();
-        expect(isOpen()).toBe(false);
-      } finally {
-        jest.useRealTimers();
-      }
+    it('never turns a popover that pointing opened into a sheet, and closes it as the window resizes', () => {
+      resize(false);
+      point('mouseenter');
+      expect(popover()).not.toBeNull();
+      resize(true);
+      expect(sheet()).toBeNull();
+      act(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(popover()).toBeNull();
+      expect(isOpen()).toBe(false);
+      act(() => trigger().click());
+      expect(sheet()).not.toBeNull();
     });
   });
 });
