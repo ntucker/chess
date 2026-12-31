@@ -194,7 +194,7 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
       </Pressable>
       {opponentEngine(opponent).engine === 'stockfish-full' ? <FullStockfishFailure /> : null}
       {opensSheet ? (
-        <Sheet open={opened !== undefined} title="Opponent" onClose={close}>
+        <Sheet open={opened === 'pressed'} title="Opponent" onClose={close}>
           {choices}
         </Sheet>
       ) : (

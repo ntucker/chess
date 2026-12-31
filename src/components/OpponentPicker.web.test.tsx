@@ -391,6 +391,7 @@ describe('OpponentPicker', () => {
 
     it('opens the choices in a sheet, which stays as one is made', () => {
       act(() => trigger().click());
+      expect(haptic).toHaveBeenCalledTimes(1);
       expect(haptic).toHaveBeenCalledWith('sheetOpened');
       expect(sheet()!.contains(thumb())).toBe(true);
       expect(popover()?.getAttribute('aria-label')).not.toBe('Opponent');
@@ -400,6 +401,16 @@ describe('OpponentPicker', () => {
       expect(sheet()).not.toBeNull();
       act(() => sheet()!.querySelector<HTMLElement>('[aria-label="Close"]')!.click());
       expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('shows no sheet for a popover that pointing opened before the page narrowed', async () => {
+      jest.mocked(useOpensSheet).mockReturnValue(false);
+      await show(<OpponentPicker key="narrowing" />);
+      point('mouseenter');
+      expect(popover()).not.toBeNull();
+      jest.mocked(useOpensSheet).mockReturnValue(true);
+      await show(<OpponentPicker key="narrowing" rated />);
+      expect(sheet()).toBeNull();
     });
 
     it('leaves the sheet closed while only pointed at', () => {
