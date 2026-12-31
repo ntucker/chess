@@ -338,12 +338,12 @@ const wayFrom = (board: Board, route: readonly Uci[] | undefined, least: number)
 /** What a row says of each stop on its `route`, the moves on from the `board`. */
 function routeWords(board: Board, route: readonly Uci[]): readonly RouteWord[] {
   const pos = board.pos.clone();
-  return stopsOf(route.length).map((nth, n, all) => {
-    const [uci, ...skipped] = route.slice(all[n - 1] ?? 0, nth);
-    if (skipped.length) {
-      playUnchecked(pos, uci, ...skipped);
+  return stopsOf(route.length).map(({ nth, plays }, n, all) => {
+    if (!plays) {
+      playUnchecked(pos, ...route.slice(all[n - 1].nth, nth));
       return { nth };
     }
+    const uci = route[nth - 1];
     return { nth, move: { uci, san: playMove(pos, uci)!.san, ply: board.line.length + nth } };
   });
 }

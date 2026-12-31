@@ -35,11 +35,22 @@ export interface Walk extends Walked {
   readonly resting: boolean;
 }
 
-/** How many of a route's `length` moves each stop of its walk shows, which its row's words follow (`routeWords`). */
-export const stopsOf = (length: number): readonly number[] =>
+/** A stop on a route: the board after its `nth` move, which it `plays`, or cuts to over the moves it skips. */
+interface Stop {
+  readonly nth: number;
+  readonly plays: boolean;
+}
+
+/** The stops of a walk along a route of `length` moves, which its row's words follow (`routeWords`). */
+export const stopsOf = (length: number): readonly Stop[] =>
   length <= WHOLE_ROUTE
-    ? Array.from({ length }, (_, n) => n + 1)
-    : [1, length - 2, length - 1, length];
+    ? Array.from({ length }, (_, n) => ({ nth: n + 1, plays: true }))
+    : [
+        { nth: 1, plays: true },
+        { nth: length - 2, plays: false },
+        { nth: length - 1, plays: true },
+        { nth: length, plays: true },
+      ];
 
 /**
  * The boards a walk from `key` to `setup` stops at. None where its route
@@ -61,9 +72,8 @@ export function routeStops(
     route: route.slice(0, shown),
     ...(move && { move }),
   });
-  // Each plays a move or cuts as the row's words say, wherever the walk goes on from.
-  const stops = stopsOf(route.length).map((shown, n, all) =>
-    stop(shown, shown - (all[n - 1] ?? 0) === 1 ? route[shown - 1] : undefined),
+  const stops = stopsOf(route.length).map(({ nth, plays }) =>
+    stop(nth, plays ? route[nth - 1] : undefined),
   );
   if (!from || stops.some((each) => each.route.length === from)) return stops;
   return [...stops, stop(from)].sort((a, b) => a.route.length - b.route.length);

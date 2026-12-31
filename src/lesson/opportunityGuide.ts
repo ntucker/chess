@@ -232,9 +232,12 @@ export function guideOutline(
   const usual = cached(outlines, lesson, `${key} ${band}`, () =>
     fromSetup(lesson, key, band, outlineOf),
   );
-  return usual && line && !sameLine(usual.line, line)
-    ? fromSetup(lesson, key, band, outlineOf, line)
-    : usual;
+  if (!usual || !line || sameLine(usual.line, line)) return usual;
+  // The replies are numbered on from the line: after as many moves only the way in is another,
+  // and reading them all again for each row of a big lesson takes long.
+  return usual.line.length === line.length
+    ? { ...usual, ...wayIn(lesson.start, line, beforeShare(lesson, line, band)).way }
+    : fromSetup(lesson, key, band, outlineOf, line);
 }
 
 const guides = new WeakMap<Lesson, Map<string, OpportunityGuide | undefined>>();

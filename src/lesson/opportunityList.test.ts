@@ -110,10 +110,12 @@ describe('lessonRows', () => {
     const E5 = ['e4', 'c5', 'Nf3', 'e5', 'd4', 'cxd4'];
     const key = keyAfter(...E5);
     // Its guide gets there by 2.d4 cxd4 3.Nf3 e5.
-    expect(guideOutline(sicilian, key, BAND)?.line).not.toEqual(uciLine(...E5));
+    const usual = guideOutline(sicilian, key, BAND);
+    expect(usual?.line).not.toEqual(uciLine(...E5));
     for (const moves of [4, 5, 6]) {
       const { outline, setup } = at(rowsOf(sicilian, uciLine(...E5.slice(0, moves))), key);
       expect([outline?.before?.san, outline?.entering.san]).toEqual(['d4', 'cxd4']);
+      expect(outline?.cause).toEqual(usual?.cause);
       expect(setup.route).toEqual(uciLine(...E5).slice(moves));
     }
   });
