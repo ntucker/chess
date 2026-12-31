@@ -9,7 +9,7 @@ import { type Color, keyPast, keyTurn, opposite } from '@/game/replay';
 import type { GuidePages, Lesson, LessonPosition, PositionKey, Uci } from './lesson';
 import { namesMistake } from './mistakes';
 import { type LessonIndex, openingsLesson } from './openings';
-import { mostPlayedFirst } from './share';
+import { mostPlayedFirst, uncounted } from './share';
 import { withLines } from './shared';
 
 /** One lesson's part, as the other side reads it: its `positions` are the lesson's, without counts and set-ups. */
@@ -77,7 +77,7 @@ function facingPart(lesson: Lesson, reader: Reader): FacingPart {
  * The positions of `lesson` that a game of the `reader`'s gets to: those their guides have moves at
  * too, and all that the lesson goes on with from there, past their guides' end, but after a move of
  * theirs that their guides have others for (`PLIES_OFF_GUIDE`). Of a position where they are still
- * picking an opening, only itself and what follows their moves so, or a part would hold most of its lesson.
+ * picking an opening, only itself and what a move of theirs brings, or a part would hold most of its lesson.
  */
 function positionsRead({ positions, side }: Lesson, reader: Reader): ReadonlySet<PositionKey> {
   /** How many plies it goes on for from each position. */
@@ -112,12 +112,12 @@ function readEntry(lesson: Lesson, key: PositionKey): LessonPosition {
   return {
     variation,
     ...(notes && { notes }),
-    moves: withLines(lesson, key, [...moves].sort(mostPlayedFirst)).map(
-      ({ games: _games, estimate: _estimate, mistake, ...move }) => {
+    moves: withLines(lesson, key, [...moves].sort(mostPlayedFirst))
+      .map(uncounted)
+      .map(({ mistake, ...move }) => {
         if (!mistake) return move;
         const { gain: _gain, ...mark } = mistake;
         return { ...move, mistake: mark };
-      },
-    ),
+      }),
   };
 }

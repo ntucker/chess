@@ -13,7 +13,6 @@ import {
   facingRows,
   facingSources,
   facingText,
-  facingTitles,
   facingWords,
 } from './facing';
 import { type FacingParts, facingParts } from './facingPart';
@@ -288,10 +287,26 @@ describe('guidance beside the other side', () => {
 describe('facingSources', () => {
   it("credits the other side's guide only where it says something", () => {
     const { view } = viewOf(...LINE);
-    expect(facingSources(view.facing, view.ply)).toContain(antiLondon.sources[0]);
-    const silent = { ...view.facing!, moves: new Map(), notes: [] };
-    expect(facingSources(silent, view.ply)).toEqual([]);
-    expect(facingSources(undefined, view.ply)).toEqual([]);
+    expect(facingSources(view.facing, view.ply, [])).toContain(antiLondon.sources[0]);
+    expect(facingSources(undefined, view.ply, view.notes)).toEqual([]);
+    // Where they say nothing yet, the note of a move pointed at.
+    const { view: start } = viewOf('d4', 'd5');
+    expect(facingSources(start.facing, 0, [])).toEqual([]);
+    expect(facingSources(start.facing, 0, view.facing!.notes)).toEqual(antiLondon.sources);
+  });
+});
+
+describe('a move the opportunity finder added', () => {
+  it("is told apart from the guide's own recommendation, on any row", () => {
+    // As Black against the Blackmar-Diemer, whose file books 4.h3 and the finder's 4.c4.
+    const part = readShippedFacing('blackmar-diemer');
+    const moves = facingMoves([part], keyAfter('e4', 'd5', 'd4', 'Nf6', 'e5', 'Ng4'));
+    const { guides } = viewOf(...LINE).view.facing!;
+    const words = facingWords({ guides, moves, notes: [] }, [], []);
+    expect([words.get('h2h3'), words.get('c2c4')]).toEqual([
+      'Blackmar-Diemer Gambit recommends this',
+      'Blackmar-Diemer Gambit lists this as an opportunity',
+    ]);
   });
 });
 
@@ -398,7 +413,7 @@ describe('the shipped lessons, from both sides', () => {
   }
 
   it.each(COLORS)(
-    'shows %s every position without an error, each row once and under a name',
+    'shows %s every seventh position without an error, by the guides it loads there, each row once and under a name',
     (side) => {
       const lines = linesOf(side);
       expect(lines.length).toBeGreaterThan(1000);
@@ -413,14 +428,17 @@ describe('the shipped lessons, from both sides', () => {
         const view = withFacing(own, guides);
         if (!view.facing) continue;
         shown++;
-        const ids = facingIds(guides.path, path);
+        const loaded = Object.fromEntries(
+          facingIds(guides.path, path).map((id) => [id, parts[id]]),
+        );
+        const { facing } = withFacing(own, facingIn(loaded, side, line, LESSON_INDEX));
+        expect([facing?.moves, facing?.notes]).toEqual([view.facing.moves, view.facing.notes]);
         const rows = facingRows(view, view.candidates);
         const all = [...view.candidates, ...rows].map(({ move }) => move.uci);
         expect(new Set(all).size).toBe(all.length);
         expect(rows.every(({ under, move }) => under && Object.keys(move).join() === 'uci')).toBe(
           true,
         );
-        expect(facingTitles(view.facing.moves.values()).length).toBeLessThanOrEqual(ids.length);
         const words = candidateWords({
           lesson,
           index: LESSON_INDEX,

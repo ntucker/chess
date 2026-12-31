@@ -683,7 +683,7 @@ export function useLessonScreen({
     learner,
     sources: uniqueSources([
       ...creditsAt(guides, view.ply),
-      ...facingSources(view.facing, view.ply),
+      ...facingSources(view.facing, view.ply, guidance.notes),
     ]),
     onLeave: leave,
   };

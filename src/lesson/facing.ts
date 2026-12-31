@@ -12,10 +12,9 @@ import { listed } from '@/words';
 
 import type { FacingPart, FacingParts } from './facingPart';
 import type { GuidePages, LessonMove, LessonSource, PositionKey, Uci } from './lesson';
-import { playsAsBook } from './lesson';
 import { type GuidePath, type LessonIndex, type PathStep, stepAfter } from './openings';
-import { type Candidate, entryWithMoves, unlistedCandidates } from './select';
-import type { Facing, LessonView } from './view';
+import { bookLabel, type Candidate, entryWithMoves, unlistedCandidates } from './select';
+import type { Facing, LessonView, ShownNote } from './view';
 
 /** The other side's guides that a game goes through, with the parts loaded of them. */
 export interface FacingGuides {
@@ -32,6 +31,7 @@ export interface FacingMove {
   readonly title: string;
   /**
    * - `recommends`: its own learner's move, which it teaches them.
+   * - `finds`: its own learner's move too, but the opportunity finder's, not the guide's (`LessonMove.found`).
    * - `punishes`: a mistake of the reader's, which it teaches how to answer.
    * - `warns`: a mistake of its own learner's.
    * - `covers`: another move it goes on after.
@@ -42,6 +42,7 @@ export interface FacingMove {
 /** What a guide can say of a move, in the order rows and sentences go, and how a row puts it for one guide and for several. */
 const SENSES = [
   ['recommends', 'recommends this', 'recommend this'],
+  ['finds', 'lists this as an opportunity', 'list this as an opportunity'],
   ['punishes', 'punishes this', 'punish this'],
   ['warns', 'warns against this', 'warn against this'],
   ['covers', 'covers this', 'cover this'],
@@ -107,7 +108,8 @@ export const facingTitles = (moves: Iterable<readonly FacingMove[]>): string[] =
 
 /** What a guide says of `move`, its own learner's (`own`) or the reader's. */
 function saysOf(move: LessonMove, own: boolean): FacingMove['says'] {
-  if (own && playsAsBook(move)) return 'recommends';
+  const label = own ? bookLabel(move) : undefined;
+  if (label) return label === 'book' ? 'recommends' : 'finds';
   if (move.mistake) return own ? 'warns' : 'punishes';
   return 'covers';
 }
@@ -184,11 +186,17 @@ export function facingText(moves: readonly FacingMove[]): string | undefined {
   return said.join('; ') || undefined;
 }
 
-/** The sources of the guides that say something after `ply` moves, of the position or the move into it. */
-export function facingSources(facing: Facing | undefined, ply: number): readonly LessonSource[] {
-  if (!facing?.moves.size && !facing?.notes.length) return [];
-  const { guides } = facing;
-  return [...facingAt(guides, ply), ...facingAt(guides, ply - 1)].flatMap(
-    ({ id }) => guides.index[id].sources,
-  );
+/**
+ * The sources of the other side's guides that the page shows after `ply` moves: those with the
+ * position, and those of the notes at rest and of `shown`, the notes in the card.
+ */
+export function facingSources(
+  facing: Facing | undefined,
+  ply: number,
+  shown: readonly ShownNote[],
+): readonly LessonSource[] {
+  if (!facing) return [];
+  const { guides, notes } = facing;
+  const noting = [...notes, ...shown].map(({ lesson }) => lesson).filter((guide) => guide.facing);
+  return [...facingAt(guides, ply), ...noting].flatMap(({ id }) => guides.index[id].sources);
 }
