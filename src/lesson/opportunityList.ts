@@ -35,7 +35,7 @@ import {
   type SetupOpportunity,
   setupMeters,
 } from './opportunities';
-import { startsWith } from './openings';
+import { sameLine, startsWith } from './openings';
 import { type GuideMove, type GuideOutline, guideOutline, routeKeys } from './opportunityGuide';
 import { stopsOf } from './routeWalk';
 import type { LineLeft } from './select';
@@ -245,7 +245,7 @@ function measuredRow(
     doubt: rowDoubt(setup, mistake, outline),
     mark,
     outline,
-    way: wayFrom(board, line, route, outline ? 2 : 1),
+    way: wayFrom(board, route, outline ? 2 : 1),
     press: outline
       ? { opens: 'guide' }
       : {
@@ -284,7 +284,7 @@ function mistakeRow(
     left,
     doubt: rowDoubt(opportunity, opportunity),
     mark,
-    way: wayFrom(board, line.slice(0, -1), route, 1),
+    way: wayFrom(board, route, 1),
     press: { opens: 'game', line, hint: 'Plays the line up to your cue' },
   };
 }
@@ -301,10 +301,9 @@ function ownRow(own: OwnSetup, board: Board): OpportunityRow {
   // From the board's position on, whichever moves led the board there.
   const from = routeKeys(saved).lastIndexOf(positionKey(board.pos));
   const route = from < 0 ? undefined : own.setup.line.slice(from);
-  // Got there in more or fewer moves, the board numbers those ahead its own way.
-  const renumbered = route && from !== board.line.length;
-  const line = renumbered ? [...board.line, ...route] : own.setup.line;
-  const outline = renumbered ? savedOutline({ ...own.setup, line }) : saved;
+  // Told by the moves played on the board, which can be others, or more or fewer.
+  const line = route ? [...board.line, ...route] : own.setup.line;
+  const outline = sameLine(line, own.setup.line) ? saved : savedOutline({ ...own.setup, line });
   // No cause where its measure found no trap (`savedOutline`).
   const { key, entering, cause } = outline;
   return {
@@ -322,7 +321,7 @@ function ownRow(own: OwnSetup, board: Board): OpportunityRow {
     mistake: cause?.reply,
     doubt: rowDoubt(own.setup, cause?.reply, outline),
     outline,
-    way: wayFrom(board, line, route, 2),
+    way: wayFrom(board, route, 2),
     own,
     press: { opens: 'guide', from: own.from },
   };
@@ -333,20 +332,11 @@ const routeFrom = (board: Board, line: readonly Uci[]): readonly Uci[] | undefin
   startsWith(line, board.line) ? line.slice(board.line.length) : undefined;
 
 /** `routeWords`, for a route of `least` moves or more. */
-const wayFrom = (
-  board: Board,
-  line: readonly Uci[],
-  route: readonly Uci[] | undefined,
-  least: number,
-) => (route && route.length >= least ? routeWords(board, line, route) : undefined);
+const wayFrom = (board: Board, route: readonly Uci[] | undefined, least: number) =>
+  route && route.length >= least ? routeWords(board, route) : undefined;
 
-/** What a row says of each stop on its `route`, `line`'s last moves, from the `board`. */
-function routeWords(
-  board: Board,
-  line: readonly Uci[],
-  route: readonly Uci[],
-): readonly RouteWord[] {
-  const from = line.length - route.length;
+/** What a row says of each stop on its `route`, the moves on from the `board`. */
+function routeWords(board: Board, route: readonly Uci[]): readonly RouteWord[] {
   const pos = board.pos.clone();
   return stopsOf(route.length).map((nth, n, all) => {
     const [uci, ...skipped] = route.slice(all[n - 1] ?? 0, nth);
@@ -354,7 +344,7 @@ function routeWords(
       playUnchecked(pos, uci, ...skipped);
       return { nth };
     }
-    return { nth, move: { uci, san: playMove(pos, uci)!.san, ply: from + nth } };
+    return { nth, move: { uci, san: playMove(pos, uci)!.san, ply: board.line.length + nth } };
   });
 }
 

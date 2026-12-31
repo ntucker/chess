@@ -256,6 +256,10 @@ describe('opportunityRows', () => {
       { nth: 8, move: { san: 'Qd4', ply: 12 } },
     ]);
     expect(routeAt('d4').setup.route).toBeUndefined();
+    // One move away, after the move the board just played: 6.d3, not the saved 6.Be2.
+    const swapped = routeAt(...START, 'Be2', 'Bc5', 'd3');
+    expect(swapped.setup.route).toEqual(uciLine(...line).slice(-1));
+    expect(swapped.outline?.before?.san).toBe('d3');
     // A move later than saved, so numbered from the board.
     const late = ['e3', 'e6', 'e4', 'e5', 'Nf3', 'Nf6', 'Nxe5', 'Nc6'];
     const { move, way, outline, setup } = routeAt(...late);
