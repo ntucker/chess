@@ -397,7 +397,7 @@ export function recordedMove(pos: Chess, uci: string): string | undefined {
   const move = parseUci(uci);
   if (!move || !pos.isLegal(move)) return undefined;
   const side = castlingSide(pos, move);
-  if (!side || !('from' in move)) return makeUci(move);
+  if (!side || !('from' in move)) return uci;
   return makeUci({ from: move.from, to: kingCastlesTo(pos.turn, side) });
 }
 
@@ -410,10 +410,10 @@ export function recordedLine(line: readonly string[]): string[] {
   const pos = Chess.default();
   const recorded: string[] = [];
   for (const uci of line) {
-    const move = recordedMove(pos, uci);
-    if (!move) break;
-    playUnchecked(pos, move);
-    recorded.push(move);
+    const played = recordedMove(pos, uci);
+    if (!played) break;
+    playUnchecked(pos, played);
+    recorded.push(played);
   }
   return recorded;
 }
