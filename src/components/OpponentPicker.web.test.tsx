@@ -438,6 +438,7 @@ describe('OpponentPicker', () => {
       expect(slider).not.toBeNull();
       resize(false);
       expect(sheet()!.contains(slider)).toBe(true);
+      expect(trigger().hasAttribute('aria-controls')).toBe(false);
       expect(popover()).toBeNull();
     });
 

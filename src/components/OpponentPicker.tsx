@@ -67,6 +67,7 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   const trainedRating = useTrainedRating();
   const { color } = useTheme().theme.semantic;
   const [opened, setOpened] = useState<Opened>();
+  const popoverOpen = opened === 'hover' || opened === 'pressed';
   const opensSheet = useOpensSheet();
   const trigger = useRef<ComponentRef<typeof View>>(null);
   const content = useRef<ComponentRef<typeof View>>(null);
@@ -172,7 +173,7 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
         accessibilityLabel={`${spoken}, opponent strength`}
         aria-expanded={opened !== undefined}
         {...(WEB
-          ? { 'aria-haspopup': 'dialog', 'aria-controls': opensSheet ? undefined : popoverId }
+          ? { 'aria-haspopup': 'dialog', 'aria-controls': popoverOpen ? popoverId : undefined }
           : {})}
         onKeyDown={onTriggerKey}
         hitSlop={8}
@@ -209,7 +210,7 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
         {choices}
       </Sheet>
       <Popover.Root
-        open={opened === 'hover' || opened === 'pressed'}
+        open={popoverOpen}
         onOpenChange={(isOpen) => {
           if (!isOpen) close();
         }}
