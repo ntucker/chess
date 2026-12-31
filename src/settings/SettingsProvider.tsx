@@ -40,6 +40,8 @@ const UNCHOSEN = new WeakSet<Settings>([DEFAULT_SETTINGS]);
 // No defaults: a component outside SettingsProvider fails loudly rather than
 // reading defaults and dropping changes.
 const SettingsContext = createContext<Settings | null>(null);
+/** Whether the remembered settings have been read. */
+const LoadedContext = createContext(false);
 const DispatchContext = createContext<Dispatch<SettingsAction> | null>(null);
 
 /**
@@ -53,10 +55,14 @@ export function SettingsProvider({ children }: { readonly children: ReactNode })
   const [settings, dispatch] = useReducer(settingsReducer, undefined, () =>
     NATIVE ? (loadSettings() ?? DEFAULT_SETTINGS) : DEFAULT_SETTINGS,
   );
+  // Whether the remembered settings have been read. `settings` can't tell: with none remembered,
+  // it stays the same object.
+  const [isLoaded, markLoaded] = useReducer(() => true, NATIVE);
 
   const load = useEffectEvent(() => {
     const remembered = loadSettings();
     if (remembered) dispatch({ type: 'loaded', settings: remembered });
+    markLoaded();
   });
   // A layout effect, so the remembered settings apply in the hydrated page's
   // first frame rather than the next: the theme would flash the device's first.
@@ -78,13 +84,24 @@ export function SettingsProvider({ children }: { readonly children: ReactNode })
 
   return (
     <SettingsContext value={settingsNow(settings)}>
-      <DispatchContext value={dispatch}>{children}</DispatchContext>
+      <LoadedContext value={isLoaded}>
+        <DispatchContext value={dispatch}>{children}</DispatchContext>
+      </LoadedContext>
     </SettingsContext>
   );
 }
 
 /** The learner's settings, as they apply now (`settingsNow`). Throws outside SettingsProvider. */
 export const useSettings = () => requireProvider(use(SettingsContext), 'SettingsProvider');
+
+/**
+ * `useSettings`, or undefined until the remembered settings have been read: for what must not be
+ * done for the defaults, such as starting an engine. The web's first effects run before they are.
+ */
+export function useKnownSettings(): Settings | undefined {
+  const settings = useSettings();
+  return use(LoadedContext) ? settings : undefined;
+}
 
 /**
  * Changes settings: `dispatch({ type: 'chosen', choice: { opponent: 1900 } })`.

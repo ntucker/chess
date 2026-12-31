@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-import { DEFAULT_SETTINGS, type Settings } from './settings';
-import { SettingsProvider, useSettings } from './SettingsProvider';
+import { DEFAULT_SETTINGS, type Settings, SETTINGS_KEY } from './settings';
+import { SettingsProvider, useKnownSettings, useSettings } from './SettingsProvider';
 
 // The web path: defaults first, as the pre-rendered page has them, then the
 // remembered settings once the page starts, and another tab's when it saves.
@@ -16,10 +16,10 @@ afterEach(async () => {
   root = undefined;
 });
 
-async function renderSettings() {
-  const seen: Settings[] = [];
+async function renderSettings(read: () => Settings | undefined = useSettings) {
+  const seen: (Settings | undefined)[] = [];
   function Child() {
-    seen.push(useSettings());
+    seen.push(read());
     return null;
   }
   root = createRoot(document.createElement('div'));
@@ -39,6 +39,15 @@ describe('SettingsProvider on the web', () => {
     const seen = await renderSettings();
     expect(seen[0]).toBe(DEFAULT_SETTINGS);
     expect(seen.at(-1)?.opponent).toBe(1900);
+  });
+
+  it('knows none until the remembered settings are read, then those, or the defaults without any', async () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ evaluationEngine: 'maia' }));
+    const saved = { ...DEFAULT_SETTINGS, evaluationEngine: 'maia' };
+    expect(await renderSettings(useKnownSettings)).toEqual([undefined, saved]);
+    await act(async () => root?.unmount());
+    localStorage.clear();
+    expect(await renderSettings(useKnownSettings)).toEqual([undefined, DEFAULT_SETTINGS]);
   });
 
   it("takes another tab's settings when it saves them", async () => {

@@ -52,7 +52,8 @@ jest.mock('@/settings/SettingsProvider', () => {
   const actual = jest.requireActual<typeof import('@/settings/SettingsProvider')>(
     '@/settings/SettingsProvider',
   );
-  return { ...actual, useSettings: () => ({ ...actual.useSettings(), profile: mockProfile }) };
+  const useSettings = () => ({ ...actual.useSettings(), profile: mockProfile });
+  return { ...actual, useSettings, useKnownSettings: useSettings };
 });
 
 /** The sample as a lesson the index has, which an address can name. */

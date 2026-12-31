@@ -11,8 +11,10 @@ const mockSettings: { evaluationEngine: string; opponent: number | string } = {
   evaluationEngine: 'maia',
   opponent: 1500,
 };
+/** Whether the remembered settings have been read. */
+let mockIsLoaded = true;
 jest.mock('@/settings/SettingsProvider', () => ({
-  useSettings: () => mockSettings,
+  useKnownSettings: () => (mockIsLoaded ? mockSettings : undefined),
 }));
 
 /** Whether the device has said who plays yet. */
@@ -98,6 +100,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   jest.useFakeTimers();
   mockSettings.evaluationEngine = 'maia';
+  mockIsLoaded = true;
   mockIsKnown = true;
   mockSettings.opponent = 1500;
 });
@@ -154,6 +157,16 @@ describe('EnginesWhileNeeded', () => {
 
   it('runs it while the settings use it, whatever the screens need', async () => {
     mockSettings.evaluationEngine = 'stockfish';
+    await render([]);
+    expect(hosts).toBe(1);
+  });
+
+  it('starts no evaluation engine before the remembered settings are read', async () => {
+    mockSettings.evaluationEngine = 'stockfish';
+    mockIsLoaded = false;
+    await render([]);
+    expect(hosts).toBe(0);
+    mockIsLoaded = true;
     await render([]);
     expect(hosts).toBe(1);
   });

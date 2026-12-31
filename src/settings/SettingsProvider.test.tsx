@@ -3,7 +3,12 @@ import { act } from 'react';
 import { createRoot, type Root } from 'test-renderer';
 
 import { DEFAULT_SETTINGS, type Settings } from './settings';
-import { SettingsProvider, useSettings, useSettingsDispatch } from './SettingsProvider';
+import {
+  SettingsProvider,
+  useKnownSettings,
+  useSettings,
+  useSettingsDispatch,
+} from './SettingsProvider';
 
 // Babel builds process.env.EXPO_OS in, and Jest builds for iOS, so these run
 // the native path: the first render already has the remembered settings. The
@@ -31,13 +36,14 @@ afterEach(async () => {
   root = undefined;
 });
 
-/** Renders the provider, and answers every settings value its child rendered with. */
+/** Renders the provider, and answers every settings value its child rendered with, each known already. */
 async function renderSettings(choose?: Partial<Settings>) {
   const seen: Settings[] = [];
   function Child() {
     const settings = useSettings();
     const dispatch = useSettingsDispatch();
     seen.push(settings);
+    expect(useKnownSettings()).toBe(settings);
     if (choose && settings.opponent !== choose.opponent) {
       queueMicrotask(() => dispatch({ type: 'chosen', choice: choose }));
     }
