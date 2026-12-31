@@ -43,14 +43,14 @@ export function useAgainstPerson<View extends LessonView | undefined>(
   const level = useLevelShares(line, opponent, known !== undefined && listed && !!counted?.theirs);
   const beyondGames = listed && !!counted && !counted.learnerToMove && !counted.theirs;
   const guessed = useGuesses(profile?.whole, line, beyondGames);
-  const maia = known !== undefined && isMaia(known) ? known : undefined;
   const asksMaia =
-    !!profile && beyondGames && line.length >= GUESSED_PLIES && !counted.candidates.length;
-  const shares = useEstimate(asksMaia ? maia : undefined, line).data?.shares;
-  const estimated = useMemo(
-    () => (maia !== undefined && shares ? { rating: maia, shares } : undefined),
-    [maia, shares],
-  );
+    !!profile &&
+    beyondGames &&
+    line.length >= GUESSED_PLIES &&
+    !counted.candidates.length &&
+    known !== undefined &&
+    isMaia(known);
+  const estimated = useEstimate(asksMaia ? known : undefined, line).data;
   return useMemo(
     () =>
       view && profile && (level || guessed || estimated)
