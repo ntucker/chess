@@ -81,7 +81,7 @@ export default function PlayScreen() {
             detail: `${colorName(rivalColor)} · ${lead.toLowerCase()}`,
             // Beside a name, a phone has no room for the words of a guess.
             narrowDetail: person?.marker || undefined,
-            detailControl: <OpponentPicker />,
+            detailControl: <OpponentPicker playsOn={person?.playsOn} />,
             download: opponentDownload,
           }}
           board={{

@@ -209,7 +209,7 @@ function LessonScreen({
           {...model.board}
           rival={{
             ...model.board.rival,
-            detailControl: <OpponentPicker />,
+            detailControl: <OpponentPicker playsOn={model.strengthPlaysOn} />,
             download: opponentDownload,
             children: <AutoPlay />,
           }}

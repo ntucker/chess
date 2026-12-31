@@ -373,6 +373,29 @@ describe('a person’s games', () => {
     });
   });
 
+  it('has the share of every row by the Maia that plays on, and asks for no other', () => {
+    const playsOn = {
+      name: 'Maia 1900',
+      playsOn: {
+        shares: { [nf6.move.uci]: 0.6, [d5.move.uci]: 0.02 },
+        source: { from: 'maia', rating: 1900 },
+      },
+    } as const;
+    const { rows, headingTip } = rowShares({
+      candidates: [nf6],
+      engineBest: d5,
+      stepRows: [],
+      rare: [],
+      rareShown: false,
+      steps: undefined,
+      shareTip: 'guide',
+      theirs: playsOn,
+    });
+    expect(rows.map(({ share }) => share)).toEqual([0.6, 0.02]);
+    expect(headingTip).toMatch(/^Maia 1900 plays on here: .* up to move 16\. Estimates: /);
+    expect(asksShares([nf6, d5], { theirs: playsOn })).toBe(false);
+  });
+
   it('asks lichess for nothing', () => {
     expect(asksShares([{ ...nf6, theirGames: 8 }, e5], { theirs })).toBe(false);
   });

@@ -46,14 +46,15 @@ const THUMB = '[role="slider"]';
  * The opponent's step on the difficulty ladder ("1500", "Stockfish") as a
  * control in running text, opening who the opponent plays as (`ProfileChoice`)
  * and a rating slider with a stop for each step, or the person's rating where
- * a network trained on them plays (`OpponentStrength`).
+ * a network trained on them plays (`OpponentStrength`). Past where that network guesses
+ * (`playsOn`), the trigger shows the step that plays on instead of the person's rating.
  * With a mouse the slider opens as the pointer comes onto the trigger and
  * closes once it has left both; a press or tap keeps it open until a press
  * lands elsewhere. Choosing a stop leaves it open, to try the next one. From
  * the keyboard, Enter, Space or the up and down arrows open it with the thumb
  * focused, the arrows, Home and End choose, and Escape closes it.
  */
-export function OpponentPicker() {
+export function OpponentPicker({ playsOn = false }: { readonly playsOn?: boolean }) {
   const opponent = useOpponent();
   const trainedRating = useTrainedRating();
   const { color } = useTheme().theme.semantic;
@@ -135,8 +136,9 @@ export function OpponentPicker() {
   };
 
   const described = describeOpponent(opponent);
-  const level = trainedRating === undefined ? described.level : String(trainedRating);
-  const spoken = trainedRating === undefined ? `${described.lead} ${level}` : `Rated ${level}`;
+  const shownRating = playsOn ? undefined : trainedRating;
+  const level = shownRating === undefined ? described.level : String(shownRating);
+  const spoken = shownRating === undefined ? `${described.lead} ${level}` : `Rated ${level}`;
   return (
     <>
       <Pressable

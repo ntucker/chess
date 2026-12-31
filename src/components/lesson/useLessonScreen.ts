@@ -85,6 +85,7 @@ import {
 } from '@/resources/lesson';
 import { LESSONS_DOWNLOAD } from '@/resources/lessonData';
 import { usePlayedPerson } from '@/resources/profiles';
+import { useTrained } from '@/resources/training';
 import { saveSetup, unsaveSetup, useGuidesPlayed, useSavedIn } from '@/resources/savedSetups';
 import {
   opportunityHref,
@@ -143,6 +144,8 @@ export interface LessonScreenModel {
   readonly board: Pick<BoardColumnProps, 'game' | 'board' | 'onSwap' | 'player'> & {
     readonly rival: Pick<BoardColumnProps['rival'], 'name' | 'detail' | 'narrowDetail'>;
   };
+  /** The opponent's strength shown is that of the engine that plays on (`OpponentPicker`). */
+  readonly strengthPlaysOn: boolean | undefined;
   /** The move on the board, for the stepper's middle; `started` once the game has a move. */
   readonly stepper: Pick<ComponentProps<typeof ScoresheetOpener>, 'san' | 'ply'> & {
     readonly started: boolean;
@@ -346,6 +349,7 @@ export function useLessonScreen({
     facing,
   });
   const { acts, opportunity } = guidance;
+  const trained = useTrained(replier);
   // The screen's last hook: what follows is worked out from these, and the
   // React Compiler memoizes none of what a hook call splits.
   const cueFacts = useCueFacts(acts?.cue ?? opportunity, opponent, person);
@@ -354,10 +358,16 @@ export function useLessonScreen({
   const learner = lesson.side;
   const rival = opposite(learner);
   const described = describeOpponent(opponent);
-  // The list guesses their next move, as the game may have their last.
-  const listGuesses = !!view.theirs && 'guesses' in view.theirs;
-  const guessedBy = replier && listGuesses ? profileKey(replier) : game.guessedBy;
-  const asPerson = replier && describePerson(replier, rival, shownLine, opponent, guessedBy);
+  // The list tells who makes their next move, a guess of theirs or Maia, as the game may have their last.
+  const { theirs } = view;
+  const guessedBy =
+    replier && theirs && 'guesses' in theirs
+      ? profileKey(replier)
+      : theirs && 'playsOn' in theirs
+        ? undefined
+        : game.guessedBy;
+  const asPerson =
+    replier && describePerson(replier, rival, shownLine, opponent, guessedBy, trained);
   const shown = opportunitiesShown(mode, !!walk);
   // A Practice run inside an open guide starts once its opening is picked (`pickingMoves`):
   // nobody replies before that.
@@ -552,6 +562,7 @@ export function useLessonScreen({
       // The side is the lesson's once one is picked.
       onSwap: picking ? () => onPlayAs(rival) : undefined,
     },
+    strengthPlaysOn: asPerson?.playsOn,
     stepper: { san: game.plies[game.ply].move?.san, ply: game.ply, started },
     headline: {
       ...headline,

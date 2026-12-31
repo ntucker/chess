@@ -31,7 +31,7 @@ function theirMoves(profile: PlayedPerson, side: Color, line: readonly string[])
  * games don't say. `guessedBy` is who the game says guessed the last move
  * (`useGame`): `marker` says it where there is room for little else. `trained`
  * is what a network trained on them learned from, if one is: it guesses until
- * `GUESSED_PLIES`, and `opponent` plays on from there.
+ * `GUESSED_PLIES`, and `opponent` plays on from there (`playsOn`).
  */
 export function describePerson(
   profile: PlayedPerson,
@@ -45,15 +45,21 @@ export function describePerson(
   const guessed = guessedBy === profileKey(profile);
   const whose = guessed ? 'Guessed moves, then' : theirMoves(profile, side, line);
   const { lead, style } = describeOpponent(opponent);
-  const plays =
-    trained && line.length < GUESSED_PLIES
-      ? `Maia plays like them, trained on ${plural(trained.games, 'game')}.`
-      : style;
+  const playsOn = line.length >= GUESSED_PLIES;
+  const learned =
+    trained && !playsOn
+      ? {
+          // Before the person's own rating (`OpponentPicker`), not a level that plays.
+          lead: `${guessed ? 'Guessed moves' : `${whose} guesses`} · rated`,
+          style: `${whose} Maia plays like them, trained on ${plural(trained.games, 'game')}.`,
+        }
+      : undefined;
   return {
     name: profile.name,
-    lead: `${whose} ${lead.toLowerCase()}`,
-    style: `${whose} ${plays}`,
+    lead: learned?.lead ?? `${whose} ${lead.toLowerCase()}`,
+    style: learned?.style ?? `${whose} ${style}`,
     marker: guessed ? 'Guessed ·' : '',
+    playsOn,
   };
 }
 

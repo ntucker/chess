@@ -16,11 +16,9 @@
  * one over 500 older ones.
  */
 import { isObject, parseStoredObject } from '@/context/storage';
-import type { Expectation } from '@/maia/maia';
 import type { LearnedGame, Tuning } from '@/maia/tuning/tune';
 import { isMaiaRating, type MaiaRating } from '@/maia/ratings';
 
-import type { LikelyMove } from './habits';
 import { gamesOfAll } from './person';
 import {
   parseProfileId,
@@ -125,12 +123,6 @@ export function planTraining(
 
 /** Only what is learned from: the rest would cross to the web view as text. */
 const asLearned = ({ side, moves }: ProfileGame): LearnedGame => ({ side, moves });
-
-/** How likely they are to play each move, the likeliest first, from the `shares` their network gives. */
-export const trainedGuesses = (shares: Expectation['shares']): readonly LikelyMove[] =>
-  Object.entries(shares)
-    .map(([uci, share]) => ({ uci, share }))
-    .sort((a, b) => b.share - a.share);
 
 export const trainedText = (trained: Trained) => JSON.stringify(trained);
 

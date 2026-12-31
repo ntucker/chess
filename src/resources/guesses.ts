@@ -3,9 +3,15 @@ import { useMemo } from 'react';
 
 import { useInFront } from '@/context/inFront';
 import type { Uci } from '@/lesson/lesson';
-import { GUESSED_PLIES, type GuessedMoves, likely, type LikelyMove } from '@/profile/habits';
+import {
+  GUESSED_PLIES,
+  type GuessedMoves,
+  likely,
+  type LikelyMove,
+  sharesInOrder,
+} from '@/profile/habits';
 import type { PersonGames } from '@/profile/person';
-import { type Trained, trainedGuesses } from '@/profile/training';
+import type { Trained } from '@/profile/training';
 
 import { habitGuesses, useEstimate, useHabitGuesses } from './habits';
 import { getTrainedShares, getTraining, TrainedEstimate, trainedKey } from './training';
@@ -22,7 +28,7 @@ export const personGuesses =
     if (!trained) return habitGuesses(ctrl, person)(line);
     if (line.length >= GUESSED_PLIES) return [];
     const { shares } = await ctrl.fetchIfStale(getTrainedShares, trainedKey(trained, line));
-    return likely(trainedGuesses(shares));
+    return likely(sharesInOrder(shares));
   };
 
 /**
@@ -59,7 +65,7 @@ function useTrainedGuesses(
     if (!asked || failed) return undefined;
     const guesses =
       shares && levelShares
-        ? trainedGuesses(shares).map((move) => ({ ...move, level: levelShares[move.uci] ?? 0 }))
+        ? sharesInOrder(shares).map((move) => ({ ...move, level: levelShares[move.uci] ?? 0 }))
         : [];
     return { rating: asked.rating, trainedOn: asked.games, guesses };
   }, [asked, failed, shares, levelShares]);
