@@ -837,7 +837,7 @@ const movePhrase = ({ san, ply }: GuideMove) => shownMove(san, ply);
  * on a phone's narrow row "5.d3 36% 5…Bc5 · …". Two moves or more from the
  * board, it leads with its `way` there instead: "3…Nc6 – 5.d3 36% Bc5 · …",
  * the dash for the moves between. As the board walks there (`walk`), each
- * move it has played brightens, the one it shows underlined.
+ * move it has played brightens, the one it shows marked.
  */
 export function GuideCaption({
   guide: { before, entering, cause },
@@ -914,7 +914,12 @@ export function RouteWay({
   ));
 }
 
-/** The word for a route's `nth` move, brighter once the board's `walk` has played it and underlined while the board shows it. */
+/**
+ * The word for a route's `nth` move, brighter once the board's `walk` has
+ * played it and marked while the board shows it: not by an underline, which
+ * Android leaves out of words that change at the same size
+ * (facebook/react-native#58847).
+ */
 function WalkedWord({
   nth,
   walk,
@@ -932,7 +937,7 @@ function WalkedWord({
         walk &&
         (walk.settled || nth <= walk.shown) && {
           color: color.textPrimary,
-          textDecorationLine: showing ? 'underline' : undefined,
+          backgroundColor: showing ? color.tones.accent.subtle : undefined,
         }
       }
     >

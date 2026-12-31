@@ -199,6 +199,12 @@ const positionAfter = (line: readonly Uci[]) => lineKeys(line).at(-1)!;
 /** The aria-labels of the list's rows in `host`. */
 const labelsIn = (host: HTMLElement) => rowsIn(host).map((row) => row.getAttribute('aria-label'));
 
+/** The words in `host` marked as the move the board shows. */
+const markedIn = (host: HTMLElement) =>
+  [...host.querySelectorAll<HTMLElement>('span')]
+    .filter((each) => each.style.backgroundColor)
+    .map((each) => each.textContent);
+
 /** The bookmarks in `host` named `tip`. */
 const bookmarksIn = (host: HTMLElement, tip: string) => [
   ...host.querySelectorAll<HTMLElement>(`[aria-label="${tip}"]`),
@@ -232,21 +238,16 @@ describe('OpportunityList', () => {
     const { key: at, line, move, reply, mates } = mistake;
     const route = line.slice(BOARD.length, -1);
     const previewed: SetupPreview = { kind: 'setup', at, route, mistake: move.uci, reply, mates };
-    const underlined = (walk: Props['walk']) =>
-      render({ previewed, walk }, (host) =>
-        [...host.querySelectorAll<HTMLElement>('span, div')]
-          .filter((each) => each.style.textDecoration === 'underline')
-          .map((each) => each.textContent),
-      );
+    const marked = (walk: Props['walk']) => render({ previewed, walk }, markedIn);
     const stops = routeStops(positionAfter(BOARD), { at, route });
     expect(stops.length).toBeGreaterThan(1);
     for (const { route: played, move: last } of stops) {
       const san = last && lastStep([...BOARD, ...played]).move!.san;
-      const [word, ...others] = underlined({ shown: played.length, settled: false });
+      const [word, ...others] = marked({ shown: played.length, settled: false });
       expect(word).toContain(san ?? '–');
       expect(others).toEqual([]);
     }
-    expect(underlined({ shown: route.length, settled: true })).toEqual([]);
+    expect(marked({ shown: route.length, settled: true })).toEqual([]);
   });
 
   it("names each meter's column in its tooltip, over rows only", () => {
@@ -808,16 +809,13 @@ describe('a set-up with stored lines (plan, piece 6)', () => {
         },
         (host) => {
           const row = rowsIn(host).find((each) => each.textContent?.includes('6.Bg5?'))!;
-          const shown = [...row.querySelectorAll<HTMLElement>('span, div')].filter(
-            (each) => each.style.textDecoration === 'underline',
-          );
-          return { text: row.textContent, shown: shown.map((each) => each.textContent) };
+          return { text: row.textContent, shown: markedIn(row) };
         },
       );
     // Far off, a dash for the moves between; a move off, the guide's own words.
     expect(words(line.slice(0, 5)).text).toMatch(/3…Nc6 – 5\.d3 \d+% Bc5 · 6\.Bg5\?/);
     expect(words(line.slice(0, -1)).text).toMatch(/after 5\.d3 \d+%: 5…Bc5 · 6\.Bg5\?/);
-    // Each of the walk's stops underlines what the row says there.
+    // Each of the walk's stops marks what the row says there.
     const from = line.slice(0, 5);
     const stops = routeStops(positionAfter(from), { at: key, route: line.slice(5) });
     expect(
