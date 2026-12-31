@@ -155,6 +155,16 @@ export const newProfile = ({ site, name }: ProfileId): ProfileGames => ({
   checked: 0,
 });
 
+/** `profile` with none of its games, wanting as many again: a page can bring more than were wanted. */
+export const withoutGames = ({
+  wanted,
+  games,
+  ...id
+}: ProfileId & { readonly wanted: number; readonly games: readonly unknown[] }): ProfileGames => ({
+  ...newProfile(id),
+  wanted: Math.min(Math.max(wanted, games.length), MOST_GAMES),
+});
+
 /** Whether as many of `profile`'s games as wanted are loaded, or all they have played. */
 export const hasWanted = ({ complete, games, wanted }: ProfileGames) =>
   complete || games.length >= wanted;
@@ -209,13 +219,11 @@ export function parseProfile(text: string): ProfileGames | undefined {
   const { version, games, loaded, complete, wanted, checked, ...saved } = parseStoredObject(text);
   const id = parseProfileId(saved);
   if (!id || !Array.isArray(games)) return undefined;
-  if (version !== VERSION) {
-    // A page can have brought more than were wanted.
-    return { ...newProfile(id), wanted: parseWanted(Math.max(parseWanted(wanted), games.length)) };
-  }
+  const asked = parseWanted(wanted);
+  if (version !== VERSION) return withoutGames({ ...id, wanted: asked, games });
   return {
     ...newProfile(id),
-    wanted: parseWanted(wanted),
+    wanted: asked,
     games: games.flatMap((game: unknown) => parseGame(id.site, game) ?? []),
     loaded:
       isObject(loaded) && typeof loaded.from === 'number' && typeof loaded.to === 'number'
