@@ -376,7 +376,7 @@ describe('a person’s games', () => {
   it('has the share of every row by the Maia that plays on, and asks for no other', () => {
     const playsOn = {
       name: 'Maia 1900',
-      playsOn: {
+      estimates: {
         shares: { [nf6.move.uci]: 0.6, [d5.move.uci]: 0.02 },
         source: { from: 'maia', rating: 1900 },
       },
@@ -391,7 +391,10 @@ describe('a person’s games', () => {
       shareTip: 'guide',
       theirs: playsOn,
     });
-    expect(rows.map(({ share }) => share)).toEqual([0.6, 0.02]);
+    expect(rows.map(({ share, guessed }) => [share, guessed])).toEqual([
+      [0.6, true],
+      [0.02, true],
+    ]);
     expect(headingTip).toMatch(/^Maia 1900 plays on here: .* up to move 16\. Estimates: /);
     expect(asksShares([nf6, d5], { theirs: playsOn })).toBe(false);
   });

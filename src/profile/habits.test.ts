@@ -17,6 +17,7 @@ import {
   parseHabits,
   partRead,
   positionsLike,
+  sharesInOrder,
   unread,
   withReadings,
 } from './habits';
@@ -233,4 +234,12 @@ describe('guesses', () => {
     // All zeros.
     expect(Object.keys(damaged(`${'B'.repeat(64)}c7c5 100`).readings)).toHaveLength(2);
   });
+});
+
+it('has the likeliest move first', () => {
+  expect(sharesInOrder({ a2a3: 0.1, e2e4: 0.7, d2d4: 0.2 }).map(({ uci }) => uci)).toEqual([
+    'e2e4',
+    'd2d4',
+    'a2a3',
+  ]);
 });

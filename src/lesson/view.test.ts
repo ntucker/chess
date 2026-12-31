@@ -234,15 +234,15 @@ describe('lessonView', () => {
         [uci(...past, 'Nf3')]: 0.3,
         [uci(...past, 'h4')]: 0.5,
       };
-      const playsOn = { rating: 1900, shares } as const;
-      const seen = againstPerson(view(past), 1900, NED, { playsOn });
+      const estimated = { rating: 1900, shares } as const;
+      const seen = againstPerson(view(past), 1900, NED, { estimated });
       expect(seen.candidates.map(({ san, share }) => [san, share])).toEqual([
         ['h4', 0.5],
         ['Nf3', 0.3],
       ]);
-      expect(seen.theirs).toMatchObject({ name: 'Maia 1900', playsOn: { shares } });
+      expect(seen.theirs).toMatchObject({ name: 'Maia 1900', estimates: { shares } });
       const unplayed = profileOf(game('white', 'd4', 'd5', 'c4'));
-      expect(againstPerson(view(MAIN), 1900, unplayed, { playsOn })).toEqual(view(MAIN));
+      expect(againstPerson(view(MAIN), 1900, unplayed, { estimated })).toEqual(view(MAIN));
     });
 
     it("keeps the guide's rows until the guesses are in", () => {

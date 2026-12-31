@@ -47,15 +47,15 @@ export function useAgainstPerson<View extends LessonView | undefined>(
   const asksMaia =
     !!profile && beyondGames && line.length >= GUESSED_PLIES && !counted.candidates.length;
   const shares = useEstimate(asksMaia ? maia : undefined, line).data?.shares;
-  const playsOn = useMemo(
+  const estimated = useMemo(
     () => (maia !== undefined && shares ? { rating: maia, shares } : undefined),
     [maia, shares],
   );
   return useMemo(
     () =>
-      view && profile && (level || guessed || playsOn)
-        ? againstPerson(view, opponent, profile, { level, guessed, playsOn })
+      view && profile && (level || guessed || estimated)
+        ? againstPerson(view, opponent, profile, { level, guessed, estimated })
         : counted,
-    [view, opponent, profile, level, guessed, playsOn, counted],
+    [view, opponent, profile, level, guessed, estimated, counted],
   );
 }

@@ -194,7 +194,7 @@ export function CandidateList({
     theirs,
   });
   // The Maia that plays on for a person is compared with nobody.
-  const beside = theirs && !('playsOn' in theirs) ? theirs : undefined;
+  const beside = theirs && !('estimates' in theirs) ? theirs : undefined;
   const compared = beside !== undefined;
   // Every row keeps room for a share once one has one, so the columns line up.
   const shareSlot = compared || rows.some(({ share }) => share !== undefined);
@@ -813,7 +813,11 @@ function describeRow(facts: RowFacts) {
           shows: playedText(facts, compared),
           tip: shareTip,
           // The tooltip says it all where the list compares.
-          spoken: compared ? shareTip : `played in ${spokenGames(facts)}`,
+          spoken: compared
+            ? shareTip
+            : facts.guessed
+              ? `likely ${chanceText(share)} of the time`
+              : `played in ${spokenGames(facts)}`,
         };
   const parts: readonly RowPart[] = [
     ...beside,

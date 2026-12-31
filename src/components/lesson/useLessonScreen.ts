@@ -358,12 +358,13 @@ export function useLessonScreen({
   const learner = lesson.side;
   const rival = opposite(learner);
   const described = describeOpponent(opponent);
-  // The list tells who makes their next move, a guess of theirs or Maia, as the game may have their last.
+  // The list tells who makes their next move, as the game may have their last: a guess of theirs,
+  // or the Maia that plays on, which nobody's guess stands beside.
   const { theirs } = view;
   const guessedBy =
     replier && theirs && 'guesses' in theirs
       ? profileKey(replier)
-      : theirs && 'playsOn' in theirs
+      : theirs && 'estimates' in theirs
         ? undefined
         : game.guessedBy;
   const asPerson =

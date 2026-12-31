@@ -35,7 +35,7 @@ interface SharedRow extends CountedShare {
   readonly shareTip: string | undefined;
   /** Beside a person's games, or a guess of their move, how often players at their level play it, from 0 to 1. */
   readonly level?: number;
-  /** `share` is a guess of how likely the person is to play it. */
+  /** `share` is a guess of how likely the person, or the Maia that plays on for them, is to play it. */
   readonly guessed?: true;
   /** Where the guess is much likelier than for their level, what tells so. */
   readonly guessedFrom?: GuessBasis;
@@ -66,7 +66,7 @@ export function rowShares({
   readonly headingTip: string | undefined;
 } {
   const rows = shownRows(list);
-  if (theirs && 'playsOn' in theirs) return estimatedShares(rows, theirs);
+  if (theirs && 'estimates' in theirs) return estimatedShares(rows, theirs);
   if (theirs) {
     return 'guesses' in theirs ? guessedShares(rows, theirs) : theirShares(rows, theirs);
   }
@@ -182,12 +182,13 @@ function guessedShares(
 }
 
 /** Each of `rows` with how likely the Maia that plays on finds its move. */
-function estimatedShares(rows: readonly Candidate[], { name, playsOn }: MaiaPlaysOn) {
-  const headingTip = `${name} plays on here: moves are guessed only up to move ${GUESSED_PLIES / 2}. ${sourceShares(playsOn.source)}`;
+function estimatedShares(rows: readonly Candidate[], { name, estimates }: MaiaPlaysOn) {
+  const headingTip = `${name} plays on here: moves are guessed only up to move ${GUESSED_PLIES / 2}. ${sourceShares(estimates.source)}`;
   return {
     rows: rows.map((candidate, n) => ({
       candidate,
-      share: liveShare(candidate.move.uci, playsOn)?.share,
+      share: liveShare(candidate.move.uci, estimates)?.share,
+      guessed: true as const,
       shareTip: n === 0 ? headingTip : undefined,
     })),
     headingTip,

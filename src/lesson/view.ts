@@ -147,7 +147,7 @@ export interface MaiaPlaysOn {
   /** What a list calls it: "Maia 1900". */
   readonly name: string;
   /** How likely it finds each move. */
-  readonly playsOn: LiveShares;
+  readonly estimates: LiveShares;
 }
 
 export interface LessonView {
@@ -244,7 +244,7 @@ const NO_GUIDES: readonly GuidePages[] = [];
  * how often players at their level play it (`level` or the guide's share:
  * `atLevel`), or where they have no game, with the moves they are likely to
  * play first (`guessed`), or while those are worked out, the guide's in its
- * own order. Where Maia plays on for them (`playsOn`), its likely moves are listed, unless the
+ * own order. Where Maia plays on for them (`estimated`), its likely moves are listed, unless the
  * guide has moves there. `view` itself on the learner's turn, or where none of these tells.
  */
 export function againstPerson(
@@ -254,11 +254,11 @@ export function againstPerson(
   {
     level,
     guessed,
-    playsOn,
+    estimated,
   }: {
     readonly level?: LiveShares;
     readonly guessed?: GuessedMoves;
-    readonly playsOn?: { readonly rating: MaiaRating; readonly shares: LiveShares['shares'] };
+    readonly estimated?: { readonly rating: MaiaRating; readonly shares: LiveShares['shares'] };
   } = {},
 ): LessonView {
   if (view.learnerToMove) return view;
@@ -272,13 +272,13 @@ export function againstPerson(
     const rated = bandRatings(explorerBand(opponent));
     return against({ played, level }, { name, speed, games: gamesIn(played), rated, level });
   }
-  if (playsOn && !view.candidates.length) {
-    const { rating, shares } = playsOn;
-    const live: LiveShares = { shares, source: { from: 'maia', rating } };
+  if (estimated && !view.candidates.length) {
+    const { rating, shares } = estimated;
+    const estimates: LiveShares = { shares, source: { from: 'maia', rating } };
     return {
       ...view,
-      candidates: likelyMoves(view.key, live),
-      theirs: { name: `Maia ${rating}`, playsOn: live },
+      candidates: likelyMoves(view.key, estimates),
+      theirs: { name: `Maia ${rating}`, estimates },
     };
   }
   if (!guessed) return view;
