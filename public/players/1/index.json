@@ -1,0 +1,19 @@
+{
+  "players": [
+    {
+      "name": "Andrea Botez",
+      "version": 1,
+      "date": "2027-01-01",
+      "file": "pretrained-andrea-botez-1",
+      "bytes": 2777548,
+      "games": 10547,
+      "rating": 1900,
+      "accounts": [
+        {
+          "site": "chess.com",
+          "name": "supersecret12345"
+        }
+      ]
+    }
+  ]
+}
