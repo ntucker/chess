@@ -17,7 +17,7 @@ import { useFontScale } from '@/theme/Narrow';
 import { fonts, lineHeightOf } from '@/theme/theme';
 import { TOUCH_TARGET } from '@/theme/touch';
 
-import { InSheet } from './InnerScroll';
+import { InSlidingPanel } from './InnerScroll';
 import { TrainedOn } from './opponent/Training';
 import { BEYOND_THEIR_GAMES, PAST_THEIR_GAMES } from './opponent/words';
 import { useSpokenHint } from './SpokenHint';
@@ -125,8 +125,8 @@ function StrengthSlider({ isFallback, disabled, value, onChoose }: StrengthProps
   const tip = isFallback ? `${BEYOND_THEIR_GAMES}: ${about}` : about;
   const [hinted, hintText] = useSpokenHint(tip);
   const fontScale = useFontScale();
-  // A sheet's slider ends near the screen's edges.
-  const byEdge = use(InSheet);
+  // Such a panel fills a phone's width, so its slider ends near the screen's edges.
+  const byEdge = use(InSlidingPanel);
   const heading = (
     <View style={styles.heading}>
       <View style={[styles.readout, fontScale > 1 ? undefined : styles.oneLine]}>
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
     marginTop: SLIDER_GAP - SLIDER_REACH,
     marginBottom: -SLIDER_REACH,
   },
-  // Its end stops clear the 30 dp at a screen's edge where Android takes a drag for Back, past the sheet's 20.
+  // Its end stops clear the 30 dp at a screen's edge where Android takes a drag for Back, past a panel's 16 or 20.
   byEdge: { marginHorizontal: 10 },
   stop: {
     position: 'absolute',

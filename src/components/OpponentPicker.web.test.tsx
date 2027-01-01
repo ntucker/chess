@@ -16,12 +16,10 @@ import { SettingsProvider } from '@/settings/SettingsProvider';
 import { PHONE_QUERY } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
 
-import { haptic } from './haptics';
 import { OpponentPicker, useOpponentDownload } from './OpponentPicker';
 
 // Its font loads through Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
-jest.mock('./haptics', () => ({ haptic: jest.fn() }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -91,7 +89,7 @@ afterEach(async () => {
 });
 
 const trigger = () => host.querySelector<HTMLElement>('[aria-expanded]')!;
-const popover = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Opponent"]');
+const popover = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const thumb = () => document.querySelector<HTMLElement>('[role="slider"]');
 /** The stop under the thumb, as a screen reader says it. */
 const stop = () => thumb()?.getAttribute('aria-valuetext');
@@ -355,8 +353,7 @@ describe('OpponentPicker', () => {
     act(() => trigger().click());
     press('End');
     expect(trigger().textContent).toBe('Full Stockfish');
-    // The closed sheet's empty place follows the trigger too.
-    const progress = () => trigger().nextElementSibling?.textContent || undefined;
+    const progress = () => trigger().nextElementSibling?.textContent;
     // Nothing yet: the host hasn't started, or found the files in the cache.
     expect(progress()).toBeUndefined();
     const report = (percent: number, failure?: DownloadFailure) =>
@@ -397,64 +394,41 @@ describe('OpponentPicker', () => {
   });
 
   describe('on a narrow page', () => {
-    beforeEach(() => {
-      jest.mocked(haptic).mockClear();
-      resize(true);
-    });
+    beforeEach(() => resize(true));
     afterEach(() => resize(false));
-    const sheet = () => document.querySelector<HTMLElement>('[data-testid="sheet"]');
-    const isOpen = () => trigger().getAttribute('aria-expanded') === 'true';
+    /** Silk's drag handle, first in a panel that slides. */
+    const handle = () => popover()?.querySelector(':scope > [aria-hidden="true"]:first-child');
 
-    it('opens the choices in a sheet, which stays as one is made', () => {
+    it('opens the same popover by the trigger, as a panel that slides and drags', () => {
       act(() => trigger().click());
-      expect(haptic).toHaveBeenCalledTimes(1);
-      expect(haptic).toHaveBeenCalledWith('sheetOpened');
-      expect(sheet()!.contains(thumb())).toBe(true);
-      act(() => thumb()!.focus());
+      expect(popover()!.contains(thumb())).toBe(true);
+      expect(handle()).toBeTruthy();
+      expect(document.querySelector('[aria-modal="true"]')).toBeNull();
+      expect(document.activeElement).toBe(thumb());
       press('End');
       expect(trigger().textContent).toBe('Full Stockfish');
-      expect(isOpen()).toBe(true);
-      act(() => sheet()!.querySelector<HTMLElement>('[aria-label="Close"]')!.click());
-      expect(isOpen()).toBe(false);
-    });
-
-    it('takes the focus as a key opens it', () => {
-      act(() => trigger().focus());
-      press('ArrowDown');
-      expect(document.querySelector('[aria-modal="true"]')!.contains(document.activeElement)).toBe(
-        true,
-      );
-    });
-
-    it('leaves the sheet closed while only pointed at', () => {
-      point('mouseenter');
-      expect(sheet()).toBeNull();
-      expect(isOpen()).toBe(false);
-    });
-
-    it('keeps an open sheet, and what its controls hold, as the page widens', () => {
       act(() => trigger().click());
-      const slider = thumb();
-      expect(slider).not.toBeNull();
-      resize(false);
-      expect(sheet()!.contains(slider)).toBe(true);
-      expect(trigger().hasAttribute('aria-controls')).toBe(false);
-      expect(popover()).toBeNull();
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('never turns a popover that pointing opened into a sheet, and closes it as the window resizes', () => {
-      resize(false);
-      point('mouseenter');
-      expect(popover()).not.toBeNull();
-      resize(true);
-      expect(sheet()).toBeNull();
+    it('stays closed while it slides out under a resting pointer', () => {
+      act(() => trigger().click());
+      const leaving = popover()!;
+      act(() => trigger().click());
+      // Still there, on its way out.
+      expect(popover()).toBe(leaving);
       act(() => {
-        window.dispatchEvent(new Event('resize'));
+        const enter = new MouseEvent('pointerover', { bubbles: true });
+        leaving.dispatchEvent(Object.assign(enter, { pointerType: 'mouse' }));
       });
-      expect(popover()).toBeNull();
-      expect(isOpen()).toBe(false);
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('has nothing to drag on a wide page', () => {
+      resize(false);
       act(() => trigger().click());
-      expect(sheet()).not.toBeNull();
+      expect(popover()).not.toBeNull();
+      expect(handle()).toBeFalsy();
     });
   });
 });

@@ -4,7 +4,7 @@ import { Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
-import { InSheet } from '@/components/InnerScroll';
+import { InSlidingPanel } from '@/components/InnerScroll';
 import { useInFront } from '@/context/inFront';
 import { narrowStyles } from '@/theme/narrow';
 import { RowKeeper, useKeeper, useNarrowStyles } from '@/theme/Narrow';
@@ -72,7 +72,7 @@ export function Sheet({ open, title, aside, onClose, children }: Props) {
           {...scrollProps}
         >
           <RowKeeper value={keeper}>
-            <InSheet value>{children}</InSheet>
+            <InSlidingPanel value>{children}</InSlidingPanel>
           </RowKeeper>
         </Dialog.ScrollView>
       </Dialog.Content>
