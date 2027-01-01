@@ -106,6 +106,9 @@ function publish({ id, name, accounts }: PlayerToTrain, games: ProfileGame[], ne
   const placeOf = (one: PretrainedPlayer) =>
     PLAYERS.findIndex((player) => player.name === one.name);
   writeFileSync(INDEX, playersText(all.sort((a, b) => placeOf(a) - placeOf(b))));
-  for (const end of before ? ['.bin', '-games.json'] : []) rmSync(`${OUT}/${before?.file}${end}`);
+  if (before) {
+    rmSync(`${OUT}/${before.file}.bin`);
+    rmSync(`${OUT}/${before.file}-games.json`);
+  }
   console.log(`${name}: version ${version}, ${(bytes / 1e6).toFixed(1)} MB`);
 }

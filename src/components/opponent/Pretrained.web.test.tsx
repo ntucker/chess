@@ -241,6 +241,24 @@ describe('pretrained players', () => {
     expect((await ctrl.fetch(getTraining, ID)).trained).toMatchObject({ games: 2000 });
   });
 
+  it('keep the version there when the newer one has no room', async () => {
+    await download();
+    await close();
+    listed = [ned(2), ANNA];
+    await open();
+    const full = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    await press(/^Update$/);
+    full.mockRestore();
+    expect(host.textContent).toContain("There's no room for it");
+    expect([...mockFiles.keys()].sort()).toEqual([
+      'pretrained-ned-bullet-1',
+      'pretrained-ned-bullet-1-games',
+    ]);
+    expect((await ctrl.fetch(getTraining, ID)).trained).toMatchObject({ games: 1000 });
+  });
+
   it('say how the download goes, and why it failed', async () => {
     let release = () => {};
     held = new Promise((done) => (release = done));

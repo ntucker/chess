@@ -51,6 +51,7 @@ def read(path):
         tensors.append(low + values * ((high - low) / 0xFFFF))
         at += 12 + 2 * count
     maia = Maia()
+    assert struct.unpack_from('<3H', data, 6) == (BLOCKS, CHANNELS, SQUEEZED)
     # The parameters are in the order of the file: each layer's weights, then its biases.
     for parameter, tensor in zip(maia.parameters(), tensors):
         parameter.data = torch.tensor(tensor, dtype=torch.float32).reshape(parameter.shape).contiguous()
@@ -62,6 +63,7 @@ def write(maia, path):
     out = [b'MAIA', struct.pack('<4H', 1, BLOCKS, CHANNELS, SQUEEZED)]
     for parameter in maia.parameters():
         values = parameter.detach().numpy().astype(np.float64).ravel()
+        # As the file keeps them, in 32 bits, since the app works the values out from those.
         low, high = struct.unpack('<2f', struct.pack('<2f', values.min(), values.max()))
         steps = np.clip(np.round((values - low) / (high - low) * 0xFFFF), 0, 0xFFFF)
         out += [struct.pack('<ffI', low, high, len(values)), steps.astype('<u2').tobytes()]

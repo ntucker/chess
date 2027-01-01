@@ -99,15 +99,20 @@ export function storedKeys(prefix: string): string[] {
   }
 }
 
-/** Saves `text` under `key`, for this visit only when storage is blocked, or full of what can't be made again. */
-export function writeStorage(key: string, text: string) {
-  if (save(key, text) || (makeRoom() && save(key, text))) unsaved.delete(key);
+/**
+ * Saves `text` under `key`, for this visit only when storage is blocked, or full of what can't be
+ * made again. Answers whether it is on the device.
+ */
+export function writeStorage(key: string, text: string): boolean {
+  const isSaved = save(key, text) || (makeRoom() && save(key, text));
+  if (isSaved) unsaved.delete(key);
   else unsaved.set(key, text);
+  return isSaved;
 }
 
 function save(key: string, text: string): boolean {
   try {
-    globalThis.localStorage?.setItem(key, text);
+    globalThis.localStorage.setItem(key, text);
     return true;
   } catch {
     return false;

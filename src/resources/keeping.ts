@@ -1,4 +1,4 @@
-import { clearStorage, storedKeys, writeStorage } from '@/context/storage';
+import { clearUnsaved, writeStorage } from '@/context/storage';
 import { removeSavedFile, savedFiles, writeSavedFile } from '@/files/savedFile';
 
 /**
@@ -19,12 +19,11 @@ export const keepFile = (name: string, bytes: ArrayBuffer) =>
     throw new NoRoomError(cause);
   });
 
-/** Saves under `key` what is known of a file; throws a `NoRoomError` where it can't stay. */
+/** Saves under `key` what is known of a file; throws a `NoRoomError` where it can't stay, and leaves what was there. */
 export function keepKnown(key: string, text: string) {
-  writeStorage(key, text);
-  if (storedKeys(key).length) return;
+  if (writeStorage(key, text)) return;
   // Only this visit has it, which isn't enough for a file that stays.
-  clearStorage(key);
+  clearUnsaved(key);
   throw new NoRoomError();
 }
 

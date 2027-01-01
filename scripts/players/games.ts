@@ -89,10 +89,10 @@ function fetchChesscom(name: string) {
   ) as { archives: string[] };
   const fileOf = (month: string) => `${folder}/${month.slice(-7).replace('/', '-')}.pgn`;
   // The newest month there is may have got more games since.
-  const latest = monthsIn(folder).at(-1);
+  const newestMonth = monthsIn(folder).at(-1);
   for (const month of archives) {
     const file = fileOf(month);
-    if (existsSync(file) && !file.endsWith(`/${latest}`)) continue;
+    if (existsSync(file) && !file.endsWith(`/${newestMonth}`)) continue;
     writeFileSync(file, curl(`${month}/pgn`));
   }
 }
@@ -105,7 +105,8 @@ const monthsIn = (folder: string) =>
 
 function* pgnsOf({ site, name }: SiteAccount): Generator<string> {
   if (site === 'lichess') {
-    yield* splitPgn(readFileSync(lichessFile(name), 'utf8').trim());
+    const file = lichessFile(name);
+    if (existsSync(file)) yield* splitPgn(readFileSync(file, 'utf8').trim());
     return;
   }
   const folder = chesscomFolder(name);

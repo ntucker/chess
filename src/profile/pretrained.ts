@@ -41,7 +41,7 @@ export interface PretrainedPlayer {
   readonly version: number;
   /** The day they were trained, `2027-01-01`. */
   readonly date: string;
-  /** What their files are called: otherwise in each version. */
+  /** What the names of their files start with; each version has its own. */
   readonly file: string;
   /** The size of both, before the site compresses them. */
   readonly bytes: number;
@@ -56,7 +56,7 @@ export interface PretrainedPlayer {
 /** What the name of each player's files starts with. */
 export const FILE_START = 'pretrained-';
 
-/** What a player's files are called, here and on the device, where networks trained there are kept too (src/resources/training.ts). */
+/** The only names taken from index.json, which become addresses, and files on the device. */
 const PLAYER_FILE = new RegExp(`^${FILE_START}[a-z\\d-]+$`);
 
 export const pretrainedId = ({ name }: Pick<PretrainedPlayer, 'name'>): ProfileId => ({
