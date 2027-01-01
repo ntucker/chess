@@ -16,10 +16,17 @@ import { SettingsProvider } from '@/settings/SettingsProvider';
 import { PHONE_QUERY } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
 
+import { haptic } from './haptics';
 import { OpponentPicker, useOpponentDownload } from './OpponentPicker';
 
 // Its font loads through Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
+// Adding a player offers signing in to lichess, whose request needs the browser's crypto.
+jest.mock('expo-auth-session', () => ({
+  ResponseType: { Code: 'code' },
+  useAuthRequest: () => [null, null, async () => ({ type: 'dismiss' })],
+}));
+jest.mock('./haptics', () => ({ haptic: jest.fn() }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -403,6 +410,7 @@ describe('OpponentPicker', () => {
       act(() => trigger().click());
       expect(popover()!.contains(thumb())).toBe(true);
       expect(handle()).toBeTruthy();
+      expect(haptic).toHaveBeenCalledWith('sheetOpened');
       expect(document.querySelector('[aria-modal="true"]')).toBeNull();
       expect(document.activeElement).toBe(thumb());
       press('End');
@@ -411,7 +419,7 @@ describe('OpponentPicker', () => {
       expect(trigger().getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('stays closed while it slides out under a resting pointer', () => {
+    it('stays closed while it slides out, under a resting pointer or a tap', () => {
       act(() => trigger().click());
       const leaving = popover()!;
       act(() => trigger().click());
@@ -421,6 +429,7 @@ describe('OpponentPicker', () => {
         const enter = new MouseEvent('pointerover', { bubbles: true });
         leaving.dispatchEvent(Object.assign(enter, { pointerType: 'mouse' }));
       });
+      act(() => leaving.querySelector<HTMLElement>('[aria-label="Add a player"]')!.click());
       expect(trigger().getAttribute('aria-expanded')).toBe('false');
     });
 

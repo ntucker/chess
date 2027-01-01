@@ -1,4 +1,4 @@
-import { Popover, Pressable, Text, useTheme } from '@reactive/silk-native';
+import { Popover, Pressable, Stack, Text, useTheme } from '@reactive/silk-native';
 import { type ComponentRef, useEffect, useId, useRef, useState } from 'react';
 import {
   type KeyDownEvent,
@@ -19,6 +19,7 @@ import { OUTDATED_NEEDS } from '@/stockfish/fullFiles';
 import { FadingScroll, usePopoverSlides } from '@/theme/Narrow';
 
 import { CHOSEN_RADIO, focusIn } from './focusIn';
+import { haptic } from './haptics';
 import { InSlidingPanel } from './InnerScroll';
 import { ProfileChoice } from './opponent/ProfileChoice';
 import type { DiscDownload } from './PlayerBar';
@@ -88,8 +89,14 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
     // Pointing never undoes a press.
     setOpened((was) => (how === 'hover' ? (was ?? how) : how));
   };
+  /** Keeps it, once pointing opened it, as a press would; one sliding out goes on out. */
+  const hold = () => {
+    clearTimeout(closing.current);
+    setOpened((was) => was && 'pressed');
+  };
   /** Opens it by a press (or key), which moves focus onto the slider; pointing leaves it on the trigger. */
   const press = () => {
+    if (slides) haptic('sheetOpened');
     open('pressed');
     // One the pointer has already opened; any other focuses it as it opens.
     focusIn(content.current, focusTarget);
@@ -117,7 +124,7 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   };
   // A finger's pointer leaves as it lifts, so only a hovering pointer counts on the popover.
   const hoverPopover = ({ nativeEvent }: ViewPointerEvent, on: boolean) => {
-    // One sliding out under a resting pointer has closed.
+    // Closed, it may still be sliding out, past a resting pointer: that doesn't open it again.
     if (on && !opened) return;
     if (hoversControl(nativeEvent.pointerType)) hover('popover', on);
   };
@@ -153,7 +160,7 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
         accessibilityRole="button"
         accessibilityLabel={`${spoken}, opponent strength`}
         aria-expanded={opened !== undefined}
-        {...(WEB ? { 'aria-haspopup': 'dialog', 'aria-controls': popoverId } : {})}
+        {...(WEB ? { 'aria-haspopup': 'dialog', 'aria-controls': opened && popoverId } : {})}
         onKeyDown={onTriggerKey}
         hitSlop={8}
         onHoverIn={() => hover('trigger', true)}
@@ -216,8 +223,10 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
             contentStyle={[styles.content, slides && styles.underHandle]}
           >
             <InSlidingPanel value={slides}>
-              <ProfileChoice onHold={() => open('pressed')} />
-              <OpponentStrength />
+              <Stack gap="5">
+                <ProfileChoice onHold={hold} />
+                <OpponentStrength />
+              </Stack>
             </InSlidingPanel>
           </FadingScroll>
         </Popover.Content>
@@ -298,7 +307,7 @@ const styles = StyleSheet.create({
   // As wide as a 360 px phone allows (Silk keeps 8 px from each edge).
   popover: { width: 344, padding: 0 },
   // The foot's is in place of the pane's room for its fade (`FadingScroll`); the slider's tooltip opens past it.
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: SLIDER_FOOT, gap: 20 },
-  // Silk leaves the handle its room.
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: SLIDER_FOOT },
+  // Sliding, it has a handle above, which Silk leaves room for.
   underHandle: { paddingTop: 8 },
 });
