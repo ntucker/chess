@@ -1,5 +1,7 @@
 import {
+  type ComponentProps,
   type ComponentRef,
+  type ComponentType,
   createContext,
   type ReactNode,
   type Ref,
@@ -93,11 +95,11 @@ export const useNarrowPageScrolls: () => boolean = NARROW_CSS_LOADS
   : () => useNativeArea().height < NARROW_PAGE_MIN;
 
 /**
- * Whether what a control opens over the page rises as a `Sheet`, as on a
- * narrow page, rather than beside the control. A control on a pre-rendered page
- * may ask: it says no there, where nothing is open, so never lay out by it.
+ * Whether a big popover slides into its place and drags shut (Silk's `slides`),
+ * as on a narrow page. A control on a pre-rendered page may ask: it says no
+ * there, where nothing is open, so never lay out by it.
  */
-export const useOpensSheet: () => boolean = NARROW_CSS_LOADS
+export const usePopoverSlides: () => boolean = NARROW_CSS_LOADS
   ? mediaHook(PHONE_QUERY, () => false)
   : useIsNarrowArea;
 
@@ -258,11 +260,14 @@ const FADING_EDGE = { start: 0, end: NARROW_PX.fade };
  * from its top.
  */
 export function FadingScroll({
+  as: Scroll = ScrollView,
   style,
   contentStyle,
   startOver,
   children,
 }: {
+  /** What scrolls: the scroll view of a panel that drags, when it is that panel's content. */
+  readonly as?: ComponentType<ComponentProps<typeof ScrollView>>;
   readonly style?: Style;
   readonly contentStyle?: Style;
   /** Names its content: a change scrolls back to the top, before the new content shows. */
@@ -272,7 +277,7 @@ export function FadingScroll({
   const { keeper, scrollProps } = useKeeper(NARROW_PX.fade, use(RowKeeper));
   useLayoutEffect(() => keeper.restart(), [keeper, startOver]);
   return (
-    <ScrollView
+    <Scroll
       style={[PANE_FADE, style]}
       contentContainerStyle={[{ paddingBottom: NARROW_PX.fade }, contentStyle]}
       showsVerticalScrollIndicator={false}
@@ -283,7 +288,7 @@ export function FadingScroll({
       {...scrollProps}
     >
       <RowKeeper value={keeper}>{children}</RowKeeper>
-    </ScrollView>
+    </Scroll>
   );
 }
 

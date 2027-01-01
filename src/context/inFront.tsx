@@ -1,5 +1,5 @@
 import { type State, StateContext } from '@data-client/react';
-import { createContext, type ReactNode, use, useState } from 'react';
+import { createContext, type ReactNode, use, useEffect, useEffectEvent, useState } from 'react';
 
 const InFrontContext = createContext(true);
 const HeldState = createContext<State<unknown> | undefined>(undefined);
@@ -13,6 +13,18 @@ const HeldState = createContext<State<unknown> | undefined>(undefined);
  * their callers never ask. True outside a screen, as in tests.
  */
 export const useInFront = () => use(InFrontContext);
+
+/**
+ * Closes what draws over the whole page (a sheet, a popover) as another
+ * screen comes on top: its own stays mounted, and it would cover the new one.
+ */
+export function useCloseBehind(open: boolean, onClose: () => void) {
+  const inFront = useInFront();
+  const close = useEffectEvent(onClose);
+  useEffect(() => {
+    if (open && !inFront) close();
+  }, [open, inFront]);
+}
 
 /**
  * The store, for the app's own work worked out from it during render: behind

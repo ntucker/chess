@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 
+import { useCloseBehind } from '@/context/inFront';
 import { hoversControl } from '@/pointing';
 import { reload } from '@/files/reload';
 import { describeOpponent, opponentEngine } from '@/opponent/opponent';
@@ -16,13 +17,13 @@ import { type DownloadFailure, useFullStockfishDownload } from '@/resources/down
 import { usePerson } from '@/resources/profiles';
 import { useSettings } from '@/settings/SettingsProvider';
 import { OUTDATED_NEEDS } from '@/stockfish/fullFiles';
-import { FadingScroll, useOpensSheet } from '@/theme/Narrow';
+import { FadingScroll, usePopoverSlides } from '@/theme/Narrow';
 
 import { CHOSEN_RADIO, focusIn } from './focusIn';
 import { haptic } from './haptics';
+import { InSlidingPanel } from './InnerScroll';
 import { ProfileChoice } from './opponent/ProfileChoice';
 import type { DiscDownload } from './PlayerBar';
-import { Sheet } from './Sheet';
 import { OpponentStrength, SLIDER_FOOT } from './StrengthSlider';
 import { TIPPED_TEXT } from './Tip';
 import { Icon } from '@/components/Icon';
@@ -36,12 +37,10 @@ const WEB = process.env.EXPO_OS === 'web';
 const HOVER_GRACE_MS = 200;
 
 /**
- * What opened the choices, and in what. A popover stays open for the pointer
- * on it or its trigger, or from a press of the trigger (or a key) until
- * another, as typing a name in it does. A narrow page's `sheet` stays a sheet
- * until it closes, so widening the page keeps what is typed in it.
+ * What keeps the popover open: the pointer on it or its trigger, or a press of
+ * the trigger (or a key), which holds until another, as typing a name in it does.
  */
-type Opened = 'hover' | 'pressed' | 'sheet';
+type Opened = 'hover' | 'pressed';
 
 /** The slider's thumb, which the arrows that open the popover go on to move. */
 const THUMB = '[role="slider"]';
@@ -58,17 +57,15 @@ const THUMB = '[role="slider"]';
  * the keyboard, Enter, Space or the up and down arrows open it with the thumb
  * focused, the arrows, Home and End choose, and Escape closes it.
  *
- * On a narrow page the same choices rise in a `Sheet`, as the lesson's
- * settings do, which only a press or a key opens, and which takes focus as
- * any sheet does.
+ * On a narrow page it slides up into its place under the trigger, and drags
+ * down to close, as a `Sheet` does at the screen's foot.
  */
 export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) {
   const opponent = useOpponent();
   const trainedRating = useTrainedRating();
   const { color } = useTheme().theme.semantic;
   const [opened, setOpened] = useState<Opened>();
-  const popoverOpen = opened === 'hover' || opened === 'pressed';
-  const opensSheet = useOpensSheet();
+  const slides = usePopoverSlides();
   const trigger = useRef<ComponentRef<typeof View>>(null);
   const content = useRef<ComponentRef<typeof View>>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -93,15 +90,10 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
     // Pointing never undoes a press.
     setOpened((was) => (how === 'hover' ? (was ?? how) : how));
   };
-  /** Keeps a popover that pointing opened, as a press would. */
-  const hold = () => {
-    clearTimeout(closing.current);
-    setOpened((was) => (was === 'hover' ? 'pressed' : was));
-  };
-  /** Opens it by a press (or key), which moves focus onto the popover's slider; pointing leaves it on the trigger. */
+  /** Opens it by a press (or key), which moves focus onto the slider; pointing leaves it on the trigger. */
   const press = () => {
-    if (opensSheet) haptic('sheetOpened');
-    open(opensSheet ? 'sheet' : 'pressed');
+    if (slides) haptic('sheetOpened');
+    open('pressed');
     // One the pointer has already opened; any other focuses it as it opens.
     focusIn(content.current, focusTarget);
   };
@@ -110,11 +102,12 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
     if (over.current === 'popover') over.current = undefined;
     setOpened(undefined);
   };
+  useCloseBehind(opened !== undefined, close);
   // The two report in either order as the pointer crosses from one to the other.
   const hover = (part: 'trigger' | 'popover', on: boolean) => {
     if (on) {
       over.current = part;
-      if (!opensSheet) open('hover');
+      open('hover');
       return;
     }
     if (over.current === part) over.current = undefined;
@@ -132,6 +125,8 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   };
   // A finger's pointer leaves as it lifts, so only a hovering pointer counts on the popover.
   const hoverPopover = ({ nativeEvent }: ViewPointerEvent, on: boolean) => {
+    // Closed, it may still be sliding out, past a resting pointer: that doesn't open it again.
+    if (on && !opened) return;
     if (hoversControl(nativeEvent.pointerType)) hover('popover', on);
   };
   // The pointer may lift anywhere on the page, so the page listens for it.
@@ -159,12 +154,6 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   const shownRating = rated ? trainedRating : undefined;
   const level = shownRating === undefined ? described.level : String(shownRating);
   const spoken = shownRating === undefined ? `${described.lead} ${level}` : `Rated ${level}`;
-  const choices = (
-    <Stack gap="5">
-      <ProfileChoice onHold={hold} />
-      <OpponentStrength />
-    </Stack>
-  );
   return (
     <>
       <Pressable
@@ -172,14 +161,12 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
         accessibilityRole="button"
         accessibilityLabel={`${spoken}, opponent strength`}
         aria-expanded={opened !== undefined}
-        {...(WEB
-          ? { 'aria-haspopup': 'dialog', 'aria-controls': popoverOpen ? popoverId : undefined }
-          : {})}
+        {...(WEB ? { 'aria-haspopup': 'dialog', 'aria-controls': opened && popoverId } : {})}
         onKeyDown={onTriggerKey}
         hitSlop={8}
         onHoverIn={() => hover('trigger', true)}
         onHoverOut={() => hover('trigger', false)}
-        onPress={() => (opened && opened !== 'hover' ? close() : press())}
+        onPress={() => (opened === 'pressed' ? close() : press())}
         style={styles.trigger}
       >
         {({ hovered }) => {
@@ -205,12 +192,8 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
         }}
       </Pressable>
       {opponentEngine(opponent).engine === 'stockfish-full' ? <FullStockfishFailure /> : null}
-      {/* Both stay mounted, so each plays its closing however wide the page is by then. */}
-      <Sheet open={opened === 'sheet'} title="Opponent" onClose={close}>
-        {choices}
-      </Sheet>
       <Popover.Root
-        open={popoverOpen}
+        open={opened !== undefined}
         onOpenChange={(isOpen) => {
           if (!isOpen) close();
         }}
@@ -223,6 +206,7 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
           side="bottom"
           align="start"
           sideOffset={6}
+          slides={slides}
           ref={content}
           // Silk's Popover focuses its first control as it opens. Opened by pointing, it takes no focus.
           onOpenAutoFocus={(event) => {
@@ -234,8 +218,18 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
           onPointerDown={holdWhilePressed}
           style={styles.popover}
         >
-          {/* A short window may not have room for all of it. */}
-          <FadingScroll contentStyle={styles.content}>{choices}</FadingScroll>
+          {/* A short window, or a phone, may not have room for all of it. */}
+          <FadingScroll
+            as={Popover.ScrollView}
+            contentStyle={[styles.content, slides && styles.underHandle]}
+          >
+            <InSlidingPanel value={slides}>
+              <Stack gap="5">
+                <ProfileChoice onHold={() => open('pressed')} />
+                <OpponentStrength byEdge={slides} />
+              </Stack>
+            </InSlidingPanel>
+          </FadingScroll>
         </Popover.Content>
       </Popover.Root>
     </>
@@ -311,7 +305,10 @@ const styles = StyleSheet.create({
   failure: { flexShrink: 1, minWidth: 0 },
   reload: { flexShrink: 0 },
   underlined: { textDecorationLine: 'underline' },
+  // As wide as a 360 px phone allows (Silk keeps 8 px from each edge).
   popover: { width: 344, padding: 0 },
   // The foot's is in place of the pane's room for its fade (`FadingScroll`); the slider's tooltip opens past it.
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: SLIDER_FOOT },
+  // Sliding, it has a handle above, which Silk leaves room for.
+  underHandle: { paddingTop: 8 },
 });

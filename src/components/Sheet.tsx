@@ -1,11 +1,11 @@
 import { Dialog, Inline } from '@reactive/silk-native';
-import { type ReactNode, useEffect, useEffectEvent, useSyncExternalStore } from 'react';
+import { type ReactNode, useSyncExternalStore } from 'react';
 import { Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HEADER_BUTTON_SIZE, HeaderButton } from '@/components/HeaderButton';
-import { InSheet } from '@/components/InnerScroll';
-import { useInFront } from '@/context/inFront';
+import { InSlidingPanel } from '@/components/InnerScroll';
+import { useCloseBehind } from '@/context/inFront';
 import { narrowStyles } from '@/theme/narrow';
 import { RowKeeper, useKeeper, useNarrowStyles } from '@/theme/Narrow';
 import { themes } from '@/theme/theme';
@@ -33,18 +33,13 @@ interface Props {
  * from its `/gesture` entry, so it traps focus on the web, works the same on
  * Android, and drags down to close. On Android a pull-down at the content's
  * top moves the sheet; on the web a drag in the content is the browser's
- * scrolling, so only the head and handle drag it there.
+ * scrolling, so only the head and handle drag it there, unless all of it fits.
  */
 export function Sheet({ open, title, aside, onClose, children }: Props) {
-  // A screen left underneath stays mounted, and the dialog would cover the one on top.
-  const inFront = useInFront();
-  const close = useEffectEvent(onClose);
+  useCloseBehind(open, onClose);
   const styles = useNarrowStyles(STYLES);
   const bottom = useBottomInset();
   const { keeper, scrollProps } = useKeeper(0, undefined);
-  useEffect(() => {
-    if (open && !inFront) close();
-  }, [open, inFront]);
   return (
     <Dialog.Root open={open} onOpenChange={onClose}>
       <Dialog.Content
@@ -72,7 +67,7 @@ export function Sheet({ open, title, aside, onClose, children }: Props) {
           {...scrollProps}
         >
           <RowKeeper value={keeper}>
-            <InSheet value>{children}</InSheet>
+            <InSlidingPanel value>{children}</InSlidingPanel>
           </RowKeeper>
         </Dialog.ScrollView>
       </Dialog.Content>
