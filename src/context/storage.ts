@@ -7,7 +7,8 @@
 // games of the learner and of each person they practise against
 // (src/resources/profiles.ts), with what Maia made of that person's positions
 // (src/resources/habits.ts) and which networks are trained on them
-// (src/resources/training.ts), and what Stockfish made of the learner's moves
+// (src/resources/training.ts), the players downloaded already trained
+// (src/resources/savedPlayers.ts), and what Stockfish made of the learner's moves
 // (src/resources/judgements.ts) are kept here. A network itself is a file
 // (src/files/savedFile.ts).
 

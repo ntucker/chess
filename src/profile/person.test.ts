@@ -10,10 +10,11 @@ import {
   parsePersonId,
   playedPerson,
 } from './person';
+import type { GameSite } from '@/game/origin';
 import { newProfile, type ProfileGames } from './profile';
 import { game } from './profile.fixture';
 
-const account = (site: ProfileGames['site'], ...times: number[]): ProfileGames => ({
+const account = (site: GameSite, ...times: number[]): ProfileGames => ({
   ...newProfile({ site, name: 'Ned' }),
   games: times.map((at) => ({ ...game('white', 'e4'), site, at })),
 });

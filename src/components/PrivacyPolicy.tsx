@@ -9,7 +9,7 @@ import { SOURCE_URL } from '@/components/SourceLink';
 import { STAGE_MAX } from '@/components/Stage';
 
 /** When the policy below last changed. */
-const UPDATED = 'December 29, 2026';
+const UPDATED = 'January 1, 2027';
 
 const LICHESS_PRIVACY = 'https://lichess.org/privacy';
 
@@ -71,7 +71,10 @@ export function PrivacyPolicy() {
           it also keeps there what it works out from those games: what the player would likely do in
           positions they haven&apos;t had. A set-up you save from their games keeps the names of the
           accounts it counted until you remove the set-up. It sends the site only their name and the
-          dates to look between, without your account.
+          dates to look between, without your account. A player you pick from those ready to
+          download comes from this website instead, with their public games and the accounts those
+          were played on: the app asks neither site for them, and keeps them on your device until
+          you remove the player.
         </Section>
         <Section heading="What to look out for in your own games">
           When you open this page, the app asks lichess or chess.com for your own public games,
@@ -109,8 +112,10 @@ export function PrivacyPolicy() {
         <Section heading="What the app downloads">
           The engines and lessons run on your device. The Android app comes with them, except Full
           Stockfish, the strongest opponent: the first time you pick it, the app downloads it from
-          this website, which GitHub Pages hosts, and keeps it. An app installed from GitHub rather
-          than Google Play also asks GitHub for a newer version when it opens, and downloads what
+          this website, which GitHub Pages hosts, and keeps it. When you go to add a player to
+          practise against, or play one you downloaded, it asks this website which players are ready
+          to download, and downloads the one you pick. An app installed from GitHub rather than
+          Google Play also asks GitHub for a newer version when it opens, and downloads what
           changed; it says nothing about you or your device. On the web, they load from this website
           like the rest of the page. Like any web server, GitHub may log the address your device
           connects from when it asks for a file; its{' '}

@@ -7,6 +7,7 @@ import type { Uci } from '@/lesson/lesson';
 import { networkExpects } from '@/maia/engine';
 import type { NetworkSource } from '@/maia/models';
 import { accountsOf, hasAccount, type PersonId, personKey } from '@/profile/person';
+import { pretrainedTraining } from '@/profile/pretrained';
 import { type ProfileId, profileKey } from '@/profile/profile';
 import {
   parseTrained,
@@ -17,6 +18,7 @@ import {
 } from '@/profile/training';
 
 import { KeptEntity } from './keptEntity';
+import { savedPlayer } from './savedPlayers';
 import { changingProfiles, savedProfile } from './savedProfile';
 import { StorageSync } from './storageSync';
 
@@ -49,9 +51,11 @@ export class Training extends KeptEntity {
   static key = 'Training';
 }
 
-/** A person's `Training`, as the device has it. */
+/** A person's `Training`, as the device has it: for one downloaded already trained, the network that came with them. */
 export const getTraining = new Endpoint(
   async (person: PersonId) => {
+    const player = await savedPlayer(person);
+    if (player) return { person: personKey(person), trained: pretrainedTraining(player) };
     const files = new Set(await savedFiles());
     // Of two joined people, both may have one.
     const [trained] = savedTrained(TRAININGS)

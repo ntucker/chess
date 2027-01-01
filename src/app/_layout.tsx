@@ -22,7 +22,7 @@ import { AccountsSync } from '@/resources/accounts';
 import { AnalysisManager } from '@/resources/analysis';
 import { AppUpdates } from '@/resources/appUpdate';
 import { LichessTokens } from '@/resources/lichessTokens';
-import { ProfilesSync } from '@/resources/profiles';
+import { PlayersSync, ProfilesSync } from '@/resources/profiles';
 import { ProgressSync } from '@/resources/progress';
 import { SavedSetupsSync } from '@/resources/savedSetups';
 import { TrainingSync } from '@/resources/training';
@@ -37,6 +37,7 @@ const managers = () => [
   new AccountsSync(),
   new SavedSetupsSync(),
   new ProfilesSync(),
+  new PlayersSync(),
   new TrainingSync(),
   new LichessTokens(),
   new AnalysisManager(),

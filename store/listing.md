@@ -42,8 +42,8 @@ a feature it names changes, retake a screenshot when its screen changes, and upl
 >
 > NO ACCOUNT, NO ADS
 > Opening Night is free and open source. It collects no data, needs no sign-up, and works offline:
-> the engines run on your phone. Only Full Stockfish, the strongest opponent, downloads once when
-> you first pick it.
+> the engines run on your phone. Only Full Stockfish, the strongest opponent, and players ready to
+> practise against download, once each, when you first pick them.
 
 **App icon**: `icon-512.png`. **Feature graphic**: `feature-graphic.png`. **Phone screenshots**:
 every image in `screenshots/`, in name order.
@@ -66,8 +66,9 @@ every image in `screenshots/`, in name order.
   extra requirements; the app suits children, but nothing in it is made for them.
 - **Data safety**: the app collects no user data and shares none. Answer "No" to "Does your app
   collect or share any of the required user data types?" The developer receives nothing. Four kinds
-  of network request leave the device: Full Stockfish's one-time download from GitHub Pages, which
-  sends nothing about the user; importing a game from lichess or chess.com, which sends the site the
+  of network request leave the device: downloads from GitHub Pages (Full Stockfish, once, and the
+  list of players ready to download, with the files of each one picked), which send nothing about
+  the user; importing a game from lichess or chess.com, which sends the site the
   game id or player name the user typed, with no account or token, and saves nothing it gets back
   (it stays in memory while the app runs); practising against a lichess or chess.com player, or
   looking at the user's own games there, which sends the site the name of the player the user typed

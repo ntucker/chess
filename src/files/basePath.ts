@@ -15,9 +15,11 @@ export interface PageHref {
  * (a pull request's preview has its own); on the phone, the live site's.
  */
 export function siteUrl({ pathname, params }: PageHref) {
-  const site = process.env.EXPO_OS === 'web' ? thisSite() : LIVE_SITE;
-  return `${site}${pathname}?${new URLSearchParams(params)}`;
+  return `${appSite()}${pathname}?${new URLSearchParams(params)}`;
 }
+
+/** Where the app's pages and the files beside them are: on the web, this build's own site; on the phone, the live one. */
+export const appSite = () => (process.env.EXPO_OS === 'web' ? thisSite() : LIVE_SITE);
 
 /** The web build's own site: its origin and base path. */
 export const thisSite = () => `${window.location.origin}${BASE_PATH}`;

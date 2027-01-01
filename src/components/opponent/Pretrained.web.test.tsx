@@ -1,0 +1,286 @@
+// Renders Silk, which ships ES modules: the web project's transformIgnorePatterns
+// (package.json) lets @reactive through Babel for it.
+import { TextDecoder, TextEncoder } from 'node:util';
+
+import {
+  type Controller,
+  DataProvider,
+  getDefaultManagers,
+  type Manager,
+  type Middleware,
+} from '@data-client/react';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { SilkProvider } from '@reactive/silk-native';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+
+import { playerFile, playersText, type PretrainedPlayer, pretrainedId } from '@/profile/pretrained';
+import { game } from '@/profile/profile.fixture';
+import { personGuesses } from '@/resources/guesses';
+import { getPerson, PlayersSync, ProfilesSync } from '@/resources/profiles';
+import { getTraining } from '@/resources/training';
+import { SettingsProvider } from '@/settings/SettingsProvider';
+import { themes } from '@/theme/theme';
+
+import { ProfileChoice } from './ProfileChoice';
+import { ProfileLoader } from './ProfileLoader';
+
+// Its font loads through Expo's asset registry, which the web preset doesn't resolve.
+jest.mock('@/components/Icon', () => ({ Icon: () => null }));
+// Its networks are files that only Metro resolves.
+const mockAsked: string[] = [];
+jest.mock('@/maia/engine', () => ({
+  maiaExpects: async () => ({ shares: { e2e4: 1 }, fingerprint: new Float32Array(64).fill(1) }),
+  networkExpects: async ({ id, read }: { id: string; read: () => Promise<ArrayBuffer> }) => {
+    mockAsked.push(`${id} ${(await read()).byteLength}`);
+    return { shares: { d2d4: 1 } };
+  },
+}));
+// The files the device keeps, in the place of the browser's caches, which jsdom lacks.
+const mockFiles = new Map<string, ArrayBuffer>();
+let mockFull = false;
+jest.mock('@/files/savedFile', () => ({
+  readSavedFile: async (name: string) => mockFiles.get(name),
+  writeSavedFile: async (name: string, bytes: ArrayBuffer) => {
+    if (mockFull) throw new Error('QuotaExceededError');
+    mockFiles.set(name, bytes);
+  },
+  removeSavedFile: async (name: string) => void mockFiles.delete(name),
+  savedFiles: async () => [...mockFiles.keys()],
+}));
+jest.mock('@/files/assetBytes', () => ({ assetBytes: async () => new ArrayBuffer(4) }));
+jest.mock('@/maia/tuning/tuner', () => ({ tuneNetwork: async () => new ArrayBuffer(4) }));
+jest.mock('expo-auth-session', () => ({
+  ResponseType: { Code: 'code' },
+  useAuthRequest: () => [null, null, async () => ({ type: 'dismiss' })],
+}));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// Every browser has them, and jsdom doesn't.
+Object.assign(globalThis, { TextDecoder, TextEncoder });
+
+const GAMES = [
+  { ...game('white', 'e4', 'e5', 'Nf3'), speed: 'bullet' as const, at: 9 },
+  { ...game('white', 'e4', 'c5', 'Nc3'), site: 'chess.com' as const, at: 5 },
+];
+
+/** A version of Ned in bullet, whose network is `version` bytes long. */
+const ned = (version: number): PretrainedPlayer => ({
+  name: 'Ned (bullet)',
+  version,
+  date: '2026-11-22',
+  file: `pretrained-ned-bullet-${version}`,
+  bytes: fileOf(version).length,
+  games: 1000 * version,
+  rating: 1900,
+  accounts: [
+    { site: 'lichess', name: 'Ned' },
+    { site: 'chess.com', name: 'ned_k' },
+  ],
+});
+const fileOf = (version: number) => playerFile(GAMES, new Uint8Array(version));
+const ID = pretrainedId(ned(1));
+const ANNA: PretrainedPlayer = { ...ned(1), name: 'Anna', file: 'pretrained-anna-1' };
+
+/** The players the site lists; none while it is down. */
+let listed: readonly PretrainedPlayer[] | undefined;
+/** What a file's download waits for. */
+let held: Promise<void> | undefined;
+let asked: string[];
+
+const realFetch = globalThis.fetch;
+let root: Root | undefined;
+let host: HTMLElement;
+let ctrl: Controller;
+beforeEach(() => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  localStorage.clear();
+  mockFiles.clear();
+  mockAsked.length = 0;
+  mockFull = false;
+  listed = [ned(1), ANNA];
+  held = undefined;
+  asked = [];
+  globalThis.fetch = async (address) => {
+    const { pathname } = new URL(String(address));
+    asked.push(pathname);
+    const version = pathname.match(/^\/players\/pretrained-ned-bullet-(\d)\.bin$/)?.[1];
+    if (listed && pathname === '/players/index.json') {
+      return { ok: true, text: async () => playersText(listed!) } as Response;
+    }
+    if (!version || !listed?.some(({ file }) => pathname.includes(file))) {
+      return { ok: false, status: 404 } as Response;
+    }
+    await held;
+    const bytes = fileOf(Number(version));
+    return { ok: true, arrayBuffer: async () => bytes.slice().buffer } as unknown as Response;
+  };
+  host = document.createElement('div');
+  document.body.append(host);
+});
+afterEach(async () => {
+  await close();
+  host.remove();
+  globalThis.fetch = realFetch;
+  jest.restoreAllMocks();
+});
+
+const close = async () => {
+  await act(async () => root?.unmount());
+  root = undefined;
+};
+/** Takes the store's controller. */
+class TakeController implements Manager {
+  middleware: Middleware = (controller) => {
+    ctrl = controller;
+    return (next) => next;
+  };
+  cleanup() {}
+}
+const managers = () => [
+  new TakeController(),
+  new ProfilesSync(),
+  new PlayersSync(),
+  ...getDefaultManagers(),
+];
+const settle = () => act(async () => new Promise((done) => setTimeout(done, 30)));
+async function open() {
+  root = createRoot(host);
+  await act(async () =>
+    root!.render(
+      <DataProvider managers={managers}>
+        <SilkProvider theme={themes.dark}>
+          <SettingsProvider>
+            <ProfileChoice />
+            <ProfileLoader />
+          </SettingsProvider>
+        </SilkProvider>
+      </DataProvider>,
+    ),
+  );
+  await settle();
+}
+const named = (name: RegExp) =>
+  [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role="radio"]')].find(
+    (control) => name.test(control.getAttribute('aria-label') ?? control.textContent!),
+  );
+const press = async (name: RegExp) => {
+  await act(async () => named(name)!.click());
+  await settle();
+};
+const settings = () => JSON.parse(localStorage.getItem('settings') ?? '{}');
+/** Downloads Ned from the list that adding a player shows. */
+async function download() {
+  await open();
+  await press(/^Add a player/);
+  await press(/^Download Ned \(bullet\)/);
+}
+
+describe('pretrained players', () => {
+  it('are listed to add, with whose endorsement they lack, and play as one once downloaded', async () => {
+    await open();
+    expect(asked).toEqual([]);
+    await press(/^Add a player/);
+    expect(named(/^Download Ned/)!.textContent).toContain('Trained on 1,000 games');
+    expect(host.textContent).toContain(
+      'Not endorsed by these players. For entertainment purposes only.',
+    );
+    await press(/^Download Ned/);
+    expect(settings().profile).toEqual(ID);
+    const person = await ctrl.fetch(getPerson, ID);
+    expect(person.games.map(({ site, speed }) => `${site} ${speed}`)).toEqual([
+      'lichess bullet',
+      'chess.com blitz',
+    ]);
+    const { trained } = await ctrl.fetch(getTraining, ID);
+    expect(trained).toMatchObject({ games: 1000, rating: 1900 });
+    expect(await personGuesses(ctrl, person)(['g2g3', 'g7g6'])).toMatchObject([{ uci: 'd2d4' }]);
+    expect(mockAsked).toEqual(['pretrained-ned-bullet-1 1']);
+    // Nothing asks a site for games, and nobody is offered twice.
+    expect(asked.every((path) => path.startsWith('/players/'))).toBe(true);
+    await press(/^Add a player/);
+    expect(named(/^Download Ned/)).toBeUndefined();
+    expect(named(/^Download Anna/)).toBeDefined();
+  });
+
+  it('tell whose accounts they learned from, and go with their files', async () => {
+    await download();
+    await press(/^Ned \(bullet\)$/);
+    const menu = document.querySelector('[role="dialog"]')!;
+    const links = [...menu.querySelectorAll('a')].map(({ href }) => href);
+    expect(links).toEqual(['https://lichess.org/@/Ned', 'https://www.chess.com/member/ned_k']);
+    expect(menu.textContent).toContain('Trained on 1,000 games');
+    expect(menu.textContent).toContain('Version 1');
+    expect(named(/^(Train|Load older|Split)/)).toBeUndefined();
+    await press(/^Remove Ned/);
+    expect(settings().people).toEqual([]);
+    expect([...mockFiles.keys()]).toEqual([]);
+    expect(Object.keys(localStorage).filter((key) => key.startsWith('player/'))).toEqual([]);
+  });
+
+  it('offer a newer version, which takes the place of the one there', async () => {
+    await download();
+    expect(named(/^Update$/)).toBeUndefined();
+    await close();
+    listed = [ned(2), ANNA];
+    await open();
+    expect(host.textContent).toContain('A newer Ned (bullet) is out, trained on 2,000 games.');
+    await press(/^Update$/);
+    expect(named(/^Update$/)).toBeUndefined();
+    expect([...mockFiles.keys()].sort()).toEqual([
+      'pretrained-ned-bullet-2',
+      'pretrained-ned-bullet-2-games',
+    ]);
+    expect((await ctrl.fetch(getTraining, ID)).trained).toMatchObject({ games: 2000 });
+  });
+
+  it('say how the download goes, and why it failed', async () => {
+    let release = () => {};
+    held = new Promise((done) => (release = done));
+    await download();
+    expect(named(/^Download Ned/)!.textContent).toContain('Downloading · 0%');
+    mockFull = true;
+    release();
+    await settle();
+    expect(named(/^Download Ned/)!.textContent).toContain("There's no room for it");
+    expect(settings().people ?? []).toEqual([]);
+    mockFull = false;
+    await press(/^Download Ned/);
+    expect(settings().profile).toEqual(ID);
+  });
+
+  it('can be downloaded again once the browser cleared their files', async () => {
+    await download();
+    await close();
+    mockFiles.clear();
+    await open();
+    expect(host.textContent).toContain('Ned (bullet) is no longer on this device.');
+    await press(/^Download again$/);
+    expect(host.textContent).not.toContain('no longer on this device');
+    expect((await ctrl.fetch(getTraining, ID)).trained).toBeDefined();
+  });
+
+  it('can be asked for again when the list does not load', async () => {
+    const players = listed;
+    listed = undefined;
+    await open();
+    await press(/^Add a player/);
+    expect(host.textContent).toContain("The players to download didn't load.");
+    listed = players;
+    await press(/^Try again/);
+    expect(named(/^Download Ned/)).toBeDefined();
+  });
+
+  it('come and go with another tab', async () => {
+    await download();
+    const key = Object.keys(localStorage).find((name) => name.startsWith('player/'))!;
+    localStorage.removeItem(key);
+    mockFiles.clear();
+    await act(async () =>
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue: null })),
+    );
+    await settle();
+    expect(host.textContent).toContain('no longer on this device');
+  });
+});

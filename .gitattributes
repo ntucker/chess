@@ -7,3 +7,5 @@ scripts/patricia/browser.patch -text
 # LF everywhere: the tests compare them byte for byte with what they're built from.
 scripts/maia/*.c text eol=lf
 assets/maia/*.js.txt text eol=lf linguist-generated=true
+public/players/*.bin -text
+public/players/index.json linguist-generated=true

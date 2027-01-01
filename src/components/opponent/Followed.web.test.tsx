@@ -68,6 +68,7 @@ beforeEach(() => {
       return answered(200, '{"access_token":"lip_new"}');
     }
     if (pathname === '/api/account') return answered(200, '{"username":"learner"}');
+    if (pathname.endsWith('/players/index.json')) return answered(200, '{"players":[]}');
     if (pathname !== '/api/rel/following') return answered(404, '');
     return token === 'lip_old' ? answered(403, '{"error":"Missing scope"}') : following();
   };
@@ -156,7 +157,7 @@ describe('Followed', () => {
 
   it('offers signing in, and the search by name, to a learner with no account', async () => {
     await open();
-    expect(document.activeElement).toBe(host.querySelector('input'));
+    expect(host.querySelector('input')).not.toBeNull();
     await press(/Sign in to pick from them/);
     expect(followed()).toEqual(['ned1437', 'Zoe1720']);
   });

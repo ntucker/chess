@@ -7,9 +7,11 @@ import { hasAccount, parsePersonId, type PersonChoice, withoutAccount } from '@/
 import {
   idOf,
   parseProfileId,
+  parseSiteAccount,
   PROFILE_SPEEDS,
   type ProfileId,
   profileKey,
+  type SiteAccount,
 } from '@/profile/profile';
 
 /** The key the settings are saved under. */
@@ -44,7 +46,7 @@ export interface Settings {
   /** The people the learner practises against, the last added first. */
   readonly people: readonly Person[];
   /** The names the learner typed as their own, whose games show what to look out for, the last first; their accounts' come besides. */
-  readonly mine: readonly ProfileId[];
+  readonly mine: readonly SiteAccount[];
   /** Who judges positions for the evaluation bar. */
   readonly evaluationEngine: EvaluationEngine;
   /** In a lesson, the opponent replies by itself (auto play); off, the learner picks its move. */
@@ -226,7 +228,7 @@ export function settingsFrom(stored: StoredSettings): Settings {
     opponent: savedOpponent(stored.opponent) ?? DEFAULT_SETTINGS.opponent,
     profile: profile && people.some(isPerson(profile)) ? profile : undefined,
     people,
-    mine: Array.isArray(stored.mine) ? stored.mine.flatMap((id) => parseProfileId(id) ?? []) : [],
+    mine: Array.isArray(stored.mine) ? stored.mine.flatMap((id) => parseSiteAccount(id) ?? []) : [],
     evaluationEngine:
       oneOf(EVALUATION_ENGINES, stored.evaluationEngine) ?? DEFAULT_SETTINGS.evaluationEngine,
     auto: oneOf(BOOLEANS, stored.auto) ?? DEFAULT_SETTINGS.auto,

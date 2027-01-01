@@ -23,10 +23,12 @@ import {
   type ProfileGame,
   type ProfileGames,
   type ProfileId,
+  PRETRAINED,
   profileKey,
   PROFILES,
   profileStorageKey,
   profileText,
+  type SiteAccount,
   withoutGames,
 } from '@/profile/profile';
 import { RETRY_AFTER_MS } from '@/sites/answer';
@@ -34,6 +36,14 @@ import { inTurn } from '@/sites/turn';
 
 import { forgetHabits, habitsRemoved, ProfileHabits } from './habits';
 import { KeptEntity } from './keptEntity';
+import {
+  forgetPlayer,
+  getSavedPlayer,
+  playerKey,
+  playerProfile,
+  PLAYERS,
+  savedPlayers,
+} from './savedPlayers';
 import { changingProfiles, savedProfile, savedUnder } from './savedProfile';
 import { StorageSync } from './storageSync';
 import { forgetTrainingsOn, getTraining } from './training';
@@ -159,8 +169,11 @@ function forgetOpeningsOnly() {
   }
 }
 
-/** Every account with games on the device, or that wants some, whether or not anything still names it. */
-export const savedAccounts = () => storedKeys(PROFILES).map(accountUnder);
+/** Every account with games on the device, or that wants some, and every player downloaded already trained, whether or not anything still names them. */
+export const savedAccounts = (): readonly ProfileId[] => [
+  ...storedKeys(PROFILES).map(accountUnder),
+  ...savedPlayers(),
+];
 
 /** The account whose games are kept under `key`, its name in lower case (`profileKey`). */
 function accountUnder(key: string): ProfileId {
@@ -187,6 +200,9 @@ export const getProfile = new Endpoint(
  */
 export const getPerson = new Endpoint(
   async ({ site, name, also }: PersonId) => {
+    if (site === PRETRAINED) {
+      return { site, name, also, accounts: [await playerProfile({ site, name })] };
+    }
     const ids = accountsOf({ site, name, also });
     let accounts = ids.map((id) => savedProfile(id));
     const missing = ids.filter((_, i) => !accounts[i]);
@@ -210,6 +226,7 @@ export const getPerson = new Endpoint(
 const forgetProfile = new Endpoint(
   async (id: ProfileId) => {
     await changingProfiles(async () => {
+      if (id.site === PRETRAINED) return forgetPlayer(id);
       clearStorage(profileStorageKey(id));
       forgetHabits(id);
       stopTrainingOn(id);
@@ -236,6 +253,7 @@ const forgetProfile = new Endpoint(
 export async function forgetAccount(ctrl: Controller, id: ProfileId) {
   await ctrl.fetch(forgetProfile, id);
   await ctrl.expireAll(getTraining);
+  await ctrl.expireAll(getSavedPlayer);
 }
 
 /**
@@ -286,7 +304,7 @@ function stopped(ctrl: Controller, account: ProfileId): ProfileGames | undefined
 }
 
 /** A page of an account's games to ask its site for. */
-interface ProfilePage extends ProfileId {
+interface ProfilePage extends SiteAccount {
   readonly ask: Ask;
 }
 
@@ -333,9 +351,18 @@ const listOf = (profile: ProfileGames | undefined) => (profile ? [profile] : [])
  * its games and habits may be from before it was removed, here or in another
  * tab, and the pages loaded then wouldn't be asked for again so soon.
  */
-export const takeInProfile = (ctrl: Controller, id: ProfileId) =>
-  // The keys of a person's games, habits and pages name each account (`profileKey`) between spaces.
-  ctrl.expireAll({ testKey: (key) => key.split(' ').includes(profileKey(id)) });
+export const takeInProfile = (ctrl: Controller, id: ProfileId) => takeIn(ctrl, profileKey(id));
+
+const takeIn = (ctrl: Controller, account: string) =>
+  // The keys of a person's games, habits, training and pages name each account (`profileKey`) between spaces.
+  ctrl.expireAll({ testKey: (key) => key.split(' ').includes(account) });
+
+/** Takes in the players another tab downloads, already trained, or removes. */
+export class PlayersSync extends StorageSync {
+  constructor() {
+    super(PLAYERS, (controller, key) => void takeIn(controller, playerKey(key)));
+  }
+}
 
 /** `id` with their games on the device; undefined until the device answers for every account of theirs. */
 export function usePerson(id: PersonId | undefined): PersonProfile | undefined {
@@ -363,8 +390,10 @@ export function usePlayedPerson(choice: PersonChoice | undefined) {
  */
 export function useProfileLoading(profile: Profile | undefined) {
   const ctrl = useController();
+  const { site, name } = profile ?? {};
   const ask = profile && nextAsk(profile, OPENED);
-  const page = ask && { site: profile.site, name: profile.name, ask };
+  // One downloaded already trained has all there is (`pretrainedProfile`).
+  const page = ask && site && name && site !== PRETRAINED ? { site, name, ask } : undefined;
   const { data, error } = useDLE(loadProfilePage, page ?? null);
   const load = async () => {
     if (page) await ctrl.fetch(loadProfilePage, page).catch(() => {});

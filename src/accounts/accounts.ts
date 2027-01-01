@@ -5,7 +5,7 @@
 // learner's chess.com games.
 
 import { isObject, parseStoredObject } from '@/context/storage';
-import type { ProfileId } from '@/profile/profile';
+import type { SiteAccount } from '@/profile/profile';
 import { isPerson } from '@/settings/settings';
 
 /** A lichess account the learner signed in to. */
@@ -26,13 +26,13 @@ export interface Accounts {
 }
 
 /** The learner's name on each site they have an account of. */
-export const accountNames = ({ lichess, chesscom }: Accounts): readonly ProfileId[] => [
+export const accountNames = ({ lichess, chesscom }: Accounts): readonly SiteAccount[] => [
   ...(lichess ? [{ site: 'lichess', name: lichess.username } as const] : []),
   ...(chesscom ? [{ site: 'chess.com', name: chesscom.username } as const] : []),
 ];
 
 /** The learner's names, each once: those they typed (`Settings.mine`), then their accounts'. */
-export function ownNames(mine: readonly ProfileId[], accounts: Accounts): readonly ProfileId[] {
+export function ownNames(mine: readonly SiteAccount[], accounts: Accounts): readonly SiteAccount[] {
   const names = [...mine, ...accountNames(accounts)];
   return names.filter((id, n) => names.findIndex(isPerson(id)) === n);
 }

@@ -6,7 +6,13 @@ import { SiteMark } from '@/components/sites/SiteMark';
 import { InfoMark, Tip } from '@/components/Tip';
 import type { Speed } from '@/import/game';
 import { gameNoun, gamesAt, pacesOf } from '@/profile/person';
-import { PROFILE_SPEEDS, type ProfileGames, profileKey, profileRating } from '@/profile/profile';
+import {
+  PRETRAINED,
+  PROFILE_SPEEDS,
+  type ProfileGames,
+  profileKey,
+  profileRating,
+} from '@/profile/profile';
 import { type PersonProfile, type Profile, useProfileLoading } from '@/resources/profiles';
 import { listed, plural } from '@/words';
 
@@ -43,7 +49,9 @@ export function LoadFailures({ person }: { readonly person: PersonProfile }) {
 
 function AccountFailure({ account }: { readonly account: Profile }) {
   const { error, retry } = useProfileLoading(account);
-  return error ? <LookupFailure site={account.site} error={error} retry={retry} /> : null;
+  return error && account.site !== PRETRAINED ? (
+    <LookupFailure site={account.site} error={error} retry={retry} />
+  ) : null;
 }
 
 /** An account's rating and games, after its site's mark if `marked`. */
@@ -66,7 +74,7 @@ function AccountGames({
       : [rating, plural(games.length, 'game')];
   return (
     <View style={styles.account}>
-      {marked ? <SiteMark site={site} /> : null}
+      {marked && site !== PRETRAINED ? <SiteMark site={site} /> : null}
       <Tip
         tip={`${name} on ${site}. ${gamesTip({ games, rating, complete, speed })}`}
         style={styles.count}
