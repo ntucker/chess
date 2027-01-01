@@ -112,7 +112,7 @@ export function writeStorage(key: string, text: string): boolean {
 
 function save(key: string, text: string): boolean {
   try {
-    globalThis.localStorage.setItem(key, text);
+    globalThis.localStorage?.setItem(key, text);
     return true;
   } catch {
     return false;
