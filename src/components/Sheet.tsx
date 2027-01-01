@@ -33,7 +33,7 @@ interface Props {
  * from its `/gesture` entry, so it traps focus on the web, works the same on
  * Android, and drags down to close. On Android a pull-down at the content's
  * top moves the sheet; on the web a drag in the content is the browser's
- * scrolling, so only the head and handle drag it there.
+ * scrolling, so only the head and handle drag it there, unless all of it fits.
  */
 export function Sheet({ open, title, aside, onClose, children }: Props) {
   // A screen left underneath stays mounted, and the dialog would cover the one on top.

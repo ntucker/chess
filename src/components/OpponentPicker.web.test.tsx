@@ -21,11 +21,6 @@ import { OpponentPicker, useOpponentDownload } from './OpponentPicker';
 
 // Its font loads through Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
-// Adding a player offers signing in to lichess, whose request needs the browser's crypto.
-jest.mock('expo-auth-session', () => ({
-  ResponseType: { Code: 'code' },
-  useAuthRequest: () => [null, null, async () => ({ type: 'dismiss' })],
-}));
 jest.mock('./haptics', () => ({ haptic: jest.fn() }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -401,7 +396,10 @@ describe('OpponentPicker', () => {
   });
 
   describe('on a narrow page', () => {
-    beforeEach(() => resize(true));
+    beforeEach(() => {
+      jest.mocked(haptic).mockClear();
+      resize(true);
+    });
     afterEach(() => resize(false));
     /** Silk's drag handle, first in a panel that slides. */
     const handle = () => popover()?.querySelector(':scope > [aria-hidden="true"]:first-child');
@@ -416,20 +414,6 @@ describe('OpponentPicker', () => {
       press('End');
       expect(trigger().textContent).toBe('Full Stockfish');
       act(() => trigger().click());
-      expect(trigger().getAttribute('aria-expanded')).toBe('false');
-    });
-
-    it('stays closed while it slides out, under a resting pointer or a tap', () => {
-      act(() => trigger().click());
-      const leaving = popover()!;
-      act(() => trigger().click());
-      // Still there, on its way out.
-      expect(popover()).toBe(leaving);
-      act(() => {
-        const enter = new MouseEvent('pointerover', { bubbles: true });
-        leaving.dispatchEvent(Object.assign(enter, { pointerType: 'mouse' }));
-      });
-      act(() => leaving.querySelector<HTMLElement>('[aria-label="Add a player"]')!.click());
       expect(trigger().getAttribute('aria-expanded')).toBe('false');
     });
 

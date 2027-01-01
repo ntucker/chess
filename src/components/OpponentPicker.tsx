@@ -68,8 +68,8 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   const trigger = useRef<ComponentRef<typeof View>>(null);
   const content = useRef<ComponentRef<typeof View>>(null);
   const closing = useRef<ReturnType<typeof setTimeout>>(undefined);
-  // Whether the pointer is over the trigger, and over the popover.
-  const over = useRef({ trigger: false, popover: false });
+  // Which of the two the pointer is over: entering one leaves the other, even one that unmounted under it.
+  const over = useRef<'trigger' | 'popover'>(undefined);
   // Set while a press that began in the popover is held: aborting it stops listening for its lift.
   const pressing = useRef<AbortController>(undefined);
   const popoverId = useId();
@@ -89,11 +89,6 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
     // Pointing never undoes a press.
     setOpened((was) => (how === 'hover' ? (was ?? how) : how));
   };
-  /** Keeps it, once pointing opened it, as a press would; one sliding out goes on out. */
-  const hold = () => {
-    clearTimeout(closing.current);
-    setOpened((was) => was && 'pressed');
-  };
   /** Opens it by a press (or key), which moves focus onto the slider; pointing leaves it on the trigger. */
   const press = () => {
     if (slides) haptic('sheetOpened');
@@ -103,19 +98,23 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   };
   const close = () => {
     clearTimeout(closing.current);
-    over.current.popover = false;
+    if (over.current === 'popover') over.current = undefined;
     setOpened(undefined);
   };
   // The two report in either order as the pointer crosses from one to the other.
   const hover = (part: 'trigger' | 'popover', on: boolean) => {
-    over.current[part] = on;
-    if (on) return open('hover');
+    if (on) {
+      over.current = part;
+      open('hover');
+      return;
+    }
+    if (over.current === part) over.current = undefined;
     leave();
   };
   /** Closes a popover opened by pointing, a moment after the pointer is off it and its trigger. */
   const leave = () => {
     // A press (a slide) that strays off the popover keeps it until the pointer lifts.
-    if (pressing.current || over.current.trigger || over.current.popover) return;
+    if (pressing.current || over.current) return;
     clearTimeout(closing.current);
     closing.current = setTimeout(
       () => setOpened((was) => (was === 'hover' ? undefined : was)),
@@ -124,8 +123,6 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   };
   // A finger's pointer leaves as it lifts, so only a hovering pointer counts on the popover.
   const hoverPopover = ({ nativeEvent }: ViewPointerEvent, on: boolean) => {
-    // Closed, it may still be sliding out, past a resting pointer: that doesn't open it again.
-    if (on && !opened) return;
     if (hoversControl(nativeEvent.pointerType)) hover('popover', on);
   };
   // The pointer may lift anywhere on the page, so the page listens for it.
@@ -224,8 +221,8 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
           >
             <InSlidingPanel value={slides}>
               <Stack gap="5">
-                <ProfileChoice onHold={hold} />
-                <OpponentStrength />
+                <ProfileChoice onHold={() => open('pressed')} />
+                <OpponentStrength byEdge={slides} />
               </Stack>
             </InSlidingPanel>
           </FadingScroll>
