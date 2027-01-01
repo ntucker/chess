@@ -18,6 +18,7 @@ import { themes } from '@/theme/theme';
 
 import { haptic } from './haptics';
 import { OpponentPicker, useOpponentDownload } from './OpponentPicker';
+import { pointer } from './lesson/pointing.fixture';
 
 // Its font loads through Expo's asset registry, which the web preset doesn't resolve.
 jest.mock('@/components/Icon', () => ({ Icon: () => null }));
@@ -423,10 +424,7 @@ describe('OpponentPicker', () => {
       act(() => trigger().click());
       // Still there, on its way out.
       expect(popover()).toBe(leaving);
-      act(() => {
-        const enter = new MouseEvent('pointerover', { bubbles: true });
-        leaving.dispatchEvent(Object.assign(enter, { pointerType: 'mouse' }));
-      });
+      pointer(leaving, 'pointerover', 'mouse');
       expect(trigger().getAttribute('aria-expanded')).toBe('false');
     });
 
