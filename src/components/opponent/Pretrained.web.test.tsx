@@ -14,7 +14,12 @@ import { SilkProvider } from '@reactive/silk-native';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-import { playerFile, playersText, type PretrainedPlayer, pretrainedId } from '@/profile/pretrained';
+import {
+  playerGamesText,
+  playersText,
+  type PretrainedPlayer,
+  pretrainedId,
+} from '@/profile/pretrained';
 import { game } from '@/profile/profile.fixture';
 import { personGuesses } from '@/resources/guesses';
 import { getPerson, PlayersSync, ProfilesSync } from '@/resources/profiles';
@@ -65,13 +70,15 @@ const GAMES = [
   { ...game('white', 'e4', 'c5', 'Nc3'), site: 'chess.com' as const, at: 5 },
 ];
 
+const GAMES_FILE = new TextEncoder().encode(playerGamesText(GAMES));
+
 /** A version of Ned in bullet, whose network is `version` bytes long. */
 const ned = (version: number): PretrainedPlayer => ({
   name: 'Ned (bullet)',
   version,
   date: '2026-11-22',
   file: `pretrained-ned-bullet-${version}`,
-  bytes: fileOf(version).length,
+  bytes: version + GAMES_FILE.length,
   games: 1000 * version,
   rating: 1900,
   accounts: [
@@ -79,7 +86,6 @@ const ned = (version: number): PretrainedPlayer => ({
     { site: 'chess.com', name: 'ned_k' },
   ],
 });
-const fileOf = (version: number) => playerFile(GAMES, new Uint8Array(version));
 const ID = pretrainedId(ned(1));
 const ANNA: PretrainedPlayer = { ...ned(1), name: 'Anna', file: 'pretrained-anna-1' };
 
@@ -105,15 +111,15 @@ beforeEach(() => {
   globalThis.fetch = async (address) => {
     const { pathname } = new URL(String(address));
     asked.push(pathname);
-    const version = pathname.match(/^\/players\/pretrained-ned-bullet-(\d)\.bin$/)?.[1];
-    if (listed && pathname === '/players/index.json') {
+    const version = pathname.match(/^\/players\/1\/pretrained-ned-bullet-(\d)/)?.[1];
+    if (listed && pathname === '/players/1/index.json') {
       return { ok: true, text: async () => playersText(listed!) } as Response;
     }
     if (!version || !listed?.some(({ file }) => pathname.includes(file))) {
       return { ok: false, status: 404 } as Response;
     }
     await held;
-    const bytes = fileOf(Number(version));
+    const bytes = pathname.endsWith('.bin') ? new Uint8Array(Number(version)) : GAMES_FILE;
     return { ok: true, arrayBuffer: async () => bytes.slice().buffer } as unknown as Response;
   };
   host = document.createElement('div');

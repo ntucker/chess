@@ -5,10 +5,9 @@ career, a few million positions, at some 1,500 a second on 4 cores. Run by index
 
     python train.py <maia.bin> <out.bin> <positions> [--test <positions>] [--epochs 1]
 
-The positions are what positions.ts writes. With --test it only prints how
+The positions are what positions.ts writes. With --test it also prints how
 often its likeliest move is the player's there, before and after, and how surprised it is (the
 mean of -log of the played move's share): hold newer games back for that.
-Setup: pip install -r requirements.txt --index-url https://download.pytorch.org/whl/cpu
 """
 
 import argparse
@@ -24,6 +23,13 @@ import network
 # As positions.ts lays a record out.
 BOARDS, WHOLE, LEGAL = 104, 8, 80
 RECORD = BOARDS * 8 + WHOLE + LEGAL * 2
+
+BATCH = 256
+# As RATE and REACH of src/maia/tuning/tune.ts. On the newest 400 of a player's 10,547 games, having
+# learned the rest, that guessed 54.7% of their moves and Maia 1900 52.0%; a rate of 5e-4 or going
+# all the way guessed 53.8%, and half the rate did no better.
+RATE = 2e-4
+REACH = 0.8
 
 
 def positions(path):
@@ -69,10 +75,6 @@ def main():
     parser.add_argument('positions')
     parser.add_argument('--test')
     parser.add_argument('--epochs', type=float, default=1)
-    parser.add_argument('--batch', type=int, default=256)
-    parser.add_argument('--rate', type=float, default=5e-4)
-    parser.add_argument('--reach', type=float, default=1)
-    parser.add_argument('--seed', type=int, default=1)
     args = parser.parse_args()
 
     maia = network.read(args.maia).to(memory_format=torch.channels_last)
@@ -82,17 +84,17 @@ def main():
         print('before:', judge(maia, test), flush=True)
 
     records = positions(args.positions)
-    random = np.random.default_rng(args.seed)
-    steps = math.ceil(len(records) * args.epochs / args.batch)
-    optimizer = torch.optim.Adam(maia.parameters(), args.rate, fused=True)
+    random = np.random.default_rng(1)
+    steps = math.ceil(len(records) * args.epochs / BATCH)
+    optimizer = torch.optim.Adam(maia.parameters(), RATE, fused=True)
     order = np.empty(0, np.int64)
     start = told = time.time()
     for step in range(steps):
-        while len(order) < args.batch:
+        while len(order) < BATCH:
             order = np.concatenate([order, random.permutation(len(records))])
-        taken, order = order[: args.batch], order[args.batch :]
+        taken, order = order[: BATCH], order[BATCH :]
         for group in optimizer.param_groups:
-            group['lr'] = args.rate * pace_at((step + 1) / (steps + 1))
+            group['lr'] = RATE * pace_at((step + 1) / (steps + 1))
         scores = scores_of(maia, records[np.sort(taken)])
         loss = F.cross_entropy(scores, torch.zeros(len(scores), dtype=torch.long))
         optimizer.zero_grad()
@@ -102,9 +104,10 @@ def main():
             told = time.time()
             print(f'{100 * (step + 1) / steps:.0f}% after {(told - start) / 60:.0f} min', flush=True)
 
+    # Back part of the way, which guesses newer games better.
     with torch.no_grad():
         for parameter, was in zip(maia.parameters(), before):
-            parameter.copy_(was + args.reach * (parameter - was))
+            parameter.copy_(was + REACH * (parameter - was))
     if args.test:
         print('after:', judge(maia, test), flush=True)
     network.write(maia, args.out)

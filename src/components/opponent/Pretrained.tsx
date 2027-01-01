@@ -37,7 +37,7 @@ export function PretrainedPlayers({
   readonly onAdded: (id: ProfileId) => void;
 }) {
   const ctrl = useController();
-  const row = usePersonRow();
+  const { listHeight } = usePersonRow();
   const { data: players, error } = useDLE(getPlayers);
   if (error) {
     const askAgain = () => void ctrl.fetch(getPlayers).catch(() => {});
@@ -57,11 +57,7 @@ export function PretrainedPlayers({
       <Text role="caption" tone="secondary" style={styles.caption}>
         Ready to download
       </Text>
-      <InnerScroll
-        accessibilityLabel="Players to download, already trained"
-        // Three players and the next one's name cut through, which says there are more.
-        maxHeight={3 * row.height + row.middleOfName}
-      >
+      <InnerScroll accessibilityLabel="Players to download, already trained" maxHeight={listHeight}>
         {matching.map((player) => (
           <PlayerRow key={player.name} player={player} onAdded={onAdded} />
         ))}

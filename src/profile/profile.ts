@@ -70,7 +70,7 @@ export interface ProfileGame {
   readonly at: number;
   /** Where it was played, which `rating` and `against` are of. */
   readonly site: GameSite;
-  /** Its pace, one of `PROFILE_SPEEDS`. */
+  /** Its pace, one of `PROFILE_SPEEDS`, or any for one downloaded already trained. */
   readonly speed: Speed;
   /** The side they played. */
   readonly side: Color;

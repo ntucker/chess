@@ -390,10 +390,10 @@ export function usePlayedPerson(choice: PersonChoice | undefined) {
  */
 export function useProfileLoading(profile: Profile | undefined) {
   const ctrl = useController();
-  const { site, name } = profile ?? {};
   const ask = profile && nextAsk(profile, OPENED);
-  // One downloaded already trained has all there is (`pretrainedProfile`).
-  const page = ask && site && name && site !== PRETRAINED ? { site, name, ask } : undefined;
+  // Nothing is missing of one downloaded already trained (`pretrainedProfile`): this tells the types.
+  const site = profile?.site === PRETRAINED ? undefined : profile?.site;
+  const page = ask && site && { site, name: profile.name, ask };
   const { data, error } = useDLE(loadProfilePage, page ?? null);
   const load = async () => {
     if (page) await ctrl.fetch(loadProfilePage, page).catch(() => {});

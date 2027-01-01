@@ -1,4 +1,5 @@
 import type { Speed } from '@/import/game';
+import { PLAYER_SPEEDS } from '@/profile/pretrained';
 import type { SiteAccount } from '@/profile/profile';
 
 /** A player the app offers already trained (src/profile/pretrained.ts). */
@@ -11,8 +12,6 @@ export interface PlayerToTrain {
   readonly speeds: readonly Speed[];
   readonly accounts: readonly SiteAccount[];
 }
-
-const ALL: readonly Speed[] = ['bullet', 'blitz', 'rapid', 'classical'];
 
 /**
  * Both sites give a title only to whoever proves it is theirs, so a titled account under the
@@ -36,7 +35,7 @@ export const PLAYERS: readonly PlayerToTrain[] = [
   {
     id: 'eric-rosen',
     name: 'Eric Rosen',
-    speeds: ALL,
+    speeds: PLAYER_SPEEDS,
     // Both have the IM title; the lichess profile links his channels. An untitled `ericrosen` on
     // chess.com, closed, and `kojak21` prove nothing.
     accounts: [
@@ -47,7 +46,7 @@ export const PLAYERS: readonly PlayerToTrain[] = [
   {
     id: 'andrea-botez',
     name: 'Andrea Botez',
-    speeds: ALL,
+    speeds: PLAYER_SPEEDS,
     // She has no title. Wikidata (Q109528137) cites chess.com's page about her for her account, then
     // `mobamba604`, and when it was opened, 2015-07-08, which is when this one was: she renamed it.
     // Today's `mobamba604` was opened in 2020 by someone else. Nothing shows a lichess account to be
@@ -57,7 +56,7 @@ export const PLAYERS: readonly PlayerToTrain[] = [
   {
     id: 'daniel-naroditsky',
     name: 'Daniel Naroditsky',
-    speeds: ALL,
+    speeds: PLAYER_SPEEDS,
     // All have the GM title. Wikipedia cites lichess's blog for `RebeccaHarris`. His untitled
     // speedrun accounts (`ohmylands`, `senseidanya`, `hebeccararis`) are left out: neither site
     // confirms them, and he played down to teach there.

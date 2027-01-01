@@ -2,12 +2,15 @@
  * Players the app offers already trained: someone else ran the training, on far more games than a
  * device would, and the learner downloads what came of it. Each is a person with one account, whose
  * site is `PRETRAINED`, so two can share accounts: one plays as they do in blitz, another in bullet.
- * They come from the web site, not with the app: public/players/ has index.json, which lists them
- * (`PretrainedPlayer`), and a file for each (`playerFile`). scripts/players/ makes all of them.
+ * They come from the web site, not with the app: public/players/ has, in the folder `PLAYERS_FORMAT`
+ * names, index.json, which lists them (`PretrainedPlayer`), and the files of each: the network
+ * (`file`.bin) and the games (`file`-games.json). scripts/players/ makes all of them.
  */
-import { isObject, parseStoredObject } from '@/context/storage';
+import { isObject, oneOf, parseStoredObject } from '@/context/storage';
+import { GAME_SITES } from '@/game/origin';
 import type { Speed } from '@/import/game';
 import { isMaiaRating, type MaiaRating } from '@/maia/ratings';
+import type { Steps } from '@/slices';
 
 import {
   gameToSave,
@@ -15,12 +18,20 @@ import {
   parseGame,
   parseSiteAccount,
   PRETRAINED,
+  PROFILE_SPEEDS,
   type ProfileGame,
   type ProfileGames,
   type ProfileId,
   type SiteAccount,
 } from './profile';
 import { type Trained, TRAINING_VERSION } from './training';
+
+/**
+ * How the files are laid out: the list, the games as `gameToSave` has them, and the network. Raise
+ * it when this app can't read earlier ones. An app reads only those of its own, so the folder
+ * before stays for those who haven't updated, and a player downloaded from it is there to get again.
+ */
+export const PLAYERS_FORMAT = 1;
 
 /** A player to download, as index.json lists them. */
 export interface PretrainedPlayer {
@@ -30,9 +41,9 @@ export interface PretrainedPlayer {
   readonly version: number;
   /** The day they were trained, `2027-01-01`. */
   readonly date: string;
-  /** Their file, `PLAYER_FILE` and so on, beside index.json: another for each version. */
+  /** What their files are called: otherwise in each version. */
   readonly file: string;
-  /** Its size. */
+  /** The size of both, before the site compresses them. */
   readonly bytes: number;
   /** How many games they learned from. */
   readonly games: number;
@@ -42,8 +53,11 @@ export interface PretrainedPlayer {
   readonly accounts: readonly SiteAccount[];
 }
 
-/** What a player's file is called, here and on the device, where networks trained there are kept too (src/resources/training.ts). */
-const PLAYER_FILE = /^pretrained-[a-z\d-]+$/;
+/** What the name of each player's files starts with. */
+export const FILE_START = 'pretrained-';
+
+/** What a player's files are called, here and on the device, where networks trained there are kept too (src/resources/training.ts). */
+const PLAYER_FILE = new RegExp(`^${FILE_START}[a-z\\d-]+$`);
 
 export const pretrainedId = ({ name }: Pick<PretrainedPlayer, 'name'>): ProfileId => ({
   site: PRETRAINED,
@@ -89,61 +103,26 @@ export const pretrainedProfile = (id: ProfileId, games: readonly ProfileGame[]):
   checked: Infinity,
 });
 
-/** Starts a player's file, with the number of its layout: this app reads only this one. */
-const MARK = 'PLAYER01';
-
-/** Where the text starts: after the mark and the text's length. */
-const TEXT_AT = MARK.length + 4;
-
-/** What a player's file holds. */
-export interface PlayerFile {
-  /** Their newest games' openings, as text (`parsePlayerGames`): what they play where those have been. */
-  readonly games: ArrayBuffer;
-  /** The network that guesses their moves elsewhere, a .bin file. */
-  readonly network: ArrayBuffer;
-}
-
-/** The file that holds `games`, the newest first, and `network`. */
-export function playerFile(games: readonly ProfileGame[], network: Uint8Array): Uint8Array {
-  const text = new TextEncoder().encode(
-    // Only what playing as them reads: the network has learned the rest of each game.
-    JSON.stringify(
-      games.map(({ at, site, speed, side, moves, movedIn, rating }) => ({
-        ...gameToSave({ at, site, speed, side, moves, movedIn, rating, later: [] }),
-        site,
-      })),
+/** Their newest games' openings as text (`parsePlayerGames`): only what playing as them reads, as the network has learned the rest of each game. */
+export const playerGamesText = (games: readonly ProfileGame[]) =>
+  JSON.stringify(
+    games.map(({ at, site, speed, side, moves, movedIn, rating }) =>
+      gameToSave({ at, site, speed, side, moves, movedIn, rating, later: [] }),
     ),
   );
-  const file = new Uint8Array(TEXT_AT + text.length + network.length);
-  file.set(Array.from(MARK, (letter) => letter.charCodeAt(0)));
-  new DataView(file.buffer).setUint32(MARK.length, text.length, true);
-  file.set(text, TEXT_AT);
-  file.set(network, TEXT_AT + text.length);
-  return file;
-}
-
-/** What `playerFile` put together. */
-export function readPlayerFile(file: ArrayBuffer): PlayerFile {
-  const mark = String.fromCharCode(
-    ...new Uint8Array(file, 0, Math.min(MARK.length, file.byteLength)),
-  );
-  if (mark !== MARK) throw new Error("Not a player's file this app reads");
-  const networkAt = TEXT_AT + new DataView(file).getUint32(MARK.length, true);
-  return {
-    games: file.slice(TEXT_AT, networkAt),
-    network: file.slice(networkAt),
-  };
-}
 
 /** Every pace a player's games may have: unlike a person's own (`PROFILE_SPEEDS`), bullet too. */
-const SPEEDS: readonly Speed[] = ['bullet', 'blitz', 'rapid', 'classical'];
+export const PLAYER_SPEEDS: readonly Speed[] = ['bullet', ...PROFILE_SPEEDS];
 
-/** The games in a player's file. */
-export function parsePlayerGames(text: string): ProfileGame[] {
-  const games: unknown = JSON.parse(text);
-  if (!Array.isArray(games)) return [];
-  return games.flatMap((game: unknown) => {
-    const site = isObject(game) && parseSiteAccount({ site: game.site, name: '' })?.site;
-    return (site && parseGame(site, game, SPEEDS)) || [];
-  });
+/** The games saved as `text` (`playerGamesText`), without any that is damaged. */
+export function* parsePlayerGames(text: string): Steps<ProfileGame[]> {
+  const saved: unknown = JSON.parse(text);
+  const games: ProfileGame[] = [];
+  for (const game of Array.isArray(saved) ? saved : []) {
+    const site = isObject(game) && oneOf(GAME_SITES, game.site);
+    const read = site && parseGame(site, game, PLAYER_SPEEDS);
+    if (read) games.push(read);
+    yield;
+  }
+  return games;
 }

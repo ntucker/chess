@@ -50,7 +50,7 @@ function Players({
   onFound,
 }: Props & { readonly account: LichessAccount }) {
   const following = useSuspense(getFollowing, account);
-  const row = usePersonRow();
+  const { listHeight } = usePersonRow();
   if (!following.allowed) return <SignInRow about="Sign in once more to pick from them" />;
   if (!following.players.length) return <Reason text="You follow nobody on lichess yet." />;
   const part = typed.toLowerCase();
@@ -67,11 +67,7 @@ function Players({
           You follow
         </Text>
       </View>
-      <InnerScroll
-        accessibilityLabel="Players you follow on lichess"
-        // Three people and the next one's name cut through, which says there are more.
-        maxHeight={3 * row.height + row.middleOfName}
-      >
+      <InnerScroll accessibilityLabel="Players you follow on lichess" maxHeight={listHeight}>
         {matching.slice(0, SHOWN).map(({ name, rating }) => {
           const about = rating ? String(rating) : `No ${listed(PROFILE_SPEEDS, 'or')} rating`;
           return (

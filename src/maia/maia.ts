@@ -12,7 +12,8 @@ import { policySlot } from './policy';
 
 const HISTORY = 8;
 
-interface Seen {
+/** A position of a game, as the ones after it are read. */
+export interface Seen {
   readonly pos: Chess;
   /** Whether this position occurred earlier in the game. */
   readonly repeated: boolean;
@@ -23,13 +24,17 @@ interface Seen {
  * network's input for it.
  */
 export function prepareInput(line: readonly string[]): { pos: Chess; planes: Float32Array } {
-  const history = Array.from(playLine(line), ({ pos, repetitions }) => ({
-    pos: pos.clone(),
-    repeated: repetitions > 1,
-  }));
+  const history = positionsOf(line);
   if (history.length <= line.length) throw new Error(`Illegal move ${line[history.length - 1]}`);
   return { pos: history[history.length - 1].pos, planes: encodeInput(history) };
 }
+
+/** The positions of `line`, the first included, up to its first illegal move: what `encodeInput` reads, up to any of them. */
+export const positionsOf = (line: readonly string[]): readonly Seen[] =>
+  Array.from(playLine(line), ({ pos, repetitions }) => ({
+    pos: pos.clone(),
+    repeated: repetitions > 1,
+  }));
 
 /** What Maia expects of people in a position. */
 export interface Expectation {
@@ -135,7 +140,7 @@ export function evaluation(pos: Chess, wdl: Float32Array): Evaluation {
 }
 
 /**
- * The network's input: 112 planes of 64 squares, as lc0 encodes them for
+ * The network's input for the last position of `history`: 112 planes of 64 squares, as lc0 encodes them for
  * "classical" networks like Maia. Everything is seen from the side to move,
  * so for Black the board is mirrored top to bottom.
  *
@@ -148,7 +153,7 @@ export function evaluation(pos: Chess, wdl: Float32Array): Evaluation {
  * - 108: whether Black is to move. 109: moves since a capture or pawn move.
  *   110: zeros. 111: ones.
  */
-function encodeInput(history: readonly Seen[]): Float32Array {
+export function encodeInput(history: readonly Seen[]): Float32Array {
   const planes = new Float32Array(INPUT_PLANES * 64);
   const current = history[history.length - 1].pos;
   const us = current.turn;

@@ -6,13 +6,20 @@ import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 
-import { parsePlayers, playerFile, playersText, type PretrainedPlayer } from '@/profile/pretrained';
+import {
+  FILE_START,
+  parsePlayers,
+  playerGamesText,
+  PLAYERS_FORMAT,
+  playersText,
+  type PretrainedPlayer,
+} from '@/profile/pretrained';
 import type { ProfileGame } from '@/profile/profile';
 
 import { fetchGames, gamesOf } from './games';
 import { PLAYERS, type PlayerToTrain } from './players';
 
-const OUT = 'public/players';
+const OUT = `public/players/${PLAYERS_FORMAT}`;
 const INDEX = `${OUT}/index.json`;
 const WORK = '.cache/players/work';
 const PYTHON = process.env.PYTHON ?? 'python3';
@@ -22,17 +29,24 @@ const RATING = 1900;
 /** How many of their newest games come along, whose moves they play where those have been: some 300 bytes each. */
 const GAMES_KEPT = 5000;
 
-const asked = process.argv.slice(2);
-const unknown = asked.filter((id) => !PLAYERS.some((player) => player.id === id));
-if (unknown.length) throw new Error(`Not in players.ts: ${unknown.join(', ')}`);
-mkdirSync(WORK, { recursive: true });
-mkdirSync(OUT, { recursive: true });
-for (const player of PLAYERS) {
-  if (!asked.length || asked.includes(player.id)) await make(player);
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exit(1);
+});
+
+async function main() {
+  const asked = process.argv.slice(2);
+  const unknown = asked.filter((id) => !PLAYERS.some((player) => player.id === id));
+  if (unknown.length) throw new Error(`Not in players.ts: ${unknown.join(', ')}`);
+  mkdirSync(WORK, { recursive: true });
+  mkdirSync(OUT, { recursive: true });
+  const making = PLAYERS.filter(({ id }) => !asked.length || asked.includes(id));
+  // Two players may share accounts.
+  new Set(making.flatMap(({ accounts }) => accounts)).forEach(fetchGames);
+  for (const player of making) await make(player);
 }
 
 async function make(player: PlayerToTrain) {
-  player.accounts.forEach(fetchGames);
   const games = gamesOf(player);
   const positions = `${WORK}/${player.id}.positions`;
   await writePositions(games, positions);
@@ -73,15 +87,17 @@ function publish({ id, name, accounts }: PlayerToTrain, games: ProfileGame[], ne
   const players = existsSync(INDEX) ? parsePlayers(readFileSync(INDEX, 'utf8')) : [];
   const before = players.find((one) => one.name === name);
   const version = (before?.version ?? 0) + 1;
-  const file = `pretrained-${id}-${version}`;
-  const bytes = playerFile(games.slice(0, GAMES_KEPT), network);
-  writeFileSync(`${OUT}/${file}.bin`, bytes);
+  const file = `${FILE_START}${id}-${version}`;
+  const openings = Buffer.from(playerGamesText(games.slice(0, GAMES_KEPT)));
+  const bytes = network.length + openings.length;
+  writeFileSync(`${OUT}/${file}.bin`, network);
+  writeFileSync(`${OUT}/${file}-games.json`, openings);
   const now: PretrainedPlayer = {
     name,
     version,
     date: new Date().toISOString().slice(0, 10),
     file,
-    bytes: bytes.length,
+    bytes,
     games: games.length,
     rating: RATING,
     accounts,
@@ -90,6 +106,6 @@ function publish({ id, name, accounts }: PlayerToTrain, games: ProfileGame[], ne
   const placeOf = (one: PretrainedPlayer) =>
     PLAYERS.findIndex((player) => player.name === one.name);
   writeFileSync(INDEX, playersText(all.sort((a, b) => placeOf(a) - placeOf(b))));
-  if (before) rmSync(`${OUT}/${before.file}.bin`, { force: true });
-  console.log(`${name}: version ${version}, ${(bytes.length / 1e6).toFixed(1)} MB`);
+  for (const end of before ? ['.bin', '-games.json'] : []) rmSync(`${OUT}/${before?.file}${end}`);
+  console.log(`${name}: version ${version}, ${(bytes / 1e6).toFixed(1)} MB`);
 }

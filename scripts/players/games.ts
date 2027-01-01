@@ -12,6 +12,7 @@ import { parsePgn } from 'chessops/pgn';
 
 import { splitPgn, startedAt } from '@/import/game';
 import { readGame } from '@/profile/load';
+import { PLAYER_SPEEDS } from '@/profile/pretrained';
 import type { ProfileGame, SiteAccount } from '@/profile/profile';
 
 import type { PlayerToTrain } from './players';
@@ -50,7 +51,7 @@ function fetchLichess(name: string) {
   const file = lichessFile(name);
   const page = (span: Record<string, string>) => {
     const params = new URLSearchParams({
-      perfType: 'bullet,blitz,rapid,classical',
+      perfType: PLAYER_SPEEDS.join(),
       clocks: 'false',
       evals: 'false',
       ...span,
@@ -61,18 +62,20 @@ function fetchLichess(name: string) {
     if (pgn) appendFileSync(file, `${pgn}\n\n\n`);
     return startsIn(pgn);
   };
-  let starts = existsSync(file) ? startsIn(readFileSync(file, 'utf8')) : page({});
-  if (!starts.length) return;
-  let newest = starts.reduce((most, at) => Math.max(most, at));
-  let oldest = starts.reduce((least, at) => Math.min(least, at));
-  // The times are in milliseconds, each of these seconds having been asked for already.
-  while ((starts = page({ since: `${(newest + 1) * 1000}`, sort: 'dateAsc' })).length) {
-    newest = starts.reduce((most, at) => Math.max(most, at));
+  const known = existsSync(file) ? startsIn(readFileSync(file, 'utf8')) : page({});
+  if (!known.length) return;
+  // Each span starts a second past what was asked for before; the site counts milliseconds.
+  for (let newer = known; newer.length;) {
+    newer = page({ since: `${(latest(newer) + 1) * 1000}`, sort: 'dateAsc' });
   }
-  while ((starts = page({ until: `${oldest * 1000 - 1}` })).length) {
-    oldest = starts.reduce((least, at) => Math.min(least, at));
+  for (let older = known; older.length;) {
+    older = page({ until: `${earliest(older) * 1000 - 1}` });
   }
 }
+
+// Not spread into Math.max: a function takes only so many arguments.
+const latest = (times: readonly number[]) => times.reduce((a, b) => Math.max(a, b));
+const earliest = (times: readonly number[]) => times.reduce((a, b) => Math.min(a, b));
 
 /** When each game in `pgn` started, in seconds. */
 const startsIn = (pgn: string) =>

@@ -5,18 +5,18 @@ import { appSite } from '@/files/basePath';
 import { fetchOk } from '@/files/fetchOk';
 import {
   parsePlayers,
+  PLAYERS_FORMAT,
   pretrainedId,
   type PretrainedPlayer,
-  readPlayerFile,
 } from '@/profile/pretrained';
 import type { ProfileId } from '@/profile/profile';
 
+import { NoRoomError } from './keeping';
 import { takeInProfile } from './profiles';
-import { getSavedPlayer, keepPlayer } from './savedPlayers';
-import { NoRoomError } from './training';
+import { getSavedPlayer, keepPlayer, type PlayerFiles } from './savedPlayers';
 
 /** Where the site has the players to download: public/players/, which no app or page comes with. */
-const folder = () => `${appSite()}/players/`;
+const folder = () => `${appSite()}/players/${PLAYERS_FORMAT}/`;
 
 /** The players the app offers already trained, each in its newest version (src/profile/pretrained.ts). */
 export const getPlayers = new Endpoint(
@@ -72,11 +72,7 @@ export async function downloadPlayer(ctrl: Controller, player: PretrainedPlayer)
     ctrl.set(PlayerDownload, { name }, { name, percent: undefined, failure: undefined, ...now });
   report({ percent: 0 });
   try {
-    const response = await fetchOk(`${folder()}${player.file}.bin`);
-    const file = await bytesOf(response, player.bytes, (percent) => report({ percent }));
-    await keepPlayer(player, readPlayerFile(file)).catch((cause: unknown) => {
-      throw new NoRoomError(cause);
-    });
+    await keepPlayer(player, await filesOf(player, (percent) => report({ percent })));
     await takeInProfile(ctrl, pretrainedId(player));
     report({});
     return true;
@@ -91,30 +87,54 @@ export async function downloadPlayer(ctrl: Controller, player: PretrainedPlayer)
   }
 }
 
-/** The body of `response`, telling each whole percent of `size` as it arrives. */
-async function bytesOf(
-  response: Response,
-  size: number,
+/** Downloads the files of `player`, telling how much has arrived as it does. */
+async function filesOf(
+  { file, bytes }: PretrainedPlayer,
   onPercent: (percent: number) => void,
-): Promise<ArrayBuffer> {
-  const reader = response.body?.getReader();
-  const file = new Uint8Array(size);
-  let at = 0;
-  if (!reader) {
-    // React Native's fetch gives no stream.
-    const whole = await response.arrayBuffer();
-    if (whole.byteLength !== size) throw new Error(`Got ${whole.byteLength} bytes, not ${size}`);
-    return whole;
+): Promise<PlayerFiles> {
+  let got = 0;
+  let shown = 0;
+  const onBytes = (count: number) => {
+    got += count;
+    const percent = Math.min(Math.floor((100 * got) / bytes), 100);
+    if (percent >= shown + STEP) onPercent((shown = percent));
+  };
+  const [network, games] = await Promise.all(
+    [`${file}.bin`, `${file}-games.json`].map(async (name) =>
+      bytesOf(await fetchOk(folder() + name), onBytes),
+    ),
+  );
+  if (network.byteLength + games.byteLength !== bytes) {
+    throw new Error(
+      `${file}: got ${network.byteLength} and ${games.byteLength} bytes, not ${bytes}`,
+    );
   }
-  for (let shown = 0; ;) {
+  return { network, games };
+}
+
+/** How many percent apart a download tells of itself: each time draws the page again. */
+const STEP = 5;
+
+/** The body of `response`, telling how many bytes come each time some do. */
+async function bytesOf(response: Response, onBytes: (count: number) => void): Promise<ArrayBuffer> {
+  const reader = response.body?.getReader();
+  // React Native's own fetch gives no stream.
+  if (!reader) return response.arrayBuffer();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    if (at + value.length > size) throw new Error(`Got more than ${size} bytes`);
-    file.set(value, at);
-    at += value.length;
-    const percent = Math.floor((100 * at) / size);
-    if (percent > shown) onPercent((shown = percent));
+    chunks.push(value);
+    size += value.length;
+    onBytes(value.length);
   }
-  if (at !== size) throw new Error(`Got ${at} bytes, not ${size}`);
-  return file.buffer;
+  // React Native makes no Blob of bytes, which would join them.
+  const whole = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    whole.set(chunk, at);
+    at += chunk.length;
+  }
+  return whole.buffer;
 }

@@ -68,7 +68,7 @@ beforeEach(() => {
       return answered(200, '{"access_token":"lip_new"}');
     }
     if (pathname === '/api/account') return answered(200, '{"username":"learner"}');
-    if (pathname.endsWith('/players/index.json')) return answered(200, '{"players":[]}');
+    if (pathname.endsWith('/players/1/index.json')) return answered(200, '{"players":[]}');
     if (pathname !== '/api/rel/following') return answered(404, '');
     return token === 'lip_old' ? answered(403, '{"error":"Missing scope"}') : following();
   };

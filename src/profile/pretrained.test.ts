@@ -1,17 +1,20 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 
 import { describe, expect, it } from '@jest/globals';
+
+import { readNetworkFile } from '@/maia/network';
+import { atOnce } from '@/slices';
 
 import { parsePersonId } from './person';
 import {
   parsePlayer,
   parsePlayerGames,
   parsePlayers,
-  playerFile,
+  playerGamesText,
+  PLAYERS_FORMAT,
   playersText,
   type PretrainedPlayer,
   pretrainedId,
-  readPlayerFile,
 } from './pretrained';
 import { profileKey } from './profile';
 import { game } from './profile.fixture';
@@ -30,8 +33,6 @@ const PLAYER: PretrainedPlayer = {
   ],
 };
 
-const bufferOf = (bytes: Uint8Array) => bytes.slice().buffer as ArrayBuffer;
-
 describe('a player to download', () => {
   it('reads back from the list, which leaves out what this version of the app cannot read', () => {
     expect(parsePlayers(playersText([PLAYER]))).toEqual([PLAYER]);
@@ -43,19 +44,25 @@ describe('a player to download', () => {
     expect(parsePlayers('<!doctype html>')).toEqual([]);
   });
 
-  it('comes with its games, whatever their pace and site, and its network', () => {
+  it('comes with its games, whatever their pace and site', () => {
     const games = [
       { ...game('white', 'e4', 'e5', 'Nf3'), speed: 'bullet' as const, rating: 3100, at: 9 },
       { ...game('black', 'd4', 'd5'), site: 'chess.com' as const, at: 5 },
     ];
-    const file = readPlayerFile(bufferOf(playerFile(games, new Uint8Array([1, 2, 3]))));
-    expect([...new Uint8Array(file.network)]).toEqual([1, 2, 3]);
-    const read = parsePlayerGames(new TextDecoder().decode(file.games));
-    expect(read).toMatchObject([
+    expect(atOnce(parsePlayerGames(playerGamesText(games)))).toMatchObject([
       { site: 'lichess', speed: 'bullet', side: 'white', moves: games[0].moves, rating: 3100 },
       { site: 'chess.com', side: 'black', moves: games[1].moves },
     ]);
-    expect(() => readPlayerFile(bufferOf(new TextEncoder().encode('<!doctype html>')))).toThrow();
+  });
+
+  it('keeps reading the files that are out there: a change to them needs another PLAYERS_FORMAT', () => {
+    const text = playerGamesText([{ ...game('white', 'e4', 'e5', 'Nf3'), speed: 'bullet', at: 9 }]);
+    expect([PLAYERS_FORMAT, text]).toMatchInlineSnapshot(`
+     [
+       1,
+       "[{"at":9,"site":"lichess","speed":"bullet","side":"white","moves":"Мฤʕ","movedIn":"1zrufmh543o 1l50x56omb5","later":""}]",
+     ]
+    `);
   });
 
   it('is a person of its own, whoever else has its accounts', () => {
@@ -67,25 +74,32 @@ describe('a player to download', () => {
 });
 
 describe('public/players', () => {
-  const FOLDER = 'public/players';
+  const FOLDER = `public/players/${PLAYERS_FORMAT}`;
   const players = parsePlayers(readFileSync(`${FOLDER}/index.json`, 'utf8'));
+  const filesOf = ({ file }: PretrainedPlayer) => [`${file}.bin`, `${file}-games.json`];
 
-  it('has the file of each player listed, whole, and no other', () => {
+  it('has the files of each player listed, whole, and no others', () => {
     expect(players.length).toBeGreaterThan(0);
-    for (const { file, bytes } of players) {
-      expect(existsSync(`${FOLDER}/${file}.bin`)).toBe(true);
-      expect(statSync(`${FOLDER}/${file}.bin`).size).toBe(bytes);
+    for (const player of players) {
+      const sizes = filesOf(player).map((file) => statSync(`${FOLDER}/${file}`).size);
+      expect(sizes[0] + sizes[1]).toBe(player.bytes);
     }
-    expect(readdirSync(FOLDER).sort()).toEqual(
-      ['index.json', ...players.map(({ file }) => `${file}.bin`)].sort(),
-    );
+    expect(readdirSync(FOLDER).sort()).toEqual(['index.json', ...players.flatMap(filesOf)].sort());
   });
 
-  it('has files this app reads', () => {
+  it('has games this app reads, and names it tells apart', () => {
     for (const { file } of players) {
-      const { games, network } = readPlayerFile(bufferOf(readFileSync(`${FOLDER}/${file}.bin`)));
-      expect(parsePlayerGames(new TextDecoder().decode(games)).length).toBeGreaterThan(1000);
-      expect(network.byteLength).toBeGreaterThan(1_000_000);
+      const text = readFileSync(`${FOLDER}/${file}-games.json`, 'utf8');
+      expect(atOnce(parsePlayerGames(text)).length).toBeGreaterThan(1000);
+    }
+    const ids = new Set(players.map((player) => profileKey(pretrainedId(player))));
+    expect(ids.size).toBe(players.length);
+  });
+
+  it('has networks this app runs', () => {
+    for (const { file } of players) {
+      const network = readNetworkFile(readFileSync(`${FOLDER}/${file}.bin`));
+      expect(network.hasValue).toBe(false);
     }
   });
 });
