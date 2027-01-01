@@ -11,6 +11,7 @@ import {
   type ReportDownload,
   useReportFullStockfishDownload,
 } from '@/resources/download';
+import { InFront } from '@/context/inFront';
 import { describeOpponent } from '@/opponent/opponent';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { PHONE_QUERY } from '@/theme/Narrow';
@@ -92,7 +93,7 @@ afterEach(async () => {
 });
 
 const trigger = () => host.querySelector<HTMLElement>('[aria-expanded]')!;
-const popover = () => document.querySelector<HTMLElement>('[role="dialog"]');
+const popover = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Opponent"]');
 const thumb = () => document.querySelector<HTMLElement>('[role="slider"]');
 /** The stop under the thumb, as a screen reader says it. */
 const stop = () => thumb()?.getAttribute('aria-valuetext');
@@ -148,6 +149,22 @@ describe('OpponentPicker', () => {
     press('Home');
     expect(stop()).toBe('1100, Beginner');
     expect(trigger().textContent).toBe('1100');
+  });
+
+  it('closes as another screen comes in front, and stays closed behind it', async () => {
+    const screen = (inFront: boolean) =>
+      show(
+        <InFront value={inFront}>
+          <OpponentPicker />
+        </InFront>,
+      );
+    await screen(true);
+    act(() => trigger().click());
+    expect(trigger().getAttribute('aria-controls')).toBe(popover()!.id);
+    await screen(false);
+    expect(popover()).toBeNull();
+    await screen(true);
+    expect(popover()).toBeNull();
   });
 
   it('names the stop under the thumb, its engine and its rating', () => {
@@ -416,6 +433,20 @@ describe('OpponentPicker', () => {
       expect(trigger().textContent).toBe('Full Stockfish');
       act(() => trigger().click());
       expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('takes no key once closed, though it still shows', () => {
+      act(() => trigger().focus());
+      press('ArrowDown');
+      expect(document.activeElement).toBe(thumb());
+      act(() => trigger().click());
+      expect(popover()).not.toBeNull();
+      expect(document.activeElement).toBe(trigger());
+      press('End');
+      expect(trigger().textContent).toBe('1500');
+      // Opened again before it is out, it takes the focus again.
+      press('ArrowDown');
+      expect(document.activeElement).toBe(thumb());
     });
 
     it('stays closed while it slides out, under a resting pointer', () => {

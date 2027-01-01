@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 
+import { useCloseBehind } from '@/context/inFront';
 import { hoversControl } from '@/pointing';
 import { reload } from '@/files/reload';
 import { describeOpponent, opponentEngine } from '@/opponent/opponent';
@@ -101,6 +102,7 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
     if (over.current === 'popover') over.current = undefined;
     setOpened(undefined);
   };
+  useCloseBehind(opened !== undefined, close);
   // The two report in either order as the pointer crosses from one to the other.
   const hover = (part: 'trigger' | 'popover', on: boolean) => {
     if (on) {
