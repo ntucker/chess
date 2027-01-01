@@ -417,6 +417,19 @@ describe('OpponentPicker', () => {
       expect(trigger().getAttribute('aria-expanded')).toBe('false');
     });
 
+    it('stays closed while it slides out, under a resting pointer', () => {
+      act(() => trigger().click());
+      const leaving = popover()!;
+      act(() => trigger().click());
+      // Still there, on its way out.
+      expect(popover()).toBe(leaving);
+      act(() => {
+        const enter = new MouseEvent('pointerover', { bubbles: true });
+        leaving.dispatchEvent(Object.assign(enter, { pointerType: 'mouse' }));
+      });
+      expect(trigger().getAttribute('aria-expanded')).toBe('false');
+    });
+
     it('has nothing to drag on a wide page', () => {
       resize(false);
       act(() => trigger().click());

@@ -123,6 +123,8 @@ export function OpponentPicker({ rated = false }: { readonly rated?: boolean }) 
   };
   // A finger's pointer leaves as it lifts, so only a hovering pointer counts on the popover.
   const hoverPopover = ({ nativeEvent }: ViewPointerEvent, on: boolean) => {
+    // Closed, it may still be sliding out, past a resting pointer: that doesn't open it again.
+    if (on && !opened) return;
     if (hoversControl(nativeEvent.pointerType)) hover('popover', on);
   };
   // The pointer may lift anywhere on the page, so the page listens for it.
