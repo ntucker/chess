@@ -104,13 +104,11 @@ export function ProfileChoice({ onHold }: Props) {
     }
   };
   const addDownloaded = (id: ProfileId, isWanted: boolean) => {
-    if (!isWanted) {
-      dispatch({ type: 'personAdded', id, level: undefined, waits: true });
-      return;
+    if (isWanted) {
+      refocus.current = true;
+      setSearch(undefined);
     }
-    refocus.current = true;
-    setSearch(undefined);
-    playAgainst({ id });
+    dispatch({ type: 'personAdded', id, level: undefined, waits: !isWanted });
   };
   const toggleMenu = () => {
     onHold?.();

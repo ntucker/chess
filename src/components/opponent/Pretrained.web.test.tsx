@@ -344,6 +344,8 @@ describe('pretrained players', () => {
     for (const next of order) {
       next();
       await settle();
+      // Ned, pressed before, never takes her place meanwhile.
+      expect([undefined, pretrainedId(ANNA)]).toContainEqual(settings().profile);
     }
     expect(settings().profile).toEqual(pretrainedId(ANNA));
     expect(settings().people).toHaveLength(2);
@@ -424,6 +426,23 @@ describe('pretrained players', () => {
     expect(host.textContent).toContain('Ned (bullet) is no longer on this device.');
     await press(/^Download again$/);
     expect(host.textContent).not.toContain('no longer on this device');
+    expect((await ctrl.fetch(getTraining, ID)).trained).toBeDefined();
+  });
+
+  it('can be downloaded again from a list that only has an older version', async () => {
+    listed = [ned(2), ANNA];
+    await download();
+    await close();
+    mockFiles.clear();
+    listed = [ned(1), ANNA];
+    await open();
+    const release = hold();
+    await press(/^Download again$/);
+    listed = [ned(2), ANNA];
+    release();
+    await settle();
+    expect(host.textContent).toContain('The download failed');
+    await press(/^Download again$/);
     expect((await ctrl.fetch(getTraining, ID)).trained).toBeDefined();
   });
 

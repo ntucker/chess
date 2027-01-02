@@ -86,7 +86,8 @@ export interface PlayerFiles {
 /**
  * Keeps `player` and their files on the device, in the place of `before`, what it knew of them as
  * the download started. Answers whether it has them: not if they were removed since, and another
- * tab may have brought a later version, which stays. Rejects with a `NoRoomError` where they can't.
+ * tab may have brought a later version, which stays. Rejects where
+ * that one has lost its files, and with a `NoRoomError` where they can't.
  */
 export const keepPlayer = (
   player: PretrainedPlayer,
@@ -96,7 +97,10 @@ export const keepPlayer = (
   changingProfiles(async () => {
     const now = knownPlayer(pretrainedId(player));
     if (before && !now) return false;
-    if (now && now.version > player.version) return true;
+    if (now && now.version > player.version) {
+      if (await savedPlayer(pretrainedId(player))) return true;
+      throw new Error(`${player.file}: its later version lost its files`);
+    }
     try {
       await keepFile(gamesFile(player), games);
       await keepFile(player.file, network);

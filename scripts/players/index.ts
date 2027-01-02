@@ -58,8 +58,14 @@ async function main() {
   }
 }
 
-/** The players on offer now. */
-const listed = () => (existsSync(INDEX) ? parsePlayers(readFileSync(INDEX, 'utf8')) : []);
+/** The players on offer now. Throws rather than lose what `parsePlayers` leaves out. */
+function listed() {
+  if (!existsSync(INDEX)) return [];
+  const text = readFileSync(INDEX, 'utf8');
+  const players = parsePlayers(text);
+  if (playersText(players) !== text) throw new Error(`${INDEX} has what the app can't read`);
+  return players;
+}
 
 const fileOf = (id: string, version: number) => `${FILE_START}${id}-${version}`;
 

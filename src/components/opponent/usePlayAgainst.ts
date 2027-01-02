@@ -1,6 +1,6 @@
 import { useController } from '@data-client/react';
 
-import { levelFor, type ProfileId } from '@/profile/profile';
+import { levelFor, type MetPlayer } from '@/profile/profile';
 import { takeInProfile } from '@/resources/profiles';
 import { useSettingsDispatch } from '@/settings/SettingsProvider';
 
@@ -13,7 +13,7 @@ import { useSettingsDispatch } from '@/settings/SettingsProvider';
 export function usePlayAgainst() {
   const ctrl = useController();
   const dispatch = useSettingsDispatch();
-  return ({ id, rating }: { readonly id: ProfileId; readonly rating?: number }) => {
+  return ({ id, rating }: MetPlayer) => {
     dispatch({ type: 'personAdded', id, level: levelFor(id.site, rating) });
     void takeInProfile(ctrl, id);
   };

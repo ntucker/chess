@@ -157,9 +157,25 @@ describe('Followed', () => {
 
   it('offers signing in, and the search by name, to a learner with no account', async () => {
     await open();
+    // A finger's keyboard would cover the players to choose from.
     expect(host.querySelector('input')).not.toBeNull();
+    expect(document.activeElement).not.toBe(host.querySelector('input'));
     await press(/Sign in to pick from them/);
     expect(followed()).toEqual(['ned1437', 'Zoe1720']);
+  });
+
+  it('has the box ready to type in where there is a mouse', async () => {
+    const { matchMedia } = window;
+    window.matchMedia = (media) => ({
+      ...matchMedia(media),
+      matches: media === '(hover: hover)',
+    });
+    try {
+      await open();
+      expect(document.activeElement).toBe(host.querySelector('input'));
+    } finally {
+      window.matchMedia = matchMedia;
+    }
   });
 
   it('says that nobody is followed, or why lichess gave no list', async () => {
