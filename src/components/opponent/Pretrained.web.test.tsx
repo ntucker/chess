@@ -125,11 +125,9 @@ beforeEach(() => {
     if (broken && pathname.endsWith('.bin')) return { ok: false, status: 404 } as Response;
     await held;
     // One without a stream, as React Native's fetch answers, and one with.
-    return (
-      pathname.endsWith('.bin')
-        ? { ok: true, arrayBuffer: async () => new ArrayBuffer(Number(version)) }
-        : { ok: true, body: ReadableStream.from([GAMES_FILE]) }
-    ) as unknown as Response;
+    return (pathname.endsWith('.bin')
+      ? { ok: true, arrayBuffer: async () => new ArrayBuffer(Number(version)) }
+      : { ok: true, body: ReadableStream.from([GAMES_FILE]) }) as unknown as Response;
   };
   host = document.createElement('div');
   document.body.append(host);
