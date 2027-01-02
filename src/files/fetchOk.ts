@@ -9,7 +9,10 @@ export class HttpError extends Error {
   }
 }
 
-/** What asks the server again, whatever an earlier answer said of how long it lasts. */
+/**
+ * Asks the server again, whatever an earlier answer said of how long it lasts. Browsers go by
+ * `cache`; Android's `fetch` ignores that and keeps answers too, but goes by the header.
+ */
 export const FRESH: RequestInit = {
   cache: 'no-cache',
   headers: { 'Cache-Control': 'no-cache' },
@@ -18,8 +21,7 @@ export const FRESH: RequestInit = {
 /**
  * Fetches `url`, rejecting with an HttpError when the server answers with an
  * error status, as well as when the request fails. Uses only the DOM, so
- * workers and web views can use it too. On Android `fetch` ignores `init.cache`
- * and keeps answers as a browser does: `FRESH` is for both.
+ * workers and web views can use it too. To ask past a cache, pass `FRESH`.
  */
 export async function fetchOk(url: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(url, init);

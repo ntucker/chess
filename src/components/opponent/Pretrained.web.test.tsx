@@ -116,8 +116,10 @@ beforeEach(() => {
   globalThis.fetch = async (address, init) => {
     const { pathname } = new URL(String(address));
     asked.push(pathname);
-    // The browser would answer with the list it has, whose files may be gone.
-    if (pathname.endsWith('index.json')) expect(init?.cache).toBe('no-cache');
+    // A browser, or Android, would answer with the list it has, whose files may be gone.
+    if (pathname.endsWith('index.json')) {
+      expect(init).toMatchObject({ cache: 'no-cache', headers: { 'Cache-Control': 'no-cache' } });
+    }
     const version = pathname.match(/^\/players\/1\/pretrained-[a-z-]+-(\d)/)?.[1];
     if (listed && pathname === '/players/1/index.json') {
       return { ok: true, text: async () => playersText(listed!) } as Response;

@@ -222,7 +222,8 @@ export function ProfileChoice({ onHold }: Props) {
           people={(typed) => (
             <>
               <PretrainedPlayers
-                // Another tab's choice, too, is one made since a press on someone here.
+                // Starts over when another tab chooses someone, so a download still on its way here
+                // joins the list without taking that choice's place.
                 key={whose}
                 typed={typed}
                 isKnown={(id) => people.some(hasAccount(id))}
