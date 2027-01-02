@@ -3,6 +3,8 @@
  * caller (docs/plans/opportunities.md, Shape). Pure, and on game counts, so
  * a caller holding raw lichess explorer counts uses it as a lesson does.
  */
+import { plural } from '@/words';
+
 import type { LessonMove, LessonPosition, SetupMove, SetupNode } from './lesson';
 
 /** A position fewer of a band's games reach is too thin to judge by them: the finder asks Maia there (`repliesAt`). */
@@ -72,13 +74,13 @@ export interface GameCount {
 
 /** A person's `count` games, in words, `noun` (`gameNoun`) saying of which format: "their 9 rapid games", "their one game". Without it they may have more, so "their 9 counted games". */
 export const theirGamesText = (count: number, noun = 'counted game') =>
-  `their ${count === 1 ? 'one' : count} ${noun}${count === 1 ? '' : 's'}`;
+  `their ${count === 1 ? `one ${noun}` : plural(count, noun)}`;
 
 /** A count of a person's games, in words (`theirGamesText`): "8 of their 9 games", "their one game", "none of their one game". */
 export const gameCountText = ({ games, of }: GameCount, noun?: string) =>
   games === 1 && of === 1
     ? theirGamesText(of, noun)
-    : `${games || 'none'} of ${theirGamesText(of, noun)}`;
+    : `${games ? games.toLocaleString('en-US') : 'none'} of ${theirGamesText(of, noun)}`;
 
 /** The count behind a share of one person's games; none for any other share. */
 export const personCount = ({ share, ofGames }: CountedShare): GameCount | undefined =>

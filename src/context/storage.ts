@@ -7,7 +7,8 @@
 // games of the learner and of each person they practise against
 // (src/resources/profiles.ts), with what Maia made of that person's positions
 // (src/resources/habits.ts) and which networks are trained on them
-// (src/resources/training.ts), and what Stockfish made of the learner's moves
+// (src/resources/training.ts), the players downloaded already trained
+// (src/resources/savedPlayers.ts), and what Stockfish made of the learner's moves
 // (src/resources/judgements.ts) are kept here. A network itself is a file
 // (src/files/savedFile.ts).
 
@@ -98,10 +99,15 @@ export function storedKeys(prefix: string): string[] {
   }
 }
 
-/** Saves `text` under `key`, for this visit only when storage is blocked, or full of what can't be made again. */
-export function writeStorage(key: string, text: string) {
-  if (save(key, text) || (makeRoom() && save(key, text))) unsaved.delete(key);
+/**
+ * Saves `text` under `key`, for this visit only when storage is blocked, or full of what can't be
+ * made again. Answers whether it is on the device.
+ */
+export function writeStorage(key: string, text: string): boolean {
+  const isSaved = save(key, text) || (makeRoom() && save(key, text));
+  if (isSaved) unsaved.delete(key);
   else unsaved.set(key, text);
+  return isSaved;
 }
 
 function save(key: string, text: string): boolean {

@@ -13,6 +13,7 @@ import {
   hasWanted,
   idOf,
   parseProfileId,
+  PRETRAINED,
   PROFILE_SPEEDS,
   type ProfileGame,
   type ProfileGames,
@@ -130,14 +131,14 @@ const merged = new WeakMap<
   { readonly input: readonly ProfileGame[]; readonly value: readonly ProfileGame[] }
 >();
 
-/** The sites a person has an account on, each once. */
+/** The sites a person has an account on, each once: none for one downloaded already trained. */
 export const sitesOf = (person: PersonId): readonly GameSite[] => [
-  ...new Set(accountsOf(person).map(({ site }) => site)),
+  ...new Set(accountsOf(person).flatMap(({ site }) => (site === PRETRAINED ? [] : site))),
 ];
 
-/** The sites a person has no account on, where they can get another. */
+/** The sites a person has no account on, where they can get another: none for one downloaded already trained. */
 export const sitesWithout = (person: PersonId): readonly GameSite[] =>
-  GAME_SITES.filter((site) => !sitesOf(person).includes(site));
+  person.site === PRETRAINED ? [] : GAME_SITES.filter((site) => !sitesOf(person).includes(site));
 
 /** `accounts`, each once: the games of one that repeats would count twice. */
 const eachOnce = (accounts: readonly ProfileId[]) =>

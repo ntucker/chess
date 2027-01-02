@@ -10,6 +10,7 @@ import { GAME_SITES } from '@/game/origin';
 import { groupBy } from '@/group';
 import { hasMouse } from '@/pointing';
 import { hasAccount, sitesOf, sitesWithout } from '@/profile/person';
+import { isPretrained } from '@/profile/pretrained';
 import {
   idOf,
   levelFor,
@@ -27,6 +28,7 @@ import { Followed } from './Followed';
 import { LoadFailures } from './PersonAccounts';
 import { AddPersonChip, CHIP_GAP, PersonChip, PersonChips, useChipHeight } from './PersonChips';
 import { PersonMenu } from './PersonMenu';
+import { PlayerUpdate, PretrainedPlayers } from './Pretrained';
 import { ProfileSearch } from './ProfileSearch';
 import { TrainingProgress } from './Training';
 import { usePlayAgainst } from './usePlayAgainst';
@@ -41,10 +43,11 @@ interface Props {
 
 /**
  * Who the opponent plays as: anyone, or a person from lichess or chess.com
- * whose games the device keeps, and a search to add one, by name or from those
- * the learner follows on lichess. A press on the one chosen opens what is known
+ * whose games the device keeps, and a search to add one: by name, from those
+ * to download already trained, or from those the learner follows on lichess. A press on the one chosen opens what is known
  * of them and what can be done with them (`PersonMenu`); under the choice is
- * only what is going on: the search, games that don't load, a training.
+ * only what is going on: the search, games that don't load, a training, a newer
+ * version of someone downloaded.
  */
 export function ProfileChoice({ onHold }: Props) {
   const { profile: chosen, people: known } = useSettings();
@@ -99,6 +102,13 @@ export function ProfileChoice({ onHold }: Props) {
     } else {
       playAgainst(player);
     }
+  };
+  const addDownloaded = (id: ProfileId, isWanted: boolean) => {
+    if (isWanted) {
+      refocus.current = true;
+      setSearch(undefined);
+    }
+    dispatch({ type: 'personAdded', id, level: undefined, waits: !isWanted });
   };
   const toggleMenu = () => {
     onHold?.();
@@ -204,19 +214,31 @@ export function ProfileChoice({ onHold }: Props) {
           key="person"
           sites={GAME_SITES}
           label="Player to practise against"
-          // The people followed are there to pick, and a phone's keyboard would cover them.
-          autoFocus={!lichess || hasMouse()}
+          // There are people to pick, and a phone's keyboard would cover them.
+          autoFocus={hasMouse()}
           pick="Practise against"
           people={(typed) => (
-            <Followed
-              account={lichess}
-              typed={typed}
-              isKnown={(name) => people.some(hasAccount({ site: 'lichess', name }))}
-              onFound={(name, rating) => add({ id: { site: 'lichess', name }, rating })}
-            />
+            <>
+              <PretrainedPlayers
+                // Starts over when another tab chooses someone, so a download still on its way here
+                // joins the list without taking that choice's place.
+                key={whose}
+                typed={typed}
+                isKnown={(id) => people.some(hasAccount(id))}
+                onAdded={addDownloaded}
+              />
+              <Followed
+                account={lichess}
+                typed={typed}
+                isKnown={(name) => people.some(hasAccount({ site: 'lichess', name }))}
+                onFound={(name, rating) => add({ id: { site: 'lichess', name }, rating })}
+              />
+            </>
           )}
           onFound={add}
         />
+      ) : person && isPretrained(person) ? (
+        <PlayerUpdate id={idOf(person)} />
       ) : person ? (
         <LoadFailures person={person} />
       ) : null}

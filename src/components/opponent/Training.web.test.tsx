@@ -13,7 +13,7 @@ import { accountsOf, type PersonId } from '@/profile/person';
 import {
   GAMES_STEP,
   newProfile,
-  type ProfileId,
+  type SiteAccount,
   profileStorageKey,
   profileText,
 } from '@/profile/profile';
@@ -111,12 +111,12 @@ jest.mock('@/maia/engine', () => ({
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const NED: ProfileId = { site: 'lichess', name: 'Ned' };
-const NED_K: ProfileId = { site: 'chess.com', name: 'ned_k' };
+const NED: SiteAccount = { site: 'lichess', name: 'Ned' };
+const NED_K: SiteAccount = { site: 'chess.com', name: 'ned_k' };
 const JOINED: PersonId = { ...NED, also: [NED_K] };
 
 /** Saves `count` games of `id`, the newest started at `newest`, with none left to load. */
-function keepGames(id: ProfileId, count: number, newest: number) {
+function keepGames(id: SiteAccount, count: number, newest: number) {
   const games = Array.from({ length: count }, (_, i) => ({
     ...game('white', 'g4', 'd5'),
     site: id.site,

@@ -7,9 +7,11 @@ import { hasAccount, parsePersonId, type PersonChoice, withoutAccount } from '@/
 import {
   idOf,
   parseProfileId,
+  parseSiteAccount,
   PROFILE_SPEEDS,
   type ProfileId,
   profileKey,
+  type SiteAccount,
 } from '@/profile/profile';
 
 /** The key the settings are saved under. */
@@ -44,7 +46,7 @@ export interface Settings {
   /** The people the learner practises against, the last added first. */
   readonly people: readonly Person[];
   /** The names the learner typed as their own, whose games show what to look out for, the last first; their accounts' come besides. */
-  readonly mine: readonly ProfileId[];
+  readonly mine: readonly SiteAccount[];
   /** Who judges positions for the evaluation bar. */
   readonly evaluationEngine: EvaluationEngine;
   /** In a lesson, the opponent replies by itself (auto play); off, the learner picks its move. */
@@ -91,12 +93,14 @@ export type SettingsAction =
   /**
    * The learner found a person to play, who plays from now on: at `level`, or
    * the learner's own opponent where nothing says how strong they are. One
-   * they have already, by any account, stays as set.
+   * they have already, by any account, stays as set. With `waits`, whoever
+   * plays now goes on: the learner has moved on since asking for this one.
    */
   | {
       readonly type: 'personAdded';
       readonly id: ProfileId;
       readonly level: Opponent | undefined;
+      readonly waits?: boolean;
     }
   | { readonly type: 'personRemoved'; readonly id: ProfileId }
   /** Only the person `id`'s games at `speed` count from now on, or all of them without. */
@@ -121,12 +125,12 @@ export function settingsReducer(settings: Settings, action: SettingsAction): Set
     case 'chosen':
       return choose(settings, action.choice);
     case 'personAdded': {
-      const { id, level = settings.opponent } = action;
+      const { id, level = settings.opponent, waits } = action;
       const known = settings.people.find(hasAccount(id));
       return {
         ...settings,
         people: known ? settings.people : [{ ...id, level }, ...settings.people],
-        profile: known ? idOf(known) : id,
+        profile: waits ? settings.profile : known ? idOf(known) : id,
       };
     }
     case 'personRemoved': {
@@ -226,7 +230,7 @@ export function settingsFrom(stored: StoredSettings): Settings {
     opponent: savedOpponent(stored.opponent) ?? DEFAULT_SETTINGS.opponent,
     profile: profile && people.some(isPerson(profile)) ? profile : undefined,
     people,
-    mine: Array.isArray(stored.mine) ? stored.mine.flatMap((id) => parseProfileId(id) ?? []) : [],
+    mine: Array.isArray(stored.mine) ? stored.mine.flatMap((id) => parseSiteAccount(id) ?? []) : [],
     evaluationEngine:
       oneOf(EVALUATION_ENGINES, stored.evaluationEngine) ?? DEFAULT_SETTINGS.evaluationEngine,
     auto: oneOf(BOOLEANS, stored.auto) ?? DEFAULT_SETTINGS.auto,

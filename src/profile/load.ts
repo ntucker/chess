@@ -25,7 +25,7 @@ import {
   PROFILE_SPEEDS,
   type ProfileGame,
   type ProfileGames,
-  type ProfileId,
+  type SiteAccount,
 } from './profile';
 
 /**
@@ -96,7 +96,7 @@ function joined(kept: readonly ProfileGame[], added: readonly ProfileGame[]): Pr
 }
 
 /** Asks `id`'s site for a page of their games. */
-export const askGames = (id: ProfileId, ask: Ask): Promise<Page> =>
+export const askGames = (id: SiteAccount, ask: Ask): Promise<Page> =>
   id.site === 'lichess' ? askLichess(id.name, ask) : askChesscom(id.name, ask);
 
 /** How many games a page of lichess's holds: it sends about 25 a second, so one takes four. */
@@ -173,7 +173,7 @@ function monthStart(month: string) {
  */
 function* readGames(
   pgns: readonly string[],
-  player: ProfileId,
+  player: SiteAccount,
 ): Steps<{ at: number; game?: ProfileGame }[]> {
   const read: { at: number; game?: ProfileGame }[] = [];
   for (const pgn of pgns) {
@@ -185,14 +185,16 @@ function* readGames(
   return read;
 }
 
-function readGame(
+/** The game `parsed`, started `at`, as `player`'s: undefined where it doesn't count (`readGames`), `speeds` being the paces that do. */
+export function readGame(
   parsed: Game<PgnNodeData>,
   at: number,
-  { site, name }: ProfileId,
+  { site, name }: SiteAccount,
+  speeds = PROFILE_SPEEDS,
 ): ProfileGame | undefined {
   const speed = paceOf(parsed);
   // Before its moves are replayed, which most of the time goes to.
-  if (!speed || !PROFILE_SPEEDS.includes(speed)) return undefined;
+  if (!speed || !speeds.includes(speed)) return undefined;
   const imported = importedGame(parsed);
   const side = imported?.standard ? sidePlayed(imported.players, name) : undefined;
   if (!imported || !side) return undefined;

@@ -9,7 +9,7 @@ import {
   newProfile,
   PROFILE_PLIES,
   type ProfileGames,
-  type ProfileId,
+  type SiteAccount,
 } from './profile';
 
 const ERIK = { site: 'lichess', name: 'erik' } as const;
@@ -50,7 +50,7 @@ function serve(answer: (url: URL) => string | number) {
 }
 
 /** Loads every page `id` is missing, as the app does, at `now`. */
-async function load(id: ProfileId, start: ProfileGames = newProfile(id), now = OPENED) {
+async function load(id: SiteAccount, start: ProfileGames = newProfile(id), now = OPENED) {
   const asks: Ask[] = [];
   let profile = start;
   for (let ask = nextAsk(profile, now); ask; ask = nextAsk(profile, now)) {

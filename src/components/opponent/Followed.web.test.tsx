@@ -68,6 +68,7 @@ beforeEach(() => {
       return answered(200, '{"access_token":"lip_new"}');
     }
     if (pathname === '/api/account') return answered(200, '{"username":"learner"}');
+    if (pathname.endsWith('/players/1/index.json')) return answered(200, '{"players":[]}');
     if (pathname !== '/api/rel/following') return answered(404, '');
     return token === 'lip_old' ? answered(403, '{"error":"Missing scope"}') : following();
   };
@@ -156,9 +157,25 @@ describe('Followed', () => {
 
   it('offers signing in, and the search by name, to a learner with no account', async () => {
     await open();
-    expect(document.activeElement).toBe(host.querySelector('input'));
+    // A finger's keyboard would cover the players to choose from.
+    expect(host.querySelector('input')).not.toBeNull();
+    expect(document.activeElement).not.toBe(host.querySelector('input'));
     await press(/Sign in to pick from them/);
     expect(followed()).toEqual(['ned1437', 'Zoe1720']);
+  });
+
+  it('has the box ready to type in where there is a mouse', async () => {
+    const { matchMedia } = window;
+    window.matchMedia = (media) => ({
+      ...matchMedia(media),
+      matches: media === '(hover: hover)',
+    });
+    try {
+      await open();
+      expect(document.activeElement).toBe(host.querySelector('input'));
+    } finally {
+      window.matchMedia = matchMedia;
+    }
   });
 
   it('says that nobody is followed, or why lichess gave no list', async () => {
@@ -195,6 +212,9 @@ describe('Followed', () => {
     await type('z');
     await pass(1000);
     expect([followed(), invalid()]).toEqual([['Zoe1720'], false]);
+    await type('z (b');
+    await pass(1000);
+    expect(invalid()).toBe(false);
     await type('z!');
     await pass(1000);
     expect(invalid()).toBe(true);

@@ -44,16 +44,14 @@ const HEIGHT = 52;
 /** The space above its two lines of text, and as much below, and that between them. */
 const SPACE = { above: 4, between: 2 };
 
-/**
- * How tall a row is at the learner's text size while neither line wraps, and
- * how far down the middle of its name is.
- */
-export function usePersonRow() {
+/** How tall a list of rows to scroll through is, at the learner's text size while no line wraps. */
+export function useListHeight() {
   const scale = useFontScale();
   const name = lineHeightOf('body') * scale;
   const text = name + SPACE.between + lineHeightOf('caption') * scale;
   const height = Math.max(HEIGHT, text + 2 * SPACE.above);
-  return { height, middleOfName: (height - text + name) / 2 };
+  // Three people and the next one's name cut through, which says there are more.
+  return 3 * height + (height - text + name) / 2;
 }
 
 const styles = StyleSheet.create({

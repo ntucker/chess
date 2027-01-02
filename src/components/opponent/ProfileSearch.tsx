@@ -8,7 +8,7 @@ import { Reason, SiteAnswer } from '@/components/sites/SiteAnswer';
 import { useSettled } from '@/components/useSettled';
 import { type GameSite, sidePlayed } from '@/game/origin';
 import { dayLabel, type ImportedGame } from '@/import/game';
-import { partOfUsername, USERNAME } from '@/import/input';
+import { partOfName, partOfUsername, USERNAME } from '@/import/input';
 import { type MetPlayer, PROFILE_SPEEDS } from '@/profile/profile';
 import { PLAYER_GAMES } from '@/resources/imported';
 import { useAppearInView } from '@/theme/Narrow';
@@ -67,7 +67,7 @@ export function ProfileSearch({
           autoFocus={autoFocus}
           value={typed}
           onChangeText={type}
-          invalid={settled && !partOfUsername(typed)}
+          invalid={settled && !(people ? partOfName : partOfUsername)(typed)}
           placeholder={placeholder}
           accessibilityLabel={label}
         />

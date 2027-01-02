@@ -29,6 +29,7 @@ yarn web        # or: yarn android
 | `yarn vendor:silk [path]` | Rebuild the vendored Silk packages from a Silk checkout (default `../silk`) |
 | `yarn brand` | Redraw the logo and every icon made from it (`scripts/make-brand.mjs`) |
 | `yarn maia` | Download Maia's models and convert them for the app (see [Maia](#maia)) |
+| `yarn pretrain [<player>...]` | Train the players the app offers to download on their public games, into `public/players/`; what it needs is in `scripts/players/AGENTS.md` |
 | `yarn patricia` | Build Patricia for WebAssembly from a pinned commit and `scripts/patricia/browser.patch` into `assets/patricia/` (needs Emscripten; see `scripts/build-patricia.mjs`) |
 | `yarn stockfish` | Copy Stockfish from the pinned `stockfish` package into `assets/stockfish/`, and full Stockfish into `public/stockfish/` (every `yarn install` runs it; see [Evaluation bar](#evaluation-bar)) |
 | `yarn import-study <name>` | Turn the lichess studies and Wikibooks pages listed in `scripts/import-study/studies.ts` into a lesson file in `assets/lessons/`, with popularity from the lichess explorer's answers in the shared answer store (it never asks lichess itself), and what AI wrote for it. It asks no AI itself: `--comments <name>` before it has Claude rewrite new guides' comments, and `--ideas <lesson file>` after it has Codex (it needs `CODEX_CLOUD_ENV`), or Claude where Codex fails, explain the book moves no guide does and name the set-ups. Every answer (the AI's, Stockfish's and the explorer's) is committed in `scripts/import-study/answers/`, so a rerun rebuilds the same file; usage in `scripts/import-study/index.ts` |
@@ -57,7 +58,9 @@ The networks ship with the app (`assets/maia/`, 1.2 MB each) and run on the devi
 
 Each network can also estimate how often each side wins, draws or loses from a position, learned from the results of games between players of its rating. Only the 1900 network keeps this part (its file is 1.7 MB); the evaluation bar can use it instead of Stockfish (see [Evaluation bar](#evaluation-bar)).
 
-The models are licensed under the GPL-3.0, which is different from the app's own license; see `assets/maia/LICENSE`.
+The players to download already trained (`public/players/`) are Maia's 1900 network, trained further on one player's games.
+
+The models, those included, are licensed under the GPL-3.0, which is different from the app's own license; see `assets/maia/LICENSE`.
 
 ## Evaluation bar
 

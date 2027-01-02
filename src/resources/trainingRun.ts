@@ -10,8 +10,9 @@ import { hasAccount, type PersonId, personKey } from '@/profile/person';
 import type { ProfileId } from '@/profile/profile';
 import { planTraining, type Trained } from '@/profile/training';
 
+import { NoRoomError } from './keeping';
 import type { PersonProfile } from './profiles';
-import { getTraining, keepTraining, NoRoomError } from './training';
+import { getTraining, keepTraining } from './training';
 
 /** Why a training failed: a newer build of the web app replaced its files, or the device can't keep it. */
 type TrainingFailure = 'outdated' | 'noRoom' | 'other';

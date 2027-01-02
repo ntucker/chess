@@ -15,7 +15,7 @@ import { textColumn } from '@/components/PageIntro';
 import { Tip } from '@/components/Tip';
 import { GAME_SITES } from '@/game/origin';
 import { hasAccount } from '@/profile/person';
-import { hasWanted, idOf, type ProfileId, profileKey } from '@/profile/profile';
+import { hasWanted, idOf, type ProfileId, profileKey, type SiteAccount } from '@/profile/profile';
 import { useCostlyMoves } from '@/profile/useCostlyMoves';
 import { forgetChesscomName, getAccounts, rememberChesscomName } from '@/resources/accounts';
 import {
@@ -88,7 +88,7 @@ export function LookOut({ name }: { readonly name?: string }) {
     void takeInProfile(ctrl, id);
   };
   /** Keeps a name they typed in one place, so taking it away there is enough: with their accounts if it is one or can be. */
-  const keep = async (id: ProfileId) => {
+  const keep = async (id: SiteAccount) => {
     // Asked of the device, since another tab may have changed the accounts this one shows.
     const kept = await (id.site === 'chess.com'
       ? ctrl.fetch(rememberChesscomName, id.name)

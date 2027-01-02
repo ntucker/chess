@@ -33,6 +33,7 @@ import type { SharedGuide } from '@/lesson/shared';
 import { bandRatings, RATING_BANDS } from '@/lichess/explorer';
 import { isMaiaRating } from '@/maia/ratings';
 import { accountsOf, choiceKey, gameNoun, isPersonChoice } from '@/profile/person';
+import { isPretrained } from '@/profile/pretrained';
 import { listed } from '@/words';
 
 import { findScore, rankBy } from './finder';
@@ -586,6 +587,9 @@ export function sourceId(source: ReplySource) {
 export function sourceShares(source: ReplySource) {
   if (source.from === 'lichess') {
     return `Counted: how often lichess players rated ${bandRatings(source.band)} play each move, from lichess's opening explorer with your account.`;
+  }
+  if (source.from === 'person' && isPretrained(source)) {
+    return `Counted: how often ${source.name} played each move, in the games that were downloaded with them.`;
   }
   if (source.from === 'person') {
     // Each account by its name, since two saves may differ in only one of theirs.

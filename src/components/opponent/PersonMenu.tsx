@@ -2,10 +2,12 @@ import { Popover, Separator } from '@reactive/silk-native';
 import { type ComponentRef, type RefObject, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { CHOSEN_RADIO, focusIn } from '@/components/focusIn';
+import { CHOSEN_RADIO, FIRST_CONTROL, focusIn } from '@/components/focusIn';
 import { TipsUnder } from '@/components/Tip';
 import type { Speed } from '@/import/game';
 import { sitesWithout } from '@/profile/person';
+import { isPretrained } from '@/profile/pretrained';
+import { idOf } from '@/profile/profile';
 import type { PersonProfile } from '@/resources/profiles';
 import { FadingScroll, useFontScale } from '@/theme/Narrow';
 import { listed } from '@/words';
@@ -13,6 +15,7 @@ import { listed } from '@/words';
 import { MenuAction } from './MenuAction';
 import { PersonAccounts } from './PersonAccounts';
 import { useOlderGames, useRemoveTip } from './personActions';
+import { PretrainedOn } from './Pretrained';
 import { SpeedChoice } from './SpeedChoice';
 import { TrainedOn, TrainingActions } from './Training';
 
@@ -48,7 +51,7 @@ export function PersonMenu({ open, onClose, anchor, ...content }: Props) {
         onOpenAutoFocus={(event) => {
           // Past the `TabEnd`, which Silk would find first.
           event.preventDefault();
-          focusIn(menu.current, CHOSEN_RADIO);
+          focusIn(menu.current, isPretrained(content.person) ? FIRST_CONTROL : CHOSEN_RADIO);
         }}
         style={[styles.menu, { width: WIDTH * fontScale }]}
       >
@@ -56,7 +59,11 @@ export function PersonMenu({ open, onClose, anchor, ...content }: Props) {
         {/* A phone on its side has no room for all of it. */}
         <FadingScroll contentStyle={styles.content}>
           <TipsUnder value={menu}>
-            <Content {...content} onClose={onClose} />
+            {isPretrained(content.person) ? (
+              <PretrainedContent {...content} onClose={onClose} />
+            ) : (
+              <Content {...content} onClose={onClose} />
+            )}
           </TipsUnder>
         </FadingScroll>
         <TabEnd onReach={onClose} />
@@ -85,7 +92,6 @@ function Content({
 }: Omit<Props, 'open' | 'anchor'>) {
   const { name, accounts } = person;
   const older = useOlderGames(person);
-  const removeTip = useRemoveTip(person);
   const missing = sitesWithout(person);
   const closing = (act: () => void) => () => {
     onClose();
@@ -127,16 +133,43 @@ function Content({
           </MenuAction>
         )}
         <Separator style={styles.rule} />
-        <MenuAction
-          icon="trash-outline"
-          label={`Remove ${name}`}
-          tip={removeTip}
-          onPress={closing(onRemove)}
-        >
-          Remove
-        </MenuAction>
+        <RemoveAction person={person} onClose={onClose} onRemove={onRemove} />
       </View>
     </>
+  );
+}
+
+/** For someone downloaded already trained, whose games and training come as they are. */
+function PretrainedContent(props: Pick<Props, 'person' | 'onClose' | 'onRemove'>) {
+  return (
+    <>
+      <View style={styles.known}>
+        <PretrainedOn id={idOf(props.person)} />
+      </View>
+      <Separator style={styles.rule} />
+      <RemoveAction {...props} />
+    </>
+  );
+}
+
+function RemoveAction({
+  person,
+  onClose,
+  onRemove,
+}: Pick<Props, 'person' | 'onClose' | 'onRemove'>) {
+  const tip = useRemoveTip(person);
+  return (
+    <MenuAction
+      icon="trash-outline"
+      label={`Remove ${person.name}`}
+      tip={tip}
+      onPress={() => {
+        onClose();
+        onRemove();
+      }}
+    >
+      Remove
+    </MenuAction>
   );
 }
 

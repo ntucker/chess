@@ -23,15 +23,26 @@ import { describeOpponent, type Opponent, opponentEngine, OPPONENTS } from '@/op
 
 import { movesText, parseMovesText } from './moveText';
 
-/** Whose games: a player's name on one site, matched in any case, as both sites match it. */
+/**
+ * Whose games: a player's name on one site, matched in any case, as both sites match it, or that of
+ * one the learner downloaded already trained (`pretrained.ts`), whose games come with them.
+ */
 export interface ProfileId {
-  readonly site: GameSite;
+  readonly site: GameSite | typeof PRETRAINED;
   readonly name: string;
+}
+
+/** In the place of a site, for a player who is downloaded already trained. */
+export const PRETRAINED = 'pretrained';
+
+/** An account on a site, which has its games. */
+export interface SiteAccount extends ProfileId {
+  readonly site: GameSite;
 }
 
 /** A player met in a game or a list of them, and how strong they are there, when it says. */
 export interface MetPlayer {
-  readonly id: ProfileId;
+  readonly id: SiteAccount;
   readonly rating: number | undefined;
 }
 
@@ -59,7 +70,7 @@ export interface ProfileGame {
   readonly at: number;
   /** Where it was played, which `rating` and `against` are of. */
   readonly site: GameSite;
-  /** Its pace, one of `PROFILE_SPEEDS`. */
+  /** Its pace, one of `PROFILE_SPEEDS`, or any for one downloaded already trained. */
   readonly speed: Speed;
   /** The side they played. */
   readonly side: Color;
@@ -125,8 +136,9 @@ export const GAMES_STEP = 500;
 /** The most of an account's games the device keeps, about 450 characters each: the web gives the app 5 million. */
 export const MOST_GAMES = 2000;
 
-/** Names an account across the app: the same for a name typed in any case. */
-export const profileKey = ({ site, name }: ProfileId) => `${site}/${name.toLowerCase()}`;
+/** Names an account across the app: the same for a name typed in any case. Without a space, which a pretrained name may have: others put several in one line. */
+export const profileKey = ({ site, name }: ProfileId) =>
+  `${site}/${name.toLowerCase().replaceAll(' ', '-')}`;
 
 /** The account that names `id`, a person or an account with more to it. */
 export const idOf = ({ site, name }: ProfileId): ProfileId => ({ site, name });
@@ -181,11 +193,14 @@ export const profileRating = (games: readonly Pick<ProfileGame, 'rating'>[]) =>
 const CHESSCOM_BELOW = 150;
 
 /** `rating` on `site` as the lichess rating of someone as strong. */
-export const lichessRating = (site: GameSite, rating: number) =>
+export const lichessRating = (site: ProfileId['site'], rating: number) =>
   site === 'chess.com' ? rating + CHESSCOM_BELOW : rating;
 
 /** The opponent whose strength is nearest `rating` on `site`, if it is known: who plays where the person's games don't say. */
-export function levelFor(site: GameSite, rating: number | undefined): Opponent | undefined {
+export function levelFor(
+  site: ProfileId['site'],
+  rating: number | undefined,
+): Opponent | undefined {
   if (!rating) return undefined;
   const strength = lichessRating(site, rating);
   const away = (opponent: Opponent) => Math.abs(describeOpponent(opponent).rating - strength);
@@ -197,7 +212,7 @@ const PEOPLES_LEVELS = OPPONENTS.filter((opponent) =>
   ['maia', 'patricia'].includes(opponentEngine(opponent).engine),
 );
 
-/** The shape `profileText` writes; a save in another version reads as one without games, and loads as many again. */
+/** The shape `profileText` writes; a save in another version reads as one without games, and loads as many again. The players to download have games in this shape too, which `pretrained.ts` must go on reading when it changes. */
 const VERSION = 4;
 
 /** `profile` as the text the device keeps, each game's lists in one string, its moves the shortest (`movesText`), which takes much less room, and the site once. */
@@ -205,19 +220,21 @@ export const profileText = (profile: ProfileGames) =>
   JSON.stringify({
     version: VERSION,
     ...profile,
-    games: profile.games.map((game) => ({
-      ...game,
-      site: undefined,
-      moves: movesText(game.moves),
-      later: movesText(game.later),
-      movedIn: game.movedIn.join(' '),
-    })),
+    games: profile.games.map((game) => ({ ...gameToSave(game), site: undefined })),
   });
+
+/** `game` as it is saved (`parseGame`). */
+export const gameToSave = (game: ProfileGame) => ({
+  ...game,
+  moves: movesText(game.moves),
+  later: movesText(game.later),
+  movedIn: game.movedIn.join(' '),
+});
 
 /** The account saved as `text` (`profileText`), without any game that is damaged. */
 export function parseProfile(text: string): ProfileGames | undefined {
   const { version, games, loaded, complete, wanted, checked, ...saved } = parseStoredObject(text);
-  const id = parseProfileId(saved);
+  const id = parseSiteAccount(saved);
   if (!id || !Array.isArray(games)) return undefined;
   const asked = parseWanted(wanted);
   if (version !== VERSION) return withoutGames({ ...id, wanted: asked, games });
@@ -239,12 +256,25 @@ const parseWanted = (saved: unknown) =>
 
 /** An account as saved, in a setting or with its games. */
 export function parseProfileId(saved: unknown): ProfileId | undefined {
+  if (isObject(saved) && saved.site === PRETRAINED && typeof saved.name === 'string') {
+    return { site: PRETRAINED, name: saved.name };
+  }
+  return parseSiteAccount(saved);
+}
+
+/** `parseProfileId` of an account on a site. */
+export function parseSiteAccount(saved: unknown): SiteAccount | undefined {
   if (!isObject(saved) || typeof saved.name !== 'string') return undefined;
   const site = oneOf(GAME_SITES, saved.site);
   return site && { site, name: saved.name };
 }
 
-function parseGame(site: GameSite, saved: unknown): ProfileGame | undefined {
+/** The game of `site` saved as `gameToSave` makes it, at one of `speeds`; undefined where it is damaged. */
+export function parseGame(
+  site: GameSite,
+  saved: unknown,
+  speeds = PROFILE_SPEEDS,
+): ProfileGame | undefined {
   if (
     !isObject(saved) ||
     typeof saved.at !== 'number' ||
@@ -255,7 +285,7 @@ function parseGame(site: GameSite, saved: unknown): ProfileGame | undefined {
     return undefined;
   }
   const side = oneOf(COLORS, saved.side);
-  const speed = oneOf(PROFILE_SPEEDS, saved.speed);
+  const speed = oneOf(speeds, saved.speed);
   if (!side || !speed) return undefined;
   const moves = parseMovesText(saved.moves);
   const later = parseMovesText(saved.later);

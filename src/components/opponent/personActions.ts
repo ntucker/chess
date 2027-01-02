@@ -2,6 +2,7 @@ import { useController, useDLE } from '@data-client/react';
 
 import { accountNames, ownNames } from '@/accounts/accounts';
 import { accountsOf, hasAccount, type PersonId } from '@/profile/person';
+import { isPretrained } from '@/profile/pretrained';
 import { GAMES_STEP, hasWanted, idOf, MOST_GAMES, type ProfileGames } from '@/profile/profile';
 import { getAccounts } from '@/resources/accounts';
 import { type PersonProfile, wantMoreGames } from '@/resources/profiles';
@@ -45,6 +46,7 @@ export function useRemoveTip(person: PersonId) {
   const { people, mine } = useSettings();
   const accounts = useDLE(getAccounts).data ?? {};
   const { name } = person;
+  if (isPretrained(person)) return `Remove ${name} from this device. You can download them again.`;
   const theirs = accountsOf(person);
   const own = ownNames(mine, accounts);
   const both = theirs.filter((id) => own.some(isPerson(id)) && people.some(hasAccount(id)));

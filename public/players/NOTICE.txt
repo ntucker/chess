@@ -1,0 +1,6 @@
+The networks here (*.bin) are changed versions of Maia 1900, by the CSSLab at the University of
+Toronto (https://github.com/CSSLab/maia-chess), trained further on each player's public games by
+scripts/players/ in https://github.com/ntucker/chess. Like Maia, they are licensed under the
+GPL-3.0: https://www.gnu.org/licenses/gpl-3.0.txt
+
+The players named have nothing to do with them and do not endorse them.
