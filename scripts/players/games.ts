@@ -28,7 +28,9 @@ const AGENT = 'opening-night-player-training';
  * starts anew each time it asks: in a pipe, what came before a break would stay before the rest.
  */
 function curl(url: string, headers: readonly string[] = []) {
-  const file = `${CACHE}/part`;
+  const file = `${CACHE}/answer`;
+  // A run that broke off may have left one, and curl writes none for an empty answer.
+  rmSync(file, { force: true });
   execFileSync(
     'curl',
     [
@@ -39,7 +41,6 @@ function curl(url: string, headers: readonly string[] = []) {
     ],
     { stdio: ['ignore', 'inherit', 'inherit'] },
   );
-  // curl writes no file for an empty answer.
   const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
   rmSync(file, { force: true });
   return text;

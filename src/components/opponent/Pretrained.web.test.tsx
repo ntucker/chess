@@ -301,6 +301,22 @@ describe('pretrained players', () => {
     expect(settings().profile).toBeUndefined();
   });
 
+  it('join the others without playing once the learner types on', async () => {
+    const release = hold();
+    await download();
+    const box = host.querySelector('input')!;
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    await act(async () => {
+      setValue.call(box, 'Anna');
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    release();
+    await settle();
+    expect(settings()).toMatchObject({ people: [ID] });
+    expect(settings().profile).toBeUndefined();
+    expect(named(/^Download Anna/)).toBeDefined();
+  });
+
   it('play as the last one pressed, whichever comes first', async () => {
     const releaseNed = hold();
     await download();

@@ -80,7 +80,7 @@ export const theirGamesText = (count: number, noun = 'counted game') =>
 export const gameCountText = ({ games, of }: GameCount, noun?: string) =>
   games === 1 && of === 1
     ? theirGamesText(of, noun)
-    : `${games || 'none'} of ${theirGamesText(of, noun)}`;
+    : `${games ? games.toLocaleString('en-US') : 'none'} of ${theirGamesText(of, noun)}`;
 
 /** The count behind a share of one person's games; none for any other share. */
 export const personCount = ({ share, ofGames }: CountedShare): GameCount | undefined =>

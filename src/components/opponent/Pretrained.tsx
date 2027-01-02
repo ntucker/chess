@@ -27,8 +27,8 @@ import { PersonRow, useListHeight } from './PersonRow';
 /**
  * The players to download already trained, to pick one without typing a name:
  * those with `typed` in theirs who aren't picked elsewhere already. A press
- * downloads one, and then `onAdded` has them, `isWanted` if the list still
- * shows and no other was pressed since.
+ * downloads one, and then `onAdded` has them, `isWanted` if the learner
+ * has neither closed the list, typed nor pressed another since.
  */
 export function PretrainedPlayers({
   typed,
@@ -42,8 +42,14 @@ export function PretrainedPlayers({
   const ctrl = useController();
   const listHeight = useListHeight();
   const { data: players, error } = useDLE(getPlayers);
+  // Whom the learner pressed last, until they type on or the list closes.
   const wanted = useRef<string>(undefined);
-  useEffect(() => () => void (wanted.current = undefined), []);
+  useEffect(
+    () => () => {
+      wanted.current = undefined;
+    },
+    [typed],
+  );
   if (error) {
     const askAgain = () => void ctrl.fetch(getPlayers).catch(() => {});
     return (

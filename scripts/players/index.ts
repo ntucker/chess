@@ -1,5 +1,5 @@
 // Makes the players the app offers already trained (src/profile/pretrained.ts), in public/players/:
-// `yarn pretrain` all of players.ts, or `yarn pretrain eric-rosen hikaru-blitz` those. AGENTS.md
+// `yarn pretrain` all of players.ts who have enough new games, or `yarn pretrain eric-rosen hikaru-blitz` those. AGENTS.md
 // here says what it needs and how long it takes.
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -28,6 +28,8 @@ const PYTHON = process.env.PYTHON ?? 'python3';
 const RATING = 1900;
 /** How many of their newest games come along, whose moves they play where those have been: some 300 bytes each. */
 const GAMES_KEPT = 5000;
+/** How many times the games of the version before make another worth its training and its download, unless asked for by name. */
+const WORTH_IT = 1.05;
 
 main().catch((error: unknown) => {
   console.error(error);
@@ -40,14 +42,37 @@ async function main() {
   if (unknown.length) throw new Error(`Not in players.ts: ${unknown.join(', ')}`);
   mkdirSync(WORK, { recursive: true });
   mkdirSync(OUT, { recursive: true });
+  for (const { id, name } of PLAYERS) {
+    const changed = listed().find((one) => (one.name === name) !== isVersionOf(id)(one));
+    if (changed)
+      throw new Error(`${changed.name} is known by that name and id, so neither changes`);
+  }
   const making = PLAYERS.filter(({ id }) => !asked.length || asked.includes(id));
   // Two players may share accounts.
   new Set(making.flatMap(({ accounts }) => accounts)).forEach(fetchGames);
-  for (const player of making) await make(player);
+  for (const player of making) {
+    const games = gamesOf(player);
+    const learned = listed().find(isVersionOf(player.id))?.games ?? 0;
+    if (!asked.length && games.length < WORTH_IT * learned) {
+      console.log(`${player.name}: ${games.length} games, after ${learned}: not enough new ones`);
+      continue;
+    }
+    await make(player, games);
+  }
 }
 
-async function make(player: PlayerToTrain) {
-  const games = gamesOf(player);
+/** The players on offer now. */
+const listed = () => (existsSync(INDEX) ? parsePlayers(readFileSync(INDEX, 'utf8')) : []);
+
+const fileOf = (id: string, version: number) => `${FILE_START}${id}-${version}`;
+
+/** Whether a player on offer is a version of the one `id` names. */
+const isVersionOf =
+  (id: string) =>
+  ({ file, version }: PretrainedPlayer) =>
+    file === fileOf(id, version);
+
+async function make(player: PlayerToTrain, games: ProfileGame[]) {
   const positions = `${WORK}/${player.id}.positions`;
   await writePositions(games, positions);
   const network = `${WORK}/${player.id}.bin`;
@@ -82,15 +107,13 @@ async function writePositions(games: readonly ProfileGame[], out: string) {
 }
 
 /** Puts `player` among those to download, in the place of their version before. */
-function publish({ id, name, accounts }: PlayerToTrain, games: ProfileGame[], network: Uint8Array) {
+function publish(player: PlayerToTrain, games: ProfileGame[], network: Uint8Array) {
+  const { id, name, accounts } = player;
   // Read now: training takes an hour, and another run may have added someone.
-  const players = existsSync(INDEX) ? parsePlayers(readFileSync(INDEX, 'utf8')) : [];
-  const before = players.find((one) => one.file === `${FILE_START}${id}-${one.version}`);
-  if (before && before.name !== name) {
-    throw new Error(`${before.name} can't become ${name}: devices know them by that name`);
-  }
+  const players = listed();
+  const before = players.find(isVersionOf(id));
   const version = (before?.version ?? 0) + 1;
-  const file = `${FILE_START}${id}-${version}`;
+  const file = fileOf(id, version);
   const openings = Buffer.from(playerGamesText(games.slice(0, GAMES_KEPT)));
   const bytes = network.length + openings.length;
   writeFileSync(`${OUT}/${file}.bin`, network);
