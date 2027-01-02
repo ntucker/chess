@@ -31,11 +31,6 @@ const GAMES_KEPT = 5000;
 /** How many times the games of the version before make another worth its training and its download, unless asked for by name. */
 const WORTH_IT = 1.05;
 
-main().catch((error: unknown) => {
-  console.error(error);
-  process.exit(1);
-});
-
 async function main() {
   const asked = process.argv.slice(2);
   const unknown = asked.filter((id) => !PLAYERS.some((player) => player.id === id));
@@ -138,3 +133,8 @@ function publish(player: PlayerToTrain, games: ProfileGame[], network: Uint8Arra
   }
   console.log(`${name}: version ${version}, ${(bytes / 1e6).toFixed(1)} MB`);
 }
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exit(1);
+});
