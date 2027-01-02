@@ -103,7 +103,11 @@ export function ProfileChoice({ onHold }: Props) {
       playAgainst(player);
     }
   };
-  const addDownloaded = (id: ProfileId) => {
+  const addDownloaded = (id: ProfileId, isWanted: boolean) => {
+    if (!isWanted) {
+      dispatch({ type: 'personAdded', id, level: undefined, waits: true });
+      return;
+    }
     refocus.current = true;
     setSearch(undefined);
     playAgainst({ id });

@@ -1,5 +1,6 @@
 import { useController, useDLE } from '@data-client/react';
 import { Button, Stack, Text } from '@reactive/silk-native';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ExternalLink } from '@/components/ExternalLink';
@@ -21,12 +22,13 @@ import {
 import { getSavedPlayer } from '@/resources/savedPlayers';
 import { plural } from '@/words';
 
-import { PersonRow, usePersonRow } from './PersonRow';
+import { PersonRow, useListHeight } from './PersonRow';
 
 /**
  * The players to download already trained, to pick one without typing a name:
  * those with `typed` in theirs who aren't picked elsewhere already. A press
- * downloads one, and then `onAdded` has them.
+ * downloads one, and then `onAdded` has them, `isWanted` if the list still
+ * shows and no other was pressed since.
  */
 export function PretrainedPlayers({
   typed,
@@ -35,11 +37,13 @@ export function PretrainedPlayers({
 }: {
   readonly typed: string;
   readonly isKnown: (id: ProfileId) => boolean;
-  readonly onAdded: (id: ProfileId) => void;
+  readonly onAdded: (id: ProfileId, isWanted: boolean) => void;
 }) {
   const ctrl = useController();
-  const { listHeight } = usePersonRow();
+  const listHeight = useListHeight();
   const { data: players, error } = useDLE(getPlayers);
+  const wanted = useRef<string>(undefined);
+  useEffect(() => () => void (wanted.current = undefined), []);
   if (error) {
     const askAgain = () => void ctrl.fetch(getPlayers).catch(() => {});
     return (
@@ -60,7 +64,16 @@ export function PretrainedPlayers({
       </Text>
       <InnerScroll accessibilityLabel="Players to download, already trained" maxHeight={listHeight}>
         {matching.map((player) => (
-          <PlayerRow key={player.name} player={player} onAdded={onAdded} />
+          <PlayerRow
+            key={player.name}
+            player={player}
+            onPress={async () => {
+              wanted.current = player.name;
+              if (await downloadPlayer(ctrl, player)) {
+                onAdded(pretrainedId(player), wanted.current === player.name);
+              }
+            }}
+          />
         ))}
       </InnerScroll>
       <Text role="caption" tone="secondary" style={styles.caption}>
@@ -72,12 +85,11 @@ export function PretrainedPlayers({
 
 function PlayerRow({
   player,
-  onAdded,
+  onPress,
 }: {
   readonly player: PretrainedPlayer;
-  readonly onAdded: (id: ProfileId) => void;
+  readonly onPress: () => void;
 }) {
-  const ctrl = useController();
   const download = usePlayerDownload(player);
   const { name, games, bytes } = player;
   const about =
@@ -89,9 +101,7 @@ function PlayerRow({
       about={about}
       accessibilityLabel={`Download ${name} to practise against: ${about}`}
       disabled={download?.percent !== undefined}
-      onPress={async () => {
-        if (await downloadPlayer(ctrl, player)) onAdded(pretrainedId(player));
-      }}
+      onPress={onPress}
     />
   );
 }

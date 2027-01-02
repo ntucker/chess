@@ -196,6 +196,9 @@ describe('Followed', () => {
     await type('z');
     await pass(1000);
     expect([followed(), invalid()]).toEqual([['Zoe1720'], false]);
+    await type('z (b');
+    await pass(1000);
+    expect(invalid()).toBe(false);
     await type('z!');
     await pass(1000);
     expect(invalid()).toBe(true);

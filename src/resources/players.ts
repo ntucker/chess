@@ -13,14 +13,16 @@ import type { ProfileId } from '@/profile/profile';
 
 import { NoRoomError } from './keeping';
 import { takeInProfile } from './profiles';
-import { getSavedPlayer, keepPlayer, type PlayerFiles } from './savedPlayers';
+import { getSavedPlayer, keepPlayer, knownPlayer, type PlayerFiles } from './savedPlayers';
 
 /** Where the site has the players to download: public/players/, which no app or page comes with. */
 const folder = () => `${appSite()}/players/${PLAYERS_FORMAT}/`;
 
 /** The players the app offers already trained, each in its newest version (src/profile/pretrained.ts). */
 export const getPlayers = new Endpoint(
-  async () => parsePlayers(await (await fetchOk(`${folder()}index.json`)).text()),
+  // Not an older list from the browser's cache: the files it names are gone once there are newer ones.
+  async () =>
+    parsePlayers(await (await fetchOk(`${folder()}index.json`, { cache: 'no-cache' })).text()),
   // A new version comes out every few months: each visit looks once, and again after a while.
   // The list there stays when asking again fails.
   { name: 'getPlayers', dataExpiryLength: 60 * 60 * 1000, errorPolicy: () => 'soft' as const },
@@ -63,7 +65,8 @@ const running = new Set<string>();
 
 /**
  * Downloads `player` and keeps them on the device, in the place of any earlier version, whatever
- * screen shows meanwhile (`PlayerDownload`). Answers whether it did.
+ * screen shows meanwhile (`PlayerDownload`). Answers whether it did: not where it failed, or they
+ * were removed meanwhile.
  */
 export async function downloadPlayer(ctrl: Controller, player: PretrainedPlayer): Promise<boolean> {
   const { name } = player;
@@ -71,12 +74,15 @@ export async function downloadPlayer(ctrl: Controller, player: PretrainedPlayer)
   running.add(name);
   const report = (now: Partial<Pick<PlayerDownload, 'percent' | 'failure'>>) =>
     ctrl.set(PlayerDownload, { name }, { name, percent: undefined, failure: undefined, ...now });
+  const id = pretrainedId(player);
+  const before = knownPlayer(id);
   report({ percent: 0 });
   try {
-    await keepPlayer(player, await filesOf(player, (percent) => report({ percent })));
-    await takeInProfile(ctrl, pretrainedId(player));
+    const files = await filesOf(player, (percent) => report({ percent }));
+    const isKept = await keepPlayer(player, files, before);
+    if (isKept) await takeInProfile(ctrl, id);
     report({});
-    return true;
+    return isKept;
   } catch (error) {
     console.error(error);
     report({ failure: error instanceof NoRoomError ? 'noRoom' : 'other' });

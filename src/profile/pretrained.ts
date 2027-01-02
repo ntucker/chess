@@ -66,10 +66,11 @@ export const pretrainedId = ({ name }: Pick<PretrainedPlayer, 'name'>): ProfileI
 
 export const isPretrained = ({ site }: Pick<ProfileId, 'site'>) => site === PRETRAINED;
 
-/** The players in index.json, leaving out any this version of the app can't read. */
+/** The players in index.json, leaving out any this version of the app can't read. Throws where `text` is no such list. */
 export function parsePlayers(text: string): PretrainedPlayer[] {
   const { players } = parseStoredObject(text);
-  return Array.isArray(players) ? players.flatMap((player) => parsePlayer(player) ?? []) : [];
+  if (!Array.isArray(players)) throw new Error('Not a list of players');
+  return players.flatMap((player) => parsePlayer(player) ?? []);
 }
 
 export const playersText = (players: readonly PretrainedPlayer[]) =>
@@ -85,7 +86,7 @@ export function parsePlayer(saved: unknown): PretrainedPlayer | undefined {
   return { name, version, date, file, bytes, games, rating, accounts };
 }
 
-/** What a player's network is to the app: trained on all it will ever learn from. */
+/** What a player's network is to the app. It learns no more on the device, so nothing reads which games it learned from. */
 export const pretrainedTraining = (player: PretrainedPlayer): Trained => ({
   network: player.file,
   version: TRAINING_VERSION,

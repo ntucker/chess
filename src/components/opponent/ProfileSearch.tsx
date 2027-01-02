@@ -67,7 +67,7 @@ export function ProfileSearch({
           autoFocus={autoFocus}
           value={typed}
           onChangeText={type}
-          invalid={settled && !partOfUsername(typed)}
+          invalid={settled && !(people ? partOfName : partOfUsername)(typed)}
           placeholder={placeholder}
           accessibilityLabel={label}
         />
@@ -79,6 +79,9 @@ export function ProfileSearch({
     </Stack>
   );
 }
+
+/** Whether someone listed may have `typed` in their name, "Ned (bullet)" say, or some username may. */
+const partOfName = (typed: string) => /^[\p{L}\d ()_-]*$/u.test(typed);
 
 /** Each site's answer for `name`. */
 function Answers({

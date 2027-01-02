@@ -41,7 +41,8 @@ describe('a player to download', () => {
     });
     expect(parsePlayers(text)).toEqual([PLAYER]);
     expect(parsePlayer(undefined)).toBeUndefined();
-    expect(parsePlayers('<!doctype html>')).toEqual([]);
+    expect(parsePlayers(playersText([]))).toEqual([]);
+    expect(() => parsePlayers('<!doctype html>')).toThrow();
   });
 
   it('comes with its games, whatever their pace and site', () => {
@@ -88,9 +89,9 @@ describe('public/players', () => {
   });
 
   it('has games this app reads, and names it tells apart', () => {
-    for (const { file } of players) {
+    for (const { file, games } of players) {
       const text = readFileSync(`${FOLDER}/${file}-games.json`, 'utf8');
-      expect(atOnce(parsePlayerGames(text)).length).toBeGreaterThan(1000);
+      expect(atOnce(parsePlayerGames(text)).length).toBe(Math.min(games, 5000));
     }
     const ids = new Set(players.map((player) => profileKey(pretrainedId(player))));
     expect(ids.size).toBe(players.length);

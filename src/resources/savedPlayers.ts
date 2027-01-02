@@ -39,9 +39,12 @@ const filesOf = (player: PretrainedPlayer) => [player.file, gamesFile(player)];
 
 const playerUnder = (key: string) => parsePlayer(parseStoredObject(readStorage(key) ?? ''));
 
+/** What the device knows of the pretrained player `id`, whether or not it still has their files. */
+export const knownPlayer = (id: ProfileId) => playerUnder(keyOf(id));
+
 /** `id` as downloaded, if it is a pretrained player whose files the device still has. */
 export async function savedPlayer(id: ProfileId): Promise<PretrainedPlayer | undefined> {
-  const player = isPretrained(id) ? playerUnder(keyOf(id)) : undefined;
+  const player = isPretrained(id) ? knownPlayer(id) : undefined;
   const files = player && (await savedFiles());
   return files && filesOf(player).every((file) => files.includes(file)) ? player : undefined;
 }
@@ -80,13 +83,25 @@ export interface PlayerFiles {
   readonly games: ArrayBuffer;
 }
 
-/** Keeps `player` and their files on the device, in the place of any earlier version. Rejects with a `NoRoomError` where they can't stay. */
-export const keepPlayer = (player: PretrainedPlayer, { games, network }: PlayerFiles) =>
+/**
+ * Keeps `player` and their files on the device, in the place of `before`, what it knew of them as
+ * the download started. Answers whether it has them: not if they were removed since, and another
+ * tab may have brought a later version, which stays. Rejects with a `NoRoomError` where they can't.
+ */
+export const keepPlayer = (
+  player: PretrainedPlayer,
+  { games, network }: PlayerFiles,
+  before: PretrainedPlayer | undefined,
+) =>
   changingProfiles(async () => {
+    const now = knownPlayer(pretrainedId(player));
+    if (before && !now) return false;
+    if (now && now.version > player.version) return true;
     try {
       await keepFile(gamesFile(player), games);
       await keepFile(player.file, network);
       keepKnown(keyOf(pretrainedId(player)), JSON.stringify(player));
+      return true;
     } finally {
       await clearUnknown();
     }

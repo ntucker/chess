@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 
@@ -22,18 +23,27 @@ const CACHE = '.cache/players/games';
 
 const AGENT = 'opening-night-player-training';
 
-/** curl, as it writes a body of hundreds of megabytes down as it comes, and asks again where a site says to wait. */
-const curl = (url: string, headers: readonly string[] = []) =>
+/**
+ * What `url` has, by curl, which asks again where a site says to wait. Through a file, which curl
+ * starts anew each time it asks: in a pipe, what came before a break would stay before the rest.
+ */
+function curl(url: string, headers: readonly string[] = []) {
+  const file = `${CACHE}/part`;
   execFileSync(
     'curl',
     [
       ...['-sS', '--fail', '--compressed', '-A', AGENT],
       ...['--retry', '8', '--retry-delay', '65', '--retry-all-errors'],
       ...headers.flatMap((header) => ['-H', header]),
-      url,
+      ...['--output', file, url],
     ],
-    { encoding: 'utf8', maxBuffer: 2 ** 30 - 1, stdio: ['ignore', 'pipe', 'inherit'] },
+    { stdio: ['ignore', 'inherit', 'inherit'] },
   );
+  // curl writes no file for an empty answer.
+  const text = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  rmSync(file, { force: true });
+  return text;
+}
 
 /** Asks `account`'s site for the games played since the last run. */
 export function fetchGames({ site, name }: SiteAccount) {

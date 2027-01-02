@@ -59,7 +59,7 @@ export const NOTICE_GROUPS: readonly NoticeGroup[] = [
       {
         id: 'maia',
         name: 'Maia',
-        role: 'Plays like people of each rating',
+        role: 'Plays like people of each rating, and, trained further, like the players to download',
         by: 'The CSSLab at the University of Toronto',
         url: 'https://github.com/CSSLab/maia-chess',
         license: 'GPL-3.0',

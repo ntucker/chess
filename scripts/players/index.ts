@@ -85,7 +85,10 @@ async function writePositions(games: readonly ProfileGame[], out: string) {
 function publish({ id, name, accounts }: PlayerToTrain, games: ProfileGame[], network: Uint8Array) {
   // Read now: training takes an hour, and another run may have added someone.
   const players = existsSync(INDEX) ? parsePlayers(readFileSync(INDEX, 'utf8')) : [];
-  const before = players.find((one) => one.name === name);
+  const before = players.find((one) => one.file === `${FILE_START}${id}-${one.version}`);
+  if (before && before.name !== name) {
+    throw new Error(`${before.name} can't become ${name}: devices know them by that name`);
+  }
   const version = (before?.version ?? 0) + 1;
   const file = `${FILE_START}${id}-${version}`;
   const openings = Buffer.from(playerGamesText(games.slice(0, GAMES_KEPT)));

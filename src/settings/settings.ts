@@ -93,12 +93,14 @@ export type SettingsAction =
   /**
    * The learner found a person to play, who plays from now on: at `level`, or
    * the learner's own opponent where nothing says how strong they are. One
-   * they have already, by any account, stays as set.
+   * they have already, by any account, stays as set. With `waits`, whoever
+   * plays now goes on: the learner has moved on since asking for this one.
    */
   | {
       readonly type: 'personAdded';
       readonly id: ProfileId;
       readonly level: Opponent | undefined;
+      readonly waits?: boolean;
     }
   | { readonly type: 'personRemoved'; readonly id: ProfileId }
   /** Only the person `id`'s games at `speed` count from now on, or all of them without. */
@@ -123,12 +125,12 @@ export function settingsReducer(settings: Settings, action: SettingsAction): Set
     case 'chosen':
       return choose(settings, action.choice);
     case 'personAdded': {
-      const { id, level = settings.opponent } = action;
+      const { id, level = settings.opponent, waits } = action;
       const known = settings.people.find(hasAccount(id));
       return {
         ...settings,
         people: known ? settings.people : [{ ...id, level }, ...settings.people],
-        profile: known ? idOf(known) : id,
+        profile: waits ? settings.profile : known ? idOf(known) : id,
       };
     }
     case 'personRemoved': {

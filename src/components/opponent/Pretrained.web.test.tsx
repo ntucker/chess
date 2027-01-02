@@ -24,6 +24,7 @@ import {
 import { game } from '@/profile/profile.fixture';
 import { personGuesses } from '@/resources/guesses';
 import { getPerson, PlayersSync, ProfilesSync } from '@/resources/profiles';
+import { keepPlayer } from '@/resources/savedPlayers';
 import { getTraining } from '@/resources/training';
 import { SettingsProvider } from '@/settings/SettingsProvider';
 import { themes } from '@/theme/theme';
@@ -112,10 +113,12 @@ beforeEach(() => {
   held = undefined;
   broken = false;
   asked = [];
-  globalThis.fetch = async (address) => {
+  globalThis.fetch = async (address, init) => {
     const { pathname } = new URL(String(address));
     asked.push(pathname);
-    const version = pathname.match(/^\/players\/1\/pretrained-ned-bullet-(\d)/)?.[1];
+    // The browser would answer with the list it has, whose files may be gone.
+    if (pathname.endsWith('index.json')) expect(init?.cache).toBe('no-cache');
+    const version = pathname.match(/^\/players\/1\/pretrained-[a-z-]+-(\d)/)?.[1];
     if (listed && pathname === '/players/1/index.json') {
       return { ok: true, text: async () => playersText(listed!) } as Response;
     }
@@ -188,6 +191,13 @@ async function download() {
   await open();
   await press(/^Add a player/);
   await press(/^Download Ned \(bullet\)/);
+}
+
+/** Holds the files asked for from now on, until the answer is called. */
+function hold() {
+  let release = () => {};
+  held = new Promise((done) => (release = done));
+  return release;
 }
 
 describe('pretrained players', () => {
@@ -268,8 +278,7 @@ describe('pretrained players', () => {
   });
 
   it('say how the download goes, and why it failed', async () => {
-    let release = () => {};
-    held = new Promise((done) => (release = done));
+    const release = hold();
     await download();
     expect(named(/^Download Ned/)!.textContent).toContain('Downloading · 0%');
     mockFull = true;
@@ -282,9 +291,79 @@ describe('pretrained players', () => {
     expect(settings().profile).toEqual(ID);
   });
 
+  it('join the others without playing once the learner has moved on', async () => {
+    const release = hold();
+    await download();
+    await press(/^Stop adding/);
+    release();
+    await settle();
+    expect(settings()).toMatchObject({ people: [ID] });
+    expect(settings().profile).toBeUndefined();
+  });
+
+  it('play as the last one pressed, whichever comes first', async () => {
+    const releaseNed = hold();
+    await download();
+    const releaseAnna = hold();
+    await press(/^Download Anna/);
+    releaseNed();
+    await settle();
+    expect(settings().profile).toBeUndefined();
+    expect(named(/^Download Anna/)!.textContent).toContain('Downloading');
+    releaseAnna();
+    await settle();
+    expect(settings().profile).toEqual(pretrainedId(ANNA));
+    expect(settings().people).toHaveLength(2);
+  });
+
+  it('stay removed when a newer version comes after', async () => {
+    await download();
+    await close();
+    listed = [ned(2), ANNA];
+    await open();
+    const release = hold();
+    await press(/^Update$/);
+    await press(/^Ned \(bullet\)$/);
+    await press(/^Remove Ned/);
+    release();
+    await settle();
+    expect([...mockFiles.keys()]).toEqual([]);
+    expect(Object.keys(localStorage).filter((key) => key.startsWith('player/'))).toEqual([]);
+    expect(settings().people).toEqual([]);
+  });
+
+  it('keep a later version that another tab brought meanwhile', async () => {
+    await download();
+    await close();
+    listed = [ned(2), ANNA];
+    await open();
+    const release = hold();
+    await press(/^Update$/);
+    await keepPlayer(
+      ned(3),
+      { network: new ArrayBuffer(3), games: GAMES_FILE.slice().buffer },
+      ned(1),
+    );
+    release();
+    await settle();
+    expect([...mockFiles.keys()].sort()).toEqual([
+      'pretrained-ned-bullet-3',
+      'pretrained-ned-bullet-3-games',
+    ]);
+  });
+
+  it('come in the new version when pressed again after the old one went', async () => {
+    await open();
+    await press(/^Add a player/);
+    listed = [ned(2), ANNA];
+    await press(/^Download Ned/);
+    expect(named(/^Download Ned/)!.textContent).toContain('The download failed');
+    await press(/^Download Ned/);
+    expect((await ctrl.fetch(getTraining, ID)).trained).toMatchObject({ games: 2000 });
+  });
+
   it('say so when one file fails while the other is on its way', async () => {
-    let release = () => {};
-    held = new Promise((done) => (release = done));
+    const release = hold();
     broken = true;
     await download();
     release();
