@@ -152,8 +152,13 @@ beforeEach(() => {
   host = document.createElement('div');
   document.body.append(host);
 });
-afterEach(async () => {
+/** Closes the page a test has open. */
+async function close() {
   await act(async () => root?.unmount());
+  root = undefined;
+}
+afterEach(async () => {
+  await close();
   host.remove();
   globalThis.fetch = realFetch;
   jest.useRealTimers();
@@ -169,6 +174,7 @@ async function open(
   accounts: Parameters<typeof accountsText>[0] = { lichess: NED },
   complete = true,
 ) {
+  await close();
   localStorage.setItem(storageKey('accounts'), accountsText(accounts));
   localStorage.setItem('games/lichess/ned', profileText({ ...profileOf(...games), complete }));
   const kept = Object.entries(judged).flatMap(([move, judgement]) =>
@@ -262,7 +268,6 @@ it('finds the lesson only some of their orders of moves lead to, whichever came 
     expect(host.textContent).toContain('5...Ng8');
     expect(host.textContent).toContain('Play Bc5 instead');
     expect(host.textContent).not.toContain('5...Bc5');
-    await act(async () => root!.unmount());
   }
 });
 
@@ -283,7 +288,6 @@ it('puts the moves that cost them last, where Stockfish adds to them below every
 it('looks for a name typed on Import, unless it is one of theirs', async () => {
   await open(JUDGED, GAMES, FIXTURE_INDEX, 'ned');
   expect(host.textContent).toContain('2...f6');
-  await act(async () => root!.unmount());
   await open(JUDGED, GAMES, FIXTURE_INDEX, 'Olga');
   expect(host.querySelector('input')!.value).toBe('Olga');
   expect(host.textContent).not.toContain('2...f6');

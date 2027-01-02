@@ -15,6 +15,7 @@ A folder's own `AGENTS.md` covers work in it and below: read it before planning 
 - `src/lesson/` lessons, pure functions like `src/game/`; the lesson screen's parts are in `src/components/lesson/`, and `guidance.ts` alone decides what a mode or switch hides. Free play against the engine is `src/app/play.tsx`.
 - `src/review/` the post-game review at `/review?moves=…&side=…&lesson=…`.
 - `/import` reads a pasted game, a game's link or a username (`src/import/`).
+- `src/profile/` one player's games, as the opponent's and as the learner's own, which `/look-out` reads (`docs/plans/player-profiles.md`).
 - `src/opportunity/` the opportunity finder (`docs/plans/opportunities.md`).
 - `src/components/Page.tsx` every screen's background, header (`Header.tsx`, with a back button for a page on top of another) and scrolling; `src/components/Stage.tsx` the page every board screen shares: header, board column (`BoardColumn`: name bars, evaluation bar, framed board, move stepper and arrow keys for a `useGame` game) and the panel beside it. A screen in a stack stays mounted, hidden, under the next: a hook that reaches past its screen (a listener, an engine, a search) reads `useInFront()` itself, and the app's own reads of the store during render use `useHeldState()` (both `src/context/inFront.tsx`). Only `ScreenStack` reads `useIsFocused()`; a nested navigator needs its `screenLayout`.
 - `scripts/import-study/` turns lichess studies and Wikibooks pages into a lesson file (`yarn import-study <name>`). Build time only: nothing in the app imports it.
