@@ -9,3 +9,6 @@ export function focusIn(container: unknown, selector: string) {
 
 /** Finds the chosen one of a group of radios, as React Native Web draws `checked`. */
 export const CHOSEN_RADIO = '[aria-checked="true"]';
+
+/** Finds the first link or button, where there are no radios. */
+export const FIRST_CONTROL = 'a, button, [role="button"]';

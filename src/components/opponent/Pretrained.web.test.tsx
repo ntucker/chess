@@ -1,5 +1,6 @@
 // Renders Silk, which ships ES modules: the web project's transformIgnorePatterns
 // (package.json) lets @reactive through Babel for it.
+import { ReadableStream } from 'node:stream/web';
 import { TextDecoder, TextEncoder } from 'node:util';
 
 import {
@@ -123,10 +124,12 @@ beforeEach(() => {
     }
     if (broken && pathname.endsWith('.bin')) return { ok: false, status: 404 } as Response;
     await held;
-    const bytes = pathname.endsWith('.bin') ? new Uint8Array(Number(version)) : GAMES_FILE;
-    let sent = false;
-    const read = async () => ({ done: sent, value: sent ? undefined : ((sent = true), bytes) });
-    return { ok: true, body: { getReader: () => ({ read }) } } as unknown as Response;
+    // One without a stream, as React Native's fetch answers, and one with.
+    return (
+      pathname.endsWith('.bin')
+        ? { ok: true, arrayBuffer: async () => new ArrayBuffer(Number(version)) }
+        : { ok: true, body: ReadableStream.from([GAMES_FILE]) }
+    ) as unknown as Response;
   };
   host = document.createElement('div');
   document.body.append(host);
@@ -281,7 +284,7 @@ describe('pretrained players', () => {
     expect(settings().profile).toEqual(ID);
   });
 
-  it('say so when one file fails while the other still comes', async () => {
+  it('say so when one file fails while the other is on its way', async () => {
     let release = () => {};
     held = new Promise((done) => (release = done));
     broken = true;

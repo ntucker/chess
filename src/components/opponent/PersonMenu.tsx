@@ -2,7 +2,7 @@ import { Popover, Separator } from '@reactive/silk-native';
 import { type ComponentRef, type RefObject, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { CHOSEN_RADIO, focusIn } from '@/components/focusIn';
+import { CHOSEN_RADIO, FIRST_CONTROL, focusIn } from '@/components/focusIn';
 import { TipsUnder } from '@/components/Tip';
 import type { Speed } from '@/import/game';
 import { sitesWithout } from '@/profile/person';
@@ -172,9 +172,6 @@ function RemoveAction({
     </MenuAction>
   );
 }
-
-/** Finds the first thing to press in a menu without radios: an account's link, or Remove. */
-const FIRST_CONTROL = 'a, button, [role="button"]';
 
 /** What the four paces need side by side. */
 const WIDTH = 284;
