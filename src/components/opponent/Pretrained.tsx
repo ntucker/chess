@@ -19,6 +19,7 @@ import {
   usePlayerVersions,
 } from '@/resources/players';
 import { getSavedPlayer } from '@/resources/savedPlayers';
+import { plural } from '@/words';
 
 import { PersonRow, usePersonRow } from './PersonRow';
 
@@ -80,7 +81,8 @@ function PlayerRow({
   const download = usePlayerDownload(player);
   const { name, games, bytes } = player;
   const about =
-    progressOf(download) ?? `Trained on ${gamesText(games)} · ${(bytes / 1_000_000).toFixed(1)} MB`;
+    progressOf(download) ??
+    `Trained on ${plural(games, 'game')} · ${(bytes / 1_000_000).toFixed(1)} MB`;
   return (
     <PersonRow
       name={name}
@@ -93,9 +95,6 @@ function PlayerRow({
     />
   );
 }
-
-/** "47,120 games": there are always many. */
-const gamesText = (count: number) => `${count.toLocaleString('en-US')} games`;
 
 const FAILURES: Readonly<Record<NonNullable<PlayerDownload['failure']>, string>> = {
   noRoom: "There's no room for it, or the browser saves nothing here.",
@@ -123,7 +122,7 @@ export function PlayerUpdate({ id }: { readonly id: ProfileId }) {
       <Text role="caption" tone="secondary" accessibilityRole="alert" style={styles.text}>
         {progressOf(download) ??
           (saved && newer
-            ? `A newer ${id.name} is out, trained on ${gamesText(newer.games)}.`
+            ? `A newer ${id.name} is out, trained on ${plural(newer.games, 'game')}.`
             : `${id.name} is no longer on this device.`)}
       </Text>
       {newer && !isRunning ? (
@@ -156,7 +155,7 @@ export function PretrainedOn({ id }: { readonly id: ProfileId }) {
         </View>
       ))}
       <Text role="label" tone="secondary">
-        Trained on {gamesText(games)}
+        Trained on {plural(games, 'game')}
       </Text>
       <Text role="caption" tone="secondary">
         Version {version} · {dayLabel(date, new Date())}

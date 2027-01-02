@@ -93,6 +93,8 @@ const ANNA: PretrainedPlayer = { ...ned(1), name: 'Anna', file: 'pretrained-anna
 let listed: readonly PretrainedPlayer[] | undefined;
 /** What a file's download waits for. */
 let held: Promise<void> | undefined;
+/** Whether the site lacks the network of whom it lists, though not their games. */
+let broken: boolean;
 let asked: string[];
 
 const realFetch = globalThis.fetch;
@@ -107,6 +109,7 @@ beforeEach(() => {
   mockFull = false;
   listed = [ned(1), ANNA];
   held = undefined;
+  broken = false;
   asked = [];
   globalThis.fetch = async (address) => {
     const { pathname } = new URL(String(address));
@@ -118,9 +121,12 @@ beforeEach(() => {
     if (!version || !listed?.some(({ file }) => pathname.includes(file))) {
       return { ok: false, status: 404 } as Response;
     }
+    if (broken && pathname.endsWith('.bin')) return { ok: false, status: 404 } as Response;
     await held;
     const bytes = pathname.endsWith('.bin') ? new Uint8Array(Number(version)) : GAMES_FILE;
-    return { ok: true, arrayBuffer: async () => bytes.slice().buffer } as unknown as Response;
+    let sent = false;
+    const read = async () => ({ done: sent, value: sent ? undefined : ((sent = true), bytes) });
+    return { ok: true, body: { getReader: () => ({ read }) } } as unknown as Response;
   };
   host = document.createElement('div');
   document.body.append(host);
@@ -216,6 +222,7 @@ describe('pretrained players', () => {
     const menu = document.querySelector('[role="dialog"]')!;
     const links = [...menu.querySelectorAll('a')].map(({ href }) => href);
     expect(links).toEqual(['https://lichess.org/@/Ned', 'https://www.chess.com/member/ned_k']);
+    expect(document.activeElement).toBe(menu.querySelector('a'));
     expect(menu.textContent).toContain('Trained on 1,000 games');
     expect(menu.textContent).toContain('Version 1');
     expect(named(/^(Train|Load older|Split)/)).toBeUndefined();
@@ -272,6 +279,28 @@ describe('pretrained players', () => {
     mockFull = false;
     await press(/^Download Ned/);
     expect(settings().profile).toEqual(ID);
+  });
+
+  it('say so when one file fails while the other still comes', async () => {
+    let release = () => {};
+    held = new Promise((done) => (release = done));
+    broken = true;
+    await download();
+    release();
+    await settle();
+    expect(named(/^Download Ned/)!.textContent).toContain('The download failed');
+    broken = false;
+    await press(/^Download Ned/);
+    expect(settings().profile).toEqual(ID);
+  });
+
+  it('stay listed when the site is out of reach once one is pressed', async () => {
+    await open();
+    await press(/^Add a player/);
+    listed = undefined;
+    await press(/^Download Ned/);
+    expect(named(/^Download Ned/)!.textContent).toContain('The download failed');
+    expect(named(/^Download Anna/)).toBeDefined();
   });
 
   it('can be downloaded again once the browser cleared their files', async () => {

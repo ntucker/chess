@@ -51,7 +51,7 @@ export function PersonMenu({ open, onClose, anchor, ...content }: Props) {
         onOpenAutoFocus={(event) => {
           // Past the `TabEnd`, which Silk would find first.
           event.preventDefault();
-          focusIn(menu.current, CHOSEN_RADIO);
+          focusIn(menu.current, isPretrained(content.person) ? FIRST_CONTROL : CHOSEN_RADIO);
         }}
         style={[styles.menu, { width: WIDTH * fontScale }]}
       >
@@ -172,6 +172,9 @@ function RemoveAction({
     </MenuAction>
   );
 }
+
+/** Finds the first thing to press in a menu without radios: an account's link, or Remove. */
+const FIRST_CONTROL = 'a, button, [role="button"]';
 
 /** What the four paces need side by side. */
 const WIDTH = 284;

@@ -22,7 +22,8 @@ const folder = () => `${appSite()}/players/${PLAYERS_FORMAT}/`;
 export const getPlayers = new Endpoint(
   async () => parsePlayers(await (await fetchOk(`${folder()}index.json`)).text()),
   // A new version comes out every few months: each visit looks once, and again after a while.
-  { name: 'getPlayers', dataExpiryLength: 60 * 60 * 1000 },
+  // The list there stays when asking again fails.
+  { name: 'getPlayers', dataExpiryLength: 60 * 60 * 1000, errorPolicy: () => 'soft' as const },
 );
 
 /** What of a pretrained player can be had: the version on the device, and a newer one, or any where it has none. */
@@ -87,23 +88,28 @@ export async function downloadPlayer(ctrl: Controller, player: PretrainedPlayer)
   }
 }
 
-/** Downloads the files of `player`, telling how much has arrived as it does. */
+/** Downloads the files of `player`, telling how much has arrived as it does. Once one fails, the other stops too. */
 async function filesOf(
   { file, bytes }: PretrainedPlayer,
   onPercent: (percent: number) => void,
 ): Promise<PlayerFiles> {
   let got = 0;
   let shown = 0;
+  const stop = new AbortController();
   const onBytes = (count: number) => {
+    if (stop.signal.aborted) return;
     got += count;
     const percent = Math.min(Math.floor((100 * got) / bytes), 100);
     if (percent >= shown + STEP) onPercent((shown = percent));
   };
   const [network, games] = await Promise.all(
     [`${file}.bin`, `${file}-games.json`].map(async (name) =>
-      bytesOf(await fetchOk(folder() + name), onBytes),
+      bytesOf(await fetchOk(folder() + name, { signal: stop.signal }), onBytes),
     ),
-  );
+  ).catch((error) => {
+    stop.abort();
+    throw error;
+  });
   if (network.byteLength + games.byteLength !== bytes) {
     throw new Error(
       `${file}: got ${network.byteLength} and ${games.byteLength} bytes, not ${bytes}`,
