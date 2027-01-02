@@ -40,7 +40,9 @@ async function main() {
   for (const { id, name } of PLAYERS) {
     const changed = listed().find((one) => (one.name === name) !== isVersionOf(id)(one));
     if (changed)
-      throw new Error(`${changed.name} is known by that name and id, so neither changes`);
+      throw new Error(
+        `players.ts changes the name or id of ${changed.name}, whom devices know by both`,
+      );
   }
   const making = PLAYERS.filter(({ id }) => !asked.length || asked.includes(id));
   // Two players may share accounts.

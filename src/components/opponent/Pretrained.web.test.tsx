@@ -317,17 +317,32 @@ describe('pretrained players', () => {
     expect(named(/^Download Anna/)).toBeDefined();
   });
 
-  it('play as the last one pressed, whichever comes first', async () => {
-    const releaseNed = hold();
+  it('leave alone whom another tab chose meanwhile', async () => {
     await download();
-    const releaseAnna = hold();
+    await press(/^Add a player/);
+    const release = hold();
     await press(/^Download Anna/);
-    releaseNed();
+    const theirs = JSON.stringify({ ...settings(), profile: undefined });
+    localStorage.setItem('settings', theirs);
+    await act(async () =>
+      window.dispatchEvent(new StorageEvent('storage', { key: 'settings', newValue: theirs })),
+    );
+    release();
     await settle();
     expect(settings().profile).toBeUndefined();
-    expect(named(/^Download Anna/)!.textContent).toContain('Downloading');
-    releaseAnna();
-    await settle();
+    expect(settings().people).toHaveLength(2);
+  });
+
+  it.each(['Ned', 'Anna'])('play as the last one pressed, though %s comes first', async (first) => {
+    const release = { Ned: hold(), Anna: () => {} };
+    await download();
+    release.Anna = hold();
+    await press(/^Download Anna/);
+    const order = first === 'Ned' ? [release.Ned, release.Anna] : [release.Anna, release.Ned];
+    for (const next of order) {
+      next();
+      await settle();
+    }
     expect(settings().profile).toEqual(pretrainedId(ANNA));
     expect(settings().people).toHaveLength(2);
   });

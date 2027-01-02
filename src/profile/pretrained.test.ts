@@ -56,7 +56,7 @@ describe('a player to download', () => {
     ]);
   });
 
-  it('keeps reading the files that are out there: a change to them needs another PLAYERS_FORMAT', () => {
+  it('keeps reading the files that are out there: once gameToSave changes, pretrained.ts needs a reader and writer of this shape', () => {
     const text = playerGamesText([{ ...game('white', 'e4', 'e5', 'Nf3'), speed: 'bullet', at: 9 }]);
     expect([PLAYERS_FORMAT, text]).toMatchInlineSnapshot(`
      [

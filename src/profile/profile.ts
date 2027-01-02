@@ -212,7 +212,7 @@ const PEOPLES_LEVELS = OPPONENTS.filter((opponent) =>
   ['maia', 'patricia'].includes(opponentEngine(opponent).engine),
 );
 
-/** The shape `profileText` writes; a save in another version reads as one without games, and loads as many again. The players to download have games in this shape too (`PLAYERS_FORMAT`). */
+/** The shape `profileText` writes; a save in another version reads as one without games, and loads as many again. The players to download have games in this shape too, which `pretrained.ts` must go on reading when it changes. */
 const VERSION = 4;
 
 /** `profile` as the text the device keeps, each game's lists in one string, its moves the shortest (`movesText`), which takes much less room, and the site once. */

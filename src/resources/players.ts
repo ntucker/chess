@@ -2,7 +2,7 @@ import { type Controller, useDLE, useQuery } from '@data-client/react';
 import { Endpoint, Entity } from '@data-client/rest';
 
 import { appSite } from '@/files/basePath';
-import { fetchOk } from '@/files/fetchOk';
+import { fetchOk, FRESH } from '@/files/fetchOk';
 import {
   parsePlayers,
   PLAYERS_FORMAT,
@@ -20,9 +20,8 @@ const folder = () => `${appSite()}/players/${PLAYERS_FORMAT}/`;
 
 /** The players the app offers already trained, each in its newest version (src/profile/pretrained.ts). */
 export const getPlayers = new Endpoint(
-  // Not an older list from the browser's cache: the files it names are gone once there are newer ones.
-  async () =>
-    parsePlayers(await (await fetchOk(`${folder()}index.json`, { cache: 'no-cache' })).text()),
+  // Not an older list from a cache: the files it names are gone once there are newer ones.
+  async () => parsePlayers(await (await fetchOk(`${folder()}index.json`, FRESH)).text()),
   // A new version comes out every few months: each visit looks once, and again after a while.
   // The list there stays when asking again fails.
   { name: 'getPlayers', dataExpiryLength: 60 * 60 * 1000, errorPolicy: () => 'soft' as const },

@@ -222,6 +222,8 @@ export function ProfileChoice({ onHold }: Props) {
           people={(typed) => (
             <>
               <PretrainedPlayers
+                // Another tab's choice, too, is one made since a press on someone here.
+                key={whose}
                 typed={typed}
                 isKnown={(id) => people.some(hasAccount(id))}
                 onAdded={addDownloaded}
