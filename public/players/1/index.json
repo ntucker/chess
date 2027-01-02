@@ -1,6 +1,79 @@
 {
   "players": [
     {
+      "name": "Hikaru (blitz)",
+      "version": 1,
+      "date": "2027-01-01",
+      "file": "pretrained-hikaru-blitz-1",
+      "bytes": 2779971,
+      "games": 51056,
+      "rating": 1900,
+      "accounts": [
+        {
+          "site": "chess.com",
+          "name": "Hikaru"
+        },
+        {
+          "site": "chess.com",
+          "name": "GMHikaruOnTwitch"
+        },
+        {
+          "site": "chess.com",
+          "name": "SanitationEngineer"
+        },
+        {
+          "site": "lichess",
+          "name": "TSMFTXH"
+        }
+      ]
+    },
+    {
+      "name": "Hikaru (bullet)",
+      "version": 1,
+      "date": "2027-01-01",
+      "file": "pretrained-hikaru-bullet-1",
+      "bytes": 2786583,
+      "games": 22046,
+      "rating": 1900,
+      "accounts": [
+        {
+          "site": "chess.com",
+          "name": "Hikaru"
+        },
+        {
+          "site": "chess.com",
+          "name": "GMHikaruOnTwitch"
+        },
+        {
+          "site": "chess.com",
+          "name": "SanitationEngineer"
+        },
+        {
+          "site": "lichess",
+          "name": "TSMFTXH"
+        }
+      ]
+    },
+    {
+      "name": "Eric Rosen",
+      "version": 1,
+      "date": "2027-01-01",
+      "file": "pretrained-eric-rosen-1",
+      "bytes": 2777126,
+      "games": 55125,
+      "rating": 1900,
+      "accounts": [
+        {
+          "site": "lichess",
+          "name": "EricRosen"
+        },
+        {
+          "site": "chess.com",
+          "name": "IMRosen"
+        }
+      ]
+    },
+    {
       "name": "Andrea Botez",
       "version": 1,
       "date": "2027-01-01",
@@ -12,6 +85,29 @@
         {
           "site": "chess.com",
           "name": "supersecret12345"
+        }
+      ]
+    },
+    {
+      "name": "Daniel Naroditsky",
+      "version": 1,
+      "date": "2027-01-02",
+      "file": "pretrained-daniel-naroditsky-1",
+      "bytes": 2780167,
+      "games": 154087,
+      "rating": 1900,
+      "accounts": [
+        {
+          "site": "chess.com",
+          "name": "DanielNaroditsky"
+        },
+        {
+          "site": "lichess",
+          "name": "RebeccaHarris"
+        },
+        {
+          "site": "lichess",
+          "name": "DanielNaroditsky"
         }
       ]
     }
